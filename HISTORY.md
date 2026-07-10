@@ -38,6 +38,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fbf179d` (2026-07-09) phase 0: add HISTORY.md, post-commit hook, history_add helper
 - `b058c93` (2026-07-09) phase 0: trim ADR 0001 trademark section, fix pyproject template
 - `b507810` (2026-07-09) phase 0: point repo urls at gabbro-ca/gabbro
 - `1723407` (2026-07-09) phase 0: record registrations and org name decision
