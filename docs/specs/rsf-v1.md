@@ -89,31 +89,84 @@ ignore.
   ignored by readers but carry human-readable context, sometimes
   including column names or documentation.
 
-## Known gaps to close
+## Second pass (2026-07-10, corner-case corpus)
 
-The spec is incomplete until each of these has been observed and
-described:
+`scripts/generate_corner_cases.sh` produced additional `.rsf` files
+by driving `sfdd` and `sfspray` as a black box. Findings below.
 
-1. **Header/payload separator sequence.** Generate one file that
-   inlines its payload after the header (write the output of an
-   `sf*` pipe to a plain file with `in=stdin` semantics). Confirm
-   or refute the `\x0c\x0c\x04` hypothesis. Record the exact bytes.
-2. **`ascii_float` payload format.** Force with
-   `sfdd form=ascii_float < in.rsf > out.rsf`. Describe how numeric
-   tokens are separated.
-3. **`xdr_float` payload format.** Force with `sfdd form=xdr_float`.
-   Confirm big-endian IEEE-754 and record whether any framing is
-   added.
-4. **`native_uchar`** or byte-typed payload. Force by writing a
-   mask or index file.
-5. **`datapath` behavior.** Set the `DATAPATH` environment variable
-   or place a `.datapath` file and observe where sidecar files
-   land relative to the header.
-6. **Higher axis counts.** Generate a 4D or 5D file (e.g. through
-   spraying) and confirm `n4..n9` behave the same as `n1..n3`.
+### Header/payload separator (confirmed)
 
-Each of these is a black-box observation of installed Madagascar
-binaries acting on data the user owns. See `CLEANROOM.md` sect. 2.
+The `\x0c\x0c\x04` (FF FF EOT) hypothesis is confirmed. Exact
+byte sequence observed at the boundary between the ASCII header
+and the inline binary payload of a file produced by
+`sfdd form=native_float out=stdout < in.rsf > out.rsf`:
+
+    ... in="stdin" \n \n \x0c \x0c \x04 <binary payload>
+
+Grammar: the header terminates with a blank line (two consecutive
+`\n`), followed immediately by the three-byte separator, followed
+by the payload. A reader can locate the payload by searching for
+the byte sequence `\x0c\x0c\x04` in the stream.
+
+### `in="stdin"` semantics (confirmed)
+
+When the header contains `in="stdin"`, the payload follows in the
+same stream after the separator above. The writer emits this when
+its output would otherwise be a stream with no viable sidecar
+location.
+
+### `ascii_float` payload (confirmed)
+
+Whitespace-separated decimal float tokens, one token per element,
+in the axis-1-fastest order. Tokens use scientific notation with
+about six significant digits (implementation-dependent). Tokens
+are wrapped to lines of eight per line in the observed corpus,
+though a reader must not depend on the line count and should
+treat any run of whitespace as a token separator.
+
+### `xdr_float` payload (confirmed)
+
+Raw big-endian IEEE-754 32-bit floats. No framing, no header, no
+per-element separator. Byte-for-byte the reverse-byte-order of
+the corresponding `native_float` payload on a little-endian host.
+
+### `native_uchar` (still hypothesized)
+
+`sfdd form=native_uchar` silently produced a `native_float` output
+in this pass rather than a `uchar` one, suggesting `sfdd` does not
+accept `native_uchar` as a target format without additional
+parameters we did not identify. The format itself is expected to
+be raw bytes with `esize=1`. Deferred until observed via another
+tool that produces one.
+
+### `DATAPATH` behavior (confirmed)
+
+When `DATAPATH` is set to an existing writable directory, the
+writer places the binary payload there as `<toolname><random>`
+and records the absolute path in `in=`. When `DATAPATH` is unset,
+the writer falls back to `./` and records a relative path
+(`in="./sfdd<random>"`). When `DATAPATH` points at a
+non-existent or unwritable location, the write fails.
+
+The `.datapath` file mechanism was not exercised in this pass.
+
+### Higher axis counts (confirmed)
+
+`sfspray axis=k n=m` cleanly adds axis `k` with `n<k>=m`,
+`d<k>=1`, `o<k>=0` (defaults). Chained spraying yields 3D, 4D,
+and 5D files with identical grammar to 2D files. `n4..n9` behave
+the same as `n1..n3`.
+
+## Remaining known gaps
+
+- `native_uchar` and other integer-byte formats.
+- `.datapath` file semantics.
+- Behavior around unusual characters in string values (embedded
+  quotes, backslashes, non-ASCII UTF-8).
+- Payload size edge cases (empty, exactly one element, very large).
+
+None of these are blocking a Phase 1 reader; they can be
+addressed as issues surface.
 
 ## References
 

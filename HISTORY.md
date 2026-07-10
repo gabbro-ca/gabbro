@@ -17,6 +17,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-07-10  RSF spec second empirical pass: separator 0x0c0c04 confirmed; ascii_float, xdr_float, DATAPATH, 4D/5D all closed.
 - 2026-07-10  RSF spec first empirical pass: probed 54 .rsf files from ~/dispersion_picker/, 100% shape-vs-payload consistent.
 - 2026-07-10  gabbro-fwi PyPI reservation deferred to Phase 7 (repeated 429; low priority).
 - 2026-07-09  PyPI names reserved as placeholder v0.0.0: `gabbro`,

@@ -29,6 +29,7 @@ allow_files = {
     'scripts/install_git_hooks.sh',     # references the project in a comment
     'scripts/history_add.sh',
     'scripts/git-hooks/post-commit',    # references the project in a comment
+    'scripts/generate_corner_cases.sh', # references the project in a comment
     '.github/workflows/ci.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
 }

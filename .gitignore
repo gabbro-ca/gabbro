@@ -39,5 +39,8 @@ compile_commands.json
 ## project-local caches
 .gabbro/
 
+## m8r sidecar temp files that can leak into cwd when DATAPATH is unset
+sf[a-z]*[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]
+
 ## claude code tooling
 .claude/settings.local.json

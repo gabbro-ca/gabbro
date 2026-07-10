@@ -73,3 +73,21 @@ Format per entry:
              the entire corpus. six gaps remain (see rsf-v1.md).
 - copied?:   no. spec is written in our own words from observation.
              no .rsf file content is committed to the repo.
+
+### scripts/generate_corner_cases.sh, docs/specs/rsf-v1.md (second pass)
+- source:    installed m8r binaries (sfdd, sfspray) run as a black
+             box on ~/dispersion_picker/hvsr.rsf and its sidecar.
+             the observed byte streams they produced. no m8r
+             source, wiki, or docs consulted.
+- consulted: 2026-07-10
+- by:        aaronjgirard
+- what:      confirmed the header/payload separator sequence as
+             the three bytes 0x0c 0x0c 0x04, preceded by a blank
+             line. observed ascii_float and xdr_float payload
+             framing. characterized DATAPATH placement behavior
+             and confirmed that higher axis counts (up to 5D)
+             have the same grammar as lower ones. spec updated
+             accordingly.
+- copied?:   no. observations were made from binary output alone.
+             generated .rsf files live in /tmp and are not
+             committed.

@@ -33,14 +33,18 @@ patterns = [
 ]
 regex = re.compile('|'.join(patterns))
 
-## files where these strings are legitimate (discussing what we do NOT do).
+## files where these strings are legitimate (discussing what we do NOT do,
+## or intentionally invoking m8r binaries as a black box).
 allow_files = {
     'PLAN.md',
     'CLEANROOM.md',
     'CONTRIBUTING.md',
     'PROVENANCE.md',
     'README.md',
+    'HISTORY.md',
     'scripts/check_no_m8r.py',
+    'scripts/rsf_probe.py',
+    'scripts/generate_corner_cases.sh',
     '.github/workflows/ci.yml',
 }
 allow_dirs = {'docs', '.git'}
