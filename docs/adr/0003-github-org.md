@@ -51,10 +51,10 @@ break. Package/CLI/domain identifiers are unaffected either way.
 
 ## Consequences
 
-- All repositories under `github.com/aaronjgirard/gabbro` will be
-  transferred to `github.com/gabbro-ca/gabbro` once the org exists
-  and the maintainer has verified permissions. GitHub preserves
-  redirects from the personal URL for at least one year.
+- The repository was transferred from
+  `github.com/aaronjgirard/gabbro` to `github.com/gabbro-ca/gabbro`
+  on 2026-07-09. GitHub preserves redirects from the personal URL
+  for at least one year.
 - The `README.md` badge/link block and the `[project.urls]` in each
   package's `pyproject.toml` are the only files that reference the
   URL literally. These are already the templated locations.

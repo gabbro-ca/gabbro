@@ -24,7 +24,7 @@ names = [
     ('gabbro-fwi',   'full-waveform inversion (tier 3)'),
 ]
 
-project_url = 'https://github.com/aaronjgirard/gabbro'
+project_url = 'https://github.com/gabbro-ca/gabbro'
 author_name = 'Aaron Girard'
 author_mail = 'aaron.j.girard@gmail.com'
 
