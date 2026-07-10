@@ -168,6 +168,29 @@ the same as `n1..n3`.
 None of these are blocking a Phase 1 reader; they can be
 addressed as issues surface.
 
+## Validation (2026-07-10)
+
+`scripts/rsf_reader_prototype.py` is a 207-line throwaway Python
+reader/writer implementing the grammar in this document. It:
+
+- Parses each header via the token grammar above.
+- Resolves the payload from either the `in="path.rsf@"` sidecar
+  or an inline stream after the `\x0c\x0c\x04` separator.
+- Emits a canonical header (fixed key order) plus a sidecar
+  payload file at `<name>.rsf@`.
+
+Run against the 54-file corpus at `~/dispersion_picker/`:
+
+    total: 54  ok: 54  header_mismatch: 0  payload_mismatch: 0  errors: 0
+
+All 54 files round-trip with byte-identical payloads. The spec
+above is therefore complete enough for a Phase 1 production
+reader to be written from. It is not yet frozen; the four gaps
+listed above will be closed against real files that exhibit
+them, when they surface.
+
+This meets the Phase 0 I/O exit criterion in `PLAN.md` sect. 8.
+
 ## References
 
 - `PLAN.md` sect. 4 (the data layer)

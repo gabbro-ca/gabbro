@@ -49,6 +49,22 @@ a permissively licensed project are fine. Modifications to Eigen's own
 files must be published. If the maintainer wants zero copyleft
 anywhere, drop Eigen and use LAPACK directly.
 
+## Candidate donor projects (audit before use)
+
+Not runtime dependencies. These are potential sources of vendored
+code that need a full per-file license audit before anything is
+copied into `third_party/`, per `CLEANROOM.md` sect. 4.
+
+| Project        | License claim   | Value for us                  | Status                                                       |
+|----------------|-----------------|-------------------------------|--------------------------------------------------------------|
+| Seismic Un*x   | BSD-3 from R40  | reference for SEG-Y, tools    | audit in progress; see `su-license-audit.md`                 |
+| openSeaSeis    | mixed, verify   | SEG-Y r1/r2 reader, headers   | audit not started; see `seaseis-license-audit.md`            |
+| ObsPy          | LGPL-3.0        | SEG-Y, MSEED readers          | LGPL rules it out for vendoring                              |
+| segyio         | LGPL-3.0        | SEG-Y I/O                     | LGPL rules it out                                            |
+
+Vendoring is a last resort. Reimplementation from the published
+standard is preferred wherever possible.
+
 ## Process
 
 1. Open a PR that adds the dependency.

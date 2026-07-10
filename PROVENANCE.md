@@ -91,3 +91,30 @@ Format per entry:
 - copied?:   no. observations were made from binary output alone.
              generated .rsf files live in /tmp and are not
              committed.
+
+### scripts/rsf_reader_prototype.py (throwaway validator)
+- source:    docs/specs/rsf-v1.md (as written by us in the passes
+             above). no m8r source consulted.
+- consulted: 2026-07-10
+- by:        aaronjgirard
+- what:      throwaway 207-line python reader/writer used to
+             validate the spec end-to-end by round-tripping the
+             54-file corpus. all 54 files survived with byte-
+             identical payloads. meets the Phase 0 I/O exit
+             criterion in PLAN sect. 8.
+- copied?:   no. this file is intentionally throwaway; the
+             production reader (Phase 1) will be a fresh
+             implementation in C (libgb) plus a numpy-friendly
+             python binding.
+
+### docs/design/seaseis-license-audit.md
+- source:    author's own knowledge of the Seaseis / openSeaSeis
+             history (Bjorn Olofsson, CGGVeritas / Interoceanic;
+             GPLv3 mainline; permissive fork claim). no seaseis
+             source or docs consulted while writing this stub.
+- consulted: 2026-07-10
+- by:        aaronjgirard
+- what:      stub audit document establishing the vendoring
+             policy for openSeaSeis, mirroring the SU audit.
+             actual per-file audit deferred to Phase 5 / Phase 6.
+- copied?:   no.

@@ -45,6 +45,7 @@ allow_files = {
     'scripts/check_no_m8r.py',
     'scripts/rsf_probe.py',
     'scripts/generate_corner_cases.sh',
+    'scripts/rsf_reader_prototype.py',
     '.github/workflows/ci.yml',
 }
 allow_dirs = {'docs', '.git'}
