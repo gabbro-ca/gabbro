@@ -22,9 +22,13 @@ allow_files = {
     'CLEANROOM.md',            # phase 0: not yet templated
     'PROVENANCE.md',           # phase 0: not yet templated
     'PLAN.md',                 # design document, references the name
+    'HISTORY.md',              # project event log, references the name
     'scripts/check_hardcoded_name.py',  # this file, in comments
     'scripts/rename_project.py',
     'scripts/reserve_pypi_names.py',    # placeholder-name reservations
+    'scripts/install_git_hooks.sh',     # references the project in a comment
+    'scripts/history_add.sh',
+    'scripts/git-hooks/post-commit',    # references the project in a comment
     '.github/workflows/ci.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
 }

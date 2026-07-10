@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+## gabbro post-commit hook: append the latest commit as a bullet in
+## HISTORY.md, under the "Commits" section marker.
+##
+## does not stage or auto-commit HISTORY.md. after this hook runs,
+## `git status` will show HISTORY.md dirty; include the change in
+## your next commit. this avoids infinite recursion and preserves
+## DCO sign-off on all real commits.
+##
+## install via: scripts/install_git_hooks.sh
+
+set -eu
+
+repo_root=$(git rev-parse --show-toplevel)
+history_file="$repo_root/HISTORY.md"
+
+if [ ! -f "$history_file" ]; then
+    exit 0
+fi
+
+sha=$(git rev-parse --short HEAD)
+subject=$(git log -1 --format='%s' HEAD)
+date=$(git log -1 --format='%cs' HEAD)
+
+## if the just-made commit only modified HISTORY.md, do not append an
+## entry for it (would just record the recording).
+files=$(git diff-tree --no-commit-id --name-only -r HEAD | tr '\n' ' ')
+files_trimmed=$(echo "$files" | xargs)
+if [ "$files_trimmed" = "HISTORY.md" ]; then
+    exit 0
+fi
+
+marker='<!-- commits: newest first; the post-commit hook inserts below this line -->'
+if ! grep -qF "$marker" "$history_file"; then
+    echo "post-commit: HISTORY.md missing insert marker, skipping" >&2
+    exit 0
+fi
+
+new_line="- \`$sha\` ($date) $subject"
+
+## insert new_line on the line after the marker (newest at top).
+tmp=$(mktemp)
+awk -v marker="$marker" -v line="$new_line" '
+    { print }
+    index($0, marker) { print line }
+' "$history_file" > "$tmp" && mv "$tmp" "$history_file"
+
+echo "post-commit: appended $sha to HISTORY.md (stage it with your next commit)" >&2

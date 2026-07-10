@@ -1,0 +1,44 @@
+# Project history
+
+Curated log of significant events in this project. Two kinds of
+entries:
+
+- **Events**: hand-authored notes about anything that happened outside
+  git (domain purchases, PyPI uploads, meetings, decisions, releases).
+  Add manually or via `scripts/history_add.sh "message"`.
+- **Commits**: auto-appended by the git `post-commit` hook (see
+  `scripts/git-hooks/`). Install once with `scripts/install_git_hooks.sh`.
+
+The hook appends but does not stage or auto-commit `HISTORY.md`. After
+each commit, `git status` will show `HISTORY.md` as modified; include
+the change in your next commit.
+
+Newest entries appear at the top of each section.
+
+## Events
+
+- 2026-07-09  PyPI names reserved as placeholder v0.0.0: `gabbro`,
+              `gabbro-plot`, `gabbro-wave`, `gabbro-image`
+              (`gabbro-fwi` pending retry after 429 rate limit).
+- 2026-07-09  Repo transferred: `aaronjgirard/gabbro` -> `gabbro-ca/gabbro`.
+              Still private.
+- 2026-07-09  GitHub organization `gabbro-ca` created. Support ticket
+              filed for the dormant `gabbro` user account (last active
+              2020); may enable a later rename.
+- 2026-07-09  Domain `gabbro.ca` registered via Cloudflare Registrar.
+- 2026-07-09  USPTO trademark search cleared for software: no live mark
+              on `GABBRO` in class 9 (software) or class 42 (SaaS).
+              Three unrelated live marks exist (wine, mountaineering,
+              literary publishing). No federal filing planned; project
+              relies on common-law rights.
+- 2026-07-09  Directory renamed from working name `m7s_v0.0` to
+              `gabbro`. Project name locked (provisional) per ADR 0001.
+- 2026-07-09  Repository initialized.
+
+## Commits
+
+<!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b058c93` (2026-07-09) phase 0: trim ADR 0001 trademark section, fix pyproject template
+- `b507810` (2026-07-09) phase 0: point repo urls at gabbro-ca/gabbro
+- `1723407` (2026-07-09) phase 0: record registrations and org name decision
+- `400cd47` (2026-07-09) phase 0: initial project skeleton
