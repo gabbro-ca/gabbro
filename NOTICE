@@ -1,0 +1,16 @@
+gabbro
+Copyright 2026 The gabbro authors
+
+This project is an independent, clean-room implementation. It does not
+incorporate source code from Madagascar (m8r), Seismic Un*x, or any
+other pre-existing seismic-processing package. See PLAN.md section 3
+and CLEANROOM.md.
+
+Third-party attributions accumulate here as dependencies and vendored
+components are added:
+
+  (none yet)
+
+The RSF file format used for interoperability is a de facto standard
+originating in the Madagascar project. Formats are not covered by
+copyright (17 U.S.C. sect. 102(b)). See PLAN.md section 1.2.

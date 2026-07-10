@@ -1,0 +1,43 @@
+## python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.venv/
+venv/
+
+## build
+build/
+dist/
+_build/
+*.so
+*.dylib
+*.dll
+*.o
+*.a
+*.obj
+*.exp
+*.lib
+*.pdb
+
+## cmake
+CMakeCache.txt
+CMakeFiles/
+CMakeUserPresets.json
+compile_commands.json
+
+## editors
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+## project-local caches
+.gabbro/
+
+## claude code tooling
+.claude/settings.local.json

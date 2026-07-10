@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+'''
+check_hardcoded_name: fail if the project name literal appears outside
+the allowlist. keeps the name a single-constant configuration.
+
+see PLAN.md sect. 2.4 and docs/adr/0001-name.md.
+'''
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+repo_root = Path(__file__).resolve().parent.parent
+
+## files that are permitted to mention the name verbatim.
+allow_files = {
+    'meta/project.toml',       # canonical location
+    'CHANGELOG.md',            # release notes
+    'README.md',               # phase 0: root readme is not yet templated
+    'NOTICE',                  # phase 0: not yet templated
+    'CONTRIBUTING.md',         # phase 0: not yet templated
+    'CLEANROOM.md',            # phase 0: not yet templated
+    'PROVENANCE.md',           # phase 0: not yet templated
+    'PLAN.md',                 # design document, references the name
+    'scripts/check_hardcoded_name.py',  # this file, in comments
+    'scripts/rename_project.py',
+    '.github/workflows/ci.yml',
+    '.gitignore',              # ignores the .<name>/ local cache dir
+}
+allow_dirs = {
+    'docs/adr',                # adrs record decisions and reference names
+    'docs/design',              # phase 0: design notes reference the name
+    'docs/specs',
+    '.git',
+}
+
+skip_dirs = {'.git', '.claude', '.venv', 'venv', '__pycache__',
+             'node_modules', 'build', 'dist'}
+
+def load_name() -> str:
+    with open(repo_root / 'meta' / 'project.toml', 'rb') as f:
+        return tomllib.load(f)['project']['name']
+
+def is_allowed(rel: str) -> bool:
+    if rel in allow_files:
+        return True
+    for d in allow_dirs:
+        if rel == d or rel.startswith(d + '/'):
+            return True
+    return False
+
+def main() -> int:
+    name    = load_name()
+    pattern = re.compile(r'\b' + re.escape(name) + r'\b', re.IGNORECASE)
+
+    violations = []
+    for path in repo_root.rglob('*'):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(repo_root).as_posix()
+        if any(part in skip_dirs for part in path.parts):
+            continue
+        if is_allowed(rel):
+            continue
+        try:
+            text = path.read_text(errors='ignore')
+        except Exception:
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            if pattern.search(line):
+                violations.append(f'{rel}:{i}: {line.strip()}')
+
+    if violations:
+        print('hardcoded project name found outside allowlist:', file=sys.stderr)
+        for v in violations:
+            print('  ' + v, file=sys.stderr)
+        print('', file=sys.stderr)
+        print('either template the reference or add the file to the allowlist', file=sys.stderr)
+        print('in scripts/check_hardcoded_name.py.', file=sys.stderr)
+        return 1
+
+    print(f'ok: project name "{name}" only appears in allowed locations.')
+    return 0
+
+if __name__ == '__main__':
+    sys.exit(main())

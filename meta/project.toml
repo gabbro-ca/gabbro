@@ -1,0 +1,22 @@
+# the single naming constant.
+#
+# every identifier, symbol, package, and brand asset that depends on the
+# project name is derived from this file (see PLAN.md sect. 2.4).
+#
+# to rebrand: edit these values, run scripts/rename_project.py, replace
+# docs/theme/hero.svg (once it exists), supersede docs/adr/0001-name.md.
+# no other file should need to change.
+
+[project]
+name       = "gabbro"      # python package, pypi, conda-forge
+cli_prefix = "gb"          # binaries: gbwindow, gbtransp, ..., also `gb window`
+c_prefix   = "gb_"         # c symbols: gb_file_open()
+c_library  = "libgb"
+
+[brand]
+# the only place the theme is stated. changing these three lines rebrands
+# the entire site, readme, and docs. nothing else references them.
+tagline  = "The boundary between what you can see and what you can only infer."
+subtitle = "Reproducible multidimensional data analysis. RSF-compatible."
+hero     = "docs/theme/hero.svg"      # swap this file, swap the theme
+palette  = "docs/theme/palette.css"
