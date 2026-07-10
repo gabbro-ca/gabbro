@@ -28,6 +28,10 @@ project_url = 'https://github.com/gabbro-ca/gabbro'
 author_name = 'Aaron Girard'
 author_mail = 'aaron.j.girard@gmail.com'
 
+## license is omitted until the project decides on one. this is PEP 621
+## compliant. once a license is chosen it becomes a plain SPDX string,
+## e.g. license = "Apache-2.0". avoid the deprecated `{text = "..."}`
+## table form (setuptools drops it 2027-02-18).
 pyproject_tmpl = '''[build-system]
 requires      = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -38,7 +42,6 @@ version         = "0.0.0"
 description     = "Placeholder. {desc}. See {url}."
 readme          = "README.md"
 requires-python = ">=3.10"
-license         = {{ text = "TBD" }}
 authors         = [ {{ name = "{author}", email = "{mail}" }} ]
 
 [project.urls]
