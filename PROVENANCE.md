@@ -118,3 +118,21 @@ Format per entry:
              policy for openSeaSeis, mirroring the SU audit.
              actual per-file audit deferred to Phase 5 / Phase 6.
 - copied?:   no.
+
+### spikes/flow_bespoke/, docs/design/flow-engine-tradeoff.md, docs/adr/0004-flow-engine.md
+- source:    PLAN.md sect. 6 and sect. 8. public documentation of
+             Snakemake (rule/wildcard DSL, SLURM executor,
+             timestamp-based rebuild) and Parsl (@python_app,
+             HPC executors, checkpointing).  no snakemake or
+             parsl source was read.
+- consulted: 2026-07-10
+- by:        aaronjgirard
+- what:      built a 330-line throwaway DAG engine, ran a
+             50-node seismic-shaped reference flow through it,
+             measured plan times and rebuild-detection across
+             7 perturbation scenarios. results argue for
+             building the bespoke core and wrapping Parsl as
+             one of several executor plugins.
+- copied?:   no. spike code is original work; documentation
+             comparisons cite behavior descriptions from the
+             tools' own docs, not their source.

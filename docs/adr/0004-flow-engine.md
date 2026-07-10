@@ -1,0 +1,67 @@
+# ADR 0004: Flow engine architecture
+
+**Status:** accepted, provisional
+**Date:** 2026-07-10
+**Deciders:** aaronjgirard
+**Related:** ADR 0001 (project name), ADR 0002 (package naming)
+
+## Context
+
+`PLAN.md` sect. 6 makes the flow engine the "heart of the project
+and the part most likely to be gotten wrong". Phase 0 owes a written
+decision on whether to build a bespoke engine or adopt an existing
+tool (Snakemake, doit, Parsl, redun, etc.).
+
+## Decision
+
+**Build the bespoke DAG core. Wrap Parsl for HPC execution.**
+
+The core (target 2 to 3 kLOC per `PLAN.md` sect. 10) owns:
+
+- The DAG data model.
+- Task-key computation and the tiered content-hash cache.
+- `gb plan`, `gb why`, `gb run`, `gb status`, `gb clean`.
+- The `Executor` protocol.
+
+Pluggable executors implement:
+
+- `LocalExecutor` (in-process pool).
+- `SlurmSubmitExecutor` (submit-and-exit).
+- `SrunExecutor` (in-allocation).
+- `SlurmArrayExecutor` (`f.map()` fan-out).
+- `ParslExecutor` (Flux, PBS, LSF, Cobalt, multi-site).
+
+## Why
+
+Detailed comparison and measured spike results are in
+`docs/design/flow-engine-tradeoff.md`. Summary:
+
+- **The differentiators are rebuild avoidance and explainability.**
+  These are what fail to trigger the "silently stale output" bug
+  that would destroy the project's trust. Neither Snakemake nor
+  Parsl handles them the way this domain needs.
+- **A 330-line spike** demonstrates the core mechanism, plans a
+  50-node reference flow in 1 ms warm, and passes 7 rebuild
+  scenarios including the load-bearing no-false-negative check.
+- **Cluster execution is a commodity.** Delegating to Parsl for
+  HPC saves ourselves from reimplementing SLURM/Flux drivers.
+
+## Consequences
+
+- We accept ownership of about 2 to 3 kLOC of scheduling and
+  caching logic, plus its tests.
+- Phase 3 exit criterion (`PLAN.md` sect. 8) drives the
+  build-out: 20 perturbation scenarios all detected correctly,
+  50-node flow plans in < 100 ms, 5000-node synthetic in < 2 s,
+  provenance JSON emitted per target.
+- If the LOC ceiling or a Phase 3 slip triggers a rescope, the
+  fallback is Snakemake with a Snakefile emitter driven from
+  `tool.toml`, accepting weaker rebuild avoidance.
+
+## References
+
+- `docs/design/flow-engine-tradeoff.md` for the full analysis and
+  measured numbers.
+- `spikes/flow_bespoke/` for the throwaway spike used to produce
+  those numbers.
+- `PLAN.md` sect. 6, sect. 6.4, sect. 6.5, sect. 8, sect. 10.

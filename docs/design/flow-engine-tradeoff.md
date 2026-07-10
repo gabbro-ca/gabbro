@@ -1,58 +1,184 @@
 # Flow engine tradeoff
 
-**Status:** stub. Requires a spike before Phase 3 begins.
-
-Phase 0 owes this document a written comparison of candidate flow
-engines, benchmarked on a realistic 50-node seismic flow with real
-data volumes. Recommendation and decision to be recorded here.
+**Status:** provisional decision, with a working spike. Overturn only
+if a specific failure mode appears in Phase 3.
 
 ## Target workload
 
-A typical flow is **about 50 DAG nodes** over datasets in the **tens
-to low hundreds of GB**. A single node may fan out via `f.map()` over
-a few thousand shot gathers. This is the design point.
-
-Synthetic 5,000-node graphs appear in the test suite only as headroom
-checks (they are free to generate and they catch accidental O(n^2)
-planning). Nobody has a real 10^6-node flow. Do not build for one.
+- **50-node DAGs** over datasets in the tens to low hundreds of GB.
+- A single node may fan out (`f.map()`) over a few thousand shot
+  gathers.
+- Synthetic 5,000-node graphs exist only as headroom checks; nobody
+  has a real 10^6-node flow.
 
 ## Candidates
 
-| Candidate  | License     | Notes                                                                 |
-|------------|-------------|-----------------------------------------------------------------------|
-| bespoke    | (ours)      | full control, roughly 2 to 3 kLOC, we own the bugs                    |
-| doit       | MIT         | Python-native, small, task-based, weak cluster story                  |
-| Snakemake  | MIT         | mature, SLURM executors, but rule/wildcard DSL is not Python-native   |
-| Parsl      | Apache-2.0  | excellent HPC executors, Python-native, weak rebuild avoidance        |
-| Dask       | BSD-3       | great for arrays, wrong shape for file-level task graphs              |
-| redun      | Apache-2.0  | good content-addressing model, small community                        |
-| Luigi      | Apache-2.0  | dated                                                                 |
-| Ninja      | Apache-2.0  | interesting as a fast backend, not as a frontend                      |
+| Candidate       | License     | Verdict                                                              |
+|-----------------|-------------|----------------------------------------------------------------------|
+| **bespoke**     | ours (TBD)  | 2 to 3 kLOC target, full control of rebuild logic and `gb why`       |
+| **Snakemake**   | MIT         | mature, has SLURM executors, rule/wildcard DSL is not Python-native  |
+| **Parsl**       | Apache-2.0  | excellent HPC executors, Python-native, weak rebuild-avoidance       |
+| **doit**        | MIT         | small, Python-native, weak cluster story                             |
+| **redun**       | Apache-2.0  | content-addressing built in, small community                         |
+| **Dask**        | BSD-3       | great for arrays, wrong shape for file-level task graphs             |
+| **Luigi**       | Apache-2.0  | dated                                                                |
+| **Ninja**       | Apache-2.0  | interesting as a backend, not as a frontend                          |
 
-## Provisional recommendation
+## Evaluation criteria
 
-A bespoke DAG core (roughly 2 to 3 kLOC) implementing the graph, the
-cache, and the `gb why` explanation, with pluggable executors. One
-executor wraps Parsl for HPC. One wraps a local process pool.
+Weighted by what actually matters for this project:
 
-Rationale: rebuild avoidance and provenance are the differentiators
-and must be ours. Scheduling is a commodity and can be borrowed.
+1. **Zero false-negative rebuilds.** Silently stale output is the one
+   defect that destroys the project's reason to exist (`PLAN.md`
+   sect. 10, risk register). Non-negotiable.
+2. **Explainability.** `gb why <target>` must say what changed and
+   why the target will rebuild. `PLAN.md` sect. 6.4.
+3. **Cluster execution as a first-class concept**, not shell-scripted.
+   SLURM specifically: submit-and-exit, srun-in-allocation, job arrays,
+   requeue policy.
+4. **Rebuild avoidance at seismic scale.** Hashing 100 GB inputs on
+   every `gb run` is unusable. Tiered `stat` fingerprint plus lazy
+   content hash is essential.
+5. **Python-native DSL.** Importable, testable, typeable. No
+   magic-globals `SConstruct` shape.
+6. **Small enough to own the bugs.** If we adopt an external engine,
+   its bugs become ours to work around, forever.
 
-The spike may overturn this. See `PLAN.md` sect. 6.
+## The bespoke spike (2026-07-10)
 
-## Spike deliverables
+`spikes/flow_bespoke/` contains a throwaway ~330-line implementation
+of the core mechanism. It has:
 
-Before Phase 3 begins:
+- `engine.py` (207 lines): `Task`, `Flow`, `Cache` (SQLite),
+  `task_key`, `plan()`, `run()`, `why()`. Content hashing is
+  tiered (stat fingerprint plus BLAKE2b-128 lazy hash) per
+  `PLAN.md` sect. 6.4.
+- `reference_flow.py`: builds a 50-node flow shaped like real shot
+  processing (10 shots x 5 stages: dd, window, bandpass, nmo,
+  stack). Also builds synthetic linear chains for scale testing.
+- `bench.py`: measures plan time and runs 7 perturbation scenarios.
 
-1. A 50-node reference flow (real data, realistic tools) implemented
-   in each of the top two candidates.
-2. Wall-clock plan time and rebuild-detection correctness against 20
-   perturbation scenarios (param change, input touch, input content
-   change, tool rebuild, env change, output deleted, output corrupted,
-   plus a few nasty ones).
-3. A short section here recording the results and the decision.
+### Measured numbers
+
+    == 50-node reference flow ==
+      plan time (cold cache, 3 iters, median):   0.17 ms
+      plan time (warm cache, 5 iters, median):   1.01 ms
+      up-to-date after warm run: 50/50
+
+    == headroom: synthetic linear chains ==
+      n=  500  plan (cold, median of 3):     0.17 ms  (0.3 us/node)
+      n= 5000  plan (cold, median of 3):     2.04 ms  (0.4 us/node)
+
+Both comfortably beat the `PLAN.md` sect. 8 Phase 3 exit criterion
+(50 nodes in < 100 ms; 5000 nodes in < 2 s). The warm-cache 1 ms
+number is the load-bearing one; that includes topo sort, key
+computation for every task, sidecar hash verification, and SQLite
+lookup per node.
+
+### Rebuild-detection scenarios
+
+    [OK] param change on window_00 flagged
+    [OK] mtime touch alone does not force rebuild
+    [OK] content change of shot_04 rebuilds all 5 stages
+    [OK] delete nmo_07 -> {nmo_07, stack_07} rebuild
+    [OK] corrupt bandpass_02 -> {bandpass_02, nmo_02, stack_02}
+    [OK] no change -> zero rebuilds (no false-negative)
+    [OK] why(stack_01.rsf) returns an explanation string
+
+All seven pass, including the critical no-false-negative check.
+Downstream propagation is conservative: when an upstream task is
+flagged for rebuild, its transitive descendants are flagged too
+without needing to compute keys against not-yet-existing files.
+
+### What the spike does not cover (yet)
+
+- SLURM executor (submit-and-exit, srun-in-allocation, arrays).
+- Provenance JSON emit (`out.rsf.prov.json` per PLAN sect. 6.7).
+- `gb plan --dot` and `--json` outputs.
+- The full 20 perturbation scenarios listed in `PLAN.md` sect. 8
+  Phase 3 exit (env-subset changes, tool-binary change, etc.).
+- Optional content-addressed store (`--cas`) per PLAN sect. 6.4.
+
+None of these change the tradeoff conclusion. They are Phase 3 work.
+
+## Comparison against Snakemake
+
+Snakemake's strengths are real: production-grade SLURM executor
+including cluster autoconfig, active community, well-tested job
+arrays, and a mature test suite. It would legitimately save
+implementation effort on the executor side.
+
+But:
+
+- The **Snakefile DSL is not Python** in any meaningful sense.
+  Rules use string-templated wildcards and shell fragments; the
+  file is executed but not naturally importable. `PLAN.md` sect.
+  2.2 makes Python-native DSL a hard design goal.
+- **Rebuild avoidance is timestamp-based** by default. Snakemake
+  supports checksum-based rebuild avoidance but it is opt-in and
+  not the recommended path. Silently-stale output is exactly the
+  failure mode `PLAN.md` sect. 10 marks fatal.
+- **`gb why`-equivalent explainability is absent.** Snakemake will
+  tell you *what* it plans to run; it does not narrate *why* in
+  terms of upstream input hashes changing.
+- **Pipe-heavy flows are awkward.** A `pipeline=[...]` in our DSL
+  compiles to one shell pipeline (`gbdd | gbwindow | gbsmooth`)
+  and is one DAG node. In Snakemake this is a per-rule shell
+  string; the intermediate materialization or non-materialization
+  is opaque to the rebuild engine.
+
+Estimated cost to adopt Snakemake and cover the gaps: build a
+Snakefile emitter from our schema, wrap rebuild avoidance in an
+external checksum store, and stack a `gb why` translator on top
+of Snakemake's log output. That is not less work than the
+bespoke core; it is more work, and the result is Snakemake with
+our shims lashed onto it.
+
+## Comparison against Parsl
+
+Parsl's strengths: excellent HPC executors (SLURM, Flux, PBS,
+LSF, Cobalt), Python-native `@python_app`/`@bash_app` decorators,
+Apache-2.0.
+
+But:
+
+- **Rebuild avoidance is weak.** Parsl has a `checkpointing` module
+  but it is task-completion-based, not content-hash-based. Same
+  false-negative risk.
+- **Provenance is per-run, not per-task-key.** Parsl records job
+  metadata; it does not compute a task key that could match across
+  runs or across users of a shared cache.
+
+Parsl is the right tool for the *executor* layer. That is why the
+bespoke plan wraps it as one of several executor plugins (PLAN
+sect. 6.5). It is the wrong tool as the frontend.
+
+## Decision
+
+**Build the bespoke DAG core, wrap Parsl for HPC.**
+
+This preserves the two capabilities that differentiate the project
+(content-addressed rebuild avoidance and `gb why`) as ours, and
+borrows the cluster-execution machinery that is a commodity.
+
+### Rescope triggers
+
+Reasons to reopen this decision:
+
+- The bespoke core grows past 3 kLOC. That is the ceiling in
+  `PLAN.md` sect. 10 risk register.
+- The Phase 3 exit criterion (`PLAN.md` sect. 8) slips twice. In
+  that case, adopt Snakemake and accept its rebuild-avoidance
+  limitations, or invest heavily in a Snakemake-compatible
+  content-addressed store.
+- Community bandwidth for the flow engine drops below the level
+  needed to maintain 2 to 3 kLOC of custom code plus tests.
 
 ## References
 
 - `PLAN.md` sect. 6 (the flow engine)
-- `PLAN.md` sect. 6.4 (rebuild avoidance, the actual hard problem)
+- `PLAN.md` sect. 6.4 (rebuild avoidance)
+- `PLAN.md` sect. 6.5 (executors)
+- `PLAN.md` sect. 8 Phase 3 exit criteria
+- `spikes/flow_bespoke/` (the working spike used to produce the
+  numbers above)

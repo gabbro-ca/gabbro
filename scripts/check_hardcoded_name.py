@@ -38,6 +38,7 @@ allow_dirs = {
     'docs/adr',                # adrs record decisions and reference names
     'docs/design',              # phase 0: design notes reference the name
     'docs/specs',
+    'spikes',                  # throwaway spikes reference the project
     '.git',
 }
 
