@@ -58,3 +58,18 @@ Format per entry:
 - consulted: 2026-07-09
 - what:      list of names to hold on pypi against squatting.
 - copied?:   no. original work.
+
+### scripts/rsf_probe.py, docs/specs/rsf-v1.md (first empirical pass)
+- source:    a user-owned corpus of 54 real .rsf files at
+             ~/dispersion_picker/, produced by installed m8r
+             binaries operating on the user's own data. reading
+             .rsf files is explicitly permitted (CLEANROOM.md
+             sect. 2). no m8r source was read.
+- consulted: 2026-07-10
+- by:        aaronjgirard
+- what:      observed key set, value quoting patterns, data_format
+             and esize distributions, the sidecar `in="path.rsf@"`
+             convention, and shape-vs-payload consistency across
+             the entire corpus. six gaps remain (see rsf-v1.md).
+- copied?:   no. spec is written in our own words from observation.
+             no .rsf file content is committed to the repo.
