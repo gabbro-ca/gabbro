@@ -43,6 +43,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3322422` (2026-07-10) phase 0: flow-engine spike, tradeoff doc, ADR 0004
 - `d93620a` (2026-07-10) phase 0: meet I/O exit criterion; note openSeaSeis as SEG-Y donor
 - `76001df` (2026-07-10) phase 0: rsf spec second empirical pass closes six gaps
 - `74b9ace` (2026-07-10) phase 0: rsf spec first empirical pass
