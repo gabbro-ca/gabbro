@@ -24,6 +24,7 @@ allow_files = {
     'PLAN.md',                 # design document, references the name
     'scripts/check_hardcoded_name.py',  # this file, in comments
     'scripts/rename_project.py',
+    'scripts/reserve_pypi_names.py',    # placeholder-name reservations
     '.github/workflows/ci.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
 }
