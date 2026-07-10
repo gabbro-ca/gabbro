@@ -1,5 +1,8 @@
 # Project history
 
+Repository: <https://github.com/gabbro-ca/gabbro> (currently private).
+Working tree: `~/CODE/gabbro`.
+
 Curated log of significant events in this project. Two kinds of
 entries:
 
