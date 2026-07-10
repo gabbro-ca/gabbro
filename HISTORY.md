@@ -17,6 +17,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-07-10  gabbro-fwi PyPI reservation deferred to Phase 7 (repeated 429; low priority).
 - 2026-07-09  PyPI names reserved as placeholder v0.0.0: `gabbro`,
               `gabbro-plot`, `gabbro-wave`, `gabbro-image`
               (`gabbro-fwi` pending retry after 429 rate limit).
