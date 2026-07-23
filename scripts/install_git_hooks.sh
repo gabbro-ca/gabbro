@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 ## install gabbro's project git hooks into the local .git/hooks/
 ## directory. run once after cloning the repo.
 ##

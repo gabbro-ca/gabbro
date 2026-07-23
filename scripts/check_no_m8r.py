@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 '''
 check_no_m8r: greps the tree for madagascar identifier patterns and
 selfdoc-style prose that should not appear in our sources.

@@ -25,10 +25,14 @@ The project name is provisional and lives in a single constant
 
 ## License
 
-Code license: **to be decided** (see `PLAN.md` sect. 11.1). Documentation
-will be **CC-BY-4.0**.
+- **Code:** Apache License 2.0. See `LICENSE`. Every source file carries
+  `SPDX-License-Identifier: Apache-2.0`.
+- **Documentation:** Creative Commons Attribution 4.0 International
+  (CC-BY-4.0). See `LICENSE-docs`. Applies to Markdown under `docs/`
+  and to the policy files at the repository root (`PLAN.md`,
+  `README.md`, `CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`,
+  `PROVENANCE.md`).
 
-Contributions are accepted under the DCO (see `CONTRIBUTING.md`). By
-opening a PR you agree that your contribution will be released under
-whatever permissive license the project settles on (Apache-2.0, BSD-3, or
-MIT). If that is not acceptable, wait for the decision to land.
+Contributions are accepted under the DCO (see `CONTRIBUTING.md`). A CLA
+derived from the Apache ICLA/CCLA will follow (see task in `PLAN.md`
+sect. 11.7).

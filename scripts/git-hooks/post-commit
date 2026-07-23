@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 ## gabbro post-commit hook: append the latest commit as a bullet in
 ## HISTORY.md, under the "Commits" section marker.
 ##

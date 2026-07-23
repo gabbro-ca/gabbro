@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 ## history_add: prepend a dated Event bullet to HISTORY.md.
 ##
 ## usage:  scripts/history_add.sh "message"

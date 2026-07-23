@@ -36,11 +36,16 @@ You MUST NOT:
 Every source file, no exceptions:
 
 ```
-SPDX-License-Identifier: <once we pick a license>
+SPDX-License-Identifier: Apache-2.0
 SPDX-FileCopyrightText: <year> The gabbro authors
 Provenance: <one of the three forms below>
 Algorithm:  <paper citation, if applicable>
 ```
+
+Documentation files (Markdown under `docs/`, plus `PLAN.md`, `README.md`,
+`CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`, `PROVENANCE.md`) are
+covered by CC-BY-4.0 (see `LICENSE-docs`) and do not need per-file SPDX
+headers.
 
 `Provenance:` is exactly one of:
 

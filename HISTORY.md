@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-07-23  LICENSE landed: Apache-2.0 for code, CC-BY-4.0 for docs. SPDX headers backfilled on scripts/ and spikes/. Phase 0 exits.
 - 2026-07-10  Flow engine spike: 330-line bespoke DAG plans 50 nodes in 1 ms warm, 5000 in 2 ms; 7 rebuild scenarios pass. Decision recorded in ADR 0004.
 - 2026-07-10  Phase 0 I/O exit criterion met: 54/54 corpus files round-trip cleanly through the 207-line prototype reader. openSeaSeis noted as a Phase-5 SEG-Y donor pending audit.
 - 2026-07-10  RSF spec second empirical pass: separator 0x0c0c04 confirmed; ascii_float, xdr_float, DATAPATH, 4D/5D all closed.

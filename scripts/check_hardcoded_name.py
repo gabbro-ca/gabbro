@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 '''
 check_hardcoded_name: fail if the project name literal appears outside
 the allowlist. keeps the name a single-constant configuration.
@@ -75,6 +78,11 @@ def main() -> int:
         except Exception:
             continue
         for i, line in enumerate(text.splitlines(), 1):
+            ## SPDX copyright headers are required to name the project;
+            ## they are not the kind of hardcoded reference this gate
+            ## exists to prevent.
+            if 'SPDX-FileCopyrightText' in line:
+                continue
             if pattern.search(line):
                 violations.append(f'{rel}:{i}: {line.strip()}')
 

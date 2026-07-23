@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 '''
 rename_project: replace the previous name/prefix constants with the ones
 currently in meta/project.toml, across every file that was generated

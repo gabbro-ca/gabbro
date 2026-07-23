@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 ## generate corner-case .rsf files by driving installed Madagascar
 ## binaries as a black box, so scripts/rsf_probe.py can observe every
 ## data_format variant, the stdin inline-payload separator, DATAPATH

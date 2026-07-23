@@ -3,6 +3,9 @@
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
 
+Code is released under the Apache License 2.0 (see `LICENSE`).
+Documentation is released under CC-BY-4.0 (see `LICENSE-docs`).
+
 ## 1. Developer Certificate of Origin (DCO) and CLA
 
 Two lightweight legal steps are required before your PR can merge:

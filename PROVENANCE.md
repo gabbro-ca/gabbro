@@ -119,6 +119,22 @@ Format per entry:
              actual per-file audit deferred to Phase 5 / Phase 6.
 - copied?:   no.
 
+### LICENSE, LICENSE-docs
+- source:    canonical texts. LICENSE is Apache License 2.0 verbatim
+             from https://www.apache.org/licenses/LICENSE-2.0.txt.
+             LICENSE-docs is Creative Commons Attribution 4.0
+             International verbatim from
+             https://creativecommons.org/licenses/by/4.0/legalcode.txt.
+- consulted: 2026-07-23
+- by:        aaronjgirard
+- what:      the two license texts adopted for the project. Apache-2.0
+             covers all source files; CC-BY-4.0 covers documentation
+             (Markdown under docs/ and the root policy files). SPDX
+             identifiers Apache-2.0 and CC-BY-4.0 apply respectively.
+- copied?:   yes, both verbatim. Apache-2.0 permits reuse of the
+             license text; CC-BY-4.0 is itself a permissive license
+             whose canonical text is intended to be redistributed.
+
 ### spikes/flow_bespoke/, docs/design/flow-engine-tradeoff.md, docs/adr/0004-flow-engine.md
 - source:    PLAN.md sect. 6 and sect. 8. public documentation of
              Snakemake (rule/wildcard DSL, SLURM executor,

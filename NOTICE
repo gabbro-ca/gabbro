@@ -1,6 +1,13 @@
 gabbro
 Copyright 2026 The gabbro authors
 
+Licensed under the Apache License, Version 2.0 (the "License"); you may
+not use this file except in compliance with the License. A copy of the
+License is in the file LICENSE at the root of this source tree, and is
+also available at http://www.apache.org/licenses/LICENSE-2.0
+
+Documentation is licensed under CC-BY-4.0; see LICENSE-docs.
+
 This project is an independent, clean-room implementation. It does not
 incorporate source code from Madagascar (m8r), Seismic Un*x, or any
 other pre-existing seismic-processing package. See PLAN.md section 3

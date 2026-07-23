@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
 '''
 reserve_pypi_names: build placeholder source distributions for each
 package name we want to hold on pypi, then print the twine upload
@@ -28,10 +31,9 @@ project_url = 'https://github.com/gabbro-ca/gabbro'
 author_name = 'Aaron Girard'
 author_mail = 'aaron.j.girard@gmail.com'
 
-## license is omitted until the project decides on one. this is PEP 621
-## compliant. once a license is chosen it becomes a plain SPDX string,
-## e.g. license = "Apache-2.0". avoid the deprecated `{text = "..."}`
-## table form (setuptools drops it 2027-02-18).
+## PEP 621 metadata. license is a plain SPDX string per PEP 639;
+## the deprecated `{text = "..."}` table form is avoided (setuptools
+## drops it 2027-02-18).
 pyproject_tmpl = '''[build-system]
 requires      = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
@@ -42,6 +44,7 @@ version         = "0.0.0"
 description     = "Placeholder. {desc}. See {url}."
 readme          = "README.md"
 requires-python = ">=3.10"
+license         = "Apache-2.0"
 authors         = [ {{ name = "{author}", email = "{mail}" }} ]
 
 [project.urls]
