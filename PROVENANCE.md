@@ -119,6 +119,36 @@ Format per entry:
              actual per-file audit deferred to Phase 5 / Phase 6.
 - copied?:   no.
 
+### CLA/ICLA.md, CLA/CCLA.md, CLA/README.md
+- source:    the Apache Software Foundation Individual Contributor
+             License Agreement v2.2 (https://www.apache.org/licenses/icla.pdf)
+             and Corporate Contributor License Agreement v r190612
+             (https://www.apache.org/licenses/cla-corporate.pdf).
+- consulted: 2026-07-23
+- by:        aaronjgirard
+- what:      DRAFT project CLAs adapted from the Apache templates.
+             The load-bearing legal paragraphs (definitions,
+             copyright grant, patent grant, representations,
+             warranty disclaimer, third-party works, notification)
+             are preserved verbatim from the Apache text. The
+             adaptations replace ASF-specific references with
+             gabbro-project equivalents (party name, contact,
+             submission workflow) and add a DRAFT banner. Status
+             is DRAFT pending counsel review. See CLA/README.md.
+- copied?:   yes, the license-grant sections are verbatim from the
+             Apache CLA templates. Apache licenses the CLA texts
+             for reuse in other projects.
+
+### docs/adr/0005-maintainers.md
+- source:    project decision by the initial maintainers.
+- consulted: 2026-07-23
+- by:        aaronjgirard, jshragge
+- what:      names Aaron Girard and Jeffrey Shragge as the initial
+             maintainers, satisfying the party-naming requirement
+             in CLA/README.md and the "initial maintainers"
+             reference in CONTRIBUTING.md sect. 1b.
+- copied?:   no. original.
+
 ### LICENSE, LICENSE-docs
 - source:    canonical texts. LICENSE is Apache License 2.0 verbatim
              from https://www.apache.org/licenses/LICENSE-2.0.txt.

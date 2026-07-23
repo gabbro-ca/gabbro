@@ -42,6 +42,7 @@ allow_dirs = {
     'docs/design',              # phase 0: design notes reference the name
     'docs/specs',
     'spikes',                  # throwaway spikes reference the project
+    'CLA',                     # CLA drafts name the project as party
     '.git',
 }
 
