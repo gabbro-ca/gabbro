@@ -50,6 +50,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9faaee0` (2026-08-17) phase 1 prep: decide rsf output compatibility and platform support
 - `7b5fe36` (2026-07-23) phase 0: draft CLA (ICLA + CCLA) and record initial maintainers
 - `8d15fea` (2026-07-23) phase 0: land Apache-2.0 (code) and CC-BY-4.0 (docs), backfill SPDX headers
 - `3322422` (2026-07-10) phase 0: flow-engine spike, tradeoff doc, ADR 0004
