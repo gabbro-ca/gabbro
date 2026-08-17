@@ -1,8 +1,9 @@
 # RSF v1 (specification, in progress)
 
-**Status:** draft. First empirical pass complete against a 54-file
-corpus (2026-07-10). Two known gaps remain, listed at the bottom.
-Do not treat as normative yet.
+**Status:** draft. Two empirical passes complete against a 54-file
+corpus and a generated corner-case corpus (2026-07-10), plus a
+third pass on writer conventions (2026-08-17). Known gaps are
+listed at the bottom. Do not treat as normative yet.
 
 ## Method
 
@@ -156,6 +157,81 @@ The `.datapath` file mechanism was not exercised in this pass.
 `d<k>=1`, `o<k>=0` (defaults). Chained spraying yields 3D, 4D,
 and 5D files with identical grammar to 2D files. `n4..n9` behave
 the same as `n1..n3`.
+
+## Third pass (2026-08-17, writer conventions)
+
+`scripts/probe_m8r_formatting.sh` drove `sfspike`, `sfmath`, `sfdd`
+and `sfin` as a black box to characterize how the m8r writer
+formats numeric values. This pass exists to settle `PLAN.md`
+sect. 11 item 9; the decision it feeds is ADR 0006.
+
+Everything below describes **the m8r writer**, for reference. It
+is not a constraint on the gabbro writer; see ADR 0006 for where
+we deliberately diverge.
+
+### Numeric token formatting (confirmed)
+
+Header numeric values are formatted with C `%g` at default
+precision, that is six significant digits. Observed input to
+emitted token:
+
+    1                     ->  1
+    0.5                   ->  0.5
+    0.0001                ->  0.0001
+    0.00001               ->  1e-05
+    3.14159265358979      ->  3.14159
+    0.0041234567891234    ->  0.00412346
+    1234567               ->  1.23457e+06
+    1e20                  ->  1e+20
+    -0                    ->  -0
+
+Axis origins use the same formatter as axis intervals.
+
+### Header floats are single precision (confirmed)
+
+Two observations pin this down:
+
+- `1e-45` is emitted as `1.4013e-45`, the nearest float32
+  denormal, so the value passed through a 32-bit float.
+- `1e40` exceeds the float32 range, and rather than emitting
+  `inf` the writer **rejects the parameter entirely** and falls
+  back to the tool's own default. A reader should therefore not
+  expect to see `inf` or `nan` tokens from this writer.
+
+Six significant digits is fewer than the nine required to
+round-trip a float32 exactly, so m8r's own header write is lossy.
+
+### Key emission order (confirmed)
+
+Deterministic across identical runs, but it is the writer's
+internal order: neither sorted, nor the order the keys were given
+on the command line, nor axis-grouped. A reader must not depend
+on key order. Two runs of the same command differ only in the
+history line's timestamp and in the `in=` filename.
+
+### Header framing (confirmed)
+
+A header whose payload lives in a sidecar file ends with an
+ordinary newline and **no** separator sequence. The
+`\x0c\x0c\x04` separator appears only when the payload is inline
+in the same stream, as documented in the second pass above.
+
+The header opens with a history line carrying tool version, tool
+name, working directory, `user@host`, and a wall-clock timestamp,
+followed by a blank line. Subsequent `key=value` tokens are one
+per line, each preceded by a tab. Neither the tab nor the history
+line is required by the reader: a tab-free, history-free header
+is parsed correctly (verified with `sfin`).
+
+### `ascii_float` payload layout (confirmed)
+
+Refines the second-pass observation. Tokens are `%g` at the same
+six significant digits, eight per line, each followed by a single
+space, including the last token on a line, which is therefore
+followed by a space and then a newline. The file ends with a
+newline. As stated in the second pass, a reader must treat any
+run of whitespace as a separator and must not depend on the
+line length.
 
 ## Remaining known gaps
 

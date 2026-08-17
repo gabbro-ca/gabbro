@@ -33,6 +33,7 @@ allow_files = {
     'scripts/history_add.sh',
     'scripts/git-hooks/post-commit',    # references the project in a comment
     'scripts/generate_corner_cases.sh', # references the project in a comment
+    'scripts/probe_m8r_formatting.sh',  # references the project in a comment
     'scripts/rsf_reader_prototype.py',  # references the project in a comment
     '.github/workflows/ci.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir

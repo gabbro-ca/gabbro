@@ -165,6 +165,39 @@ Format per entry:
              license text; CC-BY-4.0 is itself a permissive license
              whose canonical text is intended to be redistributed.
 
+### scripts/probe_m8r_formatting.sh, docs/specs/rsf-v1.md (third pass), docs/adr/0006-rsf-output-compatibility.md
+- source:    installed m8r binaries (sfspike, sfmath, sfdd, sfin) run
+             as a black box in a scratch directory. the observed
+             header text and payload bytes they produced. no m8r
+             source, wiki, or docs consulted.
+- consulted: 2026-08-17
+- by:        aaronjgirard
+- what:      characterized the m8r writer's numeric formatting as C
+             `%g` at six significant digits over single-precision
+             values; established that its header write is therefore
+             lossy relative to float32; confirmed key emission order
+             is deterministic but internal; confirmed a sidecar
+             header carries no separator sequence; refined the
+             ascii_float payload layout to eight tokens per line
+             with a trailing space; verified the reader accepts a
+             full-precision, tab-free, history-free header. this is
+             the evidence base for ADR 0006.
+- copied?:   no. observations were made from program output alone,
+             which is not covered by the program's copyright
+             (CLEANROOM.md sect. 2). generated .rsf files live in a
+             scratch dir and are not committed.
+
+### docs/adr/0007-platform-support.md
+- source:    project decision by the maintainers.
+- consulted: 2026-08-17
+- by:        aaronjgirard
+- what:      resolves PLAN.md sect. 11 item 6. names the three
+             supported platforms (manylinux_2_28 x86-64,
+             manylinux_2_28 aarch64, macOS arm64) and defers
+             Windows indefinitely, superseding the "best-effort"
+             line in PLAN.md sect. 7.2.
+- copied?:   no. original.
+
 ### spikes/flow_bespoke/, docs/design/flow-engine-tradeoff.md, docs/adr/0004-flow-engine.md
 - source:    PLAN.md sect. 6 and sect. 8. public documentation of
              Snakemake (rule/wildcard DSL, SLURM executor,

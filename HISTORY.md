@@ -20,6 +20,8 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-17  PLAN sect. 11 item 9 decided: RSF output compatibility is payload byte identity plus value equivalence, not header byte identity. m8r writer measured as %g at six significant digits over float32, therefore lossy. ADR 0006.
+- 2026-08-17  PLAN sect. 11 item 6 decided: three supported platforms (manylinux_2_28 x86-64 and aarch64, macOS arm64). Windows deferred indefinitely. ADR 0007.
 - 2026-07-23  CLA drafts landed (DRAFT status): CLA/ICLA.md and CLA/CCLA.md adapted from Apache templates. ADR 0005 names initial maintainers (Aaron Girard, Jeffrey Shragge).
 - 2026-07-23  LICENSE landed: Apache-2.0 for code, CC-BY-4.0 for docs. SPDX headers backfilled on scripts/ and spikes/. Phase 0 exits.
 - 2026-07-10  Flow engine spike: 330-line bespoke DAG plans 50 nodes in 1 ms warm, 5000 in 2 ms; 7 rebuild scenarios pass. Decision recorded in ADR 0004.
