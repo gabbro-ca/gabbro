@@ -45,6 +45,14 @@ allow_dirs = {
     'spikes',                  # throwaway spikes reference the project
     'CLA',                     # CLA drafts name the project as party
     '.git',
+    ## the python package is named for the project, so an import path
+    ## states the name by construction and no amount of templating can
+    ## avoid it. renaming means moving python/<name>/ and rewriting the
+    ## imports, which is what scripts/rename_project.py is for. the c
+    ## side has no equivalent problem: it uses the derived prefix and
+    ## reads the name from meta/project.toml at build time.
+    'python',
+    'tests',                   # tests import the package by name
 }
 
 skip_dirs = {'.git', '.claude', '.venv', 'venv', '__pycache__',

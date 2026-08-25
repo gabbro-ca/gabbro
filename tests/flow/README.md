@@ -7,8 +7,10 @@ stake is release-blocking and retrofitting tests to code tends to
 produce tests that agree with the code.
 
 ```
-python3 tests/flow/run_scenarios.py                       # the bespoke spike
-python3 tests/flow/run_scenarios.py --engine mutant-never # prove it can fail
+python3 tests/flow/run_scenarios.py                        # the engine
+python3 tests/flow/run_scenarios.py --engine mutant-never  # prove it can fail
+python3 tests/flow/run_scenarios.py --engine bespoke-spike # the old spike
+python3 tests/flow/bench.py                                # the timing budget
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
@@ -49,9 +51,13 @@ of trusting the result:
 
 | engine | behaviour | expected |
 |---|---|---|
-| `mutant-never` | always reports up to date | 16 CRITICAL |
+| `flow` | the engine | 28 pass, 0 fail, 0 gaps |
+| `mutant-never` | always reports up to date | 21 fail, most CRITICAL |
 | `mutant-always` | always rebuilds everything | fails every zero-rebuild scenario |
-| `bespoke-spike` | the real thing | 21 pass, 1 fail, 3 gaps, 0 critical |
+| `bespoke-spike` | the throwaway spike | 21 pass, 1 fail, 3 gaps |
+
+The mutants wrap the **real** engine, so what they prove is that the
+suite can fail against the thing being shipped, not against a stand-in.
 
 `mutant-never` is the fatal defect in its purest form. If a change ever
 makes it pass, the suite has stopped testing anything.
@@ -61,9 +67,9 @@ empty outputs as agreement and reported a clean result for weeks' worth
 of confidence it had not earned. A test that cannot fail is worse than
 no test, because it is believed.
 
-## Twenty-five, not twenty
+## Twenty-eight, not twenty
 
-`PLAN.md` asks for twenty. There are twenty-five, because the seven
+`PLAN.md` asks for twenty. There are twenty-eight, because the seven
 categories it names (param change, input touch, input content change,
 tool rebuild, env change, output deleted, output corrupted) leave gaps
 between them where caching bugs actually live. The extras:
@@ -82,16 +88,28 @@ between them where caching bugs actually live. The extras:
   alone reports up to date and leaves the wrong file there forever.
 - **24** cache deleted. Losing the cache may cost time; it may never
   cost correctness.
+- **26 to 28** the criterion also says `why` must explain each. An
+  explanation that says "the key did not match" is true and useless, so
+  these require the specific cause to appear, and require the chain to
+  be walked back to a cause four stages upstream.
 
-## Current state against the spike
+## State
 
-One failure and three gaps, all of them things `PLAN.md` sect. 6.4
-specifies and the throwaway spike never implemented:
+The engine passes 28 of 28, with no gaps. The four items that failed
+against the throwaway spike were the four components its task key was
+missing, and the engine has all five from its first commit:
 
-- **12** the spike hashes the parameter dict verbatim instead of
-  resolving defaults first.
-- **13** no tool-binary hash in the task key.
-- **15, 16** no environment allowlist in the task key.
+| component | what it catches |
+|---|---|
+| `tool_identity` | a rebuilt binary, not just a bumped version string |
+| `canonical_params` | declared defaults resolved, so stating one is the same as omitting it |
+| `input_digests` | content, tiered through a stat fingerprint |
+| `env_subset` | an allowlist, never the whole environment |
+| `engine_version` | a blunt instrument for when the key's meaning changes |
 
-That list is the Phase 3 work, and it was produced by the suite rather
-than by guessing.
+Timing, from `bench.py`, against a budget of 100 ms and 2 s:
+
+| | measured | budget |
+|---|---|---|
+| 50-node flow, warm plan | 0.71 ms | 100 ms |
+| 5000-node chain, plan | 1.9 ms | 2000 ms |

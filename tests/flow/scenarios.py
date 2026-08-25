@@ -354,6 +354,41 @@ def s25_downstream_task_added(adapter, root):
     return _cmp('25 downstream task added', adapter.plan(h), {'extra_00'})
 
 
+## ---- explanation ---------------------------------------------------------
+## PLAN sect. 8 asks not only that the right things rebuild but that
+## `why` explains each. an explanation that says "the key did not match"
+## is true and useless, so these require the specific cause to appear.
+
+def s26_why_names_the_param(adapter, root):
+    spec, h = _steady(adapter, root)
+    adapter.set_params(h, 'window_05',
+                       {**spec.by_name('window_05').params, 'j1': 9})
+    msg = adapter.why(h, 'window_05')
+    ok  = 'j1' in msg and '9' in msg
+    return Result('26 why names the parameter that changed', ok,
+                  '' if ok else f'said: {msg!r}')
+
+
+def s27_why_follows_the_chain(adapter, root):
+    '''the target itself did not change; something four stages upstream
+    did. the explanation has to walk back to it.'''
+    spec, h = _steady(adapter, root)
+    adapter.set_params(h, 'window_06',
+                       {**spec.by_name('window_06').params, 'j1': 9})
+    msg = adapter.why(h, 'stack_06')
+    ok  = 'window_06' in msg and 'j1' in msg
+    return Result('27 why follows the chain to the cause', ok,
+                  '' if ok else f'said: {msg!r}')
+
+
+def s28_why_on_a_current_target(adapter, root):
+    _spec, h = _steady(adapter, root)
+    msg = adapter.why(h, 'stack_07')
+    ok  = 'up to date' in msg
+    return Result('28 why on a target that is current', ok,
+                  '' if ok else f'said: {msg!r}')
+
+
 ALL = [
     s01_input_content_changed,
     s02_input_touched_only,
@@ -380,4 +415,7 @@ ALL = [
     s23_params_returned_to_original,
     s24_cache_deleted,
     s25_downstream_task_added,
+    s26_why_names_the_param,
+    s27_why_follows_the_chain,
+    s28_why_on_a_current_target,
 ]

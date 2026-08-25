@@ -12,6 +12,7 @@ its engine lacks, and the runner reports that as a gap rather than as
 a pass or a failure, because "cannot answer" and "answered wrongly"
 are different findings.
 '''
+import os
 from pathlib import Path
 
 from spec import mock_payload
@@ -62,6 +63,92 @@ class EngineAdapter:
 
     def add_task(self, handle, name, tool, inputs, output, params, tool_id):
         raise Unsupported('add_task')
+
+
+class FlowAdapter(EngineAdapter):
+    '''the real engine, python/gabbro/flow.
+
+    every perturbation the suite can express is expressible here, which
+    is the point: the four gaps and the failure against the spike were
+    the four things its task key was missing.
+    '''
+
+    name = 'gabbro.flow'
+
+    def __init__(self, module, spec_module):
+        self.mod  = module
+        self.spec = spec_module
+
+    def build(self, spec):
+        flow = self.mod.Flow(workdir=spec.root / '.flow',
+                             env=dict(os.environ),
+                             allowlist=list(self.spec.ENV_ALLOWLIST))
+        for tool in self.spec.STAGES + ['node']:
+            flow.tool(self.mod.ToolInfo(
+                name=tool,
+                tool_id=f'{tool}@0.1',
+                ## the binary is not a real file in this suite, so the
+                ## digest is supplied outright. a real flow points at
+                ## the executable and lets the cache hash it.
+                binary_hash=f'{tool}-binary-v1',
+                defaults=dict(self.spec.IMPLICIT_DEFAULTS.get(tool, {}))))
+        for t in spec.tasks:
+            flow.add(self._task(t))
+        return {'flow': flow, 'spec': spec}
+
+    def _task(self, t):
+        tool = t.tool
+        mock = self.spec.mock_payload
+
+        def action(inputs, output, params, _tool=tool):
+            Path(output).parent.mkdir(parents=True, exist_ok=True)
+            Path(output).write_bytes(mock(_tool, inputs, params))
+
+        return self.mod.Task(name=t.name, tool=tool, inputs=list(t.inputs),
+                             output=t.output, params=dict(t.params),
+                             action=action)
+
+    def run(self, handle):
+        handle['flow'].run()
+
+    def plan(self, handle, verify='stat'):
+        return handle['flow'].stale(verify=verify)
+
+    def why(self, handle, task_name):
+        return handle['flow'].why(task_name)
+
+    def set_params(self, handle, task_name, params):
+        handle['flow'].by_name[task_name].params = dict(params)
+
+    def set_tool_id(self, handle, tool, tool_id):
+        handle['flow'].tools[tool].tool_id = tool_id
+
+    def set_tool_hash(self, handle, tool, digest):
+        handle['flow'].tools[tool].binary_hash = digest
+
+    def set_env(self, handle, env):
+        handle['flow'].env.update(env)
+
+    def set_engine_version(self, handle, version):
+        handle['flow'].engine_version = version
+
+    def drop_cache(self, handle):
+        flow = handle['flow']
+        flow.cache.close()
+        db = Path(flow.cache.path)
+        if db.exists():
+            db.unlink()
+        for extra in (db.with_suffix('.db-wal'), db.with_suffix('.db-shm')):
+            if extra.exists():
+                extra.unlink()
+        flow.cache = self.mod.Cache(db)
+
+    def add_task(self, handle, name, tool, inputs, output, params, tool_id):
+        t = self.spec.TaskSpec(name=name, tool=tool, inputs=list(inputs),
+                               output=output, params=dict(params),
+                               tool_id=tool_id)
+        handle['spec'].tasks.append(t)
+        handle['flow'].add(self._task(t))
 
 
 class MutantAdapter(EngineAdapter):

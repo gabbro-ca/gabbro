@@ -29,8 +29,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import scenarios                                                    # noqa: E402
-from adapters import (BespokeSpikeAdapter, MutantAdapter,           # noqa: E402
-                      Unsupported)
+from adapters import (BespokeSpikeAdapter, FlowAdapter,             # noqa: E402
+                      MutantAdapter, Unsupported)
 
 
 def _spike_adapter():
@@ -41,21 +41,33 @@ def _spike_adapter():
     return BespokeSpikeAdapter(engine)
 
 
+def _flow_adapter():
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    import spec
+    from gabbro import flow
+
+    return FlowAdapter(flow, spec)
+
+
 def load_engine(name):
+    if name in ('flow', 'gabbro.flow'):
+        return _flow_adapter()
     if name == 'bespoke-spike':
         return _spike_adapter()
     ## the two mutants exist to prove the suite can fail. see
     ## MutantAdapter for why that is worth a command-line flag.
+    ## the mutants wrap the real engine, so that what they prove is
+    ## that the suite can fail against the thing being shipped.
     if name == 'mutant-never':
-        return MutantAdapter(_spike_adapter(), mode='never')
+        return MutantAdapter(_flow_adapter(), mode='never')
     if name == 'mutant-always':
-        return MutantAdapter(_spike_adapter(), mode='always')
+        return MutantAdapter(_flow_adapter(), mode='always')
     raise SystemExit(f'no adapter named {name!r}')
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    ap.add_argument('--engine', default='bespoke-spike')
+    ap.add_argument('--engine', default='flow')
     ap.add_argument('--workdir', default='/tmp/flow-scenarios')
     ap.add_argument('--verbose', action='store_true')
     args = ap.parse_args()

@@ -101,6 +101,45 @@ jobs:
           "$cmake_bin" --version
           ./build-make/gb list
 
+  ## the flow engine is stdlib python, so this job installs nothing.
+  flow:
+    name: flow engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: perturbation suite (PLAN sect. 8 exit criterion)
+        run: python3 tests/flow/run_scenarios.py
+
+      - name: planning budget
+        run: python3 tests/flow/bench.py
+
+      ## a suite that cannot fail is worse than none. these two runs
+      ## assert that it still catches a deliberately broken engine.
+      - name: the suite must reject an engine that never rebuilds
+        run: |
+          if python3 tests/flow/run_scenarios.py --engine mutant-never \
+               --workdir /tmp/mn > /tmp/mn.log 2>&1; then
+            echo "the suite passed an engine that reports everything up to date" >&2
+            cat /tmp/mn.log >&2
+            exit 1
+          fi
+          echo "ok: rejected."
+
+      - name: the suite must reject an engine that always rebuilds
+        run: |
+          if python3 tests/flow/run_scenarios.py --engine mutant-always \
+               --workdir /tmp/ma > /tmp/ma.log 2>&1; then
+            echo "the suite passed an engine that rebuilds unconditionally" >&2
+            cat /tmp/ma.log >&2
+            exit 1
+          fi
+          echo "ok: rejected."
+
   sanitizers:
     name: asan + ubsan
     runs-on: ubuntu-latest
