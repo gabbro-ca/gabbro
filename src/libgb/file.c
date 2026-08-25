@@ -6,6 +6,8 @@
  *             identity and value equivalence; no history line).
  */
 #include <ctype.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -549,6 +551,49 @@ static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
     return 0;
 }
 
+#ifndef GB_PATH_MAX
+#define GB_PATH_MAX 4096
+#endif
+
+/* recover the path behind an open descriptor, when it names a regular
+ * file. a header arriving on a redirected stream still has a file
+ * behind it, and knowing which one lets a relative in= resolve against
+ * that file's own directory, which is what it means, instead of
+ * against whatever directory the reader happens to be sitting in.
+ *
+ * a pipe has no such path, which the S_ISREG test rejects. anything
+ * this cannot answer falls back to the working directory, so a wrong
+ * guess here costs nothing that was not already lost. */
+static int fd_path(int fd, char *buf, size_t cap)
+{
+    struct stat st;
+
+    if (fd < 0)                                  return -1;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) return -1;
+
+#if defined(__APPLE__)
+    if (cap < PATH_MAX)                          return -1;
+    return (fcntl(fd, F_GETPATH, buf) == -1) ? -1 : 0;
+#elif defined(__linux__)
+    {
+        char    link[64];
+        ssize_t n;
+
+        snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+        n = readlink(link, buf, cap - 1);
+        if (n < 0) return -1;
+        buf[n] = '\0';
+        /* a since-deleted file reads back with a suffix; the open that
+         * follows would fail anyway, and the caller falls back. */
+        return 0;
+    }
+#else
+    (void)buf;
+    (void)cap;
+    return -1;
+#endif
+}
+
 /* join the directory of the header path with a relative in= value. */
 static char *resolve_sidecar(const char *hdr_path, const char *in_val)
 {
@@ -577,6 +622,8 @@ gb_file *gb_open_read(const char *path, gb_error *err)
     long        sep  = -1;
     const char *fmt_name;
     const char *in_val;
+    const char *resolve_from;
+    char        stream_path[GB_PATH_MAX];
 
     gb_error_clear(err);
     f = alloc_handle(err);
@@ -654,13 +701,35 @@ gb_file *gb_open_read(const char *path, gb_error *err)
         return NULL;
     }
 
-    f->pay_path = resolve_sidecar(path, in_val);
+    /* prefer the header's own directory. when the header came in on a
+     * redirected stream there is no path argument, but the descriptor
+     * still knows which file it is reading. */
+    resolve_from = path;
+    if (resolve_from == NULL &&
+        fd_path(fileno(f->hdr_fp), stream_path, sizeof stream_path) == 0)
+        resolve_from = stream_path;
+
+    f->pay_path = resolve_sidecar(resolve_from, in_val);
     if (f->pay_path == NULL) {
         gb_error_set(err, GB_E_NOMEM, "cannot resolve payload path");
         free_handle(f);
         return NULL;
     }
     f->pay_fp = fopen(f->pay_path, "rb");
+
+    /* the recovered directory is a better guess, not a promise. if the
+     * sidecar is not there, fall back to the working directory. */
+    if (f->pay_fp == NULL && resolve_from == stream_path) {
+        free(f->pay_path);
+        f->pay_path = dup_str(in_val);
+        if (f->pay_path == NULL) {
+            gb_error_set(err, GB_E_NOMEM, "cannot resolve payload path");
+            free_handle(f);
+            return NULL;
+        }
+        f->pay_fp = fopen(f->pay_path, "rb");
+    }
+
     if (f->pay_fp == NULL) {
         gb_error_set(err, GB_E_IO, "cannot open payload '%s'", f->pay_path);
         free_handle(f);

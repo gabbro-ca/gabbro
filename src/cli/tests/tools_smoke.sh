@@ -77,6 +77,18 @@ check "in via stdin" "in:" \
 check "in via stdin resolves a relative sidecar" "6" \
     "$(cd "$WORK" && "$GB"attr want=total < a.rsf)"
 
+# a redirected stream still has a file behind it, so a relative sidecar
+# resolves against that file's directory rather than the caller's.
+mkdir -p "$WORK/sub"
+cp "$WORK/a.rsf" "$WORK/a.rsf@" "$WORK/sub/"
+check "redirect resolves against the stream's own directory" "6" \
+    "$("$GB"attr want=total < "$WORK/sub/a.rsf")"
+check "named argument still resolves too" "6" \
+    "$("$GB"attr want=total "$WORK/sub/a.rsf")"
+# a pipe has no path to recover, so this one legitimately cannot resolve.
+check "a pipe with no resolvable sidecar fails cleanly" "1" \
+    "$(cat "$WORK/sub/a.rsf" | "$GB"attr want=total > /dev/null 2>&1; echo $?)"
+
 # the multicall binary and the symlink are the same code path.
 check "multicall dispatch" \
     "$("$GB"in "$WORK/a.rsf")" \

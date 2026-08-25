@@ -70,8 +70,12 @@ def parse(text: str) -> dict:
     return out
 
 def run(cmd, path, timeout=60):
+    '''both tools are run with the corpus directory as the working
+    directory. two of the corpus files name their sidecar relatively,
+    and from anywhere else neither tool can resolve them.'''
     with open(path, 'rb') as fin:
         p = subprocess.run(cmd, stdin=fin, capture_output=True, timeout=timeout,
+                           cwd=path.parent,
                            env={**os.environ, 'DATAPATH': ''})
     return p.stdout.decode(errors='replace')
 
@@ -99,6 +103,14 @@ def main() -> int:
             theirs = run([args.sfin], path)
         except Exception as e:
             print(f'ERR   {path.name}: {type(e).__name__}: {e}')
+            continue
+
+        ## two tools that both produced nothing are not in agreement,
+        ## they have both failed. counting that as a match is how an
+        ## unresolvable sidecar once passed this check silently.
+        if not ours.strip() or not theirs.strip():
+            print(f'EMPTY {path.name}: ours={len(ours)} bytes, '
+                  f'theirs={len(theirs)} bytes')
             continue
 
         same_text = ours == theirs

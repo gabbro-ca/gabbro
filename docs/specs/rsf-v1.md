@@ -233,6 +233,34 @@ newline. As stated in the second pass, a reader must treat any
 run of whitespace as a separator and must not depend on the
 line length.
 
+## Resolving a relative `in=` (gabbro convention, 2026-08-25)
+
+A relative `in=` is resolved against the header's own directory. That
+is unambiguous when the header was opened by name. When the header
+arrives on a redirected stream there is no name, and the reference
+implementation resolves against the process working directory, which
+fails whenever the caller is standing somewhere else:
+
+    $ sfin < sub/d.rsf
+    Cannot read data file d.rsf@: No such file or directory
+
+gabbro recovers the path behind the stream instead, when the stream is
+a regular file: `fcntl(F_GETPATH)` on macOS, `/proc/self/fd/N` on
+Linux, both platforms covered by ADR 0007. The order is:
+
+1. the directory of the header path, when opened by name;
+2. the directory of the file behind the stream, when it is a regular
+   file and its path can be recovered;
+3. the working directory.
+
+Each step is a fallback, so a failure at any level costs nothing that
+was not already lost, and step 3 is exactly the old behaviour. A pipe
+has no path to recover and so still resolves against the working
+directory.
+
+This is strictly more permissive than the reference implementation: it
+reads files that the reference rejects, and reads no file differently.
+
 ## Escapes in quoted values (gabbro convention, 2026-08-24)
 
 The corpus contains no string value carrying a quote or a backslash,

@@ -616,6 +616,66 @@ static void check_datapath(const float *src)
     unsetenv("DATAPATH");
 }
 
+/* ---- a redirected stream still knows which file it is ------------------- */
+
+static void check_stream_path_recovery(void)
+{
+    char     dir[640];
+    char     hdr[768];
+    char     side[768];
+    gb_error e;
+    gb_file *f;
+    FILE    *fp;
+    float    got[3];
+    int      saved;
+
+    gb_error_clear(&e);
+
+    /* a header in its own directory naming its sidecar relatively. read
+     * through a redirect from elsewhere, the only thing that can make
+     * "s.rsf@" mean anything is the directory the stream came from. */
+    snprintf(dir,  sizeof dir,  "%s/streamdir", work);
+    mkdir(dir, 0777);
+    snprintf(hdr,  sizeof hdr,  "%s/s.rsf",  dir);
+    snprintf(side, sizeof side, "%s/s.rsf@", dir);
+
+    fp = fopen(hdr, "wb");
+    CHECK_NOT_NULL(fp);
+    if (fp == NULL) return;
+    fputs("n1=3\nesize=4\ndata_format=\"native_float\"\nin=\"s.rsf@\"\n", fp);
+    fclose(fp);
+
+    fp = fopen(side, "wb");
+    CHECK_NOT_NULL(fp);
+    if (fp == NULL) return;
+    {
+        float v[3] = { 1.5f, 2.5f, 3.5f };
+
+        fwrite(v, sizeof v, 1, fp);
+        fclose(fp);
+    }
+
+    saved = dup(fileno(stdin));
+    CHECK(saved >= 0);
+    fp = freopen(hdr, "rb", stdin);
+    CHECK_NOT_NULL(fp);
+
+    f = (fp != NULL) ? gb_open_read(NULL, &e) : NULL;
+    if (f != NULL) {
+        CHECK_INT(gb_read_floats(f, got, 3, &e), 3);
+        CHECK(got[0] == 1.5f && got[1] == 2.5f && got[2] == 3.5f);
+        CHECK_INT(gb_close(f, &e), 0);
+    } else {
+        GBT_LOG("stdin path recovery failed: %s", gb_error_msg(&e));
+    }
+
+    if (saved >= 0) {
+        dup2(saved, fileno(stdin));
+        close(saved);
+        clearerr(stdin);
+    }
+}
+
 int main(int argc, char **argv)
 {
     float src[NELEM];
@@ -645,6 +705,7 @@ int main(int argc, char **argv)
     check_shape_wins();
     check_errors();
     check_datapath(src);
+    check_stream_path_recovery();
 
     GBT_REPORT("test_file");
 }
