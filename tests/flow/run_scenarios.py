@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+run the Phase 3 perturbation suite against an engine.
+
+    tests/flow/run_scenarios.py [--engine bespoke-spike] [--workdir DIR]
+
+Three outcomes per scenario:
+
+    pass        the exact expected rebuild set came back
+    FAIL        the wrong set. a FAIL that under-rebuilds is marked
+                CRITICAL, because that is stale output surviving a run,
+                which PLAN sect. 10 calls release-blocking
+    gap         the engine cannot express the perturbation at all
+
+The suite is the specification. It was written before the engine, so
+gaps are expected until Phase 3 closes them, and the gap list is the
+work remaining.
+
+stdlib only. exits nonzero if anything failed.
+'''
+import argparse
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import scenarios                                                    # noqa: E402
+from adapters import (BespokeSpikeAdapter, MutantAdapter,           # noqa: E402
+                      Unsupported)
+
+
+def _spike_adapter():
+    spike = HERE.parent.parent / 'spikes' / 'flow_bespoke'
+    sys.path.insert(0, str(spike))
+    import engine
+
+    return BespokeSpikeAdapter(engine)
+
+
+def load_engine(name):
+    if name == 'bespoke-spike':
+        return _spike_adapter()
+    ## the two mutants exist to prove the suite can fail. see
+    ## MutantAdapter for why that is worth a command-line flag.
+    if name == 'mutant-never':
+        return MutantAdapter(_spike_adapter(), mode='never')
+    if name == 'mutant-always':
+        return MutantAdapter(_spike_adapter(), mode='always')
+    raise SystemExit(f'no adapter named {name!r}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--engine', default='bespoke-spike')
+    ap.add_argument('--workdir', default='/tmp/flow-scenarios')
+    ap.add_argument('--verbose', action='store_true')
+    args = ap.parse_args()
+
+    adapter = load_engine(args.engine)
+    root    = Path(args.workdir)
+
+    passed, failed, gaps, critical = [], [], [], []
+
+    for i, fn in enumerate(scenarios.ALL, 1):
+        case_dir = root / f'case_{i:02d}'
+        try:
+            res = fn(adapter, case_dir)
+        except Unsupported as exc:
+            name = fn.__doc__.strip().splitlines()[0] if fn.__doc__ else fn.__name__
+            gaps.append((fn.__name__, str(exc)))
+            print(f'  gap   {fn.__name__}: engine cannot express {exc}')
+            continue
+        except Exception as exc:                              # noqa: BLE001
+            failed.append((fn.__name__, f'{type(exc).__name__}: {exc}'))
+            print(f'  ERROR {fn.__name__}: {type(exc).__name__}: {exc}')
+            continue
+
+        if res.passed:
+            passed.append(res)
+            extra = f'  ({res.detail})' if res.detail and args.verbose else ''
+            print(f'  pass  {res.name}{extra}')
+        else:
+            failed.append((res.name, res.detail))
+            tag = 'CRITICAL' if res.critical else 'FAIL'
+            print(f'  {tag:8s} {res.name}: {res.detail}')
+            if res.critical:
+                critical.append(res.name)
+
+    total = len(scenarios.ALL)
+    print()
+    print(f'scenarios: {total}  pass: {len(passed)}  '
+          f'fail: {len(failed)}  gap: {len(gaps)}')
+    if critical:
+        print()
+        print('CRITICAL (under-rebuilt, stale output would survive):')
+        for c in critical:
+            print(f'  {c}')
+    if gaps:
+        print()
+        print('gaps, which are the Phase 3 work list:')
+        for name, what in gaps:
+            print(f'  {name}: {what}')
+
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,97 @@
+# Flow engine perturbation suite
+
+The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
+executable specification **before** the engine it judges. The engine is
+built against this, not the other way round, because the invariant at
+stake is release-blocking and retrofitting tests to code tends to
+produce tests that agree with the code.
+
+```
+python3 tests/flow/run_scenarios.py                       # the bespoke spike
+python3 tests/flow/run_scenarios.py --engine mutant-never # prove it can fail
+```
+
+Stdlib only. No pytest, no engine import at the top level, so it runs
+on a machine with nothing installed.
+
+## Layout
+
+| file | what it is |
+|---|---|
+| `spec.py` | the vocabulary: what a flow is, the reference flow, defaults, the env allowlist |
+| `scenarios.py` | the perturbations and their expected rebuild sets |
+| `adapters.py` | the interface an engine must satisfy, plus adapters |
+| `run_scenarios.py` | the runner |
+
+Nothing in `spec.py` or `scenarios.py` imports an engine. The same
+suite can judge the bespoke core, the doit-backed alternative in
+`spikes/flow_doit/`, or whatever supersedes either.
+
+## Outcomes
+
+**pass** the exact expected rebuild set came back. Exact, not "at
+least": rebuilding too much is a performance defect and is reported as
+a failure.
+
+**FAIL** the wrong set. A failure that *under*-rebuilds is marked
+**CRITICAL**, because that is stale output surviving a run, which
+`PLAN.md` sect. 10 calls the defect that destroys the project's reason
+to exist.
+
+**gap** the engine cannot express the perturbation at all. Reported
+separately because "cannot answer" and "answered wrongly" are different
+findings. The gap list is the work remaining.
+
+## The suite must be able to fail
+
+Two deliberately broken engines are included, and running them is part
+of trusting the result:
+
+| engine | behaviour | expected |
+|---|---|---|
+| `mutant-never` | always reports up to date | 16 CRITICAL |
+| `mutant-always` | always rebuilds everything | fails every zero-rebuild scenario |
+| `bespoke-spike` | the real thing | 21 pass, 1 fail, 3 gaps, 0 critical |
+
+`mutant-never` is the fatal defect in its purest form. If a change ever
+makes it pass, the suite has stopped testing anything.
+
+This exists because a parity check earlier in this project counted two
+empty outputs as agreement and reported a clean result for weeks' worth
+of confidence it had not earned. A test that cannot fail is worse than
+no test, because it is believed.
+
+## Twenty-five, not twenty
+
+`PLAN.md` asks for twenty. There are twenty-five, because the seven
+categories it names (param change, input touch, input content change,
+tool rebuild, env change, output deleted, output corrupted) leave gaps
+between them where caching bugs actually live. The extras:
+
+- **03** input rewritten with identical bytes, so a new inode and mtime
+  but no content change.
+- **06** input changed with size *and* mtime preserved. A stat-tiered
+  cache is designed to miss this; the contract is that `verify=hash`
+  must not. This documents the limit of the guarantee rather than
+  pretending there isn't one.
+- **12** a parameter stated explicitly at its own default value. PLAN
+  sect. 6.4 requires this to hash identically to omitting it.
+- **23** the ABA case: change a parameter, run, change it back. The
+  cache holds an entry for the original key whose output exists, but
+  the bytes on disk are from the second run. An engine trusting the key
+  alone reports up to date and leaves the wrong file there forever.
+- **24** cache deleted. Losing the cache may cost time; it may never
+  cost correctness.
+
+## Current state against the spike
+
+One failure and three gaps, all of them things `PLAN.md` sect. 6.4
+specifies and the throwaway spike never implemented:
+
+- **12** the spike hashes the parameter dict verbatim instead of
+  resolving defaults first.
+- **13** no tool-binary hash in the task key.
+- **15, 16** no environment allowlist in the task key.
+
+That list is the Phase 3 work, and it was produced by the suite rather
+than by guessing.
