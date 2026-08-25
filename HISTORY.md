@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  Phase 1 exit criterion met for reading: gbin output is byte-identical to sfin on all 54 corpus files. Five tools (in, attr, disfil, cp, dd) land behind a multicall launcher.
 - 2026-08-25  Phase 1 core I/O lands: libgb (c99, no library dependencies) reads and writes all six data_format variants. 54/54 corpus round-trip with byte-identical payloads through the C core. Buildable with cc and make alone; cmake optional, ninja not required.
 - 2026-08-17  PLAN sect. 11 item 9 decided: RSF output compatibility is payload byte identity plus value equivalence, not header byte identity. m8r writer measured as %g at six significant digits over float32, therefore lossy. ADR 0006.
 - 2026-08-17  PLAN sect. 11 item 6 decided: three supported platforms (manylinux_2_28 x86-64 and aarch64, macOS arm64). Windows deferred indefinitely. ADR 0007.
@@ -51,6 +52,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fbe6371` (2026-08-25) phase 1: the five core tools and the multicall launcher
 - `0cd0bdd` (2026-08-25) phase 1: libgb c core for rsf read and write
 - `9faaee0` (2026-08-17) phase 1 prep: decide rsf output compatibility and platform support
 - `7b5fe36` (2026-07-23) phase 0: draft CLA (ICLA + CCLA) and record initial maintainers
