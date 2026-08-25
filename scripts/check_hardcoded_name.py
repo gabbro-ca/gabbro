@@ -18,6 +18,7 @@ repo_root = Path(__file__).resolve().parent.parent
 ## files that are permitted to mention the name verbatim.
 allow_files = {
     'meta/project.toml',       # canonical location
+    'pyproject.toml',          # the packaging manifest names the distribution
     'CHANGELOG.md',            # release notes
     'README.md',               # phase 0: root readme is not yet templated
     'NOTICE',                  # phase 0: not yet templated
@@ -55,7 +56,7 @@ allow_dirs = {
     'tests',                   # tests import the package by name
 }
 
-skip_dirs = {'.git', '.claude', '.venv', 'venv', '__pycache__',
+skip_dirs = {'.git', '.claude', '.hypothesis', '.venv', 'venv', '__pycache__',
              'node_modules', 'build', 'dist'}
 
 ## an out-of-source build tree can be named anything; catch the

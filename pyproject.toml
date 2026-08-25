@@ -1,0 +1,45 @@
+## the python distribution.
+##
+## pure python, so this produces one py3-none-any wheel rather than a
+## matrix of compiled ones. see ADR 0009 for why the rsf reader is
+## python over np.memmap rather than a binding onto the c core, and
+## what that decision costs.
+##
+## the c tools are a separate artefact and are not shipped here. a
+## notebook user needs neither them nor a compiler.
+
+[build-system]
+requires      = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name            = "gabbro"
+version         = "0.0.0"
+description     = "Reproducible multidimensional data analysis. RSF-compatible."
+readme          = "README.md"
+requires-python = ">=3.10"
+license         = "Apache-2.0"
+license-files   = ["LICENSE", "NOTICE"]
+keywords        = ["seismic", "geophysics", "rsf", "reproducibility"]
+
+## numpy only. the flow engine is standard library by design; see
+## ADR 0008 and docs/design/dependency-policy.md.
+dependencies = ["numpy>=1.24"]
+
+[[project.authors]]
+name = "The gabbro authors"
+
+[project.urls]
+Homepage = "https://github.com/gabbro-ca/gabbro"
+Source   = "https://github.com/gabbro-ca/gabbro"
+
+[project.optional-dependencies]
+## test-only. never a runtime dependency.
+test = ["hypothesis>=6.100"]
+
+[tool.setuptools]
+package-dir = { "" = "python" }
+
+[tool.setuptools.packages.find]
+where   = ["python"]
+include = ["gabbro*"]

@@ -175,6 +175,44 @@ static void json_str(const char *s)
     fputc('"', stdout);
 }
 
+/* json has no inf, no nan, and no tolerance for a bare token like abc.
+ * a header value is arbitrary text, so emitting it raw produces output
+ * a strict parser rejects. anything that is not a json number is
+ * emitted as a string instead: always valid, and lossless, which
+ * `null` would not be. found by the property suite, which generates
+ * the non-finite axis values ADR 0006 says the writer may produce. */
+static int is_json_number(const char *s)
+{
+    const char *p = s;
+
+    if (*p == '-') p++;
+    if (*p == '0') {
+        p++;
+    } else if (*p >= '1' && *p <= '9') {
+        while (*p >= '0' && *p <= '9') p++;
+    } else {
+        return 0;
+    }
+    if (*p == '.') {
+        p++;
+        if (!(*p >= '0' && *p <= '9')) return 0;
+        while (*p >= '0' && *p <= '9') p++;
+    }
+    if (*p == 'e' || *p == 'E') {
+        p++;
+        if (*p == '+' || *p == '-') p++;
+        if (!(*p >= '0' && *p <= '9')) return 0;
+        while (*p >= '0' && *p <= '9') p++;
+    }
+    return *p == '\0';
+}
+
+static void json_num(const char *tok)
+{
+    if (is_json_number(tok)) fputs(tok, stdout);
+    else                     json_str(tok);
+}
+
 static void report_json(gb_file *f, const char *name)
 {
     int         nd = gb_ndim(f);
@@ -205,8 +243,8 @@ static void report_json(gb_file *f, const char *name)
 
         if (i > 1) fputc(',', stdout);
         printf("{\"n\":%d", ax.n);
-        if (d != NULL) printf(",\"d\":%s", d);
-        if (o != NULL) printf(",\"o\":%s", o);
+        if (d != NULL) { fputs(",\"d\":", stdout); json_num(d); }
+        if (o != NULL) { fputs(",\"o\":", stdout); json_num(o); }
         if (ax.label != NULL) { fputs(",\"label\":", stdout); json_str(ax.label); }
         if (ax.unit  != NULL) { fputs(",\"unit\":",  stdout); json_str(ax.unit);  }
         fputc('}', stdout);

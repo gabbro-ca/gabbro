@@ -31,6 +31,7 @@ wrong makes every downstream bug a transpose.
     arr = f[:, :, 100:400]           # a view, no copy
 '''
 import builtins
+import math
 import os
 import re
 from dataclasses import dataclass
@@ -271,14 +272,29 @@ def open(path):
 def _fmt(v):
     '''shortest decimal that reads back as the same value.
 
-    python's repr is already shortest-round-trip. the only adjustment
-    is that an integral float reprs as "100.0" where the C writer emits
+    python's repr is already shortest-round-trip. the adjustment is
+    that an integral float reprs as "100.0" where the C writer emits
     "100"; both parse identically, and matching keeps diffs between the
     two implementations quiet. see ADR 0006.
+
+    Two cases the integral shortcut gets wrong, both found by the
+    property suite rather than by the corpus, which contains neither:
+
+    -0.0 is integral, and int(-0.0) is 0, so the shortcut would write
+    "0" and lose the sign. The C writer keeps it, so this was real
+    drift between the two implementations.
+
+    inf and nan are not integral and int() raises on them outright.
+    The writer emits them rather than rejecting them, per ADR 0006, so
+    they have to survive.
     '''
-    if isinstance(v, (int,)) and not isinstance(v, bool):
+    if isinstance(v, int) and not isinstance(v, bool):
         return str(v)
     f = float(v)
+    if not math.isfinite(f):
+        return repr(f)                          # inf, -inf, nan
+    if f == 0.0:
+        return '-0' if math.copysign(1.0, f) < 0 else '0'
     if f == int(f) and abs(f) < 1e16:
         return str(int(f))
     return repr(f)

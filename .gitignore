@@ -40,6 +40,7 @@ compile_commands.json
 .DS_Store
 
 ## project-local caches
+.hypothesis/
 .gabbro/
 
 ## m8r sidecar temp files that can leak into cwd when DATAPATH is unset
