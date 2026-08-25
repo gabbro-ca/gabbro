@@ -1,6 +1,7 @@
-## phase 0 CI. only the gates that apply to a documentation-only tree
-## are active. the source-file gates (SPDX, provenance headers, license
-## scan) light up as soon as source arrives (Phase 1+).
+## phase 1 CI. the source-file gates are live now that src/ exists.
+## still dormant: the resolved-dependency licence scan (gate 3) and the
+## third_party scan (gate 5), which need a python package and a
+## third_party/ tree respectively.
 ##
 ## see PLAN.md sect. 7.4.
 
@@ -30,6 +31,9 @@ jobs:
       - name: check for m8r identifiers (§7.4 gate 6)
         run: python3 scripts/check_no_m8r.py
 
+      - name: check SPDX and provenance headers (§7.4 gate 2)
+        run: python3 scripts/check_provenance.py
+
       - name: rename script self-test
         run: |
           python3 scripts/rename_project.py \
@@ -37,6 +41,57 @@ jobs:
             --from-cli-prefix ol \
             --from-c-prefix   ol_ \
             --from-c-library  libol
+
+  ## no toolchain is installed in any of these jobs. the c core has no
+  ## library dependencies and the makefile path has no build-tool
+  ## dependencies either, so a runner's stock compiler and make are
+  ## enough. cmake ships on the github runners; ninja is deliberately
+  ## not requested, so the default generator is used.
+  ##
+  ## the corpus round-trip is deliberately absent: the corpus is real
+  ## user data and is never committed (PLAN.md sect. 5.5). it runs
+  ## locally via `make corpus CORPUS=<dir>` or -DGB_CORPUS_DIR=<dir>.
+  c-core:
+    name: c core (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+
+      - name: build
+        run: cmake --build build
+
+      - name: test
+        run: ctest --test-dir build --output-on-failure
+
+      ## the transportable path: compiler and make, nothing else.
+      - name: build and test with make alone
+        run: make test WERROR=1
+
+  sanitizers:
+    name: asan + ubsan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: configure
+        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON
+
+      - name: build
+        run: cmake --build build-asan
+
+      ## leak detection is linux-only; the macos job above cannot run it.
+      - name: test
+        env:
+          ASAN_OPTIONS:  detect_leaks=1:detect_stack_use_after_return=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build-asan --output-on-failure
 
   dco:
     name: DCO sign-off check

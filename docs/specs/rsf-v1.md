@@ -233,12 +233,30 @@ newline. As stated in the second pass, a reader must treat any
 run of whitespace as a separator and must not depend on the
 line length.
 
+## Escapes in quoted values (gabbro convention, 2026-08-24)
+
+The corpus contains no string value carrying a quote or a backslash,
+so the reference writer's behavior here is unobserved and this is a
+gabbro convention rather than a confirmed observation. The Phase 1
+reader and writer in `src/libgb/` agree on:
+
+- Inside a quoted value, `\"` (or `\'` inside a single-quoted value)
+  denotes the quote character, and `\\` denotes one backslash.
+- Any other backslash is literal and both characters are kept, so a
+  value such as `"\gamma"` or a Windows-style path survives unchanged.
+- The writer emits double quotes and escapes only `"` and `\`.
+
+This is a superset of what the corpus exercises, so it introduces no
+regression against real files. If a reference-writer file is ever
+observed using a different convention, this section loses to the
+observation.
+
 ## Remaining known gaps
 
 - `native_uchar` and other integer-byte formats.
 - `.datapath` file semantics.
-- Behavior around unusual characters in string values (embedded
-  quotes, backslashes, non-ASCII UTF-8).
+- Non-ASCII UTF-8 in string values. (Embedded quotes and backslashes
+  are covered by the section above.)
 - Payload size edge cases (empty, exactly one element, very large).
 
 None of these are blocking a Phase 1 reader; they can be

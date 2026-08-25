@@ -1,0 +1,166 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ *
+ * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+ */
+#ifndef GB_FILE_H
+#define GB_FILE_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <sys/types.h>
+
+#include "gb/error.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* c99 core for the rsf container. no globals, no exit(), no stderr.
+ * every handle is independent, so two threads may use two handles
+ * concurrently; one handle is not safe to share without external
+ * locking. axis indices are 1-based and axis 1 is the fastest-varying
+ * (contiguous) axis, matching the on-disk convention. */
+
+#define GB_MAX_DIM 9
+
+typedef struct gb_file gb_file;
+
+typedef enum {
+    GB_FORMAT_UNKNOWN = 0,
+    GB_NATIVE_FLOAT   = 1,      /* host-order ieee754 binary32          */
+    GB_NATIVE_COMPLEX = 2,      /* host-order pair of binary32, re then im */
+    GB_NATIVE_INT     = 3,      /* host-order int32                     */
+    GB_NATIVE_UCHAR   = 4,      /* raw bytes                            */
+    GB_ASCII_FLOAT    = 5,      /* whitespace-separated decimal text    */
+    GB_XDR_FLOAT      = 6       /* big-endian ieee754 binary32          */
+} gb_format;
+
+typedef enum {
+    GB_SEEK_SET = 0,
+    GB_SEEK_CUR = 1,
+    GB_SEEK_END = 2
+} gb_whence;
+
+typedef struct {
+    int         n;              /* samples along the axis               */
+    double      d;              /* sampling interval                    */
+    double      o;              /* origin                               */
+    const char *label;          /* borrowed from the handle, may be null */
+    const char *unit;           /* borrowed from the handle, may be null */
+} gb_axis;
+
+/* layout-compatible with c99 float _Complex and with numpy complex64,
+ * so that neither the public header nor a c++ consumer needs
+ * <complex.h>. */
+typedef struct {
+    float re;
+    float im;
+} gb_complex;
+
+/* ---- lifecycle ------------------------------------------------------ */
+
+/* path == null reads stdin. the payload is taken from the in= key, or
+ * from the same stream when a header/payload separator is present. */
+gb_file *gb_open_read (const char *path, gb_error *err);
+
+/* path == null writes stdout with an inline payload. otherwise the
+ * header goes to path and the payload to a sidecar, placed per
+ * $DATAPATH when that is set and beside the header when it is not.
+ * the handle starts with no axes and format GB_NATIVE_FLOAT; set them
+ * before the first write. */
+gb_file *gb_open_write(const char *path, gb_error *err);
+
+/* flush a pending write header. called implicitly by the first write.
+ * after this point the axes, format, and keys are frozen. */
+int gb_flush_header(gb_file *f, gb_error *err);
+
+/* finishes any pending write, closes owned streams, frees the handle.
+ * returns -1 if a final flush failed, but frees the handle either way. */
+int gb_close(gb_file *f, gb_error *err);
+
+/* ---- shape and format ----------------------------------------------- */
+
+int       gb_ndim      (const gb_file *f);
+gb_axis   gb_axis_get  (const gb_file *f, int i);   /* 1-based; zeroed if out of range */
+int       gb_axis_set  (gb_file *f, int i, gb_axis ax, gb_error *err);
+gb_format gb_format_get(const gb_file *f);
+int       gb_format_set(gb_file *f, gb_format fmt, gb_error *err);
+size_t    gb_esize     (const gb_file *f);
+int64_t   gb_size      (const gb_file *f);          /* product of every n */
+int64_t   gb_leftsize  (const gb_file *f, int i);   /* product of n_{i+1..ndim} */
+
+const char *gb_format_name (gb_format fmt);
+gb_format   gb_format_parse(const char *name);      /* GB_FORMAT_UNKNOWN if unrecognized */
+size_t      gb_format_esize(gb_format fmt);         /* 0 if unknown */
+
+/* ---- header keys ----------------------------------------------------- */
+
+/* the getters return 1 when the key is present and convertible, else 0.
+ * a returned string is borrowed and stays valid until the key is
+ * overwritten or the handle is closed. */
+int gb_get_int   (const gb_file *f, const char *key, int    *out);
+int gb_get_int64 (const gb_file *f, const char *key, int64_t *out);
+int gb_get_float (const gb_file *f, const char *key, double *out);
+int gb_get_string(const gb_file *f, const char *key, const char **out);
+
+int gb_put_int   (gb_file *f, const char *key, int         val, gb_error *err);
+int gb_put_int64 (gb_file *f, const char *key, int64_t     val, gb_error *err);
+int gb_put_float (gb_file *f, const char *key, double      val, gb_error *err);
+int gb_put_string(gb_file *f, const char *key, const char *val, gb_error *err);
+
+/* keys in the order they were first assigned. */
+int         gb_key_count(const gb_file *f);
+const char *gb_key_at   (const gb_file *f, int idx);
+
+/* ---- payload location ------------------------------------------------ */
+
+/* the sidecar path, or null when the payload is inline in the header
+ * stream. gb_payload_offset is the byte offset at which the payload
+ * starts, which is 0 for a sidecar and just past the separator for an
+ * inline payload. together these are what a zero-copy mmap needs. */
+const char *gb_payload_path  (const gb_file *f);
+int64_t     gb_payload_offset(const gb_file *f);
+
+/* payload size in bytes as it actually exists, which a caller compares
+ * against gb_size() * gb_esize() to detect a truncated file. -1 when
+ * the stream is not seekable and so cannot be measured. */
+int64_t gb_payload_bytes(const gb_file *f);
+
+/* ---- bulk io --------------------------------------------------------- */
+
+/* n counts elements, not bytes. the typed calls require the file's
+ * data_format to have the matching natural element type: floats for
+ * native_float, xdr_float, and ascii_float; ints for native_int; uchars
+ * for native_uchar; complex for native_complex. otherwise the call
+ * fails with GB_E_FORMAT and the caller converts explicitly.
+ * short counts at end-of-payload are returned, not treated as errors. */
+
+ssize_t gb_read_floats  (gb_file *f, float      *buf, size_t n, gb_error *err);
+ssize_t gb_read_ints    (gb_file *f, int32_t    *buf, size_t n, gb_error *err);
+ssize_t gb_read_uchars  (gb_file *f, uint8_t    *buf, size_t n, gb_error *err);
+ssize_t gb_read_complex (gb_file *f, gb_complex *buf, size_t n, gb_error *err);
+
+ssize_t gb_write_floats (gb_file *f, const float      *buf, size_t n, gb_error *err);
+ssize_t gb_write_ints   (gb_file *f, const int32_t    *buf, size_t n, gb_error *err);
+ssize_t gb_write_uchars (gb_file *f, const uint8_t    *buf, size_t n, gb_error *err);
+ssize_t gb_write_complex(gb_file *f, const gb_complex *buf, size_t n, gb_error *err);
+
+/* uninterpreted payload bytes, for tools that copy rather than compute.
+ * not available for ascii_float, whose payload has no fixed element
+ * width on disk. */
+ssize_t gb_read_raw (gb_file *f, void       *buf, size_t nbytes, gb_error *err);
+ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err);
+
+/* seek by element. fails on a non-seekable stream and on ascii_float,
+ * whose elements are not fixed-width on disk. */
+int gb_seek(gb_file *f, int64_t element_offset, gb_whence whence, gb_error *err);
+
+/* current element position, or -1 if unknown. */
+int64_t gb_tell(const gb_file *f);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* GB_FILE_H */

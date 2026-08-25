@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements docs/specs/rsf-v1.md.
+# Provenance: implements RSF v1, see docs/specs/rsf-v1.md
 '''
 rsf_reader_prototype: throwaway reader/writer implementing the
 grammar in docs/specs/rsf-v1.md, used to validate the spec against

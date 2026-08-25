@@ -11,6 +11,8 @@ venv/
 
 ## build
 build/
+build-*/
+cmake-build*/
 dist/
 _build/
 *.so
@@ -30,6 +32,7 @@ CMakeUserPresets.json
 compile_commands.json
 
 ## editors
+.cache/
 .vscode/
 .idea/
 *.swp

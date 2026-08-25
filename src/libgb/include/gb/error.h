@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ *
+ * Provenance: original work.
+ */
+#ifndef GB_ERROR_H
+#define GB_ERROR_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* library code never aborts, never writes to stderr, and never keeps
+ * global error state. every fallible call takes a caller-owned
+ * gb_error out-parameter, which may be null if the caller does not
+ * care why the call failed. the cli shim decides whether to die. */
+
+#define GB_ERR_MSG_MAX 256
+
+typedef enum {
+    GB_OK           = 0,    /* no error                                  */
+    GB_E_IO         = 1,    /* open, read, write, or seek failed         */
+    GB_E_NOMEM      = 2,    /* allocation failed                         */
+    GB_E_PARSE      = 3,    /* header text is malformed                  */
+    GB_E_FORMAT     = 4,    /* header parsed but describes no usable data */
+    GB_E_RANGE      = 5,    /* index, count, or offset out of bounds     */
+    GB_E_USAGE      = 6,    /* caller violated the api contract          */
+    GB_E_UNSUPPORTED = 7    /* well-formed but unimplemented feature     */
+} gb_code;
+
+typedef struct {
+    gb_code code;
+    char    msg[GB_ERR_MSG_MAX];
+} gb_error;
+
+#if defined(__GNUC__) || defined(__clang__)
+#define GB_PRINTF(fmt_idx, arg_idx) \
+    __attribute__((format(printf, fmt_idx, arg_idx)))
+#else
+#define GB_PRINTF(fmt_idx, arg_idx)
+#endif
+
+void        gb_error_clear(gb_error *err);
+int         gb_error_ok   (const gb_error *err);   /* 1 if no error; null is ok */
+const char *gb_error_msg  (const gb_error *err);
+const char *gb_code_name  (gb_code code);
+
+/* record code and a formatted message in err, if err is non-null.
+ * always returns -1, so a caller can `return gb_error_set(...)`. */
+int gb_error_set(gb_error *err, gb_code code, const char *fmt, ...) GB_PRINTF(3, 4);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* GB_ERROR_H */

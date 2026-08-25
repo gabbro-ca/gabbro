@@ -1,0 +1,68 @@
+## SPDX-License-Identifier: Apache-2.0
+## SPDX-FileCopyrightText: 2026 The gabbro authors
+
+## build entry point for the c core.
+##
+## the project name, the library name, and the c symbol prefix are read
+## out of meta/project.toml rather than written here, so that gate 9b
+## (PLAN.md sect. 2.4) stays honest and a rebrand touches one file.
+##
+## see PLAN.md sect. 7.1 (layout) and sect. 7.2 (build).
+
+cmake_minimum_required(VERSION 3.24)
+
+function(gb_read_meta key out)
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/meta/project.toml" _lines
+         REGEX "^[ \t]*${key}[ \t]*=")
+    list(GET _lines 0 _line)
+    string(REGEX REPLACE "^[^\"]*\"([^\"]*)\".*$" "\\1" _val "${_line}")
+    set(${out} "${_val}" PARENT_SCOPE)
+endfunction()
+
+gb_read_meta(name       GB_NAME)
+gb_read_meta(c_library  GB_C_LIBRARY)
+gb_read_meta(cli_prefix GB_CLI_PREFIX)
+
+## cmake target names cannot carry the lib prefix that the artefact
+## gets on disk, so the target is the library name with `lib` stripped.
+string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
+
+project(${GB_NAME} VERSION 0.0.0 LANGUAGES C)
+
+set(CMAKE_C_STANDARD          99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS        OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(GB_BUILD_TESTS "build the c test suite"          ON)
+option(GB_WERROR      "treat warnings as errors"        ON)
+option(GB_SANITIZE    "build with asan and ubsan"       OFF)
+
+add_library(gb_flags INTERFACE)
+target_compile_options(gb_flags INTERFACE
+    -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes)
+if(GB_WERROR)
+    target_compile_options(gb_flags INTERFACE -Werror)
+endif()
+
+## 64-bit file offsets everywhere, and the posix declarations that
+## fseeko, strtof, and setenv live behind under a strict -std=c99.
+target_compile_definitions(gb_flags INTERFACE _FILE_OFFSET_BITS=64)
+if(APPLE)
+    target_compile_definitions(gb_flags INTERFACE _DARWIN_C_SOURCE)
+else()
+    target_compile_definitions(gb_flags INTERFACE _POSIX_C_SOURCE=200809L)
+endif()
+
+if(GB_SANITIZE)
+    target_compile_options(gb_flags INTERFACE
+        -fsanitize=address,undefined -fno-omit-frame-pointer -g)
+    target_link_options(gb_flags INTERFACE -fsanitize=address,undefined)
+endif()
+
+add_subdirectory(src/libgb)
+
+if(GB_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(src/libgb/tests)
+endif()

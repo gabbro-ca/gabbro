@@ -50,6 +50,17 @@ allow_dirs = {
 skip_dirs = {'.git', '.claude', '.venv', 'venv', '__pycache__',
              'node_modules', 'build', 'dist'}
 
+## an out-of-source build tree can be named anything; catch the
+## conventional spellings so that generated artefacts, which quote
+## absolute paths, are never scanned.
+skip_dir_prefixes = ('build', 'cmake-build')
+
+def is_skipped(path) -> bool:
+    for part in path.parts:
+        if part in skip_dirs or part.startswith(skip_dir_prefixes):
+            return True
+    return False
+
 def load_name() -> str:
     with open(repo_root / 'meta' / 'project.toml', 'rb') as f:
         return tomllib.load(f)['project']['name']
@@ -71,7 +82,7 @@ def main() -> int:
         if not path.is_file():
             continue
         rel = path.relative_to(repo_root).as_posix()
-        if any(part in skip_dirs for part in path.parts):
+        if is_skipped(path.relative_to(repo_root)):
             continue
         if is_allowed(rel):
             continue

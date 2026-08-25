@@ -215,3 +215,59 @@ Format per entry:
 - copied?:   no. spike code is original work; documentation
              comparisons cite behavior descriptions from the
              tools' own docs, not their source.
+
+---
+
+## Phase 1
+
+### src/libgb/ (the C core), src/libgb/tests/
+- source:    docs/specs/rsf-v1.md, written by us across three
+             empirical passes, plus PLAN.md sect. 4.2 (the C API
+             sketch) and docs/adr/0006-rsf-output-compatibility.md.
+             no m8r source, wiki, selfdoc, or reference manual was
+             consulted at any point, and none is present in this
+             working tree.
+- consulted: 2026-08-24
+- by:        aaronjgirard
+- what:      the header grammar (key=value tokens interleaved with
+             ignorable prose, last assignment wins), the axis key
+             convention n/d/o/label/unit for axes 1..9 with axis 1
+             fastest-varying, the `esize` and `data_format` keys and
+             their six values, the sidecar `in="path.rsf@"` and
+             inline `in="stdin"` payload conventions, the three-byte
+             separator, DATAPATH placement, and the ascii_float
+             payload layout. ADR 0006 supplied the writer rules:
+             shortest decimal that round-trips exactly, and no
+             history line.
+- copied?:   no. every line is original C written against our own
+             spec document. the corpus used to validate it is real
+             user data at ~/dispersion_picker/ and is not committed;
+             the round-trip driver takes the corpus directory as a
+             command-line argument and reports itself skipped when
+             that directory is absent.
+
+### Makefile, CMakeLists.txt, src/libgb/CMakeLists.txt, src/libgb/tests/CMakeLists.txt
+- source:    PLAN.md sect. 7.1 (layout) and sect. 7.2 (build), plus
+             the build-tooling rule added to
+             docs/design/dependency-policy.md. no build files from
+             any other project were consulted.
+- consulted: 2026-08-25
+- by:        aaronjgirard
+- what:      two independent build paths over the same sources. the
+             Makefile needs only a c99 compiler and make, so the core
+             is buildable on a bare machine; the CMake files add
+             installable and exported targets and are what
+             scikit-build-core will drive for wheels later. neither
+             build system commits the project to a workflow or
+             reproducibility engine; that question is separate and
+             still open (ADR 0004 is marked provisional).
+- copied?:   no. original work.
+
+### scripts/check_provenance.py
+- source:    CLEANROOM.md sect. 3 (the three permitted Provenance
+             forms) and PLAN.md sect. 7.4 gate 2.
+- consulted: 2026-08-24
+- by:        aaronjgirard
+- what:      the gate that enforces the header convention, now that
+             there are source files to enforce it on.
+- copied?:   no. original work.

@@ -49,6 +49,31 @@ a permissively licensed project are fine. Modifications to Eigen's own
 files must be published. If the maintainer wants zero copyleft
 anywhere, drop Eigen and use LAPACK directly.
 
+## Build tooling
+
+Build tools are dependencies too, and the project is easier to carry
+onto a cluster login node the fewer of them it needs.
+
+Standing rule: **the C core must stay buildable and testable with
+nothing but a C99 compiler and `make`.** The root `Makefile` is that
+path and CI exercises it on every run, so it cannot rot. It has no
+library dependencies because `libgb` has none.
+
+| Tool              | License    | Required for                                    |
+|-------------------|------------|-------------------------------------------------|
+| C99 compiler      | n/a        | everything. the only hard requirement.           |
+| make              | n/a        | the `Makefile` path. ships with every unix.      |
+| CMake             | BSD-3      | installable/exported targets, and the Python wheel build via scikit-build-core |
+| Ninja             | Apache-2.0 | nothing. optional CMake generator, faster on big trees. |
+| Python 3.11+      | PSF        | the CI policy gates only, not the build.        |
+
+CMake is not required to build or test the core. It earns its place
+later, when there are wheels to produce for three platforms, and the
+alternative is hand-rolling that. Ninja is never required.
+
+Adding a build tool to the required set needs the same justification as
+adding a library.
+
 ## Candidate donor projects (audit before use)
 
 Not runtime dependencies. These are potential sources of vendored
