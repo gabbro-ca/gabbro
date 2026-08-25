@@ -1,0 +1,60 @@
+## SPDX-License-Identifier: Apache-2.0
+## SPDX-FileCopyrightText: 2026 The gabbro authors
+
+## the multicall launcher and the tools it dispatches to. this mirrors
+## the tool list in the root Makefile and in src/cli/tools.c; Phase 2
+## generates all three from the tool.toml files.
+
+set(GB_TOOL_NAMES in attr disfil cp dd)
+
+set(GB_TOOL_SRC "")
+foreach(t IN LISTS GB_TOOL_NAMES)
+    list(APPEND GB_TOOL_SRC ${CMAKE_SOURCE_DIR}/tools/${t}/main.c)
+endforeach()
+
+add_library(gb_cli STATIC gbcli.c gbutil.c tools.c ${GB_TOOL_SRC})
+
+## the cli reaches libgb's private headers for the parameter store and
+## the number formatter, which are shared with the library rather than
+## reimplemented.
+target_include_directories(gb_cli PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src/libgb)
+
+target_compile_definitions(gb_cli PUBLIC
+    GB_NAME="${GB_NAME}"
+    GB_CLI_PREFIX="${GB_CLI_PREFIX}")
+target_link_libraries(gb_cli PUBLIC  ${GB_LIB})
+target_link_libraries(gb_cli PRIVATE gb_flags)
+
+## the library target already answers to the bare prefix, so the
+## executable target carries a distinct name and is renamed on output.
+add_executable(gb_launcher main.c)
+set_target_properties(gb_launcher PROPERTIES OUTPUT_NAME ${GB_CLI_PREFIX})
+target_link_libraries(gb_launcher PRIVATE gb_cli gb_flags)
+
+## argv[0] dispatch: one binary, one symlink per tool.
+foreach(t IN LISTS GB_TOOL_NAMES)
+    add_custom_command(TARGET gb_launcher POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+                $<TARGET_FILE_NAME:gb_launcher>
+                $<TARGET_FILE_DIR:gb_launcher>/${GB_CLI_PREFIX}${t}
+        VERBATIM)
+endforeach()
+
+install(TARGETS gb_launcher RUNTIME DESTINATION bin)
+
+if(GB_BUILD_TESTS)
+    add_executable(test_cli tests/test_cli.c)
+    target_link_libraries(test_cli PRIVATE gb_cli gb_flags)
+    target_include_directories(test_cli PRIVATE
+        ${CMAKE_SOURCE_DIR}/src/libgb/tests)
+    add_test(NAME test_cli COMMAND test_cli)
+
+    ## end to end over the built binaries, including argv[0] dispatch.
+    add_test(NAME tools_smoke
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools_smoke.sh
+                     $<TARGET_FILE_DIR:gb_launcher>
+                     ${GB_CLI_PREFIX}
+                     ${CMAKE_BINARY_DIR}/scratch-tools)
+endif()

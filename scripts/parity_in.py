@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+parity_in: compare our `in` tool against the reference `sfin` binary
+across a corpus of real .rsf files. This is the Phase 1 exit criterion
+in PLAN.md sect. 8.
+
+Local-only by policy (PLAN.md sect. 5.5): the corpus is real user data,
+the reference binary is not a build dependency, and neither the corpus
+nor any captured output is ever committed. Running a binary and reading
+its bytes is fact-finding, not copying (CLEANROOM.md sect. 2).
+
+usage:
+    scripts/parity_in.py <corpus-dir> --gbin <path> [--sfin <path>]
+
+Reports two levels of agreement:
+
+  text    the two outputs are byte-identical
+  fields  the parsed facts agree (shape, esize, type, form, counts,
+          labels, units), which is what "agrees" has to mean given
+          that ADR 0006 declines to chase byte identity in general
+'''
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+axis_re = re.compile(
+    r'n(?P<i>\d)=(?P<n>\S+)\s+'
+    r'd(?P=i)=(?P<d>\S+)\s+'
+    r'o(?P=i)=(?P<o>\S+)'
+    r'(?:\s+label(?P=i)="(?P<label>[^"]*)")?'
+    r'(?:\s+unit(?P=i)="(?P<unit>[^"]*)")?')
+
+head_re  = re.compile(r'esize=(?P<esize>\d+)\s+type=(?P<type>\S+)\s+form=(?P<form>\S+)')
+in_re    = re.compile(r'^\s+in="(?P<in>.*)"\s*$')
+count_re = re.compile(r'^\t(?P<elements>\d+) elements(?: (?P<bytes>\d+) bytes)?')
+
+def parse(text: str) -> dict:
+    '''pull the facts out of either tool's report.'''
+    out = {'axes': []}
+    for line in text.splitlines():
+        m = in_re.match(line)
+        if m:
+            out['in'] = m.group('in')
+            continue
+        m = head_re.search(line)
+        if m and 'type' not in out:
+            out.update(esize=int(m.group('esize')), type=m.group('type'),
+                       form=m.group('form'))
+            continue
+        m = count_re.match(line)
+        if m:
+            out['elements'] = int(m.group('elements'))
+            out['bytes']    = int(m.group('bytes')) if m.group('bytes') else None
+            continue
+        m = axis_re.search(line)
+        if m:
+            out['axes'].append({
+                'n':     m.group('n'),
+                'd':     m.group('d'),
+                'o':     m.group('o'),
+                'label': m.group('label'),
+                'unit':  m.group('unit'),
+            })
+    return out
+
+def run(cmd, path, timeout=60):
+    with open(path, 'rb') as fin:
+        p = subprocess.run(cmd, stdin=fin, capture_output=True, timeout=timeout,
+                           env={**os.environ, 'DATAPATH': ''})
+    return p.stdout.decode(errors='replace')
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('corpus', type=Path)
+    ap.add_argument('--gbin', required=True, help='path to our in tool')
+    ap.add_argument('--sfin', default='sfin', help='path to the reference tool')
+    ap.add_argument('--show', type=int, default=3,
+                    help='how many differing files to print in full')
+    args = ap.parse_args()
+
+    files = sorted(args.corpus.glob('*.rsf'))
+    if not files:
+        print(f'no .rsf files in {args.corpus}; nothing to compare',
+              file=sys.stderr)
+        return 77
+
+    total = text_ok = field_ok = 0
+    shown = 0
+    for path in files:
+        total += 1
+        try:
+            ours  = run([args.gbin], path)
+            theirs = run([args.sfin], path)
+        except Exception as e:
+            print(f'ERR   {path.name}: {type(e).__name__}: {e}')
+            continue
+
+        same_text = ours == theirs
+        text_ok  += same_text
+
+        a, b = parse(ours), parse(theirs)
+        same_fields = a == b
+        field_ok += same_fields
+
+        if not same_fields:
+            print(f'FIELD {path.name}')
+            for key in sorted(set(a) | set(b)):
+                if a.get(key) != b.get(key):
+                    print(f'        {key}: ours={a.get(key)!r} theirs={b.get(key)!r}')
+        elif not same_text and shown < args.show:
+            shown += 1
+            print(f'TEXT  {path.name}: fields agree, bytes differ')
+            for x, y in zip(ours.splitlines(), theirs.splitlines()):
+                if x != y:
+                    print(f'        ours   {x!r}')
+                    print(f'        theirs {y!r}')
+
+    print()
+    print(f'total: {total}  byte-identical: {text_ok}  fields agree: {field_ok}')
+    return 0 if field_ok == total else 1
+
+if __name__ == '__main__':
+    sys.exit(main())

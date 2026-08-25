@@ -1,0 +1,233 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ *
+ * Provenance: original work.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "fmt.h"
+#include "gbcli.h"
+
+static int push_pos(gb_args *a, const char *v, gb_error *err)
+{
+    if (a->npos == a->pos_cap) {
+        int          cap = (a->pos_cap == 0) ? 8 : a->pos_cap * 2;
+        const char **p   = realloc(a->pos, (size_t)cap * sizeof *p);
+
+        if (p == NULL)
+            return gb_error_set(err, GB_E_NOMEM, "too many arguments");
+        a->pos     = p;
+        a->pos_cap = cap;
+    }
+    a->pos[a->npos++] = v;
+    return 0;
+}
+
+static int is_long_opt(const char *s)
+{
+    return s[0] == '-' && s[1] == '-' && s[2] != '\0';
+}
+
+static int is_flag(const char *const *flags, const char *name)
+{
+    int i;
+
+    if (flags == NULL) return 0;
+    for (i = 0; flags[i] != NULL; i++) {
+        if (strcmp(flags[i], name) == 0) return 1;
+    }
+    return 0;
+}
+
+int gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
+                const char *const *flags, gb_error *err)
+{
+    int i;
+
+    memset(a, 0, sizeof *a);
+    gb_dict_init(&a->opt);
+    a->prog = prog;
+
+    for (i = 1; i < argc; i++) {
+        char *s = argv[i];
+
+        if (strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0) {
+            a->help = 1;
+            continue;
+        }
+        if (strcmp(s, "--version") == 0 || strcmp(s, "-V") == 0) {
+            a->version = 1;
+            continue;
+        }
+        if (strcmp(s, "--verbose") == 0 || strcmp(s, "-v") == 0) {
+            a->verbose = 1;
+            continue;
+        }
+        if (strcmp(s, "-i") == 0 || strcmp(s, "-o") == 0) {
+            const char *key = (s[1] == 'i') ? "input" : "output";
+
+            if (i + 1 >= argc)
+                return gb_error_set(err, GB_E_USAGE, "%s needs a value", s);
+            if (gb_dict_set(&a->opt, key, argv[++i], 0, err) != 0) return -1;
+            continue;
+        }
+        if (is_long_opt(s)) {
+            char *eq = strchr(s, '=');
+
+            if (eq != NULL) {
+                char key[128];
+                size_t n = (size_t)(eq - s) - 2;
+
+                if (n >= sizeof key)
+                    return gb_error_set(err, GB_E_USAGE, "option name too long");
+                memcpy(key, s + 2, n);
+                key[n] = '\0';
+                if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0) return -1;
+            } else if (i + 1 < argc && !is_long_opt(argv[i + 1]) &&
+                       !is_flag(flags, s + 2)) {
+                if (gb_dict_set(&a->opt, s + 2, argv[++i], 0, err) != 0) return -1;
+            } else {
+                if (gb_dict_set(&a->opt, s + 2, "y", 0, err) != 0) return -1;
+            }
+            continue;
+        }
+
+        {
+            char *eq = strchr(s, '=');
+
+            /* m8r-style key=value, but only when the part before the
+             * equals sign is a plausible key. a path can hold one. */
+            if (eq != NULL && eq != s) {
+                char   key[128];
+                size_t n = (size_t)(eq - s);
+                size_t k;
+                int    ok = n < sizeof key;
+
+                for (k = 0; ok && k < n; k++) {
+                    char c = s[k];
+
+                    ok = (c == '_') || (c >= 'a' && c <= 'z') ||
+                         (c >= 'A' && c <= 'Z') ||
+                         (k > 0 && c >= '0' && c <= '9');
+                }
+                if (ok) {
+                    memcpy(key, s, n);
+                    key[n] = '\0';
+                    if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0) return -1;
+                    continue;
+                }
+            }
+        }
+
+        if (push_pos(a, s, err) != 0) return -1;
+    }
+    return 0;
+}
+
+void gbcli_free(gb_args *a)
+{
+    gb_dict_free(&a->opt);
+    free(a->pos);
+    a->pos     = NULL;
+    a->npos    = 0;
+    a->pos_cap = 0;
+}
+
+int gbcli_has(const gb_args *a, const char *key)
+{
+    return gb_dict_get(&a->opt, key) != NULL;
+}
+
+int gbcli_int(const gb_args *a, const char *key, int def)
+{
+    const char *v = gb_dict_get(&a->opt, key);
+    int         out;
+
+    return (v != NULL && gb_parse_int(v, &out)) ? out : def;
+}
+
+double gbcli_float(const gb_args *a, const char *key, double def)
+{
+    const char *v = gb_dict_get(&a->opt, key);
+    double      out;
+
+    return (v != NULL && gb_parse_double(v, &out)) ? out : def;
+}
+
+const char *gbcli_str(const gb_args *a, const char *key, const char *def)
+{
+    const char *v = gb_dict_get(&a->opt, key);
+
+    return (v != NULL) ? v : def;
+}
+
+int gbcli_bool(const gb_args *a, const char *key, int def)
+{
+    const char *v = gb_dict_get(&a->opt, key);
+
+    if (v == NULL) return def;
+    if (v[0] == 'y' || v[0] == 'Y' || v[0] == '1' ||
+        v[0] == 't' || v[0] == 'T') return 1;
+    if (v[0] == 'n' || v[0] == 'N' || v[0] == '0' ||
+        v[0] == 'f' || v[0] == 'F') return 0;
+    return def;
+}
+
+int gbcli_npos(const gb_args *a)
+{
+    return a->npos;
+}
+
+const char *gbcli_pos(const gb_args *a, int i)
+{
+    if (i < 0 || i >= a->npos) return NULL;
+    return a->pos[i];
+}
+
+int gbcli_ninput(const gb_args *a)
+{
+    if (gbcli_has(a, "input")) return 1;
+    return (a->npos > 0) ? a->npos : 1;
+}
+
+const char *gbcli_input(const gb_args *a, int idx)
+{
+    const char *v;
+
+    if (gbcli_has(a, "input")) {
+        v = (idx == 0) ? gb_dict_get(&a->opt, "input") : NULL;
+    } else {
+        v = gbcli_pos(a, idx);
+    }
+    if (v == NULL || strcmp(v, "-") == 0) return NULL;
+    return v;
+}
+
+const char *gbcli_output(const gb_args *a)
+{
+    const char *v = gb_dict_get(&a->opt, "output");
+
+    if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    if (v == NULL || strcmp(v, "-") == 0) return NULL;
+    return v;
+}
+
+int gbcli_wants_usage(const gb_args *a, int argc)
+{
+    if (a->help) return 1;
+    return argc <= 1 && isatty(fileno(stdin));
+}
+
+void gbcli_usage_head(const char *prog, const char *summary)
+{
+    fprintf(stderr, "%s: %s\n\n", prog, summary);
+}
+
+int gbcli_fail(const char *prog, const gb_error *err)
+{
+    fprintf(stderr, "%s: %s\n", prog, gb_error_msg(err));
+    return 1;
+}

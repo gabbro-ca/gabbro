@@ -1,0 +1,288 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ *
+ * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+ */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+#define CHUNK 4096
+
+static const char *const flags[] = { "json", NULL };
+
+static const char *summary = "Report statistics over the values in a file.";
+
+static void usage(void)
+{
+    gbcli_usage_head("attr", summary);
+    fprintf(stderr,
+            "usage: attr [file]\n"
+            "       attr < file\n"
+            "\n"
+            "  want=<name>   print one statistic only, bare. one of:\n"
+            "                rms mean norm variance stddev min max\n"
+            "                nonzero total\n"
+            "  --json        emit a json object instead\n"
+            "  --help        this text\n"
+            "\n"
+            "For complex data the scalar statistics are taken over\n"
+            "amplitude, and the extremes are reported separately for the\n"
+            "real and the imaginary part.\n");
+}
+
+typedef struct {
+    int64_t n;              /* elements seen                         */
+    int64_t nonzero;
+    double  sum;            /* of the scalar value or the amplitude  */
+    double  sumsq;
+    double  vmin, vmax;     /* scalar data                           */
+    int64_t imin, imax;
+    int     complex;
+    double  re_min, re_max; /* complex: extremes by real part        */
+    double  im_min, im_max; /* and by imaginary part                 */
+    double  re_at_min_re, im_at_min_re;
+    double  re_at_max_re, im_at_max_re;
+    double  re_at_min_im, im_at_min_im;
+    double  re_at_max_im, im_at_max_im;
+    int64_t i_re_min, i_re_max, i_im_min, i_im_max;
+} stats;
+
+static void stats_init(stats *s, int is_complex)
+{
+    memset(s, 0, sizeof *s);
+    s->complex = is_complex;
+}
+
+static void feed_scalar(stats *s, double v)
+{
+    if (s->n == 0 || v < s->vmin) { s->vmin = v; s->imin = s->n; }
+    if (s->n == 0 || v > s->vmax) { s->vmax = v; s->imax = s->n; }
+    s->sum   += v;
+    s->sumsq += v * v;
+    if (v != 0.0) s->nonzero++;
+    s->n++;
+}
+
+static void feed_complex(stats *s, double re, double im)
+{
+    double amp = sqrt(re * re + im * im);
+
+    if (s->n == 0 || re < s->re_min) {
+        s->re_min = re; s->re_at_min_re = re; s->im_at_min_re = im;
+        s->i_re_min = s->n;
+    }
+    if (s->n == 0 || re > s->re_max) {
+        s->re_max = re; s->re_at_max_re = re; s->im_at_max_re = im;
+        s->i_re_max = s->n;
+    }
+    if (s->n == 0 || im < s->im_min) {
+        s->im_min = im; s->re_at_min_im = re; s->im_at_min_im = im;
+        s->i_im_min = s->n;
+    }
+    if (s->n == 0 || im > s->im_max) {
+        s->im_max = im; s->re_at_max_im = re; s->im_at_max_im = im;
+        s->i_im_max = s->n;
+    }
+    s->sum   += amp;
+    s->sumsq += amp * amp;
+    if (re != 0.0 || im != 0.0) s->nonzero++;
+    s->n++;
+}
+
+static double st_rms (const stats *s) { return sqrt(s->sumsq / (double)s->n); }
+static double st_mean(const stats *s) { return s->sum / (double)s->n; }
+static double st_norm(const stats *s) { return sqrt(s->sumsq); }
+
+/* the sample variance, dividing by n-1, which is what the reference
+ * tool reports and what anyone comparing the two will expect. */
+static double st_var(const stats *s)
+{
+    double mean = st_mean(s);
+    double ss   = s->sumsq - (double)s->n * mean * mean;
+
+    if (s->n < 2)  return 0.0;
+    if (ss < 0.0)  ss = 0.0;        /* rounding, not a negative sum */
+    return ss / (double)(s->n - 1);
+}
+
+static int collect(gb_file *f, stats *s, gb_error *err)
+{
+    gb_format fmt = gb_format_get(f);
+
+    stats_init(s, fmt == GB_NATIVE_COMPLEX);
+
+    for (;;) {
+        ssize_t got;
+        ssize_t i;
+
+        if (fmt == GB_NATIVE_COMPLEX) {
+            gb_complex buf[CHUNK];
+
+            got = gb_read_complex(f, buf, CHUNK, err);
+            if (got < 0) return -1;
+            for (i = 0; i < got; i++)
+                feed_complex(s, (double)buf[i].re, (double)buf[i].im);
+        } else if (fmt == GB_NATIVE_INT) {
+            int32_t buf[CHUNK];
+
+            got = gb_read_ints(f, buf, CHUNK, err);
+            if (got < 0) return -1;
+            for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
+        } else if (fmt == GB_NATIVE_UCHAR) {
+            uint8_t buf[CHUNK];
+
+            got = gb_read_uchars(f, buf, CHUNK, err);
+            if (got < 0) return -1;
+            for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
+        } else {
+            float buf[CHUNK];
+
+            got = gb_read_floats(f, buf, CHUNK, err);
+            if (got < 0) return -1;
+            for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
+        }
+        if (got == 0) break;
+    }
+    return 0;
+}
+
+static void print_at(gb_file *f, int64_t pos)
+{
+    int idx[GB_MAX_DIM];
+    int nd = gb_ndim(f);
+    int i;
+
+    gb_unravel(f, pos, idx, nd);
+    fputs(" at", stdout);
+    for (i = 0; i < nd; i++) printf(" %d", idx[i]);
+}
+
+static void report_text(gb_file *f, const stats *s)
+{
+    printf("%9s = %g\n", "rms",      st_rms(s));
+    printf("%9s = %g\n", "mean",     st_mean(s));
+    printf("%9s = %g\n", "2-norm",   st_norm(s));
+    printf("%9s = %g\n", "variance", st_var(s));
+    printf("%9s = %g\n", "std dev",  sqrt(st_var(s)));
+
+    if (s->complex) {
+        printf("%9s = (%g,%g)", "max real", s->re_at_max_re, s->im_at_max_re);
+        print_at(f, s->i_re_max); fputc('\n', stdout);
+        printf("%9s = (%g,%g)", "max imag", s->re_at_max_im, s->im_at_max_im);
+        print_at(f, s->i_im_max); fputc('\n', stdout);
+        printf("%9s = (%g,%g)", "min real", s->re_at_min_re, s->im_at_min_re);
+        print_at(f, s->i_re_min); fputc('\n', stdout);
+        printf("%9s = (%g,%g)", "min imag", s->re_at_min_im, s->im_at_min_im);
+        print_at(f, s->i_im_min); fputc('\n', stdout);
+    } else {
+        printf("%9s = %g", "max", s->vmax);
+        print_at(f, s->imax); fputc('\n', stdout);
+        printf("%9s = %g", "min", s->vmin);
+        print_at(f, s->imin); fputc('\n', stdout);
+    }
+
+    printf("%9s = %lld\n", "nonzero", (long long)s->nonzero);
+    printf("%9s = %lld\n", "total",   (long long)s->n);
+}
+
+static void report_json(const stats *s)
+{
+    printf("{\"schema\":\"" GB_SCHEMA("attr") "\"");
+    printf(",\"rms\":%.17g",      st_rms(s));
+    printf(",\"mean\":%.17g",     st_mean(s));
+    printf(",\"norm\":%.17g",     st_norm(s));
+    printf(",\"variance\":%.17g", st_var(s));
+    printf(",\"stddev\":%.17g",   sqrt(st_var(s)));
+    if (s->complex) {
+        printf(",\"max_real\":[%.17g,%.17g]", s->re_at_max_re, s->im_at_max_re);
+        printf(",\"max_imag\":[%.17g,%.17g]", s->re_at_max_im, s->im_at_max_im);
+        printf(",\"min_real\":[%.17g,%.17g]", s->re_at_min_re, s->im_at_min_re);
+        printf(",\"min_imag\":[%.17g,%.17g]", s->re_at_min_im, s->im_at_min_im);
+    } else {
+        printf(",\"max\":%.17g,\"min\":%.17g", s->vmax, s->vmin);
+    }
+    printf(",\"nonzero\":%lld,\"total\":%lld}\n",
+           (long long)s->nonzero, (long long)s->n);
+}
+
+static int report_one(const gb_file *f, const stats *s, const char *want)
+{
+    if (strcmp(want, "rms")      == 0) printf("%g\n",  st_rms(s));
+    else if (strcmp(want, "mean")     == 0) printf("%g\n", st_mean(s));
+    else if (strcmp(want, "norm")     == 0) printf("%g\n", st_norm(s));
+    else if (strcmp(want, "variance") == 0) printf("%g\n", st_var(s));
+    else if (strcmp(want, "stddev")   == 0) printf("%g\n", sqrt(st_var(s)));
+    else if (strcmp(want, "nonzero")  == 0) printf("%lld\n", (long long)s->nonzero);
+    else if (strcmp(want, "total")    == 0) printf("%lld\n", (long long)s->n);
+    else if (strcmp(want, "max") == 0) {
+        if (s->complex) printf("%g\n", s->re_at_max_re);
+        else            printf("%g\n", s->vmax);
+    } else if (strcmp(want, "min") == 0) {
+        if (s->complex) printf("%g\n", s->re_at_min_re);
+        else            printf("%g\n", s->vmin);
+    } else {
+        fprintf(stderr, "attr: no statistic named '%s'\n", want);
+        return 1;
+    }
+    (void)f;
+    return 0;
+}
+
+int gb_tool_attr(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *f;
+    stats       s;
+    const char *want;
+    int         rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, "attr", argc, argv, flags, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("attr", &e);
+    }
+    if (a.version) {
+        printf("attr %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        usage();
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    f = gb_open_read(gbcli_input(&a, 0), &e);
+    if (f == NULL) {
+        gbcli_free(&a);
+        return gbcli_fail("attr", &e);
+    }
+    if (collect(f, &s, &e) != 0) {
+        gb_close(f, &e);
+        gbcli_free(&a);
+        return gbcli_fail("attr", &e);
+    }
+    if (s.n == 0) {
+        fprintf(stderr, "attr: file holds no elements\n");
+        gb_close(f, &e);
+        gbcli_free(&a);
+        return 1;
+    }
+
+    want = gbcli_str(&a, "want", NULL);
+    if (want != NULL)                    rc = report_one(f, &s, want);
+    else if (gbcli_bool(&a, "json", 0))  report_json(&s);
+    else                                 report_text(f, &s);
+
+    gb_close(f, &e);
+    gbcli_free(&a);
+    return rc;
+}

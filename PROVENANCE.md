@@ -263,6 +263,44 @@ Format per entry:
              still open (ADR 0004 is marked provisional).
 - copied?:   no. original work.
 
+### scripts/probe_m8r_tools.py, tools/in/, tools/attr/, tools/disfil/, tools/cp/, tools/dd/, src/cli/
+- source:    the reference `sfin`, `sfattr`, and `sfdisfil` binaries
+             run as a black box on files we generated or wrote by
+             hand, plus PLAN.md sect. 5.2 (the two argument grammars)
+             and sect. 5.3 (the multicall design). no Madagascar
+             source, wiki, selfdoc, or reference manual was consulted,
+             and none is present in this working tree.
+- consulted: 2026-08-25
+- by:        aaronjgirard
+- what:      the layout of `sfin`'s report, recovered by measuring the
+             starting column of every field: the axis fields sit at
+             columns 4, 19, 34, and 48, an absent d or o prints as ?,
+             an ascii payload reports esize=0 and omits the byte
+             count, and the first line names the file or the stream.
+             Also that its header numerics pass through single
+             precision before %g, which is why our text report rounds
+             where our json does not. From `sfattr`, that the reported
+             variance divides by n-1 and that complex statistics are
+             taken over amplitude. From `sfdisfil`, the index prefix
+             and the 13-column value fields.
+- copied?:   no. every layout fact was measured from program output,
+             which is not covered by the program's copyright
+             (CLEANROOM.md sect. 2). the tools are original C written
+             against those measurements and against our own spec.
+             `attr` and `disfil` deliberately do not reproduce the
+             reference layout; only `in` does, because PLAN.md
+             sect. 8 measures it against `sfin`.
+
+### scripts/parity_in.py
+- source:    PLAN.md sect. 8 (the Phase 1 exit criterion) and
+             sect. 5.5 (parity tests are local-only).
+- consulted: 2026-08-25
+- by:        aaronjgirard
+- what:      the harness that runs both tools over the corpus and
+             compares them, at the level of bytes and of parsed
+             fields. never runs in ci; commits no fixtures.
+- copied?:   no. original work.
+
 ### scripts/check_provenance.py
 - source:    CLEANROOM.md sect. 3 (the three permitted Provenance
              forms) and PLAN.md sect. 7.4 gate 2.

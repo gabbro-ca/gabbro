@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ *
+ * Provenance: original work.
+ */
+#ifndef GBCLI_H
+#define GBCLI_H
+
+#include "dict.h"
+#include "gb/error.h"
+
+/* argument handling shared by every tool.
+ *
+ * two grammars are accepted for the same thing, because both have
+ * users: `tool n1=400 j1=2` and `tool --n1 400 --j1 2`. see PLAN.md
+ * sect. 5.2.
+ *
+ * this is the hand-written Phase 1 version. Phase 2 generates the
+ * per-tool parser from tool.toml, at which point the type of every
+ * parameter is known ahead of time and the one ambiguity below goes
+ * away. */
+
+#ifndef GB_VERSION
+#define GB_VERSION "0.0.0"
+#endif
+
+/* the project name and the launcher name are derived constants, read
+ * from meta/project.toml by the build and never written into a source
+ * file. see PLAN.md sect. 2.4 and the gate that enforces it. */
+#ifndef GB_NAME
+#error "GB_NAME must be defined by the build from meta/project.toml"
+#endif
+#ifndef GB_CLI_PREFIX
+#error "GB_CLI_PREFIX must be defined by the build from meta/project.toml"
+#endif
+
+/* the namespace every machine-readable schema is tagged with, so that
+ * a consumer can tell whose json it is holding. */
+#define GB_SCHEMA(what) GB_NAME "." what "/1"
+
+typedef struct {
+    gb_dict      opt;       /* every key=value binding, whichever grammar */
+    const char **pos;       /* positional arguments, in order             */
+    int          npos;
+    int          pos_cap;
+    const char  *prog;      /* tool name, for messages                    */
+    int          help;
+    int          version;
+    int          verbose;
+} gb_args;
+
+/* `flags` is a null-terminated list of option names that take no value,
+ * or null when a tool has none. it exists because `--json file.rsf`
+ * and `--n1 400` cannot be told apart from syntax alone: without the
+ * list, `--json` would swallow the filename. every other `--key` takes
+ * the next argument as its value unless that argument is itself a long
+ * option, which is what makes `--o1 -5` work.
+ *
+ * Phase 2 derives this list from the parameter types in tool.toml
+ * rather than having each tool state it. */
+int  gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
+                 const char *const *flags, gb_error *err);
+void gbcli_free (gb_args *a);
+
+int         gbcli_has  (const gb_args *a, const char *key);
+int         gbcli_int  (const gb_args *a, const char *key, int         def);
+double      gbcli_float(const gb_args *a, const char *key, double      def);
+const char *gbcli_str  (const gb_args *a, const char *key, const char *def);
+int         gbcli_bool (const gb_args *a, const char *key, int         def);
+
+int         gbcli_npos(const gb_args *a);
+const char *gbcli_pos (const gb_args *a, int i);
+
+/* input idx, honouring -i/--input then positionals. returns null for
+ * stdin, which is also what a literal "-" means. */
+const char *gbcli_input (const gb_args *a, int idx);
+int         gbcli_ninput(const gb_args *a);
+
+/* output, honouring -o/--output and the m8r-style out= key. null means
+ * stdout. */
+const char *gbcli_output(const gb_args *a);
+
+/* the selfdoc affordance: a tool run with no arguments and with stdin
+ * on a terminal is a user asking what it does, not a pipeline stage
+ * with an empty input. see PLAN.md sect. 5.2. */
+int gbcli_wants_usage(const gb_args *a, int argc);
+
+void gbcli_usage_head(const char *prog, const char *summary);
+int  gbcli_fail      (const char *prog, const gb_error *err);   /* returns 1 */
+
+#endif /* GBCLI_H */

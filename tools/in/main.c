@@ -1,0 +1,269 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ *
+ * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+ */
+#include <stdio.h>
+#include <string.h>
+
+#include "fmt.h"
+#include "gb/file.h"
+#include "gbcli.h"
+#include "tools.h"
+
+/* the default report is laid out to line up with the reference tool's,
+ * column for column, because the Phase 1 exit criterion in PLAN.md
+ * sect. 8 is agreement with it across the whole corpus, and a literal
+ * diff is a stronger check than a prose claim. the layout was measured
+ * from program output, not read from source; see
+ * scripts/probe_m8r_tools.py.
+ *
+ * the axis fields start at these absolute columns. an absent d or o is
+ * reported as ? rather than as its default, because "not stated" and
+ * "stated to be 1" are different facts about a file. */
+#define COL_D     19
+#define COL_O     34
+#define COL_LABEL 48
+
+static const char *const flags[] = { "json", NULL };
+
+static const char *summary = "Report the shape, format, and size of a file.";
+
+static void usage(void)
+{
+    gbcli_usage_head("in", summary);
+    fprintf(stderr,
+            "usage: in [file ...]\n"
+            "       in < file\n"
+            "\n"
+            "  --json        emit one json object per file instead\n"
+            "  --help        this text\n"
+            "  --version\n"
+            "\n"
+            "With no file arguments the header is read from stdin.\n");
+}
+
+/* pad from the current column out to `to`. a field that has already
+ * overrun its column still gets one space, so that an unusually long
+ * value degrades the alignment instead of running two fields together. */
+static int pad_to(int at, int to)
+{
+    if (at >= to) {
+        fputc(' ', stdout);
+        return at + 1;
+    }
+    while (at < to) {
+        fputc(' ', stdout);
+        at++;
+    }
+    return at;
+}
+
+/* the reference tool holds header numerics in single precision and
+ * prints them with %g, so a value stated at full double precision in
+ * the header shows up rounded. reproduce that here, because this is a
+ * summary for a human and because PLAN.md sect. 8 measures this output
+ * against that tool. --json reports the stored token instead, exact. */
+static void axis_num(char *buf, size_t cap, const char *tok)
+{
+    float v;
+
+    if (tok == NULL) {
+        snprintf(buf, cap, "?");
+    } else if (gb_parse_float(tok, &v)) {
+        snprintf(buf, cap, "%g", (double)v);
+    } else {
+        snprintf(buf, cap, "%s", tok);
+    }
+}
+
+static const char *type_name(gb_format fmt)
+{
+    switch (fmt) {
+    case GB_NATIVE_FLOAT:
+    case GB_ASCII_FLOAT:
+    case GB_XDR_FLOAT:      return "float";
+    case GB_NATIVE_COMPLEX: return "complex";
+    case GB_NATIVE_INT:     return "int";
+    case GB_NATIVE_UCHAR:   return "uchar";
+    case GB_FORMAT_UNKNOWN: break;
+    }
+    return "unknown";
+}
+
+static const char *form_name(gb_format fmt)
+{
+    switch (fmt) {
+    case GB_ASCII_FLOAT: return "ascii";
+    case GB_XDR_FLOAT:   return "xdr";
+    default:             return "native";
+    }
+}
+
+/* the raw header token, so that a value is echoed exactly as the file
+ * states it rather than reformatted through a double. */
+static const char *axis_token(const gb_file *f, const char *stem, int i)
+{
+    char        key[16];
+    const char *v;
+
+    snprintf(key, sizeof key, "%s%d", stem, i);
+    return gb_get_string(f, key, &v) ? v : NULL;
+}
+
+static void report_text(gb_file *f, const char *name)
+{
+    int         nd = gb_ndim(f);
+    int         i;
+    const char *in_val;
+    gb_format   fmt = gb_format_get(f);
+    int64_t     nelem = gb_size(f);
+
+    printf("%s:\n", name);
+
+    if (gb_get_string(f, "in", &in_val))
+        printf("    in=\"%s\"\n", in_val);
+
+    /* an ascii payload has no fixed element width, and the reference
+     * tool reports that as esize=0 rather than as the header's claim. */
+    printf("    esize=%zu type=%s form=%s \n",
+           (fmt == GB_ASCII_FLOAT) ? (size_t)0 : gb_esize(f),
+           type_name(fmt), form_name(fmt));
+
+    for (i = 1; i <= nd; i++) {
+        const char *l = axis_token(f, "label", i);
+        const char *u = axis_token(f, "unit", i);
+        char        d[GB_NUM_MAX];
+        char        o[GB_NUM_MAX];
+        int         at;
+
+        axis_num(d, sizeof d, axis_token(f, "d", i));
+        axis_num(o, sizeof o, axis_token(f, "o", i));
+
+        at  = printf("    n%d=%d", i, gb_axis_get(f, i).n);
+        at  = pad_to(at, COL_D);
+        at += printf("d%d=%s", i, d);
+        at  = pad_to(at, COL_O);
+        at += printf("o%d=%s", i, o);
+        at  = pad_to(at, COL_LABEL);
+
+        if (l != NULL) printf("label%d=\"%s\" ", i, l);
+        if (u != NULL) printf("unit%d=\"%s\" ", i, u);
+        fputc('\n', stdout);
+    }
+
+    if (fmt == GB_ASCII_FLOAT) {
+        printf("\t%lld elements\n", (long long)nelem);
+    } else {
+        printf("\t%lld elements %lld bytes\n",
+               (long long)nelem, (long long)nelem * (long long)gb_esize(f));
+    }
+}
+
+static void json_str(const char *s)
+{
+    fputc('"', stdout);
+    for (; *s != '\0'; s++) {
+        switch (*s) {
+        case '"':  fputs("\\\"", stdout); break;
+        case '\\': fputs("\\\\", stdout); break;
+        case '\n': fputs("\\n",  stdout); break;
+        case '\t': fputs("\\t",  stdout); break;
+        default:
+            if ((unsigned char)*s < 0x20) printf("\\u%04x", (unsigned)*s);
+            else                          fputc(*s, stdout);
+        }
+    }
+    fputc('"', stdout);
+}
+
+static void report_json(gb_file *f, const char *name)
+{
+    int         nd = gb_ndim(f);
+    int         i;
+    const char *in_val;
+    gb_format   fmt   = gb_format_get(f);
+    int64_t     nelem = gb_size(f);
+
+    fputs("{\"schema\":\"" GB_SCHEMA("in") "\",\"file\":", stdout);
+    json_str(name);
+    fputs(",\"in\":", stdout);
+    if (gb_get_string(f, "in", &in_val)) json_str(in_val);
+    else                                 fputs("null", stdout);
+
+    printf(",\"data_format\":\"%s\",\"type\":\"%s\",\"form\":\"%s\"",
+           gb_format_name(fmt), type_name(fmt), form_name(fmt));
+    printf(",\"esize\":%zu", (fmt == GB_ASCII_FLOAT) ? (size_t)0 : gb_esize(f));
+    printf(",\"ndim\":%d,\"elements\":%lld", nd, (long long)nelem);
+    if (fmt != GB_ASCII_FLOAT)
+        printf(",\"bytes\":%lld",
+               (long long)nelem * (long long)gb_esize(f));
+
+    fputs(",\"axes\":[", stdout);
+    for (i = 1; i <= nd; i++) {
+        gb_axis     ax = gb_axis_get(f, i);
+        const char *d  = axis_token(f, "d", i);
+        const char *o  = axis_token(f, "o", i);
+
+        if (i > 1) fputc(',', stdout);
+        printf("{\"n\":%d", ax.n);
+        if (d != NULL) printf(",\"d\":%s", d);
+        if (o != NULL) printf(",\"o\":%s", o);
+        if (ax.label != NULL) { fputs(",\"label\":", stdout); json_str(ax.label); }
+        if (ax.unit  != NULL) { fputs(",\"unit\":",  stdout); json_str(ax.unit);  }
+        fputc('}', stdout);
+    }
+    fputs("]}\n", stdout);
+}
+
+static int report(const char *path, int as_json)
+{
+    gb_error    e;
+    gb_file    *f;
+    const char *name = (path != NULL) ? path : "in";
+
+    gb_error_clear(&e);
+    f = gb_open_read(path, &e);
+    if (f == NULL) return gbcli_fail("in", &e);
+
+    if (as_json) report_json(f, name);
+    else         report_text(f, name);
+
+    gb_close(f, &e);
+    return 0;
+}
+
+int gb_tool_in(int argc, char **argv)
+{
+    gb_args  a;
+    gb_error e;
+    int      rc = 0;
+    int      as_json;
+    int      n;
+    int      i;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, "in", argc, argv, flags, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("in", &e);
+    }
+    if (a.version) {
+        printf("in %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        usage();
+        gbcli_free(&a);
+        return a.help ? 0 : 1;
+    }
+
+    as_json = gbcli_bool(&a, "json", 0);
+    n       = gbcli_ninput(&a);
+    for (i = 0; i < n; i++) {
+        if (report(gbcli_input(&a, i), as_json) != 0) rc = 1;
+    }
+
+    gbcli_free(&a);
+    return rc;
+}

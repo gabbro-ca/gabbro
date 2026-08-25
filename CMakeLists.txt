@@ -66,3 +66,5 @@ if(GB_BUILD_TESTS)
     enable_testing()
     add_subdirectory(src/libgb/tests)
 endif()
+
+add_subdirectory(src/cli)

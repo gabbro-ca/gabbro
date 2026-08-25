@@ -49,6 +49,8 @@ allow_files = {
     'scripts/rsf_probe.py',
     'scripts/generate_corner_cases.sh',
     'scripts/probe_m8r_formatting.sh',
+    'scripts/probe_m8r_tools.py',
+    'scripts/parity_in.py',
     'scripts/rsf_reader_prototype.py',
     '.github/workflows/ci.yml',
 }

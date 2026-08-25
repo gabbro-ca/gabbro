@@ -46,6 +46,14 @@ endif
 CFLAGS  += $(CSTD) $(OPT) $(WARN)
 LDLIBS  += -lm
 
+## the project name and the cli prefix are derived constants, read from
+## the one file that states them, never written into a source file.
+## see PLAN.md sect. 2.4.
+META        = meta/project.toml
+PROJ_NAME  := $(shell sed -n 's/^name[ 	]*=[ 	]*"\([^"]*\)".*/\1/p'       $(META))
+CLI_PREFIX := $(shell sed -n 's/^cli_prefix[ 	]*=[ 	]*"\([^"]*\)".*/\1/p' $(META))
+NAME_DEFS   = -DGB_NAME='"$(PROJ_NAME)"' -DGB_CLI_PREFIX='"$(CLI_PREFIX)"'
+
 SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
 
 LIB_SRC = src/libgb/dict.c  \
@@ -63,12 +71,48 @@ TEST_SRC = src/libgb/tests/test_dict.c \
            src/libgb/tests/test_file.c
 TEST_BIN = $(TEST_SRC:src/libgb/tests/%.c=$(BUILD)/%)
 
+## the cli test links everything the launcher does except its main().
+CLI_TEST_BIN = $(BUILD)/test_cli
+CLI_TEST_OBJ = $(filter-out $(BUILD)/src/cli/main.o,$(CLI_OBJ))
+SMOKE        = src/cli/tests/tools_smoke.sh
+
 CORPUS_BIN = $(BUILD)/corpus_roundtrip
 SCRATCH    = $(BUILD)/scratch
 
-.PHONY: all test asan corpus clean
+## the multicall binary plus one symlink per tool. adding a tool means
+## a line here, a line in src/cli/tools.c, and a directory under tools/.
+TOOL_NAMES = in attr disfil cp dd
 
-all: $(LIB) $(TEST_BIN) $(CORPUS_BIN)
+CLI_SRC = src/cli/gbcli.c  \
+          src/cli/gbutil.c \
+          src/cli/main.c   \
+          src/cli/tools.c  \
+          $(TOOL_NAMES:%=tools/%/main.c)
+
+CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
+CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
+CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
+
+.PHONY: all test asan corpus tools clean
+
+all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
+
+tools: $(CLI_BIN) $(CLI_LINK)
+
+$(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) -Isrc/cli -Isrc/libgb/tests $(NAME_DEFS) \
+	    $(CFLAGS) $< $(CLI_TEST_OBJ) $(LIB) $(LDLIBS) -o $@
+
+$(CLI_OBJ): CPPFLAGS += -Isrc/cli $(NAME_DEFS)
+
+$(CLI_BIN): $(CLI_OBJ) $(LIB)
+	@mkdir -p $(dir $@)
+	$(CC) $(CLI_OBJ) $(LIB) $(LDLIBS) -o $@
+
+## argv[0] dispatch: each name is the same binary under another name.
+$(CLI_LINK): $(CLI_BIN)
+	@ln -sf $(CLI_PREFIX) $@
 
 $(LIB): $(LIB_OBJ)
 	@mkdir -p $(dir $@)
@@ -84,10 +128,12 @@ $(BUILD)/%: src/libgb/tests/%.c $(LIB)
 
 test: all
 	@mkdir -p $(SCRATCH)
-	@rc=0; for t in $(TEST_BIN); do \
+	@rc=0; for t in $(TEST_BIN) $(CLI_TEST_BIN); do \
 	    echo "== $$t"; \
 	    DATAPATH= $$t $(SCRATCH) || rc=1; \
 	done; \
+	echo "== $(SMOKE)"; \
+	sh $(SMOKE) $(BUILD) $(CLI_PREFIX) $(SCRATCH)/tools || rc=1; \
 	if [ $$rc -eq 0 ]; then echo "all tests passed"; else echo "FAILURES"; fi; \
 	exit $$rc
 
