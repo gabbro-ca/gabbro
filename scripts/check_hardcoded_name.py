@@ -40,9 +40,9 @@ allow_files = {
     '.gitignore',              # ignores the .<name>/ local cache dir
 }
 allow_dirs = {
-    'docs/adr',                # adrs record decisions and reference names
-    'docs/design',              # phase 0: design notes reference the name
-    'docs/specs',
+    ## documentation discusses the project by name throughout; every
+    ## docs subdirectory was already allowed individually.
+    'docs',
     'spikes',                  # throwaway spikes reference the project
     'CLA',                     # CLA drafts name the project as party
     '.git',

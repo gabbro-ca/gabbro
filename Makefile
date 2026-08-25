@@ -22,6 +22,7 @@
 ## treats warnings as errors there. pass WERROR=1 to match.
 
 CC      ?= cc
+PYTHON  ?= python3
 BUILD   ?= build-make
 CORPUS  ?=
 WERROR  ?=
@@ -151,13 +152,13 @@ asan:
 
 ## the two implementations of the format must not disagree. see ADR 0009.
 crosscheck: tools
-	@python3 -B tests/io/crosscheck.py --build $(BUILD) \
+	@$(PYTHON) -B tests/io/crosscheck.py --build $(BUILD) \
 	    $(if $(CORPUS),--corpus $(CORPUS))
 
 ## the read(write(x)) == x property, PLAN sect. 7.3. needs hypothesis,
 ## which is a test dependency only: pip install -e ".[test]"
 properties:
-	@GB_BUILD=$(BUILD) python3 -B tests/io/test_properties.py
+	@GB_BUILD=$(BUILD) $(PYTHON) -B tests/io/test_properties.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.
