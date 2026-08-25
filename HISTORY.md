@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  gbin now reports a broken file's header before failing on it, and catches truncated payloads. libgb gains gb_open_header for inspection without opening the payload.
 - 2026-08-25  Parity claim corrected: the earlier 54/54 included two vacuous passes where both tools failed on a relative sidecar and emitted nothing. With stream-path recovery and a stricter parity script, gbin now matches sfin byte-for-byte on all 54 files for real.
 - 2026-08-25  Phase 1 exit criterion met for reading: gbin output is byte-identical to sfin on all 54 corpus files. Five tools (in, attr, disfil, cp, dd) land behind a multicall launcher.
 - 2026-08-25  Phase 1 core I/O lands: libgb (c99, no library dependencies) reads and writes all six data_format variants. 54/54 corpus round-trip with byte-identical payloads through the C core. Buildable with cc and make alone; cmake optional, ninja not required.
@@ -53,6 +54,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0fdc251` (2026-08-25) in: describe a broken file, then complain about it
 - `d6196cb` (2026-08-25) resolve a relative in= against the stream's own file, not the cwd
 - `b31843f` (2026-08-25) fix: a dash in the destination slot means stdout, not a file named "-"
 - `fbe6371` (2026-08-25) phase 1: the five core tools and the multicall launcher
