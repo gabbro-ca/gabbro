@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  ADR 0008 supersedes ADR 0004: same decision (bespoke DAG core plus Parsl), entirely new reasoning after all three original arguments were measured false. Rescope ceiling cut from 3 kLOC to 1 kLOC; fallback is now doit.
 - 2026-08-25  Parsl-under-doit spike settled: it works, in 91 lines, with real concurrency and correct ordering. The last strong argument for a bespoke flow engine is gone; the choice is now close to a wash on line count.
 - 2026-08-25  doit spike run against the same reference flow. Two of ADR 0004's arguments (tiered hashing, absent explainability) do not survive measurement; the corrupted-output gap is real but a 15-line fix. Decision deferred to human review; the open question is Parsl under doit's runner.
 - 2026-08-25  gbin now reports a broken file's header before failing on it, and catches truncated payloads. libgb gains gb_open_header for inspection without opening the payload.
@@ -56,6 +57,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1c221dd` (2026-08-25) adr 0008: supersede 0004 with reasoning that survives measurement
 - `9110755` (2026-08-25) spike: settle whether Parsl can run underneath doit. it can
 - `118cb70` (2026-08-25) spike: evaluate doit as the flow engine, and correct the record
 - `0fdc251` (2026-08-25) in: describe a broken file, then complain about it
