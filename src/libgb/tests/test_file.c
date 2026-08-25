@@ -616,6 +616,57 @@ static void check_datapath(const float *src)
     unsetenv("DATAPATH");
 }
 
+/* ---- header-only open --------------------------------------------------- */
+
+static void check_open_header(const float *src)
+{
+    const char *path = scratch("hdronly.rsf");
+    char        side[640];
+    gb_error    e;
+    gb_file    *f;
+    float       got[NELEM];
+
+    gb_error_clear(&e);
+    write_floats(path, GB_NATIVE_FLOAT, src);
+    snprintf(side, sizeof side, "%s@", path);
+
+    /* with the payload present it behaves like a read handle for every
+     * question about metadata, and can size the payload without having
+     * opened it. */
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_ndim(f), 2);
+    CHECK_INT(gb_size(f), NELEM);
+    CHECK_STR(gb_payload_path(f), side);
+    CHECK_INT(gb_payload_bytes(f), NELEM * 4);
+    CHECK_INT(gb_axis_get(f, 1).n, NX);
+
+    /* but it is not a data handle. */
+    CHECK_INT(gb_read_floats(f, got, 1, &e), -1);
+    CHECK_INT(e.code, GB_E_IO);
+    gb_error_clear(&e);
+    CHECK_INT(gb_close(f, &e), 0);
+
+    /* with the payload gone the header still opens, which is the whole
+     * point: a broken file can be described instead of only refused. */
+    CHECK_INT(remove(side), 0);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_ndim(f), 2);
+        CHECK_INT(gb_size(f), NELEM);
+        CHECK_INT(gb_payload_bytes(f), -1);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+
+    /* an ordinary read open still refuses it. */
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_IO);
+    gb_error_clear(&e);
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -706,6 +757,7 @@ int main(int argc, char **argv)
     check_errors();
     check_datapath(src);
     check_stream_path_recovery();
+    check_open_header(src);
 
     GBT_REPORT("test_file");
 }

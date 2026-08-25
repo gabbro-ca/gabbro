@@ -216,21 +216,59 @@ static void report_json(gb_file *f, const char *name)
     fputs("]}\n", stdout);
 }
 
+/* a file whose payload has gone missing is still worth describing: the
+ * header says where it expected to find one, which is most of what a
+ * person needs in order to work out what happened. so the report goes
+ * out first and the complaint follows on stderr, and the exit status
+ * still says the file is not usable. */
+static int check_payload(gb_file *f, const char *name)
+{
+    const char *pay = gb_payload_path(f);
+    int64_t     have;
+    int64_t     want;
+
+    if (pay == NULL) return 0;              /* inline, present by construction */
+
+    /* the two streams are buffered independently, so without this the
+     * complaint can surface above the report it is complaining about. */
+    fflush(stdout);
+
+    have = gb_payload_bytes(f);
+    if (have < 0) {
+        fprintf(stderr, "in: %s: cannot read payload '%s'\n", name, pay);
+        return 1;
+    }
+
+    want = gb_size(f) * (int64_t)gb_esize(f);
+    if (gb_format_get(f) != GB_ASCII_FLOAT && have != want) {
+        fprintf(stderr,
+                "in: %s: payload '%s' holds %lld bytes, header declares %lld\n",
+                name, pay, (long long)have, (long long)want);
+        return 1;
+    }
+    return 0;
+}
+
 static int report(const char *path, int as_json)
 {
     gb_error    e;
     gb_file    *f;
     const char *name = (path != NULL) ? path : "in";
+    int         rc;
 
     gb_error_clear(&e);
-    f = gb_open_read(path, &e);
+
+    /* the header alone is what the report needs; opening the payload
+     * would turn a describable broken file into no output at all. */
+    f = gb_open_header(path, &e);
     if (f == NULL) return gbcli_fail("in", &e);
 
     if (as_json) report_json(f, name);
     else         report_text(f, name);
 
+    rc = check_payload(f, name);
     gb_close(f, &e);
-    return 0;
+    return rc;
 }
 
 int gb_tool_in(int argc, char **argv)

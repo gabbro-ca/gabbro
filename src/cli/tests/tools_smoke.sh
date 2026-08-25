@@ -102,6 +102,32 @@ check "in --json takes no value" "6" \
 check "in json keeps full precision" "0.5" \
     "$("$GB"in --json "$WORK/a.rsf" | tr ',{' '\n\n' | sed -n 's/^"d":\(.*\)/\1/p' | head -1)"
 
+# a file whose payload is missing is described, not merely refused: the
+# report goes to stdout, the complaint to stderr, and the status still
+# says the file is unusable.
+printf 'n1=3\nesize=4\ndata_format="native_float"\nin="gone.rsf@"\n' \
+    > "$WORK/broken.rsf"
+check "broken file still reports its shape" \
+    "$(printf '\t3 elements 12 bytes')" \
+    "$("$GB"in "$WORK/broken.rsf" 2>/dev/null | sed -n 5p)"
+check "broken file complains on stderr" "1" \
+    "$("$GB"in "$WORK/broken.rsf" 2>&1 >/dev/null | grep -c 'cannot read payload')"
+check "broken file exits nonzero" "1" \
+    "$("$GB"in "$WORK/broken.rsf" >/dev/null 2>&1; echo $?)"
+
+# a payload that is present but the wrong size is caught as well.
+cp "$WORK/a.rsf" "$WORK/short.rsf"
+sed 's/in="a.rsf@"/in="short.rsf@"/' "$WORK/a.rsf" > "$WORK/short.rsf"
+head -c 8 "$WORK/a.rsf@" > "$WORK/short.rsf@"
+check "truncated payload is caught" "1" \
+    "$("$GB"in "$WORK/short.rsf" 2>&1 >/dev/null | grep -c 'header declares')"
+
+# a healthy file says nothing on stderr and exits zero.
+check "healthy file is quiet on stderr" "" \
+    "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
+check "healthy file exits zero" "0" \
+    "$("$GB"in "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
 # ---- attr ----------------------------------------------------------
 # mean of 1..6 is 3.5; sum of squares is 91, so rms is sqrt(91/6).
 check "attr mean"    "3.5"     "$("$GB"attr want=mean    "$WORK/a.rsf")"

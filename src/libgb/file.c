@@ -422,12 +422,17 @@ int64_t gb_payload_bytes(const gb_file *f)
     off_t       here;
     off_t       end;
 
-    if (f == NULL || f->pay_fp == NULL) return -1;
+    if (f == NULL) return -1;
 
+    /* a sidecar can be measured without being opened, which is what
+     * lets a header-only handle still report whether the payload is
+     * there and whether it is the size the header claims. */
     if (f->pay_path != NULL) {
         if (stat(f->pay_path, &st) != 0) return -1;
         return (int64_t)st.st_size;
     }
+
+    if (f->pay_fp == NULL) return -1;
 
     /* inline payload: measure the stream and subtract the header. */
     here = ftello(f->pay_fp);
@@ -614,7 +619,7 @@ static char *resolve_sidecar(const char *hdr_path, const char *in_val)
     return out;
 }
 
-gb_file *gb_open_read(const char *path, gb_error *err)
+static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err)
 {
     gb_file    *f;
     char       *text = NULL;
@@ -715,6 +720,11 @@ gb_file *gb_open_read(const char *path, gb_error *err)
         free_handle(f);
         return NULL;
     }
+
+    /* a header-only open stops here: the caller wanted the metadata and
+     * gets to decide for itself what a missing payload means. */
+    if (!want_payload) return f;
+
     f->pay_fp = fopen(f->pay_path, "rb");
 
     /* the recovered directory is a better guess, not a promise. if the
@@ -738,6 +748,16 @@ gb_file *gb_open_read(const char *path, gb_error *err)
     f->own_pay = 1;
     f->pay_off = 0;
     return f;
+}
+
+gb_file *gb_open_read(const char *path, gb_error *err)
+{
+    return open_read_impl(path, 1, err);
+}
+
+gb_file *gb_open_header(const char *path, gb_error *err)
+{
+    return open_read_impl(path, 0, err);
 }
 
 /* ---- open for write ---------------------------------------------------- */

@@ -64,6 +64,14 @@ typedef struct {
  * from the same stream when a header/payload separator is present. */
 gb_file *gb_open_read (const char *path, gb_error *err);
 
+/* the same, but the payload is never opened. the shape, the format,
+ * and every key are available; any bulk read fails. for a tool that
+ * inspects a file rather than consuming it, which should be able to
+ * describe a file whose payload has gone missing rather than only
+ * refusing it. gb_payload_path still reports where the payload was
+ * expected, so the caller can decide what to say about it. */
+gb_file *gb_open_header(const char *path, gb_error *err);
+
 /* path == null writes stdout with an inline payload. otherwise the
  * header goes to path and the payload to a sidecar, placed per
  * $DATAPATH when that is set and beside the header when it is not.
