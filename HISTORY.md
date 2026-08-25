@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  Parsl-under-doit spike settled: it works, in 91 lines, with real concurrency and correct ordering. The last strong argument for a bespoke flow engine is gone; the choice is now close to a wash on line count.
 - 2026-08-25  doit spike run against the same reference flow. Two of ADR 0004's arguments (tiered hashing, absent explainability) do not survive measurement; the corrupted-output gap is real but a 15-line fix. Decision deferred to human review; the open question is Parsl under doit's runner.
 - 2026-08-25  gbin now reports a broken file's header before failing on it, and catches truncated payloads. libgb gains gb_open_header for inspection without opening the payload.
 - 2026-08-25  Parity claim corrected: the earlier 54/54 included two vacuous passes where both tools failed on a relative sidecar and emitted nothing. With stream-path recovery and a stricter parity script, gbin now matches sfin byte-for-byte on all 54 files for real.
@@ -55,6 +56,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9110755` (2026-08-25) spike: settle whether Parsl can run underneath doit. it can
 - `118cb70` (2026-08-25) spike: evaluate doit as the flow engine, and correct the record
 - `0fdc251` (2026-08-25) in: describe a broken file, then complain about it
 - `d6196cb` (2026-08-25) resolve a relative in= against the stream's own file, not the cwd
