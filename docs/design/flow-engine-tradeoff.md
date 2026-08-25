@@ -174,6 +174,116 @@ Reasons to reopen this decision:
 - Community bandwidth for the flow engine drops below the level
   needed to maintain 2 to 3 kLOC of custom code plus tests.
 
+## Addendum: the doit spike (2026-08-25)
+
+The comparison above measured one candidate and reasoned about seven.
+`PLAN.md` sect. 6.2 asked for a spike of the **top two**. This addendum
+supplies the missing half, against `doit`, which the table above
+dismissed in six words. `spikes/flow_doit/` holds the code: the same
+50-node reference flow, the same seven perturbation scenarios, the same
+measurements.
+
+### What the original analysis got wrong
+
+**Tiered hashing is not a differentiator.** The claim above is that
+hashing large inputs on every run is what makes an existing engine
+unusable. doit's default checker is `(timestamp, size, md5)`: if the
+timestamp matches it does not hash at all, if the size differs it
+skips the hash, and it only computes a digest for the same-size,
+different-timestamp case. That is the same three-tier shape as
+`PLAN.md` sect. 6.4, arrived at independently. The criticism is
+accurate about SCons and was carried over to doit without checking.
+
+**doit already reports structured reasons.** `get_status(...,
+get_log=True)` returns e.g.
+`{'missing_target': ['/.../stack_01.rsf']}`. That is a usable
+foundation for `gb why`, not the blank slate assumed above.
+
+**"Weak cluster story" is not disqualifying on its own,** because ADR
+0004 already delegates cluster execution to Parsl. A component that was
+never going to schedule SLURM jobs cannot be rejected for scheduling
+SLURM jobs badly. The real question is whether Parsl can be driven from
+underneath doit's runner, which this spike did not resolve.
+
+### Measured, doit vs bespoke
+
+| | doit | bespoke |
+|---|---|---|
+| 50-node plan, cold | 0.47 ms | 0.20 ms |
+| 50-node plan, warm | **0.66 ms** | 1.02 ms |
+| 5000-node plan | 49.0 ms | 1.6 ms |
+| per node at 5000 | 9.8 us | 0.3 us |
+
+Both clear the Phase 3 exit criterion (50 nodes < 100 ms, 5000 < 2 s)
+by a wide margin. At the stated design point of 50 nodes doit is
+**faster warm than the bespoke spike**. The 30x per-node gap at 5000
+nodes is real and irrelevant: nobody has that flow, and 49 ms is not a
+number anyone notices.
+
+### The seven scenarios
+
+Five pass unmodified. Two need comment.
+
+| scenario | doit | note |
+|---|---|---|
+| param change flagged | pass | via `config_changed` |
+| mtime touch does not rebuild | pass | the tiering works |
+| upstream content change | **plan-time only** | see below |
+| output deleted | pass | |
+| output corrupted | **fails by default** | see below |
+| no change, zero rebuilds | pass | |
+| explanation available | pass | structured reasons |
+
+**Upstream content change** reports only the first stage at plan time,
+not all five. This is a difference in *when the answer is known*, not
+in what the run does: doit's `get_status` is a point-in-time query and
+its runner re-evaluates as it goes. Verified by running it
+(`corruption_test.py`): after a full run all five stages had been
+regenerated. The bespoke engine propagates at plan time, which is
+better for `gb plan`, and is roughly twenty lines of graph walking on
+top of doit.
+
+**Output corruption is a real false negative.** doit tracks whether a
+target exists, not what it contains. Corrupting an intermediate and
+running again leaves the corrupted bytes in place *and* rebuilds the
+downstream task from them. That is exactly the failure mode
+`PLAN.md` sect. 10 marks fatal.
+
+It is also fixable. A `uptodate` checker that hashes a task's own
+targets and compares against the values saved by its last successful
+run closes it completely (`target_verify.py`): the corrupted file is
+restored, the downstream becomes consistent with it, and a clean rerun
+still rebuilds nothing. The fix is about fifteen lines.
+
+### What this does not settle
+
+- **Parsl underneath doit.** PLAN sect. 6.5 wants five executors
+  (local, SLURM submit-and-exit, srun-in-allocation, SLURM array,
+  Parsl). doit's runner is not obviously pluggable in that direction.
+  This is the largest unknown and the strongest remaining argument for
+  owning the core.
+- **Task-key semantics.** Ours specifies resolved defaults and an
+  environment allowlist so that a shared cache can hit across users.
+  doit's `config_changed` hashes whatever dict it is handed, so the
+  semantics are ours to impose either way, but a cross-user shared
+  cache was not tested.
+
+### Revised cost estimate
+
+The bespoke core in `spikes/flow_bespoke/engine.py` is **194 lines**
+and already covers the DAG, task keys, tiered hashing, the SQLite
+cache, `plan`, `run`, and `why`. The 2 to 3 kLOC figure in ADR 0004 and
+in `PLAN.md` sect. 10 looks inflated by an order of magnitude for the
+core; most of that budget is executors and provenance, which are needed
+under either choice.
+
+So the honest framing is not "200 lines of glue versus 3000 lines of
+engine". It is closer to "200 lines of glue plus a dependency and an
+unresolved executor question" versus "400 to 900 lines and no
+dependency". That is a much narrower decision than the original
+analysis implied, and it should be made on the executor question rather
+than on rebuild avoidance.
+
 ## References
 
 - `PLAN.md` sect. 6 (the flow engine)
