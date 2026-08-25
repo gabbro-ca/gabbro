@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  Scenario 06 fixed: it was passing without exercising the stat tier's blind spot, due to float-second timestamp restore and verify-mode ordering. Third vacuous check found in this project.
 - 2026-08-25  Phase 3 perturbation suite written before the engine: 25 scenarios (PLAN asks 20), engine-agnostic, stdlib-only, with two mutant engines proving the suite can fail. Spike scores 21 pass / 1 fail / 3 gaps / 0 critical.
 - 2026-08-25  ADR 0008 supersedes ADR 0004: same decision (bespoke DAG core plus Parsl), entirely new reasoning after all three original arguments were measured false. Rescope ceiling cut from 3 kLOC to 1 kLOC; fallback is now doit.
 - 2026-08-25  Parsl-under-doit spike settled: it works, in 91 lines, with real concurrency and correct ordering. The last strong argument for a bespoke flow engine is gone; the choice is now close to a wash on line count.
@@ -58,6 +59,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d08acb0` (2026-08-25) tests: scenario 06 was passing without testing anything
 - `8291a87` (2026-08-25) tests: the Phase 3 perturbation suite, written before the engine
 - `1c221dd` (2026-08-25) adr 0008: supersede 0004 with reasoning that survives measurement
 - `9110755` (2026-08-25) spike: settle whether Parsl can run underneath doit. it can
