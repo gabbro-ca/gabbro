@@ -10,6 +10,7 @@
 
 #include "fmt.h"
 #include "gbcli.h"
+#include "tools.h"
 
 static int push_pos(gb_args *a, const char *v, gb_error *err)
 {
@@ -31,25 +32,31 @@ static int is_long_opt(const char *s)
     return s[0] == '-' && s[1] == '-' && s[2] != '\0';
 }
 
-static int is_flag(const char *const *flags, const char *name)
+/* a bool parameter is a flag: it takes no value. anything else takes
+ * the next argument. an unknown name is neither, and is refused. */
+static int takes_no_value(const gb_tool *tool, const char *name)
 {
-    int i;
+    const gb_param *p = gb_param_find(tool, name);
 
-    if (flags == NULL) return 0;
-    for (i = 0; flags[i] != NULL; i++) {
-        if (strcmp(flags[i], name) == 0) return 1;
-    }
-    return 0;
+    return p != NULL && strcmp(p->type, "bool") == 0;
 }
 
-int gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
-                const char *const *flags, gb_error *err)
+static int reject_unknown(const gb_tool *tool, const char *name,
+                          gb_error *err)
+{
+    if (gb_param_find(tool, name) != NULL) return 0;
+    return gb_error_set(err, GB_E_USAGE,
+                        "no option named '%s'. try --help", name);
+}
+
+int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
+                gb_error *err)
 {
     int i;
 
     memset(a, 0, sizeof *a);
     gb_dict_init(&a->opt);
-    a->prog = prog;
+    a->prog = (tool != NULL) ? tool->name : "tool";
 
     for (i = 1; i < argc; i++) {
         char *s = argv[i];
@@ -64,6 +71,10 @@ int gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
         }
         if (strcmp(s, "--verbose") == 0 || strcmp(s, "-v") == 0) {
             a->verbose = 1;
+            continue;
+        }
+        if (strcmp(s, "--describe") == 0) {
+            a->describe = 1;
             continue;
         }
         if (strcmp(s, "-i") == 0 || strcmp(s, "-o") == 0) {
@@ -85,9 +96,12 @@ int gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
                     return gb_error_set(err, GB_E_USAGE, "option name too long");
                 memcpy(key, s + 2, n);
                 key[n] = '\0';
-                if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0) return -1;
+                if (reject_unknown(tool, key, err) != 0)               return -1;
+                if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0)    return -1;
+            } else if (reject_unknown(tool, s + 2, err) != 0) {
+                return -1;
             } else if (i + 1 < argc && !is_long_opt(argv[i + 1]) &&
-                       !is_flag(flags, s + 2)) {
+                       !takes_no_value(tool, s + 2)) {
                 if (gb_dict_set(&a->opt, s + 2, argv[++i], 0, err) != 0) return -1;
             } else {
                 if (gb_dict_set(&a->opt, s + 2, "y", 0, err) != 0) return -1;
@@ -116,6 +130,9 @@ int gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
                 if (ok) {
                     memcpy(key, s, n);
                     key[n] = '\0';
+                    /* the older grammar is held to the same standard:
+                     * a typo here is a mistake, not a filename. */
+                    if (reject_unknown(tool, key, err) != 0)            return -1;
                     if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0) return -1;
                     continue;
                 }
@@ -220,6 +237,61 @@ int gbcli_wants_usage(const gb_args *a, int argc)
 {
     if (a->help) return 1;
     return argc <= 1 && isatty(fileno(stdin));
+}
+
+static void json_str(const char *s)
+{
+    fputc('"', stdout);
+    for (; s != NULL && *s != '\0'; s++) {
+        switch (*s) {
+        case '"':  fputs("\\\"", stdout); break;
+        case '\\': fputs("\\\\", stdout); break;
+        case '\n': fputs("\\n",  stdout); break;
+        default:   fputc(*s, stdout);
+        }
+    }
+    fputc('"', stdout);
+}
+
+/* the schema is stable and versioned because the flow engine parses
+ * it. adding a field is safe; changing the meaning of one is not, and
+ * would need the schema version raised. */
+void gbcli_describe(const gb_tool *tool)
+{
+    int i;
+
+    printf("{\"schema\":\"" GB_SCHEMA("tool") "\",\"name\":");
+    json_str(tool != NULL ? tool->name : "");
+    printf(",\"version\":\"%s\",\"summary\":", GB_VERSION);
+    json_str(tool != NULL ? tool->summary : "");
+
+    fputs(",\"params\":[", stdout);
+    for (i = 0; tool != NULL && i < tool->nparams; i++) {
+        const gb_param *p = &tool->params[i];
+
+        if (p->name == NULL) continue;
+        if (i > 0) fputc(',', stdout);
+        fputs("{\"name\":", stdout);
+        json_str(p->name);
+        fputs(",\"type\":", stdout);
+        json_str(p->type);
+        fputs(",\"default\":", stdout);
+        if (p->def == NULL) fputs("null", stdout);
+        else                json_str(p->def);
+        fputs(",\"doc\":", stdout);
+        json_str(p->doc);
+        fputc('}', stdout);
+    }
+    fputs("],\"universal\":[", stdout);
+    for (i = 0; i < gb_universal_count; i++) {
+        if (i > 0) fputc(',', stdout);
+        fputs("{\"name\":", stdout);
+        json_str(gb_universal_params[i].name);
+        fputs(",\"type\":", stdout);
+        json_str(gb_universal_params[i].type);
+        fputc('}', stdout);
+    }
+    fputs("]}\n", stdout);
 }
 
 void gbcli_usage_head(const char *prog, const char *summary)

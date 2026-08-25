@@ -76,9 +76,14 @@ int gb_tool_disfil(int argc, char **argv)
     int       rc = 0;
 
     gb_error_clear(&e);
-    if (gbcli_parse(&a, "disfil", argc, argv, NULL, &e) != 0) {
+    if (gbcli_parse(&a, gb_tool_find("disfil"), argc, argv, &e) != 0) {
         gbcli_free(&a);
         return gbcli_fail("disfil", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("disfil"));
+        gbcli_free(&a);
+        return 0;
     }
     if (a.version) {
         printf("disfil %s\n", GB_VERSION);

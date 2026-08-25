@@ -37,6 +37,12 @@ endif
 ## 64-bit file offsets everywhere, plus the posix declarations that
 ## fseeko, strtof, and setenv sit behind under a strict -std=c99.
 CPPFLAGS += -Isrc/libgb/include -Isrc/libgb -D_FILE_OFFSET_BITS=64
+
+## emit a .d beside every .o so that editing a header rebuilds what
+## includes it. without this a struct can change shape in one
+## translation unit and not another, and the link succeeds and the
+## program crashes, which is exactly what happened once.
+CPPFLAGS += -MMD -MP
 ifeq ($(shell uname -s),Darwin)
 CPPFLAGS += -D_DARWIN_C_SOURCE
 else
@@ -133,7 +139,7 @@ test: all
 	    DATAPATH= $$t $(SCRATCH) || rc=1; \
 	done; \
 	echo "== $(SMOKE)"; \
-	sh $(SMOKE) $(BUILD) $(CLI_PREFIX) $(SCRATCH)/tools || rc=1; \
+	sh $(SMOKE) $(BUILD) $(CLI_PREFIX) $(SCRATCH)/tools $(PROJ_NAME) || rc=1; \
 	if [ $$rc -eq 0 ]; then echo "all tests passed"; else echo "FAILURES"; fi; \
 	exit $$rc
 
@@ -154,3 +160,9 @@ corpus: $(CORPUS_BIN)
 
 clean:
 	rm -rf $(BUILD) $(BUILD)-asan
+
+## the generated header dependencies. the test and tool binaries are
+## compiled in one step, so their .d files sit beside the binary.
+DEPS = $(LIB_OBJ:.o=.d) $(CLI_OBJ:.o=.d) \
+       $(TEST_BIN:=.d) $(CLI_TEST_BIN:=.d) $(CORPUS_BIN:=.d)
+-include $(DEPS)

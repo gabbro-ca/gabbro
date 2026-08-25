@@ -8,12 +8,16 @@
 # arithmetic done here in the test, never the output of another
 # implementation, so this runs in ci (PLAN.md sect. 5.5).
 #
-# usage: tools_smoke.sh <build-dir> <prefix> <scratch-dir>
+# usage: tools_smoke.sh <build-dir> <prefix> <scratch-dir> <project-name>
+#
+# the project name is passed in rather than written here: it is derived
+# from meta/project.toml by the build, and gate 9b keeps it that way.
 
 set -u
 
 PREFIX=$2
 WORK=$3
+NAME=$4
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
@@ -208,6 +212,43 @@ check "no file named dash" "absent" \
 # a form that only float has is refused rather than silently ignored.
 "$GB"dd type=int form=xdr "$WORK/a.rsf" "$WORK/bad.rsf" 2>/dev/null
 check "dd rejects int+xdr" "1" "$?"
+
+# ---- describe -------------------------------------------------------
+# the flow engine reads this to resolve parameter defaults before it
+# computes a task key, and to reject a typo at plan time.
+for t in in attr disfil cp dd; do
+    check "$t --describe is valid json naming itself" "$t" \
+        "$("$GB"$t --describe 2>/dev/null | python3 -c \
+           'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
+done
+check "describe carries the schema tag" "$NAME.tool/1" \
+    "$("$GB"in --describe | python3 -c \
+       'import json,sys; print(json.load(sys.stdin)["schema"])')"
+check "describe reports a default for a bool" "false" \
+    "$("$GB"in --describe | python3 -c \
+       'import json,sys; d=json.load(sys.stdin)
+print([p["default"] for p in d["params"] if p["name"]=="json"][0])')"
+check "describe lists the universal options too" "yes" \
+    "$("$GB"cp --describe | python3 -c \
+       'import json,sys; d=json.load(sys.stdin)
+names=[p["name"] for p in d["universal"]]
+print("yes" if "output" in names and "help" in names else "no")')"
+
+# ---- unknown options ------------------------------------------------
+# an option a tool does not declare used to be bound silently, so
+# `in --jsonn file.rsf` swallowed the filename and then complained
+# about the header instead of about the typo.
+check "unknown long option is refused" "1" \
+    "$("$GB"in --jsonn "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "unknown long option names itself" "1" \
+    "$("$GB"in --jsonn "$WORK/a.rsf" 2>&1 >/dev/null | grep -c "no option named 'jsonn'")"
+check "unknown key= is refused too" "1" \
+    "$("$GB"dd nosuchkey=3 "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# and the real ones are still accepted, in both grammars.
+check "declared option still works, key= form" "3.5" \
+    "$("$GB"attr want=mean "$WORK/a.rsf")"
+check "declared option still works, --key form" "3.5" \
+    "$("$GB"attr --want mean "$WORK/a.rsf")"
 
 # ---- universal flags ------------------------------------------------
 check "tool --version exits 0" "0" \

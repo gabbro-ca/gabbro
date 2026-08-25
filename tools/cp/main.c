@@ -39,9 +39,14 @@ int gb_tool_cp(int argc, char **argv)
     int         rc  = 0;
 
     gb_error_clear(&e);
-    if (gbcli_parse(&a, "cp", argc, argv, NULL, &e) != 0) {
+    if (gbcli_parse(&a, gb_tool_find("cp"), argc, argv, &e) != 0) {
         gbcli_free(&a);
         return gbcli_fail("cp", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("cp"));
+        gbcli_free(&a);
+        return 0;
     }
     if (a.version) {
         printf("cp %s\n", GB_VERSION);

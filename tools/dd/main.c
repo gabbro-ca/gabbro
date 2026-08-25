@@ -178,9 +178,14 @@ int gb_tool_dd(int argc, char **argv)
     int         rc = 0;
 
     gb_error_clear(&e);
-    if (gbcli_parse(&a, "dd", argc, argv, NULL, &e) != 0) {
+    if (gbcli_parse(&a, gb_tool_find("dd"), argc, argv, &e) != 0) {
         gbcli_free(&a);
         return gbcli_fail("dd", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("dd"));
+        gbcli_free(&a);
+        return 0;
     }
     if (a.version) {
         printf("dd %s\n", GB_VERSION);

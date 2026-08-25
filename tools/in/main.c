@@ -25,8 +25,6 @@
 #define COL_O     34
 #define COL_LABEL 48
 
-static const char *const flags[] = { "json", NULL };
-
 static const char *summary = "Report the shape, format, and size of a file.";
 
 static void usage(void)
@@ -281,9 +279,14 @@ int gb_tool_in(int argc, char **argv)
     int      i;
 
     gb_error_clear(&e);
-    if (gbcli_parse(&a, "in", argc, argv, flags, &e) != 0) {
+    if (gbcli_parse(&a, gb_tool_find("in"), argc, argv, &e) != 0) {
         gbcli_free(&a);
         return gbcli_fail("in", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("in"));
+        gbcli_free(&a);
+        return 0;
     }
     if (a.version) {
         printf("in %s\n", GB_VERSION);

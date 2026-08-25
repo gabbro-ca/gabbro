@@ -38,6 +38,8 @@
  * a consumer can tell whose json it is holding. */
 #define GB_SCHEMA(what) GB_NAME "." what "/1"
 
+struct gb_tool;
+
 typedef struct {
     gb_dict      opt;       /* every key=value binding, whichever grammar */
     const char **pos;       /* positional arguments, in order             */
@@ -47,19 +49,29 @@ typedef struct {
     int          help;
     int          version;
     int          verbose;
+    int          describe;
 } gb_args;
 
-/* `flags` is a null-terminated list of option names that take no value,
- * or null when a tool has none. it exists because `--json file.rsf`
- * and `--n1 400` cannot be told apart from syntax alone: without the
- * list, `--json` would swallow the filename. every other `--key` takes
- * the next argument as its value unless that argument is itself a long
- * option, which is what makes `--o1 -5` work.
+/* parsing is driven by the tool's declared parameters (see tools.h),
+ * which settles two things that cannot be settled from syntax alone.
  *
- * Phase 2 derives this list from the parameter types in tool.toml
- * rather than having each tool state it. */
-int  gbcli_parse(gb_args *a, const char *prog, int argc, char **argv,
-                 const char *const *flags, gb_error *err);
+ * whether an option takes a value: `--json file.rsf` and `--n1 400`
+ * look identical, so without the declaration `--json` swallows the
+ * filename. a parameter of type bool takes no value; everything else
+ * takes the next argument unless that argument is itself a long
+ * option, which is what keeps `--o1 -5` working.
+ *
+ * whether an option exists at all: a name in neither the tool's table
+ * nor the universal set is a mistake, and saying so beats binding it
+ * and failing later with an unrelated message. */
+int  gbcli_parse(gb_args *a, const struct gb_tool *tool, int argc, char **argv,
+                 gb_error *err);
+
+/* print the tool's schema as json on stdout, per PLAN.md sect. 5.2.
+ * this is what the flow engine reads to resolve parameter defaults
+ * before computing a task key (sect. 6.4) and to reject a typo at plan
+ * time rather than at hour six of a cluster job (sect. 6.3). */
+void gbcli_describe(const struct gb_tool *tool);
 void gbcli_free (gb_args *a);
 
 int         gbcli_has  (const gb_args *a, const char *key);

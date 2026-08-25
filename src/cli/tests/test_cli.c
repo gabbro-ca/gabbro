@@ -11,12 +11,26 @@
 
 static gb_error e;
 
-/* the same list the tools declare: options that take no value. */
-static const char *const test_flags[] = { "json", NULL };
+/* a stand-in tool declaring the parameter shapes the cases below need.
+ * the parser reads types from here: bool takes no value, everything
+ * else does, and a name absent from the table is refused. */
+static const gb_param test_params[] = {
+    { "json",   "bool",   "false", "a flag"          },
+    { "n1",     "int",    NULL,    "an int"          },
+    { "j1",     "int",    NULL,    "an int"          },
+    { "o1",     "int",    NULL,    "may be negative" },
+    { "o2",     "float",  NULL,    "may be negative" },
+    { "label1", "string", NULL,    "a string"        },
+};
+
+static const gb_tool test_tool = {
+    "t", "a tool that exists only in this test",
+    test_params, (int)(sizeof test_params / sizeof test_params[0]), NULL
+};
 
 static void parse(gb_args *a, int argc, char **argv)
 {
-    CHECK_INT(gbcli_parse(a, "t", argc, argv, test_flags, &e), 0);
+    CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
 }
 
 int main(void)
@@ -201,6 +215,47 @@ int main(void)
         CHECK_INT(gbcli_int(&a, "n1", 0), 3);
         gbcli_free(&a);
     }
+
+    /* an option the tool does not declare is a mistake, not a value.
+     * before this was checked, `in --jsonn file.rsf` bound the filename
+     * to 'jsonn' and then failed complaining about the header. */
+    {
+        char *v[] = { "t", "--nosuchoption", "a.rsf" };
+
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 3, v, &e), -1);
+        CHECK_INT(e.code, GB_E_USAGE);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* the older grammar is held to the same standard. */
+    {
+        char *v[] = { "t", "nosuchkey=3" };
+
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
+        CHECK_INT(e.code, GB_E_USAGE);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* the universal options are accepted by every tool. */
+    {
+        char *v[] = { "t", "-o", "out.rsf", "--verbose" };
+
+        parse(&a, 4, v);
+        CHECK_STR(gbcli_output(&a, -1), "out.rsf");
+        CHECK_INT(a.verbose, 1);
+        gbcli_free(&a);
+    }
+
+    /* the flag list is no longer hand-written: it comes from the
+     * declared types, so json takes no value because it is a bool. */
+    CHECK_NOT_NULL(gb_param_find(&test_tool, "json"));
+    CHECK_STR(gb_param_find(&test_tool, "json")->type, "bool");
+    CHECK_NOT_NULL(gb_param_find(&test_tool, "input"));    /* universal */
+    CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
 
     /* every registered tool resolves, and nothing else does. */
     CHECK_INT(gb_tool_count, 5);

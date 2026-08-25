@@ -56,5 +56,6 @@ if(GB_BUILD_TESTS)
              COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/tools_smoke.sh
                      $<TARGET_FILE_DIR:gb_launcher>
                      ${GB_CLI_PREFIX}
-                     ${CMAKE_BINARY_DIR}/scratch-tools)
+                     ${CMAKE_BINARY_DIR}/scratch-tools
+                     ${GB_NAME})
 endif()

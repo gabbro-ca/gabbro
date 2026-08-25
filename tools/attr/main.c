@@ -14,8 +14,6 @@
 
 #define CHUNK 4096
 
-static const char *const flags[] = { "json", NULL };
-
 static const char *summary = "Report statistics over the values in a file.";
 
 static void usage(void)
@@ -244,9 +242,14 @@ int gb_tool_attr(int argc, char **argv)
     int         rc = 0;
 
     gb_error_clear(&e);
-    if (gbcli_parse(&a, "attr", argc, argv, flags, &e) != 0) {
+    if (gbcli_parse(&a, gb_tool_find("attr"), argc, argv, &e) != 0) {
         gbcli_free(&a);
         return gbcli_fail("attr", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("attr"));
+        gbcli_free(&a);
+        return 0;
     }
     if (a.version) {
         printf("attr %s\n", GB_VERSION);
