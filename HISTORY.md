@@ -52,6 +52,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b31843f` (2026-08-25) fix: a dash in the destination slot means stdout, not a file named "-"
 - `fbe6371` (2026-08-25) phase 1: the five core tools and the multicall launcher
 - `0cd0bdd` (2026-08-25) phase 1: libgb c core for rsf read and write
 - `9faaee0` (2026-08-17) phase 1 prep: decide rsf output compatibility and platform support
