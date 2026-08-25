@@ -99,7 +99,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools clean
+.PHONY: all test asan corpus tools crosscheck clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -148,6 +148,11 @@ asan:
 	    BUILD=$(BUILD)-asan OPT="-O1 -g" \
 	    CFLAGS="$(CSTD) -O1 -g $(WARN) $(SANFLAGS)" \
 	    LDLIBS="$(LDLIBS) $(SANFLAGS)"
+
+## the two implementations of the format must not disagree. see ADR 0009.
+crosscheck: tools
+	@python3 tests/io/crosscheck.py --build $(BUILD) \
+	    $(if $(CORPUS),--corpus $(CORPUS))
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

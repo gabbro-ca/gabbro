@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+'''
+the price of having two implementations of RSF, paid.
+
+`src/libgb/` reads and writes the format in C; `python/gabbro/io/rsf.py`
+does it again in Python so that array access is a memmap rather than a
+round trip through a compiled extension. ADR 0009 records why. The
+whole risk of that decision is drift, and this is what makes drift a
+failed build instead of a silent disagreement.
+
+Three directions, because a bug can hide in any of them:
+
+  C writes    -> Python reads      values and metadata must agree
+  Python writes -> C reads         the C tools must accept our output
+  both read the same corpus        the two must agree with each other
+
+Generated files only by default, so this runs in CI. Point --corpus at
+a directory of real files to include them; that half is local, since
+the corpus is user data and is never committed (PLAN sect. 5.5).
+
+    tests/io/crosscheck.py --build build-make
+'''
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+import numpy as np                                            # noqa: E402
+
+import gabbro                                                 # noqa: E402
+from gabbro.io import rsf                                     # noqa: E402
+
+FORMATS = ['native_float', 'native_int', 'native_complex',
+           'native_uchar', 'xdr_float']
+
+fails = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(f'{name}: {detail}')
+        print(f'  FAIL {name}: {detail}')
+
+
+def run(build, tool, *args, stdin=None):
+    exe = Path(build) / f'gb{tool}'
+    p = subprocess.run([str(exe), *args], capture_output=True,
+                       stdin=stdin, env={'DATAPATH': '', 'PATH': '/usr/bin:/bin'})
+    return p.returncode, p.stdout.decode(), p.stderr.decode()
+
+
+def sample(fmt, shape):
+    '''values chosen so a byte-order or width mistake cannot survive.'''
+    n = int(np.prod(shape))
+    if fmt == 'native_int':
+        return np.arange(-n // 2, n - n // 2, dtype='=i4').reshape(shape)
+    if fmt == 'native_uchar':
+        return (np.arange(n, dtype='=u1') * 7).reshape(shape)
+    if fmt == 'native_complex':
+        re_ = np.arange(n, dtype='=f4') * 0.5
+        im_ = np.arange(n, dtype='=f4') * -0.25
+        return (re_ + 1j * im_).astype('=c8').reshape(shape)
+    base = (np.arange(n, dtype='=f4') - n / 2) * 0.125
+    return base.astype(rsf.DTYPES[fmt]).reshape(shape)
+
+
+## ---- direction 1: the C tools write, python reads -----------------------
+
+def c_writes_python_reads(build, work):
+    '''gbdd converts a file we hand it; python must see the same values.'''
+    src = work / 'seed.rsf'
+    vals = sample('native_float', (4, 3))
+    with rsf.create(src, axes=[rsf.Axis(3, 0.004, -0.5, 'Time', 's'),
+                               rsf.Axis(4, 25.0, 100.0, 'Offset', 'm')]) as w:
+        w.array[:] = vals
+
+    for fmt in FORMATS:
+        out = work / f'c_{fmt}.rsf'
+        rc, _o, err = run(build, 'dd', f'data_format={fmt}', str(src), str(out))
+        if rc != 0:
+            check(f'C writes {fmt}', False, err.strip())
+            continue
+        f = gabbro.open(out)
+        check(f'C writes {fmt}: format', f.data_format == fmt,
+              f'got {f.data_format}')
+        check(f'C writes {fmt}: shape', f.shape == (4, 3), f'got {f.shape}')
+        ## uchar clamps and int truncates, so compare through the same
+        ## conversion the tool documents rather than against the source.
+        want = vals.astype(rsf.DTYPES[fmt].newbyteorder('='))
+        if fmt == 'native_uchar':
+            want = np.clip(vals, 0, 255).astype('=u1')
+        got = np.asarray(f.array).astype(want.dtype)
+        check(f'C writes {fmt}: values', np.array_equal(got, want),
+              f'{got.ravel()[:4]} vs {want.ravel()[:4]}')
+        ## axis metadata must survive the trip
+        check(f'C writes {fmt}: axis 1', f.axes[0].n == 3 and
+              abs(f.axes[0].d - 0.004) < 1e-9 and f.axes[0].label == 'Time',
+              str(f.axes[0]))
+
+
+## ---- direction 2: python writes, the C tools read -----------------------
+
+def python_writes_c_reads(build, work):
+    '''our header must be one the C reader accepts, and gbattr's
+    statistics must match what numpy computes over the same values.'''
+    for fmt in ['native_float', 'native_int', 'native_complex']:
+        path = work / f'py_{fmt}.rsf'
+        vals = sample(fmt, (5, 4))
+        dt   = rsf.DTYPES[fmt]
+        with rsf.create(path, axes=[rsf.Axis(4, 0.5, -1.0, 'a', 'm'),
+                                    rsf.Axis(5, 2.0, 0.0, 'b', 'km')],
+                        data_format=fmt) as w:
+            w.array[:] = vals
+
+        rc, out, err = run(build, 'in', '--json', str(path))
+        check(f'python writes {fmt}: C accepts it', rc == 0, err.strip())
+        if rc != 0:
+            continue
+        meta = json.loads(out)
+        check(f'python writes {fmt}: C agrees on format',
+              meta['data_format'] == fmt, meta['data_format'])
+        check(f'python writes {fmt}: C agrees on element count',
+              meta['elements'] == 20, str(meta['elements']))
+        check(f'python writes {fmt}: C agrees on axis 1',
+              meta['axes'][0]['n'] == 4 and meta['axes'][0]['label'] == 'a',
+              str(meta['axes'][0]))
+
+        rc, out, err = run(build, 'attr', 'want=total', str(path))
+        check(f'python writes {fmt}: C counts the elements',
+              rc == 0 and out.strip() == '20', out.strip() or err.strip())
+
+        if fmt != 'native_complex':
+            rc, out, _e = run(build, 'attr', 'want=mean', str(path))
+            want = float(np.asarray(vals, dtype='f8').mean())
+            got  = float(out.strip())
+            check(f'python writes {fmt}: C agrees on the mean',
+                  abs(got - want) <= 1e-5 * max(1.0, abs(want)),
+                  f'{got} vs {want}')
+
+
+## ---- direction 3: both read the same file -------------------------------
+
+def both_read(build, files):
+    '''the load-bearing one. the two implementations must not disagree
+    about a file neither of them wrote.'''
+    for path in files:
+        try:
+            f = gabbro.open(path)
+        except rsf.RsfError as exc:
+            ## the C side is allowed to reject it too; disagreement is
+            ## what matters, not rejection.
+            rc, _o, _e = run(build, 'in', str(path))
+            check(f'both reject {Path(path).name}', rc != 0, f'python: {exc}')
+            continue
+
+        rc, out, err = run(build, 'in', '--json', str(path))
+        if rc != 0:
+            check(f'both read {Path(path).name}', False,
+                  f'python read it, C did not: {err.strip()}')
+            continue
+        meta = json.loads(out)
+
+        name = Path(path).name
+        check(f'{name}: data_format', meta['data_format'] == f.data_format,
+              f"C {meta['data_format']} vs py {f.data_format}")
+        check(f'{name}: ndim', meta['ndim'] == f.ndim,
+              f"C {meta['ndim']} vs py {f.ndim}")
+        check(f'{name}: shape', tuple(a['n'] for a in meta['axes']) == f.rsf_shape,
+              f"C {[a['n'] for a in meta['axes']]} vs py {list(f.rsf_shape)}")
+        check(f'{name}: elements', meta['elements'] == f.size,
+              f"C {meta['elements']} vs py {f.size}")
+        for i, ax in enumerate(meta['axes']):
+            pax = f.axes[i]
+            if 'd' in ax:
+                check(f'{name}: axis {i+1} d',
+                      abs(float(ax['d']) - pax.d) <= 1e-12 * max(1.0, abs(pax.d)),
+                      f"C {ax['d']} vs py {pax.d}")
+            check(f'{name}: axis {i+1} label',
+                  ax.get('label') == pax.label,
+                  f"C {ax.get('label')!r} vs py {pax.label!r}")
+
+        ## and the values themselves, via a statistic computed by each
+        if f.data_format not in ('native_complex', 'ascii_float'):
+            rc, out, _e = run(build, 'attr', 'want=mean', str(path))
+            if rc == 0:
+                want = float(np.asarray(f.array, dtype='f8').mean())
+                got  = float(out.strip())
+                check(f'{name}: mean agrees',
+                      abs(got - want) <= 1e-4 * max(1.0, abs(want)),
+                      f'C {got} vs py {want}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default='build-make')
+    ap.add_argument('--corpus', default=None,
+                    help='a directory of real .rsf files; local only')
+    ap.add_argument('--workdir', default='/tmp/rsf-crosscheck')
+    args = ap.parse_args()
+
+    if not (Path(args.build) / 'gbin').exists():
+        print(f'no tools in {args.build}; run make first', file=sys.stderr)
+        return 77
+
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+
+    print('== C writes, python reads ==')
+    c_writes_python_reads(args.build, work)
+    print('== python writes, C reads ==')
+    python_writes_c_reads(args.build, work)
+    print('== both read the same generated files ==')
+    both_read(args.build, sorted(str(p) for p in work.glob('*.rsf')))
+
+    if args.corpus:
+        corpus = sorted(str(p) for p in Path(args.corpus).glob('*.rsf'))
+        print(f'== both read the corpus ({len(corpus)} files) ==')
+        both_read(args.build, corpus)
+
+    print()
+    print(f'crosscheck: {checks} checks, {len(fails)} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

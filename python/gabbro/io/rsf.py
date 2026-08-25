@@ -1,0 +1,367 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+'''
+RSF from Python, with zero-copy arrays.
+
+This is a second, independent implementation of the format that
+`src/libgb/` implements in C. That is deliberate and it has a price,
+both recorded in ADR 0009.
+
+The short version: an RSF file is an ASCII header plus a raw binary
+payload, and NumPy already has the fast path for the second half. Going
+through C to hand a buffer back to `np.memmap` would add a build
+dependency and a compiled artifact per platform without making the
+array access any faster. The cost is that the header grammar exists
+twice and can drift, which is why `tests/io/crosscheck.py` runs both
+implementations over the same files and asserts they agree.
+
+**Axis order is the footgun.** The on-disk convention is that axis 1
+varies fastest. NumPy's convention is that the *last* axis varies
+fastest. So `shape` is reversed relative to `n1, n2, n3`, and
+`rsf_shape` is there for when you want the on-disk order. Getting this
+wrong makes every downstream bug a transpose.
+
+    import gabbro.io.rsf as rsf
+
+    f = rsf.open('shots.rsf')
+    f.shape            # (n3, n2, n1)  numpy order
+    f.rsf_shape        # (n1, n2, n3)  on-disk order
+    f.axes[0]          # Axis for n1, whatever the numpy order says
+    arr = f[:, :, 100:400]           # a view, no copy
+'''
+import builtins
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+SEPARATOR = b'\x0c\x0c\x04'
+MAX_DIM   = 9
+HEADER_MAX = 1 << 20
+
+## data_format to a numpy dtype. '=' is host order, which is what
+## native_ means; '>' is big-endian, which is what xdr_ means.
+DTYPES = {
+    'native_float':   np.dtype('=f4'),
+    'native_int':     np.dtype('=i4'),
+    'native_complex': np.dtype('=c8'),
+    'native_uchar':   np.dtype('=u1'),
+    'xdr_float':      np.dtype('>f4'),
+    'ascii_float':    np.dtype('=f4'),   # nominal; the payload is text
+}
+
+_TOKEN = re.compile(r'''
+    ([A-Za-z_][A-Za-z0-9_]*)        # key
+    [ \t]*=[ \t]*
+    ( "(?:[^"\\]|\\.)*"
+    | '(?:[^'\\]|\\.)*'
+    | \S+ )
+''', re.VERBOSE)
+
+
+class RsfError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Axis:
+    n:     int
+    d:     float = 1.0
+    o:     float = 0.0
+    label: str   = None
+    unit:  str   = None
+
+
+def _unescape(body, quote):
+    out, i = [], 0
+    while i < len(body):
+        if body[i] == '\\' and i + 1 < len(body) and body[i + 1] in ('\\', quote):
+            out.append(body[i + 1])
+            i += 2
+        else:
+            out.append(body[i])
+            i += 1
+    return ''.join(out)
+
+
+def parse_header(text):
+    '''key/value bindings, last assignment winning.
+
+    A header is both metadata and a provenance log: each tool appends
+    its command line, so a key may be assigned many times and the final
+    binding is the effective one. Prose that parses as nothing is
+    skipped rather than rejected. Matched one line at a time, so an
+    unterminated quote spoils at most its own line.
+    '''
+    out = {}
+    for line in text.splitlines():
+        for key, raw in _TOKEN.findall(line):
+            if raw[:1] in ('"', "'") and raw[-1:] == raw[:1] and len(raw) >= 2:
+                out[key] = _unescape(raw[1:-1], raw[0])
+            else:
+                out[key] = raw
+    return out
+
+
+def _split(raw):
+    '''header text and the payload offset, when the payload is inline.'''
+    idx = raw.find(SEPARATOR)
+    if idx < 0:
+        return raw.decode('latin-1'), None
+    return raw[:idx].decode('latin-1'), idx + len(SEPARATOR)
+
+
+def _num(text, default):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return default
+
+
+class RsfFile:
+    def __init__(self, path):
+        self.path = Path(path)
+        raw = self.path.read_bytes()
+        text, inline = _split(raw)
+
+        self.header = parse_header(text)
+        self.data_format = self.header.get('data_format', 'native_float')
+        if self.data_format not in DTYPES:
+            raise RsfError(f'unsupported data_format {self.data_format!r}')
+        self.dtype = DTYPES[self.data_format]
+
+        ndim = 0
+        for i in range(1, MAX_DIM + 1):
+            v = self.header.get(f'n{i}')
+            if v is not None and v.lstrip('+-').isdigit():
+                ndim = i
+        if ndim == 0:
+            raise RsfError(f'{path}: header declares no axes')
+
+        self.axes = tuple(
+            Axis(n=int(self.header.get(f'n{i}', 1)),
+                 d=_num(self.header.get(f'd{i}'), 1.0),
+                 o=_num(self.header.get(f'o{i}'), 0.0),
+                 label=self.header.get(f'label{i}'),
+                 unit=self.header.get(f'unit{i}'))
+            for i in range(1, ndim + 1))
+
+        esize = self.header.get('esize')
+        self.esize = int(esize) if esize and esize.isdigit() else self.dtype.itemsize
+
+        self._inline_offset = inline
+        self._payload_path  = None if inline is not None else self._sidecar()
+        self._array = None
+
+    ## ---- payload location ------------------------------------------
+
+    def _sidecar(self):
+        in_val = self.header.get('in')
+        if in_val is None:
+            raise RsfError(f'{self.path}: header has no in= key')
+        if in_val == 'stdin':
+            raise RsfError(f'{self.path}: in=stdin but no payload separator')
+        p = Path(in_val)
+        ## a relative in= is resolved against the header's own
+        ## directory, so that moving the pair together keeps it working.
+        return p if p.is_absolute() else self.path.parent / p
+
+    @property
+    def payload_path(self):
+        '''the sidecar, or the header file itself when inline.'''
+        return self._payload_path or self.path
+
+    @property
+    def payload_offset(self):
+        return self._inline_offset or 0
+
+    ## ---- shape ------------------------------------------------------
+
+    @property
+    def rsf_shape(self):
+        '''(n1, n2, ...) as the file states it, axis 1 fastest.'''
+        return tuple(a.n for a in self.axes)
+
+    @property
+    def shape(self):
+        '''numpy order: reversed, so the last axis is the fast one.'''
+        return tuple(a.n for a in reversed(self.axes))
+
+    @property
+    def size(self):
+        n = 1
+        for a in self.axes:
+            n *= a.n
+        return n
+
+    @property
+    def ndim(self):
+        return len(self.axes)
+
+    ## ---- data --------------------------------------------------------
+
+    @property
+    def array(self):
+        '''the payload as a numpy array in numpy axis order.
+
+        Memory-mapped and read-only for the fixed-width formats, so
+        slicing costs nothing and a file larger than memory is fine.
+        ascii_float has no fixed element width, so it is parsed once
+        and held; that is not zero-copy and cannot be.
+        '''
+        if self._array is None:
+            self._array = self._load()
+        return self._array
+
+    def _load(self):
+        if self.data_format == 'ascii_float':
+            with builtins.open(self.payload_path, 'rb') as fh:
+                fh.seek(self.payload_offset)
+                text = fh.read().decode('latin-1')
+            flat = np.array(text.split(), dtype='=f4')
+            if flat.size < self.size:
+                raise RsfError(f'{self.path}: payload holds {flat.size} '
+                               f'elements, header declares {self.size}')
+            return flat[:self.size].reshape(self.shape)
+
+        want = self.size * self.dtype.itemsize
+        have = os.path.getsize(self.payload_path) - self.payload_offset
+        if have < want:
+            raise RsfError(
+                f'{self.path}: payload holds {have} bytes, header declares {want}')
+
+        return np.memmap(self.payload_path, dtype=self.dtype, mode='r',
+                         offset=self.payload_offset, shape=self.shape)
+
+    def __getitem__(self, key):
+        return self.array[key]
+
+    def __array__(self, dtype=None, copy=None):
+        a = self.array
+        return a if dtype is None else a.astype(dtype)
+
+    def close(self):
+        arr = self._array
+        self._array = None
+        if isinstance(arr, np.memmap):
+            del arr
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+    def __repr__(self):
+        return (f'<RsfFile {self.path.name} shape={self.shape} '
+                f'{self.data_format}>')
+
+
+def open(path):
+    '''open an RSF file. the header is read now, the payload lazily.'''
+    return RsfFile(path)
+
+
+## ---- writing ---------------------------------------------------------
+
+def _fmt(v):
+    '''shortest decimal that reads back as the same value.
+
+    python's repr is already shortest-round-trip. the only adjustment
+    is that an integral float reprs as "100.0" where the C writer emits
+    "100"; both parse identically, and matching keeps diffs between the
+    two implementations quiet. see ADR 0006.
+    '''
+    if isinstance(v, (int,)) and not isinstance(v, bool):
+        return str(v)
+    f = float(v)
+    if f == int(f) and abs(f) < 1e16:
+        return str(int(f))
+    return repr(f)
+
+
+def _quote(s):
+    return '"' + str(s).replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def create(path, axes, dtype='float32', data_format=None, keys=None):
+    '''write a header and return a writer whose .array you fill.
+
+    The payload goes to a sidecar beside the header, named `<path>@`,
+    which is the convention the corpus uses and the one that survives
+    the pair being moved together.
+    '''
+    return RsfWriter(path, axes, dtype, data_format, keys)
+
+
+class RsfWriter:
+    def __init__(self, path, axes, dtype, data_format, keys):
+        self.path = Path(path)
+        self.axes = tuple(
+            a if isinstance(a, Axis) else Axis(*a) if isinstance(a, tuple)
+            else Axis(n=int(a)) for a in axes)
+
+        if data_format is None:
+            dt = np.dtype(dtype)
+            for name, cand in DTYPES.items():
+                if name != 'ascii_float' and cand == dt:
+                    data_format = name
+                    break
+            else:
+                raise RsfError(f'no data_format for dtype {dt}')
+        self.data_format = data_format
+        self.dtype = DTYPES[data_format]
+        self.keys  = dict(keys or {})
+
+        self.sidecar = self.path.with_name(self.path.name + '@')
+        self._write_header()
+        self._array = np.memmap(self.sidecar, dtype=self.dtype, mode='w+',
+                                shape=self.shape)
+
+    @property
+    def shape(self):
+        return tuple(a.n for a in reversed(self.axes))
+
+    @property
+    def array(self):
+        return self._array
+
+    def __setitem__(self, key, value):
+        self._array[key] = value
+
+    def _write_header(self):
+        out = []
+        ## free keys first, shape last: later assignments win, so the
+        ## declared shape cannot be shadowed by a stray key.
+        for k, v in self.keys.items():
+            out.append(f'{k}={_quote(v)}' if isinstance(v, str)
+                       else f'{k}={_fmt(v)}')
+        for i, a in enumerate(self.axes, start=1):
+            out.append(f'n{i}={a.n}')
+            out.append(f'd{i}={_fmt(a.d)}')
+            out.append(f'o{i}={_fmt(a.o)}')
+            if a.label is not None:
+                out.append(f'label{i}={_quote(a.label)}')
+            if a.unit is not None:
+                out.append(f'unit{i}={_quote(a.unit)}')
+        out.append(f'esize={self.dtype.itemsize}')
+        out.append(f'data_format={_quote(self.data_format)}')
+        out.append(f'in={_quote(self.sidecar.name)}')
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text('\n'.join(out) + '\n')
+
+    def close(self):
+        if self._array is not None:
+            self._array.flush()
+            self._array = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False

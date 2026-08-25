@@ -93,6 +93,19 @@ jobs:
       - name: build and test with make alone
         run: make test WERROR=1
 
+      ## the python package implements the format a second time, so the
+      ## two implementations are held against each other. ADR 0009 makes
+      ## this a condition of that decision, not a follow-up to it.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: install numpy
+        run: python3 -m pip install --quiet numpy
+
+      - name: the two rsf implementations must agree
+        run: python3 tests/io/crosscheck.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |
