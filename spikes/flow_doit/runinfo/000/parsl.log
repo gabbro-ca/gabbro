@@ -1,0 +1,924 @@
+1787688121.348074 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:123 __init__ INFO: Starting DataFlowKernel with config
+Config(
+    dependency_resolver=None, 
+    executors=(ThreadPoolExecutor(
+        label='local', 
+        max_threads=4, 
+        remote_monitoring_radio=<parsl.monitoring.radios.multiprocessing.MultiprocessingQueueRadio object at 0x1045c6ba0>, 
+        storage_access=None, 
+        thread_name_prefix='ThreadPoolExecutor-local', 
+        working_dir=None
+    ),), 
+    exit_mode='cleanup', 
+    garbage_collect=True, 
+    initialize_logging=True, 
+    internal_tasks_max_threads=10, 
+    max_idletime=120.0, 
+    memoizer=None, 
+    monitoring=None, 
+    project_name=None, 
+    retries=0, 
+    retry_handler=None, 
+    run_dir='runinfo', 
+    std_autopath=None, 
+    strategy='simple', 
+    strategy_period=5, 
+    usage_tracking=0
+)
+1787688121.348464 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:125 __init__ INFO: Parsl version: 2026.08.10
+1787688121.348508 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.usage_tracking.usage:119 __init__ DEBUG: Tracking level: 0
+1787688121.348536 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:147 __init__ INFO: Run id is: 5a3e5d7a-793b-4cde-9e4f-f2d7b58c5736
+1787688121.360656 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:154 __init__ DEBUG: Considering candidate for workflow name: /private/tmp/claude-502/-Users-agirard-CODE-gabbro/2a01efe5-c3dc-4eeb-a992-8e0aaa894ebb/scratchpad/doitenv/lib/python3.12/site-packages/parsl/dataflow/dflow.py
+1787688121.360677 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:154 __init__ DEBUG: Considering candidate for workflow name: /private/tmp/claude-502/-Users-agirard-CODE-gabbro/2a01efe5-c3dc-4eeb-a992-8e0aaa894ebb/scratchpad/doitenv/lib/python3.12/site-packages/parsl/dataflow/dflow.py
+1787688121.360691 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:154 __init__ DEBUG: Considering candidate for workflow name: /Users/agirard/CODE/gabbro/spikes/flow_doit/parsl_test.py
+1787688121.360702 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:160 __init__ DEBUG: Using parsl_test.py as workflow name
+1787688121.360737 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:187 __init__ INFO: Workflow startup information: {'python_version': '3.12.7', 'parsl_version': '2026.08.10', 'time_began': datetime.datetime(2026, 8, 25, 14, 2, 1, 348531), 'run_id': '5a3e5d7a-793b-4cde-9e4f-f2d7b58c5736', 'workflow_name': 'parsl_test.py', 'workflow_version': '2026-08-25 14:02:01', 'rundir': '/Users/agirard/CODE/gabbro/spikes/flow_doit/runinfo/000', 'tasks_completed_count': 0, 'tasks_failed_count': 0, 'user': 'agirard', 'host': 'MFQ3PM73Y36'}
+1787688121.360786 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.memoization:335 start INFO: App caching initialized
+1787688121.360801 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.jobs.strategy:145 __init__ DEBUG: Scaling strategy: simple
+1787688121.360874 2026-08-25 14:02:01 MainProcess-99237 JobStatusPoller-Timer-Thread-4329927552-6183366656 parsl.jobs.strategy:186 _general_strategy DEBUG: general strategy starting with strategy_type simple for 0 executors
+1787688121.360936 2026-08-25 14:02:01 MainProcess-99237 JobStatusPoller-Timer-Thread-4329927552-6183366656 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _general_strategy on thread JobStatusPoller-Timer-Thread-4329927552
+1787688121.360956 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1091 add_executors INFO: Adding executor local of type parsl.executors.threads.ThreadPoolExecutor
+1787688121.360994 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1091 add_executors INFO: Adding executor _parsl_internal of type parsl.executors.threads.ThreadPoolExecutor
+1787688121.362946 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 0 will be sent to executor local
+1787688121.362992 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.363007 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.363018 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.363042 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.363052 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 0 submitted for App execute, not waiting on any dependency
+1787688121.363062 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 0 has AppFuture: <AppFuture at 0x10534cd70 state=pending>
+1787688121.363078 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 0 initializing state to pending
+1787688121.363151 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 0 will not be memoized
+1787688121.363296 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 1 will be sent to executor local
+1787688121.363427 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.363448 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 0 changing state from pending to launched
+1787688121.363482 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.363504 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 0 try 0 launched on executor local
+1787688121.363529 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.363547 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 0 will not be redirected.
+1787688121.363568 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.363588 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 0 will not be redirected.
+1787688121.363609 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 1 submitted for App execute, not waiting on any dependency
+1787688121.363632 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.363666 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 0 changing state from launched to exec_done
+1787688121.363683 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 1 has AppFuture: <AppFuture at 0x1053edc10 state=pending>
+1787688121.363730 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 0 will not be redirected.
+1787688121.363753 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 1 initializing state to pending
+1787688121.363776 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 0 will not be redirected.
+1787688121.364102 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 2 will be sent to executor local
+1787688121.364137 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 1 will not be memoized
+1787688121.364172 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.364202 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 1 changing state from pending to launched
+1787688121.364253 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.364272 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 1 try 0 launched on executor local
+1787688121.364290 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.364308 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 1 will not be redirected.
+1787688121.364339 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.364368 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 1 will not be redirected.
+1787688121.364382 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 2 submitted for App execute, not waiting on any dependency
+1787688121.364401 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.364416 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 2 has AppFuture: <AppFuture at 0x1053edee0 state=pending>
+1787688121.364461 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 2 initializing state to pending
+1787688121.364596 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 3 will be sent to executor local
+1787688121.364619 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.364639 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 2 will not be memoized
+1787688121.364658 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 1 changing state from launched to exec_done
+1787688121.364673 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.364770 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 1 will not be redirected.
+1787688121.364791 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.364804 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 2 changing state from pending to launched
+1787688121.364841 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 1 will not be redirected.
+1787688121.364868 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.364885 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 2 try 0 launched on executor local
+1787688121.364922 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 3 submitted for App execute, not waiting on any dependency
+1787688121.364942 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 2 will not be redirected.
+1787688121.364969 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 3 has AppFuture: <AppFuture at 0x1053ee390 state=pending>
+1787688121.364984 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 2 will not be redirected.
+1787688121.365001 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 3 initializing state to pending
+1787688121.365149 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 4 will be sent to executor local
+1787688121.365164 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 2 changing state from launched to exec_done
+1787688121.365183 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.365203 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 2 will not be redirected.
+1787688121.365219 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.365234 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 2 will not be redirected.
+1787688121.365249 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.365264 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.365281 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.365301 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 3 will not be memoized
+1787688121.365315 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 4 submitted for App execute, not waiting on any dependency
+1787688121.365334 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 3 changing state from pending to launched
+1787688121.365381 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 4 has AppFuture: <AppFuture at 0x1053ee5a0 state=pending>
+1787688121.365427 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 3 try 0 launched on executor local
+1787688121.365460 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 4 initializing state to pending
+1787688121.365478 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 3 will not be redirected.
+1787688121.365584 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 5 will be sent to executor local
+1787688121.365605 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 3 will not be redirected.
+1787688121.365640 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.365661 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 3 changing state from launched to exec_done
+1787688121.365678 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.365699 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 3 will not be redirected.
+1787688121.365715 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.365729 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 3 will not be redirected.
+1787688121.365745 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.365759 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.365774 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 5 submitted for App execute, not waiting on any dependency
+1787688121.365795 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 4 will not be memoized
+1787688121.365810 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 5 has AppFuture: <AppFuture at 0x1053eec30 state=pending>
+1787688121.365829 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 4 changing state from pending to launched
+1787688121.365893 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 4 try 0 launched on executor local
+1787688121.365908 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 5 initializing state to pending
+1787688121.365929 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 4 will not be redirected.
+1787688121.366062 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 6 will be sent to executor local
+1787688121.366080 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 4 will not be redirected.
+1787688121.366110 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.366138 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 4 changing state from launched to exec_done
+1787688121.366156 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.366173 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 4 will not be redirected.
+1787688121.366188 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.366202 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 4 will not be redirected.
+1787688121.366218 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.366232 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.366247 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 6 submitted for App execute, not waiting on any dependency
+1787688121.366267 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 5 will not be memoized
+1787688121.366284 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 6 has AppFuture: <AppFuture at 0x1053eef30 state=pending>
+1787688121.366304 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 5 changing state from pending to launched
+1787688121.366363 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 5 try 0 launched on executor local
+1787688121.366374 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 5 will not be redirected.
+1787688121.366384 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 5 will not be redirected.
+1787688121.366395 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.366414 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 6 initializing state to pending
+1787688121.366519 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 7 will be sent to executor local
+1787688121.366540 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 6 will not be memoized
+1787688121.366557 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.366598 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 6 changing state from pending to launched
+1787688121.366651 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.366668 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 6 try 0 launched on executor local
+1787688121.366700 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.366764 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 6 will not be redirected.
+1787688121.366786 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 5 changing state from launched to exec_done
+1787688121.366816 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.366857 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 6 will not be redirected.
+1787688121.366890 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 5 will not be redirected.
+1787688121.366908 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 7 submitted for App execute, not waiting on any dependency
+1787688121.366935 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 6 changing state from launched to exec_done
+1787688121.366953 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 5 will not be redirected.
+1787688121.366971 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 7 has AppFuture: <AppFuture at 0x1053ef110 state=pending>
+1787688121.366994 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 6 will not be redirected.
+1787688121.367028 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 7 initializing state to pending
+1787688121.367046 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 6 will not be redirected.
+1787688121.367102 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.367124 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 7 will not be memoized
+1787688121.367144 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 7 changing state from pending to launched
+1787688121.367242 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 7 try 0 launched on executor local
+1787688121.367261 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 7 will not be redirected.
+1787688121.367280 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 7 will not be redirected.
+1787688121.367323 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.367445 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 7 changing state from launched to exec_done
+1787688121.367462 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 7 will not be redirected.
+1787688121.367473 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 7 will not be redirected.
+1787688121.367600 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 8 will be sent to executor local
+1787688121.367620 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.367631 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.367641 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.367652 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.367661 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 8 submitted for App execute, not waiting on any dependency
+1787688121.367671 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 8 has AppFuture: <AppFuture at 0x1053ef380 state=pending>
+1787688121.367682 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 8 initializing state to pending
+1787688121.371710 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 9 will be sent to executor local
+1787688121.371751 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.371773 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 8 will not be memoized
+1787688121.371785 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.371817 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 8 changing state from pending to launched
+1787688121.371879 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.371902 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 8 try 0 launched on executor local
+1787688121.371920 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.371945 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 8 will not be redirected.
+1787688121.371978 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 9 submitted for App execute, not waiting on any dependency
+1787688121.372007 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 8 will not be redirected.
+1787688121.372022 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 9 has AppFuture: <AppFuture at 0x10526bb60 state=pending>
+1787688121.372038 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.372056 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 9 initializing state to pending
+1787688121.372174 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 10 will be sent to executor local
+1787688121.372200 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 9 will not be memoized
+1787688121.372220 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 8 changing state from launched to exec_done
+1787688121.372239 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.372310 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 8 will not be redirected.
+1787688121.372327 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 9 changing state from pending to launched
+1787688121.372347 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.372392 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 8 will not be redirected.
+1787688121.372408 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 9 try 0 launched on executor local
+1787688121.372424 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.372463 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 9 will not be redirected.
+1787688121.372479 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.372494 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 9 will not be redirected.
+1787688121.372509 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 10 submitted for App execute, not waiting on any dependency
+1787688121.372525 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.372545 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 10 has AppFuture: <AppFuture at 0x1053283e0 state=pending>
+1787688121.372574 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 10 initializing state to pending
+1787688121.372688 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 11 will be sent to executor local
+1787688121.372710 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 10 will not be memoized
+1787688121.372730 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.372752 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 9 changing state from launched to exec_done
+1787688121.372808 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.372839 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 9 will not be redirected.
+1787688121.372868 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 10 changing state from pending to launched
+1787688121.372879 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.372906 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 9 will not be redirected.
+1787688121.372922 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 10 try 0 launched on executor local
+1787688121.372938 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.372970 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 10 will not be redirected.
+1787688121.372999 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 11 submitted for App execute, not waiting on any dependency
+1787688121.373013 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 10 will not be redirected.
+1787688121.373028 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 11 has AppFuture: <AppFuture at 0x1053285f0 state=pending>
+1787688121.373047 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 10 changing state from launched to exec_done
+1787688121.373075 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 10 will not be redirected.
+1787688121.373086 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 11 initializing state to pending
+1787688121.373096 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 10 will not be redirected.
+1787688121.373200 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 12 will be sent to executor local
+1787688121.373215 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.373238 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.373263 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 11 will not be memoized
+1787688121.373280 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.373300 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 11 changing state from pending to launched
+1787688121.373317 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.373363 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 11 try 0 launched on executor local
+1787688121.373393 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.373428 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 11 will not be redirected.
+1787688121.373452 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 12 submitted for App execute, not waiting on any dependency
+1787688121.373466 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 11 will not be redirected.
+1787688121.373480 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 12 has AppFuture: <AppFuture at 0x1053eec90 state=pending>
+1787688121.373496 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.373513 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 12 initializing state to pending
+1787688121.373635 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 13 will be sent to executor local
+1787688121.373655 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.373668 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.373679 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.373690 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.373701 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 13 submitted for App execute, not waiting on any dependency
+1787688121.373712 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 13 has AppFuture: <AppFuture at 0x1053eede0 state=pending>
+1787688121.373732 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 12 will not be memoized
+1787688121.373745 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 11 changing state from launched to exec_done
+1787688121.373797 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 11 will not be redirected.
+1787688121.373814 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 13 initializing state to pending
+1787688121.373829 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 11 will not be redirected.
+1787688121.373917 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 14 will be sent to executor local
+1787688121.373958 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 12 changing state from pending to launched
+1787688121.373985 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.374002 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 12 try 0 launched on executor local
+1787688121.374028 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.374043 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 12 will not be redirected.
+1787688121.374059 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.374079 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 12 will not be redirected.
+1787688121.374095 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.374113 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 12 changing state from launched to exec_done
+1787688121.374128 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 14 submitted for App execute, not waiting on any dependency
+1787688121.374145 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 12 will not be redirected.
+1787688121.374159 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 14 has AppFuture: <AppFuture at 0x1053edb80 state=pending>
+1787688121.374174 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 12 will not be redirected.
+1787688121.374189 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 14 initializing state to pending
+1787688121.374204 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.374259 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 13 will not be memoized
+1787688121.374274 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 13 changing state from pending to launched
+1787688121.374319 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 13 try 0 launched on executor local
+1787688121.374330 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 13 will not be redirected.
+1787688121.374339 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 13 will not be redirected.
+1787688121.374350 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.374365 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 14 will not be memoized
+1787688121.374378 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 14 changing state from pending to launched
+1787688121.374427 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 14 try 0 launched on executor local
+1787688121.374469 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 14 will not be redirected.
+1787688121.374484 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 14 will not be redirected.
+1787688121.374503 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.374684 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 14 changing state from launched to exec_done
+1787688121.374727 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 14 will not be redirected.
+1787688121.374755 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 14 will not be redirected.
+1787688121.374854 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 15 will be sent to executor local
+1787688121.374870 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 13 changing state from launched to exec_done
+1787688121.374887 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.374906 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 13 will not be redirected.
+1787688121.374921 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.374936 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 13 will not be redirected.
+1787688121.374951 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.374978 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.374988 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 15 submitted for App execute, not waiting on any dependency
+1787688121.374997 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 15 has AppFuture: <AppFuture at 0x1053ede80 state=pending>
+1787688121.375008 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 15 initializing state to pending
+1787688121.375087 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 16 will be sent to executor local
+1787688121.375103 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.375118 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 15 will not be memoized
+1787688121.375127 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.375146 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 15 changing state from pending to launched
+1787688121.375194 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.375215 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 15 try 0 launched on executor local
+1787688121.375256 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.375270 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 15 will not be redirected.
+1787688121.375292 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 16 submitted for App execute, not waiting on any dependency
+1787688121.375317 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 15 will not be redirected.
+1787688121.375344 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 16 has AppFuture: <AppFuture at 0x1053ee330 state=pending>
+1787688121.375368 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 15 changing state from launched to exec_done
+1787688121.375397 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 15 will not be redirected.
+1787688121.375409 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 15 will not be redirected.
+1787688121.375420 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.375436 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 16 initializing state to pending
+1787688121.375529 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 17 will be sent to executor local
+1787688121.375548 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.375560 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.375575 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 16 will not be memoized
+1787688121.375584 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.375603 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 16 changing state from pending to launched
+1787688121.375642 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.375663 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 16 try 0 launched on executor local
+1787688121.375687 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 17 submitted for App execute, not waiting on any dependency
+1787688121.375724 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 16 will not be redirected.
+1787688121.375738 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 17 has AppFuture: <AppFuture at 0x1053ef590 state=pending>
+1787688121.375752 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 16 will not be redirected.
+1787688121.375768 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 17 initializing state to pending
+1787688121.375788 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.375887 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 18 will be sent to executor local
+1787688121.375903 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 16 changing state from launched to exec_done
+1787688121.375919 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 17 will not be memoized
+1787688121.375940 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.375958 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 16 will not be redirected.
+1787688121.375978 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 17 changing state from pending to launched
+1787688121.376050 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.376069 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 16 will not be redirected.
+1787688121.376110 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 17 try 0 launched on executor local
+1787688121.376125 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.376153 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 17 will not be redirected.
+1787688121.376174 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.376188 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 17 will not be redirected.
+1787688121.376203 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 18 submitted for App execute, not waiting on any dependency
+1787688121.376219 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.376234 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 18 has AppFuture: <AppFuture at 0x1053ef9e0 state=pending>
+1787688121.376261 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 18 initializing state to pending
+1787688121.376346 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 19 will be sent to executor local
+1787688121.376365 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.376385 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 18 will not be memoized
+1787688121.376396 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.376411 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 17 changing state from launched to exec_done
+1787688121.376467 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.376488 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 17 will not be redirected.
+1787688121.376512 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.376551 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 17 will not be redirected.
+1787688121.376565 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 18 changing state from pending to launched
+1787688121.376587 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 19 submitted for App execute, not waiting on any dependency
+1787688121.376625 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 18 try 0 launched on executor local
+1787688121.376651 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 19 has AppFuture: <AppFuture at 0x1053297c0 state=pending>
+1787688121.376667 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 18 will not be redirected.
+1787688121.376683 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 19 initializing state to pending
+1787688121.376698 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 18 will not be redirected.
+1787688121.376785 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 20 will be sent to executor local
+1787688121.376806 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 18 changing state from launched to exec_done
+1787688121.376827 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.376845 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 18 will not be redirected.
+1787688121.376861 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.376875 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 18 will not be redirected.
+1787688121.376889 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.376904 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.376919 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.376940 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 19 will not be memoized
+1787688121.376955 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 20 submitted for App execute, not waiting on any dependency
+1787688121.376975 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 19 changing state from pending to launched
+1787688121.377020 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 20 has AppFuture: <AppFuture at 0x1053efd40 state=pending>
+1787688121.377044 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 19 try 0 launched on executor local
+1787688121.377061 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 20 initializing state to pending
+1787688121.377102 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 19 will not be redirected.
+1787688121.377165 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 19 will not be redirected.
+1787688121.377183 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.377201 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 20 will not be memoized
+1787688121.377243 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 19 changing state from launched to exec_done
+1787688121.377303 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 19 will not be redirected.
+1787688121.377322 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 19 will not be redirected.
+1787688121.377344 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 20 changing state from pending to launched
+1787688121.377365 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 20 try 0 launched on executor local
+1787688121.377383 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 20 will not be redirected.
+1787688121.377413 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 20 will not be redirected.
+1787688121.377434 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.377551 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 20 changing state from launched to exec_done
+1787688121.377581 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 20 will not be redirected.
+1787688121.377593 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 20 will not be redirected.
+1787688121.377682 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 21 will be sent to executor local
+1787688121.377702 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.377715 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.377725 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.377735 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.377745 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 21 submitted for App execute, not waiting on any dependency
+1787688121.377754 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 21 has AppFuture: <AppFuture at 0x1053efd10 state=pending>
+1787688121.377765 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 21 initializing state to pending
+1787688121.377853 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 22 will be sent to executor local
+1787688121.377871 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.377888 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 21 will not be memoized
+1787688121.377899 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.377921 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 21 changing state from pending to launched
+1787688121.377942 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.377989 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 21 try 0 launched on executor local
+1787688121.378021 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.378065 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 21 will not be redirected.
+1787688121.378082 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 22 submitted for App execute, not waiting on any dependency
+1787688121.378102 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 21 will not be redirected.
+1787688121.378137 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 22 has AppFuture: <AppFuture at 0x1053efc20 state=pending>
+1787688121.378154 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.378182 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 22 initializing state to pending
+1787688121.378295 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 23 will be sent to executor local
+1787688121.378309 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 21 changing state from launched to exec_done
+1787688121.378323 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 22 will not be memoized
+1787688121.378346 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.378363 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 21 will not be redirected.
+1787688121.378383 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 22 changing state from pending to launched
+1787688121.378422 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.378439 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 21 will not be redirected.
+1787688121.378464 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 22 try 0 launched on executor local
+1787688121.378503 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.378528 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 22 will not be redirected.
+1787688121.378543 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.378563 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 22 will not be redirected.
+1787688121.378579 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 23 submitted for App execute, not waiting on any dependency
+1787688121.378604 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 22 changing state from launched to exec_done
+1787688121.378618 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 23 has AppFuture: <AppFuture at 0x1053ef770 state=pending>
+1787688121.378635 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 22 will not be redirected.
+1787688121.378650 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 23 initializing state to pending
+1787688121.378665 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 22 will not be redirected.
+1787688121.378749 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 24 will be sent to executor local
+1787688121.378764 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.378784 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.378809 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 23 will not be memoized
+1787688121.378824 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.378844 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 23 changing state from pending to launched
+1787688121.378859 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.378902 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 23 try 0 launched on executor local
+1787688121.378921 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.378964 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 23 will not be redirected.
+1787688121.378978 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 24 submitted for App execute, not waiting on any dependency
+1787688121.378992 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 23 will not be redirected.
+1787688121.379007 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 24 has AppFuture: <AppFuture at 0x1053ee0f0 state=pending>
+1787688121.379027 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.379052 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 23 changing state from launched to exec_done
+1787688121.379094 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 23 will not be redirected.
+1787688121.379107 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 24 initializing state to pending
+1787688121.379117 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 23 will not be redirected.
+1787688121.379203 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 25 will be sent to executor local
+1787688121.379230 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 24 will not be memoized
+1787688121.379249 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.379268 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 24 changing state from pending to launched
+1787688121.379307 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.379328 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 24 try 0 launched on executor local
+1787688121.379365 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.379379 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 24 will not be redirected.
+1787688121.379394 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.379408 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 24 will not be redirected.
+1787688121.379428 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 25 submitted for App execute, not waiting on any dependency
+1787688121.379464 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 24 changing state from launched to exec_done
+1787688121.379478 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 25 has AppFuture: <AppFuture at 0x1053eef30 state=pending>
+1787688121.379494 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 24 will not be redirected.
+1787688121.379510 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 25 initializing state to pending
+1787688121.379524 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 24 will not be redirected.
+1787688121.379614 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 26 will be sent to executor local
+1787688121.379630 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.379652 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.379673 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 25 will not be memoized
+1787688121.379689 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.379709 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 25 changing state from pending to launched
+1787688121.379725 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.379763 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 25 try 0 launched on executor local
+1787688121.379783 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.379817 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 25 will not be redirected.
+1787688121.379832 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 26 submitted for App execute, not waiting on any dependency
+1787688121.379847 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 25 will not be redirected.
+1787688121.379875 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 26 has AppFuture: <AppFuture at 0x1053b0440 state=pending>
+1787688121.379897 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.379911 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 25 changing state from launched to exec_done
+1787688121.379953 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 25 will not be redirected.
+1787688121.379963 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 25 will not be redirected.
+1787688121.379982 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 26 initializing state to pending
+1787688121.380016 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 26 will not be memoized
+1787688121.380037 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 26 changing state from pending to launched
+1787688121.380081 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 26 try 0 launched on executor local
+1787688121.380106 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 26 will not be redirected.
+1787688121.380126 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 26 will not be redirected.
+1787688121.380163 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.380268 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 26 changing state from launched to exec_done
+1787688121.380285 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 26 will not be redirected.
+1787688121.380296 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 26 will not be redirected.
+1787688121.380422 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 27 will be sent to executor local
+1787688121.380441 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.380457 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.380467 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.380478 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.380487 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 27 submitted for App execute, not waiting on any dependency
+1787688121.380496 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 27 has AppFuture: <AppFuture at 0x1053b0470 state=pending>
+1787688121.380507 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 27 initializing state to pending
+1787688121.380588 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 28 will be sent to executor local
+1787688121.380606 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 27 will not be memoized
+1787688121.380621 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.380641 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 27 changing state from pending to launched
+1787688121.380657 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.380698 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 27 try 0 launched on executor local
+1787688121.380717 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.380758 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 27 will not be redirected.
+1787688121.380773 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.380786 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 27 will not be redirected.
+1787688121.380801 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 28 submitted for App execute, not waiting on any dependency
+1787688121.380826 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.380851 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 27 changing state from launched to exec_done
+1787688121.380862 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 28 has AppFuture: <AppFuture at 0x1053b0920 state=pending>
+1787688121.380892 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 27 will not be redirected.
+1787688121.380908 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 28 initializing state to pending
+1787688121.380923 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 27 will not be redirected.
+1787688121.381005 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 29 will be sent to executor local
+1787688121.381025 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 28 will not be memoized
+1787688121.381054 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.381078 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 28 changing state from pending to launched
+1787688121.381124 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.381149 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 28 try 0 launched on executor local
+1787688121.381184 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.381198 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 28 will not be redirected.
+1787688121.381214 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.381228 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 28 will not be redirected.
+1787688121.381261 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 29 submitted for App execute, not waiting on any dependency
+1787688121.381287 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 28 changing state from launched to exec_done
+1787688121.381302 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 29 has AppFuture: <AppFuture at 0x1053b0d10 state=pending>
+1787688121.381318 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 28 will not be redirected.
+1787688121.381334 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 29 initializing state to pending
+1787688121.381349 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 28 will not be redirected.
+1787688121.381439 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 30 will be sent to executor local
+1787688121.381454 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.381474 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.381495 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 29 will not be memoized
+1787688121.381510 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.381529 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 29 changing state from pending to launched
+1787688121.381570 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.381590 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 29 try 0 launched on executor local
+1787688121.381609 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.381644 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 29 will not be redirected.
+1787688121.381658 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 30 submitted for App execute, not waiting on any dependency
+1787688121.381673 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 29 will not be redirected.
+1787688121.381691 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 30 has AppFuture: <AppFuture at 0x1053b0fe0 state=pending>
+1787688121.381708 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.381733 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 30 initializing state to pending
+1787688121.381838 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 31 will be sent to executor local
+1787688121.381855 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.381866 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.381876 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.381888 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.381899 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 29 changing state from launched to exec_done
+1787688121.381916 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 30 will not be memoized
+1787688121.381926 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 31 submitted for App execute, not waiting on any dependency
+1787688121.381943 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 29 will not be redirected.
+1787688121.381962 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 30 changing state from pending to launched
+1787688121.381999 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 31 has AppFuture: <AppFuture at 0x1053b11f0 state=pending>
+1787688121.382014 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 29 will not be redirected.
+1787688121.382032 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 30 try 0 launched on executor local
+1787688121.382070 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 31 initializing state to pending
+1787688121.382095 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 30 will not be redirected.
+1787688121.382177 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 32 will be sent to executor local
+1787688121.382203 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 30 will not be redirected.
+1787688121.382236 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.382257 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 30 changing state from launched to exec_done
+1787688121.382274 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.382291 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 30 will not be redirected.
+1787688121.382308 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.382322 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 30 will not be redirected.
+1787688121.382336 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.382351 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.382365 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 32 submitted for App execute, not waiting on any dependency
+1787688121.382385 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 31 will not be memoized
+1787688121.382399 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 32 has AppFuture: <AppFuture at 0x1053b13a0 state=pending>
+1787688121.382418 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 31 changing state from pending to launched
+1787688121.382468 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 31 try 0 launched on executor local
+1787688121.382478 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 31 will not be redirected.
+1787688121.382488 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 31 will not be redirected.
+1787688121.382499 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.382519 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 32 initializing state to pending
+1787688121.382616 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 33 will be sent to executor local
+1787688121.382646 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.382661 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 32 will not be memoized
+1787688121.382671 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.382690 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 32 changing state from pending to launched
+1787688121.382742 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.382770 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 32 try 0 launched on executor local
+1787688121.382784 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 31 changing state from launched to exec_done
+1787688121.382828 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.382842 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 32 will not be redirected.
+1787688121.382860 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 31 will not be redirected.
+1787688121.382875 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 33 submitted for App execute, not waiting on any dependency
+1787688121.382899 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 32 will not be redirected.
+1787688121.382915 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 31 will not be redirected.
+1787688121.382938 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 33 has AppFuture: <AppFuture at 0x1053b1460 state=pending>
+1787688121.382957 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 32 changing state from launched to exec_done
+1787688121.382995 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 32 will not be redirected.
+1787688121.383005 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 33 initializing state to pending
+1787688121.383015 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 32 will not be redirected.
+1787688121.383064 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.383084 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 33 will not be memoized
+1787688121.383101 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 33 changing state from pending to launched
+1787688121.383113 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 33 try 0 launched on executor local
+1787688121.383177 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 33 will not be redirected.
+1787688121.383219 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 33 will not be redirected.
+1787688121.383250 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.383482 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 34 will be sent to executor local
+1787688121.383554 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.383576 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 33 changing state from launched to exec_done
+1787688121.383590 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.383609 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 33 will not be redirected.
+1787688121.383626 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.383640 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 33 will not be redirected.
+1787688121.383658 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.383685 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 34 submitted for App execute, not waiting on any dependency
+1787688121.383696 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 34 has AppFuture: <AppFuture at 0x1053b1b80 state=pending>
+1787688121.383707 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 34 initializing state to pending
+1787688121.383787 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 35 will be sent to executor local
+1787688121.383805 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 34 will not be memoized
+1787688121.383819 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.383838 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 34 changing state from pending to launched
+1787688121.383882 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.383900 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 34 try 0 launched on executor local
+1787688121.383947 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.383972 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 34 will not be redirected.
+1787688121.383988 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.384002 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 34 will not be redirected.
+1787688121.384016 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 35 submitted for App execute, not waiting on any dependency
+1787688121.384037 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.384055 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 35 has AppFuture: <AppFuture at 0x1053effe0 state=pending>
+1787688121.384072 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 34 changing state from launched to exec_done
+1787688121.384119 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 34 will not be redirected.
+1787688121.384131 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 34 will not be redirected.
+1787688121.384143 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 35 initializing state to pending
+1787688121.384241 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 36 will be sent to executor local
+1787688121.384260 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.384277 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 35 will not be memoized
+1787688121.384287 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.384307 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 35 changing state from pending to launched
+1787688121.384348 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.384366 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 35 try 0 launched on executor local
+1787688121.384386 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.384431 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 35 will not be redirected.
+1787688121.384445 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 36 submitted for App execute, not waiting on any dependency
+1787688121.384464 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 35 will not be redirected.
+1787688121.384482 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 36 has AppFuture: <AppFuture at 0x1053efe30 state=pending>
+1787688121.384500 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.384525 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 35 changing state from launched to exec_done
+1787688121.384559 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 35 will not be redirected.
+1787688121.384570 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 36 initializing state to pending
+1787688121.384580 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 35 will not be redirected.
+1787688121.384665 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 37 will be sent to executor local
+1787688121.384684 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 36 will not be memoized
+1787688121.384712 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.384731 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 36 changing state from pending to launched
+1787688121.384772 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.384810 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 36 try 0 launched on executor local
+1787688121.384835 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.384849 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 36 will not be redirected.
+1787688121.384865 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.384884 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 36 will not be redirected.
+1787688121.384908 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 37 submitted for App execute, not waiting on any dependency
+1787688121.384938 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 36 changing state from launched to exec_done
+1787688121.384955 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 37 has AppFuture: <AppFuture at 0x10526bb60 state=pending>
+1787688121.384971 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 36 will not be redirected.
+1787688121.384986 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 37 initializing state to pending
+1787688121.385002 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 36 will not be redirected.
+1787688121.385088 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 38 will be sent to executor local
+1787688121.385103 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.385124 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.385143 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 37 will not be memoized
+1787688121.385158 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.385177 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 37 changing state from pending to launched
+1787688121.385193 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.385235 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 37 try 0 launched on executor local
+1787688121.385253 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.385301 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 37 will not be redirected.
+1787688121.385316 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 38 submitted for App execute, not waiting on any dependency
+1787688121.385330 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 37 will not be redirected.
+1787688121.385346 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 38 has AppFuture: <AppFuture at 0x1053ef8f0 state=pending>
+1787688121.385371 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.385396 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 37 changing state from launched to exec_done
+1787688121.385433 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 37 will not be redirected.
+1787688121.385445 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 38 initializing state to pending
+1787688121.385455 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 37 will not be redirected.
+1787688121.385541 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 39 will be sent to executor local
+1787688121.385568 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 38 will not be memoized
+1787688121.385592 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.385611 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 38 changing state from pending to launched
+1787688121.385650 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.385686 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 38 try 0 launched on executor local
+1787688121.385710 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.385725 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 38 will not be redirected.
+1787688121.385740 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.385755 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 38 will not be redirected.
+1787688121.385773 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 39 submitted for App execute, not waiting on any dependency
+1787688121.385804 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 38 changing state from launched to exec_done
+1787688121.385819 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 39 has AppFuture: <AppFuture at 0x105328260 state=pending>
+1787688121.385835 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 38 will not be redirected.
+1787688121.385852 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 39 initializing state to pending
+1787688121.385869 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 38 will not be redirected.
+1787688121.385954 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 40 will be sent to executor local
+1787688121.385969 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.385990 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.386010 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 39 will not be memoized
+1787688121.386026 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.386045 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 39 changing state from pending to launched
+1787688121.386087 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.386129 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 39 try 0 launched on executor local
+1787688121.386156 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.386170 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 39 will not be redirected.
+1787688121.386185 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 40 submitted for App execute, not waiting on any dependency
+1787688121.386202 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 39 will not be redirected.
+1787688121.386229 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 40 has AppFuture: <AppFuture at 0x1053b1820 state=pending>
+1787688121.386252 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.386272 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 39 changing state from launched to exec_done
+1787688121.386304 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 39 will not be redirected.
+1787688121.386315 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 40 initializing state to pending
+1787688121.386325 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 39 will not be redirected.
+1787688121.386367 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 40 will not be memoized
+1787688121.386397 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 40 changing state from pending to launched
+1787688121.386409 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 40 try 0 launched on executor local
+1787688121.386419 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 40 will not be redirected.
+1787688121.386429 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 40 will not be redirected.
+1787688121.386439 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.386622 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 40 changing state from launched to exec_done
+1787688121.386637 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 40 will not be redirected.
+1787688121.386648 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 40 will not be redirected.
+1787688121.386777 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 41 will be sent to executor local
+1787688121.386796 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.386809 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.386819 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.386829 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.386839 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 41 submitted for App execute, not waiting on any dependency
+1787688121.386849 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 41 has AppFuture: <AppFuture at 0x1053b1850 state=pending>
+1787688121.386862 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 41 initializing state to pending
+1787688121.386941 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 42 will be sent to executor local
+1787688121.386957 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 41 will not be memoized
+1787688121.386969 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.386988 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 41 changing state from pending to launched
+1787688121.387031 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.387072 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 41 try 0 launched on executor local
+1787688121.387086 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.387101 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 41 will not be redirected.
+1787688121.387117 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.387158 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 41 will not be redirected.
+1787688121.387179 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 42 submitted for App execute, not waiting on any dependency
+1787688121.387205 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 41 changing state from launched to exec_done
+1787688121.387223 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 42 has AppFuture: <AppFuture at 0x1053b0b30 state=pending>
+1787688121.387241 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 41 will not be redirected.
+1787688121.387258 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 42 initializing state to pending
+1787688121.387274 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 41 will not be redirected.
+1787688121.387359 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 43 will be sent to executor local
+1787688121.387375 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.387396 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.387417 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 42 will not be memoized
+1787688121.387433 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.387451 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 42 changing state from pending to launched
+1787688121.387467 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.387507 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 42 try 0 launched on executor local
+1787688121.387550 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.387564 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 42 will not be redirected.
+1787688121.387578 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 43 submitted for App execute, not waiting on any dependency
+1787688121.387593 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 42 will not be redirected.
+1787688121.387612 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 43 has AppFuture: <AppFuture at 0x1053b0740 state=pending>
+1787688121.387639 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 42 changing state from launched to exec_done
+1787688121.387665 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 42 will not be redirected.
+1787688121.387676 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 43 initializing state to pending
+1787688121.387685 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 42 will not be redirected.
+1787688121.387773 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 44 will be sent to executor local
+1787688121.387788 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.387810 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.387830 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 43 will not be memoized
+1787688121.387846 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.387865 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 43 changing state from pending to launched
+1787688121.387904 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.387943 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 43 try 0 launched on executor local
+1787688121.387967 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.387982 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 43 will not be redirected.
+1787688121.387997 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 44 submitted for App execute, not waiting on any dependency
+1787688121.388020 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 43 will not be redirected.
+1787688121.388048 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 44 has AppFuture: <AppFuture at 0x1053b09b0 state=pending>
+1787688121.388068 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 43 changing state from launched to exec_done
+1787688121.388095 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 43 will not be redirected.
+1787688121.388106 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 44 initializing state to pending
+1787688121.388116 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 43 will not be redirected.
+1787688121.388200 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 45 will be sent to executor local
+1787688121.388216 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.388236 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.388256 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 44 will not be memoized
+1787688121.388271 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.388290 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 44 changing state from pending to launched
+1787688121.388329 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.388366 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 44 try 0 launched on executor local
+1787688121.388390 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.388405 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 44 will not be redirected.
+1787688121.388419 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 45 submitted for App execute, not waiting on any dependency
+1787688121.388438 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 44 will not be redirected.
+1787688121.388456 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 45 has AppFuture: <AppFuture at 0x1053b0470 state=pending>
+1787688121.388473 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.388499 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 45 initializing state to pending
+1787688121.388608 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 46 will be sent to executor local
+1787688121.388622 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 44 changing state from launched to exec_done
+1787688121.388635 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 45 will not be memoized
+1787688121.388650 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.388668 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 44 will not be redirected.
+1787688121.388687 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 45 changing state from pending to launched
+1787688121.388725 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.388761 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 44 will not be redirected.
+1787688121.388785 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 45 try 0 launched on executor local
+1787688121.388804 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.388832 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 45 will not be redirected.
+1787688121.388848 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.388869 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 45 will not be redirected.
+1787688121.388886 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 46 submitted for App execute, not waiting on any dependency
+1787688121.388905 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 45 changing state from launched to exec_done
+1787688121.388920 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 46 has AppFuture: <AppFuture at 0x1053b0800 state=pending>
+1787688121.388936 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 45 will not be redirected.
+1787688121.388953 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 46 initializing state to pending
+1787688121.388968 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 45 will not be redirected.
+1787688121.389055 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 47 will be sent to executor local
+1787688121.389071 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.389091 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.389111 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 46 will not be memoized
+1787688121.389126 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.389145 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 46 changing state from pending to launched
+1787688121.389186 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.389210 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 46 try 0 launched on executor local
+1787688121.389247 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.389261 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 46 will not be redirected.
+1787688121.389276 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 47 submitted for App execute, not waiting on any dependency
+1787688121.389290 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 46 will not be redirected.
+1787688121.389312 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 47 has AppFuture: <AppFuture at 0x1053b0d70 state=pending>
+1787688121.389335 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 46 changing state from launched to exec_done
+1787688121.389362 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 46 will not be redirected.
+1787688121.389373 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 47 initializing state to pending
+1787688121.389382 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 46 will not be redirected.
+1787688121.389427 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.389442 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 47 will not be memoized
+1787688121.389457 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 47 changing state from pending to launched
+1787688121.389504 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 47 try 0 launched on executor local
+1787688121.389533 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 47 will not be redirected.
+1787688121.389550 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 47 will not be redirected.
+1787688121.389596 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.389720 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 47 changing state from launched to exec_done
+1787688121.389737 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 47 will not be redirected.
+1787688121.389747 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 47 will not be redirected.
+1787688121.389871 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 48 will be sent to executor local
+1787688121.389891 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.389903 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.389913 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.389924 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.389933 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 48 submitted for App execute, not waiting on any dependency
+1787688121.389941 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 48 has AppFuture: <AppFuture at 0x1053b1eb0 state=pending>
+1787688121.389951 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 48 initializing state to pending
+1787688121.389990 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 48 will not be memoized
+1787688121.390015 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 48 changing state from pending to launched
+1787688121.390039 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 48 try 0 launched on executor local
+1787688121.390148 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:966 submit DEBUG: Task 49 will be sent to executor local
+1787688121.390159 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 48 will not be redirected.
+1787688121.390183 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:774 _add_output_deps DEBUG: Adding output dependencies
+1787688121.390211 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 48 will not be redirected.
+1787688121.390234 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1015 submit DEBUG: Added output dependencies
+1787688121.390249 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.390264 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1024 submit DEBUG: Gathering dependencies
+1787688121.390300 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1027 submit DEBUG: Gathered dependencies
+1787688121.390314 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1039 submit INFO: Task 49 submitted for App execute, not waiting on any dependency
+1787688121.390325 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1041 submit DEBUG: Task 49 has AppFuture: <AppFuture at 0x1053b2330 state=pending>
+1787688121.390344 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:565 _update_task_state INFO: Task 48 changing state from launched to exec_done
+1787688121.390363 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 48 will not be redirected.
+1787688121.390374 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:567 _update_task_state INFO: Task 49 initializing state to pending
+1787688121.390383 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_0-6217019392 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 48 will not be redirected.
+1787688121.390422 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.memoization:379 check_memo DEBUG: Task 49 will not be memoized
+1787688121.390454 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:565 _update_task_state INFO: Task 49 changing state from pending to launched
+1787688121.390501 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:732 launch_task INFO: Parsl task 49 try 0 launched on executor local
+1787688121.390517 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 49 will not be redirected.
+1787688121.390527 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 49 will not be redirected.
+1787688121.390537 2026-08-25 14:02:01 MainProcess-99237 Task-Launch_0-6200193024 parsl.process_loggers:27 wrapped DEBUG: Normal ending for _launch_if_ready_async on thread Task-Launch_0
+1787688121.390642 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:565 _update_task_state INFO: Task 49 changing state from launched to exec_done
+1787688121.390659 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard out for task 49 will not be redirected.
+1787688121.390679 2026-08-25 14:02:01 MainProcess-99237 ThreadPoolExecutor-local_1-6233845760 parsl.dataflow.dflow:1228 log_std_stream INFO: Standard error for task 49 will not be redirected.
+1787688121.393785 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1151 cleanup INFO: DFK cleanup initiated
+1787688121.393800 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1081 log_task_states INFO: Summary of tasks in DFK:
+1787688121.393813 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.pending: 0
+1787688121.393825 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.running: 0
+1787688121.393834 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.exec_done: 50
+1787688121.393842 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.failed: 0
+1787688121.393851 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.dep_fail: 0
+1787688121.393859 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.launched: 0
+1787688121.393867 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.fail_retryable: 0
+1787688121.393874 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.memo_done: 0
+1787688121.393882 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.joining: 0
+1787688121.393890 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1085 log_task_states INFO: Tasks in state States.running_ended: 0
+1787688121.393898 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1087 log_task_states INFO: End of summary
+1787688121.393908 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1168 cleanup INFO: Closing job status poller
+1787688121.393945 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1170 cleanup INFO: Terminated job status poller
+1787688121.393954 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1172 cleanup INFO: Shutting down executors
+1787688121.393964 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1175 cleanup INFO: Shutting down executor local
+1787688121.393975 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.executors.threads:84 shutdown DEBUG: Shutting down executor, which involves waiting for running tasks to complete
+1787688121.394018 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.executors.threads:89 shutdown DEBUG: Done with executor shutdown
+1787688121.394032 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1177 cleanup INFO: Shut down executor local
+1787688121.394042 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1175 cleanup INFO: Shutting down executor _parsl_internal
+1787688121.394051 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.executors.threads:84 shutdown DEBUG: Shutting down executor, which involves waiting for running tasks to complete
+1787688121.394062 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.executors.threads:89 shutdown DEBUG: Done with executor shutdown
+1787688121.394071 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1177 cleanup INFO: Shut down executor _parsl_internal
+1787688121.394079 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1179 cleanup INFO: Terminated executors
+1787688121.394095 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1188 cleanup INFO: Workflow shutdown information: {'tasks_failed_count': 0, 'tasks_completed_count': 50, 'time_completed': datetime.datetime(2026, 8, 25, 14, 2, 1, 394089), 'run_id': '5a3e5d7a-793b-4cde-9e4f-f2d7b58c5736', 'rundir': '/Users/agirard/CODE/gabbro/spikes/flow_doit/runinfo/000'}
+1787688121.394112 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1198 cleanup INFO: Terminating task launch pool
+1787688121.394136 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1200 cleanup INFO: Terminated task launch pool
+1787688121.394146 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1202 cleanup INFO: Unregistering atexit hook
+1787688121.394156 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1204 cleanup INFO: Unregistered atexit hook
+1787688121.394165 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1207 cleanup INFO: Unregistering default DFK
+1787688121.394175 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1209 cleanup INFO: Unregistered default DFK
+1787688121.394184 2026-08-25 14:02:01 MainProcess-99237 MainThread-8461852032 parsl.dataflow.dflow:1214 cleanup INFO: Unregistering log handler

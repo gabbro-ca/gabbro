@@ -255,18 +255,87 @@ run closes it completely (`target_verify.py`): the corrupted file is
 restored, the downstream becomes consistent with it, and a clean rerun
 still rebuilds nothing. The fix is about fifteen lines.
 
-### What this does not settle
+### Parsl underneath doit: settled, and the answer is yes
 
-- **Parsl underneath doit.** PLAN sect. 6.5 wants five executors
-  (local, SLURM submit-and-exit, srun-in-allocation, SLURM array,
-  Parsl). doit's runner is not obviously pluggable in that direction.
-  This is the largest unknown and the strongest remaining argument for
-  owning the core.
-- **Task-key semantics.** Ours specifies resolved defaults and an
-  environment allowlist so that a shared cache can hit across users.
-  doit's `config_changed` hashes whatever dict it is handed, so the
-  semantics are ours to impose either way, but a cross-user shared
-  cache was not tested.
+This was the largest unknown and the strongest remaining argument for
+owning the core. `spikes/flow_doit/executor_runner.py` resolves it.
+
+doit's dispatcher is a generator with a small protocol:
+`node = generator.send(processed_node)`, yielding either a node to run
+or the string `"hold on"` meaning nothing is runnable until something
+in flight finishes. Nothing in that protocol requires execution to be
+local or synchronous. A runner may hold many nodes in flight and feed
+completed ones back one at a time.
+
+`ExecutorRunner` is that runner, in **91 lines of code**, written
+against the stdlib `submit(fn, *args) -> future` protocol so that a
+thread pool, a Parsl `DataFlowKernel`, or a batch-system wrapper all
+drop into the same slot. doit keeps the DAG, the up-to-date decisions,
+and the result recording; only the transport changes.
+
+Measured with real Parsl (2026.08.10) over the 50-node reference flow:
+
+| | threads | Parsl |
+|---|---|---|
+| outputs correct | yes | yes |
+| tasks run, first pass | 50 | 50 |
+| tasks run, second pass | 0 | 0 |
+| peak tasks in flight | 8 | 8 |
+
+The second pass running nothing is the load-bearing one: doit's caching
+still holds when doit is not the thing doing the executing.
+
+Concurrency was then verified with work that takes measurable time,
+since mock tools finishing in microseconds can make a sequential runner
+look concurrent (`overlap_test.py`, 8 tasks each sleeping 100 ms):
+
+| | wall time |
+|---|---|
+| 8 independent, 1 worker | 851 ms |
+| 8 independent, 4 workers | **215 ms** |
+| 8 strictly chained, 4 workers | **852 ms** |
+
+Independent work overlaps roughly fourfold. Chained work does not
+overlap at all, and the mock tool raises if its input is absent, so
+dependency order is respected rather than merely appearing to be.
+
+**Caveats.** The actions ran in-process (thread pool, Parsl local
+threads). A real batch executor has to ship the work to another host,
+which means the action must be serializable. Our tools are subprocesses
+(`gbwindow n1=400 < a.rsf > b.rsf`), so what gets shipped is an argv,
+which is easier than shipping a Python closure, but that was not
+tested. No real SLURM was involved; `PLAN.md` sect. 7.3 puts a
+containerized SLURM test in CI, and that remains Phase 4 work either
+way. Parsl's own dependency tracking and data staging are bypassed by
+design: it is used purely as a submission endpoint, because doit owns
+the graph.
+
+### Task-key semantics
+
+Ours specifies resolved defaults and an environment allowlist so a
+shared cache can hit across users. doit's `config_changed` hashes
+whatever dict it is handed, so those semantics are ours to impose under
+either choice. A cross-user shared cache was not tested.
+
+### Where that leaves the sizes
+
+| | code lines |
+|---|---|
+| bespoke core (`engine.py`) | 171 |
+| doit executor runner | 91 |
+| doit target-verifying checker | ~15 |
+| doit task construction from our DSL | ~40 |
+
+So roughly **150 lines of glue against doit** versus **171 lines of
+bespoke core**, both before executors beyond the local one, provenance
+emit, and the flow CLI, which cost the same under either choice.
+
+That is close to a wash, which is the opposite of what the original
+analysis implied. It also sharpens the question: after supplying a
+runner, a target checker, plan-time transitive visibility, and a `why`
+translation layer, what remains that doit is contributing? Mainly its
+dispatcher generator and its dependency database, which are the two
+pieces the bespoke spike already implements in its 171 lines.
 
 ### Revised cost estimate
 
