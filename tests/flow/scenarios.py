@@ -127,17 +127,27 @@ def s06_input_changed_same_size_and_mtime(adapter, root):
     old = p.read_bytes()
     p.write_bytes(b'\x99' + old[1:])
     assert len(p.read_bytes()) == len(old)
-    os.utime(p, (st.st_atime_ns / 1e9, st.st_mtime_ns / 1e9))
+    ## restore the timestamp to the nanosecond. going through float
+    ## seconds loses precision, which leaves the fingerprint different
+    ## and lets a stat-keyed cache notice the change for the wrong
+    ## reason, so this scenario would pass without testing anything.
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert p.stat().st_mtime_ns == st.st_mtime_ns
+    assert p.stat().st_size     == st.st_size
 
+    ## the stat tier is observed FIRST. a verify=hash pass recomputes
+    ## and stores the new digest, so asking it first would leave the
+    ## stat tier reading a corrected fingerprint and appearing to have
+    ## caught what it is designed to miss.
+    got_stat = set(adapter.plan(h, verify='stat'))
     got_hash = adapter.plan(h, verify='hash')
+
     r = _cmp('06 input changed, size and mtime unchanged (verify=hash)',
              got_hash, shot_chain(8))
     if not r.passed:
         return r
-    ## and record, without failing, what the default tier does.
-    got_stat = set(adapter.plan(h, verify='stat'))
-    note = 'stat tier also caught it' if got_stat else \
-           'stat tier missed it, as designed'
+    note = ('stat tier also caught it' if got_stat
+            else 'stat tier missed it, as designed')
     return Result(r.name, True, note)
 
 
