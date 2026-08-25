@@ -1,7 +1,12 @@
 # Flow engine tradeoff
 
-**Status:** provisional decision, with a working spike. Overturn only
-if a specific failure mode appears in Phase 3.
+**Status:** the decision below stands; its reasoning does not. See the
+2026-08-25 addendum at the foot of this document, which measures the
+alternative that the analysis above only asserted about, and see
+**ADR 0008**, which supersedes ADR 0004 and states the reasoning that
+actually holds. The body of this document is left as written, because
+the addendum is a correction of it and correcting it in place would
+hide what was believed.
 
 ## Target workload
 
@@ -161,6 +166,12 @@ This preserves the two capabilities that differentiate the project
 (content-addressed rebuild avoidance and `gb why`) as ours, and
 borrows the cluster-execution machinery that is a commodity.
 
+> **Correction (2026-08-25).** The decision holds; this justification
+> does not. Content-addressed rebuild avoidance is not a
+> differentiator, because doit does the same tiering, and `gb why` has
+> a starting point in doit's structured reasons. See the addendum and
+> ADR 0008.
+
 ### Rescope triggers
 
 Reasons to reopen this decision:
@@ -173,6 +184,11 @@ Reasons to reopen this decision:
   content-addressed store.
 - Community bandwidth for the flow engine drops below the level
   needed to maintain 2 to 3 kLOC of custom code plus tests.
+
+> **Superseded by ADR 0008.** The ceiling is now 1 kLOC, since the core
+> measures 171 lines rather than thousands, and the fallback is doit
+> rather than Snakemake, since the migration path is mapped in
+> `spikes/flow_doit/`.
 
 ## Addendum: the doit spike (2026-08-25)
 

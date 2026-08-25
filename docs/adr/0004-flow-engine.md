@@ -1,9 +1,19 @@
 # ADR 0004: Flow engine architecture
 
-**Status:** accepted, provisional
+**Status:** superseded by ADR 0008 (2026-08-25)
 **Date:** 2026-07-10
 **Deciders:** aaronjgirard
 **Related:** ADR 0001 (project name), ADR 0002 (package naming)
+
+> **Superseded.** ADR 0008 keeps this decision, build the bespoke DAG
+> core and wrap Parsl, and replaces its reasoning outright. All three
+> arguments below were later measured and none held: doit already does
+> tiered hashing, doit already reports structured reasons, and Parsl
+> runs underneath doit's runner in 91 lines. The 2 to 3 kLOC estimate
+> was too large by roughly an order of magnitude; the core is 171 lines
+> of code. This document is kept unedited because the record should
+> show what was believed and why it was wrong. Read ADR 0008 for the
+> reasoning that is actually load-bearing.
 
 ## Context
 

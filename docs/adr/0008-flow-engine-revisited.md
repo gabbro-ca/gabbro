@@ -1,0 +1,140 @@
+# ADR 0008: Flow engine architecture, revisited
+
+**Status:** accepted
+**Date:** 2026-08-25
+**Deciders:** aaronjgirard
+**Supersedes:** ADR 0004 (flow engine architecture)
+**Related:** `docs/design/flow-engine-tradeoff.md`, `PLAN.md` sect. 6
+
+## Context
+
+ADR 0004 decided to build a bespoke DAG core and wrap Parsl for HPC
+execution. It gave three reasons. All three have since been measured,
+and none of them survived.
+
+`PLAN.md` sect. 6.2 asked for a spike comparing the **top two**
+candidates on a realistic 50-node flow. Only one was ever built. The
+tradeoff document measured the bespoke option in detail and disposed of
+seven alternatives in prose, giving `doit` six words. ADR 0004 was
+decided on that basis.
+
+Two later spikes supplied the missing half.
+
+**Reason one, tiered hashing, was wrong.** ADR 0004 and the tradeoff
+document treat content hashing at seismic scale as the differentiator:
+hashing a 200 GB input on every invocation is unusable, so an existing
+engine cannot serve. doit's default checker is `(timestamp, size,
+md5)`: it does not hash when the timestamp matches, it skips the hash
+when the size differs, and it computes a digest only for the same-size,
+different-timestamp case. That is the same three-tier design as
+`PLAN.md` sect. 6.4, arrived at independently. The criticism is true of
+SCons and was carried across to doit without being checked.
+
+**Reason two, explainability, was wrong.** doit already returns
+structured reasons: `get_status(..., get_log=True)` yields
+`{'missing_target': [...]}` and similar. Not the chained narration
+`gb why` wants, but not the blank slate assumed either.
+
+**Reason three, cluster execution, was wrong.** "Weak cluster story"
+cannot disqualify a component that ADR 0004 was never going to let
+schedule jobs; that was already Parsl's job. The real question was
+whether Parsl could be driven from underneath doit's runner, and it
+can. `spikes/flow_doit/executor_runner.py` does it in 91 lines of code
+against the stdlib `submit()` protocol. Measured with real Parsl over
+the 50-node flow: all 50 tasks run, outputs correct, and a second pass
+runs nothing, so doit's caching holds even when doit is not executing.
+Independent work overlaps fourfold on four workers; strictly chained
+work does not overlap at all.
+
+One genuine gap did appear, and it is not one ADR 0004 predicted. doit
+tracks whether a target exists, not what it contains, so an
+intermediate corrupted in place is never regenerated and its corruption
+feeds downstream. That is the failure mode `PLAN.md` sect. 10 calls
+fatal. It is closed by a fifteen-line `uptodate` checker that hashes a
+task's own targets.
+
+The cost estimate was also wrong. ADR 0004 and the sect. 10 risk
+register budget 2 to 3 kLOC for the core. The bespoke spike implements
+the DAG, task keys, tiered hashing, the SQLite cache, `plan`, `run`,
+and `why` in **171 lines of code**. The doit path needs about 150 lines
+of glue. The two options are close to a wash.
+
+## Decision
+
+**Retain the decision of ADR 0004: build the bespoke DAG core, wrap
+Parsl for HPC execution. Replace its reasoning entirely.**
+
+The decision stands on three arguments, all weaker than the ones it
+replaces, and stated at their real strength:
+
+1. **doit's remaining contribution is small.** Once we supply a runner,
+   a target-verifying checker, plan-time transitive visibility, and a
+   `why` translation layer, what is left is doit's dispatcher generator
+   and its dependency database. Those are the two things the bespoke
+   spike already implements inside its 171 lines. We would be taking a
+   dependency for the part we have already written.
+2. **Zero runtime dependencies is worth more here than elsewhere.** The
+   single reason this project exists is that a dependency graph, not a
+   file format, forced Madagascar's licence (`PLAN.md` sect. 1.4). doit
+   is MIT and poses no licence problem whatsoever; the argument is
+   about not repeating the habit, not about this particular package.
+3. **We control the task-key semantics.** Resolved defaults, an
+   environment allowlist, and a key stable enough for a cache shared
+   across users are specified in `PLAN.md` sect. 6.4. They are ours to
+   impose under either choice, but under doit they would be imposed
+   through `config_changed` on top of a model that does not share those
+   commitments.
+
+## Why this is a close call, stated plainly
+
+The honest counter, which ADR 0004 did not record and which this ADR
+should:
+
+- **doit's dispatcher is battle-tested and ours is not.** The invariant
+  `PLAN.md` sect. 10 marks release-blocking is zero false-negative
+  rebuilds. Trusting 171 lines of our own code with that is a real
+  risk, and the seven scenarios the spike passes are seven, not the
+  twenty the Phase 3 exit criterion demands.
+- **doit is faster than our spike at the stated design point.** 0.66 ms
+  versus 1.02 ms warm on 50 nodes. It is slower per node at 5000, which
+  nobody has.
+- **The line counts do not favour either option.** Anyone re-reading
+  this should understand the decision was made on ownership and
+  dependency posture, not on effort.
+
+If the Phase 3 exit criterion proves hard, the migration path is now
+mapped rather than hypothetical: the spikes in `spikes/flow_doit/`
+demonstrate every piece.
+
+## Consequences
+
+- Phase 3 builds the bespoke core, targeting a few hundred lines rather
+  than the 2 to 3 kLOC previously budgeted. If it approaches 1 kLOC,
+  that is a signal to re-read this ADR.
+- The twenty perturbation scenarios of the Phase 3 exit criterion are
+  the real test. Seven passing in a spike is not evidence of the
+  invariant holding.
+- `spikes/flow_doit/` is kept, not deleted. It is the evidence base for
+  this ADR and the migration path if the decision is reopened.
+- ADR 0004 is superseded but retained. Its reasoning was wrong and the
+  record should show that it was wrong, not that it never existed.
+
+## Revised rescope triggers
+
+Reopen this decision if:
+
+- the bespoke core passes **1 kLOC** of code, revised down from the 2 to
+  3 kLOC in ADR 0004 now that the true size is known;
+- the Phase 3 exit criterion slips twice;
+- a false-negative rebuild is found in the wild after 1.0. That is the
+  defect the whole design exists to prevent, and finding one would be
+  direct evidence that battle-tested plumbing was the better trade.
+
+## References
+
+- `docs/design/flow-engine-tradeoff.md`, including the 2026-08-25
+  addendum with all measurements.
+- `spikes/flow_bespoke/` (194 lines, 171 of code) and
+  `spikes/flow_doit/` (the doit, Parsl, corruption, and overlap tests).
+- `PLAN.md` sect. 6, sect. 6.2, sect. 6.4, sect. 6.5, sect. 8, sect. 10.
+- ADR 0004, superseded by this document.
