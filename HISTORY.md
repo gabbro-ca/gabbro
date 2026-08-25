@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  Phase 1 exit criteria all met: gbin/sfin 54/54, hypothesis properties green, asan clean, one universal wheel. The property suite found -0.0 and inf/nan round-trip bugs in the python writer and invalid json from gbin --json.
 - 2026-08-25  gabbro.io.rsf lands as a pure-python second implementation over np.memmap (ADR 0009), with a cross-check that holds it against the C core: 622 checks over the corpus, none failing. Makes the three-platform wheel item a single universal wheel.
 - 2026-08-25  Flow engine lands with all five task-key components. 28/28 perturbation scenarios, no gaps; planning 0.71 ms warm on 50 nodes against a 100 ms budget, 1.9 ms on 5000 against 2 s. why walks the chain to the causing parameter.
 - 2026-08-25  Tools now declare their parameters once: --describe, unknown-option rejection, and value-taking are all derived from that table. Unblocks flow scenario 12. Makefile gained header dependency tracking after its absence linked mismatched struct layouts.
@@ -62,6 +63,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `92a66b3` (2026-08-25) phase 1: the wheel and the property suite, and the two bugs it found
 - `8336afa` (2026-08-25) io: rsf from python, zero-copy, and the cross-check that pays for it
 - `30c32ef` (2026-08-25) flow: the engine, with all five task-key components
 - `bfeb3bd` (2026-08-25) tools: declare parameters once, and refuse the ones that do not exist
