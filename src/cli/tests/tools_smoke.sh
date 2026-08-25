@@ -158,6 +158,15 @@ check "dd int values" \
     "   0:             1            2            3            4            5" \
     "$("$GB"disfil "$WORK/i.rsf" | sed -n 1p)"
 
+# a dash in the destination slot is the standard stream, so a tool can
+# sit in the middle of a pipe. it must not create a file named "-".
+check "dd through a pipe" \
+    "$("$GB"disfil "$WORK/a.rsf")" \
+    "$("$GB"dd form=xdr "$WORK/a.rsf" - | "$GB"dd form=native - | \
+       "$GB"disfil)"
+check "no file named dash" "absent" \
+    "$(test -e "$WORK/-" && echo present || echo absent)"
+
 # a form that only float has is refused rather than silently ignored.
 "$GB"dd type=int form=xdr "$WORK/a.rsf" "$WORK/bad.rsf" 2>/dev/null
 check "dd rejects int+xdr" "1" "$?"

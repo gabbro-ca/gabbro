@@ -206,11 +206,12 @@ const char *gbcli_input(const gb_args *a, int idx)
     return v;
 }
 
-const char *gbcli_output(const gb_args *a)
+const char *gbcli_output(const gb_args *a, int pos_idx)
 {
     const char *v = gb_dict_get(&a->opt, "output");
 
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
     return v;
 }

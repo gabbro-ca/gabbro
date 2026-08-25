@@ -110,7 +110,7 @@ int main(void)
 
         parse(&a, 5, v);
         CHECK_STR(gbcli_input(&a, 0), "a.rsf");
-        CHECK_STR(gbcli_output(&a), "b.rsf");
+        CHECK_STR(gbcli_output(&a, 1), "b.rsf");
         gbcli_free(&a);
     }
     {
@@ -118,7 +118,37 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_STR(gbcli_output(&a), "o.rsf");
+        CHECK_STR(gbcli_output(&a, 1), "o.rsf");
+        gbcli_free(&a);
+    }
+
+    /* `tool in.rsf out.rsf`: the second positional is the destination. */
+    {
+        char *v[] = { "t", "in.rsf", "out.rsf" };
+
+        parse(&a, 3, v);
+        CHECK_STR(gbcli_input(&a, 0), "in.rsf");
+        CHECK_STR(gbcli_output(&a, 1), "out.rsf");
+        gbcli_free(&a);
+    }
+
+    /* a dash in the destination slot is the standard stream, not a
+     * file named "-". this is what makes `tool a.rsf - | tool -` work. */
+    {
+        char *v[] = { "t", "in.rsf", "-" };
+
+        parse(&a, 3, v);
+        CHECK_STR(gbcli_input(&a, 0), "in.rsf");
+        CHECK_NULL(gbcli_output(&a, 1));
+        gbcli_free(&a);
+    }
+
+    /* an explicit -o wins over a positional. */
+    {
+        char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
+
+        parse(&a, 5, v);
+        CHECK_STR(gbcli_output(&a, 1), "opt.rsf");
         gbcli_free(&a);
     }
 
@@ -129,7 +159,7 @@ int main(void)
 
         parse(&a, 2, v);
         CHECK_NULL(gbcli_input(&a, 0));
-        CHECK_NULL(gbcli_output(&a));
+        CHECK_NULL(gbcli_output(&a, -1));
         gbcli_free(&a);
     }
     {

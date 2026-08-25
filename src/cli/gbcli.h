@@ -76,9 +76,11 @@ const char *gbcli_pos (const gb_args *a, int i);
 const char *gbcli_input (const gb_args *a, int idx);
 int         gbcli_ninput(const gb_args *a);
 
-/* output, honouring -o/--output and the m8r-style out= key. null means
- * stdout. */
-const char *gbcli_output(const gb_args *a);
+/* the destination: -o/--output, then the m8r-style out= key, then the
+ * positional at pos_idx when one is there. pass a negative pos_idx for
+ * a tool that takes no positional destination. null means stdout, and
+ * so does a literal "-" in any of those places. */
+const char *gbcli_output(const gb_args *a, int pos_idx);
 
 /* the selfdoc affordance: a tool run with no arguments and with stdin
  * on a terminal is a user asking what it does, not a pipeline stage

@@ -56,10 +56,8 @@ int gb_tool_cp(int argc, char **argv)
     }
 
     src = gbcli_input(&a, 0);
-    dst = gbcli_output(&a);
-
     /* `cp in.rsf out.rsf`: the second positional is the destination. */
-    if (dst == NULL && gbcli_npos(&a) > 1) dst = gbcli_pos(&a, 1);
+    dst = gbcli_output(&a, 1);
 
     in = gb_open_read(src, &e);
     if (in == NULL) { rc = gbcli_fail("cp", &e); goto done; }

@@ -200,8 +200,7 @@ int gb_tool_dd(int argc, char **argv)
     want = resolve(&a, gb_format_get(in), &e);
     if (want == GB_FORMAT_UNKNOWN) { rc = gbcli_fail("dd", &e); goto done; }
 
-    dst = gbcli_output(&a);
-    if (dst == NULL && gbcli_npos(&a) > 1) dst = gbcli_pos(&a, 1);
+    dst = gbcli_output(&a, 1);
 
     out = gb_open_write(dst, &e);
     if (out == NULL) { rc = gbcli_fail("dd", &e); goto done; }
