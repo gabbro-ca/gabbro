@@ -64,6 +64,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `219be11` (2026-08-25) flow: the engine drives a real tool
 - `e8e6a0b` (2026-08-25) io: carry the parity criterion and the edge cases into ci
 - `1c62a45` (2026-08-25) gates: hold every hand-written source list to every other copy
 - `11036f1` (2026-08-25) smoke: make the no-python claim true
