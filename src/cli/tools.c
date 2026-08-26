@@ -50,6 +50,85 @@ static const gb_param params_in[] = {
       "emit one json object per file instead of the text report" },
 };
 
+static const gb_param params_spike[] = {
+    { "n1",     "int",    NULL,       "samples on axis 1, required" },
+    { "n2",     "int",    "1",        "samples on axis 2" },
+    { "n3",     "int",    "1",        "samples on axis 3" },
+    { "n4",     "int",    "1",        "samples on axis 4" },
+    { "n5",     "int",    "1",        "samples on axis 5" },
+    { "n6",     "int",    "1",        "samples on axis 6" },
+    { "n7",     "int",    "1",        "samples on axis 7" },
+    { "n8",     "int",    "1",        "samples on axis 8" },
+    { "n9",     "int",    "1",        "samples on axis 9" },
+    { "d1",     "float",  "0.004",    "sampling interval on axis 1" },
+    { "d2",     "float",  "0.1",      "sampling interval on axis 2" },
+    { "d3",     "float",  "0.1",      "sampling interval on axis 3" },
+    { "d4",     "float",  "0.1",      "sampling interval on axis 4" },
+    { "d5",     "float",  "0.1",      "sampling interval on axis 5" },
+    { "d6",     "float",  "0.1",      "sampling interval on axis 6" },
+    { "d7",     "float",  "0.1",      "sampling interval on axis 7" },
+    { "d8",     "float",  "0.1",      "sampling interval on axis 8" },
+    { "d9",     "float",  "0.1",      "sampling interval on axis 9" },
+    { "o1",     "float",  "0",        "origin of axis 1" },
+    { "o2",     "float",  "0",        "origin of axis 2" },
+    { "o3",     "float",  "0",        "origin of axis 3" },
+    { "o4",     "float",  "0",        "origin of axis 4" },
+    { "o5",     "float",  "0",        "origin of axis 5" },
+    { "o6",     "float",  "0",        "origin of axis 6" },
+    { "o7",     "float",  "0",        "origin of axis 7" },
+    { "o8",     "float",  "0",        "origin of axis 8" },
+    { "o9",     "float",  "0",        "origin of axis 9" },
+    { "label1", "string", "Time",     "label of axis 1" },
+    { "label2", "string", "Distance", "label of axis 2" },
+    { "label3", "string", "Distance", "label of axis 3" },
+    { "label4", "string", "Distance", "label of axis 4" },
+    { "label5", "string", "Distance", "label of axis 5" },
+    { "label6", "string", "Distance", "label of axis 6" },
+    { "label7", "string", "Distance", "label of axis 7" },
+    { "label8", "string", "Distance", "label of axis 8" },
+    { "label9", "string", "Distance", "label of axis 9" },
+    { "unit1",  "string", "s",        "unit of axis 1" },
+    { "unit2",  "string", "km",       "unit of axis 2" },
+    { "unit3",  "string", "km",       "unit of axis 3" },
+    { "unit4",  "string", "km",       "unit of axis 4" },
+    { "unit5",  "string", "km",       "unit of axis 5" },
+    { "unit6",  "string", "km",       "unit of axis 6" },
+    { "unit7",  "string", "km",       "unit of axis 7" },
+    { "unit8",  "string", "km",       "unit of axis 8" },
+    { "unit9",  "string", "km",       "unit of axis 9" },
+    { "nsp",    "int",    "1",        "number of spikes" },
+    { "mag",    "string", "1",
+      "spike magnitudes, comma-separated, one per spike; a short "
+      "list repeats its last entry" },
+    { "k1",     "string", "0",
+      "1-based spike positions on axis 1, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k2",     "string", "0",
+      "1-based spike positions on axis 2, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k3",     "string", "0",
+      "1-based spike positions on axis 3, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k4",     "string", "0",
+      "1-based spike positions on axis 4, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k5",     "string", "0",
+      "1-based spike positions on axis 5, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k6",     "string", "0",
+      "1-based spike positions on axis 6, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k7",     "string", "0",
+      "1-based spike positions on axis 7, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k8",     "string", "0",
+      "1-based spike positions on axis 8, comma-separated, one per "
+      "spike; 0 means every sample" },
+    { "k9",     "string", "0",
+      "1-based spike positions on axis 9, comma-separated, one per "
+      "spike; 0 means every sample" },
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
@@ -63,6 +142,8 @@ const gb_tool gb_tools[] = {
       params_disfil, NP(params_disfil), gb_tool_disfil },
     { "in",    "Report the shape, format, and size of a file.",
       params_in, NP(params_in), gb_tool_in },
+    { "spike", "Generate a hypercube of spikes on a zero background.",
+      params_spike, NP(params_spike), gb_tool_spike },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

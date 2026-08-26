@@ -258,12 +258,13 @@ int main(void)
     CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
 
     /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 5);
+    CHECK_INT(gb_tool_count, 6);
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));
     CHECK_NOT_NULL(gb_tool_find("cp"));
     CHECK_NOT_NULL(gb_tool_find("dd"));
+    CHECK_NOT_NULL(gb_tool_find("spike"));
     CHECK_NULL(gb_tool_find("nosuchtool"));
     CHECK_NULL(gb_tool_find(NULL));
 

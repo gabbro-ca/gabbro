@@ -257,16 +257,57 @@ check "no file named dash" "absent" \
 "$GB"dd type=int form=xdr "$WORK/a.rsf" "$WORK/bad.rsf" 2>/dev/null
 check "dd rejects int+xdr" "1" "$?"
 
+# ---- spike ---------------------------------------------------------
+# a generator is analytic by construction: every expectation below is
+# what the parameters say, not another program's output.
+check "spike default is ones" "5" \
+    "$("$GB"spike n1=5 | "$GB"attr want=total)"
+check "spike default mean" "1" \
+    "$("$GB"spike n1=5 | "$GB"attr want=mean)"
+check "spike places one spike" \
+    "   0:             0            0            1            0            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"disfil)"
+check "spike per-spike magnitudes" \
+    "$(printf '   0:             0            1            0            0            3\n   5:             0')" \
+    "$("$GB"spike n1=6 nsp=2 k1=2,5 mag=1,3 | "$GB"disfil)"
+check "spike coincident spikes add" "2" \
+    "$("$GB"spike n1=5 nsp=2 k1=3,3 | "$GB"attr want=max)"
+# mags 5,7,7: the norm is sqrt(25+49+49) = sqrt(123).
+check "spike short mag list repeats its last entry" "11.0905" \
+    "$("$GB"spike n1=6 nsp=3 k1=2,4,6 mag=5,7 | "$GB"attr want=norm)"
+# k1 with no k2 marks the whole of axis 2: one spike per column.
+check "spike k on one axis spans the others" "3" \
+    "$("$GB"spike n1=4 n2=3 k1=2 | "$GB"attr want=nonzero)"
+check "spike axis defaults" \
+    '    n1=3           d1=0.004       o1=0          label1="Time" unit1="s" ' \
+    "$("$GB"spike n1=3 "$WORK/sp.rsf" && "$GB"in "$WORK/sp.rsf" | sed -n 4p)"
+check "spike axis 2 defaults" \
+    '    n2=2           d2=0.1         o2=0          label2="Distance" unit2="km" ' \
+    "$("$GB"spike n1=3 n2=2 "$WORK/sp2.rsf" && "$GB"in "$WORK/sp2.rsf" | sed -n 5p)"
+check "spike axis overrides" \
+    '    n1=4           d1=5           o1=100        label1="Depth" unit1="m" ' \
+    "$("$GB"spike n1=4 d1=5 o1=100 label1=Depth unit1=m "$WORK/sp3.rsf" \
+       && "$GB"in "$WORK/sp3.rsf" | sed -n 4p)"
+# a bad parameter is refused before the output exists.
+check "spike rejects k beyond the axis" "1" \
+    "$("$GB"spike n1=5 k1=9 "$WORK/spbad.rsf" >/dev/null 2>&1; echo $?)"
+check "spike wrote nothing from it" "absent" \
+    "$(test -e "$WORK/spbad.rsf" && echo present || echo absent)"
+check "spike requires n1" "1" \
+    "$("$GB"spike n2=5 "$WORK/spbad2.rsf" >/dev/null 2>&1; echo $?)"
+check "spike rejects more entries than nsp" "1" \
+    "$("$GB"spike n1=5 k1=2,3 >/dev/null 2>&1; echo $?)"
+
 # ---- describe -------------------------------------------------------
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd; do
+for t in in attr disfil cp dd spike; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd; do
+for t in in attr disfil cp dd spike; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -284,7 +325,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 8))
+    skips=$((skips + 9))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -310,7 +351,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "5" \
+check "list names every tool" "6" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

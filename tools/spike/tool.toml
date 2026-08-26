@@ -1,0 +1,341 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "spike"
+summary = "Generate a hypercube of spikes on a zero background."
+
+[[param]]
+name = "n1"
+type = "int"
+doc  = "samples on axis 1, required"
+
+[[param]]
+name = "n2"
+type = "int"
+default = "1"
+doc  = "samples on axis 2"
+
+[[param]]
+name = "n3"
+type = "int"
+default = "1"
+doc  = "samples on axis 3"
+
+[[param]]
+name = "n4"
+type = "int"
+default = "1"
+doc  = "samples on axis 4"
+
+[[param]]
+name = "n5"
+type = "int"
+default = "1"
+doc  = "samples on axis 5"
+
+[[param]]
+name = "n6"
+type = "int"
+default = "1"
+doc  = "samples on axis 6"
+
+[[param]]
+name = "n7"
+type = "int"
+default = "1"
+doc  = "samples on axis 7"
+
+[[param]]
+name = "n8"
+type = "int"
+default = "1"
+doc  = "samples on axis 8"
+
+[[param]]
+name = "n9"
+type = "int"
+default = "1"
+doc  = "samples on axis 9"
+
+[[param]]
+name = "d1"
+type = "float"
+default = "0.004"
+doc  = "sampling interval on axis 1"
+
+[[param]]
+name = "d2"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 2"
+
+[[param]]
+name = "d3"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 3"
+
+[[param]]
+name = "d4"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 4"
+
+[[param]]
+name = "d5"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 5"
+
+[[param]]
+name = "d6"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 6"
+
+[[param]]
+name = "d7"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 7"
+
+[[param]]
+name = "d8"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 8"
+
+[[param]]
+name = "d9"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 9"
+
+[[param]]
+name = "o1"
+type = "float"
+default = "0"
+doc  = "origin of axis 1"
+
+[[param]]
+name = "o2"
+type = "float"
+default = "0"
+doc  = "origin of axis 2"
+
+[[param]]
+name = "o3"
+type = "float"
+default = "0"
+doc  = "origin of axis 3"
+
+[[param]]
+name = "o4"
+type = "float"
+default = "0"
+doc  = "origin of axis 4"
+
+[[param]]
+name = "o5"
+type = "float"
+default = "0"
+doc  = "origin of axis 5"
+
+[[param]]
+name = "o6"
+type = "float"
+default = "0"
+doc  = "origin of axis 6"
+
+[[param]]
+name = "o7"
+type = "float"
+default = "0"
+doc  = "origin of axis 7"
+
+[[param]]
+name = "o8"
+type = "float"
+default = "0"
+doc  = "origin of axis 8"
+
+[[param]]
+name = "o9"
+type = "float"
+default = "0"
+doc  = "origin of axis 9"
+
+[[param]]
+name = "label1"
+type = "string"
+default = "Time"
+doc  = "label of axis 1"
+
+[[param]]
+name = "label2"
+type = "string"
+default = "Distance"
+doc  = "label of axis 2"
+
+[[param]]
+name = "label3"
+type = "string"
+default = "Distance"
+doc  = "label of axis 3"
+
+[[param]]
+name = "label4"
+type = "string"
+default = "Distance"
+doc  = "label of axis 4"
+
+[[param]]
+name = "label5"
+type = "string"
+default = "Distance"
+doc  = "label of axis 5"
+
+[[param]]
+name = "label6"
+type = "string"
+default = "Distance"
+doc  = "label of axis 6"
+
+[[param]]
+name = "label7"
+type = "string"
+default = "Distance"
+doc  = "label of axis 7"
+
+[[param]]
+name = "label8"
+type = "string"
+default = "Distance"
+doc  = "label of axis 8"
+
+[[param]]
+name = "label9"
+type = "string"
+default = "Distance"
+doc  = "label of axis 9"
+
+[[param]]
+name = "unit1"
+type = "string"
+default = "s"
+doc  = "unit of axis 1"
+
+[[param]]
+name = "unit2"
+type = "string"
+default = "km"
+doc  = "unit of axis 2"
+
+[[param]]
+name = "unit3"
+type = "string"
+default = "km"
+doc  = "unit of axis 3"
+
+[[param]]
+name = "unit4"
+type = "string"
+default = "km"
+doc  = "unit of axis 4"
+
+[[param]]
+name = "unit5"
+type = "string"
+default = "km"
+doc  = "unit of axis 5"
+
+[[param]]
+name = "unit6"
+type = "string"
+default = "km"
+doc  = "unit of axis 6"
+
+[[param]]
+name = "unit7"
+type = "string"
+default = "km"
+doc  = "unit of axis 7"
+
+[[param]]
+name = "unit8"
+type = "string"
+default = "km"
+doc  = "unit of axis 8"
+
+[[param]]
+name = "unit9"
+type = "string"
+default = "km"
+doc  = "unit of axis 9"
+
+[[param]]
+name = "nsp"
+type = "int"
+default = "1"
+doc  = "number of spikes"
+
+[[param]]
+name = "mag"
+type = "string"
+default = "1"
+doc  = "spike magnitudes, comma-separated, one per spike; a short list repeats its last entry"
+
+[[param]]
+name = "k1"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 1, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k2"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 2, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k3"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 3, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k4"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 4, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k5"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 5, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k6"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 6, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k7"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 7, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k8"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 8, comma-separated, one per spike; 0 means every sample"
+
+[[param]]
+name = "k9"
+type = "string"
+default = "0"
+doc  = "1-based spike positions on axis 9, comma-separated, one per spike; 0 means every sample"
