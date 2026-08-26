@@ -18,10 +18,10 @@ jobs:
     name: policy gates
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: set up python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -77,7 +77,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -95,7 +95,7 @@ jobs:
       ## the python package implements the format a second time, so the
       ## two implementations are held against each other. ADR 0009 makes
       ## this a condition of that decision, not a follow-up to it.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -112,6 +112,12 @@ jobs:
       ## could regress and no push would ever notice.
       - name: gbin matches its reference-verified baseline
         run: python3 -B tests/io/golden.py --build build-make
+
+      ## the tool exit criterion, PLAN sect. 5.5: every compute tool
+      ## against an independent numpy reference, never another
+      ## implementation's committed output.
+      - name: tools match their numpy references
+        run: python3 -B tests/tools/test_reference.py --build build-make
 
       - name: install hypothesis
         run: python3 -m pip install --quiet hypothesis
@@ -138,9 +144,9 @@ jobs:
     name: flow engine
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -176,7 +182,7 @@ jobs:
     name: asan + ubsan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: configure
         run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON
@@ -196,7 +202,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: verify every commit is signed off

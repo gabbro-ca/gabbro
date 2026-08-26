@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "smooth"
+summary = "Triangle smoothing along any set of axes."
+
+[[param]]
+name = "rect1"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 1; 1 leaves the axis alone"
+
+[[param]]
+name = "rect2"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 2; 1 leaves the axis alone"
+
+[[param]]
+name = "rect3"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 3; 1 leaves the axis alone"
+
+[[param]]
+name = "rect4"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 4; 1 leaves the axis alone"
+
+[[param]]
+name = "rect5"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 5; 1 leaves the axis alone"
+
+[[param]]
+name = "rect6"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 6; 1 leaves the axis alone"
+
+[[param]]
+name = "rect7"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 7; 1 leaves the axis alone"
+
+[[param]]
+name = "rect8"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 8; 1 leaves the axis alone"
+
+[[param]]
+name = "rect9"
+type = "int"
+default = "1"
+doc  = "triangle half-width plus one on axis 9; 1 leaves the axis alone"
+
+[[param]]
+name = "repeat"
+type = "int"
+default = "1"
+doc  = "apply the whole smoothing this many times"

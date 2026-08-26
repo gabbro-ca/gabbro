@@ -351,16 +351,51 @@ check "window passes xdr through untouched" \
     "$("$GB"disfil "$WORK/a.rsf")" \
     "$("$GB"window "$WORK/wx.rsf" - | "$GB"dd form=native - | "$GB"disfil)"
 
+# ---- smooth --------------------------------------------------------
+# rect=2 is the triangle 1,2,1 over 4: an impulse becomes exactly
+# 0.25 0.5 0.25, and the edge folds its overhang back in.
+check "smooth impulse response" \
+    "   0:             0         0.25          0.5         0.25            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"smooth rect1=2 | "$GB"disfil)"
+check "smooth folds the edge" \
+    "   0:          0.75         0.25            0            0" \
+    "$("$GB"spike n1=4 k1=1 | "$GB"smooth rect1=2 | "$GB"disfil)"
+# rect=3 tells a mirror from a clamp: the tap two outside the edge
+# lands on sample 1, so the impulse becomes 5/9 3/9 1/9, not 6/9 2/9.
+check "smooth mirrors rather than clamps" \
+    "   0:      0.555556     0.333333     0.111111            0            0" \
+    "$("$GB"spike n1=5 k1=1 | "$GB"smooth rect1=3 | "$GB"disfil)"
+# the fold is what keeps a constant exactly constant.
+check "smooth keeps a constant constant" "1" \
+    "$("$GB"spike n1=6 | "$GB"smooth rect1=3 | "$GB"attr want=min)"
+# two passes of 1,2,1/4 are 1,4,6,4,1 over 16: the peak is 0.375.
+check "smooth repeat cascades" "0.375" \
+    "$("$GB"spike n1=7 k1=4 | "$GB"smooth rect1=2 repeat=2 | "$GB"attr want=max)"
+# axes smooth separably: the 2d peak is 0.5 * 0.5.
+check "smooth smooths two axes" "0.25" \
+    "$("$GB"spike n1=3 n2=3 k1=2 k2=2 | "$GB"smooth rect1=2 rect2=2 \
+       | "$GB"attr want=max)"
+check "smooth conserves the total" "0.111111" \
+    "$("$GB"spike n1=3 n2=3 k1=2 k2=2 | "$GB"smooth rect1=2 rect2=2 \
+       | "$GB"attr want=mean)"
+check "smooth refuses non-float data" "1" \
+    "$("$GB"dd type=int "$WORK/a.rsf" - | "$GB"smooth rect1=2 \
+       >/dev/null 2>&1; echo $?)"
+check "smooth rejects an axis the input lacks" "1" \
+    "$("$GB"smooth rect5=2 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "smooth rejects rect below one" "1" \
+    "$("$GB"smooth rect1=0 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
 # ---- describe -------------------------------------------------------
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike window; do
+for t in in attr disfil cp dd spike window smooth; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike window; do
+for t in in attr disfil cp dd spike window smooth; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -378,7 +413,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 10))
+    skips=$((skips + 11))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -404,7 +439,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "7" \
+check "list names every tool" "8" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

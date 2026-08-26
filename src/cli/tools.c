@@ -50,6 +50,37 @@ static const gb_param params_in[] = {
       "emit one json object per file instead of the text report" },
 };
 
+static const gb_param params_smooth[] = {
+    { "rect1",  "int", "1",
+      "triangle half-width plus one on axis 1; 1 leaves the axis "
+      "alone" },
+    { "rect2",  "int", "1",
+      "triangle half-width plus one on axis 2; 1 leaves the axis "
+      "alone" },
+    { "rect3",  "int", "1",
+      "triangle half-width plus one on axis 3; 1 leaves the axis "
+      "alone" },
+    { "rect4",  "int", "1",
+      "triangle half-width plus one on axis 4; 1 leaves the axis "
+      "alone" },
+    { "rect5",  "int", "1",
+      "triangle half-width plus one on axis 5; 1 leaves the axis "
+      "alone" },
+    { "rect6",  "int", "1",
+      "triangle half-width plus one on axis 6; 1 leaves the axis "
+      "alone" },
+    { "rect7",  "int", "1",
+      "triangle half-width plus one on axis 7; 1 leaves the axis "
+      "alone" },
+    { "rect8",  "int", "1",
+      "triangle half-width plus one on axis 8; 1 leaves the axis "
+      "alone" },
+    { "rect9",  "int", "1",
+      "triangle half-width plus one on axis 9; 1 leaves the axis "
+      "alone" },
+    { "repeat", "int", "1", "apply the whole smoothing this many times" },
+};
+
 static const gb_param params_spike[] = {
     { "n1",     "int",    NULL,       "samples on axis 1, required" },
     { "n2",     "int",    "1",        "samples on axis 2" },
@@ -255,6 +286,8 @@ const gb_tool gb_tools[] = {
       params_disfil, NP(params_disfil), gb_tool_disfil },
     { "in",    "Report the shape, format, and size of a file.",
       params_in, NP(params_in), gb_tool_in },
+    { "smooth","Triangle smoothing along any set of axes.",
+      params_smooth, NP(params_smooth), gb_tool_smooth },
     { "spike", "Generate a hypercube of spikes on a zero background.",
       params_spike, NP(params_spike), gb_tool_spike },
     { "window","Keep a portion of a hypercube.",

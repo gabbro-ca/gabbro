@@ -103,7 +103,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool reference clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -169,6 +169,11 @@ properties:
 ## ci; the real thing stays local (PLAN sect. 5.5).
 golden: tools
 	@$(PYTHON) -B tests/io/golden.py --build $(BUILD)
+
+## every compute tool against an independent numpy reference, the
+## tool exit criterion of PLAN sect. 5.5. needs numpy.
+reference: tools
+	@$(PYTHON) -B tests/tools/test_reference.py --build $(BUILD)
 
 ## the flow engine driving the built tools for real, phase 1 review
 ## sect. 5.3. stdlib python only.
