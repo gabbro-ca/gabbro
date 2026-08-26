@@ -112,7 +112,7 @@ int gb_tool_smooth(int argc, char **argv)
 
     nd = gb_ndim(in);
     for (ax = nd + 1; ax <= GB_MAX_DIM; ax++) {
-        char key[8];
+        char key[16];
 
         snprintf(key, sizeof key, "rect%d", ax);
         if (gbcli_has(&a, key)) {
@@ -125,7 +125,7 @@ int gb_tool_smooth(int argc, char **argv)
 
     maxrect = 1;
     for (ax = 1; ax <= nd; ax++) {
-        char key[8];
+        char key[16];
 
         snprintf(key, sizeof key, "rect%d", ax);
         n[ax]    = gb_axis_get(in, ax).n;

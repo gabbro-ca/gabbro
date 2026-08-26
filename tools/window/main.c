@@ -50,7 +50,7 @@ typedef struct {
 
 static int settle_axis(const gb_args *a, int ax, gb_axis in, win *w)
 {
-    char fkey[8], nkey[8], jkey[8], minkey[8], maxkey[8];
+    char fkey[16], nkey[16], jkey[16], minkey[16], maxkey[16];
     int  last = in.n - 1;
 
     snprintf(fkey,   sizeof fkey,   "f%d",   ax);
@@ -171,7 +171,7 @@ int gb_tool_window(int argc, char **argv)
 
     nd = gb_ndim(in);
     for (ax = nd + 1; ax <= GB_MAX_DIM; ax++) {
-        char key[8];
+        char key[16];
         int  fam;
         static const char *fmt[] = { "n%d", "f%d", "j%d", "min%d", "max%d" };
 

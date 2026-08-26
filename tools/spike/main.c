@@ -121,13 +121,13 @@ int gb_tool_spike(int argc, char **argv)
      * axes below it that were not given default to length one. */
     nd = 1;
     for (ax = 1; ax <= GB_MAX_DIM; ax++) {
-        char key[4];
+        char key[16];
 
         snprintf(key, sizeof key, "n%d", ax);
         if (gbcli_has(&a, key)) nd = ax;
     }
     for (ax = 1; ax <= nd; ax++) {
-        char key[4];
+        char key[16];
 
         snprintf(key, sizeof key, "n%d", ax);
         n[ax] = gbcli_int(&a, key, 1);
@@ -160,7 +160,7 @@ int gb_tool_spike(int argc, char **argv)
             goto done;
         }
         for (ax = 1; ax <= nd; ax++) {
-            char key[4];
+            char key[16];
 
             snprintf(key, sizeof key, "k%d", ax);
             if (parse_list(key, gbcli_str(&a, key, "0"), nsp, kd) != 0) {
@@ -191,7 +191,7 @@ int gb_tool_spike(int argc, char **argv)
     if (out == NULL) { rc = gbcli_fail("spike", &e); goto done; }
 
     for (ax = 1; ax <= nd; ax++) {
-        char    dkey[4], okey[8], lkey[8], ukey[8];
+        char    dkey[16], okey[16], lkey[16], ukey[16];
         gb_axis axis;
 
         snprintf(dkey, sizeof dkey, "d%d",     ax);
