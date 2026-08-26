@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `80a845a` (2026-08-25) tools: room for the axis-key formatting gcc reasons about
 - `0c7d3a9` (2026-08-25) phase 2: the exit pipeline measures green against closed forms
 - `c4363e5` (2026-08-25) tools: smooth, and a numpy reference for every compute tool
 - `62308a7` (2026-08-25) tools: window, the hypercube selector
