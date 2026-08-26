@@ -36,7 +36,7 @@ int gb_tool_cat(int argc, char **argv)
 {
     gb_args        a;
     gb_error       e;
-    gb_file       *in[64];
+    gb_file       *in[64] = { NULL };
     gb_file       *out = NULL;
     unsigned char *buf = NULL;
     int            nin = 0;
@@ -76,7 +76,11 @@ int gb_tool_cat(int argc, char **argv)
         gbcli_free(&a);
         return 1;
     }
-    for (i = 0; i < nin; i++) in[i] = NULL;
+    if (nin < 1) {
+        fprintf(stderr, "cat: nothing to concatenate\n");
+        gbcli_free(&a);
+        return 1;
+    }
     for (i = 0; i < nin; i++) {
         in[i] = gb_open_read(gbcli_input(&a, i), &e);
         if (in[i] == NULL) { rc = gbcli_fail("cat", &e); goto done; }
