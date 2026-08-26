@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4481c9a` (2026-08-26) phase 2: discovery verbs and the rest of what codegen owes
 - `f61614c` (2026-08-25) tools: noise's provenance header in the permitted form
 - `fe34044` (2026-08-25) tools: headermath, and with it every Tier 1 tool
 - `8eac20e` (2026-08-25) tools: noise, deterministic by construction
