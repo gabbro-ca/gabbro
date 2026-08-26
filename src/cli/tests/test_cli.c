@@ -280,7 +280,7 @@ int main(void)
     CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
 
     /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 23);
+    CHECK_INT(gb_tool_count, 24);
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));
@@ -304,6 +304,7 @@ int main(void)
     CHECK_NOT_NULL(gb_tool_find("cut"));
     CHECK_NOT_NULL(gb_tool_find("mask"));
     CHECK_NOT_NULL(gb_tool_find("interleave"));
+    CHECK_NOT_NULL(gb_tool_find("noise"));
     CHECK_NULL(gb_tool_find("nosuchtool"));
     CHECK_NULL(gb_tool_find(NULL));
 

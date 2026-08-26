@@ -246,6 +246,16 @@ static const gb_param params_math[] = {
     { "unit9",  "string", "km",       "unit of axis 9 when generating" },
 };
 
+static const gb_param params_noise[] = {
+    { "seed",  "int",   "0",
+      "random seed; the same seed always makes the same noise" },
+    { "type",  "enum",  "normal", "normal or uniform" },
+    { "var",   "float", "1",      "variance of the normal noise" },
+    { "range", "float", "1",      "half-width of the uniform noise" },
+    { "mean",  "float", "0",      "mean of the noise" },
+    { "rep",   "bool",  "false",  "replace the data instead of adding to it" },
+};
+
 static const gb_param params_pad[] = {
     { "beg1",  "int", "0",
       "zeros before axis 1; the origin moves with them" },
@@ -610,6 +620,8 @@ const gb_tool gb_tools[] = {
       params_mask, NP(params_mask), 0, gb_tool_mask },
     { "math",      "Evaluate an expression over data and coordinates.",
       params_math, NP(params_math), 1, gb_tool_math },
+    { "noise",     "Add random noise, or replace the data with it.",
+      params_noise, NP(params_noise), 0, gb_tool_noise },
     { "pad",       "Pad a hypercube with zeros.",
       params_pad, NP(params_pad), 0, gb_tool_pad },
     { "put",       "Set header keys, leaving the payload alone.",

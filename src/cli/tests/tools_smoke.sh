@@ -702,6 +702,31 @@ check "interleave refuses a shape mismatch" "1" \
     "$("$GB"interleave axis=2 "$WORK/a.rsf" "$WORK/c4.rsf" \
        >/dev/null 2>&1; echo $?)"
 
+# ---- noise ---------------------------------------------------------
+# randomness is checked statistically in the reference tests; here
+# the analytic cases: zero-variance noise is exactly its mean, and
+# the same seed makes the same bytes.
+check "noise with var=0 adds nothing" \
+    "$("$GB"disfil "$WORK/a.rsf")" \
+    "$("$GB"noise var=0 < "$WORK/a.rsf" | "$GB"disfil)"
+check "noise rep with var=0 is the mean everywhere" \
+    "$(printf '   0:             5            5            5            5            5\n   5:             5')" \
+    "$("$GB"noise rep=y var=0 mean=5 < "$WORK/a.rsf" | "$GB"disfil)"
+check "noise uniform with range=0 is the mean everywhere" "2" \
+    "$("$GB"noise rep=y type=uniform range=0 mean=2 < "$WORK/a.rsf" \
+       | "$GB"attr want=max)"
+check "noise repeats under one seed" \
+    "$("$GB"noise seed=9 < "$WORK/a.rsf" | "$GB"disfil)" \
+    "$("$GB"noise seed=9 < "$WORK/a.rsf" | "$GB"disfil)"
+check "noise differs under another" "differs" \
+    "$(x=$("$GB"noise seed=9 < "$WORK/a.rsf" | "$GB"disfil); \
+       y=$("$GB"noise seed=10 < "$WORK/a.rsf" | "$GB"disfil); \
+       [ "$x" = "$y" ] && echo same || echo differs)"
+check "noise rejects an unknown type" "1" \
+    "$("$GB"noise type=q < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "noise keeps var= and range= apart" "1" \
+    "$("$GB"noise type=uniform var=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
 # ---- the phase 2 exit pipeline -------------------------------------
 # PLAN sect. 8: spike | window | smooth | attr against an analytic
 # reference. a 2-high spike lands at local index 2 of 5 after the
@@ -720,12 +745,12 @@ check "pipeline max"     "1"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.* max =
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave noise; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave noise; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -743,7 +768,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 26))
+    skips=$((skips + 27))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -769,7 +794,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "23" \
+check "list names every tool" "24" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

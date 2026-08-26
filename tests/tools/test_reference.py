@@ -569,6 +569,72 @@ def test_structure2(build, work):
               np.array_equal(got, ref), 'order differs')
 
 
+## ---- noise ---------------------------------------------------------
+## an rng cannot match a second implementation value for value, so
+## the reference is statistical: with 100k draws the sample mean and
+## variance sit within five standard errors of the request, bounds
+## that are mathematics, not another generator's output. structure
+## is exact: same seed same bytes, and adding then subtracting the
+## input equals replacing.
+
+def test_noise(build, work):
+    zeros = np.zeros((1, 100000), dtype='=f4')
+    src   = work / 'nz_in.rsf'
+    write_input(src, zeros, [
+        rsf.Axis(100000, 1.0, 0.0, None, None),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+
+    out = work / 'nz_out.rsf'
+    p = run(build, 'noise', 'seed=11', 'rep=y', 'var=4', 'mean=10',
+            src, out=out)
+    check('noise normal runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        v = read_output(out).astype('=f8').ravel()
+        n = v.size
+        se_mean = 2.0 / np.sqrt(n)
+        se_var  = 4.0 * np.sqrt(2.0 / n)
+        check('noise normal mean within five standard errors',
+              abs(np.mean(v) - 10.0) < 5 * se_mean,
+              f'mean {np.mean(v)}')
+        check('noise normal variance within five standard errors',
+              abs(np.var(v) - 4.0) < 5 * se_var,
+              f'var {np.var(v)}')
+
+    p = run(build, 'noise', 'seed=11', 'rep=y', 'type=uniform',
+            'range=0.5', src, out=out)
+    check('noise uniform runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        v = read_output(out).astype('=f8').ravel()
+        check('noise uniform stays inside its range',
+              np.max(np.abs(v)) <= 0.5, f'max {np.max(np.abs(v))}')
+        check('noise uniform variance within five standard errors',
+              abs(np.var(v) - 1.0 / 12.0) < 5 * (1.0 / 12.0) *
+              np.sqrt(2.0 / v.size),
+              f'var {np.var(v)}')
+
+    ## determinism and the add-vs-replace identity.
+    rng = np.random.default_rng(20260908)
+    arr = rng.standard_normal((1, 5000)).astype('=f4')
+    src2 = work / 'nz_in2.rsf'
+    write_input(src2, arr, [
+        rsf.Axis(5000, 1.0, 0.0, None, None),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+    o1 = work / 'nz_o1.rsf'
+    o2 = work / 'nz_o2.rsf'
+    o3 = work / 'nz_o3.rsf'
+    run(build, 'noise', 'seed=5', src2, out=o1)
+    run(build, 'noise', 'seed=5', src2, out=o2)
+    run(build, 'noise', 'seed=5', 'rep=y', src2, out=o3)
+    added    = read_output(o1)
+    again    = read_output(o2)
+    replaced = read_output(o3)
+    check('noise repeats under one seed', np.array_equal(added, again))
+    check('noise added is input plus replaced',
+          np.allclose(added, arr.astype('=f8') + replaced,
+                      rtol=1e-5, atol=1e-6),
+          'identity broken')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -636,6 +702,7 @@ def main():
         test_math(build, work)
         test_stack(build, work)
         test_structure2(build, work)
+        test_noise(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `26a26dc` (2026-08-25) tools: seven more, stack spray rotate sort cut mask interleave
 - `5123653` (2026-08-25) tools: the arithmetic family, scale add math
 - `43d2cc7` (2026-08-25) tools: cat's frame covers every input's axes
 - `987326b` (2026-08-25) tools: initialize cat's handle table where gcc can see it

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "noise"
+summary = "Add random noise, or replace the data with it."
+
+[[param]]
+name = "seed"
+type = "int"
+default = "0"
+doc  = "random seed; the same seed always makes the same noise"
+
+[[param]]
+name = "type"
+type = "enum"
+default = "normal"
+doc  = "normal or uniform"
+
+[[param]]
+name = "var"
+type = "float"
+default = "1"
+doc  = "variance of the normal noise"
+
+[[param]]
+name = "range"
+type = "float"
+default = "1"
+doc  = "half-width of the uniform noise"
+
+[[param]]
+name = "mean"
+type = "float"
+default = "0"
+doc  = "mean of the noise"
+
+[[param]]
+name = "rep"
+type = "bool"
+default = "false"
+doc  = "replace the data instead of adding to it"
