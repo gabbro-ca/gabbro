@@ -570,8 +570,9 @@ static void check_datapath(const float *src)
 {
     const char *path = scratch("dp.rsf");
     char        dir[640];
-    char        real[1024];
-    char        side[1152];
+    char        back[4096];
+    char        real[4096];
+    char        side[4112];
     gb_error    e;
     gb_file    *f;
     float       got[NELEM];
@@ -589,9 +590,21 @@ static void check_datapath(const float *src)
      * relative in= is resolved against the header's directory on read,
      * but a relative $DATAPATH is relative to the writer's working
      * directory, and those are different places. `dir` here is relative
-     * whenever the scratch path is, which is what makes this bite. */
-    if (realpath(dir, real) == NULL) {
+     * whenever the scratch path is, which is what makes this bite.
+     *
+     * chdir+getcwd rather than realpath, which the first real ci run
+     * rejected twice on linux: glibc's fortified realpath aborts the
+     * process unless the destination holds PATH_MAX bytes, and its
+     * declaration is dropped under a strict -std=c99 in the debug
+     * configuration. getcwd is plain posix and answers the same
+     * question. */
+    if (getcwd(back, sizeof back) == NULL || chdir(dir) != 0) {
         GBT_LOG("cannot resolve %s", dir);
+        unsetenv("DATAPATH");
+        return;
+    }
+    if (getcwd(real, sizeof real) == NULL || chdir(back) != 0) {
+        GBT_LOG("cannot return from %s", dir);
         unsetenv("DATAPATH");
         return;
     }
