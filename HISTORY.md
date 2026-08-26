@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `03d3346` (2026-08-25) docs: record the phase 1 review outcome; enter phase 2
 - `9ba26ed` (2026-08-25) tests: check truncate's return, which glibc insists on
 - `2ae7835` (2026-08-25) libgb: a payload the wrong size fails the open
 - `08b25e3` (2026-08-25) ci: three linux failures from the workflow's first real run
