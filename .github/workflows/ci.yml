@@ -34,24 +34,16 @@ jobs:
       - name: check SPDX and provenance headers (§7.4 gate 2)
         run: python3 scripts/check_provenance.py
 
-      ## the tool list is written out in three places until Phase 2
-      ## generates all three from tool.toml. this catches them drifting.
-      - name: check the tool list agrees across build files
-        run: |
-          from_registry=$(sed -n 's/^    { "\([a-z]*\)".*/\1/p' src/cli/tools.c | sort | tr '\n' ' ')
-          from_make=$(sed -n 's/^TOOL_NAMES = //p' Makefile | tr ' ' '\n' | sort | tr '\n' ' ')
-          from_cmake=$(sed -n 's/^set(GB_TOOL_NAMES \(.*\))/\1/p' src/cli/CMakeLists.txt | tr ' ' '\n' | sort | tr '\n' ' ')
-          echo "registry: $from_registry"
-          echo "makefile: $from_make"
-          echo "cmake:    $from_cmake"
-          if [ "$from_registry" != "$from_make" ] || [ "$from_registry" != "$from_cmake" ]; then
-            echo "tool lists disagree" >&2
-            exit 1
-          fi
-          for t in $from_registry; do
-            test -f "tools/$t/main.c" || { echo "tools/$t/main.c missing" >&2; exit 1; }
-          done
-          echo "ok: tool lists agree and every tool has a source file."
+      ## the source lists are written out by hand in the Makefile, in
+      ## the cmake files, and (for tools) in src/cli/tools.c, until
+      ## Phase 2 generates the tool copies from tool.toml. this catches
+      ## any of them drifting, and runs locally too, which matters on
+      ## machines where cmake is not installed to fail the build itself.
+      ## it replaces an inline check whose registry extraction also
+      ## matched the parameter tables and would have failed its first
+      ## real run.
+      - name: check the source lists agree across build files
+        run: python3 scripts/check_build_lists.py
 
       - name: rename script self-test
         run: |
