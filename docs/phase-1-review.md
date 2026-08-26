@@ -7,6 +7,12 @@ take my word for it, and what I think you should push back on.
 
 Written 2026-08-25. The tree is clean at `92a66b3`.
 
+**The review happened and the gate is passed.** Sections 1 through 7
+are the packet as written for the gate, kept intact as the record of
+what was claimed. Section 8, added after, records what the review
+found, what changed because of it, and the disposition of every item
+in sect. 5. Phase 2 entered 2026-08-26.
+
 ---
 
 ## 1. The claim
@@ -248,3 +254,95 @@ Phase 2 is the tool framework: `tool.toml`, codegen, and the remaining
 Tier 1 tools. I would argue for doing §5.3 first regardless of which
 phase it belongs to, because until the engine runs a real tool nothing
 in this project is connected to anything else.
+
+---
+
+## 8. Review outcome (added 2026-08-26)
+
+The review was conducted 2026-08-25/26: every command in sect. 2 and
+sect. 3 was rerun and every claim reproduced, and then the checks were
+attacked the way sect. 4 asks. The scepticism invited there paid out
+in full.
+
+### 8.1 The fourth vacuous check existed
+
+Sect. 4 warned there might be a fourth check that could not fail.
+There was, and it was the headline criterion: `parity_in.py` parsed
+both tools' output through regexes that reduce any unmatched text to
+the same empty skeleton, so two tools emitting *different nonempty
+garbage* compared equal and scored 54/54. The earlier fix guarded
+`empty == empty` and not `unparseable == unparseable`. A parse must
+now be substantive (type line, element count, at least one axis) to
+count as agreement. The real 54/54 was re-verified against all 54
+parses individually and stands.
+
+Two smaller findings from the same session: `gbin --json` emitted a
+signed zero as the json integer `-0`, which every strict parser reads
+back as `0`, the same bug class sect. 4 describes one layer further
+out; and the crosscheck's axis tolerance could never catch it, since
+`|0 - (-0.0)|` is zero under every tolerance. Both fixed, both now
+regression-tested.
+
+### 8.2 CI had never run
+
+The claim in sect. 5.4 that "CI covers it" was weaker than written:
+the phase 1 workflow had never executed at all. The last CI run
+predated phase 1 entirely. The first real push failed three jobs, all
+linux-only, all invisible to every local result on this page: the
+flow job importing numpy through an eager package `__init__`, and
+glibc rejecting the test suite's `realpath` use twice (a fortify
+abort at -O2, a missing declaration under strict c99). A fourth
+latent failure was found before it could fire: the inline ci tool-list
+check's sed also matched the parameter tables, so its comparison
+could never hold. All fixed; the workflow now runs green on both
+platforms, and has been watched doing it.
+
+### 8.3 What the criterion gained in defence
+
+The gate's weakest property was that nothing would notice regression.
+That is no longer true:
+
+- `tests/io/synth.py` + `tests/io/golden/`: a committed synthetic
+  corpus (every format, 3-D, the signed zero, non-finite tokens) with
+  gbin's byte-exact reports, verified 9/9 against the reference
+  binary before commit, compared on every push. Recording it measured
+  something the real corpus never could: the reference prints `?` for
+  infinite axis values. gbin now matches.
+- The ci crosscheck reads the synthetic corpus too (196 checks, was
+  116), with exact sign- and nan-aware comparison.
+- `scripts/check_build_lists.py` holds every hand-written source list
+  to every other copy, both directions, runnable locally.
+- `make test` is now honest about its dependencies: the smoke fixture
+  is pure shell, and the json checks skip out loud without python3.
+
+### 8.4 Disposition of sect. 5
+
+- **5.1, the wheel.** ADR 0009 accepted; the review recommended it
+  and phase 2 proceeds on it. The session's own evidence argued for
+  it: the property suite caught drift the crosscheck missed, which is
+  a case for more independent checks, not for a binding.
+- **5.2, the roadmap.** Phase 2 begins now, so the ordering deviation
+  is closed rather than documented away: phase 3's engine was built
+  early, phase 2 starts 2026-08-26, and this section is the record.
+- **5.3, the integration gap.** Closed. `gabbro.flow.proc` turns a
+  Task into a real command line; the engine has now run `dd` and `cp`
+  against the built binaries, incremental rebuilds and `why` included,
+  in a stdlib-only test that ci runs. Probing its failure path found
+  a real bug: `dd` and `cp` accepted truncated payloads, exited 0,
+  and propagated the corruption. The size check now lives in
+  `gb_open_read`, once, so no tool can forget it.
+- **5.4, the absences.** Now phase 2's scope: `tool.toml` codegen,
+  the remaining Tier 1 tools, `.prov.json` and the `gb` verbs. The
+  cmake build is no longer unwatched; it runs in ci on both platforms
+  and has been observed passing.
+
+### 8.5 Where the new things live
+
+| | |
+|---|---|
+| `tests/io/synth.py`, `tests/io/golden/` | the synthetic corpus and baselines |
+| `tests/io/golden.py` | the comparison, `--record`, `--reference` |
+| `tests/flow/test_real_tool.py` | the engine driving real binaries |
+| `python/gabbro/flow/proc.py` | describe() and ProcExecutor |
+| `scripts/check_build_lists.py` | source lists held to each other |
+| `make golden`, `make realtool` | the local entry points |

@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-08-25  Phase 1 gate passed after human review; docs/phase-1-review.md sect. 8 records the outcome. Phase 2 (tool framework + Tier 1) entered.
 - 2026-08-25  Phase 1 review packet written (docs/phase-1-review.md): claim, verification commands, and the pushback a reviewer should apply. Awaiting human review before Phase 2.
 - 2026-08-25  Phase 1 exit criteria all met: gbin/sfin 54/54, hypothesis properties green, asan clean, one universal wheel. The property suite found -0.0 and inf/nan round-trip bugs in the python writer and invalid json from gbin --json.
 - 2026-08-25  gabbro.io.rsf lands as a pure-python second implementation over np.memmap (ADR 0009), with a cross-check that holds it against the C core: 622 checks over the corpus, none failing. Makes the three-platform wheel item a single universal wheel.
