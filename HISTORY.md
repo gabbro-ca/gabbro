@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c4363e5` (2026-08-25) tools: smooth, and a numpy reference for every compute tool
 - `62308a7` (2026-08-25) tools: window, the hypercube selector
 - `f721b72` (2026-08-25) tools: spike, the generator the exit pipeline starts with
 - `973b653` (2026-08-25) docs: a handoff for whoever continues phase 2

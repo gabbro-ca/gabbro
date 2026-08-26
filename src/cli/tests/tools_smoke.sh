@@ -386,6 +386,20 @@ check "smooth rejects an axis the input lacks" "1" \
 check "smooth rejects rect below one" "1" \
     "$("$GB"smooth rect1=0 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 
+# ---- the phase 2 exit pipeline -------------------------------------
+# PLAN sect. 8: spike | window | smooth | attr against an analytic
+# reference. a 2-high spike lands at local index 2 of 5 after the
+# window, the two decimated traces keep it, and rect=2 spreads it to
+# 0.5 1 0.5: ten elements, six nonzero, peak 1, mean 2*2/10.
+PIPE_OUT=$("$GB"spike n1=9 n2=4 k1=5 mag=2 | \
+           "$GB"window f1=2 n1=5 j2=2 | \
+           "$GB"smooth rect1=2 | \
+           "$GB"attr)
+check "pipeline total"   "10"  "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.*total = //p')"
+check "pipeline nonzero" "6"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.*nonzero = //p')"
+check "pipeline mean"    "0.4" "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.*mean = //p')"
+check "pipeline max"     "1"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.* max = \(.*\) at.*/\1/p')"
+
 # ---- describe -------------------------------------------------------
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe

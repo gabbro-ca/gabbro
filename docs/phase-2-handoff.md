@@ -18,16 +18,22 @@ Phase 2 entered 2026-08-26 and its foundation is landed:
   `src/cli/tools.c` (param tables + registry), `tools_decl.h`,
   `tools.mk`, and `tools.cmake`. Generated files are committed and
   marked; `codegen.py --check` fails ci if they drift from the toml.
-- Five tools exist: `in attr disfil cp dd`. Twenty Tier 1 tools
-  remain (PLAN sect. 5.4): `cat window transp pad reverse put math
-  add scale spike noise stack spray interleave cut mask headermath
-  sort rotate smooth`.
+- Eight tools exist: `in attr disfil cp dd spike window smooth`.
+  Seventeen Tier 1 tools remain (PLAN sect. 5.4): `cat transp pad
+  reverse put math add scale noise stack spray interleave cut mask
+  headermath sort rotate`.
 
 **Phase 2 exit (PLAN sect. 8):** `gbspike | gbwindow | gbsmooth |
 gbattr` correct against an analytic reference; `gb describe` schema
 stable and versioned; every Tier 1 tool tested against an
 *independent* reference (analytic or scipy/numpy, never another
 implementation's output committed to the tree).
+
+The first of those is met: the pipeline runs at the PLAN sizes and
+matches closed-form statistics in `tests/tools/test_reference.py`
+(`make reference`, also in ci), with a small hand-derivable copy in
+the smoke suite. That file is where each new compute tool's
+independent-reference test goes.
 
 ## 2. Adding a tool, the recipe
 
@@ -117,9 +123,8 @@ proves nothing about the ubuntu jobs.
 
 ## 5. Suggested order of work
 
-1. `spike` (signal generator, analytic by construction), then
-   `window`, then `smooth`: these three plus `attr` are the exit
-   criterion's pipeline, so they unlock the gate measurement early.
+1. Done: `spike`, `window`, `smooth`. The exit pipeline measures
+   green; see sect. 1.
 2. `cat transp pad reverse put`: structural tools, cheap references.
 3. The arithmetic family (`math add scale`), then the rest of Tier 1.
 4. Along the way, the codegen items PLAN sect. 5.1 lists that are

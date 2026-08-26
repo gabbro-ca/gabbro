@@ -213,6 +213,46 @@ def test_attr(build, work):
               f'{got[key]} vs {want}')
 
 
+## ---- the phase 2 exit pipeline -------------------------------------
+## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
+## to closed forms. one spike of 2 per trace survives the window at
+## local index 199, well inside 0..399, so the smoothed trace is the
+## full triangle and every statistic has an analytic value.
+
+def test_pipeline(build, work):
+    gb = str(Path(build) / 'gb')
+    p = subprocess.run(
+        f'"{gb}" spike n1=1000 n2=100 k1=500 mag=2 | '
+        f'"{gb}" window f1=300 n1=400 j2=2 | '
+        f'"{gb}" smooth rect1=3 | '
+        f'"{gb}" attr --json',
+        shell=True, capture_output=True, text=True,
+        env=dict(os.environ, DATAPATH=''))
+    check('pipeline runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = json.loads(p.stdout)
+
+    total = 400 * 50
+    taps  = 2.0 * np.array([1, 2, 3, 2, 1]) / 9.0
+    sumsq = 50 * float(np.sum(taps * taps))
+    mean  = 50 * 2.0 / total
+    ref = {
+        'total':    total,
+        'nonzero':  5 * 50,
+        'max':      float(taps[2]),
+        'min':      0.0,
+        'mean':     mean,
+        'rms':      float(np.sqrt(sumsq / total)),
+        'norm':     float(np.sqrt(sumsq)),
+        'variance': (sumsq - total * mean * mean) / (total - 1),
+    }
+    for key, want in ref.items():
+        check(f'pipeline {key} matches its closed form',
+              np.isclose(got[key], want, rtol=1e-6, atol=1e-12),
+              f'{got[key]} vs {want}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -230,6 +270,7 @@ def main():
         test_window(build, work)
         test_smooth(build, work)
         test_attr(build, work)
+        test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
           file=sys.stderr)
