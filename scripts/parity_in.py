@@ -69,6 +69,20 @@ def parse(text: str) -> dict:
             })
     return out
 
+def substantive(d: dict) -> str:
+    '''what is missing from a parse, or '' if it is a real report.
+
+    text that matches none of the patterns above parses to the same
+    empty skeleton as any other unmatched text, so two tools that both
+    emit garbage compare equal and are counted as agreeing. that is the
+    empty-output bug one step out: guarding `empty == empty` does not
+    guard `unparseable == unparseable`. an agreement has to have
+    something in it to be one.'''
+    if 'type'     not in d: return 'no esize/type/form line'
+    if 'elements' not in d: return 'no element count'
+    if not d['axes']:       return 'no axes'
+    return ''
+
 def run(cmd, path, timeout=60):
     '''both tools are run with the corpus directory as the working
     directory. two of the corpus files name their sidecar relatively,
@@ -113,10 +127,21 @@ def main() -> int:
                   f'theirs={len(theirs)} bytes')
             continue
 
+        a, b = parse(ours), parse(theirs)
+
+        ## and neither is a report that says nothing. see substantive():
+        ## unparseable text on both sides compares equal and would be
+        ## counted as agreement, which is the empty-output bug one step
+        ## out.
+        thin_a, thin_b = substantive(a), substantive(b)
+        if thin_a or thin_b:
+            print(f'THIN  {path.name}: ours={thin_a or "ok"}, '
+                  f'theirs={thin_b or "ok"}')
+            continue
+
         same_text = ours == theirs
         text_ok  += same_text
 
-        a, b = parse(ours), parse(theirs)
         same_fields = a == b
         field_ok += same_fields
 

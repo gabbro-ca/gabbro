@@ -106,6 +106,24 @@ check "in --json takes no value" "6" \
 check "in json keeps full precision" "0.5" \
     "$("$GB"in --json "$WORK/a.rsf" | tr ',{' '\n\n' | sed -n 's/^"d":\(.*\)/\1/p' | head -1)"
 
+# a header distinguishes -0 from 0, and a json integer -0 does not: a
+# strict parser reads it back as the int 0 with the sign gone. so the
+# signed zero goes out in the fractional form, and the non-numeric
+# tokens go out as strings. the cross-check cannot see any of this,
+# since |0 - (-0.0)| is 0 under every tolerance.
+printf 'n1=3\nd1=-0\no1=inf\nn2=2\nd2=abc\no2=0\nesize=4\ndata_format="native_float"\nin="a.rsf@"\n' \
+    > "$WORK/tokens.rsf"
+check "in --json keeps the sign of a negative zero" "True" \
+    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+       'import json,math,sys
+print(math.copysign(1.0, json.load(sys.stdin)["axes"][0]["d"]) < 0)')"
+check "in --json emits a non-finite token as a string" "inf" \
+    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+       'import json,sys; print(json.load(sys.stdin)["axes"][0]["o"])')"
+check "in --json emits a bare token as a string" "abc" \
+    "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
+       'import json,sys; print(json.load(sys.stdin)["axes"][1]["d"])')"
+
 # a file whose payload is missing is described, not merely refused: the
 # report goes to stdout, the complaint to stderr, and the status still
 # says the file is unusable.

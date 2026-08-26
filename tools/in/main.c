@@ -207,10 +207,27 @@ static int is_json_number(const char *s)
     return *p == '\0';
 }
 
+/* a json integer -0 is not a signed zero to most parsers: json.loads
+ * reads it as the int 0 and the sign is gone, while -0.0 reads back
+ * signed. the header token tells the two apart and ADR 0006 says we
+ * report what was stored, so the fractional form goes out instead.
+ * this is the same negative zero the python writer lost in int(-0.0),
+ * one layer further out, and the cross-check cannot see it because
+ * |0 - (-0.0)| is 0 under any tolerance. */
+static int is_neg_zero_int(const char *s)
+{
+    const char *p = s;
+
+    if (*p != '-') return 0;
+    for (p++; *p == '0'; p++) ;
+    return *p == '\0' && p != s + 1;
+}
+
 static void json_num(const char *tok)
 {
-    if (is_json_number(tok)) fputs(tok, stdout);
-    else                     json_str(tok);
+    if      (!is_json_number(tok)) json_str(tok);
+    else if (is_neg_zero_int(tok)) fputs("-0.0", stdout);
+    else                           fputs(tok, stdout);
 }
 
 static void report_json(gb_file *f, const char *name)
