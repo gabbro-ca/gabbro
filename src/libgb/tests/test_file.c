@@ -680,6 +680,94 @@ static void check_open_header(const float *src)
     gb_error_clear(&e);
 }
 
+/* ---- a payload the wrong size fails the open ---------------------------- */
+
+static void check_payload_size_guard(const float *src)
+{
+    const char *path = scratch("sized.rsf");
+    char        side[640];
+    gb_error    e;
+    gb_file    *f;
+    FILE       *fp;
+
+    gb_error_clear(&e);
+    write_floats(path, GB_NATIVE_FLOAT, src);
+    snprintf(side, sizeof side, "%s@", path);
+
+    /* the exact size opens. */
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) CHECK_INT(gb_close(f, &e), 0);
+
+    /* truncated: before this guard, `in` refused the file but every
+     * data-reading tool accepted it, so dd and cp propagated a payload
+     * shorter than its own header claims and exited 0. */
+    truncate(side, NELEM * 2);
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    CHECK(strstr(gb_error_msg(&e), "declares") != NULL);
+    gb_error_clear(&e);
+
+    /* oversized is exactly as wrong: those bytes belong to no element.
+     * restore the full payload first, then append one extra element. */
+    fp = fopen(side, "wb");
+    CHECK_NOT_NULL(fp);
+    if (fp != NULL) {
+        fwrite(src, sizeof (float), NELEM, fp);
+        fwrite(src, sizeof (float), 1, fp);
+        fclose(fp);
+    }
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    gb_error_clear(&e);
+
+    /* the header-only open still describes the broken file, and still
+     * reports the size disagreement for the caller to judge. */
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_ndim(f), 2);
+        CHECK(gb_payload_bytes(f) != gb_size(f) * (int64_t)gb_esize(f));
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+
+    /* an inline payload in a seekable stream is measurable too. */
+    {
+        const char *ipath = scratch("sized_inline.rsf");
+        struct stat st;
+        int         saved;
+
+        fflush(stdout);
+        saved = dup(fileno(stdout));
+        CHECK(saved >= 0);
+        fp = freopen(ipath, "wb", stdout);
+        CHECK_NOT_NULL(fp);
+        f = gb_open_write(NULL, &e);
+        if (f != NULL) {
+            gb_axis_set(f, 1, mkaxis(NX, 0.004, 0.0, NULL, NULL), &e);
+            gb_axis_set(f, 2, mkaxis(NY, 1.0, 0.0, NULL, NULL), &e);
+            gb_write_floats(f, src, NELEM, &e);
+            gb_close(f, &e);
+        }
+        fflush(stdout);
+        if (saved >= 0) {
+            dup2(saved, fileno(stdout));
+            close(saved);
+            clearerr(stdout);
+        }
+        CHECK_NOT_NULL(f);
+
+        CHECK_INT(stat(ipath, &st), 0);
+        truncate(ipath, st.st_size - 8);
+        f = gb_open_read(ipath, &e);
+        CHECK_NULL(f);
+        CHECK_INT(e.code, GB_E_FORMAT);
+        gb_error_clear(&e);
+    }
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -769,6 +857,7 @@ int main(int argc, char **argv)
     check_shape_wins();
     check_errors();
     check_datapath(src);
+    check_payload_size_guard(src);
     check_stream_path_recovery();
     check_open_header(src);
 

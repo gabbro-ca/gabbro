@@ -61,7 +61,10 @@ typedef struct {
 /* ---- lifecycle ------------------------------------------------------ */
 
 /* path == null reads stdin. the payload is taken from the in= key, or
- * from the same stream when a header/payload separator is present. */
+ * from the same stream when a header/payload separator is present.
+ * a measurable payload whose size disagrees with what the header
+ * declares fails the open with GB_E_FORMAT; an unmeasurable one (a
+ * pipe) is accepted and a shortfall surfaces as a short read. */
 gb_file *gb_open_read (const char *path, gb_error *err);
 
 /* the same, but the payload is never opened. the shape, the format,

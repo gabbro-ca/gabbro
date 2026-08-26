@@ -619,6 +619,34 @@ static char *resolve_sidecar(const char *hdr_path, const char *in_val)
     return out;
 }
 
+/* a payload whose size can be measured must hold exactly the bytes the
+ * header declares, or the open fails. before this guard, a truncated
+ * file was refused by `in` but silently accepted by every tool that
+ * reads data, so `dd` and `cp` would propagate a payload shorter than
+ * its own header claims and exit 0. checked here, once, so a tool
+ * cannot forget it. ascii has no fixed element size, and a pipe cannot
+ * be measured before it is read; both are skipped, and a short pipe
+ * still surfaces as a short read. header-only opens skip it on
+ * purpose: their point is that a broken file can be described. */
+static int payload_bytes_guard(gb_file *f, gb_error *err)
+{
+    int64_t have;
+    int64_t want;
+
+    if (f->fmt == GB_ASCII_FLOAT) return 0;
+    have = gb_payload_bytes(f);
+    if (have < 0) return 0;
+    want = gb_size(f) * (int64_t)gb_esize(f);
+    if (have != want) {
+        gb_error_set(err, GB_E_FORMAT,
+                     "payload '%s' holds %lld bytes, header declares %lld",
+                     (f->pay_path != NULL) ? f->pay_path : "(inline)",
+                     (long long)have, (long long)want);
+        return -1;
+    }
+    return 0;
+}
+
 static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err)
 {
     gb_file    *f;
@@ -690,6 +718,10 @@ static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err
             f->push_len = 0;
             f->push_pos = 0;
         }
+        if (want_payload && payload_bytes_guard(f, err) != 0) {
+            free_handle(f);
+            return NULL;
+        }
         return f;
     }
 
@@ -747,6 +779,10 @@ static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err
     }
     f->own_pay = 1;
     f->pay_off = 0;
+    if (payload_bytes_guard(f, err) != 0) {
+        free_handle(f);
+        return NULL;
+    }
     return f;
 }
 

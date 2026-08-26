@@ -153,6 +153,23 @@ head -c 8 "$WORK/a.rsf@" > "$WORK/short.rsf@"
 check "truncated payload is caught" "1" \
     "$("$GB"in "$WORK/short.rsf" 2>&1 >/dev/null | grep -c 'header declares')"
 
+# and not only by in: every data-reading tool must refuse it, or dd
+# and cp propagate a payload shorter than its own header claims and
+# exit 0, which is how the corruption was found spreading.
+check "dd refuses a truncated payload" "1" \
+    "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "dd wrote nothing from it" "absent" \
+    "$(test -e "$WORK/short_out.rsf" && echo present || echo absent)"
+check "cp refuses a truncated payload" "1" \
+    "$("$GB"cp "$WORK/short.rsf" "$WORK/short_cp.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "attr refuses a truncated payload" "1" \
+    "$("$GB"attr want=mean "$WORK/short.rsf" >/dev/null 2>&1; echo $?)"
+check "the refusal says why" "1" \
+    "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
+       2>&1 >/dev/null | grep -c 'header declares')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
