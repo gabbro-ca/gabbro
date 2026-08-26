@@ -1,0 +1,134 @@
+# Phase 2 handoff
+
+For whoever picks this up next, human or agent. Written 2026-08-26,
+tree clean at `caac498`, ci green on both platforms. Read `PLAN.md`
+sect. 5 and sect. 8, then `CLEANROOM.md`, before touching anything.
+`docs/phase-1-review.md` sect. 8 records how phase 1 closed and is
+worth ten minutes; several of its lessons are encoded below as rules.
+
+## 1. Where things stand
+
+Phase 1 is passed and gated. Phase 3's flow engine was built early
+(ADR 0008) and is done through the 28-scenario perturbation suite,
+including driving real binaries (`tests/flow/test_real_tool.py`).
+Phase 2 entered 2026-08-26 and its foundation is landed:
+
+- `tools/<name>/tool.toml` is the single source of truth for a
+  tool's interface (PLAN sect. 5.1). `scripts/codegen.py` generates
+  `src/cli/tools.c` (param tables + registry), `tools_decl.h`,
+  `tools.mk`, and `tools.cmake`. Generated files are committed and
+  marked; `codegen.py --check` fails ci if they drift from the toml.
+- Five tools exist: `in attr disfil cp dd`. Twenty Tier 1 tools
+  remain (PLAN sect. 5.4): `cat window transp pad reverse put math
+  add scale spike noise stack spray interleave cut mask headermath
+  sort rotate smooth`.
+
+**Phase 2 exit (PLAN sect. 8):** `gbspike | gbwindow | gbsmooth |
+gbattr` correct against an analytic reference; `gb describe` schema
+stable and versioned; every Tier 1 tool tested against an
+*independent* reference (analytic or scipy/numpy, never another
+implementation's output committed to the tree).
+
+## 2. Adding a tool, the recipe
+
+1. `tools/<name>/tool.toml`: name, summary, `[[param]]` blocks. Bool
+   params need a default. Doc strings are written by us, never pasted
+   from anywhere (CLEANROOM sect. 1).
+2. `tools/<name>/main.c`: implements `gb_tool_<name>(argc, argv)`.
+   Follow an existing tool; `gbcli_parse` + the generated table give
+   you both grammars, `--describe`, and unknown-option rejection for
+   free. Positional grammar is params, then inputs, then output,
+   which is what the flow engine's ProcExecutor assumes.
+3. `scripts/codegen.py` and commit the regenerated files with it.
+   Nothing else to edit: both build systems include the generated
+   list.
+4. Tests, all of which exist and want extending, not new frameworks:
+   - `src/cli/tests/tools_smoke.sh`: end-to-end checks whose
+     expectations are arithmetic done in the test. Gate any
+     python3-dependent check on `$PY` and count the skip.
+   - an independent-reference test per the exit criterion.
+   - if the tool writes rsf that a case in `tests/io/synth.py` could
+     exercise, extend the synthetic corpus; goldens re-record with
+     `tests/io/golden.py --record` and must be re-verified against
+     the reference binary with `--reference` before commit.
+
+## 3. The verification battery
+
+Run before claiming anything works. All local, a few minutes total:
+
+```sh
+make test WERROR=1              # c suites + smoke
+make asan                       # same, sanitized
+make golden                     # gbin vs committed baselines
+make realtool                   # flow engine drives real binaries
+make crosscheck CORPUS=~/dispersion_picker
+make corpus     CORPUS=~/dispersion_picker
+make properties PYTHON=<venv with hypothesis>
+python3 -B tests/flow/run_scenarios.py
+python3 -B scripts/parity_in.py ~/dispersion_picker \
+    --gbin "$PWD/build-make/gbin" --sfin ~/CODE/RSF4.2/bin/sfin
+python3 -B scripts/check_build_lists.py
+python3 -B scripts/codegen.py --check
+python3 -B scripts/check_provenance.py
+python3 -B scripts/check_no_m8r.py
+python3 -B scripts/check_hardcoded_name.py
+```
+
+The corpus and the reference binaries are local-only by policy (PLAN
+sect. 5.5); everything else runs in ci. Push and *watch the run*
+(`gh run watch`), do not assume it: the phase 1 workflow sat unrun
+for a month and failed its first execution three ways, all
+linux-only (glibc fortify at -O2, missing declarations under strict
+c99, a numpy import in the stdlib-only flow job). macOS passing
+proves nothing about the ubuntu jobs.
+
+## 4. Rules this project enforces, learned the hard way
+
+- **Every new check gets mutation-tested.** Break the thing it
+  watches and watch it fail before trusting it green. Four checks in
+  this project's history could not fail (empty-vs-empty parity,
+  unparseable-vs-unparseable parity, a mutant adapter that never
+  delegated, a ci sed that matched the wrong tables). All four were
+  found by asking what the test would do if the thing it watches
+  were broken. Assume there is a fifth.
+- **Exact comparisons for parsed-token numerics.** A tolerance
+  accepts a lost sign on zero forever and can never accept nan; see
+  `same_num` in `tests/io/crosscheck.py`. `-0.0`, `inf`, `nan` have
+  each found a real bug here; they are in the synthetic corpus so
+  they cannot regress silently.
+- **`--describe` output is a contract.** The goldens, the smoke
+  checks, and `gabbro.flow.proc.describe()` all consume it. Changing
+  its shape is a schema version bump, not an edit.
+- **`make test` needs a c99 compiler and make, nothing else.** No
+  python in fixtures. Python-dependent checks skip out loud.
+- **Generated files are never edited by hand.** Change the toml,
+  regenerate, commit both. ci enforces it.
+- **Failure must leave nothing plausible behind.** gb_open_read
+  rejects payloads whose measurable size disagrees with the header
+  (both directions); ProcExecutor removes outputs on failure. Keep
+  new tools consistent with both.
+- **Cleanroom:** never read Madagascar source, wiki, or selfdoc.
+  Running `~/CODE/RSF4.2/bin/*` binaries as black boxes is permitted
+  fact-finding; the source tree beside them is off-limits. Every new
+  source file carries SPDX + Provenance lines. DCO sign-off
+  (`git commit -s`) on every commit; no Claude attribution ever.
+- **HISTORY.md:** the post-commit hook appends; stage it with the
+  next commit. External events via `scripts/history_add.sh`.
+
+## 5. Suggested order of work
+
+1. `spike` (signal generator, analytic by construction), then
+   `window`, then `smooth`: these three plus `attr` are the exit
+   criterion's pipeline, so they unlock the gate measurement early.
+2. `cat transp pad reverse put`: structural tools, cheap references.
+3. The arithmetic family (`math add scale`), then the rest of Tier 1.
+4. Along the way, the codegen items PLAN sect. 5.1 lists that are
+   not yet emitted: `--help` text from the toml, per-tool
+   `_params.h` typed parsers, python wrappers, `docs/tools/*.md`,
+   shell completions. Add them when a consumer exists, not before.
+5. `gb doc` / `gb find` (PLAN sect. 5.2 discovery verbs) once the
+   toml carries enough tools to be worth searching.
+
+Known cosmetic debt, do not fix unprompted: github actions warn that
+checkout@v4 / setup-python@v5 target deprecated node 20; bump the
+action versions whenever ci.yml is next touched for a real reason.
