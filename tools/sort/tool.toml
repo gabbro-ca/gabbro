@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "sort"
+summary = "Sort the values of a file."
+
+[[param]]
+name = "order"
+type = "enum"
+default = "desc"
+doc  = "desc or asc"
+
+[[param]]
+name = "absolute"
+type = "bool"
+default = "true"
+doc  = "sort and write magnitudes; absolute=n keeps the signed values"

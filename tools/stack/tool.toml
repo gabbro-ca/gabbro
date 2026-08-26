@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "stack"
+summary = "Collapse an axis to one sample."
+
+[[param]]
+name = "axis"
+type = "int"
+default = "2"
+doc  = "axis to collapse"
+
+[[param]]
+name = "op"
+type = "enum"
+default = "mean"
+doc  = "mean, sum, rms, min, max, or prod"

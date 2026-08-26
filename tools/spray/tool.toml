@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "spray"
+summary = "Replicate data along a new axis."
+
+[[param]]
+name = "axis"
+type = "int"
+default = "2"
+doc  = "where the new axis goes; the ones above shift up"
+
+[[param]]
+name = "n"
+type = "int"
+doc  = "length of the new axis, required"
+
+[[param]]
+name = "d"
+type = "float"
+default = "1"
+doc  = "sampling interval of the new axis"
+
+[[param]]
+name = "o"
+type = "float"
+default = "0"
+doc  = "origin of the new axis"
+
+[[param]]
+name = "label"
+type = "string"
+doc  = "label of the new axis"
+
+[[param]]
+name = "unit"
+type = "string"
+doc  = "unit of the new axis"

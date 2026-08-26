@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "rotate"
+summary = "Rotate axes cyclically."
+
+[[param]]
+name = "rot1"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 1 by; negative rotates the other way"
+
+[[param]]
+name = "rot2"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 2 by; negative rotates the other way"
+
+[[param]]
+name = "rot3"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 3 by; negative rotates the other way"
+
+[[param]]
+name = "rot4"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 4 by; negative rotates the other way"
+
+[[param]]
+name = "rot5"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 5 by; negative rotates the other way"
+
+[[param]]
+name = "rot6"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 6 by; negative rotates the other way"
+
+[[param]]
+name = "rot7"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 7 by; negative rotates the other way"
+
+[[param]]
+name = "rot8"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 8 by; negative rotates the other way"
+
+[[param]]
+name = "rot9"
+type = "int"
+default = "0"
+doc  = "samples to rotate axis 9 by; negative rotates the other way"

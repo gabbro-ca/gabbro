@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "mask"
+summary = "One where a value is inside the bounds, zero outside."
+
+[[param]]
+name = "min"
+type = "float"
+doc  = "lowest value inside, inclusive"
+
+[[param]]
+name = "max"
+type = "float"
+doc  = "highest value inside, inclusive"

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "interleave"
+summary = "Merge files plane by plane along an axis."
+
+[[param]]
+name = "axis"
+type = "int"
+default = "2"
+doc  = "axis whose planes alternate between the inputs"

@@ -575,6 +575,133 @@ check "math requires expr" "1" \
 check "math refuses input in generator mode" "1" \
     "$("$GB"math n1=5 expr='input' >/dev/null 2>&1; echo $?)"
 
+# ---- stack ---------------------------------------------------------
+# the fixture's two traces are 1,2,3 and 4,5,6: every statistic below
+# is arithmetic over those pairs.
+check "stack means by default" \
+    "   0:           2.5          3.5          4.5" \
+    "$("$GB"stack < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack keeps the axis at one sample" \
+    "    n2=1" \
+    "$("$GB"stack "$WORK/a.rsf" "$WORK/st.rsf" \
+       && "$GB"in "$WORK/st.rsf" | sed -n 5p | cut -c1-8)"
+check "stack collapses axis 1 too" \
+    "   0:             2            5" \
+    "$("$GB"stack axis=1 < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack op=sum" \
+    "   0:             5            7            9" \
+    "$("$GB"stack op=sum < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack op=rms" \
+    "   0:       2.91548      3.80789      4.74342" \
+    "$("$GB"stack op=rms < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack op=min" \
+    "   0:             1            2            3" \
+    "$("$GB"stack op=min < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack op=max" \
+    "   0:             4            5            6" \
+    "$("$GB"stack op=max < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack op=prod" \
+    "   0:             4           10           18" \
+    "$("$GB"stack op=prod < "$WORK/a.rsf" | "$GB"disfil)"
+check "stack rejects an unknown op" "1" \
+    "$("$GB"stack op=q < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "stack rejects an axis the input lacks" "1" \
+    "$("$GB"stack axis=5 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- spray ---------------------------------------------------------
+check "spray replicates along a new axis" \
+    "$(printf '   0:             1            2            3            1            2\n   5:             3            4            5            6            4\n  10:             5            6')" \
+    "$("$GB"spray axis=2 n=2 < "$WORK/a.rsf" | "$GB"disfil)"
+check "spray defines the new axis" \
+    '    n2=2           d2=3           o2=5          ' \
+    "$("$GB"spray axis=2 n=2 d=3 o=5 "$WORK/a.rsf" "$WORK/sy.rsf" \
+       && "$GB"in "$WORK/sy.rsf" | sed -n 5p)"
+check "spray on axis 1 repeats samples" \
+    "   0:             1            1            2            2            3" \
+    "$("$GB"spray axis=1 n=2 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "spray requires n" "1" \
+    "$("$GB"spray axis=2 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- rotate --------------------------------------------------------
+check "rotate wraps axis 1" \
+    "   0:             3            1            2            6            4" \
+    "$("$GB"rotate rot1=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "rotate wraps axis 2" \
+    "   0:             4            5            6            1            2" \
+    "$("$GB"rotate rot2=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "rotate negative goes the other way" \
+    "   0:             2            3            1            5            6" \
+    "$("$GB"rotate rot1=-1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "rotate leaves the header alone" \
+    '    n1=3           d1=0.5         o1=-1         label1="Time" unit1="s" ' \
+    "$("$GB"rotate rot1=1 < "$WORK/a.rsf" | "$GB"in | sed -n 4p)"
+check "rotate rejects an axis the input lacks" "1" \
+    "$("$GB"rotate rot5=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- sort ----------------------------------------------------------
+# input-4 makes the values -3..2, so magnitude and sign differ.
+"$GB"math expr='input-4' < "$WORK/a.rsf" > "$WORK/sn.rsf"
+check "sort descends by magnitude" \
+    "$(printf '   0:             3            2            2            1            1\n   5:             0')" \
+    "$("$GB"sort < "$WORK/sn.rsf" | "$GB"disfil)"
+check "sort ascends when asked" \
+    "   0:             0            1            1            2            2" \
+    "$("$GB"sort order=asc < "$WORK/sn.rsf" | "$GB"disfil | sed -n 1p)"
+check "sort absolute=n keeps the signs" \
+    "   0:            -3           -2           -1            0            1" \
+    "$("$GB"sort order=asc absolute=n < "$WORK/sn.rsf" | "$GB"disfil | sed -n 1p)"
+check "sort rejects an unknown order" "1" \
+    "$("$GB"sort order=q < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- cut -----------------------------------------------------------
+check "cut zeroes by index" \
+    "$(printf '   0:             1            0            3            4            0\n   5:             6')" \
+    "$("$GB"cut f1=1 n1=1 < "$WORK/a.rsf" | "$GB"disfil)"
+check "cut zeroes by coordinate" \
+    "$(printf '   0:             1            2            3            0            0\n   5:             0')" \
+    "$("$GB"cut min2=2 < "$WORK/a.rsf" | "$GB"disfil)"
+check "cut strides its zeroing" \
+    "$(printf '   0:             0            2            0            0            5\n   5:             0')" \
+    "$("$GB"cut j1=2 < "$WORK/a.rsf" | "$GB"disfil)"
+check "cut leaves the header alone" \
+    '    n1=3           d1=0.5         o1=-1         label1="Time" unit1="s" ' \
+    "$("$GB"cut f1=1 < "$WORK/a.rsf" | "$GB"in | sed -n 4p)"
+check "cut rejects an axis the input lacks" "1" \
+    "$("$GB"cut n5=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- mask ----------------------------------------------------------
+check "mask is one inside and zero outside" \
+    "$(printf '   0:             0            1            1            1            1\n   5:             0')" \
+    "$("$GB"mask min=2 max=5 < "$WORK/a.rsf" | "$GB"disfil)"
+check "mask writes int data" \
+    "    esize=4 type=int form=native " \
+    "$("$GB"mask min=2 < "$WORK/a.rsf" | "$GB"in | sed -n 3p)"
+check "mask with min alone is a threshold" \
+    "$(printf '   0:             0            0            0            1            1\n   5:             1')" \
+    "$("$GB"mask min=4 < "$WORK/a.rsf" | "$GB"disfil)"
+check "mask requires a bound" "1" \
+    "$("$GB"mask < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- interleave ----------------------------------------------------
+# distinct inputs, so the plane order is what is checked.
+check "interleave alternates planes" \
+    "   5:             1            4            5            6            1" \
+    "$("$GB"interleave axis=2 "$WORK/a.rsf" "$WORK/ones.rsf" \
+       | "$GB"disfil | sed -n 2p)"
+check "interleave grows the axis" \
+    "    n2=4" \
+    "$("$GB"interleave axis=2 "$WORK/a.rsf" "$WORK/a.rsf" > "$WORK/il.rsf" \
+       && "$GB"in "$WORK/il.rsf" | sed -n 5p | cut -c1-8)"
+check "interleave alternates samples on axis 1" \
+    "   0:             1            1            2            1            3" \
+    "$("$GB"interleave axis=1 "$WORK/a.rsf" "$WORK/ones.rsf" \
+       | "$GB"disfil | sed -n 1p)"
+check "interleave wants at least two inputs" "1" \
+    "$("$GB"interleave "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "interleave refuses a shape mismatch" "1" \
+    "$("$GB"interleave axis=2 "$WORK/a.rsf" "$WORK/c4.rsf" \
+       >/dev/null 2>&1; echo $?)"
+
 # ---- the phase 2 exit pipeline -------------------------------------
 # PLAN sect. 8: spike | window | smooth | attr against an analytic
 # reference. a 2-high spike lands at local index 2 of 5 after the
@@ -593,12 +720,12 @@ check "pipeline max"     "1"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.* max =
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -616,7 +743,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 19))
+    skips=$((skips + 26))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -642,7 +769,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "16" \
+check "list names every tool" "23" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

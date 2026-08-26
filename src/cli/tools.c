@@ -48,6 +48,108 @@ static const gb_param params_cp[] = {
     { NULL, NULL, NULL, NULL },
 };
 
+static const gb_param params_cut[] = {
+    { "n1",   "int",   "all that remain", "samples to zero on axis 1" },
+    { "n2",   "int",   "all that remain", "samples to zero on axis 2" },
+    { "n3",   "int",   "all that remain", "samples to zero on axis 3" },
+    { "n4",   "int",   "all that remain", "samples to zero on axis 4" },
+    { "n5",   "int",   "all that remain", "samples to zero on axis 5" },
+    { "n6",   "int",   "all that remain", "samples to zero on axis 6" },
+    { "n7",   "int",   "all that remain", "samples to zero on axis 7" },
+    { "n8",   "int",   "all that remain", "samples to zero on axis 8" },
+    { "n9",   "int",   "all that remain", "samples to zero on axis 9" },
+    { "f1",   "int",   "0",
+      "first sample to zero on axis 1, 0-based; negative counts "
+      "from the end" },
+    { "f2",   "int",   "0",
+      "first sample to zero on axis 2, 0-based; negative counts "
+      "from the end" },
+    { "f3",   "int",   "0",
+      "first sample to zero on axis 3, 0-based; negative counts "
+      "from the end" },
+    { "f4",   "int",   "0",
+      "first sample to zero on axis 4, 0-based; negative counts "
+      "from the end" },
+    { "f5",   "int",   "0",
+      "first sample to zero on axis 5, 0-based; negative counts "
+      "from the end" },
+    { "f6",   "int",   "0",
+      "first sample to zero on axis 6, 0-based; negative counts "
+      "from the end" },
+    { "f7",   "int",   "0",
+      "first sample to zero on axis 7, 0-based; negative counts "
+      "from the end" },
+    { "f8",   "int",   "0",
+      "first sample to zero on axis 8, 0-based; negative counts "
+      "from the end" },
+    { "f9",   "int",   "0",
+      "first sample to zero on axis 9, 0-based; negative counts "
+      "from the end" },
+    { "j1",   "int",   "1",               "zero every j-th sample on axis 1" },
+    { "j2",   "int",   "1",               "zero every j-th sample on axis 2" },
+    { "j3",   "int",   "1",               "zero every j-th sample on axis 3" },
+    { "j4",   "int",   "1",               "zero every j-th sample on axis 4" },
+    { "j5",   "int",   "1",               "zero every j-th sample on axis 5" },
+    { "j6",   "int",   "1",               "zero every j-th sample on axis 6" },
+    { "j7",   "int",   "1",               "zero every j-th sample on axis 7" },
+    { "j8",   "int",   "1",               "zero every j-th sample on axis 8" },
+    { "j9",   "int",   "1",               "zero every j-th sample on axis 9" },
+    { "min1", "float", "axis start",
+      "lowest coordinate to zero on axis 1, inclusive; f1 wins when "
+      "both are given" },
+    { "min2", "float", "axis start",
+      "lowest coordinate to zero on axis 2, inclusive; f2 wins when "
+      "both are given" },
+    { "min3", "float", "axis start",
+      "lowest coordinate to zero on axis 3, inclusive; f3 wins when "
+      "both are given" },
+    { "min4", "float", "axis start",
+      "lowest coordinate to zero on axis 4, inclusive; f4 wins when "
+      "both are given" },
+    { "min5", "float", "axis start",
+      "lowest coordinate to zero on axis 5, inclusive; f5 wins when "
+      "both are given" },
+    { "min6", "float", "axis start",
+      "lowest coordinate to zero on axis 6, inclusive; f6 wins when "
+      "both are given" },
+    { "min7", "float", "axis start",
+      "lowest coordinate to zero on axis 7, inclusive; f7 wins when "
+      "both are given" },
+    { "min8", "float", "axis start",
+      "lowest coordinate to zero on axis 8, inclusive; f8 wins when "
+      "both are given" },
+    { "min9", "float", "axis start",
+      "lowest coordinate to zero on axis 9, inclusive; f9 wins when "
+      "both are given" },
+    { "max1", "float", "axis end",
+      "highest coordinate to zero on axis 1, inclusive; n1 wins "
+      "when both are given" },
+    { "max2", "float", "axis end",
+      "highest coordinate to zero on axis 2, inclusive; n2 wins "
+      "when both are given" },
+    { "max3", "float", "axis end",
+      "highest coordinate to zero on axis 3, inclusive; n3 wins "
+      "when both are given" },
+    { "max4", "float", "axis end",
+      "highest coordinate to zero on axis 4, inclusive; n4 wins "
+      "when both are given" },
+    { "max5", "float", "axis end",
+      "highest coordinate to zero on axis 5, inclusive; n5 wins "
+      "when both are given" },
+    { "max6", "float", "axis end",
+      "highest coordinate to zero on axis 6, inclusive; n6 wins "
+      "when both are given" },
+    { "max7", "float", "axis end",
+      "highest coordinate to zero on axis 7, inclusive; n7 wins "
+      "when both are given" },
+    { "max8", "float", "axis end",
+      "highest coordinate to zero on axis 8, inclusive; n8 wins "
+      "when both are given" },
+    { "max9", "float", "axis end",
+      "highest coordinate to zero on axis 9, inclusive; n9 wins "
+      "when both are given" },
+};
+
 static const gb_param params_dd[] = {
     { "type",        "enum",   NULL, "float, complex, int, or uchar" },
     { "form",        "enum",   NULL, "native, ascii, or xdr" },
@@ -64,6 +166,15 @@ static const gb_param params_disfil[] = {
 static const gb_param params_in[] = {
     { "json", "bool", "false",
       "emit one json object per file instead of the text report" },
+};
+
+static const gb_param params_interleave[] = {
+    { "axis", "int", "2", "axis whose planes alternate between the inputs" },
+};
+
+static const gb_param params_mask[] = {
+    { "min", "float", NULL, "lowest value inside, inclusive" },
+    { "max", "float", NULL, "highest value inside, inclusive" },
 };
 
 static const gb_param params_math[] = {
@@ -196,6 +307,27 @@ static const gb_param params_reverse[] = {
       "leaves the header alone" },
 };
 
+static const gb_param params_rotate[] = {
+    { "rot1", "int", "0",
+      "samples to rotate axis 1 by; negative rotates the other way" },
+    { "rot2", "int", "0",
+      "samples to rotate axis 2 by; negative rotates the other way" },
+    { "rot3", "int", "0",
+      "samples to rotate axis 3 by; negative rotates the other way" },
+    { "rot4", "int", "0",
+      "samples to rotate axis 4 by; negative rotates the other way" },
+    { "rot5", "int", "0",
+      "samples to rotate axis 5 by; negative rotates the other way" },
+    { "rot6", "int", "0",
+      "samples to rotate axis 6 by; negative rotates the other way" },
+    { "rot7", "int", "0",
+      "samples to rotate axis 7 by; negative rotates the other way" },
+    { "rot8", "int", "0",
+      "samples to rotate axis 8 by; negative rotates the other way" },
+    { "rot9", "int", "0",
+      "samples to rotate axis 9 by; negative rotates the other way" },
+};
+
 static const gb_param params_scale[] = {
     { "dscale", "float", "1", "multiply every value by this" },
     { "rscale", "float", "1", "same as dscale, in the older spelling" },
@@ -233,6 +365,13 @@ static const gb_param params_smooth[] = {
       "triangle half-width plus one on axis 9; 1 leaves the axis "
       "alone" },
     { "repeat", "int", "1", "apply the whole smoothing this many times" },
+};
+
+static const gb_param params_sort[] = {
+    { "order",    "enum", "desc", "desc or asc" },
+    { "absolute", "bool", "true",
+      "sort and write magnitudes; absolute=n keeps the signed "
+      "values" },
 };
 
 static const gb_param params_spike[] = {
@@ -312,6 +451,21 @@ static const gb_param params_spike[] = {
     { "k9",     "string", "0",
       "1-based spike positions on axis 9, comma-separated, one per "
       "spike; 0 means every sample" },
+};
+
+static const gb_param params_spray[] = {
+    { "axis",  "int",    "2",
+      "where the new axis goes; the ones above shift up" },
+    { "n",     "int",    NULL, "length of the new axis, required" },
+    { "d",     "float",  "1",  "sampling interval of the new axis" },
+    { "o",     "float",  "0",  "origin of the new axis" },
+    { "label", "string", NULL, "label of the new axis" },
+    { "unit",  "string", NULL, "unit of the new axis" },
+};
+
+static const gb_param params_stack[] = {
+    { "axis", "int",  "2",    "axis to collapse" },
+    { "op",   "enum", "mean", "mean, sum, rms, min, max, or prod" },
 };
 
 static const gb_param params_transp[] = {
@@ -434,37 +588,51 @@ static const gb_param params_window[] = {
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
-    { "add",    "Combine files element by element.",
+    { "add",       "Combine files element by element.",
       params_add, NP(params_add), 0, gb_tool_add },
-    { "attr",   "Report statistics over the values in a file.",
+    { "attr",      "Report statistics over the values in a file.",
       params_attr, NP(params_attr), 0, gb_tool_attr },
-    { "cat",    "Concatenate files along an axis.",
+    { "cat",       "Concatenate files along an axis.",
       params_cat, NP(params_cat), 0, gb_tool_cat },
-    { "cp",     "Copy a file, header and payload.",
+    { "cp",        "Copy a file, header and payload.",
       params_cp, 0, 0, gb_tool_cp },
-    { "dd",     "Convert between element types and forms.",
+    { "cut",       "Zero a portion of a hypercube.",
+      params_cut, NP(params_cut), 0, gb_tool_cut },
+    { "dd",        "Convert between element types and forms.",
       params_dd, NP(params_dd), 0, gb_tool_dd },
-    { "disfil", "Print element values with their indices.",
+    { "disfil",    "Print element values with their indices.",
       params_disfil, NP(params_disfil), 0, gb_tool_disfil },
-    { "in",     "Report the shape, format, and size of a file.",
+    { "in",        "Report the shape, format, and size of a file.",
       params_in, NP(params_in), 0, gb_tool_in },
-    { "math",   "Evaluate an expression over data and coordinates.",
+    { "interleave","Merge files plane by plane along an axis.",
+      params_interleave, NP(params_interleave), 0, gb_tool_interleave },
+    { "mask",      "One where a value is inside the bounds, zero outside.",
+      params_mask, NP(params_mask), 0, gb_tool_mask },
+    { "math",      "Evaluate an expression over data and coordinates.",
       params_math, NP(params_math), 1, gb_tool_math },
-    { "pad",    "Pad a hypercube with zeros.",
+    { "pad",       "Pad a hypercube with zeros.",
       params_pad, NP(params_pad), 0, gb_tool_pad },
-    { "put",    "Set header keys, leaving the payload alone.",
+    { "put",       "Set header keys, leaving the payload alone.",
       params_put, 0, 1, gb_tool_put },
-    { "reverse","Reverse one or more axes.",
+    { "reverse",   "Reverse one or more axes.",
       params_reverse, NP(params_reverse), 0, gb_tool_reverse },
-    { "scale",  "Multiply by a constant, or normalize blockwise.",
+    { "rotate",    "Rotate axes cyclically.",
+      params_rotate, NP(params_rotate), 0, gb_tool_rotate },
+    { "scale",     "Multiply by a constant, or normalize blockwise.",
       params_scale, NP(params_scale), 0, gb_tool_scale },
-    { "smooth", "Triangle smoothing along any set of axes.",
+    { "smooth",    "Triangle smoothing along any set of axes.",
       params_smooth, NP(params_smooth), 0, gb_tool_smooth },
-    { "spike",  "Generate a hypercube of spikes on a zero background.",
+    { "sort",      "Sort the values of a file.",
+      params_sort, NP(params_sort), 0, gb_tool_sort },
+    { "spike",     "Generate a hypercube of spikes on a zero background.",
       params_spike, NP(params_spike), 0, gb_tool_spike },
-    { "transp", "Swap two axes of a hypercube.",
+    { "spray",     "Replicate data along a new axis.",
+      params_spray, NP(params_spray), 0, gb_tool_spray },
+    { "stack",     "Collapse an axis to one sample.",
+      params_stack, NP(params_stack), 0, gb_tool_stack },
+    { "transp",    "Swap two axes of a hypercube.",
       params_transp, NP(params_transp), 0, gb_tool_transp },
-    { "window", "Keep a portion of a hypercube.",
+    { "window",    "Keep a portion of a hypercube.",
       params_window, NP(params_window), 0, gb_tool_window },
 };
 

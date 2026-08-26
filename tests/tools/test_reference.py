@@ -456,6 +456,119 @@ def test_math(build, work):
               f'shape {got.shape} vs {ref.shape}')
 
 
+## ---- stack ---------------------------------------------------------
+
+def test_stack(build, work):
+    rng = np.random.default_rng(20260906)
+    arr = rng.standard_normal((3, 4, 5)).astype('=f4')
+    src = work / 'stk_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+
+    a = arr.astype('=f8')
+    ## rsf axis 2 is numpy axis 1 here; keepdims mirrors the header
+    ## keeping the axis at one sample.
+    for args, ref in [
+        ([],                np.mean(a, axis=1, keepdims=True)),
+        (['op=sum'],        np.sum(a, axis=1, keepdims=True)),
+        (['op=rms'],        np.sqrt(np.mean(a * a, axis=1, keepdims=True))),
+        (['op=min'],        np.min(a, axis=1, keepdims=True)),
+        (['op=max'],        np.max(a, axis=1, keepdims=True)),
+        (['op=prod'],       np.prod(a, axis=1, keepdims=True)),
+        (['axis=1'],        np.mean(a, axis=2, keepdims=True)),
+        (['axis=3'],        np.mean(a, axis=0, keepdims=True)),
+    ]:
+        out = work / 'stk_out.rsf'
+        p = run(build, 'stack', *args, src, out=out)
+        check(f'stack {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'stack {" ".join(args) or "mean"} matches numpy',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'shape {got.shape} vs {ref.shape}')
+
+
+## ---- spray, rotate, cut, mask, interleave, sort --------------------
+
+def test_structure2(build, work):
+    rng = np.random.default_rng(20260907)
+    arr = rng.standard_normal((4, 6)).astype('=f4')
+    two = rng.standard_normal((4, 6)).astype('=f4')
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None)]
+    src = work / 's2_in.rsf'
+    write_input(src, arr, axes)
+    write_input(work / 's2_two.rsf', two, axes)
+
+    out = work / 's2_out.rsf'
+
+    p = run(build, 'spray', 'axis=2', 'n=3', src, out=out)
+    check('spray runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.repeat(arr[:, None, :], 3, axis=1)
+        got = read_output(out)
+        check('spray equals numpy repeat',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+    p = run(build, 'rotate', 'rot1=2', 'rot2=-1', src, out=out)
+    check('rotate runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.roll(np.roll(arr, 2, axis=1), -1, axis=0)
+        got = read_output(out)
+        check('rotate equals numpy roll',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+    p = run(build, 'cut', 'f1=1', 'n1=2', 'j1=2', 'f2=1', 'n2=2',
+            src, out=out)
+    check('cut runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = arr.copy()
+        ref[1:3, 1:4:2] = 0
+        got = read_output(out)
+        check('cut equals its numpy erasure',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+    p = run(build, 'mask', 'min=-0.5', 'max=0.75', src, out=out)
+    check('mask runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = ((arr >= np.float32(-0.5)) &
+               (arr <= np.float32(0.75))).astype('=i4')
+        got = read_output(out)
+        check('mask equals its numpy comparison',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+    p = run(build, 'interleave', 'axis=2', src, work / 's2_two.rsf',
+            '-o', out)
+    check('interleave runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.stack([arr, two], axis=1).reshape(8, 6)
+        got = read_output(out)
+        check('interleave equals numpy stack',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+    for args, ref in [
+        ([],                np.sort(np.abs(arr.ravel()))[::-1]),
+        (['order=asc'],     np.sort(np.abs(arr.ravel()))),
+        (['order=asc', 'absolute=n'], np.sort(arr.ravel())),
+    ]:
+        p = run(build, 'sort', *args, src, out=out)
+        check(f'sort {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out).ravel()
+        check(f'sort {" ".join(args) or "desc"} equals numpy sort',
+              np.array_equal(got, ref), 'order differs')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -521,6 +634,8 @@ def main():
         test_scale(build, work)
         test_add(build, work)
         test_math(build, work)
+        test_stack(build, work)
+        test_structure2(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

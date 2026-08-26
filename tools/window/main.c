@@ -3,7 +3,6 @@
  *
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,96 +36,6 @@ static void usage(void)
             "before the output exists.\n");
 }
 
-/* the per-axis window, settled entirely from the header and the
- * parameters before any output exists. */
-typedef struct {
-    int f, j, n;            /* first index, stride, samples kept */
-} win;
-
-/* tolerance for turning a coordinate into an index: a coordinate that
- * misses a sample by less than this fraction of a sampling interval
- * still selects it. */
-#define COORD_EPS 1e-9
-
-static int settle_axis(const gb_args *a, int ax, gb_axis in, win *w)
-{
-    char fkey[16], nkey[16], jkey[16], minkey[16], maxkey[16];
-    int  last = in.n - 1;
-
-    snprintf(fkey,   sizeof fkey,   "f%d",   ax);
-    snprintf(nkey,   sizeof nkey,   "n%d",   ax);
-    snprintf(jkey,   sizeof jkey,   "j%d",   ax);
-    snprintf(minkey, sizeof minkey, "min%d", ax);
-    snprintf(maxkey, sizeof maxkey, "max%d", ax);
-
-    w->j = gbcli_int(a, jkey, 1);
-    if (w->j < 1) {
-        fprintf(stderr, "window: %s=%d must be positive\n", jkey, w->j);
-        return -1;
-    }
-
-    /* the coordinate bounds turn into indices; which bound sets the
-     * start depends on the sign of d. an explicit f or n wins. */
-    w->f = 0;
-    if (gbcli_has(a, fkey)) {
-        w->f = gbcli_int(a, fkey, 0);
-        if (w->f < 0) w->f += in.n;
-        if (w->f < 0 || w->f >= in.n) {
-            fprintf(stderr, "window: f%d=%d outside the axis of %d\n",
-                    ax, gbcli_int(a, fkey, 0), in.n);
-            return -1;
-        }
-    } else if (in.d != 0.0) {
-        const char *key = in.d > 0.0 ? minkey : maxkey;
-
-        if (gbcli_has(a, key)) {
-            double t = (gbcli_float(a, key, 0.0) - in.o) / in.d;
-            int    lo = (int)ceil(t - COORD_EPS);
-
-            if (lo > last) {
-                fprintf(stderr, "window: %s selects nothing on axis %d\n",
-                        key, ax);
-                return -1;
-            }
-            if (lo > 0) w->f = lo;
-        }
-    }
-
-    if (gbcli_has(a, nkey)) {
-        w->n = gbcli_int(a, nkey, 0);
-        if (w->n < 1) {
-            fprintf(stderr, "window: %s=%d must be positive\n",
-                    nkey, w->n);
-            return -1;
-        }
-        if (w->f + (int64_t)(w->n - 1) * w->j > last) {
-            fprintf(stderr,
-                    "window: n%d=%d wants more than the axis holds\n",
-                    ax, w->n);
-            return -1;
-        }
-    } else {
-        if (in.d != 0.0) {
-            const char *key = in.d > 0.0 ? maxkey : minkey;
-
-            if (gbcli_has(a, key)) {
-                double t  = (gbcli_float(a, key, 0.0) - in.o) / in.d;
-                int    hi = (int)floor(t + COORD_EPS);
-
-                if (hi < w->f) {
-                    fprintf(stderr,
-                            "window: %s selects nothing on axis %d\n",
-                            key, ax);
-                    return -1;
-                }
-                if (hi < last) last = hi;
-            }
-        }
-        w->n = (last - w->f) / w->j + 1;
-    }
-    return 0;
-}
-
 int gb_tool_window(int argc, char **argv)
 {
     gb_args        a;
@@ -135,7 +44,7 @@ int gb_tool_window(int argc, char **argv)
     gb_file       *out = NULL;
     unsigned char *tr  = NULL;  /* one input row of axis 1        */
     unsigned char *row = NULL;  /* the selected part of that row  */
-    win            w[GB_MAX_DIM + 1];
+    gb_win         w[GB_MAX_DIM + 1];
     gb_axis        oax[GB_MAX_DIM + 1];
     int            nin[GB_MAX_DIM + 1];
     int            nd, ax, i, nu;
@@ -192,7 +101,10 @@ int gb_tool_window(int argc, char **argv)
         gb_axis iax = gb_axis_get(in, ax);
 
         nin[ax] = iax.n;
-        if (settle_axis(&a, ax, iax, &w[ax]) != 0) { rc = 1; goto done; }
+        if (gbcli_axis_window(&a, "window", ax, iax, &w[ax]) != 0) {
+            rc = 1;
+            goto done;
+        }
         oax[ax]    = iax;
         oax[ax].n  = w[ax].n;
         oax[ax].o  = iax.o + (double)w[ax].f * iax.d;

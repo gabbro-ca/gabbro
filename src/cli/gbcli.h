@@ -8,6 +8,7 @@
 
 #include "dict.h"
 #include "gb/error.h"
+#include "gb/file.h"
 
 /* argument handling shared by every tool.
  *
@@ -79,6 +80,21 @@ int         gbcli_int  (const gb_args *a, const char *key, int         def);
 double      gbcli_float(const gb_args *a, const char *key, double      def);
 const char *gbcli_str  (const gb_args *a, const char *key, const char *def);
 int         gbcli_bool (const gb_args *a, const char *key, int         def);
+
+/* one axis of a window: first index, stride, and samples kept.
+ * settled from the f/j/n/min/max families against an axis, which is
+ * how window selects and cut erases; see gbcli_axis_window. */
+typedef struct {
+    int f, j, n;
+} gb_win;
+
+/* settle the window on one axis from the parameters f<ax>, j<ax>,
+ * n<ax>, min<ax>, and max<ax>: f 0-based with negatives counting
+ * from the end, the coordinate bounds inclusive and honouring the
+ * sign of d, an explicit f or n winning over them. returns 0, or -1
+ * with a message on stderr naming prog. */
+int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
+                      gb_axis in, gb_win *w);
 
 /* parse a comma-separated list of at most n doubles into out,
  * repeating the last entry to fill. returns 0, or -1 with a message

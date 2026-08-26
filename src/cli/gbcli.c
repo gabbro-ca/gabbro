@@ -3,6 +3,7 @@
  *
  * Provenance: original work.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -196,6 +197,92 @@ int gbcli_bool(const gb_args *a, const char *key, int def)
         v[0] == 'f' || v[0] == 'F') return 0;
     return def;
 }
+
+/* tolerance for turning a coordinate into an index: a coordinate that
+ * misses a sample by less than this fraction of a sampling interval
+ * still selects it. */
+#define COORD_EPS 1e-9
+
+int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
+                      gb_axis in, gb_win *w)
+{
+    char fkey[16], nkey[16], jkey[16], minkey[16], maxkey[16];
+    int  last = in.n - 1;
+
+    snprintf(fkey,   sizeof fkey,   "f%d",   ax);
+    snprintf(nkey,   sizeof nkey,   "n%d",   ax);
+    snprintf(jkey,   sizeof jkey,   "j%d",   ax);
+    snprintf(minkey, sizeof minkey, "min%d", ax);
+    snprintf(maxkey, sizeof maxkey, "max%d", ax);
+
+    w->j = gbcli_int(a, jkey, 1);
+    if (w->j < 1) {
+        fprintf(stderr, "%s: %s=%d must be positive\n", prog, jkey, w->j);
+        return -1;
+    }
+
+    /* the coordinate bounds turn into indices; which bound sets the
+     * start depends on the sign of d. an explicit f or n wins. */
+    w->f = 0;
+    if (gbcli_has(a, fkey)) {
+        w->f = gbcli_int(a, fkey, 0);
+        if (w->f < 0) w->f += in.n;
+        if (w->f < 0 || w->f >= in.n) {
+            fprintf(stderr, "%s: f%d=%d outside the axis of %d\n",
+                prog, ax, gbcli_int(a, fkey, 0), in.n);
+            return -1;
+        }
+    } else if (in.d != 0.0) {
+        const char *key = in.d > 0.0 ? minkey : maxkey;
+
+        if (gbcli_has(a, key)) {
+            double t = (gbcli_float(a, key, 0.0) - in.o) / in.d;
+            int    lo = (int)ceil(t - COORD_EPS);
+
+            if (lo > last) {
+                fprintf(stderr, "%s: %s selects nothing on axis %d\n",
+                        prog, key, ax);
+                return -1;
+            }
+            if (lo > 0) w->f = lo;
+        }
+    }
+
+    if (gbcli_has(a, nkey)) {
+        w->n = gbcli_int(a, nkey, 0);
+        if (w->n < 1) {
+            fprintf(stderr, "%s: %s=%d must be positive\n",
+                prog, nkey, w->n);
+            return -1;
+        }
+        if (w->f + (int64_t)(w->n - 1) * w->j > last) {
+            fprintf(stderr,
+                    "%s: n%d=%d wants more than the axis holds\n",
+                    prog, ax, w->n);
+            return -1;
+        }
+    } else {
+        if (in.d != 0.0) {
+            const char *key = in.d > 0.0 ? maxkey : minkey;
+
+            if (gbcli_has(a, key)) {
+                double t  = (gbcli_float(a, key, 0.0) - in.o) / in.d;
+                int    hi = (int)floor(t + COORD_EPS);
+
+                if (hi < w->f) {
+                    fprintf(stderr,
+                            "%s: %s selects nothing on axis %d\n",
+                            prog, key, ax);
+                    return -1;
+                }
+                if (hi < last) last = hi;
+            }
+        }
+        w->n = (last - w->f) / w->j + 1;
+    }
+    return 0;
+}
+
 
 int gbcli_list(const char *prog, const char *what, const char *str,
                int n, double *out)
