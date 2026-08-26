@@ -702,7 +702,7 @@ static void check_payload_size_guard(const float *src)
     /* truncated: before this guard, `in` refused the file but every
      * data-reading tool accepted it, so dd and cp propagated a payload
      * shorter than its own header claims and exited 0. */
-    truncate(side, NELEM * 2);
+    CHECK_INT(truncate(side, NELEM * 2), 0);
     f = gb_open_read(path, &e);
     CHECK_NULL(f);
     CHECK_INT(e.code, GB_E_FORMAT);
@@ -760,7 +760,7 @@ static void check_payload_size_guard(const float *src)
         CHECK_NOT_NULL(f);
 
         CHECK_INT(stat(ipath, &st), 0);
-        truncate(ipath, st.st_size - 8);
+        CHECK_INT(truncate(ipath, st.st_size - 8), 0);
         f = gb_open_read(ipath, &e);
         CHECK_NULL(f);
         CHECK_INT(e.code, GB_E_FORMAT);
