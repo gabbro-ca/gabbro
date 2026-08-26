@@ -412,6 +412,15 @@ check "cat reads stdin where dash names it" "12" \
 check "cat refuses a shape mismatch" "1" \
     "$("$GB"spike n1=4 "$WORK/c4.rsf" && "$GB"cat axis=2 "$WORK/a.rsf" \
        "$WORK/c4.rsf" >/dev/null 2>&1; echo $?)"
+# an input with more axes than the first must not have its extra
+# elements silently dropped: caught passing before it was checked.
+check "cat refuses a hidden extra axis" "1" \
+    "$("$GB"spike n1=3 n2=2 n3=2 "$WORK/c3d.rsf" && "$GB"cat axis=2 \
+       "$WORK/a.rsf" "$WORK/c3d.rsf" >/dev/null 2>&1; echo $?)"
+# named on the concatenated axis itself, the extra axis is welcome:
+# a 3x2 counts as n3=1 there, so 6 plus 12 elements make 18.
+check "cat concatenates mixed dimensionality on the named axis" "18" \
+    "$("$GB"cat axis=3 "$WORK/a.rsf" "$WORK/c3d.rsf" | "$GB"attr want=total)"
 check "cat refuses mixed formats" "1" \
     "$("$GB"dd type=int "$WORK/a.rsf" "$WORK/ci.rsf" && "$GB"cat \
        "$WORK/a.rsf" "$WORK/ci.rsf" >/dev/null 2>&1; echo $?)"

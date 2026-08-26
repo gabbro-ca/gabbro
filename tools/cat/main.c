@@ -86,9 +86,12 @@ int gb_tool_cat(int argc, char **argv)
         if (in[i] == NULL) { rc = gbcli_fail("cat", &e); goto done; }
     }
 
-    /* the first input decides the frame: the axis count, the format,
-     * and every axis the concatenation leaves alone. */
-    nd   = gb_ndim(in[0]);
+    /* the frame covers every input's axes, or an input with more of
+     * them than the first would have its extra elements silently
+     * never read; a missing higher axis counts as length one. */
+    nd = gb_ndim(in[0]);
+    for (i = 1; i < nin; i++)
+        if (gb_ndim(in[i]) > nd) nd = gb_ndim(in[i]);
     axis = gbcli_int(&a, "axis", nd + 1);
     if (axis < 1 || axis > GB_MAX_DIM) {
         fprintf(stderr, "cat: axis=%d outside 1..%d\n", axis, GB_MAX_DIM);
