@@ -2,7 +2,9 @@
 ## SPDX-FileCopyrightText: 2026 The gabbro authors
 
 ## dependency-free build of the c core. needs a c99 compiler and make,
-## and nothing else: no cmake, no ninja, no python, no libraries.
+## and nothing else: no cmake, no ninja, no python, no libraries. that
+## includes `make test`: python3, when present, enables the json checks
+## in tools_smoke, and its absence skips them out loud.
 ##
 ## this is the transportable path. CMakeLists.txt is the one that
 ## produces installable and exported targets, and that scikit-build-core

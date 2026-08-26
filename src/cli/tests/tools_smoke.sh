@@ -12,8 +12,16 @@
 #
 # the project name is passed in rather than written here: it is derived
 # from meta/project.toml by the build, and gate 9b keeps it that way.
+#
+# needs a posix shell and the built tools, nothing else: the makefile
+# promises a build with a compiler and make alone, and the tests it
+# runs must not quietly add a dependency to that. python3, when
+# present, enables the checks that parse json output; when absent they
+# are skipped and counted out loud rather than failed or hidden.
 
 set -u
+
+PY=$(command -v python3 || true)
 
 PREFIX=$2
 WORK=$3
@@ -34,6 +42,7 @@ export DATAPATH
 
 fail=0
 checks=0
+skips=0
 
 check() {
     # check <name> <expected> <actual>
@@ -47,17 +56,13 @@ check() {
 GB=$BUILD/$PREFIX
 
 # a 3x2 file of known values, written by hand so the expectations below
-# are arithmetic and not another program's opinion.
-python3 - "$WORK" <<'EOF'
-import struct, sys, pathlib
-work = pathlib.Path(sys.argv[1])
-vals = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-(work / 'a.rsf@').write_bytes(struct.pack('<6f', *vals))
-(work / 'a.rsf').write_text(
-    'n1=3\nd1=0.5\no1=-1\nlabel1="Time"\nunit1="s"\n'
-    'n2=2\nd2=2\no2=0\n'
-    'esize=4\ndata_format="native_float"\nin="a.rsf@"\n')
-EOF
+# are arithmetic and not another program's opinion. the payload is the
+# six float32 values 1.0 through 6.0, little-endian, spelled out in
+# octal so the fixture needs no interpreter.
+printf '\000\000\200\077\000\000\000\100\000\000\100\100' >  "$WORK/a.rsf@"
+printf '\000\000\200\100\000\000\240\100\000\000\300\100' >> "$WORK/a.rsf@"
+printf 'n1=3\nd1=0.5\no1=-1\nlabel1="Time"\nunit1="s"\nn2=2\nd2=2\no2=0\nesize=4\ndata_format="native_float"\nin="a.rsf@"\n' \
+    > "$WORK/a.rsf"
 
 # ---- in ------------------------------------------------------------
 check "in first line" \
@@ -113,6 +118,7 @@ check "in json keeps full precision" "0.5" \
 # since |0 - (-0.0)| is 0 under every tolerance.
 printf 'n1=3\nd1=-0\no1=inf\nn2=2\nd2=abc\no2=0\nesize=4\ndata_format="native_float"\nin="a.rsf@"\n' \
     > "$WORK/tokens.rsf"
+if [ -n "$PY" ]; then
 check "in --json keeps the sign of a negative zero" "True" \
     "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
        'import json,math,sys
@@ -123,6 +129,9 @@ check "in --json emits a non-finite token as a string" "inf" \
 check "in --json emits a bare token as a string" "abc" \
     "$("$GB"in --json "$WORK/tokens.rsf" | python3 -c \
        'import json,sys; print(json.load(sys.stdin)["axes"][1]["d"])')"
+else
+    skips=$((skips + 3))
+fi
 
 # a file whose payload is missing is described, not merely refused: the
 # report goes to stdout, the complaint to stderr, and the status still
@@ -233,7 +242,13 @@ check "dd rejects int+xdr" "1" "$?"
 
 # ---- describe -------------------------------------------------------
 # the flow engine reads this to resolve parameter defaults before it
-# computes a task key, and to reject a typo at plan time.
+# computes a task key, and to reject a typo at plan time. --describe
+# must exit zero regardless; parsing what it says needs python3.
+for t in in attr disfil cp dd; do
+    check "$t --describe exits 0" "0" \
+        "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
+done
+if [ -n "$PY" ]; then
 for t in in attr disfil cp dd; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
@@ -251,6 +266,9 @@ check "describe lists the universal options too" "yes" \
        'import json,sys; d=json.load(sys.stdin)
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
+else
+    skips=$((skips + 8))
+fi
 
 # ---- unknown options ------------------------------------------------
 # an option a tool does not declare used to be bound silently, so
@@ -281,5 +299,10 @@ check "list names every tool" "5" \
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"
 
-printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&2
+if [ "$skips" -gt 0 ]; then
+    printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \
+        "$checks" "$fail" "$skips" >&2
+else
+    printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&2
+fi
 [ "$fail" -eq 0 ]
