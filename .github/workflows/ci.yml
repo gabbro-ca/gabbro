@@ -119,6 +119,9 @@ jobs:
       - name: tools match their numpy references
         run: python3 -B tests/tools/test_reference.py --build build-make
 
+      - name: the generated wrappers match the registry
+        run: python3 -B tests/tools/test_wrappers.py --build build-make
+
       - name: install hypothesis
         run: python3 -m pip install --quiet hypothesis
 

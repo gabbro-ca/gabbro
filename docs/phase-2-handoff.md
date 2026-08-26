@@ -139,12 +139,20 @@ proves nothing about the ubuntu jobs.
    the polar method, statistical reference tests), then
    `headermath`. Tier 1 is complete; what remains of phase 2 is the
    codegen items below and the phase gate review.
-4. Along the way, the codegen items PLAN sect. 5.1 lists that are
-   not yet emitted: `--help` text from the toml, per-tool
-   `_params.h` typed parsers, python wrappers, `docs/tools/*.md`,
-   shell completions. Add them when a consumer exists, not before.
-5. `gb doc` / `gb find` (PLAN sect. 5.2 discovery verbs) once the
-   toml carries enough tools to be worth searching.
+4. Done, with one deliberate reading and one deferral. codegen now
+   also emits `docs/tools/*.md` with an index, the typed python
+   wrappers (`gabbro.tools.window(n1=..., j1=...)`, checked against
+   `--describe` by `make wrappers`), and `completions/gb.bash`; all
+   committed, all under `codegen.py --check`, orphaned doc pages
+   included. The generated "--help" lives in `gb doc <tool>` rather
+   than replacing each tool's curated usage text: the reference is
+   generated, the examples stay written. Per-tool `_params.h` typed
+   parsers are deferred: every tool reads through the typed
+   `gbcli_*` getters against the generated table already, and no
+   consumer wants a config struct yet; revisit if one appears.
+5. Done: `gb doc <tool>` prints the registry's parameter reference,
+   `gb find <pattern>` greps names, summaries, and parameters,
+   grep-like exit status included.
 
 Known cosmetic debt, do not fix unprompted: github actions warn that
 checkout@v4 / setup-python@v5 target deprecated node 20; bump the

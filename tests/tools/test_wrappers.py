@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the generated python wrappers, gabbro.tools: each function must pack
+its keywords into the (name, params) pair the flow api consumes,
+refuse a keyword its tool does not declare, and agree with the tool
+registry the same toml generated. stdlib only, so this runs anywhere
+the flow suite does.
+
+    python3 -B tests/tools/test_wrappers.py [--build build-make]
+'''
+import argparse
+import inspect
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+from gabbro import tools as T                                 # noqa: E402
+
+checks = 0
+fails  = 0
+
+
+def check(name, ok, detail=''):
+    global checks, fails
+    checks += 1
+    if not ok:
+        fails += 1
+        print(f'FAIL {name}\n  {detail}', file=sys.stderr)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    args = ap.parse_args()
+
+    check('a wrapper packs its keywords',
+          T.window(n1=400, j1=2) == ('window', {'n1': 400, 'j1': 2}))
+    check('a bool becomes y or n',
+          T.noise(seed=3, rep=True) == ('noise', {'seed': 3, 'rep': 'y'}))
+    check('false becomes n',
+          T.window(squeeze=False) == ('window', {'squeeze': 'n'}))
+    check('an absent keyword stays absent',
+          T.smooth(rect1=3) == ('smooth', {'rect1': 3}))
+    check('a tool with no parameters packs empty',
+          T.cp() == ('cp', {}))
+    check('a keyword-named tool gets the trailing underscore',
+          T.in_(json=True) == ('in', {'json': 'y'}))
+    check('an open tool takes extra keywords',
+          T.math(expr='input-y', y='o.rsf')
+          == ('math', {'expr': 'input-y', 'y': 'o.rsf'}))
+    check('put takes any key',
+          T.put(n1=12, custom='hello')[1] == {'n1': 12, 'custom': 'hello'})
+    try:
+        T.window(nosuchparam=1)
+        check('a typo is refused', False, 'no TypeError')
+    except TypeError:
+        check('a typo is refused', True)
+
+    ## the wrappers and the binaries come from the same toml; hold
+    ## them together through --describe so neither can drift alone.
+    gb = Path(args.build) / 'gb'
+    if gb.exists():
+        for name in ('window', 'spike', 'put', 'math'):
+            p = subprocess.run([str(gb), name, '--describe'],
+                               capture_output=True, text=True,
+                               env=dict(os.environ, DATAPATH=''))
+            d = json.loads(p.stdout)
+            declared = {q['name'] for q in d['params']}
+            fn = getattr(T, name + '_' if name == 'in' else name)
+            sig = {q for q in inspect.signature(fn).parameters
+                   if q != 'extra'}
+            check(f'{name} wrapper matches its --describe',
+                  sig == declared,
+                  f'wrapper-only {sig - declared}, '
+                  f'describe-only {declared - sig}')
+    else:
+        print(f'test_wrappers: no gb under {args.build}; '
+              'skipping the describe cross-check', file=sys.stderr)
+
+    print(f'test_wrappers: {checks} checks, {fails} failed',
+          file=sys.stderr)
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
