@@ -45,6 +45,13 @@ jobs:
       - name: check the source lists agree across build files
         run: python3 scripts/check_build_lists.py
 
+      ## the tool tables and tool lists are generated from the
+      ## tool.toml files; editing a generated file by hand, or
+      ## forgetting to regenerate after editing a toml, is a failed
+      ## build rather than a silent fork.
+      - name: check the generated tool files are current
+        run: python3 scripts/codegen.py --check
+
       - name: rename script self-test
         run: |
           python3 scripts/rename_project.py \

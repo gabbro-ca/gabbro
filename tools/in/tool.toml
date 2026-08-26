@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "in"
+summary = "Report the shape, format, and size of a file."
+
+[[param]]
+name = "json"
+type = "bool"
+default = "false"
+doc  = "emit one json object per file instead of the text report"

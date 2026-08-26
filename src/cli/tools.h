@@ -10,12 +10,13 @@
  * <prefix>in and `<prefix> in` are the same code path and 120 tools do
  * not mean 120 copies of libc. see PLAN.md sect. 5.3.
  *
- * each tool declares its parameters once, here. that one table is the
- * source for three things that used to be maintained separately: the
- * --describe schema, the rejection of options a tool does not have,
- * and the knowledge of which options take no value. Phase 2 generates
- * this file from the tool.toml files; until then it is written out by
- * hand, in the same order as PLAN.md sect. 5.4. */
+ * each tool declares its parameters once, in tools/<name>/tool.toml,
+ * and scripts/codegen.py generates the tables (tools.c), the
+ * prototypes (tools_decl.h), and the tool list for both build systems
+ * from them. that one declaration is the source for the --describe
+ * schema, the rejection of options a tool does not have, and the
+ * knowledge of which options take no value. ci fails if the generated
+ * files drift from the toml. */
 
 typedef struct {
     const char *name;
@@ -50,10 +51,6 @@ const gb_param *gb_param_find(const gb_tool *tool, const char *name);
 extern const gb_param gb_universal_params[];
 extern const int      gb_universal_count;
 
-int gb_tool_in    (int argc, char **argv);
-int gb_tool_attr  (int argc, char **argv);
-int gb_tool_disfil(int argc, char **argv);
-int gb_tool_cp    (int argc, char **argv);
-int gb_tool_dd    (int argc, char **argv);
+#include "tools_decl.h"
 
 #endif /* GB_TOOLS_H */

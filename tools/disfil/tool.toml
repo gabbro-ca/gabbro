@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "disfil"
+summary = "Print element values with their indices."
+
+[[param]]
+name = "number"
+type = "int"
+doc  = "values per line; 5 for real data, 3 for complex"
+
+[[param]]
+name = "count"
+type = "int"
+default = "0"
+doc  = "stop after this many elements; 0 means all"

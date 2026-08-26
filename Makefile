@@ -88,9 +88,10 @@ SMOKE        = src/cli/tests/tools_smoke.sh
 CORPUS_BIN = $(BUILD)/corpus_roundtrip
 SCRATCH    = $(BUILD)/scratch
 
-## the multicall binary plus one symlink per tool. adding a tool means
-## a line here, a line in src/cli/tools.c, and a directory under tools/.
-TOOL_NAMES = in attr disfil cp dd
+## the multicall binary plus one symlink per tool. the tool list is
+## generated from the tool.toml files into src/cli/tools.mk; adding a
+## tool means a tool.toml and `scripts/codegen.py`, nothing else.
+include src/cli/tools.mk
 
 CLI_SRC = src/cli/gbcli.c  \
           src/cli/gbutil.c \

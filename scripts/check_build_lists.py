@@ -74,6 +74,13 @@ def main():
     cm_tests = (repo_root / 'src/libgb/tests/CMakeLists.txt').read_text()
     cm_cli   = (repo_root / 'src/cli/CMakeLists.txt').read_text()
     registry = (repo_root / 'src/cli/tools.c').read_text()
+    ## the tool list is generated into fragments that both build
+    ## systems include (scripts/codegen.py). the copies compared below
+    ## therefore agree by construction when they are fresh; what this
+    ## still catches is a stale regeneration, a hand edit to one copy,
+    ## and every non-generated list around them.
+    mk_frag  = (repo_root / 'src/cli/tools.mk').read_text()
+    cm_frag  = (repo_root / 'src/cli/tools.cmake').read_text()
 
     ## the library. the makefile carries paths, cmake carries basenames
     ## relative to src/libgb/.
@@ -89,9 +96,9 @@ def main():
 
     ## the tool list, in its three hand-written places (Phase 2 makes
     ## this one generated place).
-    mk_tools = make_var(mk, 'TOOL_NAMES')
-    cm_tools = cmake_call(cm_cli, r'set\(GB_TOOL_NAMES([^)]*)\)',
-                          'src/cli/CMakeLists.txt')
+    mk_tools = make_var(mk_frag, 'TOOL_NAMES')
+    cm_tools = cmake_call(cm_frag, r'set\(GB_TOOL_NAMES([^)]*)\)',
+                          'src/cli/tools.cmake')
     ## only the gb_tools[] array is the registry. a bare { "name" scan
     ## also matches every parameter table above it, which is exactly
     ## the mistake the inline ci check made: it had never run, and

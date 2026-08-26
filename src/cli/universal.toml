@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# the options every tool accepts, PLAN.md sect. 5.2. order here is the
+# order --describe reports them.
+
+[[param]]
+name = "input"
+type = "string"
+doc  = "read from this file instead of stdin"
+
+[[param]]
+name = "output"
+type = "string"
+doc  = "write to this file instead of stdout"
+
+[[param]]
+name = "out"
+type = "string"
+doc  = "same as output, in the older grammar"
+
+[[param]]
+name = "help"
+type = "bool"
+default = "false"
+doc  = "print usage and exit"
+
+[[param]]
+name = "version"
+type = "bool"
+default = "false"
+doc  = "print the tool version and exit"
+
+[[param]]
+name = "describe"
+type = "bool"
+default = "false"
+doc  = "print this schema as json and exit"
+
+[[param]]
+name = "verbose"
+type = "bool"
+default = "false"
+doc  = "report more about what is happening"

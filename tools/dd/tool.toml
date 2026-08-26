@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "dd"
+summary = "Convert between element types and forms."
+
+[[param]]
+name = "type"
+type = "enum"
+doc  = "float, complex, int, or uchar"
+
+[[param]]
+name = "form"
+type = "enum"
+doc  = "native, ascii, or xdr"
+
+[[param]]
+name = "data_format"
+type = "string"
+doc  = "name the type and form together, e.g. xdr_float"

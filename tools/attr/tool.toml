@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "attr"
+summary = "Report statistics over the values in a file."
+
+[[param]]
+name = "want"
+type = "enum"
+doc  = "print one statistic bare: rms, mean, norm, variance, stddev, min, max, nonzero, or total"
+
+[[param]]
+name = "json"
+type = "bool"
+default = "false"
+doc  = "emit a json object instead"

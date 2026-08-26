@@ -1,11 +1,12 @@
 ## SPDX-License-Identifier: Apache-2.0
 ## SPDX-FileCopyrightText: 2026 The gabbro authors
 
-## the multicall launcher and the tools it dispatches to. this mirrors
-## the tool list in the root Makefile and in src/cli/tools.c; Phase 2
-## generates all three from the tool.toml files.
+## the multicall launcher and the tools it dispatches to. the tool
+## list is generated from the tool.toml files (scripts/codegen.py),
+## the same source that feeds the Makefile and the registry in
+## tools.c, so the copies cannot drift.
 
-set(GB_TOOL_NAMES in attr disfil cp dd)
+include(${CMAKE_CURRENT_SOURCE_DIR}/tools.cmake)
 
 set(GB_TOOL_SRC "")
 foreach(t IN LISTS GB_TOOL_NAMES)
