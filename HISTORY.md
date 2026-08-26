@@ -64,6 +64,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `11036f1` (2026-08-25) smoke: make the no-python claim true
 - `9116f55` (2026-08-25) in,parity: two checks that could not fail, and the sign of a zero
 - `6e8d16b` (2026-08-25) docs: a review packet for the Phase 1 gate
 - `92a66b3` (2026-08-25) phase 1: the wheel and the property suite, and the two bugs it found
