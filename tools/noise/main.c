@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  *
- * Provenance: original work. the generator is splitmix64, the public
- * domain mixer from Vigna's prng notes, feeding Marsaglia's polar
- * method for the normal variates.
+ * Provenance: original work.
+ * Algorithm:  splitmix64 (Vigna, public domain) and Marsaglia's
+ *             polar method for the normal variates.
  */
 #include <math.h>
 #include <stdio.h>

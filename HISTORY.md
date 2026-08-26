@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fe34044` (2026-08-25) tools: headermath, and with it every Tier 1 tool
 - `8eac20e` (2026-08-25) tools: noise, deterministic by construction
 - `26a26dc` (2026-08-25) tools: seven more, stack spray rotate sort cut mask interleave
 - `5123653` (2026-08-25) tools: the arithmetic family, scale add math
