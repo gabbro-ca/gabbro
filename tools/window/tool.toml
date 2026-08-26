@@ -1,0 +1,282 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "window"
+summary = "Keep a portion of a hypercube."
+
+[[param]]
+name = "n1"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 1"
+
+[[param]]
+name = "n2"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 2"
+
+[[param]]
+name = "n3"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 3"
+
+[[param]]
+name = "n4"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 4"
+
+[[param]]
+name = "n5"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 5"
+
+[[param]]
+name = "n6"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 6"
+
+[[param]]
+name = "n7"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 7"
+
+[[param]]
+name = "n8"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 8"
+
+[[param]]
+name = "n9"
+type = "int"
+default = "all that remain"
+doc  = "samples to keep on axis 9"
+
+[[param]]
+name = "f1"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 1, 0-based; negative counts from the end"
+
+[[param]]
+name = "f2"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 2, 0-based; negative counts from the end"
+
+[[param]]
+name = "f3"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 3, 0-based; negative counts from the end"
+
+[[param]]
+name = "f4"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 4, 0-based; negative counts from the end"
+
+[[param]]
+name = "f5"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 5, 0-based; negative counts from the end"
+
+[[param]]
+name = "f6"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 6, 0-based; negative counts from the end"
+
+[[param]]
+name = "f7"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 7, 0-based; negative counts from the end"
+
+[[param]]
+name = "f8"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 8, 0-based; negative counts from the end"
+
+[[param]]
+name = "f9"
+type = "int"
+default = "0"
+doc  = "first sample to keep on axis 9, 0-based; negative counts from the end"
+
+[[param]]
+name = "j1"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 1"
+
+[[param]]
+name = "j2"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 2"
+
+[[param]]
+name = "j3"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 3"
+
+[[param]]
+name = "j4"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 4"
+
+[[param]]
+name = "j5"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 5"
+
+[[param]]
+name = "j6"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 6"
+
+[[param]]
+name = "j7"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 7"
+
+[[param]]
+name = "j8"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 8"
+
+[[param]]
+name = "j9"
+type = "int"
+default = "1"
+doc  = "keep every j-th sample on axis 9"
+
+[[param]]
+name = "min1"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 1, inclusive; f1 wins when both are given"
+
+[[param]]
+name = "min2"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 2, inclusive; f2 wins when both are given"
+
+[[param]]
+name = "min3"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 3, inclusive; f3 wins when both are given"
+
+[[param]]
+name = "min4"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 4, inclusive; f4 wins when both are given"
+
+[[param]]
+name = "min5"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 5, inclusive; f5 wins when both are given"
+
+[[param]]
+name = "min6"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 6, inclusive; f6 wins when both are given"
+
+[[param]]
+name = "min7"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 7, inclusive; f7 wins when both are given"
+
+[[param]]
+name = "min8"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 8, inclusive; f8 wins when both are given"
+
+[[param]]
+name = "min9"
+type = "float"
+default = "axis start"
+doc  = "lowest coordinate to keep on axis 9, inclusive; f9 wins when both are given"
+
+[[param]]
+name = "max1"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 1, inclusive; n1 wins when both are given"
+
+[[param]]
+name = "max2"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 2, inclusive; n2 wins when both are given"
+
+[[param]]
+name = "max3"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 3, inclusive; n3 wins when both are given"
+
+[[param]]
+name = "max4"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 4, inclusive; n4 wins when both are given"
+
+[[param]]
+name = "max5"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 5, inclusive; n5 wins when both are given"
+
+[[param]]
+name = "max6"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 6, inclusive; n6 wins when both are given"
+
+[[param]]
+name = "max7"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 7, inclusive; n7 wins when both are given"
+
+[[param]]
+name = "max8"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 8, inclusive; n8 wins when both are given"
+
+[[param]]
+name = "max9"
+type = "float"
+default = "axis end"
+doc  = "highest coordinate to keep on axis 9, inclusive; n9 wins when both are given"
+
+[[param]]
+name = "squeeze"
+type = "bool"
+default = "true"
+doc  = "move length-1 axes behind the others"

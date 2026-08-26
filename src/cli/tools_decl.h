@@ -14,5 +14,6 @@ int gb_tool_dd    (int argc, char **argv);
 int gb_tool_disfil(int argc, char **argv);
 int gb_tool_in    (int argc, char **argv);
 int gb_tool_spike (int argc, char **argv);
+int gb_tool_window(int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

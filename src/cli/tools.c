@@ -129,6 +129,119 @@ static const gb_param params_spike[] = {
       "spike; 0 means every sample" },
 };
 
+static const gb_param params_window[] = {
+    { "n1",      "int",   "all that remain", "samples to keep on axis 1" },
+    { "n2",      "int",   "all that remain", "samples to keep on axis 2" },
+    { "n3",      "int",   "all that remain", "samples to keep on axis 3" },
+    { "n4",      "int",   "all that remain", "samples to keep on axis 4" },
+    { "n5",      "int",   "all that remain", "samples to keep on axis 5" },
+    { "n6",      "int",   "all that remain", "samples to keep on axis 6" },
+    { "n7",      "int",   "all that remain", "samples to keep on axis 7" },
+    { "n8",      "int",   "all that remain", "samples to keep on axis 8" },
+    { "n9",      "int",   "all that remain", "samples to keep on axis 9" },
+    { "f1",      "int",   "0",
+      "first sample to keep on axis 1, 0-based; negative counts "
+      "from the end" },
+    { "f2",      "int",   "0",
+      "first sample to keep on axis 2, 0-based; negative counts "
+      "from the end" },
+    { "f3",      "int",   "0",
+      "first sample to keep on axis 3, 0-based; negative counts "
+      "from the end" },
+    { "f4",      "int",   "0",
+      "first sample to keep on axis 4, 0-based; negative counts "
+      "from the end" },
+    { "f5",      "int",   "0",
+      "first sample to keep on axis 5, 0-based; negative counts "
+      "from the end" },
+    { "f6",      "int",   "0",
+      "first sample to keep on axis 6, 0-based; negative counts "
+      "from the end" },
+    { "f7",      "int",   "0",
+      "first sample to keep on axis 7, 0-based; negative counts "
+      "from the end" },
+    { "f8",      "int",   "0",
+      "first sample to keep on axis 8, 0-based; negative counts "
+      "from the end" },
+    { "f9",      "int",   "0",
+      "first sample to keep on axis 9, 0-based; negative counts "
+      "from the end" },
+    { "j1",      "int",   "1",
+      "keep every j-th sample on axis 1" },
+    { "j2",      "int",   "1",
+      "keep every j-th sample on axis 2" },
+    { "j3",      "int",   "1",
+      "keep every j-th sample on axis 3" },
+    { "j4",      "int",   "1",
+      "keep every j-th sample on axis 4" },
+    { "j5",      "int",   "1",
+      "keep every j-th sample on axis 5" },
+    { "j6",      "int",   "1",
+      "keep every j-th sample on axis 6" },
+    { "j7",      "int",   "1",
+      "keep every j-th sample on axis 7" },
+    { "j8",      "int",   "1",
+      "keep every j-th sample on axis 8" },
+    { "j9",      "int",   "1",
+      "keep every j-th sample on axis 9" },
+    { "min1",    "float", "axis start",
+      "lowest coordinate to keep on axis 1, inclusive; f1 wins when "
+      "both are given" },
+    { "min2",    "float", "axis start",
+      "lowest coordinate to keep on axis 2, inclusive; f2 wins when "
+      "both are given" },
+    { "min3",    "float", "axis start",
+      "lowest coordinate to keep on axis 3, inclusive; f3 wins when "
+      "both are given" },
+    { "min4",    "float", "axis start",
+      "lowest coordinate to keep on axis 4, inclusive; f4 wins when "
+      "both are given" },
+    { "min5",    "float", "axis start",
+      "lowest coordinate to keep on axis 5, inclusive; f5 wins when "
+      "both are given" },
+    { "min6",    "float", "axis start",
+      "lowest coordinate to keep on axis 6, inclusive; f6 wins when "
+      "both are given" },
+    { "min7",    "float", "axis start",
+      "lowest coordinate to keep on axis 7, inclusive; f7 wins when "
+      "both are given" },
+    { "min8",    "float", "axis start",
+      "lowest coordinate to keep on axis 8, inclusive; f8 wins when "
+      "both are given" },
+    { "min9",    "float", "axis start",
+      "lowest coordinate to keep on axis 9, inclusive; f9 wins when "
+      "both are given" },
+    { "max1",    "float", "axis end",
+      "highest coordinate to keep on axis 1, inclusive; n1 wins "
+      "when both are given" },
+    { "max2",    "float", "axis end",
+      "highest coordinate to keep on axis 2, inclusive; n2 wins "
+      "when both are given" },
+    { "max3",    "float", "axis end",
+      "highest coordinate to keep on axis 3, inclusive; n3 wins "
+      "when both are given" },
+    { "max4",    "float", "axis end",
+      "highest coordinate to keep on axis 4, inclusive; n4 wins "
+      "when both are given" },
+    { "max5",    "float", "axis end",
+      "highest coordinate to keep on axis 5, inclusive; n5 wins "
+      "when both are given" },
+    { "max6",    "float", "axis end",
+      "highest coordinate to keep on axis 6, inclusive; n6 wins "
+      "when both are given" },
+    { "max7",    "float", "axis end",
+      "highest coordinate to keep on axis 7, inclusive; n7 wins "
+      "when both are given" },
+    { "max8",    "float", "axis end",
+      "highest coordinate to keep on axis 8, inclusive; n8 wins "
+      "when both are given" },
+    { "max9",    "float", "axis end",
+      "highest coordinate to keep on axis 9, inclusive; n9 wins "
+      "when both are given" },
+    { "squeeze", "bool",  "true",
+      "move length-1 axes behind the others" },
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
@@ -144,6 +257,8 @@ const gb_tool gb_tools[] = {
       params_in, NP(params_in), gb_tool_in },
     { "spike", "Generate a hypercube of spikes on a zero background.",
       params_spike, NP(params_spike), gb_tool_spike },
+    { "window","Keep a portion of a hypercube.",
+      params_window, NP(params_window), gb_tool_window },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

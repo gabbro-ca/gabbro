@@ -298,16 +298,69 @@ check "spike requires n1" "1" \
 check "spike rejects more entries than nsp" "1" \
     "$("$GB"spike n1=5 k1=2,3 >/dev/null 2>&1; echo $?)"
 
+# ---- window --------------------------------------------------------
+# the fixture is 1..6 as 3x2 with d1=0.5 o1=-1, d2=2 o2=0: keeping
+# index 1 of axis 1 keeps the values 2 and 5, and so on, arithmetic
+# a reader can redo from the payload spelled out above.
+check "window f and n select by index" \
+    "   0:             2            5" \
+    "$("$GB"window f1=1 n1=1 "$WORK/a.rsf" - | "$GB"disfil)"
+check "window j decimates" \
+    "   0:             1            3            4            6" \
+    "$("$GB"window j1=2 < "$WORK/a.rsf" | "$GB"disfil)"
+check "window j rescales d and keeps o" \
+    '    n1=2           d1=1           o1=-1         label1="Time" unit1="s" ' \
+    "$("$GB"window j1=2 "$WORK/a.rsf" "$WORK/wj.rsf" \
+       && "$GB"in "$WORK/wj.rsf" | sed -n 4p)"
+check "window f moves o" \
+    '    n1=2           d1=0.5         o1=-0.5       label1="Time" unit1="s" ' \
+    "$("$GB"window f1=1 "$WORK/a.rsf" "$WORK/wf.rsf" \
+       && "$GB"in "$WORK/wf.rsf" | sed -n 4p)"
+# the coordinates on axis 1 are -1, -0.5, 0: the bounds are inclusive.
+check "window min and max select by coordinate" \
+    "   0:             2            3            5            6" \
+    "$("$GB"window min1=-0.5 max1=0 < "$WORK/a.rsf" | "$GB"disfil)"
+check "window selects on a higher axis" \
+    "   0:             4            5            6" \
+    "$("$GB"window f2=1 < "$WORK/a.rsf" | "$GB"disfil)"
+check "window negative f counts from the end" \
+    "   0:             3            6" \
+    "$("$GB"window f1=-1 < "$WORK/a.rsf" | "$GB"disfil)"
+# a length-1 axis moves behind the others unless told not to.
+check "window squeezes a windowed-out axis" \
+    '    n1=2           d1=2           o1=0' \
+    "$("$GB"window n1=1 "$WORK/a.rsf" "$WORK/ws.rsf" \
+       && "$GB"in "$WORK/ws.rsf" | sed -n 4p | cut -c1-38)"
+check "window squeeze=n keeps the axis in place" \
+    '    n1=1' \
+    "$("$GB"window squeeze=n n1=1 < "$WORK/a.rsf" | "$GB"in | sed -n 4p | cut -c1-8)"
+# refusals happen before the output exists.
+check "window rejects n beyond the axis" "1" \
+    "$("$GB"window n1=99 "$WORK/a.rsf" "$WORK/wbad.rsf" >/dev/null 2>&1; echo $?)"
+check "window wrote nothing from it" "absent" \
+    "$(test -e "$WORK/wbad.rsf" && echo present || echo absent)"
+check "window rejects f beyond the axis" "1" \
+    "$("$GB"window f1=9 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "window rejects an axis the input lacks" "1" \
+    "$("$GB"window n5=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "window rejects an empty coordinate window" "1" \
+    "$("$GB"window min1=99 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# window must not disturb what it keeps, whatever the element type.
+"$GB"dd form=xdr "$WORK/a.rsf" "$WORK/wx.rsf"
+check "window passes xdr through untouched" \
+    "$("$GB"disfil "$WORK/a.rsf")" \
+    "$("$GB"window "$WORK/wx.rsf" - | "$GB"dd form=native - | "$GB"disfil)"
+
 # ---- describe -------------------------------------------------------
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike; do
+for t in in attr disfil cp dd spike window; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike; do
+for t in in attr disfil cp dd spike window; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -325,7 +378,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 9))
+    skips=$((skips + 10))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -351,7 +404,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "6" \
+check "list names every tool" "7" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
