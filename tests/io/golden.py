@@ -21,10 +21,10 @@ defends is a baseline a human has tied to the reference. Program
 output is not covered by the program's copyright (CLEANROOM sect. 2),
 and nothing here reads or ships reference output in any case.
 
-    tests/io/golden.py --build build-make            compare (ci)
-    tests/io/golden.py --build build-make --record   rewrite baselines
-    tests/io/golden.py --reference /path/to/sfin     hold the goldens
-                                                     to the reference
+    tests/io/golden.py --build build-make              compare (ci)
+    tests/io/golden.py --build build-make --record     rewrite baselines
+    tests/io/golden.py --reference <reference binary>  hold the goldens
+                                                       to the reference
 
 Each tool is run with the file on stdin from inside the corpus
 directory, which keeps every byte of the report path-independent.

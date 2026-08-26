@@ -112,6 +112,12 @@ jobs:
       - name: read(write(x)) == x  (PLAN sect. 7.3)
         run: GB_BUILD=build-make python3 -B tests/io/test_properties.py
 
+      ## the engine, the tools, and the library were three separately
+      ## correct components until the executor connected them; this is
+      ## the only place the connection is exercised.
+      - name: the flow engine drives a real tool
+        run: python3 -B tests/flow/test_real_tool.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |

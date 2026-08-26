@@ -102,7 +102,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -168,6 +168,11 @@ properties:
 ## ci; the real thing stays local (PLAN sect. 5.5).
 golden: tools
 	@$(PYTHON) -B tests/io/golden.py --build $(BUILD)
+
+## the flow engine driving the built tools for real, phase 1 review
+## sect. 5.3. stdlib python only.
+realtool: tools
+	@$(PYTHON) -B tests/flow/test_real_tool.py --build $(BUILD)
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the engine drives the built tools, end to end.
+
+The 28 perturbation scenarios prove the engine's decisions are right,
+and the smoke suite proves the tools are right, and neither proves
+they work together: every task the scenarios execute is a python
+callable. This is the missing piece, the phase 1 review's sect. 5.3.
+A two-task flow, `dd` then `cp`, runs against the real binaries
+through ProcExecutor, and then the incremental claims are checked
+against real files: nothing reruns when nothing changed, a parameter
+change rebuilds the chain and `why` names the parameter, a failing
+tool leaves no output behind to be mistaken for a result, and a
+changed binary identity invalidates what it built.
+
+Standard library only, like everything under tests/flow/, so this
+runs anywhere the tools do.
+
+    tests/flow/test_real_tool.py --build build-make
+'''
+import argparse
+import os
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+from gabbro.flow import Flow, ProcError, ProcExecutor, Task, describe  # noqa: E402
+
+fails = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(name)
+        print(f'  FAIL {name}: {detail}')
+
+
+def attr(build, want, path):
+    p = subprocess.run([str(Path(build) / 'gbattr'), f'want={want}',
+                        str(path)], capture_output=True,
+                       env={**os.environ, 'DATAPATH': ''})
+    return p.stdout.decode().strip()
+
+
+def seed_rsf(path):
+    '''a 3x2 float file of the values 1..6, no writer involved.'''
+    Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
+    Path(path).write_text(
+        'n1=3\nd1=0.5\no1=-1\nn2=2\nd2=2\no2=0\n'
+        f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
+
+
+def build_flow(work, build, dd_params):
+    flow = Flow(workdir=work / '.flow')
+    flow.tool(describe(Path(build) / 'gbdd'))
+    flow.tool(describe(Path(build) / 'gbcp'))
+    flow.add(Task(name='convert', tool='dd', inputs=[str(work / 'seed.rsf')],
+                  output=str(work / 'ints.rsf'), params=dd_params))
+    flow.add(Task(name='copy', tool='cp', inputs=[str(work / 'ints.rsf')],
+                  output=str(work / 'copy.rsf')))
+    return flow
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--workdir', default='/tmp/rsf-realtool')
+    args = ap.parse_args()
+
+    build = Path(args.build).absolute()
+    if not (build / 'gbdd').exists():
+        print(f'no tools in {build}; run make first', file=sys.stderr)
+        return 77
+
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    seed_rsf(work / 'seed.rsf')
+
+    ## first run: both tasks execute for real.
+    flow = build_flow(work, build, {'type': 'int'})
+    done = flow.run(executor=ProcExecutor(flow))
+    check('first run executes both tasks', done == 2, f'ran {done}')
+    check('the copy exists', (work / 'copy.rsf').exists())
+    check('the values survived the pipeline',
+          attr(build, 'mean', work / 'copy.rsf') == '3.5',
+          attr(build, 'mean', work / 'copy.rsf'))
+    check('the conversion happened',
+          'data_format="native_int"' in (work / 'ints.rsf').read_text())
+
+    ## second run: nothing changed, nothing may run.
+    done = flow.run(executor=ProcExecutor(flow))
+    check('unchanged flow reruns nothing', done == 0, f'ran {done}')
+
+    ## a parameter change rebuilds the chain, and why() names it.
+    flow2 = build_flow(work, build, {'type': 'float'})
+    stale = flow2.stale()
+    check('param change marks both stale', stale == {'convert', 'copy'},
+          str(stale))
+    why = flow2.why('copy')
+    check('why follows the chain to the parameter',
+          'upstream convert' in why and 'param type changed' in why, why)
+    done = flow2.run(executor=ProcExecutor(flow2))
+    check('the chain reruns', done == 2, f'ran {done}')
+    check('the new copy reflects it',
+          'data_format="native_float"' in (work / 'copy.rsf').read_text())
+
+    ## a failing tool raises and leaves nothing behind for the engine
+    ## to mistake for a result. the output exists here from the
+    ## previous successful run, so this exercises the discard for
+    ## real: after the failed rerun the old file, which no longer
+    ## corresponds to any current key, must be gone too.
+    check('the old output is present before the failure',
+          (work / 'ints.rsf').exists())
+    bad = build_flow(work, build, {'form': 'bogus'})
+    try:
+        bad.run(executor=ProcExecutor(bad))
+        check('a failing tool raises', False, 'no exception')
+    except ProcError as exc:
+        check('a failing tool raises', True)
+        check('the error names the task', 'convert' in str(exc), str(exc))
+    check('no output survives the failure',
+          not (work / 'ints.rsf').exists())
+    check('the failure was not cached as success',
+          'convert' in bad.stale())
+
+    ## a rebuilt tool must invalidate what it built. same flow, same
+    ## params, but the binary identity reports a different digest.
+    flow3 = build_flow(work, build, {'type': 'float'})
+    flow3.run(executor=ProcExecutor(flow3))
+    flow3.tools['dd'].binary_hash = 'not-the-binary-that-ran'
+    stale = flow3.stale()
+    check('a changed binary invalidates its tasks', 'convert' in stale,
+          str(stale))
+
+    print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
