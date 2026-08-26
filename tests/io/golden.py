@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+gbin's report over the synthetic corpus, held to a committed baseline.
+
+The phase 1 exit criterion is byte identity between gbin and the
+reference tool over a real corpus, and it can only be measured
+locally: the corpus is user data and the reference binary is not a
+build dependency (PLAN sect. 5.5). So the criterion had no defence in
+ci at all; gbin could regress and nothing would notice until a human
+reran the parity script by hand.
+
+This is the defence. tests/io/golden/ holds gbin's exact text output
+over the synthetic corpus in synth.py, and this script regenerates the
+corpus and compares byte for byte. The goldens are our own tool's
+output, recorded with --record and verified locally against the
+reference binary with --reference before being committed, so what ci
+defends is a baseline a human has tied to the reference. Program
+output is not covered by the program's copyright (CLEANROOM sect. 2),
+and nothing here reads or ships reference output in any case.
+
+    tests/io/golden.py --build build-make            compare (ci)
+    tests/io/golden.py --build build-make --record   rewrite baselines
+    tests/io/golden.py --reference /path/to/sfin     hold the goldens
+                                                     to the reference
+
+Each tool is run with the file on stdin from inside the corpus
+directory, which keeps every byte of the report path-independent.
+'''
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import synth                                                  # noqa: E402
+
+GOLDEN = HERE / 'golden'
+
+
+def report(tool, path):
+    '''one tool's report over one file, bytes, path-independent.'''
+    with open(path, 'rb') as fin:
+        p = subprocess.run([str(tool)], stdin=fin, capture_output=True,
+                           timeout=60, cwd=path.parent,
+                           env={**os.environ, 'DATAPATH': ''})
+    return p.returncode, p.stdout
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default='build-make')
+    ap.add_argument('--record', action='store_true',
+                    help='rewrite the baselines from the current gbin')
+    ap.add_argument('--reference', default=None,
+                    help='compare this binary against the goldens instead')
+    ap.add_argument('--workdir', default='/tmp/rsf-golden')
+    args = ap.parse_args()
+
+    ## absolute, because report() runs it from the corpus directory.
+    ## absolute() rather than resolve(): gbin is a symlink onto the
+    ## multicall launcher, and following it would break argv[0] dispatch.
+    tool = (Path(args.reference) if args.reference
+            else Path(args.build) / 'gbin').absolute()
+    if not tool.exists():
+        print(f'{tool} does not exist; run make first', file=sys.stderr)
+        return 77
+
+    names = synth.write_corpus(args.workdir)
+
+    if args.record:
+        GOLDEN.mkdir(exist_ok=True)
+        for name in names:
+            rc, out = report(tool, Path(args.workdir) / name)
+            if rc != 0 or not out.strip():
+                print(f'refusing to record {name}: rc={rc}, '
+                      f'{len(out)} bytes', file=sys.stderr)
+                return 1
+            (GOLDEN / f'{name}.txt').write_bytes(out)
+            print(f'recorded {name}')
+        return 0
+
+    total = ok = 0
+    for name in names:
+        total += 1
+        want_path = GOLDEN / f'{name}.txt'
+        if not want_path.exists():
+            print(f'MISSING {name}: no golden; run --record')
+            continue
+        want = want_path.read_bytes()
+        rc, got = report(tool, Path(args.workdir) / name)
+        if rc != 0:
+            print(f'FAIL  {name}: exit {rc}')
+            continue
+        if got != want:
+            print(f'DIFF  {name}')
+            for x, y in zip(got.decode(errors='replace').splitlines(),
+                            want.decode(errors='replace').splitlines()):
+                if x != y:
+                    print(f'        got  {x!r}')
+                    print(f'        want {y!r}')
+            continue
+        ok += 1
+
+    label = args.reference or 'gbin'
+    print(f'\ngolden: {total} files, {ok} match ({label})')
+    return 0 if ok == total else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

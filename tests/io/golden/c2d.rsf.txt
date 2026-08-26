@@ -1,0 +1,6 @@
+in:
+    in="c2d.rsf@"
+    esize=8 type=complex form=native 
+    n1=4           d1=0.5         o1=-1         label1="Frequency" unit1="Hz" 
+    n2=3           d2=1           o2=0          
+	12 elements 96 bytes

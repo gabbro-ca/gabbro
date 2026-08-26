@@ -1,0 +1,6 @@
+in:
+    in="nonfinite.rsf@"
+    esize=4 type=float form=native 
+    n1=3           d1=1           o1=?          
+    n2=2           d2=nan         o2=0          
+	6 elements 24 bytes

@@ -25,13 +25,17 @@ the corpus is user data and is never committed (PLAN sect. 5.5).
 '''
 import argparse
 import json
+import math
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+import synth                                                  # noqa: E402
 
 import numpy as np                                            # noqa: E402
 
@@ -51,6 +55,18 @@ def check(name, ok, detail=''):
     if not ok:
         fails.append(f'{name}: {detail}')
         print(f'  FAIL {name}: {detail}')
+
+
+def same_num(a, b):
+    '''equality that a tolerance test gets wrong three ways: nan
+    compares false against itself, so a tolerance can never accept it;
+    inf minus inf is nan, so a tolerance can never compare it; and
+    |0 - (-0.0)| is 0 under every tolerance, so a lost sign passes.
+    both implementations parse the same stored token, so the doubles
+    must be identical, sign of zero included.'''
+    if math.isnan(a) or math.isnan(b):
+        return math.isnan(a) and math.isnan(b)
+    return a == b and math.copysign(1.0, a) == math.copysign(1.0, b)
 
 
 def run(build, tool, *args, stdin=None):
@@ -184,7 +200,7 @@ def both_read(build, files):
             pax = f.axes[i]
             if 'd' in ax:
                 check(f'{name}: axis {i+1} d',
-                      abs(float(ax['d']) - pax.d) <= 1e-12 * max(1.0, abs(pax.d)),
+                      same_num(float(ax['d']), pax.d),
                       f"C {ax['d']} vs py {pax.d}")
             check(f'{name}: axis {i+1} label',
                   ax.get('label') == pax.label,
@@ -222,8 +238,14 @@ def main():
     c_writes_python_reads(args.build, work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
+    ## the synthetic corpus rides along so that the edge cases live in
+    ## every ci run: the property suite found two drifts this file's
+    ## own generated files could not show, and the corpus carries
+    ## exactly those cases (the signed zero, the non-finite tokens).
+    names = synth.write_corpus(work / 'synth')
     print('== both read the same generated files ==')
-    both_read(args.build, sorted(str(p) for p in work.glob('*.rsf')))
+    both_read(args.build, sorted(str(p) for p in work.glob('*.rsf')) +
+                          [str(work / 'synth' / n) for n in names])
 
     if args.corpus:
         corpus = sorted(str(p) for p in Path(args.corpus).glob('*.rsf'))

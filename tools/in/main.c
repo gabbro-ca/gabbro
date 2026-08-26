@@ -3,6 +3,7 @@
  *
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -61,7 +62,9 @@ static int pad_to(int at, int to)
  * prints them with %g, so a value stated at full double precision in
  * the header shows up rounded. reproduce that here, because this is a
  * summary for a human and because PLAN.md sect. 8 measures this output
- * against that tool. --json reports the stored token instead, exact. */
+ * against that tool. measured black-box: it prints "?" for both
+ * infinities and "nan" for nan, which the golden files hold us to.
+ * --json reports the stored token instead, exact. */
 static void axis_num(char *buf, size_t cap, const char *tok)
 {
     float v;
@@ -69,7 +72,8 @@ static void axis_num(char *buf, size_t cap, const char *tok)
     if (tok == NULL) {
         snprintf(buf, cap, "?");
     } else if (gb_parse_float(tok, &v)) {
-        snprintf(buf, cap, "%g", (double)v);
+        if (isinf(v)) snprintf(buf, cap, "?");
+        else          snprintf(buf, cap, "%g", (double)v);
     } else {
         snprintf(buf, cap, "%s", tok);
     }

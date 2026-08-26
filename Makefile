@@ -102,7 +102,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties clean
+.PHONY: all test asan corpus tools crosscheck properties golden clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -161,6 +161,13 @@ crosscheck: tools
 ## which is a test dependency only: pip install -e ".[test]"
 properties:
 	@GB_BUILD=$(BUILD) $(PYTHON) -B tests/io/test_properties.py
+
+## gbin's report over the synthetic corpus against its committed
+## baseline, which was verified byte for byte against the reference
+## tool before being recorded. this is the parity criterion's proxy in
+## ci; the real thing stays local (PLAN sect. 5.5).
+golden: tools
+	@$(PYTHON) -B tests/io/golden.py --build $(BUILD)
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

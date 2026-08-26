@@ -1,0 +1,6 @@
+in:
+    in="prec.rsf@"
+    esize=4 type=float form=native 
+    n1=5           d1=0.0261745   o1=0.1        label1="Frequency" unit1="Hz" 
+    n2=3           d2=1e-07       o2=3.14159    
+	15 elements 60 bytes

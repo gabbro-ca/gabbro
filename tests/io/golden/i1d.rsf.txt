@@ -1,0 +1,5 @@
+in:
+    in="i1d.rsf@"
+    esize=4 type=int form=native 
+    n1=7           d1=1           o1=0          label1="Trace" 
+	7 elements 28 bytes

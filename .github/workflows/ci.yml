@@ -98,6 +98,14 @@ jobs:
       - name: the two rsf implementations must agree
         run: python3 -B tests/io/crosscheck.py --build build-make
 
+      ## the parity criterion's proxy: gbin over the synthetic corpus,
+      ## held to a baseline that was verified byte for byte against the
+      ## reference binary locally before being committed. the real
+      ## corpus never enters ci (PLAN sect. 5.5); without this, gbin
+      ## could regress and no push would ever notice.
+      - name: gbin matches its reference-verified baseline
+        run: python3 -B tests/io/golden.py --build build-make
+
       - name: install hypothesis
         run: python3 -m pip install --quiet hypothesis
 
