@@ -18,10 +18,13 @@ Phase 2 entered 2026-08-26 and its foundation is landed:
   `src/cli/tools.c` (param tables + registry), `tools_decl.h`,
   `tools.mk`, and `tools.cmake`. Generated files are committed and
   marked; `codegen.py --check` fails ci if they drift from the toml.
-- Eight tools exist: `in attr disfil cp dd spike window smooth`.
-  Seventeen Tier 1 tools remain (PLAN sect. 5.4): `cat transp pad
-  reverse put math add scale noise stack spray interleave cut mask
+- Thirteen tools exist: `in attr disfil cp dd spike window smooth
+  cat transp pad reverse put`. Twelve Tier 1 tools remain (PLAN
+  sect. 5.4): `math add scale noise stack spray interleave cut mask
   headermath sort rotate`.
+- `put` is the one tool with `open_params = true` in its toml: the
+  parser admits keys nobody declared, because its business is
+  exactly those keys. Everything else stays strict.
 
 **Phase 2 exit (PLAN sect. 8):** `gbspike | gbwindow | gbsmooth |
 gbattr` correct against an analytic reference; `gb describe` schema
@@ -125,7 +128,7 @@ proves nothing about the ubuntu jobs.
 
 1. Done: `spike`, `window`, `smooth`. The exit pipeline measures
    green; see sect. 1.
-2. `cat transp pad reverse put`: structural tools, cheap references.
+2. Done: `cat transp pad reverse put`.
 3. The arithmetic family (`math add scale`), then the rest of Tier 1.
 4. Along the way, the codegen items PLAN sect. 5.1 lists that are
    not yet emitted: `--help` text from the toml, per-tool

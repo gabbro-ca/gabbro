@@ -25,7 +25,14 @@ static const gb_param test_params[] = {
 
 static const gb_tool test_tool = {
     "t", "a tool that exists only in this test",
-    test_params, (int)(sizeof test_params / sizeof test_params[0]), NULL
+    test_params, (int)(sizeof test_params / sizeof test_params[0]), 0, NULL
+};
+
+/* the same tool with its parameters left open, which is how put
+ * accepts the keys it exists to set. */
+static const gb_tool open_tool = {
+    "t", "a tool that exists only in this test",
+    test_params, (int)(sizeof test_params / sizeof test_params[0]), 1, NULL
 };
 
 static void parse(gb_args *a, int argc, char **argv)
@@ -240,6 +247,21 @@ int main(void)
         gb_error_clear(&e);
     }
 
+    /* a tool with open parameters binds a key nobody declared,
+     * in both grammars, but a flag list still applies to the names
+     * it does declare. */
+    {
+        char *v[] = { "t", "anykey=3", "--otherkey", "x", "--json", "a.rsf" };
+
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &open_tool, 6, v, &e), 0);
+        CHECK_INT(gbcli_int(&a, "anykey", 0), 3);
+        CHECK_STR(gbcli_str(&a, "otherkey", NULL), "x");
+        CHECK_INT(gbcli_bool(&a, "json", 0), 1);
+        CHECK_STR(gbcli_input(&a, 0), "a.rsf");
+        gbcli_free(&a);
+    }
+
     /* the universal options are accepted by every tool. */
     {
         char *v[] = { "t", "-o", "out.rsf", "--verbose" };
@@ -258,7 +280,7 @@ int main(void)
     CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
 
     /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 8);
+    CHECK_INT(gb_tool_count, 13);
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));
@@ -267,6 +289,11 @@ int main(void)
     CHECK_NOT_NULL(gb_tool_find("spike"));
     CHECK_NOT_NULL(gb_tool_find("window"));
     CHECK_NOT_NULL(gb_tool_find("smooth"));
+    CHECK_NOT_NULL(gb_tool_find("cat"));
+    CHECK_NOT_NULL(gb_tool_find("transp"));
+    CHECK_NOT_NULL(gb_tool_find("pad"));
+    CHECK_NOT_NULL(gb_tool_find("reverse"));
+    CHECK_NOT_NULL(gb_tool_find("put"));
     CHECK_NULL(gb_tool_find("nosuchtool"));
     CHECK_NULL(gb_tool_find(NULL));
 

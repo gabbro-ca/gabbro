@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "cat"
+summary = "Concatenate files along an axis."
+
+[[param]]
+name = "axis"
+type = "int"
+default = "one past the last axis"
+doc  = "axis to concatenate along; a new axis unless the inputs already have it"

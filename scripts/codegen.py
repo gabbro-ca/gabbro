@@ -70,7 +70,10 @@ def load_tools():
                 fail(f'{where}: missing {key!r}')
         if t['name'] != toml_path.parent.name:
             fail(f"{where}: name {t['name']!r} does not match its directory")
-        tools.append((t['name'], t['summary'], load_params(t, where)))
+        if not isinstance(t.get('open_params', False), bool):
+            fail(f'{where}: open_params must be a bool')
+        tools.append((t['name'], t['summary'], load_params(t, where),
+                      1 if t.get('open_params') else 0))
     if not tools:
         fail('no tool.toml files found under tools/')
     return tools
@@ -142,7 +145,7 @@ def gen_tools_c(tools, universal):
     out.append('    (int)(sizeof gb_universal_params / '
                'sizeof gb_universal_params[0]);')
     out.append('')
-    for name, _summary, params in tools:
+    for name, _summary, params, _open in tools:
         if not params:
             ## iso c99 forbids an empty array; a null row with a zero
             ## count in the registry stands in for one.
@@ -158,10 +161,10 @@ def gen_tools_c(tools, universal):
     out.append('')
     out.append('const gb_tool gb_tools[] = {')
     wname = max(len(t[0]) for t in tools) + 3
-    for name, summary, params in tools:
+    for name, summary, params, open_ in tools:
         count = f'NP(params_{name})' if params else '0'
         out.append(f'    {{ {cstr(name) + ",":<{wname}}{cstr(summary)},')
-        out.append(f'      params_{name}, {count}, gb_tool_{name} }},')
+        out.append(f'      params_{name}, {count}, {open_}, gb_tool_{name} }},')
     out.append('};')
     out.append('')
     out.append('const int gb_tool_count = '
@@ -214,7 +217,7 @@ def gen_decl_h(tools):
     out.append('#define GB_TOOLS_DECL_H')
     out.append('')
     wname = max(len(t[0]) for t in tools)
-    for name, _summary, _params in tools:
+    for name, _summary, _params, _open in tools:
         out.append(f'int gb_tool_{name:<{wname}}(int argc, char **argv);')
     out.append('')
     out.append('#endif /* GB_TOOLS_DECL_H */')

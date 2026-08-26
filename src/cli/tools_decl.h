@@ -8,13 +8,18 @@
 #ifndef GB_TOOLS_DECL_H
 #define GB_TOOLS_DECL_H
 
-int gb_tool_attr  (int argc, char **argv);
-int gb_tool_cp    (int argc, char **argv);
-int gb_tool_dd    (int argc, char **argv);
-int gb_tool_disfil(int argc, char **argv);
-int gb_tool_in    (int argc, char **argv);
-int gb_tool_smooth(int argc, char **argv);
-int gb_tool_spike (int argc, char **argv);
-int gb_tool_window(int argc, char **argv);
+int gb_tool_attr   (int argc, char **argv);
+int gb_tool_cat    (int argc, char **argv);
+int gb_tool_cp     (int argc, char **argv);
+int gb_tool_dd     (int argc, char **argv);
+int gb_tool_disfil (int argc, char **argv);
+int gb_tool_in     (int argc, char **argv);
+int gb_tool_pad    (int argc, char **argv);
+int gb_tool_put    (int argc, char **argv);
+int gb_tool_reverse(int argc, char **argv);
+int gb_tool_smooth (int argc, char **argv);
+int gb_tool_spike  (int argc, char **argv);
+int gb_tool_transp (int argc, char **argv);
+int gb_tool_window (int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

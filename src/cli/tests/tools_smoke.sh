@@ -386,6 +386,114 @@ check "smooth rejects an axis the input lacks" "1" \
 check "smooth rejects rect below one" "1" \
     "$("$GB"smooth rect1=0 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 
+# ---- cat -----------------------------------------------------------
+# two copies of the fixture: totals and orders are arithmetic.
+check "cat stacks on a new axis" "12" \
+    "$("$GB"cat "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"attr want=total)"
+check "cat new axis is defined" \
+    "    n3=2           d3=1           o3=0          " \
+    "$("$GB"cat "$WORK/a.rsf" "$WORK/a.rsf" > "$WORK/cc.rsf" \
+       && "$GB"in "$WORK/cc.rsf" | sed -n 6p)"
+check "cat along axis 1 interleaves rows" \
+    "   0:             1            2            3            1            2" \
+    "$("$GB"cat axis=1 "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "cat along axis 2 appends blocks" \
+    "   5:             6            1            2            3            4" \
+    "$("$GB"cat axis=2 "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"disfil | sed -n 2p)"
+# distinct inputs, so the order of the blocks is what is checked:
+# the fixture then a cube of ones.
+check "cat keeps its inputs in order" \
+    "   5:             6            1            1            1            1" \
+    "$("$GB"spike n1=3 n2=2 "$WORK/ones.rsf" && "$GB"cat axis=2 \
+       "$WORK/a.rsf" "$WORK/ones.rsf" | "$GB"disfil | sed -n 2p)"
+check "cat reads stdin where dash names it" "12" \
+    "$("$GB"cp "$WORK/a.rsf" - | "$GB"cat axis=2 - "$WORK/a.rsf" \
+       | "$GB"attr want=total)"
+check "cat refuses a shape mismatch" "1" \
+    "$("$GB"spike n1=4 "$WORK/c4.rsf" && "$GB"cat axis=2 "$WORK/a.rsf" \
+       "$WORK/c4.rsf" >/dev/null 2>&1; echo $?)"
+check "cat refuses mixed formats" "1" \
+    "$("$GB"dd type=int "$WORK/a.rsf" "$WORK/ci.rsf" && "$GB"cat \
+       "$WORK/a.rsf" "$WORK/ci.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- transp --------------------------------------------------------
+# 3x2 transposed is 2x3: the payload reads down the old columns.
+check "transp payload" \
+    "$(printf '   0:             1            4            2            5            3\n   5:             6')" \
+    "$("$GB"transp < "$WORK/a.rsf" | "$GB"disfil)"
+check "transp swaps the axes whole" \
+    '    n1=2           d1=2           o1=0          ' \
+    "$("$GB"transp "$WORK/a.rsf" "$WORK/tp.rsf" \
+       && "$GB"in "$WORK/tp.rsf" | sed -n 4p)"
+check "transp moves the label with its axis" \
+    '    n2=3           d2=0.5         o2=-1         label2="Time" unit2="s" ' \
+    "$("$GB"in "$WORK/tp.rsf" | sed -n 5p)"
+check "transp past the last axis pads with one" \
+    "    n3=3           d3=0.5         o3=-1         label3=\"Time\" unit3=\"s\" " \
+    "$("$GB"transp plane=13 < "$WORK/a.rsf" | "$GB"in | sed -n 6p)"
+check "transp twice is the identity" \
+    "$("$GB"disfil "$WORK/a.rsf")" \
+    "$("$GB"transp < "$WORK/a.rsf" | "$GB"transp - - | "$GB"disfil)"
+check "transp rejects a degenerate plane" "1" \
+    "$("$GB"transp plane=11 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- pad -----------------------------------------------------------
+check "pad puts zeros before and moves o" \
+    "   0:             0            1            2            3            0" \
+    "$("$GB"pad beg1=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "pad origin follows beg" \
+    '    n1=4           d1=0.5         o1=-1.5       label1="Time" unit1="s" ' \
+    "$("$GB"pad beg1=1 "$WORK/a.rsf" "$WORK/pp.rsf" \
+       && "$GB"in "$WORK/pp.rsf" | sed -n 4p)"
+# zeros change no norm: the padded file keeps sqrt(91).
+check "pad end2 appends a zero block" "9" \
+    "$("$GB"pad end2=1 < "$WORK/a.rsf" | "$GB"attr want=total)"
+check "pad zeros carry no energy" "9.53939" \
+    "$("$GB"pad end2=1 < "$WORK/a.rsf" | "$GB"attr want=norm)"
+check "pad n1out sets the total" \
+    "5" \
+    "$("$GB"pad n1out=5 < "$WORK/a.rsf" | "$GB"in | sed -n 4p | sed 's/.*n1=\([0-9]*\).*/\1/')"
+check "pad never removes anything" "1" \
+    "$("$GB"pad n1out=2 "$WORK/a.rsf" "$WORK/pbad.rsf" >/dev/null 2>&1; echo $?)"
+check "pad wrote nothing from it" "absent" \
+    "$(test -e "$WORK/pbad.rsf" && echo present || echo absent)"
+check "pad refuses a lying n1out" "1" \
+    "$("$GB"pad end1=1 n1out=9 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- reverse -------------------------------------------------------
+check "reverse flips axis 1" \
+    "$(printf '   0:             3            2            1            6            5\n   5:             4')" \
+    "$("$GB"reverse which=1 < "$WORK/a.rsf" | "$GB"disfil)"
+check "reverse coordinates follow the flip" \
+    '    n1=3           d1=-0.5        o1=0          label1="Time" unit1="s" ' \
+    "$("$GB"reverse which=1 "$WORK/a.rsf" "$WORK/rv.rsf" \
+       && "$GB"in "$WORK/rv.rsf" | sed -n 4p)"
+check "reverse flips axis 2" \
+    "   0:             4            5            6            1            2" \
+    "$("$GB"reverse which=2 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "reverse opt=n leaves the header alone" \
+    '    n1=3           d1=0.5         o1=-1         label1="Time" unit1="s" ' \
+    "$("$GB"reverse which=1 opt=n < "$WORK/a.rsf" | "$GB"in | sed -n 4p)"
+check "reverse rejects an axis the input lacks" "1" \
+    "$("$GB"reverse which=4 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- put -----------------------------------------------------------
+check "put reshapes without touching values" \
+    "$("$GB"disfil "$WORK/a.rsf")" \
+    "$("$GB"put n1=6 n2=1 < "$WORK/a.rsf" | "$GB"disfil)"
+check "put rewrites the shape" \
+    "6" \
+    "$("$GB"put n1=6 n2=1 < "$WORK/a.rsf" | "$GB"in | sed -n 4p | sed 's/.*n1=\([0-9]*\).*/\1/')"
+check "put sets a label and a number" \
+    '    n2=2           d2=2           o2=-0.5       label2="Offset" ' \
+    "$("$GB"put label2=Offset o2=-0.5 < "$WORK/a.rsf" | "$GB"in | sed -n 5p)"
+check "put never resizes" "1" \
+    "$("$GB"put n1=7 "$WORK/a.rsf" "$WORK/qbad.rsf" >/dev/null 2>&1; echo $?)"
+check "put wrote nothing from it" "absent" \
+    "$(test -e "$WORK/qbad.rsf" && echo present || echo absent)"
+check "put refuses the payload's own keys" "1" \
+    "$("$GB"put data_format=native_int < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
 # ---- the phase 2 exit pipeline -------------------------------------
 # PLAN sect. 8: spike | window | smooth | attr against an analytic
 # reference. a 2-high spike lands at local index 2 of 5 after the
@@ -404,12 +512,12 @@ check "pipeline max"     "1"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.* max =
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike window smooth; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike window smooth; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -427,7 +535,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 11))
+    skips=$((skips + 16))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -453,7 +561,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "8" \
+check "list names every tool" "13" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

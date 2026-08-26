@@ -44,6 +44,10 @@ static int takes_no_value(const gb_tool *tool, const char *name)
 static int reject_unknown(const gb_tool *tool, const char *name,
                           gb_error *err)
 {
+    /* a tool with open parameters, which is put and nothing else,
+     * takes any key: its business is exactly the keys nobody
+     * declared. everything else is held to its table. */
+    if (tool != NULL && tool->open_params) return 0;
     if (gb_param_find(tool, name) != NULL) return 0;
     return gb_error_set(err, GB_E_USAGE,
                         "no option named '%s'. try --help", name);

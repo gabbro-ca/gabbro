@@ -28,6 +28,12 @@ static const gb_param params_attr[] = {
     { "json", "bool", "false", "emit a json object instead" },
 };
 
+static const gb_param params_cat[] = {
+    { "axis", "int", "one past the last axis",
+      "axis to concatenate along; a new axis unless the inputs "
+      "already have it" },
+};
+
 static const gb_param params_cp[] = {
     { NULL, NULL, NULL, NULL },
 };
@@ -48,6 +54,67 @@ static const gb_param params_disfil[] = {
 static const gb_param params_in[] = {
     { "json", "bool", "false",
       "emit one json object per file instead of the text report" },
+};
+
+static const gb_param params_pad[] = {
+    { "beg1",  "int", "0",
+      "zeros before axis 1; the origin moves with them" },
+    { "beg2",  "int", "0",
+      "zeros before axis 2; the origin moves with them" },
+    { "beg3",  "int", "0",
+      "zeros before axis 3; the origin moves with them" },
+    { "beg4",  "int", "0",
+      "zeros before axis 4; the origin moves with them" },
+    { "beg5",  "int", "0",
+      "zeros before axis 5; the origin moves with them" },
+    { "beg6",  "int", "0",
+      "zeros before axis 6; the origin moves with them" },
+    { "beg7",  "int", "0",
+      "zeros before axis 7; the origin moves with them" },
+    { "beg8",  "int", "0",
+      "zeros before axis 8; the origin moves with them" },
+    { "beg9",  "int", "0",
+      "zeros before axis 9; the origin moves with them" },
+    { "end1",  "int", "0",         "zeros after axis 1" },
+    { "end2",  "int", "0",         "zeros after axis 2" },
+    { "end3",  "int", "0",         "zeros after axis 3" },
+    { "end4",  "int", "0",         "zeros after axis 4" },
+    { "end5",  "int", "0",         "zeros after axis 5" },
+    { "end6",  "int", "0",         "zeros after axis 6" },
+    { "end7",  "int", "0",         "zeros after axis 7" },
+    { "end8",  "int", "0",         "zeros after axis 8" },
+    { "end9",  "int", "0",         "zeros after axis 9" },
+    { "n1out", "int", "beg+n+end",
+      "total samples on axis 1; sets end1 when that is not given" },
+    { "n2out", "int", "beg+n+end",
+      "total samples on axis 2; sets end2 when that is not given" },
+    { "n3out", "int", "beg+n+end",
+      "total samples on axis 3; sets end3 when that is not given" },
+    { "n4out", "int", "beg+n+end",
+      "total samples on axis 4; sets end4 when that is not given" },
+    { "n5out", "int", "beg+n+end",
+      "total samples on axis 5; sets end5 when that is not given" },
+    { "n6out", "int", "beg+n+end",
+      "total samples on axis 6; sets end6 when that is not given" },
+    { "n7out", "int", "beg+n+end",
+      "total samples on axis 7; sets end7 when that is not given" },
+    { "n8out", "int", "beg+n+end",
+      "total samples on axis 8; sets end8 when that is not given" },
+    { "n9out", "int", "beg+n+end",
+      "total samples on axis 9; sets end9 when that is not given" },
+};
+
+static const gb_param params_put[] = {
+    { NULL, NULL, NULL, NULL },
+};
+
+static const gb_param params_reverse[] = {
+    { "which", "int",  "1",
+      "bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is "
+      "both, and so on" },
+    { "opt",   "bool", "true",
+      "rewrite d and o so the coordinates follow the flip; opt=n "
+      "leaves the header alone" },
 };
 
 static const gb_param params_smooth[] = {
@@ -158,6 +225,10 @@ static const gb_param params_spike[] = {
     { "k9",     "string", "0",
       "1-based spike positions on axis 9, comma-separated, one per "
       "spike; 0 means every sample" },
+};
+
+static const gb_param params_transp[] = {
+    { "plane", "int", "12", "the two axes to swap, as two digits, e.g. 13" },
 };
 
 static const gb_param params_window[] = {
@@ -276,22 +347,32 @@ static const gb_param params_window[] = {
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
-    { "attr",  "Report statistics over the values in a file.",
-      params_attr, NP(params_attr), gb_tool_attr },
-    { "cp",    "Copy a file, header and payload.",
-      params_cp, 0, gb_tool_cp },
-    { "dd",    "Convert between element types and forms.",
-      params_dd, NP(params_dd), gb_tool_dd },
-    { "disfil","Print element values with their indices.",
-      params_disfil, NP(params_disfil), gb_tool_disfil },
-    { "in",    "Report the shape, format, and size of a file.",
-      params_in, NP(params_in), gb_tool_in },
-    { "smooth","Triangle smoothing along any set of axes.",
-      params_smooth, NP(params_smooth), gb_tool_smooth },
-    { "spike", "Generate a hypercube of spikes on a zero background.",
-      params_spike, NP(params_spike), gb_tool_spike },
-    { "window","Keep a portion of a hypercube.",
-      params_window, NP(params_window), gb_tool_window },
+    { "attr",   "Report statistics over the values in a file.",
+      params_attr, NP(params_attr), 0, gb_tool_attr },
+    { "cat",    "Concatenate files along an axis.",
+      params_cat, NP(params_cat), 0, gb_tool_cat },
+    { "cp",     "Copy a file, header and payload.",
+      params_cp, 0, 0, gb_tool_cp },
+    { "dd",     "Convert between element types and forms.",
+      params_dd, NP(params_dd), 0, gb_tool_dd },
+    { "disfil", "Print element values with their indices.",
+      params_disfil, NP(params_disfil), 0, gb_tool_disfil },
+    { "in",     "Report the shape, format, and size of a file.",
+      params_in, NP(params_in), 0, gb_tool_in },
+    { "pad",    "Pad a hypercube with zeros.",
+      params_pad, NP(params_pad), 0, gb_tool_pad },
+    { "put",    "Set header keys, leaving the payload alone.",
+      params_put, 0, 1, gb_tool_put },
+    { "reverse","Reverse one or more axes.",
+      params_reverse, NP(params_reverse), 0, gb_tool_reverse },
+    { "smooth", "Triangle smoothing along any set of axes.",
+      params_smooth, NP(params_smooth), 0, gb_tool_smooth },
+    { "spike",  "Generate a hypercube of spikes on a zero background.",
+      params_spike, NP(params_spike), 0, gb_tool_spike },
+    { "transp", "Swap two axes of a hypercube.",
+      params_transp, NP(params_transp), 0, gb_tool_transp },
+    { "window", "Keep a portion of a hypercube.",
+      params_window, NP(params_window), 0, gb_tool_window },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

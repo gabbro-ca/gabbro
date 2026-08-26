@@ -34,6 +34,7 @@ typedef struct gb_tool {
     const char     *summary;
     const gb_param *params;
     int             nparams;
+    int             open_params;    /* accepts keys it does not declare */
     gb_tool_fn      run;
 } gb_tool;
 

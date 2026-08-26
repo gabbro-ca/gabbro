@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "pad"
+summary = "Pad a hypercube with zeros."
+
+[[param]]
+name = "beg1"
+type = "int"
+default = "0"
+doc  = "zeros before axis 1; the origin moves with them"
+
+[[param]]
+name = "beg2"
+type = "int"
+default = "0"
+doc  = "zeros before axis 2; the origin moves with them"
+
+[[param]]
+name = "beg3"
+type = "int"
+default = "0"
+doc  = "zeros before axis 3; the origin moves with them"
+
+[[param]]
+name = "beg4"
+type = "int"
+default = "0"
+doc  = "zeros before axis 4; the origin moves with them"
+
+[[param]]
+name = "beg5"
+type = "int"
+default = "0"
+doc  = "zeros before axis 5; the origin moves with them"
+
+[[param]]
+name = "beg6"
+type = "int"
+default = "0"
+doc  = "zeros before axis 6; the origin moves with them"
+
+[[param]]
+name = "beg7"
+type = "int"
+default = "0"
+doc  = "zeros before axis 7; the origin moves with them"
+
+[[param]]
+name = "beg8"
+type = "int"
+default = "0"
+doc  = "zeros before axis 8; the origin moves with them"
+
+[[param]]
+name = "beg9"
+type = "int"
+default = "0"
+doc  = "zeros before axis 9; the origin moves with them"
+
+[[param]]
+name = "end1"
+type = "int"
+default = "0"
+doc  = "zeros after axis 1"
+
+[[param]]
+name = "end2"
+type = "int"
+default = "0"
+doc  = "zeros after axis 2"
+
+[[param]]
+name = "end3"
+type = "int"
+default = "0"
+doc  = "zeros after axis 3"
+
+[[param]]
+name = "end4"
+type = "int"
+default = "0"
+doc  = "zeros after axis 4"
+
+[[param]]
+name = "end5"
+type = "int"
+default = "0"
+doc  = "zeros after axis 5"
+
+[[param]]
+name = "end6"
+type = "int"
+default = "0"
+doc  = "zeros after axis 6"
+
+[[param]]
+name = "end7"
+type = "int"
+default = "0"
+doc  = "zeros after axis 7"
+
+[[param]]
+name = "end8"
+type = "int"
+default = "0"
+doc  = "zeros after axis 8"
+
+[[param]]
+name = "end9"
+type = "int"
+default = "0"
+doc  = "zeros after axis 9"
+
+[[param]]
+name = "n1out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 1; sets end1 when that is not given"
+
+[[param]]
+name = "n2out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 2; sets end2 when that is not given"
+
+[[param]]
+name = "n3out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 3; sets end3 when that is not given"
+
+[[param]]
+name = "n4out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 4; sets end4 when that is not given"
+
+[[param]]
+name = "n5out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 5; sets end5 when that is not given"
+
+[[param]]
+name = "n6out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 6; sets end6 when that is not given"
+
+[[param]]
+name = "n7out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 7; sets end7 when that is not given"
+
+[[param]]
+name = "n8out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 8; sets end8 when that is not given"
+
+[[param]]
+name = "n9out"
+type = "int"
+default = "beg+n+end"
+doc  = "total samples on axis 9; sets end9 when that is not given"

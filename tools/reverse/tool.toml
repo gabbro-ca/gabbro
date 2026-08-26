@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "reverse"
+summary = "Reverse one or more axes."
+
+[[param]]
+name = "which"
+type = "int"
+default = "1"
+doc  = "bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is both, and so on"
+
+[[param]]
+name = "opt"
+type = "bool"
+default = "true"
+doc  = "rewrite d and o so the coordinates follow the flip; opt=n leaves the header alone"

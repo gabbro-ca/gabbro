@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "transp"
+summary = "Swap two axes of a hypercube."
+
+[[param]]
+name = "plane"
+type = "int"
+default = "12"
+doc  = "the two axes to swap, as two digits, e.g. 13"

@@ -213,6 +213,133 @@ def test_attr(build, work):
               f'{got[key]} vs {want}')
 
 
+## ---- cat -----------------------------------------------------------
+## structure moves values without arithmetic, so every comparison in
+## the structural tools is exact.
+
+def test_cat(build, work):
+    rng = np.random.default_rng(20260829)
+    x = rng.standard_normal((3, 4, 5)).astype('=f4')
+    y = rng.standard_normal((3, 4, 5)).astype('=f4')
+    axes = [rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None),
+            rsf.Axis(3, 1.0, 0.0, None, None)]
+    write_input(work / 'cat_x.rsf', x, axes)
+    write_input(work / 'cat_y.rsf', y, axes)
+
+    for args, ref in [
+        (['axis=1'], np.concatenate([x, y], axis=2)),
+        (['axis=2'], np.concatenate([x, y], axis=1)),
+        (['axis=3'], np.concatenate([x, y], axis=0)),
+        ([],         np.stack([x, y], axis=0)),
+    ]:
+        out = work / 'cat_out.rsf'
+        p = run(build, 'cat', *args, work / 'cat_x.rsf',
+                work / 'cat_y.rsf', '-o', out)
+        check(f'cat {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'cat {" ".join(args) or "new axis"} equals numpy '
+              'concatenate',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+
+## ---- transp --------------------------------------------------------
+
+def test_transp(build, work):
+    rng = np.random.default_rng(20260830)
+    arr = rng.standard_normal((3, 4, 5)).astype('=f4')
+    src = work / 'tr_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+
+    ## rsf axis 1 is the last numpy axis, so plane=ab swaps numpy
+    ## axes -a and -b.
+    for plane, ref in [(12, np.swapaxes(arr, -1, -2)),
+                       (13, np.swapaxes(arr, -1, -3)),
+                       (23, np.swapaxes(arr, -2, -3))]:
+        out = work / 'tr_out.rsf'
+        p = run(build, 'transp', f'plane={plane}', src, out=out)
+        check(f'transp {plane} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'transp {plane} equals numpy swapaxes',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+
+## ---- pad -----------------------------------------------------------
+
+def test_pad(build, work):
+    rng = np.random.default_rng(20260831)
+    arr = rng.standard_normal((4, 6)).astype('=f4')
+    src = work / 'pad_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None)])
+
+    out = work / 'pad_out.rsf'
+    p = run(build, 'pad', 'beg1=2', 'end1=1', 'beg2=1', 'n2out=7',
+            src, out=out)
+    check('pad runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.pad(arr, [(1, 2), (2, 1)])
+        got = read_output(out)
+        check('pad equals numpy pad',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+
+## ---- reverse -------------------------------------------------------
+
+def test_reverse(build, work):
+    rng = np.random.default_rng(20260901)
+    arr = rng.standard_normal((3, 4, 5)).astype('=f4')
+    src = work / 'rev_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+
+    for which, flips in [(1, [2]), (2, [1]), (5, [0, 2]), (7, [0, 1, 2])]:
+        out = work / 'rev_out.rsf'
+        p = run(build, 'reverse', f'which={which}', src, out=out)
+        check(f'reverse {which} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        ref = np.flip(arr, axis=flips)
+        check(f'reverse {which} equals numpy flip',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+
+## ---- put -----------------------------------------------------------
+
+def test_put(build, work):
+    rng = np.random.default_rng(20260902)
+    arr = rng.standard_normal((4, 6)).astype('=f4')
+    src = work / 'put_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None)])
+
+    out = work / 'put_out.rsf'
+    p = run(build, 'put', 'n1=8', 'n2=3', src, out=out)
+    check('put runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        ref = arr.reshape(3, 8)
+        check('put equals numpy reshape',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -270,6 +397,11 @@ def main():
         test_window(build, work)
         test_smooth(build, work)
         test_attr(build, work)
+        test_cat(build, work)
+        test_transp(build, work)
+        test_pad(build, work)
+        test_reverse(build, work)
+        test_put(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
