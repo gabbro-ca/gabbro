@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `973b653` (2026-08-25) docs: a handoff for whoever continues phase 2
 - `2aca40b` (2026-08-25) phase 2: tool.toml is the single source of truth
 - `03d3346` (2026-08-25) docs: record the phase 1 review outcome; enter phase 2
 - `9ba26ed` (2026-08-25) tests: check truncate's return, which glibc insists on
