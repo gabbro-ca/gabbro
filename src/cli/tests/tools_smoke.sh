@@ -503,6 +503,78 @@ check "put wrote nothing from it" "absent" \
 check "put refuses the payload's own keys" "1" \
     "$("$GB"put data_format=native_int < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 
+# ---- scale ---------------------------------------------------------
+check "scale multiplies" \
+    "   0:             2            4            6            8           10" \
+    "$("$GB"scale dscale=2 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "scale accepts the older spelling" \
+    "   0:             2            4            6            8           10" \
+    "$("$GB"scale rscale=2 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+# axis=1 normalizes each trace by its own peak: 3 and 6 here.
+check "scale axis=1 normalizes per trace" \
+    "   0:      0.333333     0.666667            1     0.666667     0.833333" \
+    "$("$GB"scale axis=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "scale axis=2 normalizes the pane" "0.166667" \
+    "$("$GB"scale axis=2 < "$WORK/a.rsf" | "$GB"attr want=min)"
+check "scale refuses a constant and a normalization together" "1" \
+    "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "scale rejects an axis the input lacks" "1" \
+    "$("$GB"scale axis=5 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- add -----------------------------------------------------------
+check "add sums element by element" \
+    "   0:             2            4            6            8           10" \
+    "$("$GB"add "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "add scale=1,-1 cancels" "0" \
+    "$("$GB"add scale=1,-1 "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"attr want=norm)"
+check "add mode=mul multiplies" \
+    "   0:             1            4            9           16           25" \
+    "$("$GB"add mode=mul "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "add mode=div divides" "1" \
+    "$("$GB"add mode=div "$WORK/a.rsf" "$WORK/a.rsf" | "$GB"attr want=max)"
+# the constant is added before the factor: (1+10)*2 is 22.
+check "add applies add before scale" "22" \
+    "$("$GB"add scale=2 add=10 "$WORK/a.rsf" | "$GB"disfil | sed -n 1p \
+       | sed 's/ *0: *//' | cut -d' ' -f1)"
+check "add refuses a shape mismatch" "1" \
+    "$("$GB"add "$WORK/a.rsf" "$WORK/c4.rsf" >/dev/null 2>&1; echo $?)"
+check "add refuses non-float data" "1" \
+    "$("$GB"add "$WORK/a.rsf" "$WORK/ci.rsf" >/dev/null 2>&1; echo $?)"
+check "add rejects an unknown mode" "1" \
+    "$("$GB"add mode=q "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+
+# ---- math ----------------------------------------------------------
+check "math arithmetic over the input" \
+    "   0:             3            5            7            9           11" \
+    "$("$GB"math expr='input*2+1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+# x1 is the coordinate o1+i*d1: -1, -0.5, 0 here.
+check "math x1 is the axis 1 coordinate" \
+    "   0:            -1         -0.5            0           -1         -0.5" \
+    "$("$GB"math expr='x1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "math x2 is the axis 2 coordinate" \
+    "   0:             0            0            0            2            2" \
+    "$("$GB"math expr='x2' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "math generates from a shape" \
+    "   0:             0            1            4            9" \
+    "$("$GB"math n1=4 d1=1 o1=0 expr='x1^2' | "$GB"disfil)"
+check "math knows pi" "-1" \
+    "$("$GB"math n1=1 expr='cos(pi)' | "$GB"disfil | sed 's/ *0: *//')"
+check "math power associates right" "512" \
+    "$("$GB"math n1=1 expr='2^3^2' | "$GB"disfil | sed 's/ *0: *//')"
+check "math binds a file variable" "0" \
+    "$("$GB"math y="$WORK/a.rsf" expr='input-y' < "$WORK/a.rsf" \
+       | "$GB"attr want=norm)"
+check "math rejects a broken expression" "1" \
+    "$("$GB"math expr='input*' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "math rejects an unknown function" "1" \
+    "$("$GB"math expr='foo(input)' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "math rejects a key the expression never uses" "1" \
+    "$("$GB"math expr='input' stray=3 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "math requires expr" "1" \
+    "$("$GB"math < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "math refuses input in generator mode" "1" \
+    "$("$GB"math n1=5 expr='input' >/dev/null 2>&1; echo $?)"
+
 # ---- the phase 2 exit pipeline -------------------------------------
 # PLAN sect. 8: spike | window | smooth | attr against an analytic
 # reference. a 2-high spike lands at local index 2 of 5 after the
@@ -521,12 +593,12 @@ check "pipeline max"     "1"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.* max =
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -544,7 +616,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 16))
+    skips=$((skips + 19))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -570,7 +642,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "13" \
+check "list names every tool" "16" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

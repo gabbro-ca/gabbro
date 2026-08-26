@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "add"
+summary = "Combine files element by element."
+
+[[param]]
+name = "mode"
+type = "enum"
+default = "add"
+doc  = "add, mul, or div"
+
+[[param]]
+name = "scale"
+type = "string"
+default = "1"
+doc  = "factors, comma-separated, one per input; a short list repeats its last entry"
+
+[[param]]
+name = "add"
+type = "string"
+default = "0"
+doc  = "constants added to each input before its factor, same list rules"

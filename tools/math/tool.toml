@@ -1,0 +1,283 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "math"
+summary = "Evaluate an expression over data and coordinates."
+
+# any other key names a file variable, e.g. y=other.rsf
+open_params = true
+
+[[param]]
+name = "expr"
+type = "string"
+doc  = "the expression; input is the data, x1..x9 the coordinates, pi itself"
+
+[[param]]
+name = "n1"
+type = "int"
+doc  = "samples on axis 1 when generating without an input"
+
+[[param]]
+name = "n2"
+type = "int"
+default = "1"
+doc  = "samples on axis 2 when generating without an input"
+
+[[param]]
+name = "n3"
+type = "int"
+default = "1"
+doc  = "samples on axis 3 when generating without an input"
+
+[[param]]
+name = "n4"
+type = "int"
+default = "1"
+doc  = "samples on axis 4 when generating without an input"
+
+[[param]]
+name = "n5"
+type = "int"
+default = "1"
+doc  = "samples on axis 5 when generating without an input"
+
+[[param]]
+name = "n6"
+type = "int"
+default = "1"
+doc  = "samples on axis 6 when generating without an input"
+
+[[param]]
+name = "n7"
+type = "int"
+default = "1"
+doc  = "samples on axis 7 when generating without an input"
+
+[[param]]
+name = "n8"
+type = "int"
+default = "1"
+doc  = "samples on axis 8 when generating without an input"
+
+[[param]]
+name = "n9"
+type = "int"
+default = "1"
+doc  = "samples on axis 9 when generating without an input"
+
+[[param]]
+name = "d1"
+type = "float"
+default = "0.004"
+doc  = "sampling interval on axis 1 when generating"
+
+[[param]]
+name = "d2"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 2 when generating"
+
+[[param]]
+name = "d3"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 3 when generating"
+
+[[param]]
+name = "d4"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 4 when generating"
+
+[[param]]
+name = "d5"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 5 when generating"
+
+[[param]]
+name = "d6"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 6 when generating"
+
+[[param]]
+name = "d7"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 7 when generating"
+
+[[param]]
+name = "d8"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 8 when generating"
+
+[[param]]
+name = "d9"
+type = "float"
+default = "0.1"
+doc  = "sampling interval on axis 9 when generating"
+
+[[param]]
+name = "o1"
+type = "float"
+default = "0"
+doc  = "origin of axis 1 when generating"
+
+[[param]]
+name = "o2"
+type = "float"
+default = "0"
+doc  = "origin of axis 2 when generating"
+
+[[param]]
+name = "o3"
+type = "float"
+default = "0"
+doc  = "origin of axis 3 when generating"
+
+[[param]]
+name = "o4"
+type = "float"
+default = "0"
+doc  = "origin of axis 4 when generating"
+
+[[param]]
+name = "o5"
+type = "float"
+default = "0"
+doc  = "origin of axis 5 when generating"
+
+[[param]]
+name = "o6"
+type = "float"
+default = "0"
+doc  = "origin of axis 6 when generating"
+
+[[param]]
+name = "o7"
+type = "float"
+default = "0"
+doc  = "origin of axis 7 when generating"
+
+[[param]]
+name = "o8"
+type = "float"
+default = "0"
+doc  = "origin of axis 8 when generating"
+
+[[param]]
+name = "o9"
+type = "float"
+default = "0"
+doc  = "origin of axis 9 when generating"
+
+[[param]]
+name = "label1"
+type = "string"
+default = "Time"
+doc  = "label of axis 1 when generating"
+
+[[param]]
+name = "label2"
+type = "string"
+default = "Distance"
+doc  = "label of axis 2 when generating"
+
+[[param]]
+name = "label3"
+type = "string"
+default = "Distance"
+doc  = "label of axis 3 when generating"
+
+[[param]]
+name = "label4"
+type = "string"
+default = "Distance"
+doc  = "label of axis 4 when generating"
+
+[[param]]
+name = "label5"
+type = "string"
+default = "Distance"
+doc  = "label of axis 5 when generating"
+
+[[param]]
+name = "label6"
+type = "string"
+default = "Distance"
+doc  = "label of axis 6 when generating"
+
+[[param]]
+name = "label7"
+type = "string"
+default = "Distance"
+doc  = "label of axis 7 when generating"
+
+[[param]]
+name = "label8"
+type = "string"
+default = "Distance"
+doc  = "label of axis 8 when generating"
+
+[[param]]
+name = "label9"
+type = "string"
+default = "Distance"
+doc  = "label of axis 9 when generating"
+
+[[param]]
+name = "unit1"
+type = "string"
+default = "s"
+doc  = "unit of axis 1 when generating"
+
+[[param]]
+name = "unit2"
+type = "string"
+default = "km"
+doc  = "unit of axis 2 when generating"
+
+[[param]]
+name = "unit3"
+type = "string"
+default = "km"
+doc  = "unit of axis 3 when generating"
+
+[[param]]
+name = "unit4"
+type = "string"
+default = "km"
+doc  = "unit of axis 4 when generating"
+
+[[param]]
+name = "unit5"
+type = "string"
+default = "km"
+doc  = "unit of axis 5 when generating"
+
+[[param]]
+name = "unit6"
+type = "string"
+default = "km"
+doc  = "unit of axis 6 when generating"
+
+[[param]]
+name = "unit7"
+type = "string"
+default = "km"
+doc  = "unit of axis 7 when generating"
+
+[[param]]
+name = "unit8"
+type = "string"
+default = "km"
+doc  = "unit of axis 8 when generating"
+
+[[param]]
+name = "unit9"
+type = "string"
+default = "km"
+doc  = "unit of axis 9 when generating"

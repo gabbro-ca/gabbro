@@ -280,7 +280,7 @@ int main(void)
     CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
 
     /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 13);
+    CHECK_INT(gb_tool_count, 16);
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));
@@ -294,6 +294,9 @@ int main(void)
     CHECK_NOT_NULL(gb_tool_find("pad"));
     CHECK_NOT_NULL(gb_tool_find("reverse"));
     CHECK_NOT_NULL(gb_tool_find("put"));
+    CHECK_NOT_NULL(gb_tool_find("scale"));
+    CHECK_NOT_NULL(gb_tool_find("add"));
+    CHECK_NOT_NULL(gb_tool_find("math"));
     CHECK_NULL(gb_tool_find("nosuchtool"));
     CHECK_NULL(gb_tool_find(NULL));
 

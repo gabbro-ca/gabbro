@@ -39,40 +39,6 @@ static void usage(void)
             "`spike n1=100` is one hundred ones.\n");
 }
 
-/* parse a comma-separated list of at most nsp doubles into out,
- * repeating the last entry to fill. returns 0, or -1 with a message
- * on stderr naming the offending parameter. */
-static int parse_list(const char *what, const char *str, int nsp, double *out)
-{
-    const char *p = str;
-    int         got = 0;
-
-    for (;;) {
-        char  *end;
-        double v = strtod(p, &end);
-
-        if (end == p) {
-            fprintf(stderr, "spike: %s: cannot parse '%s'\n", what, str);
-            return -1;
-        }
-        if (got == nsp) {
-            fprintf(stderr, "spike: %s lists more than nsp=%d entries\n",
-                    what, nsp);
-            return -1;
-        }
-        out[got++] = v;
-        p = end;
-        if (*p == '\0') break;
-        if (*p != ',') {
-            fprintf(stderr, "spike: %s: cannot parse '%s'\n", what, str);
-            return -1;
-        }
-        p++;
-    }
-    while (got < nsp) { out[got] = out[got - 1]; got++; }
-    return 0;
-}
-
 int gb_tool_spike(int argc, char **argv)
 {
     gb_args   a;
@@ -155,7 +121,8 @@ int gb_tool_spike(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (parse_list("mag", gbcli_str(&a, "mag", "1"), nsp, mag) != 0) {
+        if (gbcli_list("spike", "mag",
+                       gbcli_str(&a, "mag", "1"), nsp, mag) != 0) {
             rc = 1;
             goto done;
         }
@@ -163,7 +130,8 @@ int gb_tool_spike(int argc, char **argv)
             char key[16];
 
             snprintf(key, sizeof key, "k%d", ax);
-            if (parse_list(key, gbcli_str(&a, key, "0"), nsp, kd) != 0) {
+            if (gbcli_list("spike", key,
+                           gbcli_str(&a, key, "0"), nsp, kd) != 0) {
                 rc = 1;
                 goto done;
             }

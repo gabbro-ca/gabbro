@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `43d2cc7` (2026-08-25) tools: cat's frame covers every input's axes
 - `987326b` (2026-08-25) tools: initialize cat's handle table where gcc can see it
 - `256f9e2` (2026-08-25) tools: the structural five, cat transp pad reverse put
 - `80a845a` (2026-08-25) tools: room for the axis-key formatting gcc reasons about

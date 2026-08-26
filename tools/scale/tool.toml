@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "scale"
+summary = "Multiply by a constant, or normalize blockwise."
+
+[[param]]
+name = "dscale"
+type = "float"
+default = "1"
+doc  = "multiply every value by this"
+
+[[param]]
+name = "rscale"
+type = "float"
+default = "1"
+doc  = "same as dscale, in the older spelling"
+
+[[param]]
+name = "axis"
+type = "int"
+default = "0"
+doc  = "normalize instead: divide each block of the first axis..axis axes by its own largest magnitude"

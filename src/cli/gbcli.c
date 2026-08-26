@@ -197,6 +197,40 @@ int gbcli_bool(const gb_args *a, const char *key, int def)
     return def;
 }
 
+int gbcli_list(const char *prog, const char *what, const char *str,
+               int n, double *out)
+{
+    const char *p = str;
+    int         got = 0;
+
+    for (;;) {
+        char  *end;
+        double v = strtod(p, &end);
+
+        if (end == p) {
+            fprintf(stderr, "%s: %s: cannot parse '%s'\n",
+                    prog, what, str);
+            return -1;
+        }
+        if (got == n) {
+            fprintf(stderr, "%s: %s lists more than %d entries\n",
+                    prog, what, n);
+            return -1;
+        }
+        out[got++] = v;
+        p = end;
+        if (*p == '\0') break;
+        if (*p != ',') {
+            fprintf(stderr, "%s: %s: cannot parse '%s'\n",
+                    prog, what, str);
+            return -1;
+        }
+        p++;
+    }
+    while (got < n) { out[got] = out[got - 1]; got++; }
+    return 0;
+}
+
 int gbcli_npos(const gb_args *a)
 {
     return a->npos;

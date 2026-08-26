@@ -340,6 +340,122 @@ def test_put(build, work):
               f'shape {got.shape} vs {ref.shape}')
 
 
+## ---- scale ---------------------------------------------------------
+
+def test_scale(build, work):
+    rng = np.random.default_rng(20260903)
+    arr = rng.standard_normal((4, 6)).astype('=f4')
+    src = work / 'sc_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None)])
+
+    out = work / 'sc_out.rsf'
+    p = run(build, 'scale', 'dscale=-2.5', src, out=out)
+    check('scale dscale runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        ref = (arr.astype('=f8') * -2.5)
+        check('scale dscale matches numpy',
+              np.allclose(got, ref, rtol=1e-6, atol=0),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    for axis, ref in [
+        (1, arr.astype('=f8') /
+            np.max(np.abs(arr.astype('=f8')), axis=1, keepdims=True)),
+        (2, arr.astype('=f8') / np.max(np.abs(arr.astype('=f8')))),
+    ]:
+        p = run(build, 'scale', f'axis={axis}', src, out=out)
+        check(f'scale axis={axis} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'scale axis={axis} matches numpy',
+              np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+
+## ---- add -----------------------------------------------------------
+
+def test_add(build, work):
+    rng = np.random.default_rng(20260904)
+    x = rng.standard_normal((4, 6)).astype('=f4')
+    y = rng.standard_normal((4, 6)).astype('=f4')
+    axes = [rsf.Axis(6, 0.5, -1.0, 'Time', 's'),
+            rsf.Axis(4, 2.0, 10.0, None, None)]
+    write_input(work / 'ad_x.rsf', x, axes)
+    write_input(work / 'ad_y.rsf', y, axes)
+
+    xd = x.astype('=f8')
+    yd = y.astype('=f8')
+    for args, ref in [
+        ([],                          xd + yd),
+        (['scale=2,-1'],              2 * xd - yd),
+        (['scale=2,3', 'add=1,-1'],   2 * (xd + 1) + 3 * (yd - 1)),
+        (['mode=mul'],                xd * yd),
+        (['mode=div'],                xd / yd),
+    ]:
+        out = work / 'ad_out.rsf'
+        p = run(build, 'add', *args, work / 'ad_x.rsf',
+                work / 'ad_y.rsf', '-o', out)
+        check(f'add {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'add {" ".join(args) or "plain"} matches numpy',
+              np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+
+## ---- math ----------------------------------------------------------
+
+def test_math(build, work):
+    rng = np.random.default_rng(20260905)
+    arr = (rng.standard_normal((3, 8)) * 0.5).astype('=f4')
+    var = (rng.standard_normal((3, 8)) * 0.5).astype('=f4')
+    axes = [rsf.Axis(8, 0.25, -1.0, 'Time', 's'),
+            rsf.Axis(3, 2.0, 10.0, None, None)]
+    write_input(work / 'ma_in.rsf', arr, axes)
+    write_input(work / 'ma_y.rsf', var, axes)
+
+    x1 = -1.0 + 0.25 * np.arange(8)
+    x2 = (10.0 + 2.0 * np.arange(3))[:, None]
+    a  = arr.astype('=f8')
+    y  = var.astype('=f8')
+    cases = [
+        ('input*2+1',              2 * a + 1,                       []),
+        ('sin(2*pi*x1)+input^2',   np.sin(2 * np.pi * x1) + a ** 2, []),
+        ('x2*exp(-abs(input))',    x2 * np.exp(-np.abs(a)),         []),
+        ('input-2*y',              a - 2 * y,                       ['y=' + str(work / 'ma_y.rsf')]),
+        ('-input^2',               -(a ** 2),                       []),
+    ]
+    for expr, ref, extra in cases:
+        out = work / 'ma_out.rsf'
+        p = run(build, 'math', f'expr={expr}', *extra,
+                work / 'ma_in.rsf', out=out)
+        check(f'math {expr} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'math {expr} matches numpy',
+              np.allclose(got, ref, rtol=1e-6, atol=1e-7),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    out = work / 'ma_gen.rsf'
+    p = run(build, 'math', 'n1=64', 'd1=0.125', 'o1=-4', 'n2=3',
+            'd2=1', 'o2=5', 'expr=cos(x1)*x2^2', out=out)
+    check('math generator runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        g1  = -4.0 + 0.125 * np.arange(64)
+        g2  = (5.0 + 1.0 * np.arange(3))[:, None]
+        ref = np.cos(g1) * g2 ** 2
+        got = read_output(out)
+        check('math generator matches numpy',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-7),
+              f'shape {got.shape} vs {ref.shape}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -402,6 +518,9 @@ def main():
         test_pad(build, work)
         test_reverse(build, work)
         test_put(build, work)
+        test_scale(build, work)
+        test_add(build, work)
+        test_math(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

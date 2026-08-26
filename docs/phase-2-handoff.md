@@ -18,13 +18,17 @@ Phase 2 entered 2026-08-26 and its foundation is landed:
   `src/cli/tools.c` (param tables + registry), `tools_decl.h`,
   `tools.mk`, and `tools.cmake`. Generated files are committed and
   marked; `codegen.py --check` fails ci if they drift from the toml.
-- Thirteen tools exist: `in attr disfil cp dd spike window smooth
-  cat transp pad reverse put`. Twelve Tier 1 tools remain (PLAN
-  sect. 5.4): `math add scale noise stack spray interleave cut mask
+- Sixteen tools exist: `in attr disfil cp dd spike window smooth
+  cat transp pad reverse put scale add math`. Nine Tier 1 tools
+  remain (PLAN sect. 5.4): `noise stack spray interleave cut mask
   headermath sort rotate`.
-- `put` is the one tool with `open_params = true` in its toml: the
-  parser admits keys nobody declared, because its business is
-  exactly those keys. Everything else stays strict.
+- `put` and `math` carry `open_params = true` in their tomls: the
+  parser admits keys nobody declared, because put's business is
+  exactly those keys and math binds them to files. math refuses a
+  key its expression never uses, so a typo still cannot ride.
+  Everything else stays strict. math's expression is `expr=`, not
+  the reference's output=, which our grammar already means as the
+  destination.
 
 **Phase 2 exit (PLAN sect. 8):** `gbspike | gbwindow | gbsmooth |
 gbattr` correct against an analytic reference; `gb describe` schema
@@ -129,7 +133,7 @@ proves nothing about the ubuntu jobs.
 1. Done: `spike`, `window`, `smooth`. The exit pipeline measures
    green; see sect. 1.
 2. Done: `cat transp pad reverse put`.
-3. The arithmetic family (`math add scale`), then the rest of Tier 1.
+3. Done: `scale add math`. The rest of Tier 1 is next.
 4. Along the way, the codegen items PLAN sect. 5.1 lists that are
    not yet emitted: `--help` text from the toml, per-tool
    `_params.h` typed parsers, python wrappers, `docs/tools/*.md`,

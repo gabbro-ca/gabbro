@@ -80,6 +80,12 @@ double      gbcli_float(const gb_args *a, const char *key, double      def);
 const char *gbcli_str  (const gb_args *a, const char *key, const char *def);
 int         gbcli_bool (const gb_args *a, const char *key, int         def);
 
+/* parse a comma-separated list of at most n doubles into out,
+ * repeating the last entry to fill. returns 0, or -1 with a message
+ * on stderr naming the tool and the offending parameter. */
+int gbcli_list(const char *prog, const char *what, const char *str,
+               int n, double *out);
+
 int         gbcli_npos(const gb_args *a);
 const char *gbcli_pos (const gb_args *a, int i);
 

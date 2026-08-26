@@ -21,6 +21,16 @@ const gb_param gb_universal_params[] = {
 const int gb_universal_count =
     (int)(sizeof gb_universal_params / sizeof gb_universal_params[0]);
 
+static const gb_param params_add[] = {
+    { "mode",  "enum",   "add", "add, mul, or div" },
+    { "scale", "string", "1",
+      "factors, comma-separated, one per input; a short list "
+      "repeats its last entry" },
+    { "add",   "string", "0",
+      "constants added to each input before its factor, same list "
+      "rules" },
+};
+
 static const gb_param params_attr[] = {
     { "want", "enum", NULL,
       "print one statistic bare: rms, mean, norm, variance, stddev, "
@@ -54,6 +64,75 @@ static const gb_param params_disfil[] = {
 static const gb_param params_in[] = {
     { "json", "bool", "false",
       "emit one json object per file instead of the text report" },
+};
+
+static const gb_param params_math[] = {
+    { "expr",   "string", NULL,
+      "the expression; input is the data, x1..x9 the coordinates, "
+      "pi itself" },
+    { "n1",     "int",    NULL,
+      "samples on axis 1 when generating without an input" },
+    { "n2",     "int",    "1",
+      "samples on axis 2 when generating without an input" },
+    { "n3",     "int",    "1",
+      "samples on axis 3 when generating without an input" },
+    { "n4",     "int",    "1",
+      "samples on axis 4 when generating without an input" },
+    { "n5",     "int",    "1",
+      "samples on axis 5 when generating without an input" },
+    { "n6",     "int",    "1",
+      "samples on axis 6 when generating without an input" },
+    { "n7",     "int",    "1",
+      "samples on axis 7 when generating without an input" },
+    { "n8",     "int",    "1",
+      "samples on axis 8 when generating without an input" },
+    { "n9",     "int",    "1",
+      "samples on axis 9 when generating without an input" },
+    { "d1",     "float",  "0.004",
+      "sampling interval on axis 1 when generating" },
+    { "d2",     "float",  "0.1",
+      "sampling interval on axis 2 when generating" },
+    { "d3",     "float",  "0.1",
+      "sampling interval on axis 3 when generating" },
+    { "d4",     "float",  "0.1",
+      "sampling interval on axis 4 when generating" },
+    { "d5",     "float",  "0.1",
+      "sampling interval on axis 5 when generating" },
+    { "d6",     "float",  "0.1",
+      "sampling interval on axis 6 when generating" },
+    { "d7",     "float",  "0.1",
+      "sampling interval on axis 7 when generating" },
+    { "d8",     "float",  "0.1",
+      "sampling interval on axis 8 when generating" },
+    { "d9",     "float",  "0.1",
+      "sampling interval on axis 9 when generating" },
+    { "o1",     "float",  "0",        "origin of axis 1 when generating" },
+    { "o2",     "float",  "0",        "origin of axis 2 when generating" },
+    { "o3",     "float",  "0",        "origin of axis 3 when generating" },
+    { "o4",     "float",  "0",        "origin of axis 4 when generating" },
+    { "o5",     "float",  "0",        "origin of axis 5 when generating" },
+    { "o6",     "float",  "0",        "origin of axis 6 when generating" },
+    { "o7",     "float",  "0",        "origin of axis 7 when generating" },
+    { "o8",     "float",  "0",        "origin of axis 8 when generating" },
+    { "o9",     "float",  "0",        "origin of axis 9 when generating" },
+    { "label1", "string", "Time",     "label of axis 1 when generating" },
+    { "label2", "string", "Distance", "label of axis 2 when generating" },
+    { "label3", "string", "Distance", "label of axis 3 when generating" },
+    { "label4", "string", "Distance", "label of axis 4 when generating" },
+    { "label5", "string", "Distance", "label of axis 5 when generating" },
+    { "label6", "string", "Distance", "label of axis 6 when generating" },
+    { "label7", "string", "Distance", "label of axis 7 when generating" },
+    { "label8", "string", "Distance", "label of axis 8 when generating" },
+    { "label9", "string", "Distance", "label of axis 9 when generating" },
+    { "unit1",  "string", "s",        "unit of axis 1 when generating" },
+    { "unit2",  "string", "km",       "unit of axis 2 when generating" },
+    { "unit3",  "string", "km",       "unit of axis 3 when generating" },
+    { "unit4",  "string", "km",       "unit of axis 4 when generating" },
+    { "unit5",  "string", "km",       "unit of axis 5 when generating" },
+    { "unit6",  "string", "km",       "unit of axis 6 when generating" },
+    { "unit7",  "string", "km",       "unit of axis 7 when generating" },
+    { "unit8",  "string", "km",       "unit of axis 8 when generating" },
+    { "unit9",  "string", "km",       "unit of axis 9 when generating" },
 };
 
 static const gb_param params_pad[] = {
@@ -115,6 +194,14 @@ static const gb_param params_reverse[] = {
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
       "leaves the header alone" },
+};
+
+static const gb_param params_scale[] = {
+    { "dscale", "float", "1", "multiply every value by this" },
+    { "rscale", "float", "1", "same as dscale, in the older spelling" },
+    { "axis",   "int",   "0",
+      "normalize instead: divide each block of the first axis..axis "
+      "axes by its own largest magnitude" },
 };
 
 static const gb_param params_smooth[] = {
@@ -347,6 +434,8 @@ static const gb_param params_window[] = {
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
+    { "add",    "Combine files element by element.",
+      params_add, NP(params_add), 0, gb_tool_add },
     { "attr",   "Report statistics over the values in a file.",
       params_attr, NP(params_attr), 0, gb_tool_attr },
     { "cat",    "Concatenate files along an axis.",
@@ -359,12 +448,16 @@ const gb_tool gb_tools[] = {
       params_disfil, NP(params_disfil), 0, gb_tool_disfil },
     { "in",     "Report the shape, format, and size of a file.",
       params_in, NP(params_in), 0, gb_tool_in },
+    { "math",   "Evaluate an expression over data and coordinates.",
+      params_math, NP(params_math), 1, gb_tool_math },
     { "pad",    "Pad a hypercube with zeros.",
       params_pad, NP(params_pad), 0, gb_tool_pad },
     { "put",    "Set header keys, leaving the payload alone.",
       params_put, 0, 1, gb_tool_put },
     { "reverse","Reverse one or more axes.",
       params_reverse, NP(params_reverse), 0, gb_tool_reverse },
+    { "scale",  "Multiply by a constant, or normalize blockwise.",
+      params_scale, NP(params_scale), 0, gb_tool_scale },
     { "smooth", "Triangle smoothing along any set of axes.",
       params_smooth, NP(params_smooth), 0, gb_tool_smooth },
     { "spike",  "Generate a hypercube of spikes on a zero background.",
