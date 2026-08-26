@@ -15,6 +15,7 @@ int gb_tool_cp        (int argc, char **argv);
 int gb_tool_cut       (int argc, char **argv);
 int gb_tool_dd        (int argc, char **argv);
 int gb_tool_disfil    (int argc, char **argv);
+int gb_tool_headermath(int argc, char **argv);
 int gb_tool_in        (int argc, char **argv);
 int gb_tool_interleave(int argc, char **argv);
 int gb_tool_mask      (int argc, char **argv);

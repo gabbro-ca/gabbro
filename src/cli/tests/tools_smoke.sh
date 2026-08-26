@@ -727,6 +727,33 @@ check "noise rejects an unknown type" "1" \
 check "noise keeps var= and range= apart" "1" \
     "$("$GB"noise type=uniform var=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 
+# ---- headermath ----------------------------------------------------
+# the fixture as an int table: 3 named rows, 2 traces, rows r1..r3
+# holding 1,2,3 and 4,5,6.
+"$GB"dd type=int "$WORK/a.rsf" "$WORK/hm.rsf"
+"$GB"put key1=r1 key2=r2 key3=r3 "$WORK/hm.rsf" "$WORK/hmk.rsf"
+check "headermath reads a named row" \
+    "   0:            20           50" \
+    "$("$GB"headermath expr='r2*10' < "$WORK/hmk.rsf" | "$GB"disfil)"
+check "headermath N is the trace index" \
+    "   0:             0            1" \
+    "$("$GB"headermath expr='N' < "$WORK/hmk.rsf" | "$GB"disfil)"
+check "headermath combines rows" \
+    "   0:             2            2" \
+    "$("$GB"headermath expr='r3-r1' < "$WORK/hmk.rsf" | "$GB"disfil)"
+# a float table works the same way.
+"$GB"put key1=r1 key2=r2 key3=r3 "$WORK/a.rsf" "$WORK/hmf.rsf"
+check "headermath reads a float table" \
+    "   0:             6           15" \
+    "$("$GB"headermath expr='r1+r2+r3' < "$WORK/hmf.rsf" | "$GB"disfil)"
+check "headermath collapses axis 1 and writes float" \
+    "    esize=4 type=float form=native " \
+    "$("$GB"headermath expr='N' < "$WORK/hmk.rsf" | "$GB"in | sed -n 3p)"
+check "headermath rejects a name no key gives" "1" \
+    "$("$GB"headermath expr='depth' < "$WORK/hmk.rsf" >/dev/null 2>&1; echo $?)"
+check "headermath requires expr" "1" \
+    "$("$GB"headermath < "$WORK/hmk.rsf" >/dev/null 2>&1; echo $?)"
+
 # ---- the phase 2 exit pipeline -------------------------------------
 # PLAN sect. 8: spike | window | smooth | attr against an analytic
 # reference. a 2-high spike lands at local index 2 of 5 after the
@@ -745,12 +772,12 @@ check "pipeline max"     "1"   "$(printf '%s\n' "$PIPE_OUT" | sed -n 's/.* max =
 # the flow engine reads this to resolve parameter defaults before it
 # computes a task key, and to reject a typo at plan time. --describe
 # must exit zero regardless; parsing what it says needs python3.
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave noise; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave noise headermath; do
     check "$t --describe exits 0" "0" \
         "$("$GB"$t --describe > /dev/null 2>&1; echo $?)"
 done
 if [ -n "$PY" ]; then
-for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave noise; do
+for t in in attr disfil cp dd spike window smooth cat transp pad reverse put scale add math stack spray rotate sort cut mask interleave noise headermath; do
     check "$t --describe is valid json naming itself" "$t" \
         "$("$GB"$t --describe 2>/dev/null | python3 -c \
            'import json,sys; print(json.load(sys.stdin)["name"])' 2>/dev/null)"
@@ -768,7 +795,7 @@ check "describe lists the universal options too" "yes" \
 names=[p["name"] for p in d["universal"]]
 print("yes" if "output" in names and "help" in names else "no")')"
 else
-    skips=$((skips + 27))
+    skips=$((skips + 28))
 fi
 
 # ---- unknown options ------------------------------------------------
@@ -794,7 +821,7 @@ check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "24" \
+check "list names every tool" "25" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \

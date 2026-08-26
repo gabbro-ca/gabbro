@@ -635,6 +635,38 @@ def test_noise(build, work):
           'identity broken')
 
 
+## ---- headermath ----------------------------------------------------
+
+def test_headermath(build, work):
+    rng  = np.random.default_rng(20260909)
+    tbl  = rng.integers(-500, 500, size=(40, 3)).astype('=i4')
+    src  = work / 'hm_in.rsf'
+    with rsf.create(src, axes=[
+            rsf.Axis(3, 1.0, 0.0, None, None),
+            rsf.Axis(40, 1.0, 0.0, None, None)],
+            data_format='native_int',
+            keys={'key1': 'tracl', 'key2': 'offset',
+                  'key3': 'depth'}) as w:
+        w.array[:] = tbl
+
+    t = tbl.astype('=f8')
+    for expr, ref in [
+        ('offset/2 - depth', t[:, 1] / 2 - t[:, 2]),
+        ('N*10 + tracl',     10.0 * np.arange(40) + t[:, 0]),
+        ('abs(offset)^0.5',  np.abs(t[:, 1]) ** 0.5),
+    ]:
+        out = work / 'hm_out.rsf'
+        p = run(build, 'headermath', f'expr={expr}', src, out=out)
+        check(f'headermath {expr} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out).ravel()
+        check(f'headermath {expr} matches numpy',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-7),
+              f'shape {got.shape} vs {ref.shape}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -703,6 +735,7 @@ def main():
         test_stack(build, work)
         test_structure2(build, work)
         test_noise(build, work)
+        test_headermath(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

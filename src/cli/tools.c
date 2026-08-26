@@ -163,6 +163,12 @@ static const gb_param params_disfil[] = {
     { "count",  "int", "0",  "stop after this many elements; 0 means all" },
 };
 
+static const gb_param params_headermath[] = {
+    { "expr", "string", NULL,
+      "the expression; rows go by the names key1..keyN give them, "
+      "and N is the trace index" },
+};
+
 static const gb_param params_in[] = {
     { "json", "bool", "false",
       "emit one json object per file instead of the text report" },
@@ -612,6 +618,8 @@ const gb_tool gb_tools[] = {
       params_dd, NP(params_dd), 0, gb_tool_dd },
     { "disfil",    "Print element values with their indices.",
       params_disfil, NP(params_disfil), 0, gb_tool_disfil },
+    { "headermath","Evaluate an expression over a table of trace headers.",
+      params_headermath, NP(params_headermath), 0, gb_tool_headermath },
     { "in",        "Report the shape, format, and size of a file.",
       params_in, NP(params_in), 0, gb_tool_in },
     { "interleave","Merge files plane by plane along an axis.",

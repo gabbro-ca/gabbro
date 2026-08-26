@@ -18,10 +18,11 @@ Phase 2 entered 2026-08-26 and its foundation is landed:
   `src/cli/tools.c` (param tables + registry), `tools_decl.h`,
   `tools.mk`, and `tools.cmake`. Generated files are committed and
   marked; `codegen.py --check` fails ci if they drift from the toml.
-- Sixteen tools exist: `in attr disfil cp dd spike window smooth
-  cat transp pad reverse put scale add math`. Nine Tier 1 tools
-  remain (PLAN sect. 5.4): `noise stack spray interleave cut mask
-  headermath sort rotate`.
+- All 25 Tier 1 tools exist (PLAN sect. 5.4): `in attr disfil cp
+  dd spike window smooth cat transp pad reverse put scale add math
+  stack spray rotate sort cut mask interleave noise headermath`.
+  The expression engine behind math and headermath is shared
+  (src/cli/gbexpr.c); window and cut share gbcli_axis_window.
 - `put` and `math` carry `open_params = true` in their tomls: the
   parser admits keys nobody declared, because put's business is
   exactly those keys and math binds them to files. math refuses a
@@ -133,7 +134,11 @@ proves nothing about the ubuntu jobs.
 1. Done: `spike`, `window`, `smooth`. The exit pipeline measures
    green; see sect. 1.
 2. Done: `cat transp pad reverse put`.
-3. Done: `scale add math`. The rest of Tier 1 is next.
+3. Done: `scale add math`, then `stack spray rotate sort cut mask
+   interleave`, then `noise` (own deterministic rng: splitmix64 and
+   the polar method, statistical reference tests), then
+   `headermath`. Tier 1 is complete; what remains of phase 2 is the
+   codegen items below and the phase gate review.
 4. Along the way, the codegen items PLAN sect. 5.1 lists that are
    not yet emitted: `--help` text from the toml, per-tool
    `_params.h` typed parsers, python wrappers, `docs/tools/*.md`,

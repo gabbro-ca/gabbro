@@ -94,6 +94,7 @@ SCRATCH    = $(BUILD)/scratch
 include src/cli/tools.mk
 
 CLI_SRC = src/cli/gbcli.c  \
+          src/cli/gbexpr.c \
           src/cli/gbutil.c \
           src/cli/main.c   \
           src/cli/tools.c  \

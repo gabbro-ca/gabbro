@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "headermath"
+summary = "Evaluate an expression over a table of trace headers."
+
+[[param]]
+name = "expr"
+type = "string"
+doc  = "the expression; rows go by the names key1..keyN give them, and N is the trace index"
