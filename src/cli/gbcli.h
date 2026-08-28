@@ -122,6 +122,11 @@ const char *gbcli_output(const gb_args *a, int pos_idx);
 int gbcli_wants_usage(const gb_args *a, int argc);
 
 void gbcli_usage_head(const char *prog, const char *summary);
+
+/* the generated parameter reference, printed to stderr after a
+ * tool's curated usage text: --help shows the full reference, per
+ * PLAN.md sect. 5.2, without any of it being hand-maintained. */
+void gbcli_usage_tail(const struct gb_tool *tool);
 int  gbcli_fail      (const char *prog, const gb_error *err);   /* returns 1 */
 
 #endif /* GBCLI_H */

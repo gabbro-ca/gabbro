@@ -194,6 +194,7 @@ int gb_tool_dd(int argc, char **argv)
     }
     if (gbcli_wants_usage(&a, argc)) {
         usage();
+        if (a.help) gbcli_usage_tail(gb_tool_find("dd"));
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

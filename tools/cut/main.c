@@ -66,6 +66,7 @@ int gb_tool_cut(int argc, char **argv)
     }
     if (gbcli_wants_usage(&a, argc)) {
         usage();
+        if (a.help) gbcli_usage_tail(gb_tool_find("cut"));
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

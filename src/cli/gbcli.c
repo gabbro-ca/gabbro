@@ -424,6 +424,47 @@ void gbcli_usage_head(const char *prog, const char *summary)
     fprintf(stderr, "%s: %s\n\n", prog, summary);
 }
 
+static void usage_rows(const gb_param *params, int nparams)
+{
+    int i;
+    int w = 0;
+
+    for (i = 0; i < nparams; i++) {
+        int n;
+
+        if (params[i].name == NULL) continue;
+        n = (int)strlen(params[i].name);
+        if (params[i].def != NULL) n += 1 + (int)strlen(params[i].def);
+        if (n > w) w = n;
+    }
+    for (i = 0; i < nparams; i++) {
+        char head[64];
+
+        if (params[i].name == NULL) continue;
+        if (params[i].def != NULL)
+            snprintf(head, sizeof head, "%s=%s",
+                     params[i].name, params[i].def);
+        else
+            snprintf(head, sizeof head, "%s", params[i].name);
+        fprintf(stderr, "  %-*s  [%s] %s\n", w, head,
+                params[i].type, params[i].doc);
+    }
+}
+
+void gbcli_usage_tail(const gb_tool *tool)
+{
+    if (tool == NULL) return;
+    if (tool->nparams > 0 && tool->params[0].name != NULL) {
+        fprintf(stderr, "\nparameters:\n");
+        usage_rows(tool->params, tool->nparams);
+    }
+    if (tool->open_params)
+        fprintf(stderr, "\nany other key is accepted; the text above "
+                "says what they mean here.\n");
+    fprintf(stderr, "\nuniversal options:\n");
+    usage_rows(gb_universal_params, gb_universal_count);
+}
+
 int gbcli_fail(const char *prog, const gb_error *err)
 {
     fprintf(stderr, "%s: %s\n", prog, gb_error_msg(err));

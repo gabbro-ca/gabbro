@@ -836,6 +836,11 @@ check "tool --version exits 0" "0" \
     "$("$GB"in --version > /dev/null 2>&1; echo $?)"
 check "tool --help exits 0" "0" \
     "$("$GB"in --help > /dev/null 2>&1; echo $?)"
+# --help carries the full generated reference, PLAN sect. 5.2.
+check "help ends with the generated reference" "1" \
+    "$("$GB"window --help 2>&1 | grep -c 'squeeze=true')"
+check "help shows the universal options too" "1" \
+    "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
 check "list names every tool" "25" \
