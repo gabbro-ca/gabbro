@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1a30167` (2026-08-28) docs: the handoff speaks the review's ruling on output=
 - `c9052b5` (2026-08-28) docs: the phase 2 gate is passed; sect. 8 records the review
 - `e99125c` (2026-08-28) repo: two stray fixtures out
 - `68e4e6f` (2026-08-28) math: output= is the expression, as the review ruled
