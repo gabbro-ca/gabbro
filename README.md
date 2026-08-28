@@ -3,19 +3,46 @@
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
-**Status:** Phase 0 (legal and design foundation). No production code yet.
-See `PLAN.md` for the full design and roadmap.
+**Status:** Phases 0 through 2 are complete and gated: the C core,
+the python RSF implementation, all 25 Tier 1 command-line tools, and
+most of the flow engine. Phase 3 (flow engine v1) is next. See
+`PLAN.md` for the full design and roadmap, and the
+`docs/phase-*-review.md` files for what each gate measured.
 
 The project name is provisional and lives in a single constant
 (`meta/project.toml`). It is not the point. See `docs/adr/0001-name.md`.
 
+## Quick start
+
+A C99 compiler and make, nothing else:
+
+```sh
+make                            # builds build-make/gb and the gb* links
+make test WERROR=1              # 282 end-to-end checks, no python needed
+```
+
+A first pipeline, checkable by hand:
+
+```sh
+export PATH="$PWD/build-make:$PATH"
+gbspike n1=1000 n2=100 k1=500 mag=2 | gbwindow f1=300 n1=400 j2=2 | \
+    gbsmooth rect1=3 | gbattr
+```
+
+`gb list` names every tool, `gb doc <tool>` prints its parameter
+reference, `gb find <pattern>` searches all of them, and every tool
+answers `--help`. The longer walk-through is
+`docs/getting-started.md`; coming from Madagascar, read
+`docs/m8r-differences.md`.
+
 ## Reading order
 
-1. `PLAN.md` for the complete design, legal reasoning, and roadmap.
-2. `CLEANROOM.md` for the binding contribution rules. Read before writing
+1. `docs/getting-started.md` to use the software.
+2. `PLAN.md` for the complete design, legal reasoning, and roadmap.
+3. `CLEANROOM.md` for the binding contribution rules. Read before writing
    any code that touches I/O, tool interfaces, or the flow engine.
-3. `CONTRIBUTING.md` for the DCO sign-off and PR workflow.
-4. `docs/adr/` for the decisions already made.
+4. `CONTRIBUTING.md` for the DCO sign-off and PR workflow.
+5. `docs/adr/` for the decisions already made.
 
 ## Non-goals
 
