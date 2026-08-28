@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c9052b5` (2026-08-28) docs: the phase 2 gate is passed; sect. 8 records the review
 - `e99125c` (2026-08-28) repo: two stray fixtures out
 - `68e4e6f` (2026-08-28) math: output= is the expression, as the review ruled
 - `9a30e5b` (2026-08-28) phase 2 review: --help carries the full reference, and the porting notes exist

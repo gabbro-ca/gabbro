@@ -33,9 +33,10 @@ Phase 2 entered 2026-08-26 and its foundation is landed:
   parser admits keys nobody declared, because put's business is
   exactly those keys and math binds them to files. math refuses a
   key its expression never uses, so a typo still cannot ride.
-  Everything else stays strict. math's expression is `expr=`, not
-  the reference's output=, which our grammar already means as the
-  destination.
+  Everything else stays strict. math's expression is `output=`, the
+  traditional spelling (`expr=` a synonym), so for math alone the
+  destination is out=, a positional, or the redirect; the review's
+  ruling 1 settled it and docs/m8r-differences.md carries the note.
 
 **Phase 2 exit (PLAN sect. 8):** `gbspike | gbwindow | gbsmooth |
 gbattr` correct against an analytic reference; `gb describe` schema
