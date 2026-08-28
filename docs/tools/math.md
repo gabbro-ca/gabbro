@@ -7,7 +7,8 @@ Evaluate an expression over data and coordinates.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `expr=` | string | `-` | the expression; input is the data, x1..x9 the coordinates, pi itself |
+| `output=` | string | `-` | the expression; input is the data, x1..x9 the coordinates, pi itself |
+| `expr=` | string | `-` | same as output |
 | `n1=` | int | `-` | samples on axis 1 when generating without an input |
 | `n2=` | int | 1 | samples on axis 2 when generating without an input |
 | `n3=` | int | 1 | samples on axis 3 when generating without an input |

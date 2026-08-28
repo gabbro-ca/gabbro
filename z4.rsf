@@ -1,0 +1,8 @@
+n1=4
+d1=0.004
+o1=0
+label1="Time"
+unit1="s"
+esize=4
+data_format="native_float"
+in="z4.rsf@"

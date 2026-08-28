@@ -184,9 +184,10 @@ static const gb_param params_mask[] = {
 };
 
 static const gb_param params_math[] = {
-    { "expr",   "string", NULL,
+    { "output", "string", NULL,
       "the expression; input is the data, x1..x9 the coordinates, "
       "pi itself" },
+    { "expr",   "string", NULL,       "same as output" },
     { "n1",     "int",    NULL,
       "samples on axis 1 when generating without an input" },
     { "n2",     "int",    "1",

@@ -402,7 +402,7 @@ doc     = "Drop length-1 axes from the output."
 3. `--describe` → JSON schema on stdout. **This is what the flow engine consumes.**
 4. `gabbro/tools/window.py`: a typed Python wrapper (`gabbro.tools.window(inp, n1=..., f1=...)`).
 5. `docs/tools/window.md`.
-6. Bash/zsh/fish completions.
+6. Bash/zsh completions.
 
 The `doc` strings are written by us. This is the mechanism that guarantees §3.1's prohibition on copying selfdoc prose is structurally enforced: there is nowhere to paste it.
 

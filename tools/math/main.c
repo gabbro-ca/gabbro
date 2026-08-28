@@ -20,17 +20,21 @@ static void usage(void)
 {
     gbcli_usage_head("math", summary);
     fprintf(stderr,
-            "usage: math expr=\"input*2+1\" in.rsf out.rsf\n"
-            "       math n1=100 expr=\"sin(2*pi*x1)\" > out.rsf\n"
-            "       math y=other.rsf expr=\"input-y\" < in.rsf\n"
+            "usage: math output=\"input*2+1\" in.rsf out.rsf\n"
+            "       math n1=100 output=\"sin(2*pi*x1)\" > out.rsf\n"
+            "       math y=other.rsf output=\"input-y\" < in.rsf\n"
             "\n"
-            "  expr=         the expression. input is the data, x1..x9\n"
-            "                the coordinates, pi itself; any other name\n"
-            "                is a file bound with name=file.rsf, sharing\n"
-            "                the input's shape\n"
+            "  output=       the expression; expr= says the same. input\n"
+            "                is the data, x1..x9 the coordinates, pi\n"
+            "                itself; any other name is a file bound with\n"
+            "                name=file.rsf, sharing the input's shape\n"
             "  n1= d1= ...   the shape, when generating with no input;\n"
             "                the axis families work as in spike\n"
             "  --help        this text\n"
+            "\n"
+            "Because output= is the expression, -o and --output do not\n"
+            "name the destination here: that is out=, a positional, or\n"
+            "the redirect.\n"
             "\n"
             "Operators + - * / ^ and the functions sin cos tan asin\n"
             "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
@@ -63,6 +67,7 @@ int gb_tool_math(int argc, char **argv)
     int         nfiles = 0;
     int         used_input = 0;
     const char *expr;
+    const char *dst;
     gb_axis     oax[GB_MAX_DIM + 1];
     int         n[GB_MAX_DIM + 1];
     int         nd, ax, i, gen;
@@ -92,9 +97,19 @@ int gb_tool_math(int argc, char **argv)
         return rc;
     }
 
-    expr = gbcli_str(&a, "expr", NULL);
+    /* output= names the expression here, as it always has in this
+     * tool family, so math cannot also take -o/--output as the
+     * destination: that is out=, a positional, or the redirect. */
+    expr = gbcli_str(&a, "output", NULL);
+    if (expr != NULL && gbcli_has(&a, "expr")) {
+        fprintf(stderr, "math: output= and expr= together; they are "
+                "the same thing\n");
+        gbcli_free(&a);
+        return 1;
+    }
+    if (expr == NULL) expr = gbcli_str(&a, "expr", NULL);
     if (expr == NULL) {
-        fprintf(stderr, "math: expr= is required\n");
+        fprintf(stderr, "math: output= is required\n");
         gbcli_free(&a);
         return 1;
     }
@@ -232,7 +247,10 @@ int gb_tool_math(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, in != NULL ? 1 : 0), &e);
+    dst = gbcli_str(&a, "out", NULL);
+    if (dst == NULL) dst = gbcli_pos(&a, in != NULL ? 1 : 0);
+    if (dst != NULL && strcmp(dst, "-") == 0) dst = NULL;
+    out = gb_open_write(dst, &e);
     if (out == NULL) { rc = gbcli_fail("math", &e); goto done; }
     if (in != NULL && gb_copy_meta(in, out, &e) != 0) {
         rc = gbcli_fail("math", &e);

@@ -546,34 +546,43 @@ check "add rejects an unknown mode" "1" \
 # ---- math ----------------------------------------------------------
 check "math arithmetic over the input" \
     "   0:             3            5            7            9           11" \
+    "$("$GB"math output='input*2+1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "math expr= says the same" \
+    "   0:             3            5            7            9           11" \
     "$("$GB"math expr='input*2+1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+check "math refuses both spellings at once" "1" \
+    "$("$GB"math output='input' expr='input' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "math out= names the destination" \
+    "6" \
+    "$("$GB"math output='input' out="$WORK/mo.rsf" < "$WORK/a.rsf" \
+       && "$GB"attr want=total "$WORK/mo.rsf")"
 # x1 is the coordinate o1+i*d1: -1, -0.5, 0 here.
 check "math x1 is the axis 1 coordinate" \
     "   0:            -1         -0.5            0           -1         -0.5" \
-    "$("$GB"math expr='x1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math output='x1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "math x2 is the axis 2 coordinate" \
     "   0:             0            0            0            2            2" \
-    "$("$GB"math expr='x2' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math output='x2' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "math generates from a shape" \
     "   0:             0            1            4            9" \
-    "$("$GB"math n1=4 d1=1 o1=0 expr='x1^2' | "$GB"disfil)"
+    "$("$GB"math n1=4 d1=1 o1=0 output='x1^2' | "$GB"disfil)"
 check "math knows pi" "-1" \
-    "$("$GB"math n1=1 expr='cos(pi)' | "$GB"disfil | sed 's/ *0: *//')"
+    "$("$GB"math n1=1 output='cos(pi)' | "$GB"disfil | sed 's/ *0: *//')"
 check "math power associates right" "512" \
-    "$("$GB"math n1=1 expr='2^3^2' | "$GB"disfil | sed 's/ *0: *//')"
+    "$("$GB"math n1=1 output='2^3^2' | "$GB"disfil | sed 's/ *0: *//')"
 check "math binds a file variable" "0" \
-    "$("$GB"math y="$WORK/a.rsf" expr='input-y' < "$WORK/a.rsf" \
+    "$("$GB"math y="$WORK/a.rsf" output='input-y' < "$WORK/a.rsf" \
        | "$GB"attr want=norm)"
 check "math rejects a broken expression" "1" \
-    "$("$GB"math expr='input*' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+    "$("$GB"math output='input*' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math rejects an unknown function" "1" \
-    "$("$GB"math expr='foo(input)' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+    "$("$GB"math output='foo(input)' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math rejects a key the expression never uses" "1" \
-    "$("$GB"math expr='input' stray=3 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
-check "math requires expr" "1" \
+    "$("$GB"math output='input' stray=3 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "math requires the expression" "1" \
     "$("$GB"math < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math refuses input in generator mode" "1" \
-    "$("$GB"math n1=5 expr='input' >/dev/null 2>&1; echo $?)"
+    "$("$GB"math n1=5 output='input' >/dev/null 2>&1; echo $?)"
 
 # ---- stack ---------------------------------------------------------
 # the fixture's two traces are 1,2,3 and 4,5,6: every statistic below

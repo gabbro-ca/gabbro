@@ -431,7 +431,7 @@ def test_math(build, work):
     ]
     for expr, ref, extra in cases:
         out = work / 'ma_out.rsf'
-        p = run(build, 'math', f'expr={expr}', *extra,
+        p = run(build, 'math', f'output={expr}', *extra,
                 work / 'ma_in.rsf', out=out)
         check(f'math {expr} runs', p.returncode == 0, p.stderr)
         if p.returncode != 0:
@@ -443,7 +443,7 @@ def test_math(build, work):
 
     out = work / 'ma_gen.rsf'
     p = run(build, 'math', 'n1=64', 'd1=0.125', 'o1=-4', 'n2=3',
-            'd2=1', 'o2=5', 'expr=cos(x1)*x2^2', out=out)
+            'd2=1', 'o2=5', 'output=cos(x1)*x2^2', out=out)
     check('math generator runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         g1  = -4.0 + 0.125 * np.arange(64)

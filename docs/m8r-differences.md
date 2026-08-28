@@ -27,6 +27,10 @@ reference binaries show, verified black-box during development.
 - **`spike` and `add` cap their comma lists** at `nsp=` and the
   input count rather than silently ignoring extras; a list shorter
   than that repeats its last entry, as the reference does.
+- **`math` cannot take `-o`/`--output` as its destination**, since
+  `output=` is the expression there, the traditional spelling
+  (`expr=` says the same). The destination is `out=`, a positional,
+  or the redirect; every other tool takes all five forms.
 
 ## Strictness the reference lacks
 

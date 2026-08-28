@@ -9,9 +9,14 @@ summary = "Evaluate an expression over data and coordinates."
 open_params = true
 
 [[param]]
-name = "expr"
+name = "output"
 type = "string"
 doc  = "the expression; input is the data, x1..x9 the coordinates, pi itself"
+
+[[param]]
+name = "expr"
+type = "string"
+doc  = "same as output"
 
 [[param]]
 name = "n1"

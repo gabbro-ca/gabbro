@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9a30e5b` (2026-08-28) phase 2 review: --help carries the full reference, and the porting notes exist
 - `34d68c5` (2026-08-26) docs: the phase 2 review packet
 - `7bfbef8` (2026-08-26) scripts: codegen learns the package name from project.toml
 - `4481c9a` (2026-08-26) phase 2: discovery verbs and the rest of what codegen owes
