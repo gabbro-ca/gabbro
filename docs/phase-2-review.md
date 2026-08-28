@@ -8,6 +8,11 @@ than take my word for it, and what I think you should push back on.
 Written 2026-08-26. The tree is clean at `f52a6b0`, ci green on both
 platforms at that commit.
 
+**The review happened 2026-08-28 and the gate is passed.** Sections
+1 through 7 are the packet as written for the gate, kept intact as
+the record of what was claimed. Section 8, added after, records what
+the review ruled and the disposition of every item in sect. 5.
+
 ---
 
 ## 1. The claim
@@ -236,6 +241,50 @@ corpus and parity runs is what ci executes on every push.
 
 ## 8. The review
 
-To be written after the human review, as phase 1's sect. 8 was:
-what the review found, what changed because of it, and the
-disposition of every item in sect. 5.
+**The review happened 2026-08-28 and the gate is passed.** The
+reviewer ran sect. 2 in person: `make test WERROR=1` (277 checks at
+the time, 282 after the review's changes), `make reference` (133),
+`gb doc window`, and the exit pipeline, whose report matched every
+closed form including the ones the packet did not print (rms
+0.0484322, 2-norm 6.84935, variance 0.0023208, max at 1-based index
+200). Sections 1 through 7 above stand as written for the gate.
+
+Disposition of the sect. 5 items, in order:
+
+1. **Overturned.** `output=` is the expression, as tradition has it;
+   `expr=` stays as a synonym, both at once refused. math resolves
+   its own destination (`out=`, positional, redirect) and its
+   `--help` and `docs/m8r-differences.md` say plainly that `-o` and
+   `--output` cannot name it there. Landed in `68e4e6f`.
+2. **Overturned.** `--help` now ends with the generated parameter
+   reference (`gbcli_usage_tail`, the registry the toml built),
+   which is the literal PLAN 5.2 reading; the curated usage and
+   examples stay above it, the bare-tool selfdoc stays short.
+   Landed in `9a30e5b`.
+3. **Upheld.** `_params.h` stays deferred: the typed `gbcli_*`
+   getters against the generated table already give checked access,
+   and no consumer wants a compile-time struct. Revisit when one
+   appears.
+4. **Upheld.** Stdin joins multi-input tools only where `-` names
+   it; the script-safety argument carried. Documented in the
+   porting notes.
+5. **Upheld**, with the documentation the ruling asked for:
+   `docs/m8r-differences.md` (also `9a30e5b`) records every
+   deliberate behavioral difference for anyone porting a pipeline.
+6. **Upheld.** The extra strictness stands as designed.
+7. **Upheld**, after the tradeoff was explained: a sample-for-sample
+   match with `sfnoise` would require reading its source, which the
+   cleanroom forbids, so exact seed-reproducibility plus ci-verified
+   statistics is the contract. The porting notes say to re-generate
+   noise, never compare it.
+8. **Amended.** Bash completions stand (zsh via bashcompinit); fish
+   is removed from PLAN sect. 5.1 outright rather than deferred.
+9. **Upheld.** headermath's redesign stands; expect it to grow with
+   the segy work in phase 6.
+
+Nothing else surfaced. The tree at the close of the review carries
+all four ruling-driven changes, every suite green, ci green on both
+platforms. Phase 2 is closed; the flow engine work that phase 3
+would open is already largely in place (ADR 0008), so the next
+session starts from `PLAN.md` sect. 8's phase 3 exit criteria and
+`docs/phase-2-handoff.md`.

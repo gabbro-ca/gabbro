@@ -1,5 +1,11 @@
 # Phase 2 handoff
 
+**Phase 2 is closed: the gate review passed 2026-08-28**
+(`docs/phase-2-review.md` sect. 8 is the record). This document
+stays as the working map of how the phase was built; the next
+session starts from PLAN sect. 8's phase 3 criteria, much of whose
+engine already exists (ADR 0008).
+
 For whoever picks this up next, human or agent. Written 2026-08-26,
 tree clean at `caac498`, ci green on both platforms. Read `PLAN.md`
 sect. 5 and sect. 8, then `CLEANROOM.md`, before touching anything.
