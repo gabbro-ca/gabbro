@@ -156,8 +156,22 @@ jobs:
       - name: perturbation suite (PLAN sect. 8 exit criterion)
         run: python3 -B tests/flow/run_scenarios.py
 
+      ## the criterion says zero false-negative rebuilds, tested
+      ## adversarially. payload swaps behind unchanged headers,
+      ## stat-preserving forgeries, backdated mtimes, in-place binary
+      ## swaps, and cache corruption or loss mid-run.
+      - name: adversarial false-negative suite
+        run: python3 -B tests/flow/run_adversarial.py
+
+      ## the exit criterion's timing budgets, measured on every run and
+      ## recorded in the step summary so the claim is a number a
+      ## reviewer can reread and rerun, not an assertion.
       - name: planning budget
-        run: python3 -B tests/flow/bench.py
+        run: |
+          python3 -B tests/flow/bench.py | tee /tmp/bench.txt
+          { echo '### flow planning budget (tests/flow/bench.py)';
+            echo '```'; cat /tmp/bench.txt; echo '```'; } \
+            >> "$GITHUB_STEP_SUMMARY"
 
       ## a suite that cannot fail is worse than none. these two runs
       ## assert that it still catches a deliberately broken engine.
@@ -180,6 +194,25 @@ jobs:
             exit 1
           fi
           echo "ok: rejected."
+
+      ## the same inversion for the adversarial suite: every scenario
+      ## must fail against an engine that never rebuilds, or it has
+      ## stopped testing anything.
+      - name: the adversarial suite must reject an engine that never rebuilds
+        run: |
+          python3 -B tests/flow/run_adversarial.py --engine mutant-never \
+              --workdir /tmp/adv-mn > /tmp/adv-mn.log 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "the adversarial suite passed a mutant engine" >&2
+            cat /tmp/adv-mn.log >&2
+            exit 1
+          fi
+          if grep -q '^  pass' /tmp/adv-mn.log; then
+            echo "some adversarial scenarios pass against the mutant:" >&2
+            grep '^  pass' /tmp/adv-mn.log >&2
+            exit 1
+          fi
+          echo "ok: rejected, every scenario."
 
   sanitizers:
     name: asan + ubsan

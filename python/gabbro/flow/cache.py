@@ -24,20 +24,89 @@ having it.
 BLAKE2b at 128 bits, from the standard library. PLAN names xxHash3 for
 speed; that is a dependency, and tier 1 means full hashing is rare
 enough that it has not earned one yet.
+
+An rsf file is two files. The header names its payload with in=, and a
+digest of the header alone certifies nothing about the bytes a tool
+will actually read, which is how a payload edited behind an unchanged
+header becomes a stale result nobody is told about. file_digest()
+therefore resolves the sidecar and folds it in: the header in full,
+the payload through the same tiering as any input (PLAN sect. 6.4).
+Detection is conservative, a small all-text file with an in= binding,
+so an opaque binary input costs one bounded read and nothing else.
 '''
 import hashlib
 import os
+import re
 import sqlite3
 import time
+from pathlib import Path
 
-CHUNK = 1 << 20
+CHUNK     = 1 << 20
+HDR_MAX   = 1 << 16          # a header is kilobytes; bigger is not one
+SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: payload inline after this
+
+_IN_KEY = re.compile(r'''\bin[ \t]*=[ \t]*("[^"]*"|'[^']*'|\S+)''')
+
+
+def rsf_sidecar(path):
+    '''the payload file an rsf header points at, or None.
+
+    None means the path is self-contained: an opaque binary, an inline
+    in=stdin file (whose payload the plain content hash already
+    covers), or no in= binding at all. a returned path may not exist,
+    and the caller must treat that as a real answer, not skip it.
+    '''
+    p = Path(path)
+    try:
+        with open(p, 'rb') as f:
+            head = f.read(HDR_MAX + 1)
+    except OSError:
+        return None
+    if len(head) > HDR_MAX or SEPARATOR in head:
+        return None
+    try:
+        text = head.decode('ascii')
+    except UnicodeDecodeError:
+        return None
+    if not all(c.isprintable() or c in '\n\r\t' for c in text):
+        return None
+    hits = _IN_KEY.findall(text)
+    if not hits:
+        return None
+    val = hits[-1]              # history accumulates; last binding wins
+    if val[:1] in ('"', "'") and val[-1:] == val[:1]:
+        val = val[1:-1]
+    if val == 'stdin' or val == '':
+        return None
+    q = Path(val)
+    return q if q.is_absolute() else p.parent / q
 
 
 class Cache:
     def __init__(self, path):
         self.path = str(path)
-        self.conn = sqlite3.connect(self.path)
-        self.conn.executescript('''
+        try:
+            self.conn = self._open()
+        except sqlite3.DatabaseError:
+            ## a corrupt cache may cost time, never correctness and
+            ## never a crash. move it aside and start empty, which
+            ## makes every task key a miss, which is a full rebuild.
+            for extra in (f'{self.path}-wal', f'{self.path}-shm'):
+                try:
+                    os.unlink(extra)
+                except FileNotFoundError:
+                    pass
+            os.replace(self.path, f'{self.path}.corrupt')
+            self.conn = self._open()
+        ## within one plan() a path is asked about repeatedly. the
+        ## fingerprint check is cheap but a syscall each time is not
+        ## free at five thousand nodes.
+        self._memo = {}
+
+    def _open(self):
+        conn = sqlite3.connect(self.path)
+        try:
+            conn.executescript('''
             PRAGMA journal_mode = WAL;
             CREATE TABLE IF NOT EXISTS fingerprint(
                 path         TEXT PRIMARY KEY,
@@ -65,12 +134,12 @@ class Cache:
                 task_key TEXT,
                 parts    TEXT
             );
-        ''')
-        self.conn.commit()
-        ## within one plan() a path is asked about repeatedly. the
-        ## fingerprint check is cheap but a syscall each time is not
-        ## free at five thousand nodes.
-        self._memo = {}
+            ''')
+            conn.commit()
+        except sqlite3.DatabaseError:
+            conn.close()
+            raise
+        return conn
 
     def close(self):
         self.conn.close()
@@ -109,10 +178,33 @@ class Cache:
         self._memo[(path, 'stat')] = digest
         return digest
 
+    def file_digest(self, path, verify='stat'):
+        '''digest of everything the file stands for: the file itself,
+        plus the payload sidecar when it is an rsf header. this is the
+        digest the engine keys and verifies with, so that a payload
+        edited behind an unchanged header can never read as up to
+        date. raises FileNotFoundError for a named-but-missing payload,
+        which is a real answer, exactly as for the file itself.'''
+        head = self.content_hash(path, verify=verify)
+        memo_key = ('sidecar', path)
+        if memo_key in self._memo:
+            side = self._memo[memo_key]
+        else:
+            side = rsf_sidecar(path)
+            self._memo[memo_key] = side
+        if side is None:
+            return head
+        return f'{head}+{self.content_hash(str(side), verify=verify)}'
+
     def get_task(self, key):
-        row = self.conn.execute(
-            'SELECT output, output_hash, parts, wall_ms FROM task '
-            'WHERE task_key=?', (key,)).fetchone()
+        try:
+            row = self.conn.execute(
+                'SELECT output, output_hash, parts, wall_ms FROM task '
+                'WHERE task_key=?', (key,)).fetchone()
+        except sqlite3.DatabaseError:
+            ## an unreadable record is a miss, and a miss is a rebuild.
+            ## the safe direction, never the silent one.
+            return None
         return row
 
     def put_task(self, key, output, output_hash, parts, wall_ms):
@@ -127,6 +219,9 @@ class Cache:
     def get_recent(self, output):
         '''the key and components this output was last built with,
         whatever they were. used only to explain a miss.'''
-        return self.conn.execute(
-            'SELECT task_key, parts FROM recent WHERE output=?',
-            (output,)).fetchone()
+        try:
+            return self.conn.execute(
+                'SELECT task_key, parts FROM recent WHERE output=?',
+                (output,)).fetchone()
+        except sqlite3.DatabaseError:
+            return None

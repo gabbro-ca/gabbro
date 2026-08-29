@@ -104,7 +104,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -184,6 +184,11 @@ wrappers: tools
 ## sect. 5.3. stdlib python only.
 realtool: tools
 	@$(PYTHON) -B tests/flow/test_real_tool.py --build $(BUILD)
+
+## the adversarial false-negative suite, phase 3 exit criterion.
+## stdlib python only, no build needed.
+adversarial:
+	@$(PYTHON) -B tests/flow/run_adversarial.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

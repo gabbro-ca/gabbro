@@ -103,7 +103,7 @@ class Flow:
             'tool': keys.tool_identity(info.tool_id or task.tool,
                                        info.identity_hash(self.cache, verify)),
             'params': keys.canonical_params(task.params, info.defaults),
-            'inputs': [self.cache.content_hash(p, verify=verify)
+            'inputs': [self.cache.file_digest(p, verify=verify)
                        for p in task.inputs],
             'env': keys.env_subset(self.allowlist, self.env),
         }
@@ -174,12 +174,13 @@ class Flow:
             return f'output {out_path} is missing'
 
         ## a key match is not enough. the file has to be the file this
-        ## key produced, or a parameter changed and changed back leaves
-        ## the wrong bytes in place forever.
+        ## key produced, payload sidecar included, or a parameter
+        ## changed and changed back leaves the wrong bytes in place
+        ## forever.
         try:
-            have_hash = self.cache.content_hash(out_path, verify=verify)
-        except FileNotFoundError:
-            return f'output {out_path} is missing'
+            have_hash = self.cache.file_digest(out_path, verify=verify)
+        except FileNotFoundError as exc:
+            return f'output {exc.filename} is missing'
         if have_hash != want_hash:
             return f'output {out_path} does not match the cached result'
 
@@ -264,7 +265,7 @@ class Flow:
             parts = self._parts(task, verify)
             self.cache.put_task(
                 self._key(parts), task.output,
-                self.cache.content_hash(task.output, verify='hash'),
+                self.cache.file_digest(task.output, verify='hash'),
                 json.dumps(parts, sort_keys=True, default=str), wall_ms)
             done += 1
         return done

@@ -7,10 +7,12 @@ stake is release-blocking and retrofitting tests to code tends to
 produce tests that agree with the code.
 
 ```
-python3 tests/flow/run_scenarios.py                        # the engine
-python3 tests/flow/run_scenarios.py --engine mutant-never  # prove it can fail
-python3 tests/flow/run_scenarios.py --engine bespoke-spike # the old spike
-python3 tests/flow/bench.py                                # the timing budget
+python3 tests/flow/run_scenarios.py                          # the engine
+python3 tests/flow/run_scenarios.py --engine mutant-never    # prove it can fail
+python3 tests/flow/run_scenarios.py --engine bespoke-spike   # the old spike
+python3 tests/flow/run_adversarial.py                        # the hostile cases
+python3 tests/flow/run_adversarial.py --engine mutant-never  # prove those can fail
+python3 tests/flow/bench.py                                  # the timing budget
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
@@ -24,6 +26,8 @@ on a machine with nothing installed.
 | `scenarios.py` | the perturbations and their expected rebuild sets |
 | `adapters.py` | the interface an engine must satisfy, plus adapters |
 | `run_scenarios.py` | the runner |
+| `adversarial.py` | the hostile perturbations, engine-direct (see below) |
+| `run_adversarial.py` | its runner |
 
 Nothing in `spec.py` or `scenarios.py` imports an engine. The same
 suite can judge the bespoke core, the doit-backed alternative in
@@ -93,6 +97,38 @@ between them where caching bugs actually live. The extras:
   these require the specific cause to appear, and require the chain to
   be walked back to a cause four stages upstream.
 
+## The adversarial suite
+
+The exit criterion says zero false-negative rebuilds is
+release-blocking and says to test it adversarially. The 28 scenarios
+above check the polite failure modes; `adversarial.py` attacks the way
+an unlucky filesystem or a hostile user would:
+
+- **a01 to a05** rsf header/payload sidecar semantics: a payload
+  edited behind an unchanged header, the same with size and mtime_ns
+  preserved, an intermediate payload corrupted, a final payload
+  deleted, an input payload missing. When first run, five of these
+  were CRITICAL failures: the engine hashed only the file a task
+  names, and an rsf file is two files. The fix is
+  `Cache.file_digest()`, which resolves the `in=` binding and folds
+  the payload into every input and output digest.
+- **a06** a same-size swap with the mtime set into the past, which
+  catches an engine comparing mtimes by ordering instead of equality.
+- **a07** the tool binary replaced in place, size and mtime preserved,
+  version string untouched. Same contract as scenario 06:
+  `verify=hash` must catch what the stat tier is designed to miss.
+- **a08, a09** the cache database corrupted, and deleted mid-run.
+  Losing the cache may cost time; it may never cost correctness and it
+  may never be fatal. When first run, a08 crashed the engine; the
+  cache now moves a corrupt db aside and starts empty, which is a full
+  rebuild.
+
+Unlike `scenarios.py`, this suite imports the shipped engine directly:
+the attacks aim at sidecar semantics and the sqlite file itself, which
+the adapter surface has no vocabulary for. The mutation rule still
+binds: `--engine mutant-never` must fail every scenario, and ci runs
+that inversion.
+
 ## State
 
 The engine passes 28 of 28, with no gaps. The four items that failed
@@ -107,9 +143,11 @@ missing, and the engine has all five from its first commit:
 | `env_subset` | an allowlist, never the whole environment |
 | `engine_version` | a blunt instrument for when the key's meaning changes |
 
-Timing, from `bench.py`, against a budget of 100 ms and 2 s:
+Timing, from `bench.py`, against a budget of 100 ms and 2 s. The
+payload-aware digests bought correctness with about a millisecond over
+50 nodes; ci records the numbers of every run in its step summary.
 
 | | measured | budget |
 |---|---|---|
-| 50-node flow, warm plan | 0.71 ms | 100 ms |
-| 5000-node chain, plan | 1.9 ms | 2000 ms |
+| 50-node flow, warm plan | 1.5 ms | 100 ms |
+| 5000-node chain, plan | 2.2 ms | 2000 ms |

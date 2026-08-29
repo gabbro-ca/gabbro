@@ -1,0 +1,369 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the adversarial false-negative suite.
+
+The 28 perturbation scenarios check the polite failure modes. The Phase
+3 exit criterion (PLAN.md sect. 8) says zero false-negative rebuilds is
+release-blocking and says to test it adversarially, so these scenarios
+attack the engine the way an unlucky filesystem or a hostile user
+would: payloads edited behind unchanged headers, content swaps that
+preserve size and mtime, clocks that run backwards, binaries replaced
+in place, and the cache database corrupted or deleted mid-run.
+
+Unlike scenarios.py, this suite imports the shipped engine directly:
+several attacks aim at rsf header/payload sidecar semantics and at the
+sqlite cache file itself, which the engine-neutral adapter surface has
+no vocabulary for. What is engine-neutral about it is the mutation
+rule: run_adversarial.py --engine mutant-never must fail every scenario
+here, or the suite has stopped testing anything.
+
+Each task in these flows reads real header+payload pairs and writes
+real header+payload pairs, so a stale payload shows up as wrong bytes
+and not merely as a wrong verdict.
+'''
+import hashlib
+import os
+import shutil
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+from scenarios import Result                                  # noqa: E402
+from gabbro.flow import Flow, Task, ToolInfo                  # noqa: E402
+
+
+## ---- the engine under test ----------------------------------------------
+
+class Engine:
+    '''the shipped engine, driven directly.'''
+
+    name = 'flow'
+
+    def new_flow(self, workdir):
+        return Flow(workdir=workdir, env=dict(os.environ),
+                    allowlist=['OMP_NUM_THREADS'])
+
+    def plan_set(self, flow, verify='stat'):
+        return flow.stale(verify=verify)
+
+    def run(self, flow):
+        return flow.run()
+
+    def why(self, flow, name):
+        return flow.why(name)
+
+
+class MutantNever(Engine):
+    '''claims everything is always up to date. every scenario in this
+    file must fail against it, which is what proves the scenarios can
+    fail at all. see tests/flow/README.md.'''
+
+    name = 'mutant-never'
+
+    def plan_set(self, flow, verify='stat'):
+        return set()
+
+
+## ---- rsf pairs and the tasks that consume them --------------------------
+
+def write_pair(hdr_path, payload):
+    '''an rsf header and its payload sidecar, written by hand.'''
+    hdr = Path(hdr_path)
+    Path(f'{hdr}@').write_bytes(payload)
+    hdr.write_text(f'n1={len(payload)}\nesize=1\n'
+                   f'data_format="native_uchar"\nin="{hdr.name}@"\n')
+    return hdr
+
+
+def read_payload(hdr_path):
+    '''the payload the header points at, resolved the way a tool would.'''
+    hdr = Path(hdr_path)
+    for line in hdr.read_text().splitlines():
+        if line.startswith('in="') and line.endswith('"'):
+            return (hdr.parent / line[4:-1]).read_bytes()
+    raise AssertionError(f'{hdr}: no in= binding')
+
+
+def act(tool):
+    '''what a tool does: digest everything it read, header and payload
+    both, plus its parameters. a stale input therefore produces wrong
+    output bytes, not just a wrong rebuild verdict.'''
+    def action(inputs, output, params):
+        h = hashlib.blake2b(digest_size=16)
+        for p in inputs:
+            h.update(Path(p).read_bytes())
+            h.update(read_payload(p))
+        h.update(repr(sorted(params.items())).encode())
+        Path(output).parent.mkdir(parents=True, exist_ok=True)
+        write_pair(output, tool.encode() + h.digest())
+    return action
+
+
+def _build(eng, root):
+    '''the two-task chain over whatever files are already at root:
+    seed.rsf -> t1(filt) -> b.rsf -> t2(stk) -> c.rsf. tools are fake
+    binaries on disk so tool identity goes through the content cache
+    exactly as it would for a built gb binary.'''
+    root = Path(root)
+    flow = eng.new_flow(root / '.flow')
+    flow.tool(ToolInfo(name='filt', tool_id='filt@1',
+                       binary=str(root / 'bin' / 'gbfilt')))
+    flow.tool(ToolInfo(name='stk', tool_id='stk@1',
+                       binary=str(root / 'bin' / 'gbstk')))
+    flow.add(Task(name='t1', tool='filt',
+                  inputs=[str(root / 'raw' / 'seed.rsf')],
+                  output=str(root / 'work' / 'b.rsf'),
+                  params={'a': 1}, action=act('filt')))
+    flow.add(Task(name='t2', tool='stk',
+                  inputs=[str(root / 'work' / 'b.rsf')],
+                  output=str(root / 'work' / 'c.rsf'),
+                  params={}, action=act('stk')))
+    return flow
+
+
+def _steady(eng, root):
+    '''fresh files, a built flow, and a completed run: the state in
+    which nothing needs rebuilding.'''
+    root = Path(root)
+    if root.exists():
+        shutil.rmtree(root)
+    for d in ('raw', 'bin', 'work'):
+        (root / d).mkdir(parents=True)
+    write_pair(root / 'raw' / 'seed.rsf', bytes(range(64)))
+    (root / 'bin' / 'gbfilt').write_bytes(b'fake filt binary v1' + b'\0' * 45)
+    (root / 'bin' / 'gbstk').write_bytes(b'fake stk binary v1' + b'\0' * 46)
+    flow = _build(eng, root)
+    eng.run(flow)
+    return flow
+
+
+def _swap_preserving_stat(path, new_bytes):
+    '''replace a file's content while keeping size and mtime_ns, the
+    fingerprint the stat tier trusts.'''
+    p  = Path(path)
+    st = p.stat()
+    assert len(new_bytes) == st.st_size, 'the swap must preserve size'
+    p.write_bytes(new_bytes)
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    assert p.stat().st_mtime_ns == st.st_mtime_ns
+    assert p.stat().st_size     == st.st_size
+
+
+def _cmp(name, got, want, critical_if_missing=True):
+    got, want = set(got), set(want)
+    if got == want:
+        return Result(name, True)
+    missing = want - got
+    extra   = got - want
+    bits = []
+    if missing:
+        bits.append(f'MISSED {sorted(missing)}')
+    if extra:
+        bits.append(f'spurious {sorted(extra)}')
+    return Result(name, False, '; '.join(bits),
+                  critical=bool(missing) and critical_if_missing)
+
+
+## ---- the scenarios ------------------------------------------------------
+
+def a01_payload_edited_behind_header(eng, root):
+    '''the payload sidecar changes; the header, which is the path the
+    flow names, does not. an engine that hashes only the named file
+    reports up to date while every downstream byte is stale.'''
+    flow = _steady(eng, root)
+    pay  = Path(root) / 'raw' / 'seed.rsf@'
+    pay.write_bytes(bytes(reversed(range(64))))
+    r = _cmp('a01 payload edited behind unchanged header',
+             eng.plan_set(flow), {'t1', 't2'})
+    if not r.passed:
+        return r
+    why = eng.why(flow, 't1')
+    if 'input' not in why:
+        return Result(r.name, False,
+                      f'rebuilds, but why() does not name the input: {why!r}')
+    return r
+
+
+def a02_payload_swap_same_size_and_mtime(eng, root):
+    '''a01 with the stat fingerprint preserved too. the contract is the
+    same as scenario 06: verify=stat is designed to miss this,
+    verify=hash must not.'''
+    flow = _steady(eng, root)
+    _swap_preserving_stat(Path(root) / 'raw' / 'seed.rsf@',
+                          bytes(reversed(range(64))))
+    got_stat = set(eng.plan_set(flow, verify='stat'))
+    got_hash = eng.plan_set(flow, verify='hash')
+    r = _cmp('a02 payload swap, size and mtime preserved (verify=hash)',
+             got_hash, {'t1', 't2'})
+    if not r.passed:
+        return r
+    note = ('stat tier also caught it' if got_stat
+            else 'stat tier missed it, as designed')
+    return Result(r.name, True, note)
+
+
+def a03_intermediate_payload_corrupted(eng, root):
+    '''an intermediate output's payload rots on disk. its producer must
+    rerun (the recorded result is gone) and its consumer must rerun
+    (its input is not what it read).'''
+    flow = _steady(eng, root)
+    pay  = Path(root) / 'work' / 'b.rsf@'
+    pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
+    return _cmp('a03 intermediate payload corrupted',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
+def a04_final_payload_deleted(eng, root):
+    '''the terminal output's payload is deleted; its header survives.
+    the target looks present to any check that stops at the named
+    file.'''
+    flow = _steady(eng, root)
+    (Path(root) / 'work' / 'c.rsf@').unlink()
+    return _cmp('a04 final output payload deleted',
+                eng.plan_set(flow), {'t2'})
+
+
+def a05_input_payload_missing(eng, root):
+    '''a raw input's payload is gone. this must never read as up to
+    date; rebuild or a loud error are both honest answers.'''
+    flow = _steady(eng, root)
+    (Path(root) / 'raw' / 'seed.rsf@').unlink()
+    try:
+        got = set(eng.plan_set(flow))
+    except Exception as exc:                                  # noqa: BLE001
+        return Result('a05 input payload missing', True,
+                      f'raised {type(exc).__name__}')
+    ok = 't1' in got
+    return Result('a05 input payload missing', ok,
+                  '' if ok else 'reported up to date with a missing payload',
+                  critical=not ok)
+
+
+def a06_input_swapped_with_backdated_mtime(eng, root):
+    '''same-size content swap with the mtime set into the past, the
+    shape of a file restored from backup or written under clock skew.
+    an engine that compares mtimes by ordering instead of equality
+    trusts anything older than its record.'''
+    flow = _steady(eng, root)
+    p    = Path(root) / 'raw' / 'seed.rsf@'
+    st   = p.stat()
+    p.write_bytes(bytes(reversed(range(64))))
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns - 10**10))
+    return _cmp('a06 input swapped, mtime backdated',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
+def a07_binary_swapped_same_size_and_mtime(eng, root):
+    '''the tool binary is replaced in place, size and mtime preserved,
+    version string untouched: a rebuilt tool that lies about itself as
+    hard as the filesystem allows. same contract as a02: verify=hash
+    must catch what the stat tier is designed to miss.'''
+    flow = _steady(eng, root)
+    binf = Path(root) / 'bin' / 'gbfilt'
+    _swap_preserving_stat(binf, b'fake filt binary v2' + b'\0' * 45)
+    got_stat = set(eng.plan_set(flow, verify='stat'))
+    got_hash = eng.plan_set(flow, verify='hash')
+    r = _cmp('a07 binary swapped, size and mtime preserved (verify=hash)',
+             got_hash, {'t1', 't2'})
+    if not r.passed:
+        return r
+    note = ('stat tier also caught it' if got_stat
+            else 'stat tier missed it, as designed')
+    return Result(r.name, True, note)
+
+
+def a08_cache_db_corrupted(eng, root):
+    '''the cache database is garbage. losing the cache may cost time;
+    it may never cost correctness and it may never be fatal: the honest
+    answers are a full rebuild or a loud error, and silence is the
+    defect.'''
+    flow = _steady(eng, root)
+    flow.cache.close()
+    db = Path(root) / '.flow' / 'cache.db'
+    for extra in (f'{db}-wal', f'{db}-shm'):
+        Path(extra).unlink(missing_ok=True)
+    db.write_bytes(b'this is not a sqlite database ' * 64)
+    try:
+        fresh = _build(eng, root)
+        got   = set(eng.plan_set(fresh))
+    except Exception as exc:                                  # noqa: BLE001
+        return Result('a08 cache db corrupted', False,
+                      f'engine died: {type(exc).__name__}: {exc}')
+    return _cmp('a08 cache db corrupted', got, {'t1', 't2'},
+                critical_if_missing=True)
+
+
+def a09_cache_db_deleted_mid_run(eng, root):
+    '''the cache database vanishes while a run is executing. the run in
+    flight and every later plan must stay correct; the only acceptable
+    cost is rebuilding what the lost records covered.'''
+    flow = _steady(eng, root)
+    db   = Path(root) / '.flow' / 'cache.db'
+
+    ## make both tasks stale, then have t1 delete the db mid-run.
+    flow.by_name['t1'].params = {'a': 2}
+    inner = flow.by_name['t1'].action
+
+    def sabotage(inputs, output, params):
+        inner(inputs, output, params)
+        db.unlink(missing_ok=True)
+        Path(f'{db}-wal').unlink(missing_ok=True)
+        Path(f'{db}-shm').unlink(missing_ok=True)
+
+    flow.by_name['t1'].action = sabotage
+    try:
+        eng.run(flow)
+    except Exception as exc:                                  # noqa: BLE001
+        return Result('a09 cache db deleted mid-run', False,
+                      f'run died: {type(exc).__name__}: {exc}')
+
+    ## a fresh engine over the survivors: the records are lost, so
+    ## nothing can be verified against them and the only honest answer
+    ## is a full rebuild. up to date is a claim with no evidence.
+    fresh = _build(eng, root)
+    fresh.by_name['t1'].params = {'a': 2}
+    got = set(eng.plan_set(fresh))
+    r = _cmp('a09 cache db deleted mid-run', got, {'t1', 't2'})
+    if not r.passed:
+        return r
+    expect_b = b'filt' + _digest_of(root, 'raw/seed.rsf', {'a': 2})
+    eng.run(fresh)
+    left = set(eng.plan_set(fresh))
+    if left:
+        return Result('a09 cache db deleted mid-run', False,
+                      f'still stale after a run: {sorted(left)}')
+    if read_payload(Path(root) / 'work' / 'b.rsf') != expect_b:
+        return Result('a09 cache db deleted mid-run', False,
+                      'final bytes are not the params={a:2} result',
+                      critical=True)
+    return Result('a09 cache db deleted mid-run', True,
+                  f'rebuilt {sorted(got)} after the loss')
+
+
+def _digest_of(root, rel, params):
+    '''what act('filt') writes for one input pair, recomputed
+    independently of any engine.'''
+    hdr = Path(root) / rel
+    h = hashlib.blake2b(digest_size=16)
+    h.update(hdr.read_bytes())
+    h.update(read_payload(hdr))
+    h.update(repr(sorted(params.items())).encode())
+    return h.digest()
+
+
+ALL = [
+    a01_payload_edited_behind_header,
+    a02_payload_swap_same_size_and_mtime,
+    a03_intermediate_payload_corrupted,
+    a04_final_payload_deleted,
+    a05_input_payload_missing,
+    a06_input_swapped_with_backdated_mtime,
+    a07_binary_swapped_same_size_and_mtime,
+    a08_cache_db_corrupted,
+    a09_cache_db_deleted_mid_run,
+]
