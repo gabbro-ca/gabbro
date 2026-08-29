@@ -22,6 +22,7 @@ runs anywhere the tools do.
     tests/flow/test_real_tool.py --build build-make
 '''
 import argparse
+import json
 import os
 import shutil
 import struct
@@ -100,6 +101,27 @@ def main():
     check('the conversion happened',
           'data_format="native_int"' in (work / 'ints.rsf').read_text())
 
+    ## the provenance sidecar, PLAN sect. 6.7 and
+    ## docs/specs/gabbro-prov-1.md: one per output, schema versioned,
+    ## restating what the cache recorded in a file that travels with
+    ## the data.
+    prov_path = work / 'copy.rsf.prov.json'
+    check('a prov sidecar is written beside the output', prov_path.exists())
+    prov = json.loads(prov_path.read_text()) if prov_path.exists() else {}
+    required = {'schema', 'target', 'task', 'key', 'tool', 'tool_id',
+                'tool_hash', 'params', 'inputs', 'output_hash', 'env',
+                'engine_version', 'started', 'elapsed_s'}
+    check('the sidecar carries every gabbro.prov/1 key',
+          required <= set(prov), f'missing {sorted(required - set(prov))}')
+    check('the sidecar schema is versioned',
+          prov.get('schema') == 'gabbro.prov/1', str(prov.get('schema')))
+    check('the sidecar names its tool', prov.get('tool') == 'cp',
+          str(prov.get('tool')))
+    check('the sidecar records the input digest the key used',
+          prov.get('inputs', [{}])[0].get('hash') ==
+          flow.cache.file_digest(str(work / 'ints.rsf')),
+          str(prov.get('inputs')))
+
     ## second run: nothing changed, nothing may run.
     done = flow.run(executor=ProcExecutor(flow))
     check('unchanged flow reruns nothing', done == 0, f'ran {done}')
@@ -133,6 +155,8 @@ def main():
         check('the error names the task', 'convert' in str(exc), str(exc))
     check('no output survives the failure',
           not (work / 'ints.rsf').exists())
+    check('no prov sidecar survives the failure',
+          not (work / 'ints.rsf.prov.json').exists())
     check('the failure was not cached as success',
           'convert' in bad.stale())
 

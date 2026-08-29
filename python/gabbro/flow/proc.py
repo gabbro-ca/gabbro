@@ -91,7 +91,11 @@ class ProcExecutor:
 
     @staticmethod
     def _discard(output):
-        for path in (Path(output), Path(f'{output}@')):
+        ## the payload sidecar and the provenance sidecar go with the
+        ## header: a surviving .prov.json would describe a result that
+        ## no longer exists.
+        for path in (Path(output), Path(f'{output}@'),
+                     Path(f'{output}.prov.json')):
             try:
                 path.unlink()
             except FileNotFoundError:

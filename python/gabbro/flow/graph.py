@@ -262,10 +262,41 @@ class Flow:
             wall_ms = int((time.time() - t0) * 1000)
 
             self.cache.forget()
-            parts = self._parts(task, verify)
+            parts    = self._parts(task, verify)
+            out_hash = self.cache.file_digest(task.output, verify='hash')
             self.cache.put_task(
-                self._key(parts), task.output,
-                self.cache.file_digest(task.output, verify='hash'),
+                self._key(parts), task.output, out_hash,
                 json.dumps(parts, sort_keys=True, default=str), wall_ms)
+            self._write_prov(task, parts, out_hash, t0, wall_ms)
             done += 1
         return done
+
+    def _write_prov(self, task, parts, out_hash, t0, wall_ms):
+        '''one .prov.json sidecar per output, schema gabbro.prov/1.
+
+        the sidecar restates what the cache recorded, in a file that
+        travels with the data instead of living in .gabbro/cache.db.
+        see docs/specs/gabbro-prov-1.md; PLAN sect. 6.7 is the sketch
+        it descends from. consumed by nothing yet, so it stays minimal
+        and versioned, like the describe schema.
+        '''
+        prov = {
+            'schema':         'gabbro.prov/1',
+            'target':         str(task.output),
+            'task':           task.name,
+            'key':            self._key(parts),
+            'tool':           task.tool,
+            'tool_id':        parts['tool']['id'],
+            'tool_hash':      parts['tool']['binary'],
+            'params':         parts['params'],
+            'inputs':         [{'path': str(p), 'hash': h}
+                               for p, h in zip(task.inputs, parts['inputs'])],
+            'output_hash':    out_hash,
+            'env':            parts['env'],
+            'engine_version': parts['engine_version'],
+            'started':        time.strftime('%Y-%m-%dT%H:%M:%SZ',
+                                            time.gmtime(t0)),
+            'elapsed_s':      wall_ms / 1000.0,
+        }
+        Path(f'{task.output}.prov.json').write_text(
+            json.dumps(prov, sort_keys=True, indent=1, default=str) + '\n')

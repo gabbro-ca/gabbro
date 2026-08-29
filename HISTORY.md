@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6be5caa` (2026-08-28) flow: adversarial false-negative suite, and the fixes it demanded
 - `b897532` (2026-08-28) docs: a real front door, and the phase 3 prompt
 - `1a30167` (2026-08-28) docs: the handoff speaks the review's ruling on output=
 - `c9052b5` (2026-08-28) docs: the phase 2 gate is passed; sect. 8 records the review

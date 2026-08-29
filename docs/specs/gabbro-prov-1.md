@@ -1,0 +1,56 @@
+# The provenance sidecar schema: `gabbro.prov/1`
+
+Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
+sketch this descends from; the flow engine (`gabbro.flow.graph`) is
+the only writer and, today, nothing is a consumer, which is exactly
+why the schema is versioned: it can grow without lying about what an
+old sidecar contains.
+
+## Placement
+
+For every target a flow builds, the engine writes one sidecar beside
+it, named by appending `.prov.json` to the target's path:
+
+    out.rsf
+    out.rsf@
+    out.rsf.prov.json
+
+A sidecar describes the run that produced the bytes currently beside
+it. A task that fails removes the target, its payload, and its
+sidecar together: a `.prov.json` must never describe a result that no
+longer exists.
+
+## Content
+
+A single JSON object. Keys, all required:
+
+| key | type | meaning |
+|---|---|---|
+| `schema` | string | literally `"gabbro.prov/1"` |
+| `target` | string | the output path as the flow named it |
+| `task` | string | the task's name in the flow |
+| `key` | string | the five-component task key (PLAN sect. 6.4) |
+| `tool` | string | tool name |
+| `tool_id` | string | name plus version, e.g. `"window@0.3.1"` |
+| `tool_hash` | string or null | digest of the tool binary; null when no binary is registered |
+| `params` | object | canonical parameters: declared defaults resolved and included |
+| `inputs` | array | one `{"path": ..., "hash": ...}` per input, in task order |
+| `output_hash` | string | digest of the output, payload sidecar included |
+| `env` | object | the allowlisted environment subset the key saw |
+| `engine_version` | string | the engine version component of the key |
+| `started` | string | UTC start time, `YYYY-MM-DDTHH:MM:SSZ` |
+| `elapsed_s` | number | wall time of the task |
+
+Digests are the engine's content digests (currently BLAKE2b-128 hex;
+an rsf header digest and its payload digest are joined with `+`). The
+digest algorithm is an engine property, not a schema property: two
+sidecars are comparable when their `engine_version` matches.
+
+## Rules for growth
+
+- Adding a key is allowed within `gabbro.prov/1`; consumers must
+  ignore keys they do not know.
+- Changing the meaning or type of an existing key requires
+  `gabbro.prov/2`.
+- Fields that Phase 4 will want (slurm job id, host, peak rss, from
+  `sacct` scraping, per PLAN sect. 6.5) are additions, not changes.
