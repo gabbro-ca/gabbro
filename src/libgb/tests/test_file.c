@@ -828,6 +828,51 @@ static void check_stream_path_recovery(void)
     }
 }
 
+static void check_history(const float *src)
+{
+    const char *path = scratch("hist.rsf");
+    gb_error    e;
+    gb_file    *f;
+
+    gb_error_clear(&e);
+
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+    CHECK_INT(gb_history_add(f, "# one 0.0.0 a:1", &e), 0);
+    CHECK_INT(gb_history_add(f, "# two 0.0.0 b:2 < x.rsf", &e), 0);
+    CHECK_INT(gb_history_stamp(f, "# three 0.0.0 c:3 < y.rsf", &e), 0);
+    CHECK_INT(gb_write_floats(f, src, NELEM, &e), NELEM);
+    /* the header is out: history is frozen with the keys. */
+    CHECK_INT(gb_history_add(f, "# late", &e), -1);
+    CHECK_INT(e.code, GB_E_USAGE);
+    gb_error_clear(&e);
+    CHECK_INT(gb_close(f, &e), 0);
+
+    /* the reader keeps every line, inherited and stamp alike, in
+     * emission order, and none of them binds a key. */
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_history_count(f), 3);
+    CHECK_STR(gb_history_at(f, 0), "# one 0.0.0 a:1");
+    CHECK_STR(gb_history_at(f, 1), "# two 0.0.0 b:2 < x.rsf");
+    CHECK_STR(gb_history_at(f, 2), "# three 0.0.0 c:3 < y.rsf");
+    CHECK_NULL(gb_history_at(f, 3));
+    {
+        const char *v;
+
+        CHECK_INT(gb_get_string(f, "a", &v), 0);
+        CHECK_INT(gb_get_string(f, "b", &v), 0);
+        CHECK_INT(gb_get_string(f, "c", &v), 0);
+    }
+    /* a read handle refuses a stamp. */
+    CHECK_INT(gb_history_stamp(f, "# nope", &e), -1);
+    gb_error_clear(&e);
+    gb_close(f, &e);
+}
+
 int main(int argc, char **argv)
 {
     float src[NELEM];
@@ -860,6 +905,7 @@ int main(int argc, char **argv)
     check_payload_size_guard(src);
     check_stream_path_recovery();
     check_open_header(src);
+    check_history(src);
 
     GBT_REPORT("test_file");
 }

@@ -858,6 +858,42 @@ check "list names every tool" "25" \
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"
 
+# ---- the history line ----------------------------------------------
+# every writing tool stamps one line: "# <tool> <version> <params>
+# < <inputs>", params rendered with = as : so no token in the line
+# can parse as a key binding. no clock, no cwd, no user: rerunning
+# the same command writes the same bytes.
+VER=$("$GB"spike --version | awk '{print $2}')
+"$GB"spike n1=4 mag=2 "$WORK/h1.rsf"
+check "history line stamped" "1" \
+    "$(grep -c "^# spike $VER " "$WORK/h1.rsf")"
+check "history line carries the params" "1" \
+    "$(grep '^# spike ' "$WORK/h1.rsf" | grep -c 'n1:4')"
+
+"$GB"window n1=2 "$WORK/h1.rsf" "$WORK/h2.rsf"
+check "history accumulates, upstream first" "spike window" \
+    "$(grep '^# ' "$WORK/h2.rsf" | awk '{printf "%s%s", sep, $2; sep=" "}')"
+check "history names the input" "1" \
+    "$(grep '^# window ' "$WORK/h2.rsf" | grep -c '< .*h1.rsf')"
+
+# same command, two directories: the headers must be byte-identical.
+mkdir -p "$WORK/da" "$WORK/db"
+(cd "$WORK/da" && "$GB"spike n1=4 mag=2 h.rsf)
+(cd "$WORK/db" && "$GB"spike n1=4 mag=2 h.rsf)
+check "history is deterministic" "same" \
+    "$(cmp -s "$WORK/da/h.rsf" "$WORK/db/h.rsf" && echo same || echo differs)"
+
+# a value carrying = must not smuggle a binding into the header.
+"$GB"put v=a=b "$WORK/h1.rsf" "$WORK/h3.rsf"
+check "history line binds nothing" "0" \
+    "$(grep '^# put ' "$WORK/h3.rsf" | grep -c '=')"
+check "history renders = as :" "1" \
+    "$(grep '^# put ' "$WORK/h3.rsf" | grep -c 'v:a:b')"
+
+# a piped input is named as -, and the inherited line still rides.
+check "history names a piped input as -" "2" \
+    "$("$GB"window n1=2 < "$WORK/h1.rsf" | grep -c '^# ')"
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \
         "$checks" "$fail" "$skips" >&2

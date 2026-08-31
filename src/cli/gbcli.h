@@ -116,6 +116,17 @@ int         gbcli_ninput(const gb_args *a);
  * so does a literal "-" in any of those places. */
 const char *gbcli_output(const gb_args *a, int pos_idx);
 
+/* compose and set the output's history line: "# <tool> <version>
+ * <params> < <inputs>", every = in a rendered token turned into :
+ * so nothing in the line can parse as a key binding, and nothing
+ * from a clock, the cwd, or the user in it: identical commands
+ * write identical bytes. ninput says how many of the tool's inputs
+ * to name (a null input renders as -); the output is never named,
+ * the file knows its own name. one call per output handle, right
+ * after gb_open_write. */
+int gbcli_stamp(gb_file *out, const struct gb_tool *tool,
+                const gb_args *a, int ninput, gb_error *err);
+
 /* the selfdoc affordance: a tool run with no arguments and with stdin
  * on a terminal is a user asking what it does, not a pipeline stage
  * with an empty input. see PLAN.md sect. 5.2. */

@@ -36,6 +36,9 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out, gb_error *err)
     for (i = 1; i <= nd; i++) {
         if (gb_axis_set(out, i, gb_axis_get(in, i), err) != 0) return -1;
     }
+    for (k = 0; k < gb_history_count(in); k++) {
+        if (gb_history_add(out, gb_history_at(in, k), err) != 0) return -1;
+    }
     for (k = 0; k < gb_key_count(in); k++) {
         const char *key = gb_key_at(in, k);
         const char *val;

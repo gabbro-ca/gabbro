@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0d1fd7e` (2026-08-31) flow: the pool, gb run --jobs N
 - `3668c49` (2026-08-31) flow: gb plan --tree, --boxy, and --dot, stdout only
 - `a01158e` (2026-08-31) docs: restore the phase 3 prompt, the new map is phase-4-handoff
 - `c018c17` (2026-08-31) docs: the phase 3 handoff

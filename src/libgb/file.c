@@ -46,6 +46,11 @@ struct gb_file {
     unsigned char *push;        /* read: bytes taken past the header */
     size_t    push_len;
     size_t    push_pos;
+
+    char    **hist;             /* inherited history lines, in order */
+    int       nhist;
+    int       hist_cap;
+    char     *stamp;            /* this writer's own history line    */
 };
 
 /* ---- small helpers --------------------------------------------------- */
@@ -462,14 +467,110 @@ static gb_file *alloc_handle(gb_error *err)
 
 static void free_handle(gb_file *f)
 {
+    int i;
+
     if (f == NULL) return;
     gb_dict_free(&f->dict);
     if (f->own_hdr && f->hdr_fp != NULL) fclose(f->hdr_fp);
     if (f->own_pay && f->pay_fp != NULL) fclose(f->pay_fp);
+    for (i = 0; i < f->nhist; i++) free(f->hist[i]);
+    free(f->hist);
+    free(f->stamp);
     free(f->pay_path);
     free(f->in_val);
     free(f->push);
     free(f);
+}
+
+/* ---- the history line ------------------------------------------------- */
+
+/* a history line opens with "# " and renders every = as :, so no
+ * token in it can parse as a key binding (docs/specs/rsf-v1.md, the
+ * history-line section). the reader keeps such lines verbatim; the
+ * writer re-emits them ahead of its own stamp, so lineage reads top
+ * to bottom. */
+#define GB_HIST_MARK     "# "
+#define GB_HIST_MARK_LEN 2
+
+static int hist_push(gb_file *f, const char *line, size_t len,
+                     gb_error *err)
+{
+    char *copy;
+
+    if (f->nhist == f->hist_cap) {
+        int    cap = (f->hist_cap == 0) ? 4 : f->hist_cap * 2;
+        char **p   = realloc(f->hist, (size_t)cap * sizeof *p);
+
+        if (p == NULL)
+            return gb_error_set(err, GB_E_NOMEM, "cannot keep history");
+        f->hist     = p;
+        f->hist_cap = cap;
+    }
+    copy = malloc(len + 1);
+    if (copy == NULL)
+        return gb_error_set(err, GB_E_NOMEM, "cannot keep history");
+    memcpy(copy, line, len);
+    copy[len] = '\0';
+    f->hist[f->nhist++] = copy;
+    return 0;
+}
+
+static int collect_history(gb_file *f, const char *text, size_t len,
+                           gb_error *err)
+{
+    size_t beg = 0;
+    size_t i;
+
+    for (i = 0; i <= len; i++) {
+        if (i == len || text[i] == '\n') {
+            if (i - beg > GB_HIST_MARK_LEN &&
+                memcmp(text + beg, GB_HIST_MARK, GB_HIST_MARK_LEN) == 0 &&
+                hist_push(f, text + beg, i - beg, err) != 0)
+                return -1;
+            beg = i + 1;
+        }
+    }
+    return 0;
+}
+
+int gb_history_count(const gb_file *f)
+{
+    return (f == NULL) ? 0 : f->nhist;
+}
+
+const char *gb_history_at(const gb_file *f, int i)
+{
+    if (f == NULL || i < 0 || i >= f->nhist) return NULL;
+    return f->hist[i];
+}
+
+int gb_history_add(gb_file *f, const char *line, gb_error *err)
+{
+    if (f == NULL || line == NULL)
+        return gb_error_set(err, GB_E_USAGE, "null history line");
+    if (f->writing && f->flushed)
+        return gb_error_set(err, GB_E_USAGE,
+                            "header already written; history is frozen");
+    return hist_push(f, line, strlen(line), err);
+}
+
+int gb_history_stamp(gb_file *f, const char *line, gb_error *err)
+{
+    char *copy;
+
+    if (f == NULL || line == NULL)
+        return gb_error_set(err, GB_E_USAGE, "null history line");
+    if (!f->writing)
+        return gb_error_set(err, GB_E_USAGE, "handle is read-only");
+    if (f->flushed)
+        return gb_error_set(err, GB_E_USAGE,
+                            "header already written; history is frozen");
+    copy = dup_str(line);
+    if (copy == NULL)
+        return gb_error_set(err, GB_E_NOMEM, "cannot keep history");
+    free(f->stamp);
+    f->stamp = copy;
+    return 0;
 }
 
 /* locate the three-byte separator inside buf, scanning from `from`. */
@@ -680,6 +781,11 @@ static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err
         return NULL;
     }
     if (gb_hdr_parse(&f->dict, text, tlen, err) != 0) {
+        free(text);
+        free_handle(f);
+        return NULL;
+    }
+    if (collect_history(f, text, tlen, err) != 0) {
         free(text);
         free_handle(f);
         return NULL;
@@ -942,6 +1048,19 @@ int gb_flush_header(gb_file *f, gb_error *err)
 
     nd = gb_ndim(f);
     if (nd == 0) return gb_error_set(err, GB_E_FORMAT, "no axes set");
+
+    /* history first: inherited lines in order, then this writer's own
+     * stamp, so lineage reads top to bottom. all of it is prose to
+     * every parser. */
+    for (k = 0; k < f->nhist; k++) {
+        if (fputs(f->hist[k], f->hdr_fp) == EOF ||
+            fputc('\n', f->hdr_fp) == EOF)
+            return gb_error_set(err, GB_E_IO, "cannot write header");
+    }
+    if (f->stamp != NULL &&
+        (fputs(f->stamp, f->hdr_fp) == EOF ||
+         fputc('\n', f->hdr_fp) == EOF))
+        return gb_error_set(err, GB_E_IO, "cannot write header");
 
     /* free keys first, shape keys last: the last binding wins, so the
      * shape a caller declared cannot be shadowed by a stray key. */

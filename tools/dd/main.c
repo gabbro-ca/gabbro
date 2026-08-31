@@ -210,6 +210,10 @@ int gb_tool_dd(int argc, char **argv)
 
     out = gb_open_write(dst, &e);
     if (out == NULL) { rc = gbcli_fail("dd", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("dd"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("dd", &e);
+        goto done;
+    }
 
     if (gb_format_set(out, want, &e) != 0 ||
         gb_copy_meta_except_format(in, out, &e) != 0) {

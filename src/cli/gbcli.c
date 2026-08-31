@@ -358,6 +358,82 @@ const char *gbcli_output(const gb_args *a, int pos_idx)
     return v;
 }
 
+/* a small growable string for composing the history line. */
+typedef struct {
+    char  *s;
+    size_t len;
+    size_t cap;
+} gb_sbuf;
+
+static int sb_put(gb_sbuf *b, const char *s, int sane)
+{
+    size_t n = strlen(s);
+    size_t i;
+
+    if (b->len + n + 1 > b->cap) {
+        size_t cap = (b->cap == 0) ? 128 : b->cap;
+        char  *p;
+
+        while (cap < b->len + n + 1) cap *= 2;
+        p = realloc(b->s, cap);
+        if (p == NULL) return -1;
+        b->s   = p;
+        b->cap = cap;
+    }
+    for (i = 0; i < n; i++) {
+        char c = s[i];
+
+        if (sane) {
+            if (c == '=')                            c = ':';
+            if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+        }
+        b->s[b->len++] = c;
+    }
+    b->s[b->len] = '\0';
+    return 0;
+}
+
+int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
+                int ninput, gb_error *err)
+{
+    gb_sbuf b = { NULL, 0, 0 };
+    int     k;
+    int     rc = -1;
+
+    if (sb_put(&b, "# ", 0) != 0)                                goto done;
+    if (sb_put(&b, tool != NULL ? tool->name : a->prog, 1) != 0) goto done;
+    if (sb_put(&b, " " GB_VERSION, 0) != 0)                      goto done;
+
+    for (k = 0; k < gb_dict_count(&a->opt); k++) {
+        const char *key = gb_dict_key_at(&a->opt, k);
+
+        /* -i/-o/out= route files, they are not parameters. */
+        if (strcmp(key, "input")  == 0 ||
+            strcmp(key, "output") == 0 ||
+            strcmp(key, "out")    == 0) continue;
+        if (sb_put(&b, " ", 0)                        != 0 ||
+            sb_put(&b, key, 1)                        != 0 ||
+            sb_put(&b, ":", 0)                        != 0 ||
+            sb_put(&b, gb_dict_val_at(&a->opt, k), 1) != 0) goto done;
+    }
+
+    if (ninput > 0 && sb_put(&b, " <", 0) != 0) goto done;
+    for (k = 0; k < ninput; k++) {
+        const char *in = gbcli_input(a, k);
+
+        if (sb_put(&b, " ", 0)                    != 0 ||
+            sb_put(&b, in != NULL ? in : "-", 1)  != 0) goto done;
+    }
+
+    rc = gb_history_stamp(out, b.s, err);
+    free(b.s);
+    return rc;
+
+done:
+    free(b.s);
+    return gb_error_set(err, GB_E_NOMEM, "cannot compose the history line");
+}
+
 int gbcli_wants_usage(const gb_args *a, int argc)
 {
     if (a->help) return 1;

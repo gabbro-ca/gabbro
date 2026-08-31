@@ -70,6 +70,10 @@ int gb_tool_cp(int argc, char **argv)
 
     out = gb_open_write(dst, &e);
     if (out == NULL) { rc = gbcli_fail("cp", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("cp"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("cp", &e);
+        goto done;
+    }
 
     if (gb_copy_meta(in, out, &e) != 0) { rc = gbcli_fail("cp", &e); goto done; }
 

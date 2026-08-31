@@ -142,6 +142,10 @@ int gb_tool_rotate(int argc, char **argv)
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("rotate", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("rotate"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("rotate", &e);
+        goto done;
+    }
     if (gb_copy_meta(in, out, &e) != 0) {
         rc = gbcli_fail("rotate", &e);
         goto done;

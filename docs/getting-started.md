@@ -148,7 +148,10 @@ the `n1=400` the task asks to keep. The refusal is the contract: a
 mistake costs a clear error, never a stale or corrupt output.
 Every output gets an `out.rsf.prov.json` sidecar (schema
 `gabbro.prov/1`, see `docs/specs/gabbro-prov-1.md`) recording the
-tool, its parameters, input digests, and timings. The cache lives in
+tool, its parameters, input digests, and timings. The header itself
+carries a `# tool version params < inputs` history line per tool
+(see `docs/specs/rsf-v1.md`), deterministic and clock-free, so a
+bare `.rsf` that loses its sidecar still says how it was made. The cache lives in
 `.gabbro/` beside the flow file; `--verify hash` rehashes everything
 instead of trusting stat fingerprints.
 

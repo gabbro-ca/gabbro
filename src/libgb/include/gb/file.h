@@ -124,6 +124,19 @@ int gb_put_string(gb_file *f, const char *key, const char *val, gb_error *err);
 int         gb_key_count(const gb_file *f);
 const char *gb_key_at   (const gb_file *f, int idx);
 
+/* ---- the history line ------------------------------------------------ */
+
+/* a header carries prose history lines ("# tool version params",
+ * docs/specs/rsf-v1.md): the reader keeps them verbatim and in order,
+ * a writer re-emits inherited lines (gb_history_add) ahead of its own
+ * stamp (gb_history_stamp, one per handle, composed by the CLI layer)
+ * before any key. all of it is prose to every parser, and none of it
+ * may carry a clock: identical commands write identical bytes. */
+int         gb_history_count(const gb_file *f);
+const char *gb_history_at   (const gb_file *f, int i);  /* borrowed */
+int gb_history_add  (gb_file *f, const char *line, gb_error *err);
+int gb_history_stamp(gb_file *f, const char *line, gb_error *err);
+
 /* ---- payload location ------------------------------------------------ */
 
 /* the sidecar path, or null when the payload is inline in the header

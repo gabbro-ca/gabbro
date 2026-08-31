@@ -158,6 +158,10 @@ int gb_tool_spike(int argc, char **argv)
 
     out = gb_open_write(gbcli_output(&a, 0), &e);
     if (out == NULL) { rc = gbcli_fail("spike", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("spike"), &a, 0, &e) != 0) {
+        rc = gbcli_fail("spike", &e);
+        goto done;
+    }
 
     for (ax = 1; ax <= nd; ax++) {
         char    dkey[16], okey[16], lkey[16], ukey[16];

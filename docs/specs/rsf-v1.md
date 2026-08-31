@@ -279,6 +279,36 @@ regression against real files. If a reference-writer file is ever
 observed using a different convention, this section loses to the
 observation.
 
+## The gabbro history line (gabbro convention, 2026-08-31)
+
+Our tools stamp one prose line per invocation into every header they
+write, so a bare `.rsf` that loses its `.prov.json` sidecar still
+says how it was made (`PLAN.md` sect. 6.7):
+
+    # spike 0.4.0 n1:1000 n2:100
+    # window 0.4.0 n1:400 j1:2 < spike.rsf
+
+- A history line opens with `# ` and carries the tool name, the tool
+  version, the parameters as given on the command line, and the
+  input paths after a `<`. A piped input is named `-`. The output is
+  never named; the file knows its own name.
+- Every `=` in a rendered token becomes `:`, and every embedded
+  newline or tab a space, so no token in the line can parse as a
+  `key=value` binding under the grammar above. The line is prose to
+  every reader, ours and the reference implementation's alike.
+- Nothing in the line comes from a clock, the working directory, or
+  the user: rerunning the same command writes the same bytes. This
+  is load-bearing for the flow engine's content addressing and for
+  the golden and parity checks; timestamps live in the sidecar.
+- A writing tool re-emits the history lines of its (first) input,
+  verbatim and in order, ahead of its own line, so lineage reads top
+  to bottom. All history precedes every key.
+
+The reference implementation writes its own history differently (a
+prose command line with a timestamp, whose `key=value` tokens do
+parse and are overridden by later bindings); this section describes
+gabbro's files only, and readers need no knowledge of either form.
+
 ## Remaining known gaps
 
 - `native_uchar` and other integer-byte formats.

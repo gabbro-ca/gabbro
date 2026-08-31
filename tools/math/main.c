@@ -252,6 +252,10 @@ int gb_tool_math(int argc, char **argv)
     if (dst != NULL && strcmp(dst, "-") == 0) dst = NULL;
     out = gb_open_write(dst, &e);
     if (out == NULL) { rc = gbcli_fail("math", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("math"), &a, in != NULL ? 1 : 0, &e) != 0) {
+        rc = gbcli_fail("math", &e);
+        goto done;
+    }
     if (in != NULL && gb_copy_meta(in, out, &e) != 0) {
         rc = gbcli_fail("math", &e);
         goto done;
