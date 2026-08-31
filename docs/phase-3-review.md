@@ -6,9 +6,12 @@ is what there is to review, how to check each claim yourself rather
 than take my word for it, and what I think you should push back on.
 
 Written 2026-08-31. The phase 3 work is the commits from `6be5caa`
-(the adversarial suite and the fixes it forced) through `6d7b2ca`,
-on top of an engine that ADR 0008 built early and that has held
-green through two phases. Sect. 8 does not exist yet; it gets
+(the adversarial suite and the fixes it forced) through `99ff972`
+(a feature-macro portability fix the first ci run demanded: two
+ubuntu runners under the same label disagreed about which macro
+declares realpath), on top of an engine that ADR 0008 built early
+and that has held green through two phases. ci is green on both
+platforms at `99ff972`, sanitizers included. Sect. 8 does not exist yet; it gets
 written after the review happens, as in `docs/phase-2-review.md`.
 
 ---
