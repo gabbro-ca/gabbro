@@ -31,8 +31,11 @@ will actually read, which is how a payload edited behind an unchanged
 header becomes a stale result nobody is told about. file_digest()
 therefore resolves the sidecar and folds it in: the header in full,
 the payload through the same tiering as any input (PLAN sect. 6.4).
-Detection is conservative, a small all-text file with an in= binding,
-so an opaque binary input costs one bounded read and nothing else.
+Detection is conservative and structural: a small all-text file
+binding in= alongside n1 and esize or data_format, so an opaque
+binary input costs one bounded read and a coincidental in= in prose
+classifies nothing. Structure is the only gate; payload state never
+declassifies a header (the phase 3 gate's size-equality ruling).
 '''
 import hashlib
 import os
@@ -48,14 +51,25 @@ SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: payload inline after this
 
 _IN_KEY = re.compile(r'''\bin[ \t]*=[ \t]*("[^"]*"|'[^']*'|\S+)''')
 
+## a real header cannot lack its structure: n1, and esize or
+## data_format, must be bound alongside in= before a file is treated
+## as a header (the phase 3 gate's ruling). this kills the
+## coincidental-text false positive. classification tightens on
+## structure only, never on payload state: gating on payload size
+## would let a truncated payload declassify its own header and
+## reopen the hole scenarios a03/a04 closed.
+_N1_KEY  = re.compile(r'\bn1[ \t]*=')
+_FMT_KEY = re.compile(r'\b(esize|data_format)[ \t]*=')
+
 
 def rsf_sidecar(path):
     '''the payload file an rsf header points at, or None.
 
     None means the path is self-contained: an opaque binary, an inline
     in=stdin file (whose payload the plain content hash already
-    covers), or no in= binding at all. a returned path may not exist,
-    and the caller must treat that as a real answer, not skip it.
+    covers), no in= binding, or text without the structural keys that
+    make it a header. a returned path may not exist, and the caller
+    must treat that as a real answer, not skip it.
     '''
     p = Path(path)
     try:
@@ -70,6 +84,8 @@ def rsf_sidecar(path):
     except UnicodeDecodeError:
         return None
     if not all(c.isprintable() or c in '\n\r\t' for c in text):
+        return None
+    if not (_N1_KEY.search(text) and _FMT_KEY.search(text)):
         return None
     hits = _IN_KEY.findall(text)
     if not hits:

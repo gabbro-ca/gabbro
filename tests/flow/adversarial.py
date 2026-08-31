@@ -345,6 +345,83 @@ def a09_cache_db_deleted_mid_run(eng, root):
                   f'rebuilt {sorted(got)} after the loss')
 
 
+def a10_coincidental_text_is_not_a_header(eng, root):
+    '''a text input that happens to bind in= is not an rsf header
+    unless it also binds the structure a real header cannot lack
+    (n1 and esize or data_format, the phase 3 gate's ruling). the
+    task here reads only the text file itself, so editing the file
+    the text merely mentions must not rebuild anything.'''
+    root = Path(root)
+    if root.exists():
+        shutil.rmtree(root)
+    for d in ('bin', 'work'):
+        (root / d).mkdir(parents=True)
+    note = root / 'note.txt'
+    side = root / 'notes.txt'
+    note.write_text('config notes: results go in="notes.txt" for now\n')
+    side.write_text('first draft\n')
+    (root / 'bin' / 'gbcopy').write_bytes(b'fake copy binary v1' + b'\0' * 45)
+
+    def copy_action(inputs, output, params):
+        Path(output).write_bytes(Path(inputs[0]).read_bytes())
+
+    flow = eng.new_flow(root / '.flow')
+    flow.tool(ToolInfo(name='copy', tool_id='copy@1',
+                       binary=str(root / 'bin' / 'gbcopy')))
+    flow.add(Task(name='t1', tool='copy', inputs=[str(note)],
+                  output=str(root / 'work' / 'out.txt'),
+                  params={}, action=copy_action))
+    eng.run(flow)
+    side.write_text('second draft\n')
+    got = eng.plan_set(flow)
+    if got:
+        return Result('a10 coincidental text is not a header', False,
+                      f'spurious rebuild {sorted(got)}: a file the task '
+                      f'never reads was folded into a non-header digest')
+    return Result('a10 coincidental text is not a header', True)
+
+
+def a11_header_without_esize_still_folds(eng, root):
+    '''a header binding n1 and data_format but no esize is still a
+    header: the classifier needs esize OR data_format, not both.
+    the payload edit behind it must rebuild.'''
+    flow = _steady(eng, root)
+    hdr  = Path(root) / 'raw' / 'seed.rsf'
+    pay  = Path(f'{hdr}@')
+    hdr.write_text(f'n1={pay.stat().st_size}\n'
+                   f'data_format="native_uchar"\nin="{hdr.name}@"\n')
+    eng.run(flow)
+    pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
+    return _cmp('a11 header without esize still folds',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
+def a12_header_without_data_format_still_folds(eng, root):
+    '''the mirror of a11: n1 and esize, no data_format.'''
+    flow = _steady(eng, root)
+    hdr  = Path(root) / 'raw' / 'seed.rsf'
+    pay  = Path(f'{hdr}@')
+    hdr.write_text(f'n1={pay.stat().st_size}\nesize=1\n'
+                   f'in="{hdr.name}@"\n')
+    eng.run(flow)
+    pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
+    return _cmp('a12 header without data_format still folds',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
+def a13_truncated_payload_behind_intact_header(eng, root):
+    '''the payload is truncated; the header, which still declares the
+    full size, is untouched. the gate rejected size-equality
+    classification precisely because it would declassify this header
+    and reopen the hole: classification may tighten on structure
+    only, never on payload state.'''
+    flow = _steady(eng, root)
+    pay  = Path(root) / 'raw' / 'seed.rsf@'
+    pay.write_bytes(pay.read_bytes()[:16])
+    return _cmp('a13 truncated payload behind intact header',
+                eng.plan_set(flow), {'t1', 't2'})
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -366,4 +443,8 @@ ALL = [
     a07_binary_swapped_same_size_and_mtime,
     a08_cache_db_corrupted,
     a09_cache_db_deleted_mid_run,
+    a10_coincidental_text_is_not_a_header,
+    a11_header_without_esize_still_folds,
+    a12_header_without_data_format_still_folds,
+    a13_truncated_payload_behind_intact_header,
 ]
