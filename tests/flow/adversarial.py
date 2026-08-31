@@ -372,6 +372,18 @@ def a10_coincidental_text_is_not_a_header(eng, root):
                   output=str(root / 'work' / 'out.txt'),
                   params={}, action=copy_action))
     eng.run(flow)
+
+    ## first, editing the note itself must rebuild: the half of the
+    ## scenario a mutant that never rebuilds anything cannot pass.
+    note.write_text('config notes v2: results go in="notes.txt" still\n')
+    got = set(eng.plan_set(flow))
+    if got != {'t1'}:
+        return Result('a10 coincidental text is not a header', False,
+                      f'editing the input planned {sorted(got)}, '
+                      f'not [\'t1\']', critical='t1' not in got)
+    eng.run(flow)
+
+    ## then, editing the file the text merely mentions must not.
     side.write_text('second draft\n')
     got = eng.plan_set(flow)
     if got:

@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `86345fc` (2026-08-31) flow: orphan-aware gb clean, and the renamed-target false negative it found
 - `04ebd6f` (2026-08-31) flow: the header heuristic tightens on structure
 - `79e69ba` (2026-08-31) io: the history line, stamped by every writing tool
 - `0d1fd7e` (2026-08-31) flow: the pool, gb run --jobs N
