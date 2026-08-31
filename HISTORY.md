@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e8c8aa1` (2026-08-31) docs: phase 3 review, sect. 8: the gate is passed
 - `1dfeb13` (2026-08-31) docs: amend ADR 0008, the rescope line rises to 2 kLOC
 - `738721d` (2026-08-31) docs: the packet names the ci-green commit
 - `99ff972` (2026-08-31) build: _XOPEN_SOURCE=700 instead of _POSIX_C_SOURCE=200809L

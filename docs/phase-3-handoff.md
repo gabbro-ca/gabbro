@@ -1,93 +1,157 @@
 # Phase 3 handoff
 
-**Update 2026-08-31:** the four work items of sect. 3 are landed:
-the verbs per ADR 0010 (`gb plan / why / run / clean`, tested end to
-end through the built binary), `.prov.json` under
-`docs/specs/gabbro-prov-1.md`, the adversarial suite (which found
-six critical false negatives, all payload-blindness, all fixed), and
-the bench numbers recorded in every ci run's step summary.
-`docs/phase-3-review.md` is the gate packet; the human review that
-sect. 4 requires has not happened yet, and its sect. 8 is written
-only after it does.
-
-The prompt for whoever runs phase 3, human or agent: paste or read
-this first. Written 2026-08-28 at the close of phase 2
-(`docs/phase-2-review.md` sect. 8 is that gate's record). Read
-`PLAN.md` sect. 6 and sect. 8, then `CLEANROOM.md`, before touching
-anything; `docs/phase-2-handoff.md` sects. 3 and 4 hold the
-verification battery and the rules this project learned the hard
-way, all of which still bind.
+**Phase 3 is closed: the gate review passed 2026-08-31**
+(`docs/phase-3-review.md` sect. 8 is the record). This document is
+the working map for whoever opens phase 4, human or agent. Written
+2026-08-31, ci green on both platforms at `99ff972`, sanitizers
+included. Read `PLAN.md` sect. 6 and sect. 8, then `CLEANROOM.md`,
+then the review's sect. 8, before touching anything; the rulings
+there are binding on the phase 4 work and several encode design
+decisions that are easy to get subtly wrong (sect. 4 below).
 
 ## 1. Where things stand
 
-Phase 3 is unusual: most of its engine was built early, under ADR
-0008, and has been holding green through two phases of tool work.
+The flow engine v1 is shipped and gated: the DAG, task keys, tiered
+hashing, the sqlite cache, an executor that runs real tools, the
+four verbs as `gb` subcommands (ADR 0010: `plan why run clean`,
+python found from the launcher's own path, nothing installed), and
+`.prov.json` provenance sidecars under the normative
+`docs/specs/gabbro-prov-1.md`. The package is 965 lines against ADR
+0008's rescope line, which the gate amended from 1 to 2 kLOC to
+cover the commissioned work below.
 
-Already exists, in `python/gabbro/flow/`:
+The fact that earns the phase, and that any future digest-path work
+must never forget: **an rsf file is two files.** The adversarial
+suite (`tests/flow/adversarial.py`, nine scenarios) found the
+engine hashing only the file a task names; every attack through the
+payload sidecar succeeded. `Cache.file_digest()` now resolves a
+header's `in=` binding and folds the payload into every input and
+output digest. The companion invariant: losing or corrupting
+`.gabbro/cache.db` costs a rebuild, never correctness, never a
+crash.
 
-- the DAG (`graph.py`), task keys with five components (`keys.py`),
-  tiered hashing and the sqlite content cache (`cache.py`), and the
-  ProcExecutor that runs real tool command lines (`proc.py`).
-- `f.plan()` and `f.why(name)` as python API, with the recursive
-  explanation ("rebuilds because upstream window_03 will rebuild
-  ... param j1 changed (2 -> 4)").
-- 28 perturbation scenarios (`tests/flow/run_scenarios.py`), the
-  real-binary integration (`make realtool`), and the performance
-  bench (`tests/flow/bench.py`), which passes both budgets locally.
-- `describe()` reads each tool's `--describe` (schema
-  `gabbro.tool/1`) to resolve defaults before computing task keys.
+What phase 3 deliberately did not build: the process pool (`gb run`
+is serial), pipelines-as-one-node and the sect. 6.3 DSL surface,
+the header history line, any DAG visualization beyond `--json`.
+All are ruled and scheduled, not forgotten; see sect. 5.
 
-## 2. The exit criterion (PLAN sect. 8)
+## 2. The shape of the flow work
 
-1. the 50-node reference flow plans in < 100 ms and a 5000-node
-   synthetic in < 2 s;
-2. both rebuild exactly the right nodes across 20 perturbation
-   scenarios (param change, input touch, input content change, tool
-   rebuild, env change, output deleted, output corrupted), with
-   `gb why` explaining each;
-3. `gb plan`, `gb why`, `gb run`, `gb clean` exist as commands;
-4. `.prov.json` provenance sidecars are written;
-5. **zero false-negative rebuilds is release-blocking; test it
-   adversarially.**
+- `python/gabbro/flow/*.py` is the whole engine; the CLI is
+  `cli.py` inside it. `gb` execs `python3 -B -m gabbro.flow.cli`.
+- A flow is a python file defining `build(f)`; tasks are
+  `f.add(Task(...))` against tools registered via
+  `f.tool(describe(path))`. `docs/getting-started.md` sect. "A
+  first flow" is the canonical example.
+- Never name a tool after a subcommand (`plan why run clean list
+  doc find`): the dispatch order would shadow it. `codegen.py`
+  enforces this and the check is mutation-tested.
+- The perturbation suite (`tests/flow/run_scenarios.py`, 28
+  scenarios) speaks an engine-neutral adapter vocabulary in
+  `scenarios.py`; the adversarial suite imports the engine
+  directly because its attacks (sqlite bytes, stat-preserving
+  payload swaps) have no adapter words. Both must fail under
+  `--engine mutant-never`; ci runs the inversions.
 
-## 3. What remains, in suggested order
+## 3. The verification battery
 
-1. **The command-line face**: `gb plan / why / run / clean`. Decide
-   the shape first: the engine is python, `gb` is C. The likely
-   answer is a `gb flow` (or per-verb) dispatch that execs the
-   python module, with the flow defined in a user's python file the
-   way `tests/flow/README.md` shows; write the decision down as an
-   ADR before building. Whatever the shape, the verbs must work
-   from a clean checkout with stdlib python only.
-2. **`.prov.json`**: one sidecar per output, per PLAN sect. 6.4's
-   sketch (tool, version, params, input digests, timings). Consumed
-   by nothing yet, so keep it minimal and versioned like the
-   describe schema (`gabbro.prov/1`).
-3. **The adversarial false-negative suite.** The 28 scenarios check
-   the polite failure modes. The criterion says adversarial: think
-   same-size-same-mtime content swaps, clock skew, a payload edited
-   behind an unchanged header, a tool binary swapped without its
-   version changing, cache db deleted or corrupted mid-run.
-   Every scenario must fail before its fix is trusted, per the
-   mutation rule.
-4. **Record the bench numbers** in ci or the eventual review packet
-   so the < 100 ms / < 2 s claim is measured where a reviewer can
-   rerun it, not asserted.
-5. Along the way keep the tool layer honest: any new tool follows
-   `docs/phase-2-handoff.md` sect. 2's recipe unchanged.
+Run before claiming anything works. All local, a few minutes,
+except the last block:
 
-## 4. Constraints worth repeating
+```sh
+make test WERROR=1              # c suites + smoke
+make asan                       # same, sanitized
+make golden                     # gbin vs committed baselines
+make realtool                   # flow engine drives real binaries
+make flowcli                    # the four verbs through gb
+make adversarial                # the false-negative hunt
+python3 -B tests/flow/run_scenarios.py
+python3 -B tests/flow/run_scenarios.py --engine mutant-never   # must fail
+python3 -B tests/flow/run_scenarios.py --engine mutant-always  # must fail
+python3 -B tests/flow/run_adversarial.py --engine mutant-never # must fail
+python3 -B tests/flow/bench.py
+python3 -B tests/flow/test_cli.py
+python3 -B scripts/check_build_lists.py
+python3 -B scripts/codegen.py --check
+python3 -B scripts/check_provenance.py
+python3 -B scripts/check_no_m8r.py
+python3 -B scripts/check_hardcoded_name.py
+make crosscheck CORPUS=~/dispersion_picker      # local-only
+make corpus     CORPUS=~/dispersion_picker      # local-only
+make properties PYTHON=<venv with hypothesis>   # or trust ci
+python3 -B scripts/parity_in.py ~/dispersion_picker \
+    --gbin "$PWD/build-make/gbin" --sfin ~/CODE/RSF4.2/bin/sfin
+```
 
-- The cleanroom binds the flow engine too: never read Madagascar's
-  SConstruct/rsf.proj machinery; its observable behavior via
-  running `scons` on data you own is fact-finding, its source is
-  off-limits.
-- `make test` must stay c99-and-make only; everything flow-side is
-  python and tests out loud through its own targets.
-- Every new check gets mutation-tested before it is trusted green.
-- Push and watch the ci run; macOS passing proves nothing about
-  ubuntu.
-- The gate needs a human review with a packet like
-  `docs/phase-2-review.md`: claims, commands to verify them, the
-  deviations to push back on, and a sect. 8 written only after the
-  review happens.
+When checking that a must-fail suite fails, check its exit code,
+not its tail output; the phase 3 review caught itself reading exit
+codes off the wrong process. Push and watch the run (`gh run
+watch`): macOS passing proves nothing about ubuntu, and this
+phase's one red run was a glibc feature-macro disagreement between
+two runners under the same label (`99ff972` has the story).
+
+## 4. Rules this project enforces, learned the hard way
+
+Everything in the phase 2 handoff's sect. 4 still binds
+(mutation-test every check, exact comparisons for parsed-token
+numerics, `--describe` is a contract, `make test` needs only c99
+and make, generated files are never hand-edited, failure leaves
+nothing plausible behind, cleanroom, DCO sign-off, no Claude
+attribution, the HISTORY.md hook). Phase 3 adds:
+
+- **Any new digest path folds the payload.** If code hashes a file
+  that could be an rsf header, it must go through
+  `Cache.file_digest()` or repeat its two-file treatment. The
+  adversarial suite is the enforcement; extend it when adding
+  digest paths.
+- **The size-equality trap.** The gate ruled the header heuristic
+  will be tightened structurally (require `n1` and
+  `esize`/`data_format` alongside `in=`). It explicitly rejected
+  gating on payload-size-equals-dimensions: a truncated payload
+  fails the equality, declassifies the header, and reopens the
+  false negative that scenarios a03/a04 closed. Classification may
+  only ever tighten on structure, never on payload state.
+- **Nothing in an output's bytes may be non-deterministic.** The
+  golden baselines, the sfin parity check (54 byte-identical), and
+  cheap cache verification all depend on it. This is why the ruled
+  history line carries no clock; timestamps live in the sidecar.
+- **`gb plan` never writes a file.** Visualization is stdout
+  (`--tree`, `--boxy`, `--dot`); the reviewer rejected generated
+  picture files outright.
+- **User mistakes cost time or a clear error, never a stale
+  result.** That contract, not any feature list, is what the 37
+  scenarios defend. Keep new features inside it.
+
+## 5. Suggested order of work
+
+The gate commissioned local flow work that lands before or
+alongside PLAN sect. 8's phase 4 cluster items; the pool is the
+bridge between them.
+
+1. **`gb plan --tree`**, an ascii DAG on stdout, rebuild cause on
+   each line (`gb why` woven into the picture), plus **`--boxy`**,
+   a layered box rendering that wraps a layer when it outgrows the
+   terminal. Plain ascii, no files, no notebook detection. `--dot`
+   as a stdout-only escape hatch for graphviz owners. Ruled step 1
+   because long flows are expected.
+2. **`LocalExecutor` with `--jobs N`** admission control (PLAN
+   sect. 6.5), the phase 4 entry item the gate made explicit when
+   accepting the serial executor.
+3. **The history line**, written by the tools themselves in the
+   shared rsf-writing layer, so it exists before the engine hashes
+   the output. Deterministic content only (sect. 4). A bare `.rsf`
+   that loses its sidecar stays reproducible.
+4. **The heuristic tightening** of sect. 4's second rule.
+5. **Orphan-aware `gb clean`**: a gabbro-made file is one with a
+   `.prov.json`; teach clean to spot files no current task claims
+   and offer removal. Came from the reviewer's renaming concern.
+6. Then the cluster ladder as PLAN sect. 8 lists it
+   (`SlurmSubmitExecutor` onward, `Resources`, `f.map()`,
+   `gb status`, `gb cancel`), with the sect. 6.3 DSL surface
+   (`pipeline=`, `f.fetch`, `f.result`, plan-time param
+   validation) taken up where `f.map()` forces the question.
+
+Known debt, do not fix unprompted: per-tool `_params.h` typed
+parsers stay deferred (no consumer yet); `docs/getting-started.md`
+suggests a `j1` edit whose subsequent `gb run` correctly errors,
+fix when that page is next touched for a real reason.
