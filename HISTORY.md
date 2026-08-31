@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8a7b0bf` (2026-08-31) cli: gb plan / why / run / clean, per ADR 0010
 - `58945c4` (2026-08-29) flow: .prov.json provenance sidecars, schema gabbro.prov/1
 - `6be5caa` (2026-08-28) flow: adversarial false-negative suite, and the fixes it demanded
 - `b897532` (2026-08-28) docs: a real front door, and the phase 3 prompt

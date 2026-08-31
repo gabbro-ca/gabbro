@@ -38,6 +38,7 @@ import hashlib
 import os
 import re
 import sqlite3
+import sys
 import time
 from pathlib import Path
 
@@ -91,12 +92,17 @@ class Cache:
             ## a corrupt cache may cost time, never correctness and
             ## never a crash. move it aside and start empty, which
             ## makes every task key a miss, which is a full rebuild.
+            ## out loud: a silent full rebuild reads as a hang on
+            ## real data.
             for extra in (f'{self.path}-wal', f'{self.path}-shm'):
                 try:
                     os.unlink(extra)
                 except FileNotFoundError:
                     pass
             os.replace(self.path, f'{self.path}.corrupt')
+            print(f'warning: {self.path} was unreadable and was moved '
+                  f'to {self.path}.corrupt; everything will rebuild',
+                  file=sys.stderr)
             self.conn = self._open()
         ## within one plan() a path is asked about repeatedly. the
         ## fingerprint check is cheap but a syscall each time is not
