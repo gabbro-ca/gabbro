@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13e34ee` (2026-08-31) docs: the phase 3 review packet
 - `6d7b2ca` (2026-08-31) flow: say so when a corrupt cache is moved aside
 - `8a7b0bf` (2026-08-31) cli: gb plan / why / run / clean, per ADR 0010
 - `58945c4` (2026-08-29) flow: .prov.json provenance sidecars, schema gabbro.prov/1

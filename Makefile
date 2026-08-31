@@ -38,7 +38,10 @@ WARN += -Werror
 endif
 
 ## 64-bit file offsets everywhere, plus the posix declarations that
-## fseeko, strtof, and setenv sit behind under a strict -std=c99.
+## fseeko, strtof, setenv, and realpath sit behind under a strict
+## -std=c99. _XOPEN_SOURCE=700 implies posix 2008 and adds the xsi
+## declarations: some glibc versions keep realpath behind the latter,
+## and which ones a given runner has is not worth betting the build on.
 CPPFLAGS += -Isrc/libgb/include -Isrc/libgb -D_FILE_OFFSET_BITS=64
 
 ## emit a .d beside every .o so that editing a header rebuilds what
@@ -49,7 +52,7 @@ CPPFLAGS += -MMD -MP
 ifeq ($(shell uname -s),Darwin)
 CPPFLAGS += -D_DARWIN_C_SOURCE
 else
-CPPFLAGS += -D_POSIX_C_SOURCE=200809L
+CPPFLAGS += -D_XOPEN_SOURCE=700
 endif
 
 CFLAGS  += $(CSTD) $(OPT) $(WARN)

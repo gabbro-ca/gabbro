@@ -46,12 +46,15 @@ if(GB_WERROR)
 endif()
 
 ## 64-bit file offsets everywhere, and the posix declarations that
-## fseeko, strtof, and setenv live behind under a strict -std=c99.
+## fseeko, strtof, setenv, and realpath live behind under a strict
+## -std=c99. _XOPEN_SOURCE=700 implies posix 2008 and adds the xsi
+## declarations: some glibc versions keep realpath behind the latter,
+## and which ones a given runner has is not worth betting the build on.
 target_compile_definitions(gb_flags INTERFACE _FILE_OFFSET_BITS=64)
 if(APPLE)
     target_compile_definitions(gb_flags INTERFACE _DARWIN_C_SOURCE)
 else()
-    target_compile_definitions(gb_flags INTERFACE _POSIX_C_SOURCE=200809L)
+    target_compile_definitions(gb_flags INTERFACE _XOPEN_SOURCE=700)
 endif()
 
 if(GB_SANITIZE)
