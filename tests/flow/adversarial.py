@@ -422,6 +422,39 @@ def a13_truncated_payload_behind_intact_header(eng, root):
                 eng.plan_set(flow), {'t1', 't2'})
 
 
+def a14_renamed_target_reads_up_to_date(eng, root):
+    '''the task key ignores the output path, so renaming a target
+    matches the old cached result while the newly named file does
+    not exist at all: gb run answers up to date and builds nothing.
+    found by the phase 4 orphan-clean test; the recorded result must
+    be for this task's output, not merely for this key.'''
+    flow = _steady(eng, root)
+    root = Path(root)
+    flow2 = eng.new_flow(root / '.flow')
+    flow2.tool(ToolInfo(name='filt', tool_id='filt@1',
+                        binary=str(root / 'bin' / 'gbfilt')))
+    flow2.tool(ToolInfo(name='stk', tool_id='stk@1',
+                        binary=str(root / 'bin' / 'gbstk')))
+    flow2.add(Task(name='t1', tool='filt',
+                   inputs=[str(root / 'raw' / 'seed.rsf')],
+                   output=str(root / 'work' / 'b.rsf'),
+                   params={'a': 1}, action=act('filt')))
+    flow2.add(Task(name='t2', tool='stk',
+                   inputs=[str(root / 'work' / 'b.rsf')],
+                   output=str(root / 'work' / 'c2.rsf'),
+                   params={}, action=act('stk')))
+    got = set(eng.plan_set(flow2))
+    if 't2' not in got:
+        return Result('a14 renamed target reads up to date', False,
+                      'the renamed target was reported up to date '
+                      'while its file does not exist', critical=True)
+    eng.run(flow2)
+    ok = (root / 'work' / 'c2.rsf').exists()
+    return Result('a14 renamed target reads up to date', ok,
+                  '' if ok else 'run built nothing at the new name',
+                  critical=not ok)
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -447,4 +480,5 @@ ALL = [
     a11_header_without_esize_still_folds,
     a12_header_without_data_format_still_folds,
     a13_truncated_payload_behind_intact_header,
+    a14_renamed_target_reads_up_to_date,
 ]

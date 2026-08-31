@@ -134,7 +134,13 @@ gb run             # bring every target up to date
 gb run --jobs 4    # the same, up to 4 ready tasks at once
 gb why wind.rsf    # the causal chain for one target
 gb clean           # remove outputs and their sidecars
+gb clean --orphans # remove gabbro-made files no current task claims
 ```
+
+A gabbro-made file is one with a `.prov.json` sidecar; renaming a
+target mid-project leaves the old output behind, `gb clean` names
+such orphans, and `--orphans` removes them. A file without a
+sidecar is somebody else's and is never touched.
 
 `--tree` carries the rebuild cause on every line, `--boxy` is a
 layered box rendering that wraps to the terminal, and `--dot` emits

@@ -126,7 +126,41 @@ def cmd_run(flow, args):
     return 0
 
 
+def _orphans(flow):
+    '''gabbro-made files no current task claims.
+
+    a gabbro-made file is one with a .prov.json sidecar, so renaming
+    a target mid-project leaves an old output this can point at; a
+    file without a sidecar is somebody else's and is never touched.
+    the cache directory and dot-directories are not walked.
+    '''
+    claimed = {Path(t.output).resolve() for t in flow.tasks}
+    suffix  = '.prov.json'
+    found   = []
+    for root, dirs, files in os.walk('.'):
+        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        for name in files:
+            if not name.endswith(suffix):
+                continue
+            target = Path(root) / name[:-len(suffix)]
+            if target.resolve() not in claimed:
+                found.append(target)
+    return sorted(found)
+
+
 def cmd_clean(flow, args):
+    if args.orphans:
+        n = 0
+        for t in _orphans(flow):
+            for p in (t, Path(f'{t}@'), Path(f'{t}.prov.json')):
+                try:
+                    p.unlink()
+                    n += 1
+                except FileNotFoundError:
+                    pass
+        print(f'removed {n} orphaned file(s)')
+        return 0
+
     tasks = flow.tasks
     if args.targets:
         wanted = set(args.targets)
@@ -151,6 +185,11 @@ def cmd_clean(flow, args):
         shutil.rmtree(flow.workdir, ignore_errors=True)
     print(f'removed {n} file(s)'
           + (f' and {flow.workdir}' if args.all and not args.targets else ''))
+    orphans = _orphans(flow)
+    if orphans:
+        names = ' '.join(str(t) for t in orphans)
+        print(f'{len(orphans)} orphaned output(s) no current task '
+              f'claims: {names}\ngb clean --orphans removes them')
     return 0
 
 
@@ -200,6 +239,9 @@ def main(argv=None):
                    help='only these task names or output paths')
     p.add_argument('--all', action='store_true',
                    help='also remove the cache directory')
+    p.add_argument('--orphans', action='store_true',
+                   help='remove only gabbro-made files (those with a '
+                        '.prov.json) that no current task claims')
     p.set_defaults(fn=cmd_clean)
 
     args = ap.parse_args(argv)

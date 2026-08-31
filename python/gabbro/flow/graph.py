@@ -171,6 +171,13 @@ class Flow:
             return self._explain_miss(task, parts)
 
         out_path, want_hash, _old_parts, _wall = cached
+        ## the key does not contain the output path, so a renamed
+        ## target matches the old result while the newly named file
+        ## does not exist at all (adversarial a14). the recorded
+        ## result must be for this task's output, not just this key.
+        if out_path != str(task.output):
+            return (f'the recorded result is {out_path}, '
+                    f'not {task.output}')
         if not Path(out_path).exists():
             return f'output {out_path} is missing'
 

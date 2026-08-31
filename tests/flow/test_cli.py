@@ -257,6 +257,35 @@ def main():
     check('clean --all removes the cache too',
           not (work / '.gabbro').exists())
 
+    ## phase 4: orphan-aware clean. renaming a target mid-project
+    ## leaves the old output and sidecars on disk; a gabbro-made file
+    ## is one with a .prov.json, and only those are ever touched.
+    run('run')
+    renamed = FLOWFILE.replace("output='copy.rsf'", "output='copy2.rsf'")
+    (work / 'flow.py').write_text(renamed % {'dd_type': 'float'})
+    run('run')
+    (work / 'foreign.rsf').write_text('n1=1\nesize=4\nin="nope@"\n')
+    p = run('clean')
+    check('clean names the orphan', 'copy.rsf' in p.stdout, p.stdout)
+    check('clean does not remove the orphan unasked',
+          (work / 'copy.rsf.prov.json').exists())
+    p = run('run')
+    p = run('clean', '--orphans')
+    check('clean --orphans removes the orphan triple',
+          not (work / 'copy.rsf').exists() and
+          not (work / 'copy.rsf@').exists() and
+          not (work / 'copy.rsf.prov.json').exists(), p.stdout)
+    check('clean --orphans keeps claimed outputs',
+          (work / 'copy2.rsf').exists() and (work / 'ints.rsf').exists())
+    check('clean --orphans never touches a foreign file',
+          (work / 'foreign.rsf').exists())
+    check('clean --orphans leaves the seed alone',
+          (work / 'seed.rsf').exists())
+    (work / 'foreign.rsf').unlink()
+    (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'float'})
+    run('clean', '--orphans')
+    run('clean')
+
     ## phase 4: the pool. the rendezvous flow proves --jobs 2 really
     ## has two tasks in flight at once; a serial scheduler would time
     ## out and fail.
