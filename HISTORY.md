@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `738721d` (2026-08-31) docs: the packet names the ci-green commit
 - `99ff972` (2026-08-31) build: _XOPEN_SOURCE=700 instead of _POSIX_C_SOURCE=200809L
 - `13e34ee` (2026-08-31) docs: the phase 3 review packet
 - `6d7b2ca` (2026-08-31) flow: say so when a corrupt cache is moved aside

@@ -130,6 +130,32 @@ Reopen this decision if:
   defect the whole design exists to prevent, and finding one would be
   direct evidence that battle-tested plumbing was the better trade.
 
+## Amendment, 2026-08-31: the 1 kLOC trigger, re-examined at the gate
+
+The phase 3 gate review measured the flow package at 965 lines
+(`wc -l python/gabbro/flow/*.py`, docstrings and comments included),
+within sight of the trigger above. The reviewer ruled: raise the
+line rather than reopen the decision, for two reasons.
+
+First, the number no longer measures what it was set against. The
+trigger was calibrated to the 171-line spike core; the package now
+also carries the CLI (about 190 lines, added by ADR 0010, which this
+budget predates) and roughly a third of the total is docstring
+prose. Second, the risk the trigger guarded against has been
+discharged in the direction that favours the bespoke core: the exit
+criterion did not slip, 28 perturbation and 9 adversarial scenarios
+pass with mutant inversions proving the suites can fail, and the
+false-negative invariant held against attacks a dispatcher library
+would not have prevented (the rsf header/payload split was a domain
+gap, not a plumbing gap).
+
+The rescope line is now **2 kLOC**, measured the same way (`wc -l`
+over `python/gabbro/flow/*.py`, prose included), covering the phase
+4 work already commissioned: the `--jobs N` process pool, `gb plan
+--tree`/`--boxy`, and orphan-aware `gb clean`. The other two
+triggers (the exit criterion slipping twice, a false-negative
+rebuild found in the wild after 1.0) stand unchanged.
+
 ## References
 
 - `docs/design/flow-engine-tradeoff.md`, including the 2026-08-25
