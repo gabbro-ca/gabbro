@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a01158e` (2026-08-31) docs: restore the phase 3 prompt, the new map is phase-4-handoff
 - `c018c17` (2026-08-31) docs: the phase 3 handoff
 - `e8c8aa1` (2026-08-31) docs: phase 3 review, sect. 8: the gate is passed
 - `1dfeb13` (2026-08-31) docs: amend ADR 0008, the rescope line rises to 2 kLOC

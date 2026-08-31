@@ -110,6 +110,50 @@ def main():
     except ValueError as exc:
         check('plan --json is json', False, str(exc))
 
+    ## the phase 4 visualizations. stdout only: the phase 3 gate
+    ## rejected generated picture files outright, so beyond the answer
+    ## these calls must leave the directory exactly as they found it.
+    before = set(os.listdir(work))
+    p = run('plan', '--tree')
+    check('tree draws the edge', '`-- copy' in p.stdout, p.stdout)
+    check('tree carries the cause on each line',
+          'not run before' in p.stdout and 'upstream convert' in p.stdout,
+          p.stdout)
+    check('tree keeps the summary', 'task(s) would run' in p.stdout,
+          p.stdout)
+
+    p = run('plan', '--boxy')
+    check('boxy draws boxes',
+          '| convert |' in p.stdout and '| copy' in p.stdout, p.stdout)
+    check('boxy marks the verdict', '| run' in p.stdout, p.stdout)
+
+    p = run('plan', '--dot')
+    check('dot is a digraph', p.stdout.startswith('digraph'), p.stdout)
+    check('dot has the edge', '"convert" -> "copy"' in p.stdout, p.stdout)
+    check('dot stays pure dot', 'task(s) would run' not in p.stdout,
+          p.stdout)
+
+    run('plan', '--tree', '--json', expect=2)
+    check('plan visualizations write no files',
+          set(os.listdir(work)) == before,
+          str(set(os.listdir(work)) - before))
+
+    ## a layer wider than the terminal wraps instead of overflowing.
+    (work / 'wide.py').write_text(FLOWFILE % {'dd_type': 'int'} + '''
+    f.add(Task(name='convert2', tool='dd', inputs=['seed.rsf'],
+               output='ints2.rsf', params={'type': 'int'}))
+''')
+    env_narrow = dict(env)
+    env_narrow['COLUMNS'] = '16'
+    p = subprocess.run([str(gb), 'plan', '--boxy', '-f', 'wide.py'],
+                       cwd=work, env=env_narrow,
+                       capture_output=True, text=True)
+    art = [l for l in p.stdout.splitlines() if not l.endswith('would run')]
+    check('boxy wraps a wide layer',
+          p.returncode == 0 and max(len(l) for l in art) <= 16,
+          f'exit {p.returncode}: {p.stdout}')
+    check('boxy wrap loses no task', '| convert2 |' in p.stdout, p.stdout)
+
     ## run builds both, with provenance.
     p = run('run')
     check('run reports both tasks', '2 task(s) ran' in p.stdout, p.stdout)

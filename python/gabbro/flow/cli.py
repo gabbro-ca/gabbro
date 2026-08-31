@@ -22,6 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from . import viz
 from .graph import Flow
 from .proc import ProcError, ProcExecutor
 
@@ -78,6 +79,16 @@ def cmd_plan(flow, args):
         print(json.dumps([{'task': t.name, 'output': t.output,
                            'rebuild': need, 'reason': reason}
                           for t, need, reason in plan], indent=1))
+        return 0
+    if args.dot:
+        ## pure dot, no summary: this output feeds a parser.
+        print(viz.dot(plan, flow.by_out))
+        return 0
+    if args.tree or args.boxy:
+        print(viz.tree(plan, flow.by_out) if args.tree
+              else viz.boxy(plan, flow.by_out))
+        n = sum(1 for _, need, _ in plan if need)
+        print(f'{n} of {len(plan)} task(s) would run')
         return 0
     w = max((len(t.name) for t, _, _ in plan), default=0)
     n = 0
@@ -159,7 +170,14 @@ def main(argv=None):
 
     p = sub.add_parser('plan', help='what would run, and why')
     common(p)
-    p.add_argument('--json', action='store_true')
+    g = p.add_mutually_exclusive_group()
+    g.add_argument('--json', action='store_true')
+    g.add_argument('--tree', action='store_true',
+                   help='ascii DAG, rebuild cause on each line')
+    g.add_argument('--boxy', action='store_true',
+                   help='layered boxes, wrapped to the terminal')
+    g.add_argument('--dot',  action='store_true',
+                   help='graphviz digraph on stdout')
     p.set_defaults(fn=cmd_plan)
 
     p = sub.add_parser('why', help='explain one rebuild')

@@ -129,13 +129,22 @@ The verbs live on `gb` and need only a stock `python3`:
 
 ```sh
 gb plan            # what would run, and why
+gb plan --tree     # the same, drawn as an ascii DAG (also --boxy, --dot)
 gb run             # bring every target up to date
 gb why wind.rsf    # the causal chain for one target
 gb clean           # remove outputs and their sidecars
 ```
 
+`--tree` carries the rebuild cause on every line, `--boxy` is a
+layered box rendering that wraps to the terminal, and `--dot` emits
+a graphviz digraph on stdout (`gb plan --dot | dot -Tsvg`). All
+three only print; `gb plan` never writes a file.
+
 A second `gb run` runs nothing; change `j1` and `gb why wind.rsf`
-answers `param j1 changed (2 -> 4)`.
+answers `param j1 changed (2 -> 4)`. Running that edit is refused,
+correctly: decimating 1000 samples by `j1=4` leaves 250, fewer than
+the `n1=400` the task asks to keep. The refusal is the contract: a
+mistake costs a clear error, never a stale or corrupt output.
 Every output gets an `out.rsf.prov.json` sidecar (schema
 `gabbro.prov/1`, see `docs/specs/gabbro-prov-1.md`) recording the
 tool, its parameters, input digests, and timings. The cache lives in
