@@ -54,11 +54,13 @@ def load_flow(file, workdir):
 
 class DispatchExecutor:
     '''per task: the tool's command line when a binary is registered,
-    the python action otherwise.'''
+    the python action otherwise. jobs is the concurrency budget the
+    engine reads (PLAN sect. 6.5).'''
 
-    def __init__(self, flow):
+    def __init__(self, flow, jobs=1):
         self.flow = flow
         self.proc = ProcExecutor(flow)
+        self.jobs = max(1, jobs)
 
     def run(self, task):
         info = self.flow.tools.get(task.tool)
@@ -115,7 +117,8 @@ def cmd_why(flow, args):
 
 def cmd_run(flow, args):
     try:
-        done = flow.run(verify=args.verify, executor=DispatchExecutor(flow))
+        done = flow.run(verify=args.verify,
+                        executor=DispatchExecutor(flow, jobs=args.jobs))
     except ProcError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
@@ -187,6 +190,8 @@ def main(argv=None):
 
     p = sub.add_parser('run', help='bring every target up to date')
     common(p)
+    p.add_argument('--jobs', type=int, default=1, metavar='N',
+                   help='run up to N ready tasks at once (default: 1)')
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser('clean', help='remove outputs and their sidecars')

@@ -131,6 +131,7 @@ The verbs live on `gb` and need only a stock `python3`:
 gb plan            # what would run, and why
 gb plan --tree     # the same, drawn as an ascii DAG (also --boxy, --dot)
 gb run             # bring every target up to date
+gb run --jobs 4    # the same, up to 4 ready tasks at once
 gb why wind.rsf    # the causal chain for one target
 gb clean           # remove outputs and their sidecars
 ```

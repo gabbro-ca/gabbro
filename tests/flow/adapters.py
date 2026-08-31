@@ -75,9 +75,10 @@ class FlowAdapter(EngineAdapter):
 
     name = 'gabbro.flow'
 
-    def __init__(self, module, spec_module):
+    def __init__(self, module, spec_module, jobs=1):
         self.mod  = module
         self.spec = spec_module
+        self.jobs = jobs
 
     def build(self, spec):
         flow = self.mod.Flow(workdir=spec.root / '.flow',
@@ -109,7 +110,7 @@ class FlowAdapter(EngineAdapter):
                              action=action)
 
     def run(self, handle):
-        handle['flow'].run()
+        handle['flow'].run(jobs=self.jobs)
 
     def plan(self, handle, verify='stat'):
         return handle['flow'].stale(verify=verify)

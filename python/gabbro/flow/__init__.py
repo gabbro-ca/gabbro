@@ -30,7 +30,7 @@ to mean.
 from .cache import Cache
 from .graph import Flow, Task, ToolInfo
 from .keys import ENGINE_VERSION
-from .proc import ProcError, ProcExecutor, describe
+from .proc import LocalExecutor, ProcError, ProcExecutor, describe
 
 __all__ = ['Cache', 'Flow', 'Task', 'ToolInfo', 'ENGINE_VERSION',
-           'ProcError', 'ProcExecutor', 'describe']
+           'LocalExecutor', 'ProcError', 'ProcExecutor', 'describe']

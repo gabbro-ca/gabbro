@@ -53,6 +53,50 @@ def build(f):
 '''
 
 
+## two python-action tasks that each wait for the other's marker
+## before writing their output: only a scheduler that truly has both
+## in flight at once can finish, so this deadlocks (and times out
+## into failure) under a serial engine claiming to be parallel.
+PARFLOW = '''\
+import os
+import time
+from gabbro.flow import Task
+
+def _mk(me, other):
+    def action(inputs, output, params):
+        open(me, 'w').write('here')
+        for _ in range(100):
+            if os.path.exists(other):
+                break
+            time.sleep(0.1)
+        else:
+            raise RuntimeError('no rendezvous: scheduler is serial')
+        open(output, 'w').write('ok')
+    return action
+
+def build(f):
+    f.add(Task(name='a', tool='pya', inputs=[], output='a.out',
+               action=_mk('a.here', 'b.here')))
+    f.add(Task(name='b', tool='pyb', inputs=[], output='b.out',
+               action=_mk('b.here', 'a.here')))
+'''
+
+## a failing task with a dependent behind it.
+FAILFLOW = '''\
+import os
+from gabbro.flow import Task, describe
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def build(f):
+    f.tool(describe(BUILD + '/gbdd'))
+    f.add(Task(name='bad', tool='dd', inputs=['seed.rsf'],
+               output='f1.rsf', params={'type': 'nonsense'}))
+    f.add(Task(name='after', tool='dd', inputs=['f1.rsf'],
+               output='f2.rsf', params={'type': 'int'}))
+'''
+
+
 def seed_rsf(path):
     '''a 3x2 float file of the values 1..6, no writer involved.'''
     Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
@@ -212,6 +256,32 @@ def main():
     p = run('clean', '--all')
     check('clean --all removes the cache too',
           not (work / '.gabbro').exists())
+
+    ## phase 4: the pool. the rendezvous flow proves --jobs 2 really
+    ## has two tasks in flight at once; a serial scheduler would time
+    ## out and fail.
+    (work / 'par.py').write_text(PARFLOW)
+    p = run('run', '--jobs', '2', '-f', 'par.py')
+    check('parallel tasks rendezvous',
+          (work / 'a.out').exists() and (work / 'b.out').exists(),
+          p.stdout + p.stderr)
+    check('parallel run reports both', '2 task(s) ran' in p.stdout, p.stdout)
+    p = run('run', '--jobs', '2', '-f', 'par.py')
+    check('a parallel rerun is a no-op', '0 task(s) ran' in p.stdout,
+          p.stdout)
+    check('parallel run wrote prov sidecars',
+          (work / 'a.out.prov.json').exists() and
+          (work / 'b.out.prov.json').exists())
+
+    ## a failure under the pool: exit 1, the dependent never runs,
+    ## nothing plausible is left behind.
+    (work / 'fail.py').write_text(FAILFLOW)
+    p = run('run', '--jobs', '2', '-f', 'fail.py', expect=1)
+    check('pool failure is reported', 'bad' in p.stderr, p.stderr)
+    check('pool failure discards the output',
+          not (work / 'f1.rsf').exists())
+    check('pool failure stops the dependent',
+          not (work / 'f2.rsf').exists())
 
     ## the launcher found via PATH, argv[0] a bare name, must still
     ## locate the package: the `export PATH=.../build-make` usage of

@@ -24,6 +24,7 @@ it.
 '''
 import json
 import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -236,7 +237,7 @@ class Flow:
 
     ## ---- execution ---------------------------------------------------
 
-    def run(self, verify='stat', executor=None):
+    def run(self, verify='stat', executor=None, jobs=None):
         '''bring every target up to date.
 
         one pass in dependency order. by the time a task is reached its
@@ -244,7 +245,18 @@ class Flow:
         upstream propagation is needed here. recomputing the entire plan
         after every task would be quadratic and would answer nothing the
         single check does not.
+
+        concurrency is a property of the executor (PLAN sect. 6.5), so
+        jobs defaults to the executor's own `jobs` attribute; an
+        explicit argument overrides it. jobs above 1 runs the wavefront
+        of _run_pool, which makes the same per-task decision this loop
+        does.
         '''
+        if jobs is None:
+            jobs = getattr(executor, 'jobs', 1)
+        if jobs > 1:
+            return self._run_pool(verify, executor, int(jobs))
+
         done = 0
         for task in self._toposort():
             ## an upstream task that just ran changed a file this one
@@ -255,21 +267,97 @@ class Flow:
 
             Path(task.output).parent.mkdir(parents=True, exist_ok=True)
             t0 = time.time()
-            if executor is not None:
-                executor.run(task)
-            else:
-                task.action(task.inputs, task.output, task.params)
+            self._execute(task, executor)
             wall_ms = int((time.time() - t0) * 1000)
-
-            self.cache.forget()
-            parts    = self._parts(task, verify)
-            out_hash = self.cache.file_digest(task.output, verify='hash')
-            self.cache.put_task(
-                self._key(parts), task.output, out_hash,
-                json.dumps(parts, sort_keys=True, default=str), wall_ms)
-            self._write_prov(task, parts, out_hash, t0, wall_ms)
+            self._record(task, verify, t0, wall_ms)
             done += 1
         return done
+
+    def _execute(self, task, executor):
+        if executor is not None:
+            executor.run(task)
+        else:
+            task.action(task.inputs, task.output, task.params)
+
+    def _record(self, task, verify, t0, wall_ms):
+        '''hash what the task produced and remember it under its key.'''
+        self.cache.forget()
+        parts    = self._parts(task, verify)
+        out_hash = self.cache.file_digest(task.output, verify='hash')
+        self.cache.put_task(
+            self._key(parts), task.output, out_hash,
+            json.dumps(parts, sort_keys=True, default=str), wall_ms)
+        self._write_prov(task, parts, out_hash, t0, wall_ms)
+
+    def _run_pool(self, verify, executor, jobs):
+        '''the wavefront: admit any task whose producers are settled,
+        at most `jobs` in flight at once.
+
+        every cache decision and every record happens on this thread;
+        the workers only execute tasks, so the sqlite connection is
+        never shared. a failure stops admission, drains what is in
+        flight (finished work is recorded, not wasted), marks
+        everything downstream of the failure as unrunnable, and then
+        raises the first error, exactly as the serial loop raises its
+        only one.
+        '''
+        order     = self._toposort()
+        producers = {t.name: {self.by_out[i].name for i in t.inputs
+                              if i in self.by_out}
+                     for t in order}
+        pending      = list(order)
+        done, failed = set(), set()
+        running      = {}                       # future -> (task, t0)
+        first_err    = None
+        ran          = 0
+
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            while pending or running:
+                before = len(pending)
+                if first_err is None:
+                    left = []
+                    for t in pending:
+                        ups = producers[t.name]
+                        if ups & failed:
+                            failed.add(t.name)
+                        elif ups <= done and len(running) < jobs:
+                            self.cache.forget()
+                            if self._reason(t, set(), verify) is None:
+                                done.add(t.name)
+                            else:
+                                Path(t.output).parent.mkdir(
+                                    parents=True, exist_ok=True)
+                                fut = pool.submit(self._execute, t, executor)
+                                running[fut] = (t, time.time())
+                        else:
+                            left.append(t)
+                    pending = left
+
+                if running:
+                    finished, _ = wait(running, return_when=FIRST_COMPLETED)
+                    for fut in finished:
+                        t, t0 = running.pop(fut)
+                        wall_ms = int((time.time() - t0) * 1000)
+                        try:
+                            fut.result()
+                        except Exception as exc:
+                            failed.add(t.name)
+                            if first_err is None:
+                                first_err = exc
+                            continue
+                        self._record(t, verify, t0, wall_ms)
+                        done.add(t.name)
+                        ran += 1
+                elif first_err is not None:
+                    break
+                elif pending and len(pending) == before:
+                    raise RuntimeError(
+                        f'{len(pending)} task(s) unreachable; the flow '
+                        f'has a dependency cycle')
+
+        if first_err is not None:
+            raise first_err
+        return ran
 
     def _write_prov(self, task, parts, out_hash, t0, wall_ms):
         '''one .prov.json sidecar per output, schema gabbro.prov/1.

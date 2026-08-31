@@ -41,17 +41,17 @@ def _spike_adapter():
     return BespokeSpikeAdapter(engine)
 
 
-def _flow_adapter():
+def _flow_adapter(jobs=1):
     sys.path.insert(0, str(HERE.parent.parent / 'python'))
     import spec
     from gabbro import flow
 
-    return FlowAdapter(flow, spec)
+    return FlowAdapter(flow, spec, jobs=jobs)
 
 
-def load_engine(name):
+def load_engine(name, jobs=1):
     if name in ('flow', 'gabbro.flow'):
-        return _flow_adapter()
+        return _flow_adapter(jobs)
     if name == 'bespoke-spike':
         return _spike_adapter()
     ## the two mutants exist to prove the suite can fail. see
@@ -59,9 +59,9 @@ def load_engine(name):
     ## the mutants wrap the real engine, so that what they prove is
     ## that the suite can fail against the thing being shipped.
     if name == 'mutant-never':
-        return MutantAdapter(_flow_adapter(), mode='never')
+        return MutantAdapter(_flow_adapter(jobs), mode='never')
     if name == 'mutant-always':
-        return MutantAdapter(_flow_adapter(), mode='always')
+        return MutantAdapter(_flow_adapter(jobs), mode='always')
     raise SystemExit(f'no adapter named {name!r}')
 
 
@@ -70,9 +70,11 @@ def main():
     ap.add_argument('--engine', default='flow')
     ap.add_argument('--workdir', default='/tmp/flow-scenarios')
     ap.add_argument('--verbose', action='store_true')
+    ap.add_argument('--jobs', type=int, default=1,
+                    help='run each scenario flow with this concurrency')
     args = ap.parse_args()
 
-    adapter = load_engine(args.engine)
+    adapter = load_engine(args.engine, jobs=args.jobs)
     root    = Path(args.workdir)
 
     passed, failed, gaps, critical = [], [], [], []

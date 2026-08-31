@@ -100,3 +100,18 @@ class ProcExecutor:
                 path.unlink()
             except FileNotFoundError:
                 pass
+
+
+class LocalExecutor(ProcExecutor):
+    '''PLAN sect. 6.5's local pool, as a concurrency budget.
+
+    `jobs` is the most tasks the engine may have in flight at once;
+    Flow.run reads it and schedules accordingly. the parallelism is
+    the tool subprocesses themselves, the threads that tend them are
+    bookkeeping. admission control is by count until Resources lands
+    with the cluster ladder, at which point it weighs Resources.cpus.
+    '''
+
+    def __init__(self, flow, jobs=1, env=None):
+        super().__init__(flow, env=env)
+        self.jobs = max(1, int(jobs))
