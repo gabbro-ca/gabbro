@@ -5,7 +5,9 @@
  */
 #include <regex.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "gbcli.h"
 #include "tools.h"
@@ -131,6 +133,116 @@ static int find_tools(const char *pattern)
     return hits > 0 ? 0 : 1;
 }
 
+/* the flow verbs (ADR 0010): gb plan/why/run/clean exec the python
+ * engine, which owns the task-key semantics and the why chain. the
+ * launcher's whole job is to find the interpreter and the package. */
+static const char *const flow_verbs[] = { "plan", "why", "run", "clean" };
+
+static int is_flow_verb(const char *name)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof flow_verbs / sizeof flow_verbs[0]; i++) {
+        if (strcmp(name, flow_verbs[i]) == 0) return 1;
+    }
+    return 0;
+}
+
+/* the file argv[0] named: itself when it carries a slash, else the
+ * first executable match on PATH, which is what execvp resolved. */
+static const char *find_self(const char *argv0, char *buf, size_t n)
+{
+    const char *p = getenv("PATH");
+
+    if (strchr(argv0, '/') != NULL || p == NULL) return argv0;
+    for (;;) {
+        const char *colon = strchr(p, ':');
+        size_t      len   = (colon != NULL) ? (size_t)(colon - p)
+                                            : strlen(p);
+
+        if (len > 0 && len + strlen(argv0) + 2 <= n) {
+            snprintf(buf, n, "%.*s/%s", (int)len, p, argv0);
+            if (access(buf, X_OK) == 0) return buf;
+        }
+        if (colon == NULL) break;
+        p = colon + 1;
+    }
+    return argv0;
+}
+
+/* prepend the package directory to PYTHONPATH so a clean checkout
+ * works with nothing installed: $GB_PYTHONPATH wins, else walk up
+ * from the binary's real location looking for the package. quietly
+ * does nothing when neither is found; an installed package serves. */
+static void flow_pythonpath(const char *argv0)
+{
+    static char self[4096];
+    static char root[4096];
+    static char probe[4400];
+    static char merged[8800];
+    const char *pkg = getenv("GB_PYTHONPATH");
+    const char *old = getenv("PYTHONPATH");
+    int         depth;
+
+    if (pkg == NULL || pkg[0] == '\0') {
+        pkg = NULL;
+        if (realpath(find_self(argv0, self, sizeof self), root) != NULL) {
+            for (depth = 0; depth < 4; depth++) {
+                char *slash = strrchr(root, '/');
+
+                if (slash == NULL || slash == root) break;
+                *slash = '\0';
+                snprintf(probe, sizeof probe,
+                         "%s/python/%s/flow/cli.py", root, GB_NAME);
+                if (access(probe, R_OK) == 0) {
+                    snprintf(probe, sizeof probe, "%s/python", root);
+                    pkg = probe;
+                    break;
+                }
+            }
+        }
+        if (pkg == NULL) return;
+    }
+    if (old != NULL && old[0] != '\0')
+        snprintf(merged, sizeof merged, "%s:%s", pkg, old);
+    else
+        snprintf(merged, sizeof merged, "%s", pkg);
+    setenv("PYTHONPATH", merged, 1);
+}
+
+static int run_flow_verb(int argc, char **argv, const char *argv0)
+{
+    /* argv[0] is the verb; the python module receives it unchanged,
+     * so exit codes and streams pass through untouched. */
+    const char *py = getenv("GB_PYTHON");
+    char        module[64];
+    char      **pargs;
+    int         i;
+
+    if (py == NULL || py[0] == '\0') py = "python3";
+    snprintf(module, sizeof module, "%s.flow.cli", GB_NAME);
+
+    pargs = malloc(((size_t)argc + 5) * sizeof *pargs);
+    if (pargs == NULL) {
+        fprintf(stderr, "%s %s: out of memory\n", GB_CLI_PREFIX, argv[0]);
+        return 127;
+    }
+    pargs[0] = (char *)py;
+    pargs[1] = (char *)"-B";
+    pargs[2] = (char *)"-m";
+    pargs[3] = module;
+    for (i = 0; i < argc; i++) pargs[4 + i] = argv[i];
+    pargs[4 + argc] = NULL;
+
+    flow_pythonpath(argv0);
+    execvp(py, pargs);
+    fprintf(stderr, "%s %s: cannot exec %s: the flow verbs need a "
+            "python3 on PATH (or $GB_PYTHON)\n",
+            GB_CLI_PREFIX, argv[0], py);
+    free(pargs);
+    return 127;
+}
+
 static int usage(void)
 {
     fprintf(stderr,
@@ -141,9 +253,11 @@ static int usage(void)
             "  %s doc <tool>        the parameter reference for one\n"
             "  %s find <pattern>    search names, summaries, parameters\n"
             "  %s <tool> --help     usage for one tool\n"
+            "  %s plan | why | run | clean\n"
+            "                       the flow verbs, on ./flow.py\n"
             "  %s --version\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
-            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
     return 1;
 }
 
@@ -184,6 +298,9 @@ int main(int argc, char **argv)
             usage();
             return 0;
         }
+
+        if (is_flow_verb(argv[1]))
+            return run_flow_verb(argc - 1, argv + 1, argv[0]);
 
         tool = gb_tool_find(argv[1]);
         if (tool != NULL) return tool->run(argc - 1, argv + 1);

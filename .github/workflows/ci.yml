@@ -134,6 +134,11 @@ jobs:
       - name: the flow engine drives a real tool
         run: python3 -B tests/flow/test_real_tool.py --build build-make
 
+      ## the flow verbs through the built launcher, ADR 0010: a clean
+      ## checkout, stdlib python, nothing installed, no PYTHONPATH.
+      - name: gb plan / why / run / clean work through the launcher
+        run: python3 -B tests/flow/test_cli.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |

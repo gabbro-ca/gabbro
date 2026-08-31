@@ -1,0 +1,84 @@
+# ADR 0010: The flow verbs are gb subcommands that exec the python engine
+
+**Status:** accepted
+**Date:** 2026-08-29
+**Deciders:** aaronjgirard
+**Related:** PLAN.md sect. 6.6, sect. 8 (Phase 3 exit criterion 3),
+ADR 0008, `docs/phase-3-handoff.md` sect. 3
+
+## Context
+
+The Phase 3 exit criterion requires `gb plan`, `gb why`, `gb run`,
+and `gb clean` to exist as commands. The engine they front is python
+(`gabbro.flow`, stdlib-only by ADR 0008); the `gb` binary is C. The
+handoff constrains the answer: whatever the shape, the verbs must
+work from a clean checkout with stdlib python only.
+
+Three shapes were considered:
+
+1. **Reimplement the verbs in C.** Rejected outright: the engine's
+   value is the task-key semantics and the `why` chain, and a second
+   implementation of either is a second place for the release-blocking
+   invariant to break.
+2. **Ship a separate `gb-flow` python entry point** and tell users to
+   call it. Rejected: the exit criterion and PLAN sect. 6.6 name the
+   verbs as `gb` subcommands, and a second front door is the kind of
+   seam that becomes permanent.
+3. **`gb <verb>` execs the python module.** Accepted.
+
+## Decision
+
+`plan`, `why`, `run`, and `clean` are subcommands of the multicall
+`gb` binary, dispatched before tool lookup. Each execs
+
+    python3 -B -m gabbro.flow.cli <verb> [args...]
+
+replacing the process, so exit codes and streams pass through
+untouched.
+
+**Interpreter:** `$GB_PYTHON` if set, else `python3` from `PATH`. No
+python means the flow verbs fail with a clear message and exit 127;
+every other part of `gb` keeps working, and `make test` remains
+c99-and-make only.
+
+**Finding the package:** `$GB_PYTHONPATH`, if set, is prepended to
+`PYTHONPATH`. Otherwise the binary resolves its own real path and
+walks up at most four directories looking for
+`python/gabbro/flow/cli.py`; the first hit prepends that `python/`
+directory. This makes a clean checkout work from any build directory
+(`build-make/gb`, cmake's nested layouts) with nothing installed. If
+neither finds it, the exec proceeds anyway and an installed `gabbro`
+package serves; failing that, python's own import error is the
+message.
+
+**The flow file:** a user python file, `flow.py` by default,
+`-f/--file` to override, defining
+
+    def build(f):    # f is a gabbro.flow.Flow
+        ...
+
+as `tests/flow/README.md` and the realtool test show: `f.tool()` with
+`describe(<binary>)`, `f.add(Task(...))`. The engine's python API is
+the DSL; the CLI adds nothing to it. The richer `f.run(pipeline=...)`
+surface of PLAN sect. 6.3 is Phase 4+ work and orthogonal to the verb
+shape.
+
+**State:** the cache lives in `.gabbro/` beside the flow file
+(`--workdir` to override), per PLAN sect. 6.4's naming.
+
+**Reserved names:** a tool may never take the name of a `gb`
+subcommand (`plan`, `why`, `run`, `clean`, `list`, `doc`, `find`).
+`scripts/codegen.py` rejects a `tool.toml` that tries, so the
+collision is a failed build, not a shadowed verb.
+
+## Consequences
+
+- The verbs work from a clean checkout with a stock python3 and no
+  installation, which is the constraint that ruled everything else.
+- Flow files are ordinary python: importable, testable, no magic
+  globals (PLAN sect. 6.3's first commitment).
+- `gb plan --dot`, `gb status`, `gb cancel`, `gb lock`, `gb repro`
+  (PLAN sect. 6.6) are additions inside `gabbro.flow.cli`, invisible
+  to the C dispatch, which forwards argv wholesale.
+- Windows needs a different exec story; that is already ADR 0007's
+  problem, not a new one.

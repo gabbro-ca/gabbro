@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the command-line face of the flow engine: plan, why, run, clean.
+
+The `gb` binary execs this module (ADR 0010), so `gb plan` and
+`python3 -m gabbro.flow.cli plan` are the same command. The flow is a
+user python file, flow.py by default, defining
+
+    def build(f):    # f is a gabbro.flow.Flow
+        ...
+
+which registers tools and tasks through the engine's own API; the CLI
+adds nothing to the DSL. Stdlib only, like everything in this package.
+'''
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from .graph import Flow
+from .proc import ProcError, ProcExecutor
+
+## what a task key is allowed to notice by default; a flow file can
+## append to f.allowlist inside build(). PLAN sect. 6.4.
+DEFAULT_ALLOWLIST = ['OMP_NUM_THREADS', 'GB_DATAPATH']
+
+
+def load_flow(file, workdir):
+    path = Path(file)
+    if not path.exists():
+        raise SystemExit(f'no flow file at {path}. a flow is a python '
+                         f'file defining build(f); -f names one '
+                         f'explicitly.')
+    spec = importlib.util.spec_from_file_location('gb_flowfile', path)
+    mod  = importlib.util.module_from_spec(spec)
+    sys.modules['gb_flowfile'] = mod
+    spec.loader.exec_module(mod)
+    build = getattr(mod, 'build', None)
+    if not callable(build):
+        raise SystemExit(f'{path} defines no build(f) function')
+    flow = Flow(workdir=workdir, env=dict(os.environ),
+                allowlist=list(DEFAULT_ALLOWLIST))
+    build(flow)
+    if not flow.tasks:
+        raise SystemExit(f'{path}: build(f) added no tasks')
+    return flow
+
+
+class DispatchExecutor:
+    '''per task: the tool's command line when a binary is registered,
+    the python action otherwise.'''
+
+    def __init__(self, flow):
+        self.flow = flow
+        self.proc = ProcExecutor(flow)
+
+    def run(self, task):
+        info = self.flow.tools.get(task.tool)
+        if info is not None and info.binary is not None:
+            self.proc.run(task)
+        elif task.action is not None:
+            task.action(task.inputs, task.output, task.params)
+        else:
+            raise ProcError(f'task {task.name}: tool {task.tool!r} has '
+                            f'no binary and the task has no action')
+
+
+## ---- the verbs ----------------------------------------------------------
+
+def cmd_plan(flow, args):
+    plan = flow.plan(verify=args.verify)
+    if args.json:
+        print(json.dumps([{'task': t.name, 'output': t.output,
+                           'rebuild': need, 'reason': reason}
+                          for t, need, reason in plan], indent=1))
+        return 0
+    w = max((len(t.name) for t, _, _ in plan), default=0)
+    n = 0
+    for t, need, reason in plan:
+        if need:
+            n += 1
+            print(f'run   {t.name:{w}}  {reason}')
+        else:
+            print(f'ok    {t.name}')
+    print(f'{n} of {len(plan)} task(s) would run')
+    return 0
+
+
+def cmd_why(flow, args):
+    name = args.target
+    if name not in flow.by_name and name in flow.by_out:
+        name = flow.by_out[name].name
+    if name not in flow.by_name:
+        print(f'no task or output named {args.target!r}', file=sys.stderr)
+        return 2
+    print(flow.why(name, verify=args.verify))
+    return 0
+
+
+def cmd_run(flow, args):
+    try:
+        done = flow.run(verify=args.verify, executor=DispatchExecutor(flow))
+    except ProcError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
+    print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
+    return 0
+
+
+def cmd_clean(flow, args):
+    tasks = flow.tasks
+    if args.targets:
+        wanted = set(args.targets)
+        tasks  = [t for t in flow.tasks
+                  if t.name in wanted or t.output in wanted]
+        missed = wanted - {t.name for t in tasks} - {t.output for t in tasks}
+        if missed:
+            print(f'no task or output named {sorted(missed)}',
+                  file=sys.stderr)
+            return 2
+    n = 0
+    for t in tasks:
+        ## the output, its payload sidecar, and its provenance sidecar
+        ## go together, exactly as a failed task discards them.
+        for p in (t.output, f'{t.output}@', f'{t.output}.prov.json'):
+            try:
+                Path(p).unlink()
+                n += 1
+            except FileNotFoundError:
+                pass
+    if args.all and not args.targets:
+        shutil.rmtree(flow.workdir, ignore_errors=True)
+    print(f'removed {n} file(s)'
+          + (f' and {flow.workdir}' if args.all and not args.targets else ''))
+    return 0
+
+
+## ---- entry --------------------------------------------------------------
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        prog='gb', description='flow verbs: plan, why, run, clean')
+    sub = ap.add_subparsers(dest='verb', required=True)
+
+    def common(p):
+        p.add_argument('-f', '--file', default='flow.py',
+                       help='the flow file (default: flow.py)')
+        p.add_argument('--workdir', default='.gabbro',
+                       help='cache directory (default: .gabbro)')
+        p.add_argument('--verify', default='stat',
+                       choices=['stat', 'hash'],
+                       help='trust stat fingerprints, or rehash '
+                            'everything (default: stat)')
+
+    p = sub.add_parser('plan', help='what would run, and why')
+    common(p)
+    p.add_argument('--json', action='store_true')
+    p.set_defaults(fn=cmd_plan)
+
+    p = sub.add_parser('why', help='explain one rebuild')
+    common(p)
+    p.add_argument('target', help='a task name or an output path')
+    p.set_defaults(fn=cmd_why)
+
+    p = sub.add_parser('run', help='bring every target up to date')
+    common(p)
+    p.set_defaults(fn=cmd_run)
+
+    p = sub.add_parser('clean', help='remove outputs and their sidecars')
+    common(p)
+    p.add_argument('--targets', nargs='+', metavar='T',
+                   help='only these task names or output paths')
+    p.add_argument('--all', action='store_true',
+                   help='also remove the cache directory')
+    p.set_defaults(fn=cmd_clean)
+
+    args = ap.parse_args(argv)
+    flow = load_flow(args.file, args.workdir)
+    return args.fn(flow, args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the flow verbs, driven through the built gb binary.
+
+Phase 3 exit criterion 3 (PLAN.md sect. 8): gb plan, gb why, gb run,
+gb clean exist as commands. ADR 0010 decides their shape: the C
+launcher execs `python3 -m gabbro.flow.cli`, locating the package
+relative to its own real path, so the verbs must work from a clean
+checkout with stdlib python only, from any working directory, with no
+installation and no PYTHONPATH. That last claim is exactly what this
+test exercises: every gb invocation here runs with the flow directory
+as cwd and an environment that never mentions the repo.
+
+    tests/flow/test_cli.py --build build-make
+'''
+import argparse
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+fails  = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(name)
+        print(f'  FAIL {name}: {detail}')
+
+
+FLOWFILE = '''\
+import os
+from gabbro.flow import Task, describe
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def build(f):
+    f.tool(describe(BUILD + '/gbdd'))
+    f.tool(describe(BUILD + '/gbcp'))
+    f.add(Task(name='convert', tool='dd', inputs=['seed.rsf'],
+               output='ints.rsf', params={'type': '%(dd_type)s'}))
+    f.add(Task(name='copy', tool='cp', inputs=['ints.rsf'],
+               output='copy.rsf'))
+'''
+
+
+def seed_rsf(path):
+    '''a 3x2 float file of the values 1..6, no writer involved.'''
+    Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
+    Path(path).write_text(
+        'n1=3\nd1=0.5\no1=-1\nn2=2\nd2=2\no2=0\n'
+        f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--workdir', default='/tmp/rsf-flowcli')
+    args = ap.parse_args()
+
+    build = Path(args.build).absolute()
+    gb    = build / 'gb'
+    if not gb.exists():
+        print(f'no gb in {build}; run make first', file=sys.stderr)
+        return 77
+
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    seed_rsf(work / 'seed.rsf')
+    (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'int'})
+
+    ## the environment the verbs get: no PYTHONPATH, no hint of the
+    ## repo beyond what the binary can discover from its own path.
+    env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+    env['GB_TEST_BUILD'] = str(build)
+    env['DATAPATH']      = ''
+
+    def run(*argv, expect=0):
+        p = subprocess.run([str(gb), *argv], cwd=work, env=env,
+                           capture_output=True, text=True)
+        check(f'gb {" ".join(argv)} exits {expect}', p.returncode == expect,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        return p
+
+    ## plan before anything ran: both tasks, with reasons.
+    p = run('plan')
+    check('plan lists both tasks as runs',
+          'run   convert' in p.stdout and 'run   copy' in p.stdout, p.stdout)
+    check('plan gives a reason', 'not run before' in p.stdout, p.stdout)
+    check('plan runs nothing', not (work / 'ints.rsf').exists())
+
+    p = run('plan', '--json')
+    try:
+        rows = json.loads(p.stdout)
+        check('plan --json is json', True)
+        check('plan --json carries both rebuilds',
+              [r['task'] for r in rows if r['rebuild']] == ['convert', 'copy'],
+              p.stdout)
+    except ValueError as exc:
+        check('plan --json is json', False, str(exc))
+
+    ## run builds both, with provenance.
+    p = run('run')
+    check('run reports both tasks', '2 task(s) ran' in p.stdout, p.stdout)
+    check('run built the copy', (work / 'copy.rsf').exists())
+    check('run wrote prov sidecars',
+          (work / 'copy.rsf.prov.json').exists() and
+          (work / 'ints.rsf.prov.json').exists())
+    check('the conversion happened',
+          (work / 'ints.rsf').exists() and
+          'data_format="native_int"' in (work / 'ints.rsf').read_text())
+
+    p = run('run')
+    check('a second run is a no-op', '0 task(s) ran' in p.stdout, p.stdout)
+
+    p = run('why', 'copy')
+    check('why on a current target says so', 'up to date' in p.stdout,
+          p.stdout)
+
+    ## a parameter change: plan and why must both tell the story, and
+    ## why must accept an output path as well as a task name.
+    (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'float'})
+    p = run('plan')
+    check('plan sees the param change',
+          'run   convert' in p.stdout and 'run   copy' in p.stdout, p.stdout)
+    check('plan names the parameter', 'param type changed' in p.stdout,
+          p.stdout)
+    p = run('why', 'copy.rsf')
+    check('why resolves an output path and walks the chain',
+          'upstream convert' in p.stdout, p.stdout)
+    p = run('why', 'convert')
+    check('why names the parameter', 'param type changed' in p.stdout,
+          p.stdout)
+    p = run('why', 'nonesuch', expect=2)
+    check('why rejects an unknown target', 'nonesuch' in p.stderr, p.stderr)
+
+    p = run('run')
+    check('the chain reran', '2 task(s) ran' in p.stdout, p.stdout)
+
+    ## clean: outputs and sidecars go, the seed stays, plan rebuilds.
+    p = run('clean')
+    check('clean removes outputs and sidecars',
+          not (work / 'copy.rsf').exists() and
+          not (work / 'ints.rsf').exists() and
+          not (work / 'ints.rsf@').exists() and
+          not (work / 'ints.rsf.prov.json').exists())
+    check('clean leaves the raw input alone', (work / 'seed.rsf').exists())
+    check('clean leaves the cache', (work / '.gabbro').exists())
+    p = run('plan')
+    check('after clean everything rebuilds',
+          'run   convert' in p.stdout and 'run   copy' in p.stdout, p.stdout)
+
+    p = run('run')
+    p = run('clean', '--targets', 'copy')
+    check('targeted clean removes only its target',
+          not (work / 'copy.rsf').exists() and (work / 'ints.rsf').exists())
+    p = run('clean', '--all')
+    check('clean --all removes the cache too',
+          not (work / '.gabbro').exists())
+
+    ## the launcher found via PATH, argv[0] a bare name, must still
+    ## locate the package: the `export PATH=.../build-make` usage of
+    ## docs/getting-started.md. this failed before the launcher
+    ## resolved itself through PATH the way execvp had.
+    env2 = dict(env)
+    env2['PATH'] = f'{build}:{env2.get("PATH", "")}'
+    p = subprocess.run(['gb', 'plan'], cwd=work, env=env2,
+                       capture_output=True, text=True)
+    check('gb found via PATH finds the engine',
+          p.returncode == 0 and 'task(s) would run' in p.stdout,
+          f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+
+    ## a missing flow file is a clear error, not a traceback.
+    p = subprocess.run([str(gb), 'plan', '-f', 'absent.py'], cwd=work,
+                       env=env, capture_output=True, text=True)
+    check('a missing flow file is a clear error',
+          p.returncode != 0 and 'absent.py' in p.stderr and
+          'Traceback' not in p.stderr,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+
+    print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

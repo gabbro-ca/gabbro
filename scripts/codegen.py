@@ -66,6 +66,13 @@ def load_params(table, where):
     return out
 
 
+## a tool may never take the name of a gb subcommand: the launcher
+## dispatches verbs before tool lookup, so the collision would shadow
+## the tool silently. ADR 0010 reserves the flow verbs alongside the
+## discovery verbs that predate it.
+RESERVED = {'plan', 'why', 'run', 'clean', 'list', 'doc', 'find'}
+
+
 def load_tools():
     tools = []
     for toml_path in sorted(repo_root.glob('tools/*/tool.toml')):
@@ -77,6 +84,9 @@ def load_tools():
                 fail(f'{where}: missing {key!r}')
         if t['name'] != toml_path.parent.name:
             fail(f"{where}: name {t['name']!r} does not match its directory")
+        if t['name'] in RESERVED:
+            fail(f"{where}: {t['name']!r} is a gb subcommand and cannot "
+                 f'name a tool (ADR 0010)')
         if not isinstance(t.get('open_params', False), bool):
             fail(f'{where}: open_params must be a bool')
         tools.append((t['name'], t['summary'], load_params(t, where),

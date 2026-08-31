@@ -104,7 +104,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -189,6 +189,11 @@ realtool: tools
 ## stdlib python only, no build needed.
 adversarial:
 	@$(PYTHON) -B tests/flow/run_adversarial.py
+
+## the flow verbs driven through the built launcher, ADR 0010.
+## stdlib python only.
+flowcli: tools
+	@$(PYTHON) -B tests/flow/test_cli.py --build $(BUILD)
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

@@ -104,7 +104,43 @@ to write). `gabbro.tools` holds one typed wrapper per tool, checked
 against the same `tool.toml`; a typo is a `TypeError`. The wrappers
 feed the flow engine (`gabbro.flow`), which plans and runs tool
 graphs with content-addressed caching; `tests/flow/README.md` is its
-tour, and its command-line face arrives with phase 3.
+tour.
+
+## A first flow
+
+A flow is a python file, `flow.py` by default, defining `build(f)`
+against the engine's own API (ADR 0010); no magic globals, just a
+module you can import and test:
+
+```python
+import shutil
+from gabbro.flow import Task, describe
+
+def build(f):
+    f.tool(describe(shutil.which('gbspike')))
+    f.tool(describe(shutil.which('gbwindow')))
+    f.add(Task(name='spike', tool='spike', inputs=[],
+               output='spike.rsf', params={'n1': 1000, 'n2': 100}))
+    f.add(Task(name='wind', tool='window', inputs=['spike.rsf'],
+               output='wind.rsf', params={'n1': 400, 'j1': 2}))
+```
+
+The verbs live on `gb` and need only a stock `python3`:
+
+```sh
+gb plan            # what would run, and why
+gb run             # bring every target up to date
+gb why wind.rsf    # the causal chain for one target
+gb clean           # remove outputs and their sidecars
+```
+
+A second `gb run` runs nothing; change `j1` and `gb why wind.rsf`
+answers `param j1 changed (2 -> 4)`.
+Every output gets an `out.rsf.prov.json` sidecar (schema
+`gabbro.prov/1`, see `docs/specs/gabbro-prov-1.md`) recording the
+tool, its parameters, input digests, and timings. The cache lives in
+`.gabbro/` beside the flow file; `--verify hash` rehashes everything
+instead of trusting stat fingerprints.
 
 ## When something refuses
 
