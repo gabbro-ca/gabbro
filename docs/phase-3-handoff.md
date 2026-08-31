@@ -1,5 +1,15 @@
 # Phase 3 handoff
 
+**Update 2026-08-31:** the four work items of sect. 3 are landed:
+the verbs per ADR 0010 (`gb plan / why / run / clean`, tested end to
+end through the built binary), `.prov.json` under
+`docs/specs/gabbro-prov-1.md`, the adversarial suite (which found
+six critical false negatives, all payload-blindness, all fixed), and
+the bench numbers recorded in every ci run's step summary.
+`docs/phase-3-review.md` is the gate packet; the human review that
+sect. 4 requires has not happened yet, and its sect. 8 is written
+only after it does.
+
 The prompt for whoever runs phase 3, human or agent: paste or read
 this first. Written 2026-08-28 at the close of phase 2
 (`docs/phase-2-review.md` sect. 8 is that gate's record). Read
