@@ -11,8 +11,8 @@ Written 2026-08-31. The phase 3 work is the commits from `6be5caa`
 ubuntu runners under the same label disagreed about which macro
 declares realpath), on top of an engine that ADR 0008 built early
 and that has held green through two phases. ci is green on both
-platforms at `99ff972`, sanitizers included. Sect. 8 does not exist yet; it gets
-written after the review happens, as in `docs/phase-2-review.md`.
+platforms at `99ff972`, sanitizers included. Sect. 8 records the
+review, held 2026-08-31, as in `docs/phase-2-review.md`.
 
 ---
 
@@ -263,3 +263,98 @@ Everything above ran clean on this machine on 2026-08-31 except
 `make properties`, which needs a hypothesis venv this machine's
 default python lacks; it runs in ci on every push. Push and watch
 the run: macOS passing proves nothing about ubuntu.
+
+---
+
+## 8. The review
+
+**The review happened 2026-08-31 and the gate is passed.** The full
+battery of sect. 7 was rerun fresh during the review, local-only
+suites included: 28 scenarios pass with 0 gaps, 9 adversarial pass,
+all three mutant inversions fail as required (exit codes checked,
+not tail output), 40 CLI checks, 100 + 282 c checks under
+`WERROR=1` and again under asan, 9 golden matches, 21 realtool
+checks, crosscheck 702, corpus 54/54, parity 54 byte-identical, and
+the plan budgets at 1.53 ms and 1.79 ms against 100 and 2000. The
+sect. 2 walkthrough ran in an empty directory: plan explained, the
+second run was a no-op, `why` named the edited parameter, a failing
+task discarded its output and sidecar, and the sidecars carry the
+`header+payload` dual digests of §3.5. The subcommand-shadow guard
+was independently mutation-tested (a `tools/plan/tool.toml` fixture
+fails codegen with the ADR 0010 message). ci green at `99ff972` was
+confirmed, including that the one red run is this packet's own
+commit, fixed exactly as §1 narrates.
+
+Disposition of the sect. 5 items, in order:
+
+1. **Amended.** The content heuristic stands for the gate; phase 4
+   tightens classification structurally, requiring the candidate to
+   bind `n1` and `esize`/`data_format` alongside `in=`, which kills
+   the coincidental-text false positive with no false-negative
+   risk. A size-equality gate (payload bytes must equal the product
+   of the dimensions) was considered and rejected: a truncated
+   payload would fail the equality, declassify the header, and
+   reopen the exact hole scenarios a03/a04 closed. Dimension-size
+   disagreement is already caught through the folded payload stat
+   and hash.
+2. **Upheld.** Phase 3 passes with the serial executor; the rebuild
+   decision is what the criterion tests and it is executor-
+   independent. `LocalExecutor` with `--jobs N` admission control is
+   an explicit phase 4 entry item, not an aspiration.
+3. **Upheld.** `f.add(Task(...))` is the v1 surface; pipelines-as-
+   one-node, `f.fetch`, `f.result`, and plan-time param validation
+   are phase 4+ work.
+4. **Amended.** The history line is ruled in, written by the tools
+   themselves in the shared rsf-writing layer so every tool gets it
+   in one place and the line exists before the engine hashes the
+   output, dissolving the ordering collision sect. 5 flagged. The
+   header line is deterministic (tool, version, params, inputs, no
+   clock); timestamps stay in the sidecar. A bare `.rsf` that loses
+   its sidecar remains reproducible, and byte-identical parity and
+   the golden baselines survive. Phase 4.
+5. **Amended, twice, and the packet's proposal is dead.** No
+   picture files: the reviewer rejected generated svg outright
+   (orphaned files across many runs, notebook-detection magic).
+   Phase 4 step 1 is `gb plan --tree`, an ascii DAG on stdout with
+   the rebuild cause on each line (`gb why` woven into the
+   picture), plus `--boxy` for a layered box rendering that
+   degrades by wrapping when a layer outgrows the terminal.
+   `--dot` ships as the stdout-only escape hatch for whoever has
+   graphviz. Nothing ever writes a file.
+6. **Upheld.** The direct imports are justified by what the attacks
+   target, the wrapper only drives the same public surface `gb`
+   uses, and the mutation rule was re-verified during the review.
+
+The sect. 6 debt, disposed:
+
+- The actions-deprecation note was **stale**: `c4363e5` (phase 2)
+  already bumped checkout to v5 and setup-python to v6, and the
+  latest run carries zero deprecation warnings. Closed as already
+  done.
+- `_params.h` stays deferred; still no consumer.
+- The ADR 0008 trigger is **resolved by amendment** (same date, in
+  the ADR): the rescope line rises to 2 kLOC, measured the same
+  way, covering the commissioned phase 4 work; the other two
+  triggers stand.
+
+Surfaced during the review, beyond the packet:
+
+- **Orphaned outputs on rename.** Renaming a target mid-project
+  leaves the old output and sidecar on disk; `gb clean` only knows
+  the current flow's targets. The sidecars make the fix cheap: a
+  gabbro-made file is one with a `.prov.json`, so `gb clean` can
+  learn to spot files no current task claims and offer removal.
+  Added to phase 4. The engine's contract held everywhere else the
+  reviewer probed: renames and deletions cost a rebuild or a clear
+  error, never a stale result, never a crash.
+- A docs nit: `docs/getting-started.md` suggests editing `j1` from
+  2 to 4 under `n1=400`, and a subsequent `gb run` correctly
+  refuses (250 samples remain after decimation). `gb why` answers
+  as documented, so the text is not wrong, but the example's next
+  step is an error the doc does not mention. Fix when that page is
+  next touched.
+
+Phase 3 is closed. Phase 4 opens with, in order: `gb plan --tree`
+and `--boxy`, then the pool, the history line, the heuristic
+tightening, and orphan-aware `gb clean`, alongside whatever
+PLAN sect. 8 already lists for it.
