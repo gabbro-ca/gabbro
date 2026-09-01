@@ -11,10 +11,11 @@ default picture, the DAG as an ascii tree with the rebuild cause on
 every line, which is `why` woven into the drawing. --boxy is a
 layered rendering, one row of boxes per DAG depth, with the edges
 between adjacent layers drawn as stubs, buses, and arrowheads when
-both layers fit the terminal unwrapped; a layer that outgrows the
-terminal wraps rather than overflows and keeps a plain arrow, and
-an edge that skips layers is never drawn (--tree has the full
-wiring). --dot is the
+both layers fit the terminal unwrapped, and an edge that skips
+layers riding a margin lane down the right edge into its child's
+bus; a layer that outgrows the terminal wraps rather than
+overflows and keeps a plain arrow (--tree stays the full wiring).
+--dot is the
 stdout-only escape hatch for graphviz owners (`gb plan --dot | dot
 -Tsvg`); its output is pure dot, no summary line, because it feeds a
 parser rather than a person.
@@ -120,51 +121,106 @@ def boxy(plan, by_out, width=None):
     def render(chars):
         return ''.join(chars.get(i, ' ') for i in range(max(chars) + 1))
 
-    def joints(prev_row, cur_row):
+    def joints(prev_row, cur_row, departs, arrives, passes):
         '''the connector art between two unwrapped rows: a stub under
         each parent, one horizontal bus per multi-parent child (a
-        crossing vertical becomes +), and a v into every child. an
-        edge from a deeper ancestor is not drawn; --tree has it.'''
+        crossing vertical becomes +), and a v into every child.
+        departs are (parent col, lane col) margin-lane departures
+        drawn below the buses; arrives maps a child to lane cols that
+        join its bus; passes are lane cols riding straight through.'''
         px  = {n: center(n, s) for n, s in prev_row}
         eds = []                             # (child center, parent cols)
         for n, s in cur_row:
-            ps = sorted(px[u] for u in parents[n] if u in px)
+            ps = sorted([px[u] for u in parents[n] if u in px]
+                        + arrives.get(n, []))
             if ps:
                 eds.append((center(n, s), ps))
         buses    = [(cx, ps) for cx, ps in eds
                     if not (len(ps) == 1 and ps[0] == cx)]
         straight = {cx for cx, ps in eds if len(ps) == 1 and ps[0] == cx}
-        lines = [render({c: '|' for _, ps in eds for c in ps})]
+        always = {c: '|' for c in passes}
+
+        def over(chars, cols, lo=1, hi=0):
+            for c in cols:
+                if c < lo or c > hi:
+                    chars[c] = '|'
+                elif chars.get(c) == '-':
+                    chars[c] = '+'
+
+        lines = [render({c: '|' for _, ps in eds for c in ps}
+                        | {c: '|' for c, _ in departs} | always)]
         for k, (cx, ps) in enumerate(buses):
             lo, hi = min([cx] + ps), max([cx] + ps)
             chars  = {i: '-' for i in range(lo, hi + 1)}
             for c in ps + [cx]:
                 chars[c] = '+'
-            through = ({c for _, ps2 in buses[k + 1:] for c in ps2}
-                       | {cx2 for cx2, _ in buses[:k]} | straight)
-            for c in through:
-                if c < lo or c > hi:
-                    chars[c] = '|'
-                elif chars.get(c) == '-':
-                    chars[c] = '+'
+            over(chars, ({c for _, ps2 in buses[k + 1:] for c in ps2}
+                         | {cx2 for cx2, _ in buses[:k]} | straight
+                         | {c for c, _ in departs} | set(passes)), lo, hi)
             lines.append(render(chars))
-        lines.append(render({cx: 'v' for cx, _ in eds}))
+        for j, (c0, lane) in enumerate(departs):
+            chars = {i: '-' for i in range(c0, lane + 1)}
+            chars[c0], chars[lane] = '+', '+'
+            over(chars, ({cx for cx, _ in buses} | straight
+                         | {c for c, _ in departs[j + 1:]}
+                         | {c for _, c in departs[:j]} | set(passes)),
+                 c0, lane)
+            lines.append(render(chars))
+        lines.append(render({cx: 'v' for cx, _ in eds}
+                            | {c: '|' for _, c in departs} | always))
         return lines
 
     packed = [pack(layer) for layer in layers]
+
+    def drawable(g):
+        return len(packed[g - 1]) == 1 and len(packed[g]) == 1
+
+    ## an edge from more than one layer up cannot reach its child
+    ## through the adjacent-layer art, so it rides a margin lane: out
+    ## to the right on a departure row, straight down past everything
+    ## in between, and into the child's bus. drawn only when both end
+    ## blocks are drawn; a wrapped end keeps the edge undrawn and
+    ## --tree stays the full wiring.
+    maxw = max((r[-1][1] + len(box(r[-1][0])[0])
+                for rows in packed for r in rows), default=0)
+    lanes = []                # (depart gap, arrive gap, px, child, col)
+    for d, layer in enumerate(layers):
+        for n in layer:
+            for u in parents[n]:
+                du = depth[u]
+                if du < d - 1 and drawable(du + 1) and drawable(d):
+                    src = dict(packed[du][0])
+                    col = maxw + 2 + 2 * len(lanes)
+                    lanes.append((du + 1, d, center(u, src[u]), n, col))
+
+    def lane_pad(line, cols):
+        for c in sorted(cols):
+            line = (f'{line:<{c}}|' if len(line) <= c
+                    else line[:c] + '|' + line[c + 1:])
+        return line
+
+    active = set()
     lines  = []
     for i, rows in enumerate(packed):
         if i:
-            ## connectors need one visual row on each side; a wrapped
-            ## layer keeps the plain arrow, and a wider terminal gets
-            ## the full art back.
-            if len(packed[i - 1]) == 1 and len(rows) == 1:
-                lines += joints(packed[i - 1][0], rows[0])
+            departs = [(px, c) for dg, _, px, _, c in lanes if dg == i]
+            arrives = {}
+            for _, ag, _, child, c in lanes:
+                if ag == i:
+                    arrives.setdefault(child, []).append(c)
+            ended = {c for cs in arrives.values() for c in cs}
+            if drawable(i):
+                lines += joints(packed[i - 1][0], rows[0], departs,
+                                arrives, sorted(active - ended))
             else:
-                lines += ['  |', '  v']
+                ## a wrapped layer keeps the plain arrow; a wider
+                ## terminal gets the full art back.
+                lines += [lane_pad(l, active) for l in ('  |', '  v')]
+            active = (active - ended) | {c for _, c in departs}
         for vrow in rows:
             bs = [box(n) for n, _ in vrow]
-            lines.extend('  '.join(t) for t in zip(*bs))
+            lines.extend(lane_pad('  '.join(t), active)
+                         for t in zip(*bs))
     return '\n'.join(lines)
 
 

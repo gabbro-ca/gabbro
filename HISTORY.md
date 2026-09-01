@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `db3cb92` (2026-09-01) viz: boxy draws the edges between adjacent layers
 - `b410749` (2026-09-01) cli: usage blocks keep examples and prose, the table keeps the parameters
 - `a5105c3` (2026-09-01) flow: the fingerprint survives u64 device and inode numbers
 - `abe90fe` (2026-09-01) cli: doc and --help are one text, axis families fold to one row

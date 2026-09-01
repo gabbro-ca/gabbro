@@ -116,6 +116,24 @@ def build(f):
                output='cat.rsf', params={'v': 4}, action=mk))
 '''
 
+## a chain with a layer-skipping edge: a feeds b and also c, which
+## sits two layers down. the skip edge rides a margin lane.
+SKIPFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name='a', tool='mk', inputs=[], output='a.rsf',
+               params={'v': 1}, action=mk))
+    f.add(Task(name='b', tool='mk', inputs=['a.rsf'], output='b.rsf',
+               params={'v': 2}, action=mk))
+    f.add(Task(name='c', tool='mk', inputs=['a.rsf', 'b.rsf'],
+               output='c.rsf', params={'v': 3}, action=mk))
+'''
+
 ## the pipeline DSL of PLAN sect. 6.3: stages from the generated
 ## wrappers, tools resolved by the launcher, nothing registered.
 PIPEFLOW = '''\
@@ -251,6 +269,35 @@ def main():
     check('boxy connectors lose no box',
           all(f'| {n}' in p.stdout for n in ('wind', 'noise', 'sm', 'cat')),
           p.stdout)
+
+    ## a layer-skipping edge rides a margin lane: out to the right on
+    ## a departure row, straight down past everything in between, and
+    ## into the child's bus (the Kilauea multicomp shape).
+    (work / 'skip.py').write_text(SKIPFLOW)
+    p = subprocess.run([str(gb), 'plan', '--boxy', '-f', 'skip.py'],
+                       cwd=work, env=env_wide,
+                       capture_output=True, text=True)
+    want = ('+-----+\n'
+            '| a   |\n'
+            '| run |\n'
+            '+-----+\n'
+            '   |\n'
+            '   +-----+\n'
+            '   v     |\n'
+            '+-----+  |\n'
+            '| b   |  |\n'
+            '| run |  |\n'
+            '+-----+  |\n'
+            '   |     |\n'
+            '   +-----+\n'
+            '   v\n'
+            '+-----+\n'
+            '| c   |\n'
+            '| run |\n'
+            '+-----+\n')
+    check('a skip edge rides a margin lane into the child bus',
+          p.returncode == 0 and want in p.stdout,
+          f'exit {p.returncode}:\n{p.stdout}')
 
     ## run builds both, with provenance.
     p = run('run')
