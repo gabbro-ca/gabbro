@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3d10867` (2026-09-01) flow: gb status, gb cancel, and resources suggest read the cache before the queue
 - `4c3e4f2` (2026-09-01) flow: the driver inside an allocation dispatches srun steps
 - `da3c6bf` (2026-09-01) docs: temporary handover back to the workstation
 - `9d23932` (2026-09-01) ci: the runner becomes a one-node slurm and runs the executors
