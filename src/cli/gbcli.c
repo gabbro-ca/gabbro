@@ -506,9 +506,9 @@ void gbcli_usage_head(const char *prog, const char *summary)
 }
 
 /* an axis family: consecutive rows whose names differ at exactly one
- * position, the digits counting 1..run there, with one type, one
- * default, and docs that differ only where the digit does. it renders
- * as a single n[1-9]= row. */
+ * position, the digits counting up there, with one type, one default,
+ * and docs that differ only where the digit does. it renders as a
+ * single n[1-9]= row. */
 static int fam_run(const gb_param *p, int nparams, int i, int *pos)
 {
     int run = 1;
@@ -517,7 +517,7 @@ static int fam_run(const gb_param *p, int nparams, int i, int *pos)
     for (; i + run < nparams && run < 9; run++) {
         const gb_param *a = &p[i];
         const gb_param *b = &p[i + run];
-        char            d = (char)('1' + run);
+        char            d0, d;
         int             j, diff = -1;
 
         if (a->name == NULL || b->name == NULL) break;
@@ -527,7 +527,11 @@ static int fam_run(const gb_param *p, int nparams, int i, int *pos)
             if (diff != -1) { diff = -2; break; }
             diff = j;
         }
-        if (diff < 0 || a->name[diff] != '1' || b->name[diff] != d) break;
+        if (diff < 0) break;
+        d0 = a->name[diff];
+        d  = (char)(d0 + run);
+        if (d0 < '1' || d0 > '8' || d > '9') break;
+        if (b->name[diff] != d) break;
         if (at != -1 && diff != at) break;
         if (strcmp(a->type, b->type) != 0) break;
         if ((a->def == NULL) != (b->def == NULL)) break;
@@ -535,7 +539,7 @@ static int fam_run(const gb_param *p, int nparams, int i, int *pos)
         if (strlen(a->doc) != strlen(b->doc)) break;
         for (j = 0; a->doc[j] != '\0'; j++)
             if (a->doc[j] != b->doc[j] &&
-                (a->doc[j] != '1' || b->doc[j] != d)) break;
+                (a->doc[j] != d0 || b->doc[j] != d)) break;
         if (a->doc[j] != '\0') break;
         at = diff;
     }
@@ -549,8 +553,9 @@ static void row_head(char *head, size_t sz, const gb_param *p,
     size_t k;
 
     if (run > 1)
-        k = (size_t)snprintf(head, sz, "%.*s[1-%c]%s", pos, p->name,
-                             (char)('0' + run), p->name + pos + 1);
+        k = (size_t)snprintf(head, sz, "%.*s[%c-%c]%s", pos, p->name,
+                             p->name[pos], (char)(p->name[pos] + run - 1),
+                             p->name + pos + 1);
     else
         k = (size_t)snprintf(head, sz, "%s", p->name);
     if (p->def != NULL && k < sz)
@@ -583,7 +588,7 @@ static void usage_rows(const gb_param *params, int nparams)
         da = params[i].doc;
         dz = params[i + run - 1].doc;
         for (; *da != '\0'; da++, dz++) {
-            if (*da != *dz) fprintf(stderr, "1-%c", *dz);
+            if (*da != *dz) fprintf(stderr, "%c-%c", *da, *dz);
             else            fputc(*da, stderr);
         }
         fputc('\n', stderr);
