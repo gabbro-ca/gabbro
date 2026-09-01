@@ -127,6 +127,20 @@ def main():
     done = flow.run(executor=ProcExecutor(flow))
     check('an unchanged pipeline reruns nothing', done == 0, f'ran {done}')
 
+    ## pipelines through the pool: same decisions, same bytes.
+    pw = work / 'pooled'
+    pw.mkdir()
+    pooled = build_flow(pw)
+    done = pooled.run(executor=ProcExecutor(pooled), jobs=2)
+    check('pipelines run under the pool', done == 2, f'ran {done}')
+    ## the headers differ by the input paths in their history lines,
+    ## so the comparison is the values, not the bytes.
+    check('the pooled result carries the right values',
+          attr(build, 'mean', pw / 'sm.rsf') == '1',
+          attr(build, 'mean', pw / 'sm.rsf'))
+    done = pooled.run(executor=ProcExecutor(pooled), jobs=2)
+    check('a pooled rerun is a no-op', done == 0, f'ran {done}')
+
     ## a stated default is the same stage as an omitted one, int or
     ## string spelling alike: the command line renders str(v).
     flow2 = build_flow(work, extra_window={'f1': 0})
