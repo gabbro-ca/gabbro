@@ -48,6 +48,20 @@ def canonical_params(params, defaults=None):
     return merged
 
 
+def cli_params(params):
+    '''params as a command line renders them: every value text,
+    bools as the y/n the generated wrappers use.
+
+    the key for a binary-backed task sees exactly this rendering,
+    because this is what the tool sees: an int spelling, its string
+    spelling, and a declared default stated in either python type
+    are all the same task. an action-backed task is keyed raw, since
+    the callable receives the python objects themselves.
+    '''
+    return {k: ('y' if v is True else 'n' if v is False else str(v))
+            for k, v in (params or {}).items()}
+
+
 def env_subset(allowlist, env):
     '''the part of the environment a task is allowed to notice.'''
     return {k: env[k] for k in sorted(allowlist or ()) if k in env}

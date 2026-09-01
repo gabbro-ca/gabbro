@@ -183,21 +183,29 @@ class Flow:
                 keys.tool_identity(info.tool_id or t,
                                    info.identity_hash(self.cache, verify))
                 for (t, _), info in zip(task.pipeline, infos)]
-            ## a stage's params reach the tool as str(v) on a command
+            ## a stage's params reach the tool as text on a command
             ## line, so the key sees exactly that rendering: stating
             ## j1=1 as an int and the declared default '1' are the
             ## same stage.
             params_part = [
-                keys.canonical_params({k: str(v) for k, v in p.items()},
-                                      {k: str(v)
-                                       for k, v in info.defaults.items()})
+                keys.canonical_params(keys.cli_params(p),
+                                      keys.cli_params(info.defaults))
                 for (_, p), info in zip(task.pipeline, infos)]
         else:
             info = self._tool_of(task)
             tool_part = keys.tool_identity(
                 info.tool_id or task.tool,
                 info.identity_hash(self.cache, verify))
-            params_part = keys.canonical_params(task.params, info.defaults)
+            ## the same rule for a plain task: a registered binary
+            ## sees text, so the key does too; an action-backed task
+            ## (no binary) receives python objects and is keyed raw.
+            if info.binary is not None:
+                params_part = keys.canonical_params(
+                    keys.cli_params(task.params),
+                    keys.cli_params(info.defaults))
+            else:
+                params_part = keys.canonical_params(task.params,
+                                                    info.defaults)
         return {
             'engine_version': self.engine_version,
             'tool':   tool_part,

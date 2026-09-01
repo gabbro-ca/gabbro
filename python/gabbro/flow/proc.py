@@ -33,6 +33,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import keys
 from .graph import ToolInfo
 
 
@@ -125,8 +126,10 @@ class ProcExecutor:
         if info is None or info.binary is None:
             raise ProcError(f'task {task.name}: no binary registered '
                             f'for tool {task.tool!r}')
+        ## the same rendering the key saw: text, bools as y/n.
+        rendered = keys.cli_params(task.params)
         return ([info.binary] +
-                [f'{k}={v}' for k, v in sorted(task.params.items())] +
+                [f'{k}={v}' for k, v in sorted(rendered.items())] +
                 [str(p) for p in task.inputs] + [str(task.output)])
 
     def run(self, task):

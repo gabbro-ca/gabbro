@@ -126,6 +126,31 @@ def main():
     done = flow.run(executor=ProcExecutor(flow))
     check('unchanged flow reruns nothing', done == 0, f'ran {done}')
 
+    ## params are keyed as they reach the tool: on a command line
+    ## every value is text, so an int spelling, its string spelling,
+    ## and a declared default stated in either python type are all
+    ## the same task. a real change still moves the key.
+    def wflow(params):
+        f2 = Flow(workdir=work / '.flow')
+        f2.tool(describe(Path(build) / 'gbwindow'))
+        f2.add(Task(name='wind', tool='window',
+                    inputs=[str(work / 'seed.rsf')],
+                    output=str(work / 'wind.rsf'), params=params))
+        return f2
+
+    wf = wflow({'n1': 2})
+    wf.run(executor=ProcExecutor(wf))
+    for label, params in [
+            ('a string respelling of an int param', {'n1': '2'}),
+            ('a declared default stated as an int', {'n1': 2, 'j1': 1}),
+            ('a bool default stated as a python bool',
+             {'n1': 2, 'squeeze': True})]:
+        stale = wflow(params).stale()
+        check(f'{label} changes nothing', stale == set(), str(stale))
+    stale = wflow({'n1': 2, 'squeeze': False}).stale()
+    check('a bool actually changing moves the key',
+          stale == {'wind'}, str(stale))
+
     ## a parameter change rebuilds the chain, and why() names it.
     flow2 = build_flow(work, build, {'type': 'float'})
     stale = flow2.stale()
