@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `173cd07` (2026-09-01) docs: the handover records the workstation verification and the next cluster session
 - `13157cd` (2026-09-01) ci: the one-node slurm states its SlurmUser
 - `909d9ad` (2026-09-01) ci: the one-node slurm tracks jobs by pgid and dumps real diagnostics
 - `da3c6bf` (2026-09-01) docs: temporary handover back to the workstation
