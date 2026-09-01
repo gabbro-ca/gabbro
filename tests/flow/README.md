@@ -8,11 +8,15 @@ produce tests that agree with the code.
 
 ```
 python3 tests/flow/run_scenarios.py                          # the engine
+python3 tests/flow/run_scenarios.py --jobs 2                 # the same, pooled
 python3 tests/flow/run_scenarios.py --engine mutant-never    # prove it can fail
 python3 tests/flow/run_scenarios.py --engine bespoke-spike   # the old spike
 python3 tests/flow/run_adversarial.py                        # the hostile cases
 python3 tests/flow/run_adversarial.py --engine mutant-never  # prove those can fail
 python3 tests/flow/bench.py                                  # the timing budget
+python3 tests/flow/test_real_tool.py --build build-make      # engine drives real tools
+python3 tests/flow/test_cli.py       --build build-make      # the verbs through gb
+python3 tests/flow/test_pipeline.py  --build build-make      # the pipeline DSL
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
@@ -28,6 +32,10 @@ on a machine with nothing installed.
 | `run_scenarios.py` | the runner |
 | `adversarial.py` | the hostile perturbations, engine-direct (see below) |
 | `run_adversarial.py` | its runner |
+| `test_real_tool.py` | the engine driving the built binaries, end to end |
+| `test_cli.py` | `gb plan / why / run / clean` through the built launcher |
+| `test_pipeline.py` | the pipeline DSL (PLAN sect. 6.3) at the engine level |
+| `bench.py` | the planning-time budgets, printed and asserted |
 
 Nothing in `spec.py` or `scenarios.py` imports an engine. The same
 suite can judge the bespoke core, the doit-backed alternative in

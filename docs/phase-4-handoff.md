@@ -152,9 +152,15 @@ bridge between them.
    and offer removal. Came from the reviewer's renaming concern.
 6. Then the cluster ladder as PLAN sect. 8 lists it
    (`SlurmSubmitExecutor` onward, `Resources`, `f.map()`,
-   `gb status`, `gb cancel`), with the sect. 6.3 DSL surface
-   (`pipeline=`, `f.fetch`, `f.result`, plan-time param
-   validation) taken up where `f.map()` forces the question.
+   `gb status`, `gb cancel`). Of the sect. 6.3 DSL surface,
+   `pipeline=` and plan-time param validation landed 2026-09-01
+   (`ade0dad` and fixes); what remains is placed, not floating:
+   **`f.fetch` lands with `f.map()`** (both are many-input
+   ingestion, and fetch's digest-and-trust story must agree with
+   `--trust-inputs` and the cache before thousands of gathers ride
+   on it), and **`f.result` lands with `gb status`** (both are
+   reporting surface; a result is a named group of outputs to
+   report on, never a plot, per PLAN sect. 5.7).
 
 Known debt, do not fix unprompted: per-tool `_params.h` typed
 parsers stay deferred (no consumer yet); `docs/getting-started.md`

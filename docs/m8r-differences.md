@@ -66,8 +66,41 @@ reference binaries show, verified black-box during development.
 
 ## Header cosmetics
 
-- Headers carry no history line, no timestamp, no hostname; numerics
-  are written as shortest round-trip decimals (ADR 0006).
+- **The history line is deterministic and lexically inert.** The
+  reference opens each header with a command line carrying a
+  timestamp, hostname, and cwd, whose `key=value` tokens parse and
+  are overridden by later bindings. Our tools stamp
+  `# <tool> <version> <params> < <inputs>` instead: no clock, no
+  host, no cwd, every `=` rendered as `:` so nothing in the line
+  binds a key, and rerunning the same command writes the same
+  bytes. See `docs/specs/rsf-v1.md`, the history-line section.
+- Header numerics are written as shortest round-trip decimals
+  (ADR 0006).
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.
+
+## The flow engine replaces SConstruct
+
+`rsf.proj` is GPL and was rewritten from scratch regardless of
+fit; what replaces it is a python API, not an SCons dialect
+(PLAN sect. 6). The moving parts map one to one:
+
+| there | here |
+|---|---|
+| `SConstruct` with magic globals | `flow.py` defining `build(f)`, importable and testable |
+| `Flow('out', 'in', 'window n1=400 \| smooth rect1=3')` | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
+| `scons` | `gb run` (`--jobs N` for `scons -jN`) |
+| `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
+| guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
+| `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
+| MD5 of every file, every run | stat-tiered content digests in `.gabbro/cache.db`; `--verify hash` rehashes |
+| `Fetch(...)` | not built yet; scheduled with `f.map()` later in phase 4 |
+| `Result(...)` / vplot | not built; plots are your plotting library's job (PLAN sect. 5.7) |
+
+A pipeline string there is a `pipeline=[...]` list here, still one
+DAG node, still one shell pipe, intermediates still never on disk.
+Parameters are validated against each tool's declared interface at
+plan time, so a typo dies with a did-you-mean before anything runs.
+`docs/getting-started.md` sect. "A first flow" is the worked
+example.
