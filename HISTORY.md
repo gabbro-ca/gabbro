@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `892c2b9` (2026-09-01) tests: pipelines through the pool
 - `d0d1a74` (2026-09-01) flow: one spelling per bool, the wrappers' y/n
 - `0a7e5a6` (2026-09-01) flow: a chatty or unstartable stage cannot wedge the pipe
 - `9e7bc52` (2026-09-01) flow: open-parameter tools bypass stage-param validation

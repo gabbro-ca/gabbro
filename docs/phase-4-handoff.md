@@ -63,8 +63,10 @@ make asan                       # same, sanitized
 make golden                     # gbin vs committed baselines
 make realtool                   # flow engine drives real binaries
 make flowcli                    # the four verbs through gb
+make flowpipe                   # the pipeline DSL, PLAN sect. 6.3
 make adversarial                # the false-negative hunt
 python3 -B tests/flow/run_scenarios.py
+python3 -B tests/flow/run_scenarios.py --jobs 2
 python3 -B tests/flow/run_scenarios.py --engine mutant-never   # must fail
 python3 -B tests/flow/run_scenarios.py --engine mutant-always  # must fail
 python3 -B tests/flow/run_adversarial.py --engine mutant-never # must fail
@@ -84,7 +86,11 @@ python3 -B scripts/parity_in.py ~/dispersion_picker \
 
 When checking that a must-fail suite fails, check its exit code,
 not its tail output; the phase 3 review caught itself reading exit
-codes off the wrong process. Push and watch the run (`gh run
+codes off the wrong process. And the inversion binds per scenario,
+not per suite: ci greps that no adversarial scenario passes against
+mutant-never, so a scenario asserting only a non-rebuild must carry
+a rebuild-demanding half a never-rebuild engine cannot satisfy
+(a10 learned this from a red run). Push and watch the run (`gh run
 watch`): macOS passing proves nothing about ubuntu, and this
 phase's one red run was a glibc feature-macro disagreement between
 two runners under the same label (`99ff972` has the story).
