@@ -19,7 +19,7 @@ links to it, so `gb window` and `gbwindow` are the same thing.
 (CMake works too, `cmake -B build && cmake --build build`, and ci
 builds both ways; make is the shorter path.)
 
-## The file format in two paragraphs
+## The file format
 
 An `.rsf` file is a small text header describing a hypercube: axis
 lengths `n1= n2= ...` (axis 1 varies fastest), sampling `d#=`,
