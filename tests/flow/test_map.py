@@ -106,6 +106,23 @@ def main():
           shots[2].inputs == [str(work / 'raw' / 's02.rsf')],
           repr(shots[2].inputs))
 
+    ## f.result: a named group of outputs to report on, never a plot.
+    outs = flow.result('all', [shots[0], str(work / 'stack.rsf')])
+    check('a result is the outputs it names, tasks resolved',
+          outs == [shots[0].output, str(work / 'stack.rsf')] and
+          flow.results['all'] == outs, repr(outs))
+    try:
+        flow.result('bad', [str(work / 'nobody-makes-this.rsf')])
+        check('a result naming an unmade output is refused', False,
+              'no error')
+    except FlowError:
+        check('a result naming an unmade output is refused', True)
+    try:
+        flow.result('all', [shots[1]])
+        check('a duplicate result name is refused', False, 'no error')
+    except FlowError:
+        check('a duplicate result name is refused', True)
+
     fresh = Flow(workdir=work / '.gabbro-err')
     fresh.resolver = resolve
     try:

@@ -2,9 +2,9 @@
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
-the only writer and, today, nothing is a consumer, which is exactly
-why the schema is versioned: it can grow without lying about what an
-old sidecar contains.
+the writer, `gb status` amends (phase 4, below), and the schema is
+versioned so it can grow without lying about what an old sidecar
+contains.
 
 ## Placement
 
@@ -61,11 +61,26 @@ For such a task the single-tool keys keep their types and defer to
 truth of a pipeline output reads `stages`; the flat keys exist so
 that a reader of plain tasks never needs a type switch.
 
+## Phase 4 additions
+
+Optional keys, added 2026-09-01 (ADR 0012); a consumer treats an
+absent one as unknown:
+
+| key | type | meaning |
+|---|---|---|
+| `host` | string | the node the task ran on; written by the engine on every sidecar since phase 4 |
+| `slurm_job` | string | the slurm id that ran the task, as `sacct` names it: `A_i` for an array element, `J.S` for an srun step, `J` for a plain job; only under slurm |
+| `max_rss_mb` | number | peak resident set size in MB, scraped from `sacct` by `gb status` after the job finished; the input to `gb resources suggest` |
+
+`gb status` is the first consumer, and the only writer besides the
+engine: it amends `max_rss_mb` (and `slurm_job`, `host` when a
+sidecar predates them) in place and touches nothing else.
+
 ## Rules for growth
 
 - Adding a key is allowed within `gabbro.prov/1`; consumers must
   ignore keys they do not know.
 - Changing the meaning or type of an existing key requires
   `gabbro.prov/2`.
-- Fields that Phase 4 will want (slurm job id, host, peak rss, from
-  `sacct` scraping, per PLAN sect. 6.5) are additions, not changes.
+- The phase 4 fields above (slurm job id, host, peak rss, per PLAN
+  sect. 6.5) landed as additions, not changes, which is the rule.

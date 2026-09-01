@@ -101,9 +101,12 @@ static int find_tools(const char *pattern)
 }
 
 /* the flow verbs (ADR 0010): gb plan/why/run/clean exec the python
- * engine, which owns the task-key semantics and the why chain. the
- * launcher's whole job is to find the interpreter and the package. */
-static const char *const flow_verbs[] = { "plan", "why", "run", "clean" };
+ * engine, which owns the task-key semantics and the why chain; the
+ * cluster's reporting verbs status/cancel/resources (ADR 0012) ride
+ * the same seam. the launcher's whole job is to find the interpreter
+ * and the package. */
+static const char *const flow_verbs[] = { "plan", "why", "run", "clean",
+                                          "status", "cancel", "resources" };
 
 static int is_flow_verb(const char *name)
 {
@@ -243,7 +246,7 @@ static int usage(void)
             "  %s doc <tool>        a tool's --help text, on stdout\n"
             "  %s find <pattern>    search names, summaries, parameters\n"
             "  %s <tool> --help     usage for one tool\n"
-            "  %s plan | why | run | clean\n"
+            "  %s plan | why | run | clean | status | cancel | resources\n"
             "                       the flow verbs, on ./flow.py\n"
             "  %s --version\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,

@@ -498,6 +498,39 @@ def main():
           not (pdir / 'w.rsf').exists() and
           not (pdir / 'w.rsf.prov.json').exists())
 
+    ## phase 4: the reporting verbs dispatch through the launcher
+    ## like the four before them. over a locally run flow, status
+    ## answers from the cache alone, cancel has nothing to cancel,
+    ## and suggest has wall times but no peak rss to work from.
+    rdir = work / 'report'
+    rdir.mkdir()
+    seed_rsf(rdir / 'seed.rsf')
+    (rdir / 'flow.py').write_text(FLOWFILE % {'dd_type': 'int'})
+
+    def rrun(*argv, expect=0):
+        p = subprocess.run([str(gb), *argv], cwd=rdir, env=env,
+                           capture_output=True, text=True)
+        check(f'gb {" ".join(argv)} exits {expect}', p.returncode == expect,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        return p
+
+    p = rrun('status')
+    check('status before a run reports both tasks stale',
+          sum(l.startswith('stale') for l in p.stdout.splitlines()) == 2
+          and '2 stale' in p.stdout, p.stdout)
+    rrun('run')
+    p = rrun('status')
+    check('status after a local run reports both tasks done',
+          p.stdout.count('done') >= 2 and '2 done' in p.stdout, p.stdout)
+    p = rrun('cancel')
+    check('cancel with nothing submitted says so',
+          'nothing' in p.stdout.lower(), p.stdout)
+    p = rrun('resources', 'suggest')
+    check('suggest covers every task',
+          'convert' in p.stdout and 'copy' in p.stdout, p.stdout)
+    check('suggest has a wall time but no peak rss to suggest from',
+          '00:05:00' in p.stdout and '-' in p.stdout, p.stdout)
+
     ## the launcher found via PATH, argv[0] a bare name, must still
     ## locate the package: the `export PATH=.../build-make` usage of
     ## docs/getting-started.md. this failed before the launcher

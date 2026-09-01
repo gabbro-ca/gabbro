@@ -153,6 +153,28 @@ target mid-project leaves the old output behind, `gb clean` names
 such orphans, and `--orphans` removes them. A file without a
 sidecar is somebody else's and is never touched.
 
+On a SLURM cluster the same flow file runs unchanged; declare what
+tasks need with `Resources` (per task, or `f.resources` for the
+flow) and pick an executor:
+
+```sh
+gb run --executor slurm           # submit and exit: f.map groups as sbatch
+                                  # arrays, afterok between submissions
+gb run --executor srun --jobs 8   # inside salloc: one srun step per task,
+                                  # the driver stays and records
+gb status                         # per task: the cache, the queue, sacct;
+                                  # scrapes peak rss into the sidecars
+gb cancel --targets stack.rsf     # scancel a task and its dependents
+gb resources suggest              # sbatch mem and time from the peaks
+```
+
+Under sbatch the driver may die at any point; the jobs drop
+records the next `gb plan` or `gb run` absorbs, so resuming
+submits only what is missing. `f.fetch('raw/s*.rsf')` brings raw
+inputs in as trusted (hashed once, never rehashed) and `f.map`
+fans one pipeline over them, one task per element, which the
+array executor submits as one `sbatch --array` per thousand.
+
 `--tree` carries the rebuild cause on every line, and `--dot` emits
 a graphviz digraph on stdout (`gb plan --dot | dot -Tsvg`).
 `--boxy` is a layered box rendering, one row of boxes per DAG

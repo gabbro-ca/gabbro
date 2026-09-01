@@ -69,8 +69,10 @@ def load_params(table, where):
 ## a tool may never take the name of a gb subcommand: the launcher
 ## dispatches verbs before tool lookup, so the collision would shadow
 ## the tool silently. ADR 0010 reserves the flow verbs alongside the
-## discovery verbs that predate it.
-RESERVED = {'plan', 'why', 'run', 'clean', 'list', 'doc', 'find'}
+## discovery verbs that predate it; ADR 0012 adds the cluster's
+## reporting verbs.
+RESERVED = {'plan', 'why', 'run', 'clean', 'status', 'cancel', 'resources',
+            'list', 'doc', 'find'}
 
 
 def load_tools():

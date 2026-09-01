@@ -89,6 +89,108 @@ def allocation_cpus(env=None):
     return max(1, total)
 
 
+def base_of(jobid):
+    '''the submission a jobid belongs to: A for A_i, J for J.S.'''
+    return jobid.split('_')[0].split('.')[0]
+
+
+def rss_mb(text):
+    '''sacct's MaxRSS ("1144K", "2.5G", a bare count of KB) in MB,
+    or None for an empty field.'''
+    t = text.strip()
+    if not t:
+        return None
+    units = {'K': 1 / 1024, 'M': 1.0, 'G': 1024.0, 'T': 1024.0 ** 2}
+    unit  = units.get(t[-1].upper())
+    try:
+        val = float(t[:-1]) if unit is not None else float(t) / 1024
+    except ValueError:
+        return None
+    return round(val * (unit if unit is not None else 1.0), 2)
+
+
+def queue_state(jobids, sacct='sacct', squeue='squeue'):
+    '''what slurm knows about these jobs: {jobid: {state, reason,
+    exit, elapsed, max_rss_mb, node}}, sacct for the history and
+    the peak rss, squeue for the live state on top. a site may lack
+    either (no accounting storage, an aged-out job) and then the
+    answer is what the other knows; a jobid neither knows is absent.
+    the queue is read per user, never per id: squeue rejects a whole
+    request when one id has aged out of the controller.'''
+    ids = [j for j in jobids if j]
+    if not ids:
+        return {}
+    bases = sorted({base_of(j) for j in ids})
+    info  = {}
+    p = subprocess.run([sacct, '-n', '-P', '-j', ','.join(bases),
+                        '--format=JobID,State,ExitCode,Elapsed,MaxRSS,'
+                        'NodeList'], capture_output=True, text=True)
+    if p.returncode == 0:
+        rows = {}
+        for line in p.stdout.splitlines():
+            f = line.split('|')
+            if len(f) >= 6:
+                rows[f[0]] = f
+        for j in ids:
+            ## the peak lives on the steps (.batch, or the step
+            ## itself), the state on the job row.
+            peak = [rss_mb(f[4]) for rid, f in rows.items()
+                    if rid == j or rid.startswith(f'{j}.')]
+            peak = [v for v in peak if v is not None]
+            main = rows.get(j)
+            if main is None and not peak:
+                continue
+            d = {'max_rss_mb': max(peak) if peak else None}
+            if main is not None:
+                d.update(state=main[1].split()[0], exit=main[2],
+                         elapsed=main[3], node=main[5], reason='')
+            info[j] = d
+    user = os.environ.get('USER') or os.environ.get('LOGNAME') or ''
+    p = subprocess.run([squeue, '-h', '-r', '-u', user,
+                        '-o', '%i|%T|%M|%R'],
+                       capture_output=True, text=True)
+    if p.returncode == 0:
+        wanted = set(ids)
+        for line in p.stdout.splitlines():
+            f = line.split('|')
+            if len(f) < 4 or f[0] not in wanted:
+                continue
+            jid, state, elapsed, reason = f[:4]
+            d = info.setdefault(jid, {'max_rss_mb': None, 'exit': ''})
+            d.update(state=state, elapsed=elapsed)
+            if state == 'PENDING':
+                d['reason'] = reason.strip('()')
+            else:
+                d['reason'] = ''
+                d['node']   = reason
+    return info
+
+
+def cancel_jobs(jobids, scancel='scancel'):
+    '''scancel each id; the ids that refused, with the reason.'''
+    refused = []
+    for jid in jobids:
+        p = subprocess.run([scancel, str(jid)], capture_output=True,
+                           text=True)
+        if p.returncode != 0:
+            refused.append((jid, p.stderr.strip()))
+    return refused
+
+
+def suggest_mem(peak_mb):
+    '''sbatch --mem from a measured peak: a quarter of headroom,
+    rounded up to 64M, whole G above 4G.'''
+    mb = max(64, -(-int(peak_mb * 1.25) // 64) * 64)
+    return f'{mb}M' if mb < 4096 else f'{-(-mb // 1024)}G'
+
+
+def suggest_time(seconds):
+    '''sbatch --time from a measured wall time: half again as much,
+    rounded up to a minute, never under five.'''
+    s = max(300, -(-int(seconds * 1.5) // 60) * 60)
+    return f'{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}'
+
+
 def _where():
     '''where this process runs, for the sidecar.'''
     extra = {'host': socket.gethostname()}

@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 '''
-the command-line face of the flow engine: plan, why, run, clean.
+the command-line face of the flow engine: plan, why, run, clean,
+and the cluster's reporting verbs status, cancel, resources.
 
 The `gb` binary execs this module (ADR 0010), so `gb plan` and
 `python3 -m gabbro.flow.cli plan` are the same command. The flow is a
@@ -182,6 +183,214 @@ def _run_slurm(flow, args):
     return 0
 
 
+## ---- the cluster's reporting surface (PLAN sect. 6.5, 6.6) ----------
+
+def _jobs_of(flow):
+    '''{task: jobid} from the last submission, or {}.'''
+    p = Path(flow.workdir) / 'slurm_jobs.json'
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+FAILED_STATES = {'FAILED', 'CANCELLED', 'TIMEOUT', 'OUT_OF_MEMORY',
+                 'NODE_FAIL', 'DEADLINE', 'BOOT_FAIL', 'PREEMPTED'}
+
+
+def _status_rows(flow, verify):
+    '''one row per task: the cache says what is done, the queue and
+    the accounting say what happened to everything else.'''
+    from .slurm import queue_state
+    plan = flow.plan(verify=verify)
+    jobs = _jobs_of(flow)
+    q    = queue_state(jobs.values())
+    rows = []
+    for t, need, _ in plan:
+        jid  = jobs.get(t.name)
+        info = q.get(jid, {}) if jid else {}
+        st   = info.get('state', '')
+        row  = {'task': t.name, 'jobid': jid, 'elapsed': info.get('elapsed'),
+                'max_rss_mb': info.get('max_rss_mb'),
+                'node': info.get('node'), 'detail': ''}
+        if not need:
+            row['state'] = 'done'
+        elif jid is None:
+            row['state'], row['detail'] = 'stale', 'not submitted'
+        elif st == 'RUNNING':
+            row['state'] = 'running'
+        elif st == 'PENDING' and info.get('reason') == \
+                'DependencyNeverSatisfied':
+            row['state']  = 'failed'
+            row['detail'] = 'DependencyNeverSatisfied; gb cancel reaps it'
+        elif st in ('PENDING', 'REQUEUED', 'SUSPENDED', 'CONFIGURING'):
+            row['state']  = 'pending'
+            row['detail'] = info.get('reason') or st.lower()
+        elif st in FAILED_STATES:
+            row['state']  = 'failed'
+            row['detail'] = (f'{st.lower()} exit {info.get("exit")}; '
+                             f'see {flow.workdir}/logs/{t.group or t.name}/')
+        elif st == 'COMPLETED':
+            row['state']  = 'unverified'
+            row['detail'] = 'the job completed but no verified result ' \
+                            'was recorded; gb why says more'
+        else:
+            row['state']  = 'unknown'
+            row['detail'] = (f'not queued and no verified result; see '
+                             f'{flow.workdir}/logs/{t.group or t.name}/')
+        rows.append(row)
+    return rows
+
+
+def _amend_sidecars(flow, rows):
+    '''sacct's facts into the sidecars of finished tasks (PLAN sect.
+    6.5): the peak rss, and the job and host when a sidecar predates
+    them. additions within gabbro.prov/1, never a change.'''
+    n = 0
+    for r in rows:
+        if r['state'] != 'done' or r['jobid'] is None:
+            continue
+        side = Path(f'{flow.by_name[r["task"]].output}.prov.json')
+        try:
+            prov = json.loads(side.read_text())
+        except (OSError, ValueError):
+            continue
+        want = {'max_rss_mb': r['max_rss_mb'], 'slurm_job': r['jobid'],
+                'host': r['node']}
+        add  = {k: v for k, v in want.items()
+                if v not in (None, '') and prov.get(k) in (None, '')}
+        if add:
+            prov.update(add)
+            side.write_text(json.dumps(prov, sort_keys=True, indent=1,
+                                       default=str) + '\n')
+            n += 1
+    return n
+
+
+def cmd_status(flow, args):
+    rows = _status_rows(flow, args.verify)
+    n    = _amend_sidecars(flow, rows)
+    if args.json:
+        print(json.dumps(rows, indent=1))
+        return 0
+    w = max((len(r['task']) for r in rows), default=0)
+    for r in rows:
+        cols = [f'{r["state"]:<10}', f'{r["task"]:{w}}',
+                f'{r["jobid"] or "-":>12}']
+        if r['state'] == 'done' and r['jobid']:
+            cols.append(f'{r["elapsed"] or "":>9}')
+            cols.append(f'{"" if r["max_rss_mb"] is None else str(r["max_rss_mb"]) + "M":>10}')
+            cols.append(r['node'] or '')
+        elif r['state'] == 'running':
+            cols.append(f'{r["elapsed"] or "":>9}')
+            cols.append(f'{"":>10}')
+            cols.append(r['node'] or '')
+        else:
+            cols.append(r['detail'])
+        print('  '.join(cols).rstrip())
+    order  = ['done', 'running', 'pending', 'failed', 'unverified',
+              'unknown', 'stale']
+    counts = {k: sum(1 for r in rows if r['state'] == k) for k in order}
+    print(', '.join(f'{v} {k}' for k, v in counts.items() if v))
+    done = {r['task'] for r in rows if r['state'] == 'done'}
+    for name, outs in flow.results.items():
+        ok = sum(1 for o in outs if flow.by_out[o].name in done)
+        print(f'result {name}: {ok} of {len(outs)} up to date')
+    if n:
+        print(f'{n} sidecar(s) amended from sacct')
+    return 0
+
+
+def _downstream(flow, names):
+    '''the names plus every task that consumes them, transitively.'''
+    closure = set(names)
+    grew = True
+    while grew:
+        grew = False
+        for t in flow.tasks:
+            if t.name in closure:
+                continue
+            if any(flow.by_out.get(i) is not None and
+                   flow.by_out[i].name in closure for i in t.inputs):
+                closure.add(t.name)
+                grew = True
+    return closure
+
+
+def cmd_cancel(flow, args):
+    from .slurm import base_of, cancel_jobs
+    jobs = _jobs_of(flow)
+    if not jobs:
+        print('nothing submitted; no jobs to cancel')
+        return 0
+    if args.targets:
+        names = set()
+        for want in args.targets:
+            if want in flow.by_name:
+                names.add(want)
+            elif want in flow.by_out:
+                names.add(flow.by_out[want].name)
+            else:
+                print(f'no task or output named {want!r}', file=sys.stderr)
+                return 2
+        ## a dependent of a cancelled job can never be satisfied, so
+        ## it goes too: the reaping PLAN sect. 6.5 asks for.
+        ids = sorted({jobs[n] for n in _downstream(flow, names)
+                      if n in jobs})
+    else:
+        ## whole submissions: an array as one, but never a step's
+        ## allocation, which is the user's own session.
+        ids = sorted({j if '.' in j else base_of(j) for j in jobs.values()})
+    refused = cancel_jobs(ids)
+    for jid, why in refused:
+        print(f'scancel {jid}: {why}', file=sys.stderr)
+    print(f'cancelled {len(ids) - len(refused)} job(s): '
+          + ' '.join(j for j in ids if j not in dict(refused)))
+    return 1 if refused else 0
+
+
+def cmd_resources(flow, args):
+    '''gb resources suggest: sbatch memory and time from the peaks
+    the sidecars carry (scraped by gb status); a group is sized by
+    its widest and longest element. stdout only, nothing is edited.'''
+    from .slurm import suggest_mem, suggest_time
+    units = {}
+    for t in flow.tasks:
+        u = units.setdefault(t.group or t.name,
+                             {'n': 0, 'peak': None, 'longest': None,
+                              'res': flow.resources_of(t)})
+        try:
+            prov = json.loads(Path(f'{t.output}.prov.json').read_text())
+        except (OSError, ValueError):
+            continue
+        u['n'] += 1
+        rss = prov.get('max_rss_mb')
+        if isinstance(rss, (int, float)):
+            u['peak'] = max(u['peak'] or 0, rss)
+        el = prov.get('elapsed_s')
+        if isinstance(el, (int, float)):
+            u['longest'] = max(u['longest'] or 0, el)
+    w = max(len(u) for u in units)
+    print(f'{"unit":{w}}  runs  {"peak rss":>10}  {"mem now":>8}  '
+          f'{"suggest":>8}  {"longest":>8}  time now  suggest')
+    for name, u in units.items():
+        res = u['res']
+        if not u['n']:
+            print(f'{name:{w}}  no data yet; run the flow, then gb status '
+                  f'once the queue drains')
+            continue
+        peak = u['peak']
+        lng  = u['longest']
+        print(f'{name:{w}}  {u["n"]:>4}  '
+              f'{("-" if peak is None else f"{peak:.1f}M"):>10}  '
+              f'{res.mem:>8}  '
+              f'{("-" if peak is None else suggest_mem(peak)):>8}  '
+              f'{("-" if lng is None else f"{lng:.1f}s"):>8}  '
+              f'{res.time:>8}  '
+              f'{("-" if lng is None else suggest_time(lng))}')
+    return 0
+
+
 def _orphans(flow):
     '''gabbro-made files no current task claims.
 
@@ -253,7 +462,8 @@ def cmd_clean(flow, args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        prog='gb', description='flow verbs: plan, why, run, clean')
+        prog='gb', description='flow verbs: plan, why, run, clean, '
+                               'status, cancel, resources')
     sub = ap.add_subparsers(dest='verb', required=True)
 
     def common(p):
@@ -304,6 +514,27 @@ def main(argv=None):
                    help='slurm only: at most K array elements '
                         'running at once (--array=0-N%%K)')
     p.set_defaults(fn=cmd_run)
+
+    p = sub.add_parser('status', help='what the queue and the cache say '
+                                      'about every task')
+    common(p)
+    p.add_argument('--json', action='store_true')
+    p.set_defaults(fn=cmd_status)
+
+    p = sub.add_parser('cancel', help='scancel the last submission, or '
+                                      'some tasks and their dependents')
+    common(p)
+    p.add_argument('--targets', nargs='+', metavar='T',
+                   help='only these task names or output paths, plus '
+                        'everything downstream of them')
+    p.set_defaults(fn=cmd_cancel)
+
+    p = sub.add_parser('resources', help='resource advice from prior runs')
+    common(p)
+    p.add_argument('action', choices=['suggest'],
+                   help='suggest: sbatch mem and time from the peak rss '
+                        'and wall time gb status scraped')
+    p.set_defaults(fn=cmd_resources)
 
     p = sub.add_parser('clean', help='remove outputs and their sidecars')
     common(p)

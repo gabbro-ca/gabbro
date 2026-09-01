@@ -6,11 +6,13 @@ multidimensional array processing framework. RSF-compatible.
 **Status:** Phases 0 through 3 are complete and gated: the C core,
 the python RSF implementation, all 25 Tier 1 command-line tools, and
 the flow engine v1 (`gb plan / why / run / clean`, content-addressed
-rebuilds, provenance sidecars). Phase 4 is in progress: the local
-half is done (DAG visualization, `gb run --jobs N`, the pipeline
-DSL, the header history line, orphan-aware clean); the cluster
-executors are next. See `PLAN.md` for the full design and roadmap,
-and the `docs/phase-*-review.md` files for what each gate measured.
+rebuilds, provenance sidecars). Phase 4 (cluster) is built and
+awaiting its gate: DAG visualization, `gb run --jobs N`, the
+pipeline DSL, `f.map` and `f.fetch`, the sbatch, array, and srun
+executors, `gb status / cancel / resources suggest`; the packet is
+`docs/phase-4-review.md`. See `PLAN.md` for the full design and
+roadmap, and the `docs/phase-*-review.md` files for what each gate
+measured.
 
 The project name is provisional and lives in a single constant
 (`meta/project.toml`). It is not the point. See `docs/adr/0001-name.md`.
@@ -50,6 +52,7 @@ def build(f):
 gb plan --tree     # the DAG, with why each node would run
 gb run --jobs 4    # bring it up to date, four tasks at a time
 gb why sm.rsf      # the causal chain when something rebuilds
+gb run --executor slurm && gb status   # the same on a cluster
 ```
 
 The longer walk-through is `docs/getting-started.md`; coming from

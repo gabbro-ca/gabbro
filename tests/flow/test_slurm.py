@@ -39,8 +39,8 @@ sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro.flow.cli import load_flow            # noqa: E402
 from gabbro.flow.proc import ProcError                          # noqa: E402
-from gabbro.flow.slurm import (SlurmError, SlurmSubmitExecutor,  # noqa: E402
-                               worker)
+from gabbro.flow.slurm import (SlurmArrayExecutor, SlurmError,   # noqa: E402
+                               SlurmSubmitExecutor, worker)
 
 fails  = []
 checks = 0
@@ -115,6 +115,7 @@ def build(f):
     f.add(Task(name='lone', tool='mk', inputs=[], output='lone.rsf',
                params={'v': 1},
                action=lambda i, o, p: Path(o).write_text('x')))
+    f.result('shots', shots)
 '''
 
 
@@ -158,6 +159,29 @@ SLURM_STEP_ID=$n exec "$@"
 '''
 
 
+## sacct and squeue replay canned text, or fail on demand, so status
+## can be driven through every combination of what a site offers.
+SACCT_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+echo "$@" >> "$dir/sacct.calls"
+if [ -f "$dir/sacct.fail" ]; then
+    echo "sacct: error: no accounting storage" >&2
+    exit 1
+fi
+cat "$dir/sacct.out" 2>/dev/null
+'''
+
+SQUEUE_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+echo "$@" >> "$dir/squeue.calls"
+if [ -f "$dir/squeue.fail" ]; then
+    echo "squeue: error: injected" >&2
+    exit 1
+fi
+cat "$dir/squeue.out" 2>/dev/null
+'''
+
+
 @contextlib.contextmanager
 def env_of(env):
     saved = dict(os.environ)
@@ -174,7 +198,8 @@ def stub_bin(root):
     d = root / 'stub-bin'
     d.mkdir(parents=True)
     for name, text in (('sbatch', SBATCH_STUB), ('scancel', SCANCEL_STUB),
-                       ('srun', SRUN_STUB)):
+                       ('srun', SRUN_STUB), ('sacct', SACCT_STUB),
+                       ('squeue', SQUEUE_STUB)):
         p = d / name
         p.write_text(text)
         p.chmod(0o755)
@@ -334,8 +359,6 @@ def body(root):
           not list(Path('.gabbro/pending').glob('*.json')))
 
     ## ---- the array executor ---------------------------------------
-
-    from gabbro.flow.slurm import SlurmArrayExecutor
 
     work, flowfile = map_dir(root, 'array')
     stub = stub_bin(work)
@@ -578,6 +601,160 @@ def body(root):
                   'injected failure' in str(exc), str(exc))
     check('a failing step leaves no output behind',
           not Path('x.rsf').exists() and not Path('x.rsf.prov.json').exists())
+
+    ## ---- gb status, gb cancel, gb resources suggest ---------------
+    ## the reporting surface over a submitted flow. the cache is the
+    ## truth about results, squeue the live queue, sacct the history
+    ## and the peak rss it scrapes into the sidecars; either slurm
+    ## source may be missing (no accounting on a site) and status
+    ## still answers from what is left.
+    import io
+    from gabbro.flow import cli as flow_cli
+    from gabbro.flow.slurm import suggest_mem, suggest_time
+
+    def gb(*argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                rc = flow_cli.main(list(argv))
+            except SystemExit as exc:
+                rc = exc.code
+        return rc, out.getvalue()
+
+    def line_of(text, name):
+        return next((l for l in text.splitlines()
+                     if re.match(rf'\S+\s+{re.escape(name)}\s', l)), '')
+
+    work, flowfile = map_dir(root, 'status')
+    stub = stub_bin(work)
+    with env_of({**os.environ,
+                 'PATH': f'{stub}:{os.environ.get("PATH", "")}'}):
+        flow = load_flow(flowfile, '.gabbro')
+        ids  = SlurmArrayExecutor(flow, flowfile,
+                                  sbatch=str(stub / 'sbatch'),
+                                  scancel=str(stub / 'scancel')).submit()
+        base, sid, lid = ids['w-0'].split('_')[0], ids['stack'], ids['lone']
+        ## the elements ran and dropped records; the stack failed;
+        ## the loner waits in the queue.
+        for i in range(4):
+            with env_of({**os.environ, 'SLURM_ARRAY_JOB_ID': base,
+                         'SLURM_ARRAY_TASK_ID': str(i)}):
+                worker(flowfile, '.gabbro', f'w-{i}')
+        rss  = ['1144K', '2048K', '5G', '512K']
+        rows = []
+        for i in range(4):
+            rows.append(f'{base}_{i}|COMPLETED|0:0|00:00:01||n1')
+            rows.append(f'{base}_{i}.batch|COMPLETED|0:0|00:00:01|{rss[i]}|n1')
+            rows.append(f'{base}_{i}.extern|COMPLETED|0:0|00:00:01||n1')
+        rows.append(f'{sid}|FAILED|1:0|00:00:00||n2')
+        rows.append(f'{sid}.batch|FAILED|1:0|00:00:00|900K|n2')
+        (stub / 'sacct.out').write_text('\n'.join(rows) + '\n')
+        (stub / 'squeue.out').write_text(f'{lid}|PENDING|0:00|(Priority)\n')
+
+        rc, out = gb('status')
+        check('status exits 0', rc == 0, out)
+        for i in range(4):
+            check(f'status shows w-{i} done',
+                  line_of(out, f'w-{i}').startswith('done'), out)
+        check('status shows the failed stack with its exit code',
+              line_of(out, 'stack').startswith('failed') and
+              '1:0' in line_of(out, 'stack'), out)
+        check('status shows the queued loner with its reason',
+              line_of(out, 'lone').startswith('pending') and
+              'Priority' in line_of(out, 'lone'), out)
+        check('status shows where an element ran',
+              'n1' in line_of(out, 'w-0'), out)
+        check('status sums it up', '4 done, 1 pending, 1 failed' in out, out)
+        check('status reports each result',
+              'shots: 4 of 4 up to date' in out, out)
+        check('status scrapes peak rss into the sidecars',
+              json.loads(Path('w-s02.rsf.prov.json').read_text()
+                         ).get('max_rss_mb') == 5120.0 and
+              json.loads(Path('w-s00.rsf.prov.json').read_text()
+                         ).get('max_rss_mb') == 1.12,
+              repr([json.loads(Path(f'w-s0{i}.rsf.prov.json').read_text()
+                               ).get('max_rss_mb') for i in range(4)]))
+        check('a failed task gets no sidecar to amend',
+              not Path('stack.rsf.prov.json').exists())
+
+        rc, out = gb('status', '--json')
+        try:
+            rows = {r['task']: r for r in json.loads(out)}
+            check('status --json is one row per task',
+                  sorted(rows) == ['lone', 'stack', 'w-0', 'w-1', 'w-2',
+                                   'w-3'] and
+                  rows['w-2']['max_rss_mb'] == 5120.0 and
+                  rows['stack']['state'] == 'failed' and
+                  rows['lone']['jobid'] == lid, out)
+        except (ValueError, KeyError, TypeError) as exc:
+            check('status --json is one row per task', False,
+                  f'{exc}: {out}')
+
+        ## a dependent whose producer died sits in the queue forever
+        ## on a site without kill_invalid_depend: status names it.
+        (stub / 'squeue.out').write_text(
+            f'{lid}|PENDING|0:00|(DependencyNeverSatisfied)\n')
+        rc, out = gb('status')
+        check('a never-satisfiable dependency is reported as failed',
+              line_of(out, 'lone').startswith('failed') and
+              'DependencyNeverSatisfied' in line_of(out, 'lone'), out)
+        (stub / 'squeue.out').write_text(f'{lid}|PENDING|0:00|(Priority)\n')
+
+        ## no accounting: the cache still knows what completed, the
+        ## queue still knows what waits, and the rest is unknown.
+        (stub / 'sacct.fail').write_text('')
+        rc, out = gb('status')
+        check('status survives a site without sacct', rc == 0, out)
+        check('without sacct the cache still says done',
+              line_of(out, 'w-1').startswith('done'), out)
+        check('without sacct a vanished job is unknown, not failed',
+              line_of(out, 'stack').startswith('unknown'), out)
+        check('without sacct the queue still says pending',
+              line_of(out, 'lone').startswith('pending'), out)
+        (stub / 'squeue.fail').write_text('')
+        rc, out = gb('status')
+        check('status survives without squeue either', rc == 0 and
+              line_of(out, 'lone').startswith('unknown'), out)
+        (stub / 'sacct.fail').unlink()
+        (stub / 'squeue.fail').unlink()
+
+        ## cancel one element: its job and everything downstream of
+        ## it go, the unrelated loner stays.
+        rc, out = gb('cancel', '--targets', 'w-1')
+        got = calls(stub, 'scancel')
+        check('cancel --targets exits 0', rc == 0, out)
+        check('cancelling an element cancels exactly that element',
+              f'{base}_1' in got and base not in got, repr(got))
+        check('and reaps its dependents', sid in got, repr(got))
+        check('but not the unrelated loner', lid not in got, repr(got))
+        rc, out = gb('cancel', '--targets', 'nope')
+        check('cancelling an unknown target is an error', rc == 2)
+        (stub / 'scancel.calls').unlink()
+        rc, out = gb('cancel')
+        got = calls(stub, 'scancel')
+        check('a bare cancel cancels every submission, arrays whole',
+              sorted(got) == sorted([base, sid, lid]), repr(got))
+        check('cancel says what it did',
+              f'{len(got)} job(s)' in out, out)
+
+        ## suggestions from the scraped peaks: the widest element
+        ## sets the group's memory, the longest its time.
+        rc, out = gb('resources', 'suggest')
+        check('resources suggest exits 0', rc == 0, out)
+        unit  = lambda name: next((l for l in out.splitlines()
+                                   if l.startswith(f'{name} ')), '')
+        check('the group suggests from its widest element',
+              '7G' in unit('w') and '00:05:00' in unit('w'), out)
+        check('a unit without a run says so',
+              'no data' in unit('stack'), out)
+    check('suggested memory rounds up with headroom',
+          (suggest_mem(3000), suggest_mem(10), suggest_mem(5120)) ==
+          ('3776M', '64M', '7G'),
+          repr((suggest_mem(3000), suggest_mem(10), suggest_mem(5120))))
+    check('suggested time rounds up to minutes with headroom',
+          (suggest_time(100), suggest_time(400), suggest_time(3700)) ==
+          ('00:05:00', '00:10:00', '01:33:00'),
+          repr((suggest_time(100), suggest_time(400), suggest_time(3700))))
 
     print(f'slurm: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
