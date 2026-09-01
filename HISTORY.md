@@ -66,6 +66,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `b410749` (2026-09-01) cli: usage blocks keep examples and prose, the table keeps the parameters
+- `a5105c3` (2026-09-01) flow: the fingerprint survives u64 device and inode numbers
 - `abe90fe` (2026-09-01) cli: doc and --help are one text, axis families fold to one row
 - `8d62af1` (2026-09-01) Merge remote wording fix into the phase 4 executor work
 - `903a2b2` (2026-09-01) flow: the slurm submitter survives a dead driver

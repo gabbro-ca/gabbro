@@ -96,6 +96,26 @@ def build(f):
                output='f2.rsf', params={'type': 'int'}))
 '''
 
+## a diamond with two sinks: both children consume both roots, so the
+## connector art needs stubs, buses, a crossing, and two v's.
+DIAMOND = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name='wind', tool='mk', inputs=[], output='wind.rsf',
+               params={'v': 1}, action=mk))
+    f.add(Task(name='noise', tool='mk', inputs=[], output='noise.rsf',
+               params={'v': 2}, action=mk))
+    f.add(Task(name='sm', tool='mk', inputs=['wind.rsf', 'noise.rsf'],
+               output='sm.rsf', params={'v': 3}, action=mk))
+    f.add(Task(name='cat', tool='mk', inputs=['wind.rsf', 'noise.rsf'],
+               output='cat.rsf', params={'v': 4}, action=mk))
+'''
+
 ## the pipeline DSL of PLAN sect. 6.3: stages from the generated
 ## wrappers, tools resolved by the launcher, nothing registered.
 PIPEFLOW = '''\
@@ -210,6 +230,27 @@ def main():
           p.returncode == 0 and max(len(l) for l in art) <= 16,
           f'exit {p.returncode}: {p.stdout}')
     check('boxy wrap loses no task', '| convert2 |' in p.stdout, p.stdout)
+
+    ## the connector art between unwrapped layers: a stub under each
+    ## parent, one bus per multi-parent child, crossings marked, a v
+    ## into every child. a wrapped layer keeps the generic arrow (the
+    ## wide-layer checks above), and --tree stays the full wiring.
+    (work / 'diamond.py').write_text(DIAMOND)
+    env_wide = dict(env)
+    env_wide['COLUMNS'] = '200'
+    p = subprocess.run([str(gb), 'plan', '--boxy', '-f', 'diamond.py'],
+                       cwd=work, env=env_wide,
+                       capture_output=True, text=True)
+    want = ('    |         |\n'
+            '   ++---------+\n'
+            '   |+-------+-+\n'
+            '   v        v\n')
+    check('boxy wires both parents into each child',
+          p.returncode == 0 and want in p.stdout,
+          f'exit {p.returncode}:\n{p.stdout}')
+    check('boxy connectors lose no box',
+          all(f'| {n}' in p.stdout for n in ('wind', 'noise', 'sm', 'cat')),
+          p.stdout)
 
     ## run builds both, with provenance.
     p = run('run')
