@@ -1,5 +1,10 @@
 # Phase 4 workstation handover (temporary)
 
+**Consumed 2026-09-01.** Everything sect. 2 asks for is done and
+recorded in `docs/phase-4-slurm-handover.md` sect. 0, which is the
+prompt for the next cluster session. This file stays only until the
+phase 4 packet commit deletes it.
+
 **This file is a machine handover, not project documentation.** It
 exists so a Claude Code session on the workstation can pick phase 4
 back up after the SLURM-machine session (2026-09-01) pushed the

@@ -11,6 +11,143 @@ The prompt for the new session: read this file, then
 binding), then `PLAN.md` sect. 6.5 and sect. 8, then `CLEANROOM.md`,
 then `docs/phase-3-review.md` sect. 8, before touching anything.
 
+**Second cluster session (2026-09-02 or later): start at sect. 0.**
+It records what the workstation verified after the first cluster
+session pushed, supersedes the stale numbers in sect. 1 and sect. 3,
+and states the remaining work. Sections 2, 2.1, 2.2, 4, and 5
+remain binding as written.
+
+## 0. Second cluster session (written 2026-09-01 on the workstation)
+
+The workstation session that wrote this section did everything
+`docs/phase-4-workstation-handover.md` sect. 2 asked and ends with
+this commit, so nothing else is pushing to main. Pull once at the
+start; no mid-session pulls are needed unless the user says a
+workstation session is active again.
+
+### 0.1 What the workstation verified (all green at `271c9d5`)
+
+- **ci is fully green, including `real slurm end to end`**, which
+  had never executed before today (the first cluster session had
+  no `gh` and could not watch it). It now passes with
+  `real_slurm: 6 checks, 0 failed` in about 4 minutes, on every
+  push. The three failures it took to get there were all runner
+  packaging (sect. 0.2); no engine, tool, or library change was
+  needed, and `tests/flow/test_slurm_real.py` is unchanged.
+- `make test WERROR=1` on the workstation toolchain (clang,
+  macOS): every C suite, and tools_smoke 293.
+- `make asan`: the whole suite clean under the address and
+  undefined sanitizers. This was the battery item the cluster
+  machine could not run (no ASAN runtime there).
+- `make crosscheck CORPUS=~/dispersion_picker`: 702 checks, 0
+  failed; 54/54 corpus files agree between the C core and the
+  python implementation.
+- `make corpus CORPUS=~/dispersion_picker`: 54/54 round-trip.
+- `scripts/parity_in.py ~/dispersion_picker --gbin <path>`:
+  54/54 byte-identical against the reference binary. Note the
+  script changes directory, so `--gbin` must be an absolute path;
+  a relative one fails on every file.
+- Flow suites at exactly the counts sect. 2.1 records: flowcli
+  104, flowpipe 28, flowres 19, flowslurm 54, flowmap 14,
+  realtool 25, adversarial 14, scenarios 28 (serial and
+  `--jobs 2`), tools_smoke 293.
+
+The u64 fingerprint fix (`a5105c3`), the array executor
+(`16fa7dc`), and the boxy edge work all came through the
+workstation battery untouched: engine changes moved nothing in
+gbin parity, which is exactly why that battery exists.
+
+### 0.2 The ci slurm job: what was wrong, and what to know here
+
+The job failed three runs in a row the same way: array element
+`1_0` stuck in completing state, node drained, everything behind
+it pending, and the failure-diagnostics step silent. Two commits
+fixed it:
+
+- `909d9ad`: the log-dump step ran `tail -50 file1 file2`, which
+  GNU tail rejects when given two files ("option used in invalid
+  context"), so the daemon logs never printed. It now runs
+  `tail -n 50` and dumps `sinfo -R` and `scontrol show node`
+  first. The same commit moved `ProctrackType` from
+  `proctrack/linuxproc` to `proctrack/pgid` (the safer pairing
+  with `TaskPlugin=task/none`); defensible, but it was not the
+  cause.
+- `13157cd`: the actual cause, read straight from the now-visible
+  slurmd log: `Security violation, batch launch RPC from uid
+  64030 ... Do you have SlurmUser configured as uid 64030?`. The
+  debian package runs slurmctld as user `slurm` (uid 64030), and
+  the generated slurm.conf never set `SlurmUser`, which defaults
+  to root, so slurmd rejected every controller RPC: the batch
+  launch (element `1_0` never ran; its `TIME 0:00` was literal),
+  the kill that would have cleared the completing state, and the
+  ping that kept the node marked up. One line, `SlurmUser=slurm`,
+  fixed all three symptoms.
+
+What this means on the cluster machine:
+
+- ci now genuinely exercises the executors against a live queue
+  on every push. There is still no `gh` here: a red run surfaces
+  as a github failure email to the user, or is verified later
+  from the workstation. Do not assume a push is green; keep
+  `make flowslurm` and `make flowmap` green locally before every
+  push, since they are the fast proxy.
+- If the ci job regresses, its failure step now prints the drain
+  reason (`sinfo -R`, `scontrol show node`) and the last 50 lines
+  of both daemon logs. Read those before editing the yaml;
+  today's first fix was pushed blind and only the second one,
+  made after reading the logs, was real.
+
+### 0.3 Housekeeping facts learned today
+
+- The HISTORY.md post-commit hook skips commits that touch only
+  HISTORY.md, so a ledger-only commit (`git add HISTORY.md &&
+  git commit -s`) retires the pending line and leaves the tree
+  clean. Use that before ending a session.
+- The pending-line-versus-pull conflict the workstation handover
+  predicted did happen. The resolution: stash the pending line,
+  pull, pop, and keep both sides of the conflict in commit order
+  (the remote catch-up commit had not included the local line).
+  Prefer merge over `git pull --rebase`, as before.
+- `docs/phase-4-workstation-handover.md` is consumed; both
+  temporary handover files still die in the commit that lands the
+  phase 4 review packet.
+
+### 0.4 The remaining work: ladder items 4 and 5
+
+In the handoff's order, with sect. 2's placements still ruled:
+
+1. **`SrunExecutor`** (ladder item 4): the driver lives inside an
+   allocation and dispatches `srun --exclusive -n1 -c<cpus>` per
+   task. Unlike the submit executors the driver stays alive, so
+   the pool's wavefront scheduling and the driving-side cache
+   rules of ADR 0011 apply as under `--jobs`, with srun as the
+   worker launcher; admission should weigh `Resources.cpus`
+   against the allocation, not the login node. Probe `srun`
+   behavior inside `salloc` on geop before designing; record
+   what the executor assumes in the ADR that introduces it.
+2. **`gb status` and `gb cancel`** (ladder item 5), `sacct`
+   scraping into the prov sidecars (`slurm_job`, `max_rss_mb`,
+   host), and `gb resources suggest` from prior `MaxRSS`.
+   **`f.result` lands with `gb status`**: both are reporting
+   surface, and a result is a named group of outputs, never a
+   plot. Reap `DependencyNeverSatisfied` after a cancel; requeue
+   on `NODE_FAIL` and `PREEMPTED`, never on nonzero exit.
+3. `--cas` (PLAN sect. 6.4) only if time allows; phase 4 scope
+   but not critical path.
+
+Sect. 2.2 binds all of it: multi-output stays a noted design item
+and nothing new may bake in single-output assumptions silently;
+high fan-in is the norm; every test job uses `partition=geop`,
+`account=2506251314`; ask the user before the first real
+submission and before queueing more than a handful of jobs.
+
+When item 5 lands and the local battery is green, write the phase
+4 review packet in the shape of `docs/phase-3-review.md`. The
+criterion evidence already recorded for it: the 2,000-task run
+(sect. 2.1), the docker-free ci substitution and its first green
+run (sect. 0.1 and 0.2). Delete both handover files in the packet
+commit.
+
 ## 1. Where things stand (2026-09-01, ci green at `0d3a8e3`)
 
 The local half of phase 4 is done, reviewed, and ci-green on both
