@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `da3c6bf` (2026-09-01) docs: temporary handover back to the workstation
 - `9d23932` (2026-09-01) ci: the runner becomes a one-node slurm and runs the executors
 - `d01324f` (2026-09-01) docs: the handover records the 2000-task criterion run
 - `16fa7dc` (2026-09-01) flow: map fans out, fetch trusts, and arrays submit whole groups
