@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ade0dad` (2026-09-01) flow: the pipeline DSL, PLAN sect. 6.3
 - `f6e0337` (2026-08-31) tests: a10 must fail against the never-rebuild mutant
 - `86345fc` (2026-08-31) flow: orphan-aware gb clean, and the renamed-target false negative it found
 - `04ebd6f` (2026-08-31) flow: the header heuristic tightens on structure

@@ -152,7 +152,8 @@ static int is_flow_verb(const char *name)
  * first executable match on PATH, which is what execvp resolved. */
 static const char *find_self(const char *argv0, char *buf, size_t n)
 {
-    const char *p = getenv("PATH");
+    const char *p    = getenv("PATH");
+    size_t      alen = strlen(argv0);
 
     if (strchr(argv0, '/') != NULL || p == NULL) return argv0;
     for (;;) {
@@ -160,8 +161,12 @@ static const char *find_self(const char *argv0, char *buf, size_t n)
         size_t      len   = (colon != NULL) ? (size_t)(colon - p)
                                             : strlen(p);
 
-        if (len > 0 && len + strlen(argv0) + 2 <= n) {
-            snprintf(buf, n, "%.*s/%s", (int)len, p, argv0);
+        /* explicit copies rather than snprintf: the length guard is
+         * ours, and gcc's truncation analysis cannot see it. */
+        if (len > 0 && len + alen + 2 <= n) {
+            memcpy(buf, p, len);
+            buf[len] = '/';
+            memcpy(buf + len + 1, argv0, alen + 1);
             if (access(buf, X_OK) == 0) return buf;
         }
         if (colon == NULL) break;
