@@ -19,16 +19,13 @@ static void usage(void)
 {
     gbcli_usage_head("stack", summary);
     fprintf(stderr,
-            "usage: stack [axis=2] [op=mean] in.rsf out.rsf\n"
-            "       stack op=rms < in.rsf > out.rsf\n"
-            "\n"
-            "  axis=2        axis to collapse\n"
-            "  op=mean       mean, sum, rms, min, max, or prod\n"
-            "  --help        this text\n"
+            "usage: %sstack [axis=2] [op=mean] in.rsf out.rsf\n"
+            "       %sstack op=rms < in.rsf > out.rsf\n"
             "\n"
             "The axis stays in the header with one sample on it.\n"
             "Arithmetic runs in double. Float data only; run dd first\n"
-            "for anything else.\n");
+            "for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 enum { ST_MEAN, ST_SUM, ST_RMS, ST_MIN, ST_MAX, ST_PROD };

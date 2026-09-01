@@ -20,16 +20,13 @@ static void usage(void)
 {
     gbcli_usage_head("mask", summary);
     fprintf(stderr,
-            "usage: mask min=0 [max=1] in.rsf out.rsf\n"
-            "       mask max=0.5 < in.rsf > out.rsf\n"
-            "\n"
-            "  min=          lowest value inside, inclusive\n"
-            "  max=          highest value inside, inclusive\n"
-            "  --help        this text\n"
+            "usage: %smask min=0 [max=1] in.rsf out.rsf\n"
+            "       %smask max=0.5 < in.rsf > out.rsf\n"
             "\n"
             "The output is int data, one per element inside the bounds\n"
             "and zero per element outside; at least one bound must be\n"
-            "given. Float data only; run dd first for anything else.\n");
+            "given. Float data only; run dd first for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_mask(int argc, char **argv)

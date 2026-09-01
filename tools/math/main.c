@@ -20,17 +20,13 @@ static void usage(void)
 {
     gbcli_usage_head("math", summary);
     fprintf(stderr,
-            "usage: math output=\"input*2+1\" in.rsf out.rsf\n"
-            "       math n1=100 output=\"sin(2*pi*x1)\" > out.rsf\n"
-            "       math y=other.rsf output=\"input-y\" < in.rsf\n"
+            "usage: %smath output=\"input*2+1\" in.rsf out.rsf\n"
+            "       %smath n1=100 output=\"sin(2*pi*x1)\" > out.rsf\n"
+            "       %smath y=other.rsf output=\"input-y\" < in.rsf\n"
             "\n"
-            "  output=       the expression; expr= says the same. input\n"
-            "                is the data, x1..x9 the coordinates, pi\n"
-            "                itself; any other name is a file bound with\n"
-            "                name=file.rsf, sharing the input's shape\n"
-            "  n1= d1= ...   the shape, when generating with no input;\n"
-            "                the axis families work as in spike\n"
-            "  --help        this text\n"
+            "Any name in the expression that is not input, x1..x9, or\n"
+            "pi is a file bound with name=file.rsf, sharing the input's\n"
+            "shape.\n"
             "\n"
             "Because output= is the expression, -o and --output do not\n"
             "name the destination here: that is out=, a positional, or\n"
@@ -39,7 +35,8 @@ static void usage(void)
             "Operators + - * / ^ and the functions sin cos tan asin\n"
             "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
             "ceil. Arithmetic runs in double and writes float. Float\n"
-            "inputs only; run dd first.\n");
+            "inputs only; run dd first.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* what each variable slot of the compiled expression names here:

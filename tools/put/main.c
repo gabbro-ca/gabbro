@@ -20,18 +20,18 @@ static void usage(void)
 {
     gbcli_usage_head("put", summary);
     fprintf(stderr,
-            "usage: put key=value ... in.rsf out.rsf\n"
-            "       put n1=12 n2=1 d1=0.002 < in.rsf > out.rsf\n"
+            "usage: %sput key=value ... in.rsf out.rsf\n"
+            "       %sput n1=12 n2=1 d1=0.002 < in.rsf > out.rsf\n"
             "\n"
             "  key=value     any header key; numbers stay numbers and\n"
             "                anything else is written as a string\n"
-            "  --help        this text\n"
             "\n"
             "The payload passes through untouched, so put can reshape\n"
             "and relabel but never resize: the n1..n9 that come out\n"
             "must multiply to the element count that went in. The keys\n"
             "that describe the payload itself (in, esize, data_format)\n"
-            "are refused; dd changes those.\n");
+            "are refused; dd changes those.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* the keys the container owns; putting them would let a header lie

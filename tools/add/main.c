@@ -21,20 +21,14 @@ static void usage(void)
 {
     gbcli_usage_head("add", summary);
     fprintf(stderr,
-            "usage: add a.rsf b.rsf ... > out.rsf\n"
-            "       ... | add mode=mul scale=1,-1 - b.rsf > out.rsf\n"
-            "\n"
-            "  mode=add      add, mul, or div\n"
-            "  scale=1       factors, comma-separated, one per input;\n"
-            "                a short list repeats its last entry\n"
-            "  add=0         constants added before the factor, same\n"
-            "                list rules\n"
-            "  --help        this text\n"
+            "usage: %sadd a.rsf b.rsf ... > out.rsf\n"
+            "       ... | %sadd mode=mul scale=1,-1 - b.rsf > out.rsf\n"
             "\n"
             "Each input becomes scale*(value+add) and the results are\n"
             "combined in order. Every input must share one shape and a\n"
             "float format; run dd first for anything else. The standard\n"
-            "input joins only where a '-' names it.\n");
+            "input joins only where a '-' names it.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_add(int argc, char **argv)

@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `abe90fe` (2026-09-01) cli: doc and --help are one text, axis families fold to one row
 - `8d62af1` (2026-09-01) Merge remote wording fix into the phase 4 executor work
 - `903a2b2` (2026-09-01) flow: the slurm submitter survives a dead driver
 - `4b5517d` (2026-09-01) flow: tasks state Resources and the pool admits by cpus

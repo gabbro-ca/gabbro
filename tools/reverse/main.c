@@ -18,17 +18,12 @@ static void usage(void)
 {
     gbcli_usage_head("reverse", summary);
     fprintf(stderr,
-            "usage: reverse [which=1] in.rsf out.rsf\n"
-            "       reverse which=3 < in.rsf > out.rsf\n"
-            "\n"
-            "  which=1       bitmask of axes to flip: 1 is axis 1, 2 is\n"
-            "                axis 2, 3 is both, and so on\n"
-            "  opt=y         rewrite d and o so the coordinates follow\n"
-            "                the flip; opt=n leaves the header alone\n"
-            "  --help        this text\n"
+            "usage: %sreverse [which=1] in.rsf out.rsf\n"
+            "       %sreverse which=3 < in.rsf > out.rsf\n"
             "\n"
             "With opt=y a flipped axis keeps its coordinates: d becomes\n"
-            "-d and o moves to the far end. The input is held in memory.\n");
+            "-d and o moves to the far end. The input is held in memory.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_reverse(int argc, char **argv)

@@ -18,16 +18,14 @@ static void usage(void)
 {
     gbcli_usage_head("transp", summary);
     fprintf(stderr,
-            "usage: transp [plane=12] in.rsf out.rsf\n"
-            "       transp plane=13 < in.rsf > out.rsf\n"
-            "\n"
-            "  plane=12      the two axes to swap, as two digits\n"
-            "  --help        this text\n"
+            "usage: %stransp [plane=12] in.rsf out.rsf\n"
+            "       %stransp plane=13 < in.rsf > out.rsf\n"
             "\n"
             "The axes trade places whole: n, d, o, label, and unit move\n"
             "together. Naming an axis past the input's last treats it as\n"
             "length one, so plane=13 on a 2-D file makes a 3-D one. The\n"
-            "input is held in memory.\n");
+            "input is held in memory.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_transp(int argc, char **argv)

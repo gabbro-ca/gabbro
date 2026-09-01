@@ -20,13 +20,8 @@ static void usage(void)
 {
     gbcli_usage_head("dd", summary);
     fprintf(stderr,
-            "usage: dd type=<t> form=<f> < in.rsf > out.rsf\n"
-            "       dd data_format=<d> in.rsf out.rsf\n"
-            "\n"
-            "  type=<t>          float, complex, int, or uchar\n"
-            "  form=<f>          native, ascii, or xdr\n"
-            "  data_format=<d>   name the pair outright, e.g. xdr_float\n"
-            "  --help            this text\n"
+            "usage: %sdd type=<t> form=<f> < in.rsf > out.rsf\n"
+            "       %sdd data_format=<d> in.rsf out.rsf\n"
             "\n"
             "type and form default to the input's. Only float has an\n"
             "ascii and an xdr form; naming either for another type is an\n"
@@ -35,7 +30,8 @@ static void usage(void)
             "Converting complex to a real type keeps the real part.\n"
             "Converting a real type to complex sets the imaginary part\n"
             "to zero. Narrowing to int truncates toward zero; narrowing\n"
-            "to uchar also clamps to 0..255.\n");
+            "to uchar also clamps to 0..255.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* every conversion goes through a complex pair, so that one code path

@@ -19,17 +19,15 @@ static void usage(void)
 {
     gbcli_usage_head("interleave", summary);
     fprintf(stderr,
-            "usage: interleave [axis=2] a.rsf b.rsf ... > out.rsf\n"
-            "       ... | interleave axis=1 - b.rsf > out.rsf\n"
-            "\n"
-            "  axis=2        axis whose planes alternate between the\n"
-            "                inputs: a1 b1 a2 b2 ...\n"
-            "  --help        this text\n"
+            "usage: %sinterleave [axis=2] a.rsf b.rsf ... > out.rsf\n"
+            "       ... | %sinterleave axis=1 - b.rsf > out.rsf\n"
             "\n"
             "Every input must share one shape and one format; the axis\n"
-            "grows by the input count. The standard input joins only\n"
-            "where a '-' names it. The output is the standard output\n"
-            "or -o; positionals are all inputs.\n");
+            "grows by the input count, its planes alternating a1 b1 a2\n"
+            "b2 ... The standard input joins only where a '-' names it.\n"
+            "The output is the standard output or -o; positionals are\n"
+            "all inputs.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_interleave(int argc, char **argv)

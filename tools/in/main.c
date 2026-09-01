@@ -32,14 +32,11 @@ static void usage(void)
 {
     gbcli_usage_head("in", summary);
     fprintf(stderr,
-            "usage: in [file ...]\n"
-            "       in < file\n"
+            "usage: %sin [file ...]\n"
+            "       %sin < file\n"
             "\n"
-            "  --json        emit one json object per file instead\n"
-            "  --help        this text\n"
-            "  --version\n"
-            "\n"
-            "With no file arguments the header is read from stdin.\n");
+            "With no file arguments the header is read from stdin.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* pad from the current column out to `to`. a field that has already

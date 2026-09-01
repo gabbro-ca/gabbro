@@ -18,21 +18,14 @@ static void usage(void)
 {
     gbcli_usage_head("cut", summary);
     fprintf(stderr,
-            "usage: cut [n1=...] [f1=...] [j1=...] in.rsf out.rsf\n"
-            "       cut min1=0.2 max1=0.4 < in.rsf > out.rsf\n"
-            "\n"
-            "  n1= .. n9=      samples to zero per axis; default all\n"
-            "  f1= .. f9=      first sample, 0-based; negative counts\n"
-            "                  from the end\n"
-            "  j1= .. j9=      zero every j-th sample\n"
-            "  min1= .. min9=  lowest coordinate to zero, inclusive\n"
-            "  max1= .. max9=  highest coordinate to zero, inclusive\n"
-            "  --help          this text\n"
+            "usage: %scut [n1=...] [f1=...] [j1=...] in.rsf out.rsf\n"
+            "       %scut min1=0.2 max1=0.4 < in.rsf > out.rsf\n"
             "\n"
             "The complement of window: the same selection, erased in\n"
             "place of extracted, the shape and header untouched. An\n"
             "element is zeroed only where every axis selects it.\n"
-            "Float data only; run dd first for anything else.\n");
+            "Float data only; run dd first for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_cut(int argc, char **argv)

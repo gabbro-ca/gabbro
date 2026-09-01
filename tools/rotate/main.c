@@ -18,17 +18,13 @@ static void usage(void)
 {
     gbcli_usage_head("rotate", summary);
     fprintf(stderr,
-            "usage: rotate rot1=10 in.rsf out.rsf\n"
-            "       rotate rot2=-1 < in.rsf > out.rsf\n"
+            "usage: %srotate rot1=10 in.rsf out.rsf\n"
+            "       %srotate rot2=-1 < in.rsf > out.rsf\n"
             "\n"
-            "  rot1= .. rot9=  samples to rotate each axis by; what\n"
-            "                  falls off one end comes back on the\n"
-            "                  other, and a negative count rotates the\n"
-            "                  other way\n"
-            "  --help          this text\n"
-            "\n"
-            "The header does not change. Works on any element type; the\n"
-            "input is held in memory.\n");
+            "What falls off one end comes back on the other. The header\n"
+            "does not change. Works on any element type; the input is\n"
+            "held in memory.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_rotate(int argc, char **argv)

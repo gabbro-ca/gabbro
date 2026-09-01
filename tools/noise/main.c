@@ -24,21 +24,13 @@ static void usage(void)
 {
     gbcli_usage_head("noise", summary);
     fprintf(stderr,
-            "usage: noise seed=1 var=0.01 in.rsf out.rsf\n"
-            "       noise type=uniform range=0.5 rep=y < in.rsf\n"
-            "\n"
-            "  seed=0        random seed; the same seed always makes\n"
-            "                the same noise\n"
-            "  type=normal   normal or uniform\n"
-            "  var=1         variance of the normal noise\n"
-            "  range=1       half-width of the uniform noise\n"
-            "  mean=0        mean of the noise\n"
-            "  rep=n         replace the data instead of adding\n"
-            "  --help        this text\n"
+            "usage: %snoise seed=1 var=0.01 in.rsf out.rsf\n"
+            "       %snoise type=uniform range=0.5 rep=y < in.rsf\n"
             "\n"
             "Deterministic by construction: runs repeat exactly, and\n"
             "reproducing an experiment needs only the seed. Float data\n"
-            "only; run dd first for anything else.\n");
+            "only; run dd first for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* splitmix64: one 64-bit state, one mix per draw. */

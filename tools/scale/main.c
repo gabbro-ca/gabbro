@@ -21,19 +21,13 @@ static void usage(void)
 {
     gbcli_usage_head("scale", summary);
     fprintf(stderr,
-            "usage: scale dscale=2 in.rsf out.rsf\n"
-            "       scale axis=2 < in.rsf > out.rsf\n"
-            "\n"
-            "  dscale=1      multiply every value by this\n"
-            "  rscale=1      the same, in the older spelling\n"
-            "  axis=         normalize instead: each block of the first\n"
-            "                axis..axis axes is divided by its own\n"
-            "                largest magnitude\n"
-            "  --help        this text\n"
+            "usage: %sscale dscale=2 in.rsf out.rsf\n"
+            "       %sscale axis=2 < in.rsf > out.rsf\n"
             "\n"
             "One or the other: a constant and a normalization together\n"
             "are refused. An all-zero block stays zero. Float data only;\n"
-            "run dd first for anything else.\n");
+            "run dd first for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_scale(int argc, char **argv)

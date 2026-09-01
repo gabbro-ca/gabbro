@@ -19,24 +19,14 @@ static void usage(void)
 {
     gbcli_usage_head("spike", summary);
     fprintf(stderr,
-            "usage: spike n1=... [n2=...] [out.rsf]\n"
-            "       spike n1=... > out.rsf\n"
-            "\n"
-            "  n1= .. n9=    samples per axis; n1 is required\n"
-            "  d1= .. d9=    sampling intervals\n"
-            "  o1= .. o9=    origins\n"
-            "  label1= ..    axis labels\n"
-            "  unit1=  ..    axis units\n"
-            "  nsp=1         number of spikes\n"
-            "  mag=1         magnitudes, comma-separated, one per spike\n"
-            "  k1= .. k9=    1-based spike positions, comma-separated,\n"
-            "                one per spike; 0 means every sample\n"
-            "  --help        this text\n"
+            "usage: %sspike n1=... [n2=...] [out.rsf]\n"
+            "       %sspike n1=... > out.rsf\n"
             "\n"
             "Coincident spikes add. A magnitude or position list shorter\n"
             "than nsp repeats its last entry. With every k at 0, which is\n"
             "the default, each spike covers the whole cube, so plain\n"
-            "`spike n1=100` is one hundred ones.\n");
+            "`%sspike n1=100` is one hundred ones.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_spike(int argc, char **argv)

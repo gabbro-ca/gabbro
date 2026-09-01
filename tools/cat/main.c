@@ -18,18 +18,15 @@ static void usage(void)
 {
     gbcli_usage_head("cat", summary);
     fprintf(stderr,
-            "usage: cat [axis=...] a.rsf b.rsf ... > out.rsf\n"
-            "       ... | cat axis=2 - b.rsf > out.rsf\n"
-            "\n"
-            "  axis=         axis to concatenate along; the default is\n"
-            "                one past the last axis of the first input\n"
-            "  --help        this text\n"
+            "usage: %scat [axis=...] a.rsf b.rsf ... > out.rsf\n"
+            "       ... | %scat axis=2 - b.rsf > out.rsf\n"
             "\n"
             "Every other axis must agree across the inputs, and so must\n"
             "the data format; the output takes its header from the first\n"
             "input. A created axis gets d=1 and o=0. The standard input\n"
             "joins only where a '-' names it. The output is the standard\n"
-            "output or -o; positionals are all inputs.\n");
+            "output or -o; positionals are all inputs.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_cat(int argc, char **argv)

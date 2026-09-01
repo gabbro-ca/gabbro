@@ -18,19 +18,12 @@ static void usage(void)
 {
     gbcli_usage_head("pad", summary);
     fprintf(stderr,
-            "usage: pad [beg1=...] [end1=...] in.rsf out.rsf\n"
-            "       pad n1out=512 < in.rsf > out.rsf\n"
-            "\n"
-            "  beg1= .. beg9=      zeros before each axis; the origin\n"
-            "                      moves to o-beg*d\n"
-            "  end1= .. end9=      zeros after each axis\n"
-            "  n1out= .. n9out=    total samples; sets end when end is\n"
-            "                      not given, and both must agree when\n"
-            "                      it is\n"
-            "  --help              this text\n"
+            "usage: %spad [beg1=...] [end1=...] in.rsf out.rsf\n"
+            "       %spad n1out=512 < in.rsf > out.rsf\n"
             "\n"
             "Padding never removes anything: an n#out smaller than what\n"
-            "the axis holds is refused, before the output exists.\n");
+            "the axis holds is refused, before the output exists.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_pad(int argc, char **argv)

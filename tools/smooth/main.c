@@ -18,18 +18,14 @@ static void usage(void)
 {
     gbcli_usage_head("smooth", summary);
     fprintf(stderr,
-            "usage: smooth rect1=... [rect2=...] in.rsf out.rsf\n"
-            "       smooth rect1=3 < in.rsf > out.rsf\n"
-            "\n"
-            "  rect1= .. rect9=  triangle half-width plus one per axis;\n"
-            "                    1 leaves the axis alone\n"
-            "  repeat=1          apply the whole smoothing this many times\n"
-            "  --help            this text\n"
+            "usage: %ssmooth rect1=... [rect2=...] in.rsf out.rsf\n"
+            "       %ssmooth rect1=3 < in.rsf > out.rsf\n"
             "\n"
             "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
             "-(r-1)..r-1, one axis at a time. The edges mirror, so a\n"
             "constant stays exactly constant. Float data only; run dd\n"
-            "first for anything else.\n");
+            "first for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* mirror an index into 0..n-1, folding as often as the overhang

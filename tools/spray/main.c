@@ -17,18 +17,12 @@ static void usage(void)
 {
     gbcli_usage_head("spray", summary);
     fprintf(stderr,
-            "usage: spray axis=2 n=10 in.rsf out.rsf\n"
-            "       spray n=10 d=0.1 o=0 < in.rsf > out.rsf\n"
-            "\n"
-            "  axis=2        where the new axis goes; the ones above\n"
-            "                shift up\n"
-            "  n=            length of the new axis, required\n"
-            "  d=1 o=0       its sampling and origin\n"
-            "  label= unit=  its naming\n"
-            "  --help        this text\n"
+            "usage: %sspray axis=2 n=10 in.rsf out.rsf\n"
+            "       %sspray n=10 d=0.1 o=0 < in.rsf > out.rsf\n"
             "\n"
             "Every value is copied n times along the new axis. Works on\n"
-            "any element type; the payload is moved by raw bytes.\n");
+            "any element type; the payload is moved by raw bytes.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_spray(int argc, char **argv)

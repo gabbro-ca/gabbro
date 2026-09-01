@@ -19,17 +19,13 @@ static void usage(void)
 {
     gbcli_usage_head("sort", summary);
     fprintf(stderr,
-            "usage: sort [order=desc] in.rsf out.rsf\n"
-            "       sort order=asc absolute=n < in.rsf > out.rsf\n"
-            "\n"
-            "  order=desc    desc or asc\n"
-            "  absolute=y    sort and write magnitudes; absolute=n\n"
-            "                keeps the signed values\n"
-            "  --help        this text\n"
+            "usage: %ssort [order=desc] in.rsf out.rsf\n"
+            "       %ssort order=asc absolute=n < in.rsf > out.rsf\n"
             "\n"
             "The whole file sorts as one sequence and refills the same\n"
             "shape, which is what picking a threshold or a quantile\n"
-            "wants. Float data only; run dd first for anything else.\n");
+            "wants. Float data only; run dd first for anything else.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 static int cmp_asc(const void *pa, const void *pb)

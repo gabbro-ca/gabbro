@@ -18,14 +18,13 @@ static void usage(void)
 {
     gbcli_usage_head("cp", summary);
     fprintf(stderr,
-            "usage: cp in.rsf out.rsf\n"
-            "       cp < in.rsf > out.rsf\n"
-            "\n"
-            "  --help        this text\n"
+            "usage: %scp in.rsf out.rsf\n"
+            "       %scp < in.rsf > out.rsf\n"
             "\n"
             "The payload is copied byte for byte and the header is\n"
             "rewritten, so the copy states its own payload location\n"
-            "rather than pointing at the original's.\n");
+            "rather than pointing at the original's.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_cp(int argc, char **argv)

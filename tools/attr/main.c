@@ -20,18 +20,13 @@ static void usage(void)
 {
     gbcli_usage_head("attr", summary);
     fprintf(stderr,
-            "usage: attr [file]\n"
-            "       attr < file\n"
-            "\n"
-            "  want=<name>   print one statistic only, bare. one of:\n"
-            "                rms mean norm variance stddev min max\n"
-            "                nonzero total\n"
-            "  --json        emit a json object instead\n"
-            "  --help        this text\n"
+            "usage: %sattr [file]\n"
+            "       %sattr < file\n"
             "\n"
             "For complex data the scalar statistics are taken over\n"
             "amplitude, and the extremes are reported separately for the\n"
-            "real and the imaginary part.\n");
+            "real and the imaginary part.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 typedef struct {

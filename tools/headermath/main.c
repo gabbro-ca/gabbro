@@ -20,18 +20,16 @@ static void usage(void)
 {
     gbcli_usage_head("headermath", summary);
     fprintf(stderr,
-            "usage: headermath expr=\"offset/2\" hdr.rsf out.rsf\n"
-            "       headermath expr=\"N+1\" < hdr.rsf > out.rsf\n"
+            "usage: %sheadermath expr=\"offset/2\" hdr.rsf out.rsf\n"
+            "       %sheadermath expr=\"N+1\" < hdr.rsf > out.rsf\n"
             "\n"
-            "  expr=         the expression. axis 1 holds one header\n"
-            "                row per trace; a header key key3=\"offset\"\n"
-            "                names row 3, the expression uses those\n"
-            "                names, and N is the 0-based trace index\n"
-            "  --help        this text\n"
-            "\n"
-            "One value comes out per trace, float, with axis 1 collapsed\n"
-            "to a single sample. int and float tables both work; the\n"
-            "operators and functions are math's.\n");
+            "Axis 1 holds one header row per trace; a header key\n"
+            "key3=\"offset\" names row 3, the expression uses those\n"
+            "names, and N is the 0-based trace index. One value comes\n"
+            "out per trace, float, with axis 1 collapsed to a single\n"
+            "sample. int and float tables both work; the operators and\n"
+            "functions are math's.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_headermath(int argc, char **argv)

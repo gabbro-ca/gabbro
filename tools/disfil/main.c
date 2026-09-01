@@ -17,15 +17,12 @@ static void usage(void)
 {
     gbcli_usage_head("disfil", summary);
     fprintf(stderr,
-            "usage: disfil [file]\n"
-            "       disfil < file\n"
-            "\n"
-            "  number=<n>    values per line (default 5, or 3 for complex)\n"
-            "  count=<n>     stop after n elements\n"
-            "  --help        this text\n"
+            "usage: %sdisfil [file]\n"
+            "       %sdisfil < file\n"
             "\n"
             "Values are printed in storage order, axis 1 varying fastest,\n"
-            "each line prefixed with the index of its first element.\n");
+            "each line prefixed with the index of its first element.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 typedef struct {
