@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0d3a8e3` (2026-09-01) docs: the user-facing surface catches up with phase 4
 - `87f4d66` (2026-09-01) codegen: the completions offer the flow verbs
 - `efdc2b7` (2026-09-01) flow: plain tasks key params as the command line renders them
 - `d24a433` (2026-09-01) docs: the handoff battery names flowpipe and the pooled scenarios
