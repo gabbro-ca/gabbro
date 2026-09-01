@@ -88,6 +88,18 @@ skips completed tasks; the containerized-Slurm ci test
 (`slurm-docker-cluster`) passes. Then a review packet like
 `docs/phase-3-review.md`, and the human gate.
 
+## 2.1 Design item surfaced on this machine (2026-09-01, user-ruled)
+
+**Multi-output tasks.** The Kilauea xcorr SConstructs routinely
+bind several targets to one command (`Flow(comp+'xcorr '+comp+'rms',
+...)`, `Flow(['RR','TT','RT','TR'], ...)`), and gabbro's `Task` has
+exactly one `output`, so the multicomp cross-correlation cannot yet
+be expressed as one task. Touches the task key, the per-output
+digests and sidecars, `gb clean`, and `f.map()`. Ruled: note it and
+continue the ladder as ordered; design it when the multicomp flow
+is actually ported, and do not let the array executor bake in
+single-output assumptions silently.
+
 ## 3. First moves on this machine
 
 - `git config user.name / user.email`, then
