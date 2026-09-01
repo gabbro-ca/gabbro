@@ -129,6 +129,29 @@ verifying from the workstation. ADR 0008's 2 kLOC rescope line was
 crossed (2076 lines) and ruled **soft** by the maintainer; the
 ruling is recorded in the ADR's 2026-09-01 amendment.
 
+Ladder item 3 landed the same day (`16fa7dc`): `f.map` (per-element
+keys, {stem}/{i} templates, group tags, tuple elements), `f.fetch`
+plus `--trust-inputs` (one shared trust set, hashed once, never
+rehashed, the sharp edge asserted deliberately), and
+`SlurmArrayExecutor` (manifest-indexed sbatch arrays, chunked at
+1000, `--throttle`, dense renumbering on resume, afterok on whole
+arrays, atomic group submission). New flowmap suite (14) and array
+checks in flowslurm (54 total); flowcli 104.
+
+**The 2,000-task exit-criterion run happened on geop, 2026-09-01:**
+2000 shots through a two-level map (2000 proc, 40 tiles, 1 stack),
+2041 tasks as 4 sbatch submissions, the 2000-element map itself as
+exactly 2 (criterion: at most 3). Submission took 10 s. With the
+driver dead since submission, a mid-run `gb plan` absorbed 934
+completed elements in 15 s and reported the remainder; the final
+replan is 0 of 2041 in 4 s and the stack mean is exactly 2000. A
+deliberate bonus lesson: the first tiling used 100 inputs against
+gbadd's cap of 64, all 20 tiles failed with the tool's own message
+in their logs, the stack was reaped by kill-on-invalid-dep, nothing
+plausible was left behind, and the fixed retile resubmitted 41
+jobs, not 2041. Still open from the criterion: the containerized
+SLURM ci test (slurm-docker-cluster), plus ladder items 4 and 5.
+
 ## 2.2 Items future steps must not lose (user-ruled 2026-09-01)
 
 - **Multi-output tasks.** The Kilauea xcorr SConstructs routinely
