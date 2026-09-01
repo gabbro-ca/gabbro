@@ -240,11 +240,10 @@ class ProcExecutor:
 class LocalExecutor(ProcExecutor):
     '''PLAN sect. 6.5's local pool, as a concurrency budget.
 
-    `jobs` is the most tasks the engine may have in flight at once;
-    Flow.run reads it and schedules accordingly. the parallelism is
-    the tool subprocesses themselves, the threads that tend them are
-    bookkeeping. admission control is by count until Resources lands
-    with the cluster ladder, at which point it weighs Resources.cpus.
+    `jobs` is a budget of cpus; a task takes Resources.cpus of it, so
+    tasks declaring nothing count 1 each. the parallelism is the tool
+    subprocesses themselves, the threads that tend them are
+    bookkeeping.
     '''
 
     def __init__(self, flow, jobs=1, env=None):

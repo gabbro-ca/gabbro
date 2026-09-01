@@ -28,11 +28,11 @@ any of this and which decides what each of the five key components has
 to mean.
 '''
 from .cache import Cache
-from .graph import Flow, FlowError, Task, ToolInfo
+from .graph import Flow, FlowError, Resources, Task, ToolInfo
 from .keys import ENGINE_VERSION
 from .proc import (LocalExecutor, ProcError, ProcExecutor,
                    describe, find_tool, resolve)
 
-__all__ = ['Cache', 'Flow', 'FlowError', 'Task', 'ToolInfo',
-           'ENGINE_VERSION', 'LocalExecutor', 'ProcError',
+__all__ = ['Cache', 'Flow', 'FlowError', 'Resources', 'Task',
+           'ToolInfo', 'ENGINE_VERSION', 'LocalExecutor', 'ProcError',
            'ProcExecutor', 'describe', 'find_tool', 'resolve']

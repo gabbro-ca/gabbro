@@ -173,6 +173,11 @@ jobs:
       - name: perturbation suite under the pool
         run: python3 -B tests/flow/run_scenarios.py --jobs 2
 
+      ## Resources, the flow-level default, and the pool's
+      ## cpu-weighted admission (PLAN sect. 6.5).
+      - name: resources drive the pool's admission
+        run: python3 -B tests/flow/test_resources.py
+
       ## the criterion says zero false-negative rebuilds, tested
       ## adversarially. payload swaps behind unchanged headers,
       ## stat-preserving forgeries, backdated mtimes, in-place binary

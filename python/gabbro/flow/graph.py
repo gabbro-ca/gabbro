@@ -63,6 +63,20 @@ class ToolInfo:
 
 
 @dataclass
+class Resources:
+    '''what a task needs to run (PLAN sect. 6.5), attached per task
+    with a flow-level default. never part of the task key: resources
+    change where a task runs, not its bytes.'''
+    cpus:       int = 1
+    mem:        str = '4G'          # sbatch --mem syntax
+    time:       str = '01:00:00'    # sbatch --time syntax
+    gpus:       int = 0
+    partition:  str = None
+    constraint: str = None
+    account:    str = None
+
+
+@dataclass
 class Task:
     name:     str
     tool:     str
@@ -74,6 +88,7 @@ class Task:
     ## pipe, intermediates never on disk (PLAN sect. 6.3). when set,
     ## `params` is unused and the key is computed per stage.
     pipeline: list    = None    # [(tool_name, params), ...]
+    resources: Resources = None # None means the flow's default
 
 
 class Flow:
@@ -89,6 +104,9 @@ class Flow:
         self.env     = dict(env or {})
         self.allowlist      = list(allowlist)
         self.engine_version = engine_version
+        ## what tasks that state nothing get; a flow file may replace
+        ## it inside build(f).
+        self.resources      = Resources()
         ## callable(tool_name) -> ToolInfo, for pipelines naming tools
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
@@ -109,12 +127,18 @@ class Flow:
     def _tool_of(self, task):
         return self._tool_named(task.tool)
 
+    def resources_of(self, task):
+        '''the task's own resources, or the flow default. public
+        because every executor that places work needs the answer.'''
+        return task.resources if task.resources is not None \
+            else self.resources
+
     def _tool_named(self, name):
         return self.tools.get(name, ToolInfo(name=name, tool_id=name))
 
     ## ---- the pipeline DSL (PLAN sect. 6.3) --------------------------
 
-    def _declare(self, target, inputs, pipeline, name):
+    def _declare(self, target, inputs, pipeline, name, resources):
         stages = []
         for s in pipeline:
             if isinstance(s, str):
@@ -153,7 +177,7 @@ class Flow:
         return self.add(Task(name=tname,
                              tool='|'.join(t for t, _ in stages),
                              inputs=ins, output=str(target),
-                             pipeline=stages))
+                             pipeline=stages, resources=resources))
 
     @staticmethod
     def _check_params(tool, info, params):
@@ -351,7 +375,7 @@ class Flow:
     ## ---- execution ---------------------------------------------------
 
     def run(self, target=None, *, inputs=(), pipeline=None, name=None,
-            verify='stat', executor=None, jobs=None):
+            resources=None, verify='stat', executor=None, jobs=None):
         '''two meanings, split by the first argument (PLAN sect. 6.3).
 
         **inside build(f), with a target: declare a pipeline task.**
@@ -375,6 +399,9 @@ class Flow:
         never calls it.
         '''
         if target is None and pipeline is None:
+            if resources is not None:
+                raise FlowError('resources= belongs to a task '
+                                'declaration, not to the executing call')
             return self._bring_up_to_date(verify, executor, jobs)
         if target is None or not pipeline:
             raise FlowError('f.run(target, pipeline=[...]) declares a '
@@ -383,7 +410,7 @@ class Flow:
         if executor is not None or jobs is not None:
             raise FlowError('executor= and jobs= belong to the '
                             'executing call, not to a task declaration')
-        return self._declare(target, inputs, pipeline, name)
+        return self._declare(target, inputs, pipeline, name, resources)
 
     def _bring_up_to_date(self, verify, executor, jobs):
         '''one pass in dependency order. by the time a task is reached
@@ -437,7 +464,13 @@ class Flow:
 
     def _run_pool(self, verify, executor, jobs):
         '''the wavefront: admit any task whose producers are settled,
-        at most `jobs` in flight at once.
+        within a budget of `jobs` cpus.
+
+        admission weighs Resources.cpus (PLAN sect. 6.5): a task takes
+        its declared cpus out of the budget, so --jobs means cpus, and
+        tasks declaring nothing (cpus=1) behave as a plain task count.
+        a task wider than the whole budget is admitted only when it
+        can run alone, never starved out.
 
         every cache decision and every record happens on this thread;
         the workers only execute tasks, so the sqlite connection is
@@ -453,9 +486,10 @@ class Flow:
                      for t in order}
         pending      = list(order)
         done, failed = set(), set()
-        running      = {}                       # future -> (task, t0)
+        running      = {}                  # future -> (task, t0, cpus)
         first_err    = None
         ran          = 0
+        used         = 0                   # cpus in flight
 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             while pending or running:
@@ -463,10 +497,12 @@ class Flow:
                 if first_err is None:
                     left = []
                     for t in pending:
-                        ups = producers[t.name]
+                        ups  = producers[t.name]
+                        cpus = max(1, self.resources_of(t).cpus)
                         if ups & failed:
                             failed.add(t.name)
-                        elif ups <= done and len(running) < jobs:
+                        elif ups <= done and (not running
+                                              or used + cpus <= jobs):
                             self.cache.forget()
                             if self._reason(t, set(), verify) is None:
                                 done.add(t.name)
@@ -474,7 +510,8 @@ class Flow:
                                 Path(t.output).parent.mkdir(
                                     parents=True, exist_ok=True)
                                 fut = pool.submit(self._execute, t, executor)
-                                running[fut] = (t, time.time())
+                                running[fut] = (t, time.time(), cpus)
+                                used += cpus
                         else:
                             left.append(t)
                     pending = left
@@ -482,7 +519,8 @@ class Flow:
                 if running:
                     finished, _ = wait(running, return_when=FIRST_COMPLETED)
                     for fut in finished:
-                        t, t0 = running.pop(fut)
+                        t, t0, cpus = running.pop(fut)
+                        used -= cpus
                         wall_ms = int((time.time() - t0) * 1000)
                         try:
                             fut.result()

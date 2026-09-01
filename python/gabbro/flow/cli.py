@@ -238,7 +238,8 @@ def main(argv=None):
     p = sub.add_parser('run', help='bring every target up to date')
     common(p)
     p.add_argument('--jobs', type=int, default=1, metavar='N',
-                   help='run up to N ready tasks at once (default: 1)')
+                   help='a budget of N cpus; a task takes its '
+                        'Resources.cpus of it (default: 1)')
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser('clean', help='remove outputs and their sidecars')

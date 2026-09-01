@@ -107,7 +107,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -202,6 +202,11 @@ flowcli: tools
 ## python only.
 flowpipe: tools
 	@$(PYTHON) -B tests/flow/test_pipeline.py --build $(BUILD)
+
+## Resources and the pool's cpu-weighted admission, PLAN sect. 6.5.
+## action-backed tasks only, so no tools needed.
+flowres:
+	@$(PYTHON) -B tests/flow/test_resources.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.
