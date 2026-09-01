@@ -65,6 +65,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f762bf5` (2026-09-01) Merge remote-tracking branch 'origin/main'
+- `3f659ce` (2026-09-01) docs: the phase 4 review packet, and the machine handovers retire
 - `3d10867` (2026-09-01) flow: gb status, gb cancel, and resources suggest read the cache before the queue
 - `4c3e4f2` (2026-09-01) flow: the driver inside an allocation dispatches srun steps
 - `173cd07` (2026-09-01) docs: the handover records the workstation verification and the next cluster session

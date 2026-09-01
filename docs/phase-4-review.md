@@ -11,12 +11,14 @@ Written 2026-09-01. The phase 4 work is the commits from `3668c49`
 `99ff972`. It was built on two machines: the workstation (the local
 half, the pipeline DSL, the history line) and the SLURM cluster
 (Resources, the three executors, `f.map`, the criterion run, the
-reporting verbs). ci was confirmed green on both platforms at
-`0d3a8e3` from the workstation; every push after that came from the
-cluster, which has no `gh`, so **the ci runs from `4b5517d` to
-`3d10867` are unverified by me** and the first thing the reviewer
-should do is watch them (sect. 7). Sect. 8 is written after the
-review, as in `docs/phase-3-review.md`.
+reporting verbs). ci was confirmed fully green from the workstation
+at `271c9d5`, the "real slurm end to end" job included, along with
+the workstation-only battery (sect. 6). Everything after that
+(`4c3e4f2`, `3d10867`, `3f659ce`, the merge `f762bf5`, and this
+packet's own commit) was pushed from the cluster, which has no
+`gh`, so **those runs are unverified by me** and the first thing
+the reviewer should do is watch them (sect. 7). Sect. 8 is written
+after the review, as in `docs/phase-3-review.md`.
 
 ## 1. The claim
 
@@ -213,9 +215,13 @@ allocation when there is one and through one `sbatch --wait`
 otherwise. Its checks were mutation-verified against the real
 queue: with the `afterok` wiring dropped, the stack ran against
 incomplete inputs and the script caught it. Today both paths passed
-on geop, 20 checks each, in about 19 s. Record this substitution
-for the gate; the job has never been watched from the machine that
-wrote it (sect. 7).
+on geop, 20 checks each, in about 19 s. In ci the job first went
+green at `271c9d5` after two runner-packaging fixes read off its
+own diagnostics (`909d9ad`, `13157cd`: the debian package runs
+slurmctld as user `slurm`, and the generated conf had to say so),
+6 checks in about 4 minutes; the 20-check version has not yet run
+where anyone watched (sect. 7). Record this substitution for the
+gate.
 
 ### 3.7 The mutation rule, this phase
 
@@ -288,14 +294,15 @@ ADR's 2026-09-01 amendment.
 
 ## 6. Known debt, not blocking, and what the machine handovers carried
 
-- The ci runs pushed from the cluster are unverified (sect. 7).
-  `make asan` is not runnable there either (no ASAN runtime under
-  any available compiler); ci covers it. The workstation-only suites
-  (`make crosscheck`, `make corpus`, `scripts/parity_in.py`) cannot
-  run on the cluster; the workstation handover asked for them
-  against the executor tree and I cannot confirm from here that it
-  happened. The engine changes do not touch `gbin`, which is
-  exactly why they should be rerun.
+- The ci runs pushed from the cluster after `271c9d5` are
+  unverified (sect. 7). `make asan` is not runnable there (no ASAN
+  runtime under any available compiler); the workstation ran it
+  clean at `271c9d5`, with `make crosscheck` (702, 0 failed),
+  `make corpus` (54/54), and `scripts/parity_in.py` (54/54
+  byte-identical; pass `--gbin` an absolute path, the script
+  changes directory). The srun and reporting commits since do not
+  touch `gbin`, which is exactly why that battery should run once
+  more at the gate.
 - Per-tool `_params.h` typed parsers stay deferred; no consumer.
 - `docs/getting-started.md`'s `j1` example whose next `gb run`
   correctly errors: now explained on that page, closed.
