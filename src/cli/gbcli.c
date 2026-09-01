@@ -502,33 +502,91 @@ void gbcli_describe(const gb_tool *tool)
 
 void gbcli_usage_head(const char *prog, const char *summary)
 {
-    fprintf(stderr, "%s: %s\n\n", prog, summary);
+    fprintf(stderr, "%s%s: %s\n\n", GB_CLI_PREFIX, prog, summary);
+}
+
+/* an axis family: consecutive rows whose names differ at exactly one
+ * position, the digits counting 1..run there, with one type, one
+ * default, and docs that differ only where the digit does. it renders
+ * as a single n[1-9]= row. */
+static int fam_run(const gb_param *p, int nparams, int i, int *pos)
+{
+    int run = 1;
+    int at  = -1;
+
+    for (; i + run < nparams && run < 9; run++) {
+        const gb_param *a = &p[i];
+        const gb_param *b = &p[i + run];
+        char            d = (char)('1' + run);
+        int             j, diff = -1;
+
+        if (a->name == NULL || b->name == NULL) break;
+        if (strlen(a->name) != strlen(b->name)) break;
+        for (j = 0; a->name[j] != '\0'; j++) {
+            if (a->name[j] == b->name[j]) continue;
+            if (diff != -1) { diff = -2; break; }
+            diff = j;
+        }
+        if (diff < 0 || a->name[diff] != '1' || b->name[diff] != d) break;
+        if (at != -1 && diff != at) break;
+        if (strcmp(a->type, b->type) != 0) break;
+        if ((a->def == NULL) != (b->def == NULL)) break;
+        if (a->def != NULL && strcmp(a->def, b->def) != 0) break;
+        if (strlen(a->doc) != strlen(b->doc)) break;
+        for (j = 0; a->doc[j] != '\0'; j++)
+            if (a->doc[j] != b->doc[j] &&
+                (a->doc[j] != '1' || b->doc[j] != d)) break;
+        if (a->doc[j] != '\0') break;
+        at = diff;
+    }
+    *pos = at;
+    return run;
+}
+
+static void row_head(char *head, size_t sz, const gb_param *p,
+                     int run, int pos)
+{
+    size_t k;
+
+    if (run > 1)
+        k = (size_t)snprintf(head, sz, "%.*s[1-%c]%s", pos, p->name,
+                             (char)('0' + run), p->name + pos + 1);
+    else
+        k = (size_t)snprintf(head, sz, "%s", p->name);
+    if (p->def != NULL && k < sz)
+        snprintf(head + k, sz - k, "=%s", p->def);
 }
 
 static void usage_rows(const gb_param *params, int nparams)
 {
-    int i;
+    int i, run, pos;
     int w = 0;
 
-    for (i = 0; i < nparams; i++) {
-        int n;
-
-        if (params[i].name == NULL) continue;
-        n = (int)strlen(params[i].name);
-        if (params[i].def != NULL) n += 1 + (int)strlen(params[i].def);
-        if (n > w) w = n;
-    }
-    for (i = 0; i < nparams; i++) {
+    for (i = 0; i < nparams; i += run) {
         char head[64];
 
+        run = fam_run(params, nparams, i, &pos);
         if (params[i].name == NULL) continue;
-        if (params[i].def != NULL)
-            snprintf(head, sizeof head, "%s=%s",
-                     params[i].name, params[i].def);
-        else
-            snprintf(head, sizeof head, "%s", params[i].name);
-        fprintf(stderr, "  %-*s  [%s] %s\n", w, head,
-                params[i].type, params[i].doc);
+        row_head(head, sizeof head, &params[i], run, pos);
+        if ((int)strlen(head) > w) w = (int)strlen(head);
+    }
+    for (i = 0; i < nparams; i += run) {
+        char        head[64];
+        const char *da, *dz;
+
+        run = fam_run(params, nparams, i, &pos);
+        if (params[i].name == NULL) continue;
+        row_head(head, sizeof head, &params[i], run, pos);
+        fprintf(stderr, "  %-*s  [%s] ", w, head, params[i].type);
+        /* the doc of the first member, the varying digit widened to
+         * the family's range. */
+        da = params[i].doc;
+        dz = params[i + run - 1].doc;
+        for (; *da != '\0'; da++, dz++) {
+            if (*da != *dz) fprintf(stderr, "1-%c", *dz);
+            else            fputc(*da, stderr);
+        }
+        fputc('\n', stderr);
     }
 }
 
@@ -544,6 +602,9 @@ void gbcli_usage_tail(const gb_tool *tool)
                 "says what they mean here.\n");
     fprintf(stderr, "\nuniversal options:\n");
     usage_rows(gb_universal_params, gb_universal_count);
+    fprintf(stderr, "\n`%s doc %s` is this text; `%s%s --describe` "
+            "is it as json.\n", GB_CLI_PREFIX, tool->name,
+            GB_CLI_PREFIX, tool->name);
 }
 
 int gbcli_fail(const char *prog, const gb_error *err)

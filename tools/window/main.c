@@ -18,22 +18,14 @@ static void usage(void)
 {
     gbcli_usage_head("window", summary);
     fprintf(stderr,
-            "usage: window [n1=...] [f1=...] [j1=...] in.rsf out.rsf\n"
-            "       window n1=400 j2=2 < in.rsf > out.rsf\n"
-            "\n"
-            "  n1= .. n9=      samples to keep per axis; default all\n"
-            "  f1= .. f9=      first sample, 0-based; negative counts\n"
-            "                  from the end\n"
-            "  j1= .. j9=      keep every j-th sample\n"
-            "  min1= .. min9=  lowest coordinate to keep, inclusive\n"
-            "  max1= .. max9=  highest coordinate to keep, inclusive\n"
-            "  squeeze=n       keep length-1 axes in place\n"
-            "  --help          this text\n"
+            "usage: %swindow [n1=...] [f1=...] [j1=...] in.rsf out.rsf\n"
+            "       %swindow n1=400 j2=2 < in.rsf > out.rsf\n"
             "\n"
             "Each output axis starts at o+f*d and is sampled at j*d.\n"
             "An explicit f or n wins over min or max. A window that\n"
             "selects nothing, or reaches outside the input, is refused\n"
-            "before the output exists.\n");
+            "before the output exists.\n",
+            GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 int gb_tool_window(int argc, char **argv)

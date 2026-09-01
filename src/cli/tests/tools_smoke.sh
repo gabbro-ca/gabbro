@@ -824,9 +824,9 @@ check "declared option still works, --key form" "3.5" \
     "$("$GB"attr --want mean "$WORK/a.rsf")"
 
 # ---- discovery ------------------------------------------------------
-# gb doc prints the registry's parameter reference; gb find greps it.
+# gb doc renders the tool's --help on stdout; gb find greps the registry.
 check "doc shows a parameter and its default" "1" \
-    "$("$GB" doc smooth | grep -c 'rect1=1')"
+    "$("$GB" doc smooth | grep -c 'rect\[1-9\]=1')"
 check "doc names an unknown tool" "1" \
     "$("$GB" doc nosuchtool >/dev/null 2>&1; echo $?)"
 check "doc mentions the universal options" "1" \

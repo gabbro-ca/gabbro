@@ -36,59 +36,26 @@ static int list_tools(void)
     return 0;
 }
 
-/* the parameter reference, straight from the registry the toml
- * generated: the machine-readable twin is --describe, the curated
- * shape and examples are the tool's own --help. */
-static void param_rows(const gb_param *params, int nparams)
-{
-    int i;
-    int w = 0;
-
-    for (i = 0; i < nparams; i++) {
-        int n;
-
-        if (params[i].name == NULL) continue;
-        n = (int)strlen(params[i].name);
-        if (params[i].def != NULL) n += 1 + (int)strlen(params[i].def);
-        if (n > w) w = n;
-    }
-    for (i = 0; i < nparams; i++) {
-        char head[64];
-
-        if (params[i].name == NULL) continue;
-        if (params[i].def != NULL)
-            snprintf(head, sizeof head, "%s=%s",
-                     params[i].name, params[i].def);
-        else
-            snprintf(head, sizeof head, "%s", params[i].name);
-        printf("  %-*s  [%s] %s\n", w, head, params[i].type,
-               params[i].doc);
-    }
-}
-
+/* doc is the tool's own --help, rendered to stdout: one renderer,
+ * two entry points, so the pair cannot drift apart. */
 static int doc_tool(const char *name)
 {
     const gb_tool *tool = gb_tool_find(name);
+    char           prog[64];
+    char          *dargv[3];
 
     if (tool == NULL) {
         fprintf(stderr, "%s: no tool named '%s'. try `%s list`.\n",
                 GB_CLI_PREFIX, name, GB_CLI_PREFIX);
         return 1;
     }
-    printf("%s%s: %s\n", GB_CLI_PREFIX, tool->name, tool->summary);
-    if (tool->nparams > 0 && tool->params[0].name != NULL) {
-        printf("\nparameters:\n");
-        param_rows(tool->params, tool->nparams);
-    }
-    if (tool->open_params)
-        printf("\nany other key is accepted; %s%s --help says what "
-               "they mean here.\n", GB_CLI_PREFIX, tool->name);
-    printf("\nuniversal options:\n");
-    param_rows(gb_universal_params, gb_universal_count);
-    printf("\n`%s%s --help` shows usage and examples; `%s%s "
-           "--describe` is this as json.\n",
-           GB_CLI_PREFIX, tool->name, GB_CLI_PREFIX, tool->name);
-    return 0;
+    snprintf(prog, sizeof prog, "%s%s", GB_CLI_PREFIX, tool->name);
+    dargv[0] = prog;
+    dargv[1] = (char *)"--help";
+    dargv[2] = NULL;
+    fflush(stdout);
+    dup2(fileno(stdout), fileno(stderr));
+    return tool->run(2, dargv);
 }
 
 /* grep-like: matches print, the exit status says whether there were
@@ -273,7 +240,7 @@ static int usage(void)
             "       %s<tool> [args]      (the same thing, via a symlink)\n"
             "\n"
             "  %s list              every tool and what it does\n"
-            "  %s doc <tool>        the parameter reference for one\n"
+            "  %s doc <tool>        a tool's --help text, on stdout\n"
             "  %s find <pattern>    search names, summaries, parameters\n"
             "  %s <tool> --help     usage for one tool\n"
             "  %s plan | why | run | clean\n"
