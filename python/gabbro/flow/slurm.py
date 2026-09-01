@@ -29,15 +29,28 @@ on sites without kill_invalid_depend. stdout and stderr land in
 A pipeline task runs as one shell pipe inside its single job, so a
 pipeline node cannot span nodes; spread work across jobs by making
 tasks, not stages.
+
+SrunExecutor is the other shape (PLAN sect. 6.5): the driver runs
+inside an allocation (salloc, or an sbatch script that calls gb run
+--executor srun) and dispatches each task as one `srun --exclusive
+-n1 -N1 -c<cpus>` step, the wavefront pool of Flow._run_pool
+admitting steps against the allocation's cpus. The driver stays
+alive and records every result on the driving thread, exactly as a
+local run does; a step writes the output and nothing else. Lower
+latency than sbatch, better for many short tasks, and it dies with
+the allocation. Step ids and hosts ride into the sidecars.
 '''
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -46,6 +59,43 @@ from .proc import ProcError, ProcExecutor
 
 class SlurmError(RuntimeError):
     pass
+
+
+def slurm_job_id():
+    '''this process's job as sacct and squeue name it: A_i inside an
+    array element, J.S inside a step, J in a plain job, None outside
+    slurm altogether.'''
+    env = os.environ
+    aj, at = env.get('SLURM_ARRAY_JOB_ID'), env.get('SLURM_ARRAY_TASK_ID')
+    if aj and at:
+        return f'{aj}_{at}'
+    jid = env.get('SLURM_JOB_ID')
+    if not jid:
+        return None
+    step = env.get('SLURM_STEP_ID', '')
+    return f'{jid}.{step}' if step.isdigit() else jid
+
+
+def allocation_cpus(env=None):
+    '''the cpus this allocation holds, from SLURM_JOB_CPUS_PER_NODE
+    ("24", "8(x2),4"); 1 when the variable is absent or unreadable.'''
+    env  = os.environ if env is None else env
+    spec = env.get('SLURM_JOB_CPUS_PER_NODE', '')
+    total = 0
+    for part in spec.split(','):
+        m = re.fullmatch(r'(\d+)(?:\(x(\d+)\))?', part.strip())
+        if m:
+            total += int(m.group(1)) * int(m.group(2) or 1)
+    return max(1, total)
+
+
+def _where():
+    '''where this process runs, for the sidecar.'''
+    extra = {'host': socket.gethostname()}
+    jid   = slurm_job_id()
+    if jid:
+        extra['slurm_job'] = jid
+    return extra
 
 
 class SlurmSubmitExecutor:
@@ -279,6 +329,105 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
                 jobids[m.name] = f'{base}_{k}'
 
 
+class SrunExecutor:
+    '''the driver inside an allocation, one srun step per task.
+
+    plugs into Flow.run(executor=..., jobs=...) like the local pool:
+    `jobs` is the cpu budget the wavefront admits against, defaulting
+    to the allocation's cpus, and each step asks for the task's
+    Resources.cpus (and gpus) with --exclusive, so slurm itself keeps
+    steps off each other's cores and defers one that does not fit.
+    mem, time, partition, account, and constraint are properties of
+    the allocation, not of a step, and are not passed. run() returns
+    the step id and host for the sidecar; the driving thread records
+    the result, a step writes the output and nothing else.'''
+
+    def __init__(self, flow, flowfile, jobs=None, srun='srun'):
+        if not os.environ.get('SLURM_JOB_ID'):
+            raise SlurmError('not inside a slurm allocation; run under '
+                             'salloc, or sbatch a script that calls '
+                             'gb run --executor srun')
+        self.flow     = flow
+        self.flowfile = Path(flowfile).absolute()
+        self.srun     = srun
+        self.jobs     = max(1, int(jobs)) if jobs else allocation_cpus()
+        self.jobids   = {}
+        self._lock    = threading.Lock()
+
+    def run(self, task):
+        res    = self.flow.resources_of(task)
+        wd     = Path(self.flow.workdir).absolute()
+        logdir = wd / 'logs' / task.name
+        logdir.mkdir(parents=True, exist_ok=True)
+        argv = [self.srun, '--exclusive', '-n1', '-N1',
+                f'-c{max(1, res.cpus)}', f'--job-name=gb:{task.name}']
+        if res.gpus:
+            argv.append(f'--gpus={res.gpus}')
+        pydir = Path(__file__).resolve().parent.parent.parent
+        env   = dict(os.environ)
+        env['PYTHONPATH'] = str(pydir) + (
+            ':' + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
+        argv += [sys.executable, '-B', '-m', 'gabbro.flow.slurm', '--step',
+                 '--flow', str(self.flowfile), '--workdir', str(wd),
+                 '--task', task.name]
+        p = subprocess.run(argv, capture_output=True, text=True, env=env)
+        ## the step announces itself on its first stdout line, so the
+        ## logs and the sidecar can name it even when it then fails.
+        m     = re.search(r'^gb-step job=(\S+) host=(\S+)$', p.stdout, re.M)
+        jid   = m.group(1) if m else f'{os.environ["SLURM_JOB_ID"]}.unknown'
+        host  = m.group(2) if m else None
+        (logdir / f'{jid}.out').write_text(p.stdout)
+        (logdir / f'{jid}.err').write_text(p.stderr)
+        if p.returncode != 0:
+            ProcExecutor._discard(task.output)
+            tail = p.stderr.strip().splitlines()
+            raise ProcError(f'task {task.name}: srun step {jid} exited '
+                            f'{p.returncode}: '
+                            f'{tail[-1] if tail else "(no stderr)"}; '
+                            f'see {logdir}/{jid}.err')
+        with self._lock:
+            self.jobids[task.name] = jid
+            SlurmSubmitExecutor._record(wd, self.jobids)
+        extra = {'slurm_job': jid}
+        if host:
+            extra['host'] = host
+        return extra
+
+
+def _load_private(flowfile, workdir, task_name):
+    '''the flow rebuilt against a private scratch cache, so nothing
+    inside a job touches the shared cache.db; the tempdir it lives
+    in, for the caller to remove.'''
+    from .cli import load_flow
+    tmp  = tempfile.mkdtemp(prefix='gb-worker-')
+    flow = load_flow(flowfile, tmp)
+    task = flow.by_name.get(task_name)
+    if task is None:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise SlurmError(f'no task named {task_name!r} in {flowfile}')
+    return flow, task, tmp
+
+
+def step(flowfile, workdir, task_name):
+    '''execute one task under srun and nothing else: the driver that
+    launched the step is alive and records the result itself. the
+    first stdout line names the step and host for it.'''
+    from .cli import DispatchExecutor
+    where = _where()
+    print(f'gb-step job={where.get("slurm_job", "none")} '
+          f'host={where["host"]}', flush=True)
+    flow, task, tmp = _load_private(flowfile, workdir, task_name)
+    try:
+        Path(task.output).parent.mkdir(parents=True, exist_ok=True)
+        try:
+            DispatchExecutor(flow).run(task)
+        except BaseException:
+            ProcExecutor._discard(task.output)
+            raise
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def worker(flowfile, workdir, task_name):
     '''execute one task inside a job and record completion.
 
@@ -287,14 +436,10 @@ def worker(flowfile, workdir, task_name):
     <workdir>/pending/ by atomic rename. a failing task discards its
     output and sidecars and leaves no record, exactly as a local run
     leaves nothing plausible behind.'''
-    from .cli import DispatchExecutor, load_flow
+    from .cli import DispatchExecutor
     workdir = Path(workdir)
-    tmp     = tempfile.mkdtemp(prefix='gb-worker-')
+    flow, task, tmp = _load_private(flowfile, workdir, task_name)
     try:
-        flow = load_flow(flowfile, tmp)
-        task = flow.by_name.get(task_name)
-        if task is None:
-            raise SlurmError(f'no task named {task_name!r} in {flowfile}')
         Path(task.output).parent.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
         try:
@@ -306,7 +451,7 @@ def worker(flowfile, workdir, task_name):
         flow.cache.forget()
         parts    = flow._parts(task, 'stat')
         out_hash = flow.cache.file_digest(task.output, verify='hash')
-        flow._write_prov(task, parts, out_hash, t0, wall_ms)
+        flow._write_prov(task, parts, out_hash, t0, wall_ms, _where())
         rec = {'schema':      'gabbro.pending/1',
                'task':        task.name,
                'output':      str(task.output),
@@ -330,17 +475,20 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         prog='gabbro.flow.slurm',
         description='the worker half of the SLURM executor')
-    ap.add_argument('--worker', action='store_true',
-                    help='run one task and record completion')
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--worker', action='store_true',
+                      help='run one task and record completion (a '
+                           'batch job)')
+    mode.add_argument('--step', action='store_true',
+                      help='run one task and nothing else (an srun '
+                           'step; the driver records it)')
     ap.add_argument('--flow', required=True, help='the flow file')
     ap.add_argument('--workdir', default='.gabbro')
     ap.add_argument('--task', required=True, help='the task to run')
     args = ap.parse_args(argv)
-    if not args.worker:
-        ap.error('only --worker mode exists here; submission is '
-                 'gb run --executor slurm')
     try:
-        worker(args.flow, args.workdir, args.task)
+        (worker if args.worker else step)(args.flow, args.workdir,
+                                          args.task)
     except (SlurmError, ProcError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1

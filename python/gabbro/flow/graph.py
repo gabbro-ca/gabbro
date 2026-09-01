@@ -25,6 +25,7 @@ it.
 import difflib
 import glob as globmod
 import json
+import platform
 import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -118,6 +119,9 @@ class Flow:
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
         self.resolver = None
+        ## f.result: name -> [output paths], the reporting surface
+        ## gb status reads (PLAN sect. 6.3). never a plot.
+        self.results  = {}
 
     ## ---- construction ---------------------------------------------
 
@@ -198,6 +202,27 @@ class Flow:
             raise FlowError(f'the map template {tmpl!r} renders '
                             f'duplicate outputs; add {{i}}')
         return tasks
+
+    def result(self, name, outputs):
+        '''a named group of outputs to report on (PLAN sect. 6.3):
+        gb status says how many of a result's outputs are up to date,
+        and nothing else is made of it. never a plot (sect. 5.7).
+        outputs are paths or the Tasks that produce them, and every
+        one must be produced by this flow; returns the paths.'''
+        if isinstance(outputs, (str, Task)):
+            outputs = [outputs]
+        outs = [str(o.output) if isinstance(o, Task) else str(o)
+                for o in outputs]
+        if not outs:
+            raise FlowError(f'result {name!r} names no outputs')
+        if name in self.results:
+            raise FlowError(f'a result named {name!r} already exists')
+        for o in outs:
+            if o not in self.by_out:
+                raise FlowError(f'result {name!r} names {o}, which no '
+                                f'task produces')
+        self.results[name] = outs
+        return outs
 
     def _declare(self, target, inputs, pipeline, name, resources,
                  group=None):
@@ -508,19 +533,23 @@ class Flow:
 
             Path(task.output).parent.mkdir(parents=True, exist_ok=True)
             t0 = time.time()
-            self._execute(task, executor)
+            extra = self._execute(task, executor)
             wall_ms = int((time.time() - t0) * 1000)
-            self._record(task, verify, t0, wall_ms)
+            self._record(task, verify, t0, wall_ms, extra)
             done += 1
         return done
 
     def _execute(self, task, executor):
+        '''run one task. an executor may return a dict of provenance
+        facts only it knows (where the task ran, under which slurm
+        step); they ride into the sidecar and nowhere else.'''
         if executor is not None:
-            executor.run(task)
-        else:
-            task.action(task.inputs, task.output, task.params)
+            extra = executor.run(task)
+            return extra if isinstance(extra, dict) else None
+        task.action(task.inputs, task.output, task.params)
+        return None
 
-    def _record(self, task, verify, t0, wall_ms):
+    def _record(self, task, verify, t0, wall_ms, extra=None):
         '''hash what the task produced and remember it under its key.'''
         self.cache.forget()
         parts    = self._parts(task, verify)
@@ -528,7 +557,7 @@ class Flow:
         self.cache.put_task(
             self._key(parts), task.output, out_hash,
             json.dumps(parts, sort_keys=True, default=str), wall_ms)
-        self._write_prov(task, parts, out_hash, t0, wall_ms)
+        self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
 
     def _run_pool(self, verify, executor, jobs):
         '''the wavefront: admit any task whose producers are settled,
@@ -591,13 +620,13 @@ class Flow:
                         used -= cpus
                         wall_ms = int((time.time() - t0) * 1000)
                         try:
-                            fut.result()
+                            extra = fut.result()
                         except Exception as exc:
                             failed.add(t.name)
                             if first_err is None:
                                 first_err = exc
                             continue
-                        self._record(t, verify, t0, wall_ms)
+                        self._record(t, verify, t0, wall_ms, extra)
                         done.add(t.name)
                         ran += 1
                 elif first_err is not None:
@@ -611,14 +640,16 @@ class Flow:
             raise first_err
         return ran
 
-    def _write_prov(self, task, parts, out_hash, t0, wall_ms):
+    def _write_prov(self, task, parts, out_hash, t0, wall_ms, extra=None):
         '''one .prov.json sidecar per output, schema gabbro.prov/1.
 
         the sidecar restates what the cache recorded, in a file that
         travels with the data instead of living in .gabbro/cache.db.
         see docs/specs/gabbro-prov-1.md; PLAN sect. 6.7 is the sketch
-        it descends from. consumed by nothing yet, so it stays minimal
-        and versioned, like the describe schema.
+        it descends from. gb status is its first consumer, so it
+        stays versioned, like the describe schema. `host` is where
+        the task ran; extra is what an executor knows beyond that
+        (its slurm job or step), phase 4 additions per the spec.
         '''
         prov = {
             'schema':         'gabbro.prov/1',
@@ -634,7 +665,9 @@ class Flow:
             'started':        time.strftime('%Y-%m-%dT%H:%M:%SZ',
                                             time.gmtime(t0)),
             'elapsed_s':      wall_ms / 1000.0,
+            'host':           platform.node(),
         }
+        prov.update(extra or {})
         if task.pipeline:
             ## a pipeline task's truth is per stage; the single-tool
             ## keys keep their types (see the spec's stages rule).

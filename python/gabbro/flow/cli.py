@@ -127,9 +127,11 @@ def cmd_why(flow, args):
 def cmd_run(flow, args):
     if args.executor == 'slurm':
         return _run_slurm(flow, args)
+    if args.executor == 'srun':
+        return _run_srun(flow, args)
     try:
         done = flow.run(verify=args.verify,
-                        executor=DispatchExecutor(flow, jobs=args.jobs))
+                        executor=DispatchExecutor(flow, jobs=args.jobs or 1))
     except ProcError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
@@ -137,11 +139,30 @@ def cmd_run(flow, args):
     return 0
 
 
+def _run_srun(flow, args):
+    '''the driver inside an allocation, one srun step per task, the
+    same wavefront as the local pool against the allocation's cpus.'''
+    from .slurm import SlurmError, SrunExecutor
+    try:
+        ex   = SrunExecutor(flow, args.file, jobs=args.jobs)
+        done = flow.run(verify=args.verify, executor=ex, jobs=ex.jobs)
+    except SlurmError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+    except ProcError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
+    print(f'{done} task(s) ran as srun steps of job '
+          f'{os.environ.get("SLURM_JOB_ID")}, '
+          f'{len(flow.tasks) - done} up to date')
+    return 0
+
+
 def _run_slurm(flow, args):
     '''submit everything and exit; the driver does not stay alive.'''
-    if args.jobs != 1:
-        print('error: --jobs belongs to the local executor; SLURM '
-              'concurrency comes from the queue', file=sys.stderr)
+    if args.jobs is not None:
+        print('error: --jobs belongs to the local and srun executors; '
+              'sbatch concurrency comes from the queue', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
     try:
@@ -269,14 +290,16 @@ def main(argv=None):
 
     p = sub.add_parser('run', help='bring every target up to date')
     common(p)
-    p.add_argument('--jobs', type=int, default=1, metavar='N',
+    p.add_argument('--jobs', type=int, default=None, metavar='N',
                    help='a budget of N cpus; a task takes its '
-                        'Resources.cpus of it (default: 1)')
+                        'Resources.cpus of it (default: 1 locally, '
+                        'the allocation under srun)')
     p.add_argument('--executor', default='local',
-                   choices=['local', 'slurm'],
-                   help='local pool, or submit to SLURM and exit: '
-                        'mapped groups as sbatch arrays, the rest '
-                        'one sbatch each (default: local)')
+                   choices=['local', 'slurm', 'srun'],
+                   help='local pool; submit to SLURM and exit (mapped '
+                        'groups as sbatch arrays, the rest one sbatch '
+                        'each); or srun steps inside the allocation '
+                        'this runs in (default: local)')
     p.add_argument('--throttle', type=int, default=None, metavar='K',
                    help='slurm only: at most K array elements '
                         'running at once (--array=0-N%%K)')

@@ -22,9 +22,12 @@ scripts that record their argv and hand back counting jobids.
 
     tests/flow/test_slurm.py
 '''
+import contextlib
 import json
 import os
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -35,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro.flow.cli import load_flow            # noqa: E402
+from gabbro.flow.proc import ProcError                          # noqa: E402
 from gabbro.flow.slurm import (SlurmError, SlurmSubmitExecutor,  # noqa: E402
                                worker)
 
@@ -142,11 +146,35 @@ SCANCEL_STUB = '''#!/bin/sh
 echo "$@" >> "$(dirname "$0")/scancel.calls"
 '''
 
+## srun records its argv, hands the step a counting SLURM_STEP_ID,
+## and execs the command after the options, so the step really runs.
+SRUN_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+n=$(cat "$dir/steps" 2>/dev/null || echo 0)
+echo $((n + 1)) > "$dir/steps"
+echo "$@" >> "$dir/srun.calls"
+while [ $# -gt 0 ] && [ "${1#-}" != "$1" ]; do shift; done
+SLURM_STEP_ID=$n exec "$@"
+'''
+
+
+@contextlib.contextmanager
+def env_of(env):
+    saved = dict(os.environ)
+    os.environ.clear()
+    os.environ.update(env)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
 
 def stub_bin(root):
     d = root / 'stub-bin'
     d.mkdir(parents=True)
-    for name, text in (('sbatch', SBATCH_STUB), ('scancel', SCANCEL_STUB)):
+    for name, text in (('sbatch', SBATCH_STUB), ('scancel', SCANCEL_STUB),
+                       ('srun', SRUN_STUB)):
         p = d / name
         p.write_text(text)
         p.chmod(0o755)
@@ -254,12 +282,20 @@ def body(root):
 
     work, flowfile = fresh(root, 'worker')
     load_flow(flowfile, '.gabbro')               # the driver plans...
-    ## ...and dies here. the jobs run alone, in dependency order.
-    for name in ('a', 'b', 'c', 'd'):
-        worker(flowfile, '.gabbro', name)
+    ## ...and dies here. the jobs run alone, in dependency order,
+    ## as array elements would.
+    with env_of({**os.environ, 'SLURM_ARRAY_JOB_ID': '77',
+                 'SLURM_ARRAY_TASK_ID': '3', 'SLURM_JOB_ID': '80'}):
+        for name in ('a', 'b', 'c', 'd'):
+            worker(flowfile, '.gabbro', name)
 
     check('the workers built the outputs',
           all(Path(f'{t}.rsf').exists() for t in 'abcd'))
+    prov = json.loads(Path('a.rsf.prov.json').read_text())
+    check('the sidecar names the array element that ran the task',
+          prov.get('slurm_job') == '77_3', repr(prov.get('slurm_job')))
+    check('the sidecar names the host',
+          prov.get('host') == socket.gethostname(), repr(prov.get('host')))
     check('every output carries its prov sidecar',
           all(Path(f'{t}.rsf.prov.json').exists() for t in 'abcd'))
     pend = sorted(Path('.gabbro/pending').glob('*.json'))
@@ -462,6 +498,86 @@ def body(root):
     finally:
         cache_mod.os = saved
         cache.close()
+
+    ## ---- the srun executor ----------------------------------------
+    ## the driver inside an allocation, one srun step per task, the
+    ## driving thread recording (PLAN sect. 6.5). the stub srun hands
+    ## each step a step id and runs it locally.
+    from gabbro.flow.slurm import SrunExecutor, allocation_cpus
+
+    work, flowfile = fresh(root, 'srun')
+    stub = stub_bin(work)
+    flow = load_flow(flowfile, '.gabbro')
+    outside = {k: v for k, v in os.environ.items()
+               if not k.startswith('SLURM_')}
+    with env_of(outside):
+        try:
+            SrunExecutor(flow, flowfile, srun=str(stub / 'srun'))
+            check('srun outside an allocation is refused', False, 'no error')
+        except SlurmError:
+            check('srun outside an allocation is refused', True)
+    inside = {**outside, 'SLURM_JOB_ID': '4242',
+              'SLURM_JOB_CPUS_PER_NODE': '8(x2),4'}
+    with env_of(inside):
+        check('the budget is the allocation cpus', allocation_cpus() == 20,
+              repr(allocation_cpus()))
+        ex = SrunExecutor(flow, flowfile, srun=str(stub / 'srun'))
+        check('the executor defaults to that budget', ex.jobs == 20, ex.jobs)
+        ran = flow.run(executor=ex, jobs=ex.jobs)
+    check('every task ran as a step', ran == 4, f'ran {ran}')
+    got    = calls(stub, 'srun')
+    line_a = next((l for l in got if '--task a' in l), '')
+    line_b = next((l for l in got if '--task b' in l), '')
+    line_c = next((l for l in got if '--task c' in l), '')
+    for want in ('--exclusive', '-n1', '-N1', '-c4', '--job-name=gb:b'):
+        check(f'step b carries {want}', f' {want} ' in f' {line_b} ', line_b)
+    check('step a takes one cpu', ' -c1 ' in f' {line_a} ', line_a)
+    check('step c asks for its gpus', ' --gpus=2 ' in f' {line_c} ', line_c)
+    check('step a asks for no gpus', '--gpus' not in line_a, line_a)
+    check('a step never carries batch-only resources',
+          '--mem' not in line_b and '--partition' not in line_b, line_b)
+    check('the step runs the step mode on its task',
+          ' --step ' in f' {line_b} ' and '--worker' not in line_b, line_b)
+    prov = json.loads(Path('b.rsf.prov.json').read_text())
+    check('the sidecar carries the step id',
+          re.fullmatch(r'4242\.\d+', prov.get('slurm_job', '')) is not None,
+          repr(prov.get('slurm_job')))
+    check('the sidecar carries the step host',
+          prov.get('host') == socket.gethostname(), repr(prov.get('host')))
+    check('step logs land under .gabbro/logs/<task>/',
+          list(Path('.gabbro/logs/b').glob('4242.*.out')) != [],
+          repr(list(Path('.gabbro/logs').rglob('*'))))
+    jobs = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
+    check('steps are recorded per task',
+          sorted(jobs) == ['a', 'b', 'c', 'd'] and
+          jobs['b'] == prov['slurm_job'], repr(jobs))
+    flow = load_flow(flowfile, '.gabbro')
+    with env_of(inside):
+        ex = SrunExecutor(flow, flowfile, srun=str(stub / 'srun'), jobs=2)
+        check('an explicit budget wins', ex.jobs == 2)
+        check('a second pass is a no-op',
+              flow.run(executor=ex, jobs=ex.jobs) == 0)
+
+    ## a failing step: the error names the step and carries its
+    ## stderr, and nothing plausible is left behind.
+    work = root / 'srunfail'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    failfile = work / 'flow.py'
+    failfile.write_text(FAILFILE)
+    flow = load_flow(failfile, '.gabbro')
+    with env_of(inside):
+        ex = SrunExecutor(flow, failfile, srun=str(stub / 'srun'))
+        try:
+            flow.run(executor=ex, jobs=ex.jobs)
+            check('a failing step raises', False, 'no error')
+        except ProcError as exc:
+            check('a failing step raises', True)
+            check('the error carries the step stderr',
+                  'injected failure' in str(exc), str(exc))
+    check('a failing step leaves no output behind',
+          not Path('x.rsf').exists() and not Path('x.rsf.prov.json').exists())
 
     print(f'slurm: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
