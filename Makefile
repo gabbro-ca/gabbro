@@ -107,7 +107,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -207,6 +207,11 @@ flowpipe: tools
 ## action-backed tasks only, so no tools needed.
 flowres:
 	@$(PYTHON) -B tests/flow/test_resources.py
+
+## the SLURM submitter against a stubbed sbatch, ADR 0011. no SLURM
+## and no tools needed.
+flowslurm:
+	@$(PYTHON) -B tests/flow/test_slurm.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

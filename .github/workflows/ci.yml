@@ -178,6 +178,12 @@ jobs:
       - name: resources drive the pool's admission
         run: python3 -B tests/flow/test_resources.py
 
+      ## the SLURM submitter against a stubbed sbatch (ADR 0011):
+      ## one sbatch per rebuilding task, afterok wiring, workers that
+      ## never open the shared cache, absorption that re-verifies.
+      - name: the slurm submitter survives a dead driver
+        run: python3 -B tests/flow/test_slurm.py
+
       ## the criterion says zero false-negative rebuilds, tested
       ## adversarially. payload swaps behind unchanged headers,
       ## stat-preserving forgeries, backdated mtimes, in-place binary

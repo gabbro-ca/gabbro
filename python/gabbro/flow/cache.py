@@ -38,6 +38,7 @@ classifies nothing. Structure is the only gate; payload state never
 declassifies a header (the phase 3 gate's size-equality ruling).
 '''
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -237,6 +238,42 @@ class Cache:
             'INSERT OR REPLACE INTO recent VALUES(?,?,?)',
             (output, key, parts))
         self.conn.commit()
+
+    def absorb_pending(self):
+        '''fold completion records written by out-of-process workers
+        into the cache. cluster jobs never open this sqlite file
+        (its locking is not trustworthy on the shared filesystems
+        flows run on, so the cache keeps a single writer); each
+        worker drops one json record beside it instead, and the
+        driving side folds them in here, re-verifying the output
+        digest first. a record that does not verify is discarded,
+        which costs a rebuild, never a stale result.'''
+        pend = Path(self.path).parent / 'pending'
+        if not pend.is_dir():
+            return 0
+        n = 0
+        for p in sorted(pend.glob('*.json')):
+            try:
+                rec   = json.loads(p.read_text())
+                key   = rec['key']
+                outp  = rec['output']
+                want  = rec['output_hash']
+                parts = rec['parts']
+                wall  = int(rec['wall_ms'])
+            except (OSError, ValueError, KeyError, TypeError):
+                p.unlink(missing_ok=True)
+                continue
+            try:
+                have = self.file_digest(outp, verify='hash')
+            except (FileNotFoundError, OSError):
+                have = None
+            if have == want:
+                self.put_task(key, outp, want,
+                              json.dumps(parts, sort_keys=True,
+                                         default=str), wall)
+                n += 1
+            p.unlink(missing_ok=True)
+        return n
 
     def get_recent(self, output):
         '''the key and components this output was last built with,

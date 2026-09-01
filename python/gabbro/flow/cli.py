@@ -124,6 +124,8 @@ def cmd_why(flow, args):
 
 
 def cmd_run(flow, args):
+    if args.executor == 'slurm':
+        return _run_slurm(flow, args)
     try:
         done = flow.run(verify=args.verify,
                         executor=DispatchExecutor(flow, jobs=args.jobs))
@@ -131,6 +133,28 @@ def cmd_run(flow, args):
         print(f'error: {exc}', file=sys.stderr)
         return 1
     print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
+    return 0
+
+
+def _run_slurm(flow, args):
+    '''submit everything and exit; the driver does not stay alive.'''
+    if args.jobs != 1:
+        print('error: --jobs belongs to the local executor; SLURM '
+              'concurrency comes from the queue', file=sys.stderr)
+        return 2
+    from .slurm import SlurmError, SlurmSubmitExecutor
+    try:
+        ids = SlurmSubmitExecutor(flow, args.file).submit(verify=args.verify)
+    except SlurmError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
+    if not ids:
+        print('nothing to submit; everything is up to date')
+        return 0
+    print(f'submitted {len(ids)} job(s): '
+          + ' '.join(f'{t}={j}' for t, j in ids.items()))
+    print(f'logs land in {flow.workdir}/logs/<task>/; rerun gb plan '
+          f'after the queue drains to see what completed')
     return 0
 
 
@@ -240,6 +264,10 @@ def main(argv=None):
     p.add_argument('--jobs', type=int, default=1, metavar='N',
                    help='a budget of N cpus; a task takes its '
                         'Resources.cpus of it (default: 1)')
+    p.add_argument('--executor', default='local',
+                   choices=['local', 'slurm'],
+                   help='local pool, or one sbatch per task and exit '
+                        '(default: local)')
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser('clean', help='remove outputs and their sidecars')

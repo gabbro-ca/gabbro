@@ -1,0 +1,100 @@
+# ADR 0011: SLURM execution submits and exits, and workers never touch the cache
+
+**Status:** accepted
+**Date:** 2026-09-01
+**Deciders:** aaronjgirard
+**Related:** PLAN.md sect. 6.5, sect. 8 (Phase 4), sect. 11 item 10,
+`docs/phase-4-handoff.md` sect. 5, ADR 0008, ADR 0010
+
+## Context
+
+Phase 4's ladder starts with `Resources` and `SlurmSubmitExecutor`
+(PLAN sect. 6.5): one `sbatch` per task with
+`--dependency=afterok:<jobids>`, submit everything, exit. The exit
+criterion demands that killing the driver mid-run loses no work and
+that resuming skips completed tasks.
+
+The constraint that shaped the design is the cache. `Cache` opens
+sqlite in WAL mode and writes on reads (the fingerprint memo), and
+sqlite's own documentation rules its locking untrustworthy on the
+network filesystems cluster flows actually live on. The engine's
+phase 3 discipline, every cache and sqlite decision on the driving
+thread, already encodes the answer: the cache has exactly one
+writer, ever.
+
+Two shapes were considered for recording completion:
+
+1. **Jobs write the cache themselves.** Each job opens
+   `.gabbro/cache.db`, records its result, exits. Rejected: N
+   concurrent sqlite writers over NFS is a corruption lottery, and a
+   corrupted cache is a full rebuild of a run that just cost cluster
+   hours.
+2. **Jobs drop records, the driver absorbs them.** Accepted, below.
+
+## Decision
+
+**`SlurmSubmitExecutor` (`gb run --executor slurm`)** walks the
+plan and emits one `sbatch --parsable` per rebuilding task, wiring
+`--dependency=afterok` to the already-submitted producers on the
+argv. Everything else is `#SBATCH` directives in a per-task script
+under `.gabbro/slurm/<task>.sb`, which a user can read and resubmit
+by hand. Resources map directly: `--cpus-per-task`, `--mem`,
+`--time`, `--gpus`, `--partition`, `--constraint`, `--account`,
+omitted when unset. Job stdout/stderr land in
+`.gabbro/logs/<task>/%j.{out,err}`, never the flow directory. A
+failed `sbatch` cancels everything queued so far and raises, leaving
+the site queue as it was found. Submitted jobids are recorded in
+`.gabbro/slurm_jobs.json` for the coming `gb status` and
+`gb cancel`.
+
+**The worker** (`python3 -B -m gabbro.flow.slurm --worker`) is what
+each job runs: it rebuilds the flow against a private scratch cache
+in `$TMPDIR`, executes exactly one task, writes the `.prov.json`
+sidecar, and drops one completion record into `.gabbro/pending/` by
+atomic same-directory rename, which is safe where sqlite locking is
+not. It never opens the shared `cache.db`. A failing task discards
+its output and sidecars and leaves no record.
+
+**Absorption.** `Cache.absorb_pending()` runs at the head of every
+driving-side decision (`plan`, `why`, `run`): each pending record is
+re-verified by hashing the output it names, folded into the cache on
+a match, and discarded on a mismatch, which costs a rebuild, never a
+stale result. This is what makes submit-and-exit resumable with no
+driver alive.
+
+**Requeue policy:** every job carries `--requeue`, so SLURM requeues
+it on `NODE_FAIL` and `PREEMPTED`; a nonzero exit never requeues
+(that is SLURM's own default, and `RequeueExit` is left alone).
+`--kill-on-invalid-dep=yes` reaps dependents of a cancelled or
+failed producer even on sites without `kill_invalid_depend` in
+`DependencyParameters`.
+
+**Supported SLURM (PLAN sect. 11 item 10):** the flags used
+(`--parsable`, `--requeue`, `--kill-on-invalid-dep`, `--gpus`)
+require slurm >= 19.05, which is the support line this ADR proposes.
+Developed and probed against slurm 26.05.1 on Wendian (CSM):
+`MaxArraySize=1001`, `MaxJobCount=150000`,
+`DependencyParameters=kill_invalid_depend`, `JobRequeue=0` (hence
+the explicit `--requeue`), `PreemptMode=REQUEUE`. Array chunking at
+`MaxArraySize` binds on `SlurmArrayExecutor`, later in the ladder.
+
+## Consequences
+
+- Killing the driver loses nothing: completed jobs have already
+  dropped their records, and the next `gb plan` or `gb run` absorbs
+  them and skips those tasks.
+- No cross-job early cutoff: a job runs its task unconditionally,
+  because its private cache cannot see prior results. A byte-identical
+  upstream rebuild therefore does not spare its downstream job, which
+  local runs do spare. Correct, and the price of no shared writer.
+- The pending records live in the same trust domain as `cache.db`
+  itself; absorption's digest check is hygiene and defense in depth,
+  not a security boundary. The adversarial suite's contract (a
+  tampered or lost record costs a rebuild, never a stale result)
+  holds through the engine's own output verification either way.
+- A pipeline task runs as one shell pipe inside one job; a pipeline
+  node cannot span nodes. Documented, not worked around (PLAN sect.
+  6.5).
+- The worker re-imports the flow file on the compute node, so the
+  flow file and its inputs must be visible from the nodes, which is
+  the normal shape of a cluster flow directory.

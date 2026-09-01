@@ -326,6 +326,7 @@ class Flow:
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
+        self.cache.absorb_pending()
         self.cache.forget()
         out, will_rebuild = [], set()
         for t in self._toposort():
@@ -346,6 +347,7 @@ class Flow:
         if name not in self.by_name:
             return f'no task named {name}'
 
+        self.cache.absorb_pending()
         reasons, will_rebuild = {}, set()
         for t in self._toposort():
             r = self._reason(t, will_rebuild, verify)
@@ -425,6 +427,7 @@ class Flow:
         of _run_pool, which makes the same per-task decision this loop
         does.
         '''
+        self.cache.absorb_pending()
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         if jobs > 1:
