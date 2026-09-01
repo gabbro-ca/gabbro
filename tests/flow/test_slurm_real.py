@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the executors against a real SLURM (the phase 4 ci criterion).
+
+Everything else in the battery drives sbatch stubs; this file needs
+the real thing: a map fanned into one real array with a throttle, a
+stack gated by real afterok, workers on real compute nodes dropping
+records the next driving-side plan absorbs, and a resubmission that
+finds nothing to do. In ci the cluster is the runner itself (a
+one-node slurm-wlm install, no containers); on a real site export
+GB_SLURM_PARTITION and GB_SLURM_ACCOUNT and point --workdir at a
+directory the compute nodes can see. No sbatch here means skip
+(exit 77), never failure.
+
+    tests/flow/test_slurm_real.py --build build-make [--workdir DIR]
+'''
+import argparse
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+fails  = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(name)
+        print(f'  FAIL {name}: {detail}')
+
+
+def sh(*argv, cwd=None, env=None):
+    return subprocess.run([str(a) for a in argv], capture_output=True,
+                          text=True, cwd=cwd, env=env)
+
+
+def seed(path, value, n=32):
+    Path(f'{path}@').write_bytes(struct.pack(f'<{n}f', *([value] * n)))
+    path.write_text(f'n1={n}\nd1=1\no1=0\nesize=4\n'
+                    f'data_format="native_float"\nin="{path.name}@"\n')
+
+
+FLOW = '''\
+from gabbro.flow import Resources
+
+
+def build(f):
+    f.resources = Resources(cpus=1, mem='200M', time='00:05:00',
+                            partition=%(part)r, account=%(acct)r)
+    raws  = f.fetch('raw/s*.rsf')
+    shots = f.map('proc-{stem}.rsf', raws, name='proc',
+                  pipeline=[('smooth', {'rect1': 3})])
+    f.run('stack.rsf', inputs=shots, pipeline=[('add', {})])
+'''
+
+
+def dump_state(work):
+    print('--- squeue ---')
+    print(sh('squeue', '-u', os.environ.get('USER', '')).stdout)
+    for log in sorted((work / '.gabbro' / 'logs').rglob('*.err')):
+        text = log.read_text().strip()
+        if text:
+            print(f'--- {log.name} ---\n{text}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--workdir', default=None,
+                    help='a directory the compute nodes can see '
+                         '(default: a fresh tempdir; fine on a '
+                         'one-node cluster only). WIPED first.')
+    ap.add_argument('--timeout', type=int, default=300)
+    args = ap.parse_args()
+
+    if shutil.which('sbatch') is None:
+        print('no sbatch on this machine; skipping')
+        return 77
+    build = Path(args.build).absolute()
+    if not (build / 'gb').exists():
+        print(f'no gb in {build}; run make first', file=sys.stderr)
+        return 77
+    gb = build / 'gb'
+
+    work = (Path(args.workdir) if args.workdir
+            else Path(tempfile.mkdtemp(prefix='gb-slurm-real-')))
+    if work.exists():
+        shutil.rmtree(work)
+    (work / 'raw').mkdir(parents=True)
+    for i in range(6):
+        seed(work / 'raw' / f's{i:02d}.rsf', 1.0)
+    (work / 'flow.py').write_text(FLOW % {
+        'part': os.environ.get('GB_SLURM_PARTITION') or None,
+        'acct': os.environ.get('GB_SLURM_ACCOUNT') or None})
+    env = {**os.environ, 'DATAPATH': ''}
+
+    p = sh(gb, 'run', '--executor', 'slurm', '--throttle', '2',
+           cwd=work, env=env)
+    check('submission exits 0', p.returncode == 0,
+          p.stderr.strip() or p.stdout.strip())
+    if p.returncode != 0:
+        print(f'real_slurm: {checks} checks, {len(fails)} failed')
+        return 1
+
+    ids   = json.loads((work / '.gabbro' / 'slurm_jobs.json').read_text())
+    bases = sorted({v.split('_')[0] for v in ids.values()})
+    check('seven tasks ride two submissions',
+          len(ids) == 7 and len(bases) == 2, f'{sorted(ids)} {bases}')
+    check('the map is one array, element-indexed',
+          sorted(v.split('_')[0] for k, v in ids.items()
+                 if k.startswith('proc-')) == [bases[0]] * 6
+          or sorted(v.split('_')[0] for k, v in ids.items()
+                    if k.startswith('proc-')) == [bases[1]] * 6,
+          repr(ids))
+
+    deadline = time.time() + args.timeout
+    while time.time() < deadline:
+        q = sh('squeue', '-h', '-j', ','.join(bases))
+        if not q.stdout.strip():
+            break
+        time.sleep(3)
+    else:
+        check('the queue drains in time', False, 'timeout')
+        dump_state(work)
+        print(f'real_slurm: {checks} checks, {len(fails)} failed')
+        return 1
+
+    p = sh(gb, 'plan', cwd=work, env=env)
+    check('a fresh plan absorbs everything', '0 of 7' in p.stdout,
+          p.stdout + p.stderr)
+    p = sh(build / 'gbattr', 'want=mean', 'stack.rsf', cwd=work, env=env)
+    check('the stack is exact', p.stdout.strip() == '6', p.stdout)
+    p = sh(gb, 'run', '--executor', 'slurm', cwd=work, env=env)
+    check('a resubmission finds nothing to do',
+          'nothing to submit' in p.stdout, p.stdout + p.stderr)
+
+    if fails:
+        dump_state(work)
+    print(f'real_slurm: {checks} checks, {len(fails)} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

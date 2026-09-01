@@ -149,8 +149,18 @@ deliberate bonus lesson: the first tiling used 100 inputs against
 gbadd's cap of 64, all 20 tiles failed with the tool's own message
 in their logs, the stack was reaped by kill-on-invalid-dep, nothing
 plausible was left behind, and the fixed retile resubmitted 41
-jobs, not 2041. Still open from the criterion: the containerized
-SLURM ci test (slurm-docker-cluster), plus ladder items 4 and 5.
+jobs, not 2041.
+
+The criterion's "containerized-Slurm ci test" was ruled
+**docker-free** by the maintainer (2026-09-01): the ci `slurm` job
+turns the runner itself into a one-node cluster (slurm-wlm from
+apt) and runs `tests/flow/test_slurm_real.py`, the same script a
+real site runs (`GB_SLURM_PARTITION`/`GB_SLURM_ACCOUNT`, --workdir
+on a node-visible path). The script passed on geop and its checks
+were mutation-verified against the real queue: with afterok wiring
+dropped, the stack ran against incomplete inputs and the script
+caught it. Record this substitution for the phase gate. Still open:
+ladder items 4 and 5.
 
 ## 2.2 Items future steps must not lose (user-ruled 2026-09-01)
 

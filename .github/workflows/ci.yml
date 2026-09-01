@@ -248,6 +248,59 @@ jobs:
           fi
           echo "ok: rejected, every scenario."
 
+  ## the executors against real slurm: the runner itself becomes a
+  ## one-node cluster (slurm-wlm from apt, no containers), and the
+  ## same test a real site runs drives a real array, real afterok,
+  ## real workers, and a resume that finds nothing to do. this is
+  ## the phase 4 criterion's "containerized-Slurm ci test", ruled
+  ## docker-free 2026-09-01.
+  slurm:
+    name: real slurm end to end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: build the tools
+        run: make
+
+      - name: turn the runner into a one-node slurm cluster
+        run: |
+          sudo apt-get -qq update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq \
+            install slurm-wlm > /dev/null
+          node=$(sudo slurmd -C | head -1)
+          sudo tee /etc/slurm/slurm.conf > /dev/null <<EOF
+          ClusterName=ci
+          SlurmctldHost=$(hostname -s)
+          AuthType=auth/munge
+          ProctrackType=proctrack/linuxproc
+          TaskPlugin=task/none
+          ReturnToService=2
+          SchedulerType=sched/backfill
+          SelectType=select/cons_tres
+          SelectTypeParameters=CR_Core_Memory
+          AccountingStorageType=accounting_storage/none
+          JobCompType=jobcomp/none
+          StateSaveLocation=/var/spool/slurmctld
+          SlurmdSpoolDir=/var/spool/slurmd
+          SlurmctldLogFile=/var/log/slurm/slurmctld.log
+          SlurmdLogFile=/var/log/slurm/slurmd.log
+          $node
+          PartitionName=ci Nodes=ALL Default=YES MaxTime=01:00:00 State=UP
+          EOF
+          sudo mkdir -p /var/spool/slurmctld /var/spool/slurmd /var/log/slurm
+          sudo chown slurm: /var/spool/slurmctld /var/log/slurm
+          sudo systemctl restart munge
+          sudo systemctl restart slurmctld slurmd
+          sinfo
+
+      - name: a real array, real afterok, and a clean resume
+        run: python3 -B tests/flow/test_slurm_real.py --build build-make
+
+      - name: slurm daemon logs on failure
+        if: failure()
+        run: sudo tail -50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
+
   sanitizers:
     name: asan + ubsan
     runs-on: ubuntu-latest
