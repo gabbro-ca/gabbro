@@ -273,6 +273,7 @@ jobs:
           ClusterName=ci
           SlurmctldHost=$(hostname -s)
           AuthType=auth/munge
+          SlurmUser=slurm
           ProctrackType=proctrack/pgid
           TaskPlugin=task/none
           ReturnToService=2
