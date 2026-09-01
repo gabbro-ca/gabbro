@@ -51,12 +51,16 @@ def describe(binary):
         raise ProcError(f'{binary} --describe is not json: {exc}') from None
     defaults = {q['name']: q['default'] for q in d.get('params', ())
                 if q.get('default') is not None}
+    ## an open-parameter tool takes keys nobody declared, so its
+    ## stage params cannot be validated from the declaration; empty
+    ## param_names defers them to the tool, like the C parser does.
+    names = () if d.get('open') else tuple(q['name']
+                                           for q in d.get('params', ()))
     return ToolInfo(name=d['name'],
                     tool_id=f"{d['name']}@{d.get('version', '')}",
                     binary=str(binary),
                     defaults=defaults,
-                    param_names=tuple(q['name']
-                                      for q in d.get('params', ())))
+                    param_names=names)
 
 
 def find_tool(tool):

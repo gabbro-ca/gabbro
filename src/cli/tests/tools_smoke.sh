@@ -858,6 +858,16 @@ check "list names every tool" "25" \
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"
 
+# an open-parameter tool says so in --describe: the flow engine's
+# plan-time validation reads this to defer undeclared keys to the
+# tool instead of rejecting them.
+check "describe carries open for put" "1" \
+    "$("$GB"put --describe | grep -c '"open":true')"
+check "describe carries open for math" "1" \
+    "$("$GB"math --describe | grep -c '"open":true')"
+check "describe carries closed for window" "1" \
+    "$("$GB"window --describe | grep -c '"open":false')"
+
 # ---- the history line ----------------------------------------------
 # every writing tool stamps one line: "# <tool> <version> <params>
 # < <inputs>", params rendered with = as : so no token in the line

@@ -465,6 +465,11 @@ void gbcli_describe(const gb_tool *tool)
     json_str(tool != NULL ? tool->name : "");
     printf(",\"version\":\"%s\",\"summary\":", GB_VERSION);
     json_str(tool != NULL ? tool->summary : "");
+    /* an open-parameter tool takes keys nobody declared (put, math);
+     * the flow engine's plan-time validation defers those keys to the
+     * tool rather than rejecting them. */
+    printf(",\"open\":%s",
+           (tool != NULL && tool->open_params) ? "true" : "false");
 
     fputs(",\"params\":[", stdout);
     for (i = 0; tool != NULL && i < tool->nparams; i++) {

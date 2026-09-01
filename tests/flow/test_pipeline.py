@@ -135,6 +135,23 @@ def main():
         check('the error suggests the near miss', "'j1'" in str(exc),
               str(exc))
 
+    ## an open-parameter tool (math binds expression names to files)
+    ## takes keys nobody declared; validation must defer to the tool,
+    ## exactly as the C parser's reject_unknown does.
+    fo = Flow(workdir=work / '.gabbro')
+    fo.resolver = resolve
+    try:
+        fo.run(str(work / 'doubled.rsf'), inputs=[str(work / 'wind.rsf')],
+               pipeline=[('math', {'expr': 'input+y',
+                                   'y': str(work / 'wind.rsf')})])
+        check('an open tool takes undeclared stage keys', True)
+    except FlowError as exc:
+        check('an open tool takes undeclared stage keys', False, str(exc))
+    done = fo.run(executor=ProcExecutor(fo))
+    check('the open-key stage runs',
+          done == 1 and attr(build, 'mean', work / 'doubled.rsf') == '2',
+          f'ran {done}, mean {attr(build, "mean", work / "doubled.rsf")}')
+
     ## misuse of the two run() meanings is a clear error.
     try:
         flow.run(str(work / 'y.rsf'))
