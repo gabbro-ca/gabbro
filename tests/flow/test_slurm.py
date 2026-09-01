@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -294,6 +295,55 @@ def body(root):
           not Path('x.rsf').exists())
     check('a failing task leaves no pending record',
           not list(Path('.gabbro/pending').glob('*.json')))
+
+    ## the first real cluster run found this: filesystems like the
+    ## scratch Lustre hand out device and inode numbers past 2^63,
+    ## and sqlite integers are signed 64-bit, so the fingerprint
+    ## insert overflowed inside the worker. the values must wrap
+    ## through two's complement, losslessly, both when stored and
+    ## when compared.
+    from gabbro.flow import Cache
+    from gabbro.flow import cache as cache_mod
+
+    class u64_stat_shim:
+        def __getattr__(self, k):
+            return getattr(os, k)
+
+        @staticmethod
+        def stat(p):
+            st = os.stat(p)
+            s  = types.SimpleNamespace(st_size=st.st_size,
+                                       st_mtime_ns=st.st_mtime_ns)
+            s.st_dev = (1 << 63) + 5
+            s.st_ino = (1 << 64) - 3
+            return s
+
+    work = root / 'bigino'
+    work.mkdir()
+    data = work / 'x.dat'
+    data.write_text('payload')
+    cache = Cache(work / 'cache.db')
+    saved = cache_mod.os
+    cache_mod.os = u64_stat_shim()
+    try:
+        d1 = cache.content_hash(str(data))
+        check('u64 dev and inode numbers do not overflow the cache',
+              isinstance(d1, str) and len(d1) == 32, repr(d1))
+        row = cache.conn.execute(
+            'SELECT dev, inode FROM fingerprint WHERE path=?',
+            (str(data),)).fetchone()
+        check('the fingerprint stores them wrapped, losslessly',
+              row == ((1 << 63) + 5 - (1 << 64), (1 << 64) - 3 - (1 << 64)),
+              repr(row))
+        cache.forget()
+        check('the wrapped fingerprint still matches on reread',
+              cache.content_hash(str(data)) == d1)
+    except OverflowError as exc:
+        check('u64 dev and inode numbers do not overflow the cache',
+              False, str(exc))
+    finally:
+        cache_mod.os = saved
+        cache.close()
 
     print(f'slurm: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

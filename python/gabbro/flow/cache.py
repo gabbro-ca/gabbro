@@ -50,6 +50,13 @@ CHUNK     = 1 << 20
 HDR_MAX   = 1 << 16          # a header is kilobytes; bigger is not one
 SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: payload inline after this
 
+
+def _i64(v):
+    '''a u64 wrapped into sqlite's signed integer range, losslessly.
+    scratch filesystems (lustre, at least) hand out device and inode
+    numbers past 2^63, and the raw value overflows the bind.'''
+    return v - (1 << 64) if v >= (1 << 63) else v
+
 _IN_KEY = re.compile(r'''\bin[ \t]*=[ \t]*("[^"]*"|'[^']*'|\S+)''')
 
 ## a real header cannot lack its structure: n1, and esize or
@@ -184,7 +191,8 @@ class Cache:
             'FROM fingerprint WHERE path=?', (path,)).fetchone()
 
         if verify == 'stat' and row is not None and tuple(row[:4]) == (
-                st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns):
+                _i64(st.st_dev), _i64(st.st_ino),
+                st.st_size, st.st_mtime_ns):
             self._memo[memo_key] = row[4]
             return row[4]
 
@@ -196,7 +204,8 @@ class Cache:
 
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
-            (path, st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, digest))
+            (path, _i64(st.st_dev), _i64(st.st_ino),
+             st.st_size, st.st_mtime_ns, digest))
         self.conn.commit()
         self._memo[(path, 'stat')] = digest
         return digest
