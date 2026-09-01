@@ -93,6 +93,39 @@ def build(f):
                action=bad))
 '''
 
+## a mapped flow: four raw files fanned through one pipeline, a
+## stack over every element, and an unrelated loner. the pipeline
+## tool is a cat shim, so no built tools are needed.
+MAPFLOW = '''
+from pathlib import Path
+from gabbro.flow import Task, ToolInfo
+
+
+def build(f):
+    f.tool(ToolInfo(name='pass', tool_id='pass@1',
+                    binary=str(Path('pass.sh').absolute()),
+                    param_names=()))
+    raws  = f.fetch('raw/s*.txt')
+    shots = f.map('w-{stem}.rsf', raws, pipeline=[('pass', {})])
+    f.run('stack.rsf', inputs=shots, pipeline=[('pass', {})])
+    f.add(Task(name='lone', tool='mk', inputs=[], output='lone.rsf',
+               params={'v': 1},
+               action=lambda i, o, p: Path(o).write_text('x')))
+'''
+
+
+def map_dir(root, tag):
+    work, flowfile = fresh(root, tag)
+    flowfile.write_text(MAPFLOW)
+    sh = work / 'pass.sh'
+    sh.write_text('#!/bin/sh\ncat "$@"\n')
+    sh.chmod(0o755)
+    (work / 'raw').mkdir()
+    for i in range(4):
+        (work / 'raw' / f's{i:02d}.txt').write_text(f'shot {i}\n')
+    return work, flowfile
+
+
 SBATCH_STUB = '''#!/bin/sh
 dir=$(dirname "$0")
 n=$(cat "$dir/count" 2>/dev/null || echo 100)
@@ -263,6 +296,91 @@ def body(root):
           flow.cache.get_task(rec['key']) is None)
     check('tampered and garbage records are discarded',
           not list(Path('.gabbro/pending').glob('*.json')))
+
+    ## ---- the array executor ---------------------------------------
+
+    from gabbro.flow.slurm import SlurmArrayExecutor
+
+    work, flowfile = map_dir(root, 'array')
+    stub = stub_bin(work)
+    flow = load_flow(flowfile, '.gabbro')
+    ex   = SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                              scancel=str(stub / 'scancel'))
+    ids  = ex.submit()
+    got  = calls(stub, 'sbatch')
+    check('a mapped group is one sbatch',
+          len(got) == 3 and sorted(ids) ==
+          ['lone', 'stack', 'w-0', 'w-1', 'w-2', 'w-3'],
+          f'{len(got)} calls: {sorted(ids)}')
+    base = ids['w-0'].split('_')[0]
+    check('members share the array id, element-indexed',
+          [ids[f'w-{i}'] for i in range(4)] ==
+          [f'{base}_{i}' for i in range(4)], repr(ids))
+    script = Path('.gabbro/slurm/w@0.sb').read_text()
+    check('the array directive covers every element',
+          '#SBATCH --array=0-3\n' in script, script)
+    check('the script indexes the manifest by array task id',
+          'SLURM_ARRAY_TASK_ID' in script and 'w@0.manifest' in script,
+          script)
+    check('the manifest lists the members in order',
+          Path('.gabbro/slurm/w@0.manifest').read_text().split() ==
+          ['w-0', 'w-1', 'w-2', 'w-3'])
+    check('array logs land per group, element-indexed',
+          f'/.gabbro/logs/w/%A_%a.out' in script and
+          Path('.gabbro/logs/w').is_dir(), script)
+    stack_line = next(l for l in got if 'stack.sb' in l)
+    check('the stack waits on the array as a whole',
+          f'--dependency=afterok:{base}' in stack_line and
+          f'{base}_' not in stack_line, stack_line)
+    lone_line = next(l for l in got if 'lone.sb' in l)
+    check('the loner depends on nothing', '--dependency' not in lone_line,
+          lone_line)
+
+    ## a throttle rides the array directive.
+    work, flowfile = map_dir(root, 'throttle')
+    stub = stub_bin(work)
+    flow = load_flow(flowfile, '.gabbro')
+    SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                       scancel=str(stub / 'scancel'),
+                       throttle=2).submit()
+    check('the throttle rides the array directive',
+          '#SBATCH --array=0-3%2\n' in
+          Path('.gabbro/slurm/w@0.sb').read_text())
+
+    ## a group larger than the site's MaxArraySize chunks.
+    work, flowfile = map_dir(root, 'chunk')
+    stub = stub_bin(work)
+    flow = load_flow(flowfile, '.gabbro')
+    ex   = SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                              scancel=str(stub / 'scancel'), max_array=3)
+    ids  = ex.submit()
+    m0 = Path('.gabbro/slurm/w@0.manifest').read_text().split()
+    m1 = Path('.gabbro/slurm/w@1.manifest').read_text().split()
+    check('a wide group chunks below MaxArraySize',
+          m0 == ['w-0', 'w-1', 'w-2'] and m1 == ['w-3'],
+          f'{m0} {m1}')
+    b0 = ids['w-0'].split('_')[0]
+    b1 = ids['w-3'].split('_')[0]
+    stack_line = next(l for l in calls(stub, 'sbatch') if 'stack.sb' in l)
+    check('the stack waits on every chunk',
+          f':{b0}' in stack_line and f':{b1}' in stack_line, stack_line)
+
+    ## resume: completed elements leave the array, which renumbers.
+    work, flowfile = map_dir(root, 'arresume')
+    stub = stub_bin(work)
+    load_flow(flowfile, '.gabbro')
+    for name in ('w-1', 'w-3'):
+        worker(flowfile, '.gabbro', name)
+    flow = load_flow(flowfile, '.gabbro')
+    ids  = ex = SlurmArrayExecutor(flow, flowfile,
+                                   sbatch=str(stub / 'sbatch'),
+                                   scancel=str(stub / 'scancel')).submit()
+    check('resume submits only the missing elements',
+          sorted(ids) == ['lone', 'stack', 'w-0', 'w-2'], repr(sorted(ids)))
+    check('the resumed array renumbers densely',
+          Path('.gabbro/slurm/w@0.manifest').read_text().split() ==
+          ['w-0', 'w-2'] and '#SBATCH --array=0-1\n' in
+          Path('.gabbro/slurm/w@0.sb').read_text())
 
     ## the module entry point, as a job script would call it.
     work, flowfile = fresh(root, 'entry')

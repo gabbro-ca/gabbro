@@ -15,6 +15,7 @@ which registers tools and tasks through the engine's own API; the CLI
 adds nothing to the DSL. Stdlib only, like everything in this package.
 '''
 import argparse
+import glob
 import importlib.util
 import json
 import os
@@ -142,9 +143,11 @@ def _run_slurm(flow, args):
         print('error: --jobs belongs to the local executor; SLURM '
               'concurrency comes from the queue', file=sys.stderr)
         return 2
-    from .slurm import SlurmError, SlurmSubmitExecutor
+    from .slurm import SlurmArrayExecutor, SlurmError
     try:
-        ids = SlurmSubmitExecutor(flow, args.file).submit(verify=args.verify)
+        ids = SlurmArrayExecutor(flow, args.file,
+                                 throttle=args.throttle
+                                 ).submit(verify=args.verify)
     except SlurmError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
@@ -241,6 +244,11 @@ def main(argv=None):
                        choices=['stat', 'hash'],
                        help='trust stat fingerprints, or rehash '
                             'everything (default: stat)')
+        p.add_argument('--trust-inputs', nargs='+', metavar='GLOB',
+                       default=[],
+                       help='raw inputs hashed once and never '
+                            'rehashed; you are stating they are '
+                            'immutable (PLAN sect. 6.4)')
 
     p = sub.add_parser('plan', help='what would run, and why')
     common(p)
@@ -266,8 +274,12 @@ def main(argv=None):
                         'Resources.cpus of it (default: 1)')
     p.add_argument('--executor', default='local',
                    choices=['local', 'slurm'],
-                   help='local pool, or one sbatch per task and exit '
-                        '(default: local)')
+                   help='local pool, or submit to SLURM and exit: '
+                        'mapped groups as sbatch arrays, the rest '
+                        'one sbatch each (default: local)')
+    p.add_argument('--throttle', type=int, default=None, metavar='K',
+                   help='slurm only: at most K array elements '
+                        'running at once (--array=0-N%%K)')
     p.set_defaults(fn=cmd_run)
 
     p = sub.add_parser('clean', help='remove outputs and their sidecars')
@@ -283,6 +295,9 @@ def main(argv=None):
 
     args = ap.parse_args(argv)
     flow = load_flow(args.file, args.workdir)
+    ## the same trust set f.fetch fills, so the two stories agree.
+    for pat in args.trust_inputs:
+        flow.trusted.update(glob.glob(pat))
     return args.fn(flow, args)
 
 

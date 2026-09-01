@@ -23,7 +23,9 @@ inputs do not exist yet in the form they will have. This is what lets
 it.
 '''
 import difflib
+import glob as globmod
 import json
+import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -89,6 +91,7 @@ class Task:
     ## `params` is unused and the key is computed per stage.
     pipeline: list    = None    # [(tool_name, params), ...]
     resources: Resources = None # None means the flow's default
+    group:    str     = None    # set by f.map; one sbatch --array
 
 
 class Flow:
@@ -107,6 +110,10 @@ class Flow:
         ## what tasks that state nothing get; a flow file may replace
         ## it inside build(f).
         self.resources      = Resources()
+        ## paths hashed once and never rehashed (PLAN sect. 6.4):
+        ## f.fetch and --trust-inputs both land here, so their trust
+        ## stories cannot drift apart. exact path strings.
+        self.trusted        = set()
         ## callable(tool_name) -> ToolInfo, for pipelines naming tools
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
@@ -138,7 +145,62 @@ class Flow:
 
     ## ---- the pipeline DSL (PLAN sect. 6.3) --------------------------
 
-    def _declare(self, target, inputs, pipeline, name, resources):
+    def fetch(self, pattern, dataset=None, trust=True):
+        '''raw inputs into the flow (PLAN sect. 6.3): resolve a glob
+        or a single path, fail at plan time when nothing is there,
+        and mark the files trusted, hashed once and never rehashed,
+        the same machinery as --trust-inputs (PLAN sect. 6.4). trust
+        is the user stating the data is immutable; an edit behind it
+        is deliberately invisible, so fetch(..., trust=False) exists
+        for data that may move. returns the sorted matches as a list
+        for a glob, the single path otherwise. remote datasets are
+        not built yet.'''
+        if dataset is not None:
+            raise FlowError('remote datasets are not built yet; '
+                            'fetch takes a local path or glob')
+        pat  = str(pattern)
+        hits = sorted(globmod.glob(pat))
+        if not hits:
+            raise FlowError(f'fetch matched nothing at {pat!r}')
+        if trust:
+            self.trusted.update(hits)
+        return hits if any(c in pat for c in '*?[') else hits[0]
+
+    def map(self, target, inputs, *, pipeline, name=None,
+            resources=None):
+        '''one pipeline over N inputs, one task per element (PLAN
+        sect. 6.5): each element gets its own key, output, and
+        sidecar, with the output rendered from a template ({stem} is
+        the element's first input stem, {i} its index). an element
+        may be one input or a tuple of them; each task still has one
+        output (the multi-output design item, handover sect. 2.2, is
+        noted, not built). returns the tasks in input order, ready to
+        feed a downstream stack. the tasks share a group, which the
+        array executor submits as one sbatch --array.'''
+        tmpl = str(target)
+        if '{' not in tmpl:
+            raise FlowError('map needs a target template with {stem} '
+                            'or {i}, so each element gets its own '
+                            'output')
+        group = name or (re.sub(r'\{[^}]*\}', '', Path(tmpl).stem)
+                         .strip('-_.') or 'map')
+        tasks = []
+        for i, el in enumerate(inputs):
+            ins   = list(el) if isinstance(el, (list, tuple)) else [el]
+            first = ins[0]
+            stem  = Path(first.output if isinstance(first, Task)
+                         else str(first)).stem
+            tasks.append(self._declare(tmpl.format(stem=stem, i=i),
+                                       ins, pipeline, f'{group}-{i}',
+                                       resources, group=group))
+        outs = [t.output for t in tasks]
+        if len(set(outs)) != len(outs):
+            raise FlowError(f'the map template {tmpl!r} renders '
+                            f'duplicate outputs; add {{i}}')
+        return tasks
+
+    def _declare(self, target, inputs, pipeline, name, resources,
+                 group=None):
         stages = []
         for s in pipeline:
             if isinstance(s, str):
@@ -177,7 +239,8 @@ class Flow:
         return self.add(Task(name=tname,
                              tool='|'.join(t for t, _ in stages),
                              inputs=ins, output=str(target),
-                             pipeline=stages, resources=resources))
+                             pipeline=stages, resources=resources,
+                             group=group))
 
     @staticmethod
     def _check_params(tool, info, params):
@@ -234,7 +297,9 @@ class Flow:
             'engine_version': self.engine_version,
             'tool':   tool_part,
             'params': params_part,
-            'inputs': [self.cache.file_digest(p, verify=verify)
+            'inputs': [self.cache.file_digest(
+                           p, verify='trust' if str(p) in self.trusted
+                           else verify)
                        for p in task.inputs],
             'env': keys.env_subset(self.allowlist, self.env),
         }

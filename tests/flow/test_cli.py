@@ -299,6 +299,21 @@ def main():
           p.returncode == 0 and want in p.stdout,
           f'exit {p.returncode}:\n{p.stdout}')
 
+    ## --trust-inputs: the seed is declared immutable, so editing its
+    ## payload behind the flag is invisible (that is the contract),
+    ## while a plain plan sees the change.
+    run('run')
+    (work / 'seed.rsf@').write_bytes(struct.pack('<6f', *range(7, 13)))
+    p = run('plan', '--trust-inputs', 'seed.rsf', '--verify', 'hash')
+    check('a trusted input is never rehashed',
+          '0 of 2' in p.stdout, p.stdout)
+    p = run('plan', '--verify', 'hash')
+    check('without the flag the edit rebuilds',
+          '2 of 2' in p.stdout, p.stdout)
+    (work / 'seed.rsf@').write_bytes(struct.pack('<6f', *range(1, 7)))
+    run('clean', '--all')
+    (work / '.gabbro').mkdir(exist_ok=True)
+
     ## run builds both, with provenance.
     p = run('run')
     check('run reports both tasks', '2 task(s) ran' in p.stdout, p.stdout)

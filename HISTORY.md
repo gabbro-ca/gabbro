@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9f67e94` (2026-09-01) docs: the machine notes, the boxy surface, and the soft kLOC line
 - `e0c080c` (2026-09-01) docs: the handover records the multi-output design item
 - `edf2eee` (2026-09-01) viz: a skip edge rides a margin lane into its child's bus
 - `db3cb92` (2026-09-01) viz: boxy draws the edges between adjacent layers

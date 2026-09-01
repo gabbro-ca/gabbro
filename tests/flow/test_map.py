@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+f.map, f.fetch, and the trust story (PLAN sect. 6.3, 6.4, 6.5).
+
+f.map(target, inputs, pipeline=...) fans one pipeline over N inputs:
+one task per element, each with its own key, output, and sidecar,
+the output rendered from a template ({stem}, {i}), the tasks tagged
+with a group the array executor can submit as one sbatch --array.
+The returned list feeds straight into a downstream task, because a
+stack over every element is the normal next line (high fan-in is
+the norm, handover sect. 2.2).
+
+f.fetch(pattern) is the ingestion half: it resolves a glob to the
+raw inputs, fails at plan time if nothing matches, and marks the
+files trusted, hashed once and never rehashed, the same machinery
+as --trust-inputs, so the two stories cannot drift apart. Trust is
+an explicit user statement that raw data is immutable; the suite
+asserts the sharp edge (an edited trusted file does not rebuild) on
+purpose, because a documented blade beats a hidden one.
+
+    tests/flow/test_map.py --build build-make
+'''
+import argparse
+import os
+import shutil
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+from gabbro.flow import Flow, FlowError, ProcExecutor, resolve  # noqa: E402
+
+fails  = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(name)
+        print(f'  FAIL {name}: {detail}')
+
+
+def seed(path, values):
+    '''a tiny float rsf file holding the given values.'''
+    Path(f'{path}@').write_bytes(struct.pack(f'<{len(values)}f', *values))
+    Path(path).write_text(
+        f'n1={len(values)}\nd1=1\no1=0\nesize=4\n'
+        f'data_format="native_float"\nin="{Path(path).name}@"\n')
+
+
+def build_flow(work, trust=True, n=4):
+    flow = Flow(workdir=work / '.gabbro')
+    flow.resolver = resolve
+    if trust:
+        raws = flow.fetch(str(work / 'raw' / 's*.rsf'))
+    else:
+        raws = sorted(str(p) for p in (work / 'raw').glob('s*.rsf'))
+    shots = flow.map(str(work / 'w-{stem}.rsf'), raws,
+                     pipeline=[('window', {})])
+    flow.run(str(work / 'stack.rsf'), inputs=shots,
+             pipeline=[('add', {})])
+    return flow, raws, shots
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--workdir', default='/tmp/rsf-flowmap')
+    args = ap.parse_args()
+
+    build = Path(args.build).absolute()
+    if not (build / 'gbspike').exists():
+        print(f'no tools in {build}; run make first', file=sys.stderr)
+        return 77
+    os.environ['GB_BIN'] = str(build)
+
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work)
+    (work / 'raw').mkdir(parents=True)
+    for i in range(4):
+        seed(work / 'raw' / f's{i:02d}.rsf', [float(i + 1)] * 6)
+
+    ## ---- the surface ----------------------------------------------
+
+    flow, raws, shots = build_flow(work)
+    check('fetch resolves the glob, sorted',
+          [Path(r).name for r in raws] ==
+          ['s00.rsf', 's01.rsf', 's02.rsf', 's03.rsf'], repr(raws))
+    check('map returns one task per input', len(shots) == 4)
+    check('outputs render from the stem',
+          shots[0].output.endswith('w-s00.rsf') and
+          shots[3].output.endswith('w-s03.rsf'),
+          repr([s.output for s in shots]))
+    check('the tasks share a group',
+          len({s.group for s in shots}) == 1 and shots[0].group,
+          repr([s.group for s in shots]))
+    check('the group members are wired to their own input',
+          shots[2].inputs == [str(work / 'raw' / 's02.rsf')],
+          repr(shots[2].inputs))
+
+    fresh = Flow(workdir=work / '.gabbro-err')
+    fresh.resolver = resolve
+    try:
+        fresh.map(str(work / 'same.rsf'), raws, pipeline=[('window', {})])
+        check('a template without fields is refused', False, 'no error')
+    except FlowError:
+        check('a template without fields is refused', True)
+    try:
+        fresh.fetch(str(work / 'raw' / 'nothing-*.rsf'))
+        check('a fetch matching nothing is refused', False, 'no error')
+    except FlowError:
+        check('a fetch matching nothing is refused', True)
+    try:
+        fresh.fetch(str(work / 'raw' / 's*.rsf'), dataset='wz')
+        check('remote datasets say not built yet', False, 'no error')
+    except FlowError:
+        check('remote datasets say not built yet', True)
+
+    ## ---- execution and rebuild granularity ------------------------
+
+    done = flow.run(executor=ProcExecutor(flow))
+    check('all elements and the stack run', done == 5, f'ran {done}')
+    check('every element has a sidecar',
+          all(Path(f'{s.output}.prov.json').exists() for s in shots))
+
+    flow, _, _ = build_flow(work)
+    check('a second pass is a no-op',
+          not any(need for _, need, _ in flow.plan()),
+          repr([(t.name, r) for t, need, r in flow.plan() if need]))
+
+    ## editing one raw element rebuilds that element and the stack,
+    ## and nothing else. trust does not hide it: the file's stat
+    ## moved and the digest is recomputed... no. trust means never
+    ## rehashed, so this edit is exactly what trust hides. assert
+    ## the sharp edge with trust on, then the rebuild with trust off.
+    seed(work / 'raw' / 's02.rsf', [9.0] * 6)
+    flow, _, _ = build_flow(work, trust=True)
+    stale = {t.name for t, need, _ in flow.plan() if need}
+    check('a trusted edit is invisible, by contract', stale == set(),
+          repr(stale))
+
+    flow, _, _ = build_flow(work, trust=False)
+    stale = {t.name for t, need, _ in flow.plan() if need}
+    check('without trust the edit rebuilds element and stack',
+          stale == {'w-2', 'stack'}, repr(stale))
+    done = flow.run(executor=ProcExecutor(flow))
+    check('the rebuild runs exactly those two', done == 2, f'ran {done}')
+
+    print(f'map: {checks} checks, {len(fails)} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

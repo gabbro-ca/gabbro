@@ -180,10 +180,21 @@ class Cache:
 
     def content_hash(self, path, verify='stat'):
         '''digest of a file's contents. raises FileNotFoundError if it
-        is not there, which is a real answer and not a cache miss.'''
-        memo_key = (path, verify)
-        if verify == 'stat' and memo_key in self._memo:
+        is not there, which is a real answer and not a cache miss.
+        verify='trust' returns a previously recorded digest without
+        even a stat: the never-rehashed tier of PLAN sect. 6.4, for
+        raw data the user has declared immutable. an unseen trusted
+        file is hashed once, like any other.'''
+        memo_key = (path, 'stat')
+        if verify != 'hash' and memo_key in self._memo:
             return self._memo[memo_key]
+        if verify == 'trust':
+            row = self.conn.execute(
+                'SELECT content_hash FROM fingerprint WHERE path=?',
+                (path,)).fetchone()
+            if row is not None:
+                self._memo[memo_key] = row[0]
+                return row[0]
 
         st  = os.stat(path)
         row = self.conn.execute(

@@ -68,39 +68,64 @@ class SlurmSubmitExecutor:
             for task, need, _ in flow.plan(verify=verify):
                 if not need:
                     continue
-                (workdir / 'logs' / task.name).mkdir(parents=True,
-                                                     exist_ok=True)
-                sdir = workdir / 'slurm'
-                sdir.mkdir(parents=True, exist_ok=True)
-                script = sdir / f'{task.name}.sb'
-                script.write_text(self._script(task, workdir))
-                deps = [jobids[flow.by_out[i].name] for i in task.inputs
-                        if i in flow.by_out
-                        and flow.by_out[i].name in jobids]
-                argv = [self.sbatch, '--parsable']
-                if deps:
-                    argv.append('--dependency=afterok:' + ':'.join(deps))
-                argv.append(str(script))
-                p = subprocess.run(argv, capture_output=True, text=True)
-                if p.returncode != 0:
-                    raise SlurmError(f'sbatch failed for task '
-                                     f'{task.name}: {p.stderr.strip()}')
-                jobids[task.name] = p.stdout.strip().split(';')[0]
+                self._submit_one(task, self._deps_of(task, jobids),
+                                 workdir, jobids)
         except SlurmError:
-            self._cancel(jobids.values())
+            self._cancel({j.split('_')[0] for j in jobids.values()})
             raise
+        self._record(workdir, jobids)
+        return jobids
+
+    def _deps_of(self, task, jobids):
+        '''producer jobids, whole arrays: a member id A_i collapses
+        to its array A, because PLAN sect. 6.5 prefers afterok on
+        the array over element-precise dependency chains.'''
+        deps = []
+        for i in task.inputs:
+            p = self.flow.by_out.get(i)
+            if p is not None and p.name in jobids:
+                base = jobids[p.name].split('_')[0]
+                if base not in deps:
+                    deps.append(base)
+        return deps
+
+    def _submit_one(self, task, deps, workdir, jobids):
+        (workdir / 'logs' / task.name).mkdir(parents=True, exist_ok=True)
+        sdir = workdir / 'slurm'
+        sdir.mkdir(parents=True, exist_ok=True)
+        script = sdir / f'{task.name}.sb'
+        script.write_text(self._script(task, workdir))
+        jobids[task.name] = self._sbatch(deps, script)
+
+    def _sbatch(self, deps, script):
+        argv = [self.sbatch, '--parsable']
+        if deps:
+            argv.append('--dependency=afterok:' + ':'.join(deps))
+        argv.append(str(script))
+        p = subprocess.run(argv, capture_output=True, text=True)
+        if p.returncode != 0:
+            raise SlurmError(f'sbatch failed for {script.name}: '
+                             f'{p.stderr.strip()}')
+        return p.stdout.strip().split(';')[0]
+
+    @staticmethod
+    def _record(workdir, jobids):
         if jobids:
             (workdir / 'slurm_jobs.json').write_text(
                 json.dumps(jobids, sort_keys=True, indent=1) + '\n')
-        return jobids
 
     def _script(self, task, workdir):
-        res    = self.flow.resources_of(task)
         logdir = (workdir / 'logs' / task.name).absolute()
-        ds = [f'--job-name=gb:{task.name}',
+        ds = self._directives(f'gb:{task.name}',
+                              self.flow.resources_of(task),
+                              f'{logdir}/%j.out', f'{logdir}/%j.err')
+        return self._sh(ds, [], shlex.quote(task.name))
+
+    def _directives(self, jobname, res, out, err):
+        ds = [f'--job-name={jobname}',
               f'--chdir={Path.cwd()}',
-              f'--output={logdir}/%j.out',
-              f'--error={logdir}/%j.err',
+              f'--output={out}',
+              f'--error={err}',
               f'--cpus-per-task={max(1, res.cpus)}',
               f'--mem={res.mem}',
               f'--time={res.time}',
@@ -114,20 +139,144 @@ class SlurmSubmitExecutor:
             ds.append(f'--constraint={res.constraint}')
         if res.account:
             ds.append(f'--account={res.account}')
+        return ds
+
+    def _sh(self, ds, pre, taskref):
+        '''the job script: directives, any preamble lines, then the
+        worker on one task. taskref is already shell-quoted or a
+        shell expansion the preamble defined.'''
         pydir = Path(__file__).resolve().parent.parent.parent
         return '\n'.join(
-            ['#!/bin/sh'] + [f'#SBATCH {d}' for d in ds] +
+            ['#!/bin/sh'] + [f'#SBATCH {d}' for d in ds] + pre +
             [f'export PYTHONPATH={shlex.quote(str(pydir))}'
              f'"${{PYTHONPATH:+:$PYTHONPATH}}"',
              f'exec {shlex.quote(sys.executable)} -B -m gabbro.flow.slurm'
              f' --worker --flow {shlex.quote(str(self.flowfile))}'
-             f' --workdir {shlex.quote(str(workdir.absolute()))}'
-             f' --task {shlex.quote(task.name)}',
+             f' --workdir '
+             f'{shlex.quote(str(Path(self.flow.workdir).absolute()))}'
+             f' --task {taskref}',
              ''])
 
     def _cancel(self, jobids):
         for jid in jobids:
             subprocess.run([self.scancel, str(jid)], capture_output=True)
+
+
+class SlurmArrayExecutor(SlurmSubmitExecutor):
+    '''grouped tasks (f.map) as one sbatch --array per chunk,
+    everything else one sbatch each (PLAN sect. 6.5).
+
+    a group's chunk stays below the site's MaxArraySize (1001 on the
+    probed site, so the default 1000 fits anywhere sane), each chunk
+    carries a manifest mapping SLURM_ARRAY_TASK_ID to a task name,
+    and a resumed group renumbers densely over only the elements
+    still missing. dependencies take afterok on the array as a
+    whole; a group is submitted only after every producer of every
+    member, so a 2000-element map lands as two submissions plus
+    whatever feeds it.'''
+
+    def __init__(self, flow, flowfile, sbatch='sbatch',
+                 scancel='scancel', throttle=None, max_array=1000):
+        super().__init__(flow, flowfile, sbatch=sbatch, scancel=scancel)
+        self.throttle  = throttle
+        self.max_array = max(1, int(max_array))
+
+    def submit(self, verify='stat'):
+        flow    = self.flow
+        workdir = Path(flow.workdir)
+        jobids  = {}
+        plan    = flow.plan(verify=verify)
+        rebuild = {t.name for t, need, _ in plan if need}
+        ## units are atomic submissions, a whole group or one task,
+        ## in plan order; a unit goes out once every producer of
+        ## every member has a jobid or needs no rebuild.
+        units, grouped = [], {}
+        for t, need, _ in plan:
+            if not need:
+                continue
+            if t.group:
+                if t.group not in grouped:
+                    grouped[t.group] = []
+                    units.append((t.group, grouped[t.group]))
+                grouped[t.group].append(t)
+            else:
+                units.append((None, [t]))
+        try:
+            pending = units
+            while pending:
+                left, moved = [], False
+                for unit in pending:
+                    gname, members = unit
+                    deps = self._unit_deps(gname, members, jobids,
+                                           rebuild)
+                    if deps is None:
+                        left.append(unit)
+                        continue
+                    if gname is None:
+                        self._submit_one(members[0], deps, workdir,
+                                         jobids)
+                    else:
+                        self._submit_group(gname, members, deps,
+                                           workdir, jobids)
+                    moved = True
+                if pending and not moved:
+                    raise SlurmError('submission deadlock; the flow '
+                                     'has a dependency cycle')
+                pending = left
+        except SlurmError:
+            self._cancel({j.split('_')[0] for j in jobids.values()})
+            raise
+        self._record(workdir, jobids)
+        return jobids
+
+    def _unit_deps(self, gname, members, jobids, rebuild):
+        '''whole-array producer jobids for a unit, or None while a
+        producer is not yet submitted.'''
+        names = {m.name for m in members}
+        deps  = []
+        for m in members:
+            for i in m.inputs:
+                p = self.flow.by_out.get(i)
+                if p is None or p.name not in rebuild:
+                    continue
+                if p.name in names:
+                    if len(names) > 1:
+                        raise SlurmError(
+                            f'array group {gname!r} depends on '
+                            f'itself; split the map')
+                    continue
+                if p.name not in jobids:
+                    return None
+                base = jobids[p.name].split('_')[0]
+                if base not in deps:
+                    deps.append(base)
+        return deps
+
+    def _submit_group(self, group, members, deps, workdir, jobids):
+        (workdir / 'logs' / group).mkdir(parents=True, exist_ok=True)
+        sdir = workdir / 'slurm'
+        sdir.mkdir(parents=True, exist_ok=True)
+        logdir = (workdir / 'logs' / group).absolute()
+        for ci in range(0, len(members), self.max_array):
+            chunk    = members[ci:ci + self.max_array]
+            ix       = ci // self.max_array
+            manifest = sdir / f'{group}@{ix}.manifest'
+            manifest.write_text('\n'.join(m.name for m in chunk) + '\n')
+            spec = f'0-{len(chunk) - 1}'
+            if self.throttle:
+                spec += f'%{int(self.throttle)}'
+            ds = self._directives(f'gb:{group}',
+                                  self.flow.resources_of(chunk[0]),
+                                  f'{logdir}/%A_%a.out',
+                                  f'{logdir}/%A_%a.err')
+            ds.append(f'--array={spec}')
+            pre = ['name=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" '
+                   + shlex.quote(str(manifest.absolute())) + ')']
+            script = sdir / f'{group}@{ix}.sb'
+            script.write_text(self._sh(ds, pre, '"$name"'))
+            base = self._sbatch(deps, script)
+            for k, m in enumerate(chunk):
+                jobids[m.name] = f'{base}_{k}'
 
 
 def worker(flowfile, workdir, task_name):

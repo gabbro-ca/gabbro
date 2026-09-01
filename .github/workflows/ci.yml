@@ -146,6 +146,12 @@ jobs:
       - name: pipelines are one node and their keys see every stage
         run: python3 -B tests/flow/test_pipeline.py --build build-make
 
+      ## f.map fans one pipeline over N inputs at per-element rebuild
+      ## granularity; f.fetch ingests raw data trusted, hashed once
+      ## and never rehashed, the same machinery as --trust-inputs.
+      - name: map fans out and fetch trusts
+        run: python3 -B tests/flow/test_map.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |

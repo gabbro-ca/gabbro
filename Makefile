@@ -107,7 +107,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm clean
+.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm flowmap clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -212,6 +212,10 @@ flowres:
 ## and no tools needed.
 flowslurm:
 	@$(PYTHON) -B tests/flow/test_slurm.py
+
+## f.map, f.fetch, and the trust story, PLAN sect. 6.3 to 6.5.
+flowmap: tools
+	@$(PYTHON) -B tests/flow/test_map.py --build $(BUILD)
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.
