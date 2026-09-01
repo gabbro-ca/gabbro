@@ -30,6 +30,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 from .graph import ToolInfo
@@ -153,20 +154,46 @@ class ProcExecutor:
             argvs.append(argv)
 
         procs = []
-        with open(task.output, 'wb') as out:
-            prev = subprocess.DEVNULL
-            for i, argv in enumerate(argvs):
-                last = i == len(argvs) - 1
-                p = subprocess.Popen(
-                    argv, stdin=prev,
-                    stdout=out if last else subprocess.PIPE,
-                    stderr=subprocess.PIPE, env=self.env)
-                if prev is not subprocess.DEVNULL:
-                    prev.close()
-                prev = p.stdout
-                procs.append(p)
-        errs = [p.stderr.read().decode().strip() for p in procs]
+        errfs = []
+        try:
+            with open(task.output, 'wb') as out:
+                prev = subprocess.DEVNULL
+                for i, argv in enumerate(argvs):
+                    last = i == len(argvs) - 1
+                    ## stderr spools to a temp file, never to a pipe
+                    ## nobody is draining yet: a stage flooding a
+                    ## 64 KB pipe buffer would stop consuming stdin
+                    ## and deadlock the whole pipe.
+                    ef = tempfile.TemporaryFile()
+                    errfs.append(ef)
+                    p = subprocess.Popen(
+                        argv, stdin=prev,
+                        stdout=out if last else subprocess.PIPE,
+                        stderr=ef, env=self.env)
+                    if prev is not subprocess.DEVNULL:
+                        prev.close()
+                    prev = p.stdout
+                    procs.append(p)
+        except OSError as exc:
+            ## a stage that cannot start: kill what did start, leave
+            ## nothing plausible behind, and name the stage.
+            for p in procs:
+                p.kill()
+            for p in procs:
+                p.wait()
+            for ef in errfs:
+                ef.close()
+            self._discard(task.output)
+            i = len(procs)
+            raise ProcError(f'task {task.name}: cannot start stage '
+                            f'{i + 1} ({task.pipeline[i][0]}): '
+                            f'{exc}') from None
         rcs  = [p.wait() for p in procs]
+        errs = []
+        for ef in errfs:
+            ef.seek(0)
+            errs.append(ef.read().decode().strip())
+            ef.close()
 
         if any(rcs):
             self._discard(task.output)

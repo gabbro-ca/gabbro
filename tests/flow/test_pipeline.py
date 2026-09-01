@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro.flow import (Flow, FlowError, ProcError, ProcExecutor,  # noqa: E402
-                         resolve)
+                         ToolInfo, resolve)
 
 fails  = []
 checks = 0
@@ -62,11 +62,39 @@ def build_flow(work, j1=2, rect1=5, extra_window=None):
     return flow
 
 
+def chatty_child(work):
+    '''the re-invoked half of the stderr test: a pipeline whose last
+    stage floods stderr far past any pipe buffer before consuming its
+    stdin. run in a child process so a deadlock regression is a failed
+    check in the parent, never a hung suite.'''
+    work.mkdir(parents=True, exist_ok=True)
+    chatty = work / 'chatty'
+    chatty.write_text('#!/bin/sh\n'
+                      'head -c 200000 /dev/zero | tr "\\0" e >&2\n'
+                      'cat\n')
+    chatty.chmod(0o755)
+    flow = Flow(workdir=work / '.gabbro')
+    flow.resolver = resolve
+    flow.tool(ToolInfo(name='chatty', tool_id='chatty@1',
+                       binary=str(chatty)))
+    flow.run(str(work / 'big.rsf'),
+             pipeline=[('spike', {'n1': 500000, 'n2': 40}),
+                       ('chatty', {})])
+    flow.run(executor=ProcExecutor(flow))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
     ap.add_argument('--workdir', default='/tmp/rsf-pipeline')
+    ap.add_argument('--chatty-child', action='store_true',
+                    help=argparse.SUPPRESS)
     args = ap.parse_args()
+
+    if args.chatty_child:
+        os.environ.setdefault('GB_BIN', str(Path(args.build).absolute()))
+        return chatty_child(Path(args.workdir))
 
     build = Path(args.build).absolute()
     if not (build / 'gbspike').exists():
@@ -151,6 +179,45 @@ def main():
     check('the open-key stage runs',
           done == 1 and attr(build, 'mean', work / 'doubled.rsf') == '2',
           f'ran {done}, mean {attr(build, "mean", work / "doubled.rsf")}')
+
+    ## a stage flooding stderr past the pipe buffer must not deadlock
+    ## the pipe: stderr spools to files, never to pipes nobody is
+    ## draining. re-invoked as a child so a regression fails instead
+    ## of hanging.
+    try:
+        p = subprocess.run([sys.executable, '-B', __file__,
+                            '--build', str(build),
+                            '--workdir', str(work / 'chatty-work'),
+                            '--chatty-child'],
+                           capture_output=True, text=True, timeout=60)
+        check('a chatty stage cannot deadlock the pipe',
+              p.returncode == 0, p.stderr.strip()[:200])
+    except subprocess.TimeoutExpired:
+        check('a chatty stage cannot deadlock the pipe', False,
+              'deadlocked: the pipe never finished')
+
+    ## a stage binary that vanishes between declaration and run: a
+    ## ProcError naming the stage, nothing left behind, nothing still
+    ## running.
+    mb = Flow(workdir=work / '.gabbro')
+    mb.resolver = resolve
+    mb.tool(ToolInfo(name='ghost', tool_id='ghost@1',
+                     binary=str(work / 'not-there')))
+    mb.run(str(work / 'g.rsf'),
+           pipeline=[('spike', {'n1': 10}), ('ghost', {})])
+    try:
+        mb.run(executor=ProcExecutor(mb))
+        check('a vanished stage binary raises', False, 'no exception')
+    except ProcError as exc:
+        check('a vanished stage binary raises', True)
+        check('the spawn error names the stage',
+              'ghost' in str(exc), str(exc))
+    except Exception as exc:                                  # noqa: BLE001
+        check('a vanished stage binary raises', False,
+              f'{type(exc).__name__}: {exc}')
+        check('the spawn error names the stage', False, 'wrong type')
+    check('a failed spawn leaves no output',
+          not (work / 'g.rsf').exists())
 
     ## misuse of the two run() meanings is a clear error.
     try:
