@@ -385,10 +385,11 @@ def gen_bash_completion(tools):
     out.append('    local base=${COMP_WORDS[0]##*/}')
     out.append(f'    local tool=${{base#{CLI_PREFIX}}}')
     out.append('')
+    verbs = ' '.join(sorted(RESERVED))
     out.append('    if [ "$base" = "$tool" ] || [ -z "$tool" ]; then')
     out.append('        if [ "$COMP_CWORD" -eq 1 ]; then')
     out.append('            COMPREPLY=($(compgen -W '
-               f'"$_{CLI_PREFIX}_tools list doc find" -- "$cur"))')
+               f'"$_{CLI_PREFIX}_tools {verbs}" -- "$cur"))')
     out.append('            return')
     out.append('        fi')
     out.append('        tool=${COMP_WORDS[1]}')

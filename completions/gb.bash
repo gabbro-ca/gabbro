@@ -45,7 +45,7 @@ _gb_complete() {
 
     if [ "$base" = "$tool" ] || [ -z "$tool" ]; then
         if [ "$COMP_CWORD" -eq 1 ]; then
-            COMPREPLY=($(compgen -W "$_gb_tools list doc find" -- "$cur"))
+            COMPREPLY=($(compgen -W "$_gb_tools clean doc find list plan run why" -- "$cur"))
             return
         fi
         tool=${COMP_WORDS[1]}
