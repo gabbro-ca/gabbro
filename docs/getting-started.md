@@ -153,10 +153,16 @@ target mid-project leaves the old output behind, `gb clean` names
 such orphans, and `--orphans` removes them. A file without a
 sidecar is somebody else's and is never touched.
 
-`--tree` carries the rebuild cause on every line, `--boxy` is a
-layered box rendering that wraps to the terminal, and `--dot` emits
-a graphviz digraph on stdout (`gb plan --dot | dot -Tsvg`). All
-three only print; `gb plan` never writes a file.
+`--tree` carries the rebuild cause on every line, and `--dot` emits
+a graphviz digraph on stdout (`gb plan --dot | dot -Tsvg`).
+`--boxy` is a layered box rendering, one row of boxes per DAG
+depth, that draws the edges when there is room: a stub under each
+parent, a horizontal bus into each multi-parent child (crossings
+marked `+`), and an edge that skips layers riding a lane down the
+right margin into its child's bus. A layer wider than the terminal
+wraps instead of overflowing and keeps a plain arrow; widen the
+terminal and the full art comes back, and `--tree` is always the
+exact wiring. All three only print; `gb plan` never writes a file.
 
 A second `gb run` runs nothing; change `j1` and `gb why smooth.rsf`
 answers `upstream wind will rebuild ... stage 2 (window): param j1

@@ -88,17 +88,67 @@ skips completed tasks; the containerized-Slurm ci test
 (`slurm-docker-cluster`) passes. Then a review packet like
 `docs/phase-3-review.md`, and the human gate.
 
-## 2.1 Design item surfaced on this machine (2026-09-01, user-ruled)
+## 2.1 Progress on this machine (2026-09-01)
 
-**Multi-output tasks.** The Kilauea xcorr SConstructs routinely
-bind several targets to one command (`Flow(comp+'xcorr '+comp+'rms',
-...)`, `Flow(['RR','TT','RT','TR'], ...)`), and gabbro's `Task` has
-exactly one `output`, so the multicomp cross-correlation cannot yet
-be expressed as one task. Touches the task key, the per-output
-digests and sidecars, `gb clean`, and `f.map()`. Ruled: note it and
-continue the ladder as ordered; design it when the multicomp flow
-is actually ported, and do not let the array executor bake in
-single-output assumptions silently.
+Ladder items 1 and 2 are done, reviewed against the battery, and
+pushed:
+
+- **`Resources`** (`4b5517d`): the PLAN sect. 6.5 dataclass, per
+  task with a flow-level default, `resources=` on the pipeline DSL,
+  out of the task key; the pool treats `--jobs N` as a budget of N
+  cpus and a task wider than the budget runs alone.
+- **`SlurmSubmitExecutor`** (`903a2b2`, ADR 0011): `gb run
+  --executor slurm`, one `sbatch --parsable` per rebuilding task,
+  afterok on the argv, resources as `#SBATCH` directives in
+  resubmittable scripts under `.gabbro/slurm/`, logs in
+  `.gabbro/logs/<task>/`. Jobs run a worker that never opens the
+  shared cache.db (sqlite over the shared filesystem); each drops
+  an atomic record into `.gabbro/pending/` and
+  `Cache.absorb_pending()` folds them in driving-side after
+  re-verifying the output digest. Kill the driver, lose nothing.
+- **Verified end-to-end on Wendian's geop partition** (3-task
+  smoke, account 2506251314): submit, dependency wait, resume
+  submitting only what is missing, clean final plan. The run found
+  and `a5105c3` fixed a real bug: Lustre inode numbers past 2^63
+  overflowed the sqlite fingerprint bind; dev and inode now wrap
+  two's-complement, losslessly.
+- **Boxy edge drawing** (`db3cb92`, `edf2eee`, both
+  maintainer-commissioned): connectors between unwrapped adjacent
+  layers (stubs, buses, `+` crossings, a `v` per child), then
+  margin lanes for layer-skipping edges, ruled in against the
+  Kilauea multicomp shape. Wrapped layers keep the plain arrow,
+  ruled fine ("it's an extra; resize the terminal").
+
+Suite counts now: flowcli 98, flowpipe 28, realtool 25,
+adversarial 14, scenarios 28 (serial and `--jobs 2`), tools_smoke
+293, plus the new flowres 19 and flowslurm 41 (`make flowres`,
+`make flowslurm`, both in ci). `make asan` is not runnable on this
+machine (no ASAN runtime under system gcc 11, module gcc 12, or
+any clang); ci covers it. No `gh` here either, so ci runs need
+verifying from the workstation. ADR 0008's 2 kLOC rescope line was
+crossed (2076 lines) and ruled **soft** by the maintainer; the
+ruling is recorded in the ADR's 2026-09-01 amendment.
+
+## 2.2 Items future steps must not lose (user-ruled 2026-09-01)
+
+- **Multi-output tasks.** The Kilauea xcorr SConstructs routinely
+  bind several targets to one command (`Flow(comp+'xcorr '
+  +comp+'rms', ...)`, `Flow(['RR','TT','RT','TR'], ...)`), and
+  gabbro's `Task` has exactly one `output`, so the multicomp
+  cross-correlation cannot yet be expressed as one task. Touches
+  the task key, the per-output digests and sidecars, `gb clean`,
+  and `f.map()`. Ruled: note it and continue the ladder as
+  ordered; design it when the multicomp flow is actually ported,
+  and **do not let `SlurmArrayExecutor` or `f.map()` bake in
+  single-output assumptions silently**.
+- **High fan-in is the norm, not the edge case.** 5, 6, and more
+  inputs per task are expected (see `/projects/cwp/Kilauea`,
+  particularly `02.1_xcorr` and `02.2_xcorr_new`). The engine and
+  boxy handle it today (a bus is one row however many parents);
+  keep it true through `f.fetch` and the array executor, whose
+  many-input ingestion is exactly this shape at scale.
+- **SLURM test jobs on this cluster** always use `partition=geop`,
+  `account=2506251314`.
 
 ## 3. First moves on this machine
 

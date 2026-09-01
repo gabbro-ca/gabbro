@@ -156,6 +156,23 @@ over `python/gabbro/flow/*.py`, prose included), covering the phase
 triggers (the exit criterion slipping twice, a false-negative
 rebuild found in the wild after 1.0) stand unchanged.
 
+## Amendment, 2026-09-01: the 2 kLOC line is soft
+
+The phase 4 cluster ladder crossed the line: `Resources`, the
+SLURM submit executor with its worker and pending-record
+absorption, and the boxy edge drawing (adjacent-layer connectors,
+then margin lanes for layer-skipping edges, both commissioned by
+the maintainer against the Kilauea xcorr flow shapes) put the
+package at 2076 lines. The maintainer ruled the line a **soft
+constraint**: a size to keep in view, not a trigger that reopens
+the engine decision on its own. The reasoning of the 2026-08-31
+amendment carries: the count includes the CLI, the SLURM executor,
+and the visualizations, none of which a dispatcher library would
+have absorbed, and the false-negative record is unbroken. The
+other two triggers (the exit criterion slipping twice, a
+false-negative rebuild found in the wild after 1.0) remain hard
+and stand unchanged.
+
 ## References
 
 - `docs/design/flow-engine-tradeoff.md`, including the 2026-08-25

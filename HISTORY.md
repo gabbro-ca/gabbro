@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e0c080c` (2026-09-01) docs: the handover records the multi-output design item
 - `edf2eee` (2026-09-01) viz: a skip edge rides a margin lane into its child's bus
 - `db3cb92` (2026-09-01) viz: boxy draws the edges between adjacent layers
 - `b410749` (2026-09-01) cli: usage blocks keep examples and prose, the table keeps the parameters
