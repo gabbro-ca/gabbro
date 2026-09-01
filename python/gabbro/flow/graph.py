@@ -124,7 +124,14 @@ class Flow:
             except (TypeError, ValueError):
                 raise FlowError(f'a pipeline stage is (tool, params) or '
                                 f'a bare tool name, not {s!r}') from None
-            stages.append((str(tool), dict(params or {})))
+            ## a python bool renders as the y/n the wrappers use, so
+            ## a raw dict and a wrapper call spell the same stage the
+            ## same way. only bool objects: a string stays whatever
+            ## the caller typed.
+            stages.append((str(tool),
+                           {k: ('y' if v is True else
+                                'n' if v is False else v)
+                            for k, v in (params or {}).items()}))
 
         ins = [str(i.output) if isinstance(i, Task) else str(i)
                for i in inputs]

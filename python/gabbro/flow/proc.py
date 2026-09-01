@@ -50,8 +50,18 @@ def describe(binary):
         d = json.loads(p.stdout)
     except ValueError as exc:
         raise ProcError(f'{binary} --describe is not json: {exc}') from None
-    defaults = {q['name']: q['default'] for q in d.get('params', ())
-                if q.get('default') is not None}
+    ## bool defaults normalize to the y/n the wrappers put on a
+    ## command line, so stating one is the same stage as omitting it
+    ## whatever the tool.toml spelling ("true") was. the type is
+    ## known here, so no string param can be caught by this.
+    defaults = {}
+    for q in d.get('params', ()):
+        v = q.get('default')
+        if v is None:
+            continue
+        if q.get('type') == 'bool':
+            v = 'y' if str(v)[:1].lower() in ('y', 't', '1') else 'n'
+        defaults[q['name']] = v
     ## an open-parameter tool takes keys nobody declared, so its
     ## stage params cannot be validated from the declaration; empty
     ## param_names defers them to the tool, like the C parser does.

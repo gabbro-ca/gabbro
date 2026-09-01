@@ -134,6 +134,19 @@ def main():
     check('a stage param stated at its default changes nothing',
           stale == set(), str(stale))
 
+    ## a bool stated at its default is the same stage however it is
+    ## spelled: the wrapper's y, a raw python True, or omitted (the
+    ## declared default reads "true"). a real change still moves it.
+    stale = build_flow(work, extra_window={'squeeze': 'y'}).stale()
+    check('a wrapper-spelled bool default changes nothing',
+          stale == set(), str(stale))
+    stale = build_flow(work, extra_window={'squeeze': True}).stale()
+    check('a python bool default changes nothing',
+          stale == set(), str(stale))
+    stale = build_flow(work, extra_window={'squeeze': False}).stale()
+    check('a bool actually changing moves the key',
+          stale == {'wind', 'sm'}, str(stale))
+
     ## a stage param change moves the key and why names the stage.
     flow3 = build_flow(work, j1=4)
     stale = flow3.stale()
