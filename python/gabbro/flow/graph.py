@@ -22,6 +22,7 @@ inputs do not exist yet in the form they will have. This is what lets
 `plan` show the whole set that will run rather than the first layer of
 it.
 '''
+import difflib
 import json
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -30,6 +31,13 @@ from pathlib import Path
 
 from . import keys
 from .cache import Cache
+
+
+class FlowError(ValueError):
+    '''a mistake in the flow's own description: an unknown parameter,
+    a malformed pipeline, a name collision. raised at plan time, which
+    is the point (PLAN sect. 6.3): a typo fails before anything runs,
+    not at hour six.'''
 
 
 @dataclass
@@ -41,6 +49,7 @@ class ToolInfo:
     binary:      str  = None    # path, hashed lazily through the cache
     binary_hash: str  = None    # or a digest supplied outright
     defaults:    dict = field(default_factory=dict)
+    param_names: tuple = None   # declared params; None or () skips checks
 
     def identity_hash(self, cache, verify='stat'):
         if self.binary_hash is not None:
@@ -55,12 +64,16 @@ class ToolInfo:
 
 @dataclass
 class Task:
-    name:    str
-    tool:    str
-    inputs:  list
-    output:  str
-    params:  dict     = field(default_factory=dict)
-    action:  object   = None    # callable(inputs, output, params)
+    name:     str
+    tool:     str
+    inputs:   list
+    output:   str
+    params:   dict    = field(default_factory=dict)
+    action:   object  = None    # callable(inputs, output, params)
+    ## a pipeline task is one node whose stages run as a single shell
+    ## pipe, intermediates never on disk (PLAN sect. 6.3). when set,
+    ## `params` is unused and the key is computed per stage.
+    pipeline: list    = None    # [(tool_name, params), ...]
 
 
 class Flow:
@@ -76,6 +89,10 @@ class Flow:
         self.env     = dict(env or {})
         self.allowlist      = list(allowlist)
         self.engine_version = engine_version
+        ## callable(tool_name) -> ToolInfo, for pipelines naming tools
+        ## nobody registered. the cli wires proc.resolve in; a bare
+        ## engine has none and says so.
+        self.resolver = None
 
     ## ---- construction ---------------------------------------------
 
@@ -90,20 +107,94 @@ class Flow:
         return task
 
     def _tool_of(self, task):
-        return self.tools.get(task.tool, ToolInfo(name=task.tool,
-                                                  tool_id=task.tool))
+        return self._tool_named(task.tool)
+
+    def _tool_named(self, name):
+        return self.tools.get(name, ToolInfo(name=name, tool_id=name))
+
+    ## ---- the pipeline DSL (PLAN sect. 6.3) --------------------------
+
+    def _declare(self, target, inputs, pipeline, name):
+        stages = []
+        for s in pipeline:
+            if isinstance(s, str):
+                s = (s, {})
+            try:
+                tool, params = s
+            except (TypeError, ValueError):
+                raise FlowError(f'a pipeline stage is (tool, params) or '
+                                f'a bare tool name, not {s!r}') from None
+            stages.append((str(tool), dict(params or {})))
+
+        ins = [str(i.output) if isinstance(i, Task) else str(i)
+               for i in inputs]
+
+        for tool, params in stages:
+            if tool not in self.tools:
+                if self.resolver is None:
+                    raise FlowError(
+                        f'pipeline names tool {tool!r}, which is not '
+                        f'registered and there is no resolver; '
+                        f'f.tool(describe(<binary>)) registers it')
+                self.tool(self.resolver(tool))
+            self._check_params(tool, self.tools[tool], params)
+
+        tname = name or Path(target).stem
+        if tname in self.by_name:
+            raise FlowError(f'a task named {tname!r} already exists; '
+                            f'pass name= to disambiguate')
+        return self.add(Task(name=tname,
+                             tool='|'.join(t for t, _ in stages),
+                             inputs=ins, output=str(target),
+                             pipeline=stages))
+
+    @staticmethod
+    def _check_params(tool, info, params):
+        '''plan-time validation: a typo fails here, not at hour six of
+        a cluster job. only for tools that declare parameters; a tool
+        declaring none (the open-parameter tools, and hand-built
+        ToolInfos) is checked by the tool itself at runtime.'''
+        known = info.param_names
+        if not known:
+            return
+        for k in params:
+            if k not in known:
+                close = difflib.get_close_matches(k, known, n=1)
+                hint  = f'; did you mean {close[0]!r}' if close else ''
+                raise FlowError(f'{tool} has no parameter {k!r}{hint}')
 
     ## ---- keys ------------------------------------------------------
 
     def _parts(self, task, verify):
         '''the five components, as data, so that `why` can say which
-        one moved rather than only that the key did.'''
-        info = self._tool_of(task)
+        one moved rather than only that the key did. a pipeline task
+        carries a list per stage in the tool and params slots, so that
+        any stage's binary or parameter moving moves the key.'''
+        if task.pipeline:
+            infos = [self._tool_named(t) for t, _ in task.pipeline]
+            tool_part = [
+                keys.tool_identity(info.tool_id or t,
+                                   info.identity_hash(self.cache, verify))
+                for (t, _), info in zip(task.pipeline, infos)]
+            ## a stage's params reach the tool as str(v) on a command
+            ## line, so the key sees exactly that rendering: stating
+            ## j1=1 as an int and the declared default '1' are the
+            ## same stage.
+            params_part = [
+                keys.canonical_params({k: str(v) for k, v in p.items()},
+                                      {k: str(v)
+                                       for k, v in info.defaults.items()})
+                for (_, p), info in zip(task.pipeline, infos)]
+        else:
+            info = self._tool_of(task)
+            tool_part = keys.tool_identity(
+                info.tool_id or task.tool,
+                info.identity_hash(self.cache, verify))
+            params_part = keys.canonical_params(task.params, info.defaults)
         return {
             'engine_version': self.engine_version,
-            'tool': keys.tool_identity(info.tool_id or task.tool,
-                                       info.identity_hash(self.cache, verify)),
-            'params': keys.canonical_params(task.params, info.defaults),
+            'tool':   tool_part,
+            'params': params_part,
             'inputs': [self.cache.file_digest(p, verify=verify)
                        for p in task.inputs],
             'env': keys.env_subset(self.allowlist, self.env),
@@ -244,14 +335,47 @@ class Flow:
 
     ## ---- execution ---------------------------------------------------
 
-    def run(self, verify='stat', executor=None, jobs=None):
-        '''bring every target up to date.
+    def run(self, target=None, *, inputs=(), pipeline=None, name=None,
+            verify='stat', executor=None, jobs=None):
+        '''two meanings, split by the first argument (PLAN sect. 6.3).
 
-        one pass in dependency order. by the time a task is reached its
-        inputs are final, so its own state is the whole question and no
-        upstream propagation is needed here. recomputing the entire plan
-        after every task would be quadratic and would answer nothing the
-        single check does not.
+        **inside build(f), with a target: declare a pipeline task.**
+
+            wind = f.run('wind.rsf',
+                         pipeline=[('spike',  dict(n1=1000, n2=100)),
+                                   ('window', dict(n1=400, j1=2))])
+            f.run('sm.rsf', inputs=[wind],
+                  pipeline=[('smooth', dict(rect1=5))])
+
+        one DAG node per call: the stages run as a single shell pipe
+        and the intermediates never touch disk. stages are (tool,
+        params) pairs, exactly what the generated gabbro.tools
+        wrappers return, or bare tool names. inputs may be paths or
+        the Task another f.run returned. params are validated against
+        each tool's declared interface here, at plan time. returns the
+        Task.
+
+        **with no target: bring every target up to date.** this is the
+        engine's execution entry, what `gb run` calls; a flow file
+        never calls it.
+        '''
+        if target is None and pipeline is None:
+            return self._bring_up_to_date(verify, executor, jobs)
+        if target is None or not pipeline:
+            raise FlowError('f.run(target, pipeline=[...]) declares a '
+                            'task; flow.run() with no arguments '
+                            'executes the flow')
+        if executor is not None or jobs is not None:
+            raise FlowError('executor= and jobs= belong to the '
+                            'executing call, not to a task declaration')
+        return self._declare(target, inputs, pipeline, name)
+
+    def _bring_up_to_date(self, verify, executor, jobs):
+        '''one pass in dependency order. by the time a task is reached
+        its inputs are final, so its own state is the whole question
+        and no upstream propagation is needed here. recomputing the
+        entire plan after every task would be quadratic and would
+        answer nothing the single check does not.
 
         concurrency is a property of the executor (PLAN sect. 6.5), so
         jobs defaults to the executor's own `jobs` attribute; an
@@ -381,9 +505,6 @@ class Flow:
             'task':           task.name,
             'key':            self._key(parts),
             'tool':           task.tool,
-            'tool_id':        parts['tool']['id'],
-            'tool_hash':      parts['tool']['binary'],
-            'params':         parts['params'],
             'inputs':         [{'path': str(p), 'hash': h}
                                for p, h in zip(task.inputs, parts['inputs'])],
             'output_hash':    out_hash,
@@ -393,5 +514,20 @@ class Flow:
                                             time.gmtime(t0)),
             'elapsed_s':      wall_ms / 1000.0,
         }
+        if task.pipeline:
+            ## a pipeline task's truth is per stage; the single-tool
+            ## keys keep their types (see the spec's stages rule).
+            prov['tool_id']   = task.tool
+            prov['tool_hash'] = None
+            prov['params']    = {}
+            prov['stages']    = [
+                {'tool': t, 'tool_id': ti['id'], 'tool_hash': ti['binary'],
+                 'params': p}
+                for (t, _), ti, p in zip(task.pipeline, parts['tool'],
+                                         parts['params'])]
+        else:
+            prov['tool_id']   = parts['tool']['id']
+            prov['tool_hash'] = parts['tool']['binary']
+            prov['params']    = parts['params']
         Path(f'{task.output}.prov.json').write_text(
             json.dumps(prov, sort_keys=True, indent=1, default=str) + '\n')

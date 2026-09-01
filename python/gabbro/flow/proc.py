@@ -28,6 +28,7 @@ removed before the error is raised.
 '''
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -53,7 +54,43 @@ def describe(binary):
     return ToolInfo(name=d['name'],
                     tool_id=f"{d['name']}@{d.get('version', '')}",
                     binary=str(binary),
-                    defaults=defaults)
+                    defaults=defaults,
+                    param_names=tuple(q['name']
+                                      for q in d.get('params', ())))
+
+
+def find_tool(tool):
+    '''the binary for a tool name nobody registered.
+
+    the launcher exports GB_BIN (its own directory, where the tool
+    symlinks live) and GB_PREFIX before it execs this module, so
+    `gb run` resolves tools from its own build without any PATH
+    setup. run as plain python, the generated gabbro.tools carries
+    the same prefix, and PATH is the fallback.
+    '''
+    prefix = os.environ.get('GB_PREFIX')
+    if not prefix:
+        try:
+            from ..tools import CLI_PREFIX as prefix
+        except ImportError:
+            prefix = ''
+    name   = f'{prefix}{tool}'
+    bindir = os.environ.get('GB_BIN')
+    if bindir:
+        cand = Path(bindir) / name
+        if os.access(cand, os.X_OK):
+            return str(cand)
+    hit = shutil.which(name)
+    if hit:
+        return hit
+    raise ProcError(f'no binary found for tool {tool!r}: looked for '
+                    f'{name} in $GB_BIN and on PATH')
+
+
+def resolve(tool):
+    '''find_tool plus describe: the resolver the cli hands the engine
+    so a pipeline may name any built tool without registration.'''
+    return describe(find_tool(tool))
 
 
 class ProcExecutor:
@@ -78,6 +115,8 @@ class ProcExecutor:
                 [str(p) for p in task.inputs] + [str(task.output)])
 
     def run(self, task):
+        if task.pipeline:
+            return self._run_pipe(task)
         argv = self.argv(task)
         p = subprocess.run(argv, capture_output=True, env=self.env)
         if p.returncode != 0:
@@ -88,6 +127,58 @@ class ProcExecutor:
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
+
+    def _run_pipe(self, task):
+        '''the whole point of a pipeline task: one shell pipe, the
+        intermediates never on disk. the first stage gets the task's
+        inputs as positionals, the last writes stdout into the output,
+        so the result is a single self-contained file with its payload
+        inline. any stage failing discards the output, because a
+        partial file with a healthy header would be recorded as this
+        key's result.'''
+        argvs = []
+        for i, (tool, params) in enumerate(task.pipeline):
+            info = self.flow.tools.get(tool)
+            if info is None or info.binary is None:
+                raise ProcError(f'task {task.name}: no binary registered '
+                                f'for tool {tool!r}')
+            argv = ([info.binary] +
+                    [f'{k}={v}' for k, v in sorted(params.items())])
+            if i == 0:
+                argv += [str(p) for p in task.inputs]
+            argvs.append(argv)
+
+        procs = []
+        with open(task.output, 'wb') as out:
+            prev = subprocess.DEVNULL
+            for i, argv in enumerate(argvs):
+                last = i == len(argvs) - 1
+                p = subprocess.Popen(
+                    argv, stdin=prev,
+                    stdout=out if last else subprocess.PIPE,
+                    stderr=subprocess.PIPE, env=self.env)
+                if prev is not subprocess.DEVNULL:
+                    prev.close()
+                prev = p.stdout
+                procs.append(p)
+        errs = [p.stderr.read().decode().strip() for p in procs]
+        rcs  = [p.wait() for p in procs]
+
+        if any(rcs):
+            self._discard(task.output)
+            ## a stage killed by SIGPIPE died because its consumer
+            ## did; blame the stage that failed on its own account
+            ## when there is one.
+            culprits = [i for i, rc in enumerate(rcs) if rc not in (0, -13)]
+            i  = culprits[0] if culprits else rcs.index(
+                next(rc for rc in rcs if rc))
+            raise ProcError(
+                f'task {task.name}: stage {i + 1} '
+                f'({task.pipeline[i][0]}) exited {rcs[i]}: {errs[i]}')
+        if Path(task.output).stat().st_size == 0:
+            self._discard(task.output)
+            raise ProcError(f'task {task.name}: the pipeline exited 0 '
+                            f'but wrote nothing to {task.output}')
 
     @staticmethod
     def _discard(output):

@@ -23,8 +23,8 @@ import sys
 from pathlib import Path
 
 from . import viz
-from .graph import Flow
-from .proc import ProcError, ProcExecutor
+from .graph import Flow, FlowError
+from .proc import ProcError, ProcExecutor, resolve
 
 ## what a task key is allowed to notice by default; a flow file can
 ## append to f.allowlist inside build(). PLAN sect. 6.4.
@@ -46,7 +46,13 @@ def load_flow(file, workdir):
         raise SystemExit(f'{path} defines no build(f) function')
     flow = Flow(workdir=workdir, env=dict(os.environ),
                 allowlist=list(DEFAULT_ALLOWLIST))
-    build(flow)
+    flow.resolver = resolve
+    try:
+        build(flow)
+    except (FlowError, ProcError) as exc:
+        ## a mistake in the flow's own description: a clear sentence,
+        ## not a traceback.
+        raise SystemExit(f'{path}: {exc}') from None
     if not flow.tasks:
         raise SystemExit(f'{path}: build(f) added no tasks')
     return flow
@@ -63,6 +69,8 @@ class DispatchExecutor:
         self.jobs = max(1, jobs)
 
     def run(self, task):
+        if task.pipeline:
+            return self.proc.run(task)
         info = self.flow.tools.get(task.tool)
         if info is not None and info.binary is not None:
             self.proc.run(task)

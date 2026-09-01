@@ -81,24 +81,71 @@ def compute(tool_id, binary_hash, params, defaults, input_digests,
     })
 
 
-def explain_difference(old_parts, new_parts):
-    '''which component of a key changed, for `why`. returns a list of
-    short phrases, not a diff, because the useful answer is "param j1
-    changed" rather than forty lines of json.'''
+def _fmt(v):
+    '''a value as `why` shows it: strings bare, since on a command
+    line they were never quoted to begin with.'''
+    return v if isinstance(v, str) else repr(v)
+
+
+def _param_diff(old_p, new_p):
     out = []
-    for name in ('engine_version', 'tool', 'env'):
-        if old_parts.get(name) != new_parts.get(name):
-            out.append(f'{name} changed')
-    old_p = old_parts.get('params', {})
-    new_p = new_parts.get('params', {})
     for k in sorted(set(old_p) | set(new_p)):
         if old_p.get(k) != new_p.get(k):
             if k not in new_p:
-                out.append(f'param {k} removed (was {old_p[k]!r})')
+                out.append(f'param {k} removed (was {_fmt(old_p[k])})')
             elif k not in old_p:
-                out.append(f'param {k} added ({new_p[k]!r})')
+                out.append(f'param {k} added ({_fmt(new_p[k])})')
             else:
-                out.append(f'param {k} changed ({old_p[k]!r} -> {new_p[k]!r})')
+                out.append(f'param {k} changed '
+                           f'({_fmt(old_p[k])} -> {_fmt(new_p[k])})')
+    return out
+
+
+def _stage_label(tool_entry, i):
+    tid = (tool_entry or {}).get('id', '')
+    base = tid.split('@')[0]
+    return f'stage {i + 1} ({base})' if base else f'stage {i + 1}'
+
+
+def explain_difference(old_parts, new_parts):
+    '''which component of a key changed, for `why`. returns a list of
+    short phrases, not a diff, because the useful answer is "param j1
+    changed" rather than forty lines of json.
+
+    a pipeline task carries lists where a plain task carries one tool
+    and one params dict; its phrases name the stage, because "stage 2
+    (window): param j1 changed" is the answer and "params changed"
+    is not.'''
+    out = []
+    if old_parts.get('engine_version') != new_parts.get('engine_version'):
+        out.append('engine_version changed')
+    if old_parts.get('env') != new_parts.get('env'):
+        out.append('env changed')
+
+    old_t = old_parts.get('tool')
+    new_t = new_parts.get('tool')
+    old_p = old_parts.get('params', {})
+    new_p = new_parts.get('params', {})
+
+    if isinstance(old_p, list) or isinstance(new_p, list):
+        same_shape = (isinstance(old_p, list) and isinstance(new_p, list)
+                      and isinstance(old_t, list) and isinstance(new_t, list)
+                      and len(old_p) == len(new_p)
+                      and len(old_t) == len(new_t))
+        if not same_shape:
+            out.append('the pipeline changed shape')
+        else:
+            for i, (ot, nt) in enumerate(zip(old_t, new_t)):
+                if ot != nt:
+                    out.append(f'{_stage_label(nt, i)}: tool changed')
+            for i, (op, np) in enumerate(zip(old_p, new_p)):
+                label = _stage_label(new_t[i], i)
+                out.extend(f'{label}: {d}' for d in _param_diff(op, np))
+    else:
+        if old_t != new_t:
+            out.append('tool changed')
+        out.extend(_param_diff(old_p, new_p))
+
     if old_parts.get('inputs') != new_parts.get('inputs'):
         out.append('an input changed')
     return out

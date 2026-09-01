@@ -234,6 +234,24 @@ static int run_flow_verb(int argc, char **argv, const char *argv0)
     for (i = 0; i < argc; i++) pargs[4 + i] = argv[i];
     pargs[4 + argc] = NULL;
 
+    /* the engine resolves pipeline tool names to binaries; the
+     * launcher knows where its own tools live and what they are
+     * called, so it says so. */
+    {
+        static char self[4096];
+        static char bin[4096];
+
+        if (realpath(find_self(argv0, self, sizeof self), bin) != NULL) {
+            char *slash = strrchr(bin, '/');
+
+            if (slash != NULL && slash != bin) {
+                *slash = '\0';
+                setenv("GB_BIN", bin, 1);
+            }
+        }
+        setenv("GB_PREFIX", GB_CLI_PREFIX, 1);
+    }
+
     flow_pythonpath(argv0);
     execvp(py, pargs);
     fprintf(stderr, "%s %s: cannot exec %s: the flow verbs need a "

@@ -109,21 +109,32 @@ tour.
 ## A first flow
 
 A flow is a python file, `flow.py` by default, defining `build(f)`
-against the engine's own API (ADR 0010); no magic globals, just a
-module you can import and test:
+(ADR 0010); no magic globals, just a module you can import and
+test. A `pipeline` is a list of tool stages that runs as one shell
+pipe and one DAG node: the intermediates never touch disk
+(PLAN sect. 6.3):
 
 ```python
-import shutil
-from gabbro.flow import Task, describe
+from gabbro import tools as T
 
 def build(f):
-    f.tool(describe(shutil.which('gbspike')))
-    f.tool(describe(shutil.which('gbwindow')))
-    f.add(Task(name='spike', tool='spike', inputs=[],
-               output='spike.rsf', params={'n1': 1000, 'n2': 100}))
-    f.add(Task(name='wind', tool='window', inputs=['spike.rsf'],
-               output='wind.rsf', params={'n1': 400, 'j1': 2}))
+    wind = f.run('wind.rsf',
+                 pipeline=[T.spike(n1=1000, n2=100),
+                           T.window(n1=400, j1=2)])
+    f.run('smooth.rsf', inputs=[wind],
+          pipeline=[T.smooth(rect1=5)])
 ```
+
+Tool names resolve to the binaries beside `gb` on their own; the
+`gabbro.tools` wrappers typo-check keywords as you write them, and
+bare `('window', {'n1': 400})` tuples work too, checked against the
+tool's declared interface at plan time: `j1x=2` dies with *"window
+has no parameter 'j1x'; did you mean 'j1'"* before anything runs,
+not at hour six. Where a pipeline is the wrong granularity (an
+intermediate worth caching or inspecting), give it its own `f.run`,
+as `wind.rsf` above; the python-action form
+(`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
+remains for tasks no tool covers.
 
 The verbs live on `gb` and need only a stock `python3`:
 
@@ -147,14 +158,17 @@ layered box rendering that wraps to the terminal, and `--dot` emits
 a graphviz digraph on stdout (`gb plan --dot | dot -Tsvg`). All
 three only print; `gb plan` never writes a file.
 
-A second `gb run` runs nothing; change `j1` and `gb why wind.rsf`
-answers `param j1 changed (2 -> 4)`. Running that edit is refused,
-correctly: decimating 1000 samples by `j1=4` leaves 250, fewer than
-the `n1=400` the task asks to keep. The refusal is the contract: a
-mistake costs a clear error, never a stale or corrupt output.
+A second `gb run` runs nothing; change `j1` and `gb why smooth.rsf`
+answers `upstream wind will rebuild ... stage 2 (window): param j1
+changed (2 -> 4)`. Running that edit is refused, correctly:
+decimating 1000 samples by `j1=4` leaves 250, fewer than the
+`n1=400` the stage asks to keep, and the error names the stage. The
+refusal is the contract: a mistake costs a clear error, never a
+stale or corrupt output.
 Every output gets an `out.rsf.prov.json` sidecar (schema
 `gabbro.prov/1`, see `docs/specs/gabbro-prov-1.md`) recording the
-tool, its parameters, input digests, and timings. The header itself
+tool (per stage, for a pipeline), its parameters, input digests,
+and timings. The header itself
 carries a `# tool version params < inputs` history line per tool
 (see `docs/specs/rsf-v1.md`), deterministic and clock-free, so a
 bare `.rsf` that loses its sidecar still says how it was made. The cache lives in

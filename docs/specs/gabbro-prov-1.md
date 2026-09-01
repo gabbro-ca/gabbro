@@ -46,6 +46,21 @@ an rsf header digest and its payload digest are joined with `+`). The
 digest algorithm is an engine property, not a schema property: two
 sidecars are comparable when their `engine_version` matches.
 
+## Pipeline tasks
+
+A pipeline task (PLAN sect. 6.3: several tools run as one shell
+pipe, one node) adds one key:
+
+| key | type | meaning |
+|---|---|---|
+| `stages` | array | one `{"tool", "tool_id", "tool_hash", "params"}` per stage, in pipe order |
+
+For such a task the single-tool keys keep their types and defer to
+`stages`: `tool` and `tool_id` are the stage names joined with `|`,
+`tool_hash` is null, `params` is `{}`. A consumer that wants the
+truth of a pipeline output reads `stages`; the flat keys exist so
+that a reader of plain tasks never needs a type switch.
+
 ## Rules for growth
 
 - Adding a key is allowed within `gabbro.prov/1`; consumers must

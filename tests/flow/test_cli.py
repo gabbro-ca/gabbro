@@ -96,6 +96,19 @@ def build(f):
                output='f2.rsf', params={'type': 'int'}))
 '''
 
+## the pipeline DSL of PLAN sect. 6.3: stages from the generated
+## wrappers, tools resolved by the launcher, nothing registered.
+PIPEFLOW = '''\
+from gabbro import tools as T
+
+def build(f):
+    wind = f.run('wind.rsf',
+                 pipeline=[T.spike(n1=1000, n2=100),
+                           T.window(n1=400, j1=%(j1)d)])
+    f.run('sm.rsf', inputs=[wind],
+          pipeline=[T.smooth(rect1=%(rect1)d)])
+'''
+
 
 def seed_rsf(path):
     '''a 3x2 float file of the values 1..6, no writer involved.'''
@@ -311,6 +324,76 @@ def main():
           not (work / 'f1.rsf').exists())
     check('pool failure stops the dependent',
           not (work / 'f2.rsf').exists())
+
+    ## the pipeline DSL, PLAN sect. 6.3: f.run(target, pipeline=[...])
+    ## is one node whose stages run as a single shell pipe. tools
+    ## resolve through the launcher's GB_BIN with no registration and
+    ## no PATH setup; the generated wrappers feed the stage list; a
+    ## typo'd param dies at plan time with a suggestion; and no
+    ## intermediate file ever appears on disk.
+    pdir = work / 'pipe'
+    pdir.mkdir()
+    (pdir / 'flow.py').write_text(PIPEFLOW % {'j1': 2, 'rect1': 5})
+
+    def prun(*argv, expect=0):
+        p = subprocess.run([str(gb), *argv], cwd=pdir, env=env,
+                           capture_output=True, text=True)
+        check(f'(pipe) gb {" ".join(argv)} exits {expect}',
+              p.returncode == expect,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        return p
+
+    p = prun('run')
+    check('pipeline flow runs both nodes', '2 task(s) ran' in p.stdout,
+          p.stdout)
+    made = sorted(q.name for q in pdir.iterdir() if q.name != '.gabbro')
+    check('a pipeline materializes only its targets',
+          made == ['flow.py', 'sm.rsf', 'sm.rsf.prov.json',
+                   'wind.rsf', 'wind.rsf.prov.json'], str(made))
+    prov = json.loads((pdir / 'wind.rsf.prov.json').read_text())
+    check('pipeline prov carries per-stage truth',
+          [s['tool'] for s in prov.get('stages', [])] == ['spike', 'window']
+          and prov['stages'][1]['params'].get('j1') == '2'
+          and all(s['tool_hash'] for s in prov['stages']),
+          str(prov.get('stages')))
+    p = prun('run')
+    check('pipeline rerun is a no-op', '0 task(s) ran' in p.stdout, p.stdout)
+
+    (pdir / 'flow.py').write_text(PIPEFLOW % {'j1': 2, 'rect1': 9})
+    p = prun('why', 'sm.rsf')
+    check('why names the stage and the param',
+          'stage 1 (smooth): param rect1 changed' in p.stdout, p.stdout)
+    p = prun('plan')
+    check('a stage param change stales only its node',
+          'ok    wind' in p.stdout and 'run   sm' in p.stdout, p.stdout)
+
+    (pdir / 'flow.py').write_text(PIPEFLOW % {'j1': 4, 'rect1': 9})
+    p = prun('why', 'sm.rsf')
+    check('why chains a stage change through the DAG',
+          'upstream wind' in p.stdout and
+          'stage 2 (window): param j1 changed' in p.stdout, p.stdout)
+
+    (pdir / 'flow.py').write_text(
+        "def build(f):\n"
+        "    f.run('w.rsf', pipeline=[('spike', {'n1': 100}),\n"
+        "                             ('window', {'j1x': 2})])\n")
+    p = prun('plan', expect=1)
+    check('a typo dies at plan time with a suggestion',
+          "no parameter 'j1x'" in p.stderr and "'j1'" in p.stderr and
+          'Traceback' not in p.stderr, p.stderr)
+
+    ## a stage failing mid-pipe: the error names the stage, and the
+    ## output does not survive to be mistaken for a result.
+    (pdir / 'flow.py').write_text(
+        "def build(f):\n"
+        "    f.run('w.rsf', pipeline=[('spike', {'n1': 100}),\n"
+        "                             ('window', {'n1': 500})])\n")
+    p = prun('run', expect=1)
+    check('a failing stage is named', 'stage 2 (window)' in p.stderr,
+          p.stderr)
+    check('a failing pipeline leaves no output',
+          not (pdir / 'w.rsf').exists() and
+          not (pdir / 'w.rsf.prov.json').exists())
 
     ## the launcher found via PATH, argv[0] a bare name, must still
     ## locate the package: the `export PATH=.../build-make` usage of

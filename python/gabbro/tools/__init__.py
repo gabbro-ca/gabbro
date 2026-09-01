@@ -13,6 +13,12 @@ through as given, booleans becoming y or n. Tools with
 open parameters (put, math) take extra keywords as-is.
 '''
 
+## the cli prefix from meta/project.toml: what a tool name
+## becomes on disk (window -> the prefixed binary). the flow
+## engine's binary resolution reads this when the launcher's
+## GB_PREFIX is not in the environment.
+CLI_PREFIX = 'gb'
+
 
 def _pack(name, kw, extra=None):
     params = {}

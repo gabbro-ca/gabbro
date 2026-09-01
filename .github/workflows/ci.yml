@@ -139,6 +139,13 @@ jobs:
       - name: gb plan / why / run / clean work through the launcher
         run: python3 -B tests/flow/test_cli.py --build build-make
 
+      ## the pipeline DSL of PLAN sect. 6.3 at the engine level: stage
+      ## params and binaries each move the key, a stated default does
+      ## not, intermediates never touch disk, and a failing stage
+      ## leaves nothing plausible behind.
+      - name: pipelines are one node and their keys see every stage
+        run: python3 -B tests/flow/test_pipeline.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |
