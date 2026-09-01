@@ -273,7 +273,8 @@ jobs:
           ClusterName=ci
           SlurmctldHost=$(hostname -s)
           AuthType=auth/munge
-          ProctrackType=proctrack/linuxproc
+          SlurmUser=slurm
+          ProctrackType=proctrack/pgid
           TaskPlugin=task/none
           ReturnToService=2
           SchedulerType=sched/backfill
@@ -299,7 +300,10 @@ jobs:
 
       - name: slurm daemon logs on failure
         if: failure()
-        run: sudo tail -50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
+        run: |
+          sinfo -R || true
+          scontrol show node || true
+          sudo tail -n 50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
 
   sanitizers:
     name: asan + ubsan

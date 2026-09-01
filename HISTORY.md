@@ -67,6 +67,9 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `3d10867` (2026-09-01) flow: gb status, gb cancel, and resources suggest read the cache before the queue
 - `4c3e4f2` (2026-09-01) flow: the driver inside an allocation dispatches srun steps
+- `173cd07` (2026-09-01) docs: the handover records the workstation verification and the next cluster session
+- `13157cd` (2026-09-01) ci: the one-node slurm states its SlurmUser
+- `909d9ad` (2026-09-01) ci: the one-node slurm tracks jobs by pgid and dumps real diagnostics
 - `da3c6bf` (2026-09-01) docs: temporary handover back to the workstation
 - `9d23932` (2026-09-01) ci: the runner becomes a one-node slurm and runs the executors
 - `d01324f` (2026-09-01) docs: the handover records the 2000-task criterion run
@@ -75,6 +78,7 @@ Newest entries appear at the top of each section.
 - `e0c080c` (2026-09-01) docs: the handover records the multi-output design item
 - `edf2eee` (2026-09-01) viz: a skip edge rides a margin lane into its child's bus
 - `db3cb92` (2026-09-01) viz: boxy draws the edges between adjacent layers
+- `fe66c20` (2026-09-01) cli: axis families fold from any starting digit
 - `b410749` (2026-09-01) cli: usage blocks keep examples and prose, the table keeps the parameters
 - `a5105c3` (2026-09-01) flow: the fingerprint survives u64 device and inode numbers
 - `abe90fe` (2026-09-01) cli: doc and --help are one text, axis families fold to one row
