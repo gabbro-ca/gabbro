@@ -152,6 +152,13 @@ jobs:
       - name: map fans out and fetch trusts
         run: python3 -B tests/flow/test_map.py --build build-make
 
+      ## the recovery kit of ADR 0013, through the launcher: gb orphans
+      ## inverts every binary under the GB_DATAPATH mirror to its
+      ## header and removes only the stale ones; gb lineage draws a
+      ## file's ancestry from its sidecars with no flow file in sight.
+      - name: orphans and lineage answer without a flow file
+        run: python3 -B tests/flow/test_recovery.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |

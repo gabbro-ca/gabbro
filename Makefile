@@ -120,7 +120,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm flowmap clean
+.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -229,6 +229,11 @@ flowslurm:
 ## f.map, f.fetch, and the trust story, PLAN sect. 6.3 to 6.5.
 flowmap: tools
 	@$(PYTHON) -B tests/flow/test_map.py --build $(BUILD)
+
+## the recovery kit through the launcher: gb orphans walks the
+## GB_DATAPATH mirror, gb lineage reads the sidecars (ADR 0013).
+flowrecover: tools
+	@$(PYTHON) -B tests/flow/test_recovery.py --build $(BUILD)
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

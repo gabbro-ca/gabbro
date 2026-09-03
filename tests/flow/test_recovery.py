@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the recovery kit, driven through the built gb binary: gb orphans and
+gb lineage (ADR 0013, docs/getting-started.md "four-point practice").
+
+Neither verb needs a flow file. gb orphans walks GB_DATAPATH, inverts
+every mirrored binary to the header it belongs to, and says which are
+stale: orphan (header gone), detached (header now names another
+binary), plus what is under the root and should not be (a header:
+misplaced; anything else: foreign). --remove deletes the stale ones
+and only those. gb lineage draws the ancestry of one file from its
+provenance sidecars, falling back to the header's history line, with
+the same renderers gb plan uses.
+
+    tests/flow/test_recovery.py --build build-make
+'''
+import argparse
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+## the mirror root for this run; every named output's binary lands here
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+
+fails  = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(name)
+        print(f'  FAIL {name}: {detail}')
+
+
+FLOWFILE = '''\
+import os
+from gabbro.flow import Task, describe
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def build(f):
+    f.tool(describe(BUILD + '/gbdd'))
+    f.tool(describe(BUILD + '/gbcp'))
+    f.add(Task(name='convert', tool='dd', inputs=['seed.rsf'],
+               output='ints.rsf', params={'type': 'int'}))
+    f.add(Task(name='copy', tool='cp', inputs=['ints.rsf'],
+               output='copy.rsf'))
+'''
+
+
+def seed_rsf(path):
+    '''a 3x2 float file of the values 1..6, no writer involved.'''
+    Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
+    Path(path).write_text(
+        'n1=3\nd1=0.5\no1=-1\nn2=2\nd2=2\no2=0\n'
+        f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--workdir', default='/tmp/rsf-flowrecover')
+    args = ap.parse_args()
+
+    build = Path(args.build).absolute()
+    gb    = build / 'gb'
+    if not gb.exists():
+        print(f'no gb in {build}; run make first', file=sys.stderr)
+        return 77
+
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    root = Path(GB_DATAPATH_DIR).resolve()
+
+    env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+    env['GB_TEST_BUILD'] = str(build)
+    env['GB_DATAPATH']   = GB_DATAPATH_DIR
+
+    def run(*argv, expect=0, cwd=work, env=env):
+        p = subprocess.run([str(gb), *argv], cwd=cwd, env=env,
+                           capture_output=True, text=True)
+        check(f'gb {" ".join(argv)} exits {expect}', p.returncode == expect,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        return p
+
+    def tool(name, *argv, out=None, cwd=work):
+        '''a tool by hand; out= is a shell redirect, which the layout
+        rule treats as a named output.'''
+        with (open(out, 'wb') if out else open(os.devnull, 'wb')) as fh:
+            p = subprocess.run([str(build / f'gb{name}'), *argv], cwd=cwd,
+                               env=env, stdout=fh, stderr=subprocess.PIPE,
+                               text=False)
+        check(f'gb{name} {" ".join(argv)} exits 0', p.returncode == 0,
+              p.stderr.decode().strip())
+        return p
+
+    def binaries():
+        return sorted(p for p in root.rglob('*') if p.is_file())
+
+    ## ---- gb orphans -----------------------------------------------------
+
+    ## a named output puts its binary at the mirror of the header's
+    ## own directory; the walk finds it and says it is in place.
+    spikes = work / 'spikes.rsf'
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=spikes)
+    mirrored = binaries()
+    check('the binary landed under the root', len(mirrored) == 1,
+          repr(mirrored))
+    check('the mirror is the header\'s own path',
+          mirrored and mirrored[0] == root / str(work.resolve())[1:] / 'spikes.rsf@',
+          repr(mirrored))
+    p = run('orphans')
+    check('orphans: one in place, none stale',
+          '1 binaries in place, 0 stale' in p.stdout, p.stdout)
+    p = run('orphans', '--json')
+    rows = json.loads(p.stdout)
+    check('orphans --json inverts the binary to the header',
+          len(rows) == 1 and rows[0]['status'] == 'ok'
+          and Path(rows[0]['header']).resolve() == spikes.resolve(),
+          p.stdout)
+
+    ## the header goes: the binary is an orphan, named with its size
+    ## and the header it belonged to; --remove takes it and only it.
+    spikes.unlink()
+    p = run('orphans')
+    check('a binary whose header is gone is an orphan',
+          'orphan' in p.stdout and 'header gone' in p.stdout
+          and str(spikes.resolve()) in p.stdout and '1 stale' in p.stdout,
+          p.stdout)
+    check('orphans says how to remove', '--remove' in p.stdout, p.stdout)
+    check('orphans without --remove removes nothing', len(binaries()) == 1)
+    p = run('orphans', '--remove')
+    check('orphans --remove takes the orphan',
+          'removed 1 stale' in p.stdout and not binaries(), p.stdout)
+
+    ## the header is rewritten packed: the old binary is detached,
+    ## because the header now names another (in="stdin").
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=spikes)
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', 'pack=y', out=spikes)
+    p = run('orphans')
+    check('a binary its header no longer names is detached',
+          'detached' in p.stdout and 'header elsewhere' in p.stdout
+          and '1 stale' in p.stdout, p.stdout)
+    p = run('orphans', '--remove')
+    check('orphans --remove takes the detached binary',
+          'removed 1 stale' in p.stdout and not binaries(), p.stdout)
+    check('the packed header is untouched', spikes.exists()
+          and b'in="stdin"' in spikes.read_bytes())
+
+    ## what is under the root and should not be: a header is work in
+    ## scratch (misplaced), anything else is not gabbro's (foreign).
+    ## neither is ever removed.
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=spikes)
+    (root / 'notes.txt').write_text('mine\n')
+    (root / 'work.rsf').write_bytes(
+        b'n1=6\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+        b'\x0c\x0c\x04' + struct.pack('<6f', *range(1, 7)))
+    p = run('orphans')
+    check('a foreign file is reported and counted as other',
+          'foreign' in p.stdout and 'notes.txt' in p.stdout
+          and 'not gabbro' in p.stdout, p.stdout)
+    check('a header under the root is misplaced',
+          'misplaced' in p.stdout and 'work.rsf' in p.stdout
+          and 'work in scratch' in p.stdout, p.stdout)
+    check('the in-place binary is still counted',
+          '1 binaries in place, 0 stale' in p.stdout and '2 other' in p.stdout,
+          p.stdout)
+    p = run('orphans', '--remove')
+    check('--remove with nothing stale removes nothing',
+          'removed 0 stale' in p.stdout and (root / 'notes.txt').exists()
+          and (root / 'work.rsf').exists(), p.stdout)
+    (root / 'notes.txt').unlink()
+    (root / 'work.rsf').unlink()
+
+    ## --root names the mirror explicitly; without either, a clear
+    ## error, not a traceback.
+    bare = {k: v for k, v in env.items() if k != 'GB_DATAPATH'}
+    p = run('orphans', '--root', str(root), env=bare)
+    check('--root stands in for GB_DATAPATH',
+          '1 binaries in place, 0 stale' in p.stdout, p.stdout)
+    p = run('orphans', expect=2, env=bare)
+    check('neither GB_DATAPATH nor --root is a clear error',
+          'GB_DATAPATH' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+    p = run('orphans', '--root', str(work / 'absent'), expect=2)
+    check('a --root that is not a directory is refused',
+          'not a directory' in p.stderr, p.stderr)
+
+    ## ---- gb lineage -----------------------------------------------------
+
+    fdir = work / 'flow'
+    fdir.mkdir()
+    seed_rsf(fdir / 'seed.rsf')
+    (fdir / 'flow.py').write_text(FLOWFILE)
+    run('run', cwd=fdir)
+
+    ## the chain from the sidecars: copy <- ints <- seed, the seed a
+    ## leaf with no record.
+    p = run('lineage', 'copy.rsf', cwd=fdir)
+    lines = p.stdout.splitlines()
+    check('lineage lists every ancestor, in dependency order',
+          [l.split()[0] for l in lines] == ['seed.rsf', 'ints.rsf', 'copy.rsf'],
+          p.stdout)
+    check('lineage names the task from the sidecar',
+          any('sidecar: task copy' in l for l in lines)
+          and any('sidecar: task convert' in l for l in lines), p.stdout)
+    check('the raw input is a leaf with no record',
+          any(l.startswith('seed.rsf') and 'raw' in l for l in lines),
+          p.stdout)
+
+    p = run('lineage', '--tree', 'copy.rsf', cwd=fdir)
+    check('lineage --tree draws the chain',
+          'copy.rsf' in p.stdout and 'ints.rsf' in p.stdout
+          and 'seed.rsf' in p.stdout and '`-- ' in p.stdout, p.stdout)
+    p = run('lineage', '--boxy', 'copy.rsf', cwd=fdir)
+    check('lineage --boxy draws boxes',
+          '| copy.rsf' in p.stdout and '| seed.rsf' in p.stdout, p.stdout)
+    p = run('lineage', '--dot', 'copy.rsf', cwd=fdir)
+    check('lineage --dot is a digraph with the edges',
+          p.stdout.startswith('digraph')
+          and '"ints.rsf" -> "copy.rsf"' in p.stdout
+          and '"seed.rsf" -> "ints.rsf"' in p.stdout, p.stdout)
+
+    ## a file made by hand has no sidecar; the header's history line
+    ## still says which tool and which input.
+    tool('window', 'n1=2', 'pack=y', str(fdir / 'seed.rsf'),
+         out=fdir / 'hand.rsf')
+    p = run('lineage', 'hand.rsf', cwd=fdir)
+    check('a file without a sidecar is read from its history line',
+          'header history, no sidecar' in p.stdout
+          and 'window' in p.stdout and 'seed.rsf' in p.stdout, p.stdout)
+
+    p = run('lineage', 'seed.rsf', cwd=fdir)
+    check('a raw file is one line, raw', p.stdout.strip().count('\n') == 0
+          and 'raw' in p.stdout, p.stdout)
+    p = run('lineage', 'absent.rsf', cwd=fdir, expect=2)
+    check('a missing file is a clear error',
+          'absent.rsf' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+
+    ## a lineage asked from elsewhere: paths are shown relative to
+    ## the cwd when under it, absolute otherwise.
+    p = run('lineage', str(fdir / 'copy.rsf'), cwd=work)
+    check('lineage from a parent directory shows relative paths',
+          'flow/copy.rsf' in p.stdout and 'flow/seed.rsf' in p.stdout,
+          p.stdout)
+
+    shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
+    print(f'\nrecovery: {checks} checks, {len(fails)} failed')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
