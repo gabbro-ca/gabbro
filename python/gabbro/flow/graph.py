@@ -26,6 +26,7 @@ import difflib
 import glob as globmod
 import json
 import platform
+import os
 import re
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -260,6 +261,11 @@ class Flow:
 
         ins = [str(i.output) if isinstance(i, Task) else str(i)
                for i in inputs]
+        if any(os.path.normpath(i) == os.path.normpath(str(target))
+               for i in ins):
+            raise FlowError(f'task output {target!r} is also one of its '
+                            f'inputs; a task cannot read and overwrite '
+                            f'one file. give the output another name')
 
         for tool, params in stages:
             if tool not in self.tools:

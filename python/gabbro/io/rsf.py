@@ -344,6 +344,10 @@ class RsfWriter:
         self.dtype = DTYPES[data_format]
         self.keys  = dict(keys or {})
 
+        for i, a in enumerate(self.axes, start=1):
+            if a.n <= 0:
+                raise RsfError(f'axis {i} has n={a.n}; every axis needs '
+                               f'at least one sample')
         if pack is not None and binary is not None:
             raise RsfError('pack= and binary= are one choice; pass one')
         if binary is not None and binary != 'beside':

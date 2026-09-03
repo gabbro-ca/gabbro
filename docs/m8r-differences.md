@@ -34,6 +34,14 @@ reference binaries show, verified black-box during development.
 
 ## Strictness the reference lacks
 
+- **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,
+  and `n1=2147483648` are refused at parse time, naming the value;
+  the reference quietly takes a default. `n1 = 10` with spaces is
+  refused with the spelling that works.
+- **An output that is also an input is refused**, by every tool and by
+  the flow engine at declaration, before anything is opened or
+  truncated.
+
 - **`put` never resizes**: the axes it writes must multiply to the
   element count the binary holds, and the keys that describe the
   binary itself (`in=`, `esize=`, `data_format=`) are refused; `dd`

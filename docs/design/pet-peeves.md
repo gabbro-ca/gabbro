@@ -1,0 +1,26 @@
+# Pet peeves: what the reference does, what we do instead
+
+Twenty years of "why does it do that", one line each, so none is lost
+and each becomes a line in `m8r-differences.md` when it lands. Add
+freely; the status column is the only thing that needs to be true.
+The reference's behaviour is recorded as observed from its installed
+binaries, never from its source (`CLEANROOM.md`).
+
+| # | the reference | gabbro | status |
+|---|---|---|---|
+| 1 | a named output's binary gets an invented name (`sfwindow349tgiuj5g`) under `DATAPATH`, and every pipe stage leaves one behind; nothing removes them | pipes pack; a named output's binary is `<name>@` at a mirror of the header's own path under `GB_DATAPATH`; `gb orphans` finds what is stale | built, ADR 0013 |
+| 2 | `DATAPATH` is shared by every tool that knows the format | `GB_DATAPATH` is ours alone; `DATAPATH` is never read | built |
+| 3 | a self-contained file needs `datapath=stdin` | `pack=y` on every tool, `pack=True` in python, `f.pack` in a flow | built |
+| 4 | `sfnoise` without `seed=` seeds from the clock; two runs differ | no `seed=` means seed 0, every run; stated in `--help` | built |
+| 5 | a header written on scratch is silently at the mercy of the purge | writing a header under `GB_DATAPATH` prints a loud caution | built |
+| 6 | an unparseable number is quietly a default | `n1=10.5`, `n1=abc`, an out-of-range `n1` are refused at parse time, naming the value | built |
+| 7 | `tool in.rsf in.rsf` overwrites the input | refused before anything opens, by the tools and by the flow engine | built |
+| 8 | `n1 = 10` with spaces is three arguments, one of them a file | "'n1' is a parameter, not a file: write n1=value, no spaces" | built |
+| 9 | a typo in a parameter name is bound and ignored | refused with the nearest name | built (phase 2) |
+| 10 | the header's history line carries a clock, host, and cwd, so identical commands write different bytes | `# tool version params < inputs`, no clock | built (ADR 0006) |
+| 11 | binaries placed by the environment are impossible to find again | `gbin` shows `in=`, `gb orphans` walks the root, `gb lineage` draws the ancestry | built |
+| 12 | `SConstruct` is the only way to a reproducible flow | `flow.py` with `build(f)`, `gb plan / why / run` | built (ADR 0010) |
+| 13 | a math expression naming an unbound variable reads stdin | "'y' is not the input, a coordinate, or pi; bind it with y=file.rsf" | built |
+| 14 | a zero-length axis can be written | refused by the C tools and by `rsf.create` | built |
+| 15 | two runs on one flow at once race on the cache | not yet decided: a lock, or a refusal | open |
+| 16 | `n1=1e2` for an integer | refused as not an integer; should it be accepted when exact? | open |

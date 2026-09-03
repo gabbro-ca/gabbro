@@ -919,6 +919,29 @@ check "history renders = as :" "1" \
 check "history names a piped input as -" "2" \
     "$("$GB"window n1=2 < "$WORK/h1.rsf" | grep -c '^# ')"
 
+# ---- what a typed value must be, and what an output must not be ---
+check "a fraction for an int is refused" "1" \
+    "$("$GB"window n1=10.5 < "$WORK/a.rsf" > /dev/null 2>&1; echo $?)"
+check "the refusal names the value" "n1=10.5 is not an integer" \
+    "$("$GB"window n1=10.5 < "$WORK/a.rsf" 2>&1 >/dev/null | sed 's/^window: //')"
+check "an out-of-range int is refused" "1" \
+    "$("$GB"spike n1=2147483648 > /dev/null 2>&1; echo $?)"
+check "text for a float is refused" "1" \
+    "$("$GB"scale dscale=abc < "$WORK/a.rsf" > /dev/null 2>&1; echo $?)"
+check "a parameter name with spaces around = is refused" "1" \
+    "$("$GB"window n1 = 2 < "$WORK/a.rsf" > /dev/null 2>&1; echo $?)"
+check "the refusal says how to write it" "1" \
+    "$("$GB"window n1 = 2 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'n1=value')"
+cp "$WORK/a.rsf" "$WORK/same.rsf"; cp "$WORK/a.rsf@" "$WORK/same.rsf@"
+check "output onto input is refused" "1" \
+    "$("$GB"scale dscale=2 "$WORK/same.rsf" "$WORK/same.rsf" > /dev/null 2>&1; echo $?)"
+check "the input survived untouched" "same" \
+    "$(cmp -s "$WORK/a.rsf" "$WORK/same.rsf" && echo same || echo differs)"
+check "output onto input via -o is refused" "1" \
+    "$("$GB"scale dscale=2 -i "$WORK/same.rsf" -o "$WORK/same.rsf" > /dev/null 2>&1; echo $?)"
+check "an unbound math name is named" "1" \
+    "$("$GB"math output='input+y' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c "'y'.*y=file.rsf")"
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \
         "$checks" "$fail" "$skips" >&2

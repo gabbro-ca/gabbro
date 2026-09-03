@@ -99,6 +99,16 @@ def sample(fmt, shape):
 
 ## ---- direction 1: the C tools write, python reads -----------------------
 
+def zero_axis_refused(work):
+    '''a writer must not produce a header for an empty file.'''
+    try:
+        rsf.create(work / 'zero.rsf', axes=[0, 4], pack=True)
+        check('a zero-length axis is refused', False, 'no error')
+    except rsf.RsfError as exc:
+        check('a zero-length axis is refused', 'at least one sample' in str(exc),
+              str(exc))
+
+
 def c_writes_python_reads(build, work):
     '''gbdd converts a file we hand it; python must see the same values.'''
     src = work / 'seed.rsf'
@@ -242,6 +252,7 @@ def main():
 
     print('== C writes, python reads ==')
     c_writes_python_reads(args.build, work)
+    zero_axis_refused(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     ## the synthetic corpus rides along so that the edge cases live in

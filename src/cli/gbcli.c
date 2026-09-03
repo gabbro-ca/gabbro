@@ -11,6 +11,8 @@
 
 #include "fmt.h"
 #include "gbcli.h"
+
+#define GB_PATH_MAX_CLI 4096
 #include "tools.h"
 
 static int push_pos(gb_args *a, const char *v, gb_error *err)
@@ -144,7 +146,44 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
             }
         }
 
+        /* a positional that is exactly a parameter name is `n1 = 10`
+         * with spaces, or a forgotten value; never a file. */
+        if (tool != NULL && !tool->open_params &&
+            gb_param_find(tool, s) != NULL)
+            return gb_error_set(err, GB_E_USAGE,
+                                "'%s' is a parameter, not a file: write "
+                                "%s=value, no spaces", s, s);
         if (push_pos(a, s, err) != 0) return -1;
+    }
+
+    /* every bound value must parse as its declared type, here and
+     * not at first use: a tool that quietly took a default for
+     * n1=10.5 or n1=2147483648 would compute the wrong thing and say
+     * nothing about it. */
+    if (tool != NULL) {
+        int k;
+
+        for (k = 0; k < gb_dict_count(&a->opt); k++) {
+            const char     *key = gb_dict_key_at(&a->opt, k);
+            const char     *val = gb_dict_val_at(&a->opt, k);
+            const gb_param *p   = gb_param_find(tool, key);
+            int             iv;
+            double          dv;
+
+            if (p == NULL) continue;
+            if (strcmp(p->type, "int") == 0 && !gb_parse_int(val, &iv))
+                return gb_error_set(err, GB_E_USAGE,
+                                    "%s=%s is not an integer%s", key, val,
+                                    strchr(val, '.') != NULL || strchr(val, 'e') != NULL
+                                        ? "" : " (or is out of range)");
+            if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv))
+                return gb_error_set(err, GB_E_USAGE,
+                                    "%s=%s is not a number", key, val);
+            if (strcmp(p->type, "bool") == 0 &&
+                strchr("yYnNtTfF01", val[0] ? val[0] : 'x') == NULL)
+                return gb_error_set(err, GB_E_USAGE,
+                                    "%s=%s is not y or n", key, val);
+        }
     }
     /* the layout rule, from the two universal options: binary=beside
      * is the rare escape and says so; pack= is the one knob; unset,
@@ -372,14 +411,44 @@ const char *gbcli_input(const gb_args *a, int idx)
     return v;
 }
 
+/* the same file, by name or after resolving links. a missing output
+ * cannot be an input; a missing input is not this function's error. */
+static int same_file(const char *x, const char *y)
+{
+    char rx[GB_PATH_MAX_CLI], ry[GB_PATH_MAX_CLI];
+
+    if (strcmp(x, y) == 0) return 1;
+    if (realpath(x, rx) == NULL || realpath(y, ry) == NULL) return 0;
+    return strcmp(rx, ry) == 0;
+}
+
 const char *gbcli_output(const gb_args *a, int pos_idx)
 {
     const char *v = gb_dict_get(&a->opt, "output");
+    int         i;
 
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
+
+    /* a tool cannot read and overwrite one file: the truncation lands
+     * before the read, or after it by luck of buffering, and either
+     * way the input is gone. refused here, before anything opens. */
+    for (i = 0; i < a->npos; i++) {
+        if (i == pos_idx) continue;
+        if (same_file(a->pos[i], v)) goto clash;
+    }
+    {
+        const char *in = gb_dict_get(&a->opt, "input");
+
+        if (in != NULL && same_file(in, v)) goto clash;
+    }
     return v;
+clash:
+    fprintf(stderr, "%s: output '%s' is also an input; a tool cannot read "
+                    "and overwrite one file. write to another name, then "
+                    "mv\n", a->prog, v);
+    exit(1);
 }
 
 /* a small growable string for composing the history line. */

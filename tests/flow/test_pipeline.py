@@ -195,6 +195,19 @@ def main():
         check('the error suggests the near miss', "'j1'" in str(exc),
               str(exc))
 
+    ## a target that is also an input is refused at declaration, before
+    ## any redirect can truncate it.
+    try:
+        f = Flow(workdir=work / '.gabbro')
+        f.resolver = resolve
+        f.run(str(work / 'a.rsf'), inputs=[str(work / 'a.rsf')],
+              pipeline=[('smooth', {'rect1': 3})])
+        check('an output that is an input raises at declaration', False,
+              'no error')
+    except FlowError as exc:
+        check('an output that is an input raises at declaration',
+              'also one of its inputs' in str(exc), str(exc))
+
     ## an open-parameter tool (math binds expression names to files)
     ## takes keys nobody declared; validation must defer to the tool,
     ## exactly as the C parser's reject_unknown does.

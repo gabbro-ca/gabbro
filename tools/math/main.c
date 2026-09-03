@@ -214,6 +214,13 @@ int gb_tool_math(int argc, char **argv)
 
         if (vm[i].kind != V_FILE) continue;
         f = vm[i].file;
+        if (gbcli_str(&a, m.vars[i], NULL) == NULL) {
+            fprintf(stderr, "math: '%s' in the expression is not the "
+                            "input, a coordinate, or pi; bind it with "
+                            "%s=file.rsf\n", m.vars[i], m.vars[i]);
+            rc = 1;
+            goto done;
+        }
         vf[f] = gb_open_read(gbcli_str(&a, m.vars[i], NULL), &e);
         if (vf[f] == NULL) { rc = gbcli_fail("math", &e); goto done; }
         if (gb_format_get(vf[f]) != GB_NATIVE_FLOAT &&

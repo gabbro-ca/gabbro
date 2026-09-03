@@ -202,12 +202,49 @@ int main(void)
         gbcli_free(&a);
     }
 
-    /* defaults come back when a key is absent or unparseable. */
+    /* a value that does not parse as its declared type is refused at
+     * parse time, never quietly replaced by a default: n1=abc,
+     * n1=10.5, and an out-of-range n1 would otherwise compute the
+     * wrong thing and say nothing. */
     {
         char *v[] = { "t", "n1=abc" };
+        char *w[] = { "t", "n1=10.5" };
+        char *x[] = { "t", "n1=2147483648" };
+        char *y[] = { "t", "o2=abc" };
+        char *z[] = { "t", "json=maybe" };
+
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "not an integer") != NULL);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, w, &e), -1);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, x, &e), -1);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, y, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "not a number") != NULL);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, z, &e), -1);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* a bare parameter name as a positional is `n1 = 10` with spaces
+     * or a forgotten value, never a file. */
+    {
+        char *v[] = { "t", "n1", "=", "10" };
+
+        CHECK_INT(gbcli_parse(&a, &test_tool, 4, v, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "n1=value") != NULL);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* defaults come back when a key is absent. */
+    {
+        char *v[] = { "t", "n1=5" };
 
         parse(&a, 2, v);
-        CHECK_INT(gbcli_int(&a, "n1", 7), 7);
+        CHECK_INT(gbcli_int(&a, "n1", 7), 5);
         CHECK_INT(gbcli_int(&a, "absent", 9), 9);
         CHECK_INT(gbcli_has(&a, "n1"), 1);
         CHECK_INT(gbcli_has(&a, "absent"), 0);
