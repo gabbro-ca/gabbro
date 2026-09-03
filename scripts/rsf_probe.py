@@ -16,10 +16,10 @@ emits a JSON report to stdout with:
   formats:      distribution of data_format values
   esizes:       distribution of esize values
   ndim:         distribution of highest observed axis index
-  in_kinds:     how `in=` is used ("stdin", "sidecar @", "other path")
-  sep_bytes:    hex of header/payload separator when found (else null)
-  payload_ok:   #files whose declared shape matches sidecar payload size
-  payload_bad:  same but with mismatch
+  in_kinds:     how `in=` is used ("stdin", "binary @", "other path")
+  sep_bytes:    hex of header/binary separator when found (else null)
+  binary_ok:   #files whose declared shape matches binary size
+  binary_bad:  same but with mismatch
   unparsed:     count of lines that are not key=value tokens
 '''
 import argparse
@@ -29,7 +29,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-## per PLAN.md sect. 4.1 hypothesis: header/payload separator when the
+## per PLAN.md sect. 4.1 hypothesis: header/binary separator when the
 ## binary is inlined after the ASCII header in the same stream.
 sep_bytes_hypothesis = b'\x0c\x0c\x04'
 
@@ -56,7 +56,7 @@ def scan_paths(inputs):
             yield pp
 
 def parse_header(raw: bytes):
-    '''return (ascii_header_text, payload_offset_or_None, sep_seen).'''
+    '''return (ascii_header_text, binary_offset_or_None, sep_seen).'''
     idx = raw.find(sep_bytes_hypothesis)
     if idx >= 0:
         return raw[:idx].decode('latin-1', errors='replace'), idx + len(sep_bytes_hypothesis), True
@@ -84,13 +84,13 @@ def classify_in(v: str, rsf_path: Path):
     if v == 'stdin':
         return 'stdin'
     if v.endswith('@'):
-        return 'sidecar @'
+        return 'binary @'
     if v.endswith('.rsf@'):
-        return 'sidecar @'
+        return 'binary @'
     return 'other path'
 
-def sidecar_size(rsf_path: Path, in_val: str):
-    '''best effort: return size (bytes) of the referenced payload, or None.'''
+def binary_size(rsf_path: Path, in_val: str):
+    '''best effort: return size (bytes) of the referenced binary, or None.'''
     candidate = Path(in_val)
     if not candidate.is_absolute():
         candidate = rsf_path.parent / candidate
@@ -108,8 +108,8 @@ def probe(paths):
         'ndim':        Counter(),
         'in_kinds':    Counter(),
         'sep_bytes':   None,
-        'payload_ok':  0,
-        'payload_bad': 0,
+        'binary_ok':  0,
+        'binary_bad': 0,
         'unparsed':    0,
         'note':        {},
     }
@@ -125,7 +125,7 @@ def probe(paths):
             continue
         report['files'].append(str(p))
 
-        text, payload_at, sep_seen = parse_header(raw)
+        text, binary_at, sep_seen = parse_header(raw)
         if sep_seen and report['sep_bytes'] is None:
             report['sep_bytes'] = sep_bytes_hypothesis.hex()
 
@@ -155,8 +155,8 @@ def probe(paths):
         if 'in' in latest:
             kind = classify_in(latest['in'], p)
             report['in_kinds'][kind] += 1
-            if kind == 'sidecar @':
-                sz = sidecar_size(p, latest['in'])
+            if kind == 'binary @':
+                sz = binary_size(p, latest['in'])
                 if sz is not None and 'esize' in latest:
                     try:
                         want = int(latest['esize'])
@@ -165,9 +165,9 @@ def probe(paths):
                             if nk in latest and latest[nk].isdigit():
                                 want *= int(latest[nk])
                         if sz == want:
-                            report['payload_ok'] += 1
+                            report['binary_ok'] += 1
                         else:
-                            report['payload_bad'] += 1
+                            report['binary_bad'] += 1
                             report['note'].setdefault('size_mismatch', []).append(
                                 {'file': str(p), 'expected': want, 'actual': sz})
                     except (ValueError, KeyError):

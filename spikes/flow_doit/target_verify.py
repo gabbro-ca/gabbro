@@ -53,11 +53,11 @@ def targets_unchanged(task, values):
 def verifying_tool(name, inputs, output, params):
     '''the same mock tool, but it returns the target hashes so doit
     saves them for the checker above.'''
-    payload = name.encode() + _hash_of(inputs, params)
+    binary = name.encode() + _hash_of(inputs, params)
     Path(output).parent.mkdir(parents=True, exist_ok=True)
-    Path(output).write_bytes(payload)
+    Path(output).write_bytes(binary)
     return {'_target_hashes': {
-        output: hashlib.blake2b(payload, digest_size=16).hexdigest()}}
+        output: hashlib.blake2b(binary, digest_size=16).hexdigest()}}
 
 def build_verifying(workdir: Path, n_shots: int = 10):
     import struct

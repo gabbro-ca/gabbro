@@ -43,3 +43,14 @@ name = "verbose"
 type = "bool"
 default = "false"
 doc  = "report more about what is happening"
+
+[[param]]
+name = "pack"
+type = "bool"
+default = "false"
+doc  = "write the binary inline after the header, one self-contained file; unset, a named output splits under GB_DATAPATH"
+
+[[param]]
+name = "binary"
+type = "string"
+doc  = "beside: put the binary next to the header as <name>@ (rare; packed is better when the two travel together)"

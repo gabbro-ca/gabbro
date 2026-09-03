@@ -35,8 +35,8 @@ reference binaries show, verified black-box during development.
 ## Strictness the reference lacks
 
 - **`put` never resizes**: the axes it writes must multiply to the
-  element count the payload holds, and the keys that describe the
-  payload itself (`in=`, `esize=`, `data_format=`) are refused; `dd`
+  element count the binary holds, and the keys that describe the
+  binary itself (`in=`, `esize=`, `data_format=`) are refused; `dd`
   changes those.
 - **Selections are validated before anything is written.** A
   `window`, `cut`, or `pad` that reaches outside the input, selects
@@ -63,6 +63,30 @@ reference binaries show, verified black-box during development.
   float, so low-order bits can differ from a reference pipeline that
   accumulated in float. Comparisons belong at `rtol=1e-6`, per
   PLAN sect. 5.5.
+
+## Where the binary goes
+
+- **Pipes pack.** A tool writing to a pipe puts the binary inline
+  after the header, `in="stdin"`. The reference writes the binary
+  of every pipe stage to `DATAPATH` under an invented name
+  (`sfwindow349tgiuj5g`), which nothing ever removes; that is the
+  orphan problem, and packing is the fix. A shell redirect is a
+  named output here, not a pipe.
+- **`GB_DATAPATH`, not `DATAPATH`.** Our tools never read
+  `DATAPATH`. `GB_DATAPATH` is your own scratch root for split
+  outputs (`/scratch/$USER/gabbro`), and under it the layout mirrors
+  the header's own location (`myhome/<rest>/<name>@`, or `<real
+  absolute dir>/<name>@`), so a binary names its header, never
+  collides, and inverts exactly: `gb orphans` walks the root and
+  lists what is stale. No random names.
+- **A named output with nothing set is refused**, naming
+  `GB_DATAPATH` and `pack=y`, rather than quietly writing beside
+  the header. `binary=beside` forces that layout and warns.
+- **`pack=y` on every tool** writes one self-contained file; the
+  reference needs `datapath=stdin` for the same thing.
+- **Reading is unchanged.** Both readers follow `in=`, so every
+  layout above, and every file the reference writes, reads back on
+  both sides.
 
 ## Header cosmetics
 

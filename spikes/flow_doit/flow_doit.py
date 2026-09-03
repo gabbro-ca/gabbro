@@ -33,9 +33,9 @@ def _hash_of(paths, params):
 def mock_tool(name: str, inputs, output, params):
     '''identical to the bespoke spike's mock tool, so the two engines
     are compared over the same work.'''
-    payload = name.encode() + _hash_of(inputs, params)
+    binary = name.encode() + _hash_of(inputs, params)
     Path(output).parent.mkdir(parents=True, exist_ok=True)
-    Path(output).write_bytes(payload)
+    Path(output).write_bytes(binary)
 
 stages = ['dd', 'window', 'bandpass', 'nmo', 'stack']
 stage_params = {

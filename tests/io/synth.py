@@ -18,6 +18,7 @@ write_corpus, so a case added here is covered by both without either
 being edited.
 '''
 import math
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -45,7 +46,7 @@ def _vals(fmt, shape):
 
 
 ## name -> (data_format, axes). shapes stay small; the point is the
-## metadata, not the payload. axes are (n, d, o, label, unit) innermost
+## metadata, not the binary. axes are (n, d, o, label, unit) innermost
 ## first, matching rsf.Axis.
 CASES = {
     'f2d.rsf': ('native_float', [
@@ -84,10 +85,14 @@ CASES = {
 
 def write_corpus(outdir):
     '''write every case into outdir; returns the sorted names.'''
+    warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     for name, (fmt, axes) in CASES.items():
-        with rsf.create(outdir / name, axes=axes, data_format=fmt) as w:
+        ## corpus files as found in the wild: header and binary side
+        ## by side, which the golden texts pin as in="<name>@".
+        with rsf.create(outdir / name, axes=axes, data_format=fmt,
+                        binary='beside') as w:
             w.array[:] = _vals(fmt, w.shape)
     return sorted(CASES)
 

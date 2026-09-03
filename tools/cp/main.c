@@ -12,7 +12,7 @@
 
 #define CHUNK 65536
 
-static const char *summary = "Copy a file, header and payload.";
+static const char *summary = "Copy a file, header and binary.";
 
 static void usage(void)
 {
@@ -21,8 +21,8 @@ static void usage(void)
             "usage: %scp in.rsf out.rsf\n"
             "       %scp < in.rsf > out.rsf\n"
             "\n"
-            "The payload is copied byte for byte and the header is\n"
-            "rewritten, so the copy states its own payload location\n"
+            "The binary is copied byte for byte and the header is\n"
+            "rewritten, so the copy states its own binary location\n"
             "rather than pointing at the original's.\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
@@ -77,7 +77,7 @@ int gb_tool_cp(int argc, char **argv)
     if (gb_copy_meta(in, out, &e) != 0) { rc = gbcli_fail("cp", &e); goto done; }
 
     if (gb_format_get(in) == GB_ASCII_FLOAT) {
-        /* an ascii payload has no fixed element width, so it is copied
+        /* an ascii binary has no fixed element width, so it is copied
          * by value and re-emitted rather than by raw bytes. */
         for (;;) {
             float   buf[4096];

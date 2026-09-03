@@ -17,7 +17,12 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -71,7 +76,7 @@ def main():
         for name in ('window', 'spike', 'put', 'math'):
             p = subprocess.run([str(gb), name, '--describe'],
                                capture_output=True, text=True,
-                               env=dict(os.environ, DATAPATH=''))
+                               env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
             d = json.loads(p.stdout)
             declared = {q['name'] for q in d['params']}
             fn = getattr(T, name + '_' if name == 'in' else name)

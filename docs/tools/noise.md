@@ -7,7 +7,7 @@ Add random noise, or replace the data with it.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `seed=` | int | 0 | random seed; the same seed always makes the same noise |
+| `seed=` | int | 0 | random seed; the same seed always makes the same noise, and with no seed= given it is 0 every run: two runs without a seed are identical, so give each realisation its own seed |
 | `type=` | enum | normal | normal or uniform |
 | `var=` | float | 1 | variance of the normal noise |
 | `range=` | float | 1 | half-width of the uniform noise |

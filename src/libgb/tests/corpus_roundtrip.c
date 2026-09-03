@@ -4,7 +4,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  *
  * read every .rsf file in a directory, write each one back out, and
- * compare the payloads byte for byte. this is the read-side half of
+ * compare the binaries byte for byte. this is the read-side half of
  * the Phase 1 exit criterion in PLAN.md sect. 8.
  *
  * the corpus is real user data and is never committed, so this runs
@@ -72,16 +72,16 @@ static int roundtrip(const char *src, const char *dst)
     }
 
     if (gb_format_get(in) == GB_ASCII_FLOAT) {
-        fprintf(stderr, "SKIP  %s: ascii payload is compared by value, "
+        fprintf(stderr, "SKIP  %s: ascii binary is compared by value, "
                         "not by byte\n", src);
         gb_close(in, &e);
         return 0;
     }
 
     want = gb_size(in) * (int64_t)gb_esize(in);
-    if (gb_payload_bytes(in) != want) {
-        fprintf(stderr, "HDR   %s: declared %lld bytes, payload holds %lld\n",
-                src, (long long)want, (long long)gb_payload_bytes(in));
+    if (gb_binary_bytes(in) != want) {
+        fprintf(stderr, "HDR   %s: declared %lld bytes, binary holds %lld\n",
+                src, (long long)want, (long long)gb_binary_bytes(in));
         gb_close(in, &e);
         return 1;
     }
@@ -147,7 +147,7 @@ static int roundtrip(const char *src, const char *dst)
 
         if (a < 0 || b < 0) { rc = 2; break; }
         if (a != b || (a > 0 && memcmp(buf, back, (size_t)a) != 0)) {
-            fprintf(stderr, "PAY   %s: rewritten payload differs\n", src);
+            fprintf(stderr, "PAY   %s: rewritten binary differs\n", src);
             rc = 1;
             break;
         }

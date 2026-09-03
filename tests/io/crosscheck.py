@@ -26,10 +26,16 @@ the corpus is user data and is never committed (PLAN sect. 5.5).
 import argparse
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -72,7 +78,7 @@ def same_num(a, b):
 def run(build, tool, *args, stdin=None):
     exe = Path(build) / f'gb{tool}'
     p = subprocess.run([str(exe), *args], capture_output=True,
-                       stdin=stdin, env={'DATAPATH': '', 'PATH': '/usr/bin:/bin'})
+                       stdin=stdin, env={'GB_DATAPATH': GB_DATAPATH_DIR, 'PATH': '/usr/bin:/bin'})
     return p.returncode, p.stdout.decode(), p.stderr.decode()
 
 

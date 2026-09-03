@@ -25,6 +25,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
@@ -49,7 +53,7 @@ def run(build, tool, *args, out=None):
     cmd = [str(Path(build) / 'gb'), tool] + [str(a) for a in args]
     if out is not None:
         cmd.append(str(out))
-    env = dict(os.environ, DATAPATH='')
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
     return subprocess.run(cmd, capture_output=True, text=True, env=env)
 
 
@@ -681,7 +685,7 @@ def test_pipeline(build, work):
         f'"{gb}" smooth rect1=3 | '
         f'"{gb}" attr --json',
         shell=True, capture_output=True, text=True,
-        env=dict(os.environ, DATAPATH=''))
+        env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
     check('pipeline runs', p.returncode == 0, p.stderr)
     if p.returncode != 0:
         return

@@ -33,7 +33,12 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -48,7 +53,7 @@ def report(tool, path):
     with open(path, 'rb') as fin:
         p = subprocess.run([str(tool)], stdin=fin, capture_output=True,
                            timeout=60, cwd=path.parent,
-                           env={**os.environ, 'DATAPATH': ''})
+                           env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
     return p.returncode, p.stdout
 
 

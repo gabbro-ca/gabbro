@@ -3,4 +3,4 @@
 # Provenance: original work.
 
 name    = "cp"
-summary = "Copy a file, header and payload."
+summary = "Copy a file, header and binary."

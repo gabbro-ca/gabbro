@@ -9,7 +9,7 @@
 #include "gb/file.h"
 
 /* copy the shape, the format, and every free key from one handle to
- * another. the keys that describe where the payload lives are left
+ * another. the keys that describe where the binary lives are left
  * alone, because the destination owns its own answer to that. */
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
 

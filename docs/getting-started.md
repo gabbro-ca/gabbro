@@ -19,18 +19,100 @@ links to it, so `gb window` and `gbwindow` are the same thing.
 (CMake works too, `cmake -B build && cmake --build build`, and ci
 builds both ways; make is the shorter path.)
 
+To use it from anywhere, install it and put one directory on PATH:
+
+```sh
+make install PREFIX=$HOME/.local    # or cmake --install build --prefix ...
+```
+
+That places `gb` and the links in `$PREFIX/bin`, the python package
+in `$PREFIX/lib/gabbro/python`, where the launcher looks for it on
+its own, and the bash completion. Nothing needs sourcing: PATH is
+the whole environment, so `gb run` works from any directory. The
+install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
+sites that use environment modules (`module use
+$PREFIX/share/modulefiles`, then `module load gabbro`); it prepends
+`bin` to PATH and nothing else, so it sits beside a Madagascar module
+without touching it. For `import gabbro` in your own scripts, `pip
+install -e .` (pure python, numpy only).
+
 ## The file format
 
 An `.rsf` file is a small text header describing a hypercube: axis
 lengths `n1= n2= ...` (axis 1 varies fastest), sampling `d#=`,
 origins `o#=`, labels, and a `data_format`. The samples themselves
-live wherever the header's `in=` points: a sidecar file next to the
-header, or inline after the header when a tool writes to a pipe.
+are the binary, and the header's `in=` says where it is: inline
+after the header (`in="stdin"`, a packed file), or a separate file
+named `<name>@`. A reader follows `in=` and nothing else, so every
+layout below reads back with gabbro and with Madagascar alike.
 
-Set `DATAPATH=/some/scratch/` to steer sidecar payloads to fast or
-big storage; unset, the payload sits beside its header. Every tool
-reads stdin and writes stdout by default, which is what makes the
-pipelines below work.
+Where a writer puts the binary is one rule, shared by every tool,
+by `rsf.create` in python, and by the flow engine:
+
+| output | `pack=` | `GB_DATAPATH` | result |
+|---|---|---|---|
+| a pipe or a terminal | ignored | ignored | packed, always |
+| named file or redirect | `y` | ignored | packed |
+| named file or redirect | unset or `n` | set | header there, binary in the mirror |
+| named file or redirect | unset or `n` | unset | refused, naming `GB_DATAPATH` and `pack=y` |
+| named file or redirect | any, with `binary=beside` | ignored | `<name>@` next to the header, with a warning |
+
+A pipe has nothing to name a binary by, so it packs; that is what
+makes the pipelines below work, and it is why a gabbro pipeline
+never litters scratch with `sfwindow349tgiuj5g`-style leftovers. A
+shell redirect (`> out.rsf`) has a file behind it and is treated as
+the named output it is.
+
+`GB_DATAPATH` is a scratch directory, absolute, and the only
+variable gabbro reads for placement; Madagascar's `DATAPATH` is
+left to Madagascar. Under it the mirror is the header's own
+location, so a binary found on scratch names its header, two
+headers with one name in two places never share, and the mapping
+runs backwards exactly, which is what `gb orphans` relies on:
+
+```
+~/proj/shots/s01.rsf            ->  $GB_DATAPATH/myhome/proj/shots/s01.rsf@
+/beegfs/projects/x/s01.rsf      ->  $GB_DATAPATH/beegfs/projects/x/s01.rsf@
+```
+
+The header records the absolute binary path in `in=`. Home is the
+passwd entry, spelled `myhome`, and the header's directory is
+resolved first, so a symlinked spelling lands where the header
+really is. Names are always the header's own name plus `@`; there is
+no random suffix, ever. A header written inside `GB_DATAPATH` itself
+is written by the same rule and earns a loud caution on stderr:
+binaries live there, work does not.
+
+### Where are my binaries, and what is orphaned
+
+This is the practice the layout exists for. Four points:
+
+1. **`export GB_DATAPATH=/scratch/$USER/gabbro`**, a directory of
+   your own that holds gabbro binaries and nothing else. Then `du
+   -sh` on it is your footprint, `gb orphans` sees only gabbro's
+   files, and removing it loses only bytes a flow can regenerate.
+   This is the preferred setting. A root shared between users, or
+   Madagascar's `DATAPATH` root itself, may cause issues: other
+   people's files and other tools' files in the scan, and
+   permissions you do not hold.
+2. **Work in home or a project directory, never in scratch.**
+   Scripts, flow files, and headers are small and belong on
+   backed-up storage; scratch is for the bytes. The caution above
+   fires if you forget.
+3. **Anything that must survive a scratch purge or a move to
+   another machine: `pack=y`.** One file, nothing to lose.
+4. **When things are out of whack, three tools answer three
+   questions.** `gbin x.rsf` says where one file's binary is (`in=`).
+   `gb orphans` walks `GB_DATAPATH`, inverts every binary to the
+   header it belongs to, and lists the ones whose header is gone or
+   now points elsewhere, with sizes; `gb orphans --remove` deletes
+   those and nothing else. `gb lineage x.rsf` says how a file was
+   made, from its provenance sidecars. None of the three needs a
+   flow file.
+
+`binary=beside` is the rare escape for a header and binary that
+must sit side by side; a packed file is the better answer whenever
+the two travel together, and the tool says so on stderr.
 
 ## A first pipeline
 
@@ -44,6 +126,12 @@ gbdisfil count=10 smooth.rsf    # the first ten values, as text
 
 Every value that pipeline reports has a closed form; the derivation
 is in `tests/tools/test_reference.py` under `test_pipeline`.
+
+Nothing here reads a clock. `gbnoise` with no `seed=` uses seed 0
+every run, so two runs without a seed are identical; give each
+realisation its own (`seed=1`, `seed=2`, ...). Coming from
+Madagascar, where `sfnoise` seeds from the time of day, this is the
+one habit to change.
 
 ## The grammar
 
@@ -93,7 +181,7 @@ sys.path.insert(0, 'python')
 from gabbro.io import rsf
 f = rsf.RsfFile('smooth.rsf')
 print(f.shape)                  # numpy order: slowest axis first
-data = f.array                  # a numpy view of the payload
+data = f.array                  # a numpy view of the binary
 
 from gabbro import tools
 tools.window(n1=400, j1=2)      # ('window', {'n1': 400, 'j1': 2})
@@ -155,7 +243,15 @@ sidecar is somebody else's and is never touched.
 
 On a SLURM cluster the same flow file runs unchanged; declare what
 tasks need with `Resources` (per task, or `f.resources` for the
-flow) and pick an executor:
+flow) and pick an executor. Partition and account are facts about
+the site, not about the flow, so leave them out of `Resources` and
+let `sbatch` read its own variables:
+
+```sh
+export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>   # once per project shell
+```
+
+A `Resources` value, when set, wins over them.
 
 ```sh
 gb run --executor slurm           # submit and exit: f.map groups as sbatch
@@ -175,6 +271,13 @@ inputs in as trusted (hashed once, never rehashed) and `f.map`
 fans one pipeline over them, one task per element, which the
 array executor submits as one `sbatch --array` per thousand.
 
+The same drawings answer "where did this file come from" for a
+file found on disk, no flow file needed: `gb lineage shot.rsf`
+lists its ancestors from the sidecars, `--tree`, `--boxy`, and
+`--dot` draw them, and `gbin --boxy shot.rsf` is the same thing
+spelled from the tool side. A file without a sidecar contributes
+its header's history lines, a file with neither is a leaf.
+
 `--tree` carries the rebuild cause on every line, and `--dot` emits
 a graphviz digraph on stdout (`gb plan --dot | dot -Tsvg`).
 `--boxy` is a layered box rendering, one row of boxes per DAG
@@ -193,6 +296,12 @@ decimating 1000 samples by `j1=4` leaves 250, fewer than the
 `n1=400` the stage asks to keep, and the error names the stage. The
 refusal is the contract: a mistake costs a clear error, never a
 stale or corrupt output.
+A flow output is packed by default, one file per target; set
+`pack=False` on a task (`f.run(..., pack=False)`) or `f.pack = False`
+for the flow to split it, and the binary goes to the `GB_DATAPATH`
+mirror by the same rule as above. Never part of a task key: it moves
+bytes, it does not change them.
+
 Every output gets an `out.rsf.prov.json` sidecar (schema
 `gabbro.prov/1`, see `docs/specs/gabbro-prov-1.md`) recording the
 tool (per stage, for a pipeline), its parameters, input digests,
@@ -205,7 +314,7 @@ instead of trusting stat fingerprints.
 
 ## When something refuses
 
-The tools fail loudly and early on purpose: a truncated payload, a
+The tools fail loudly and early on purpose: a truncated binary, a
 window outside the input, a shape mismatch between inputs, or a
 reshape that changes the element count is an error before any
 output exists, not a corrupt file after. If a tool says "run dd

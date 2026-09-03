@@ -69,7 +69,7 @@ claim is measured where a reviewer can rerun it, not asserted):
 | 50-node reference flow, plan, warm cache | 1.67 ms | 100 ms |
 | 5000-node linear chain, plan | 1.89 ms | 2000 ms |
 
-The warm number includes the payload-aware digests of §3.5, which
+The warm number includes the binary-aware digests of §3.5, which
 roughly doubled it (0.71 ms before). Correctness bought with a
 millisecond, against a budget of one hundred.
 
@@ -114,28 +114,28 @@ One `<output>.prov.json` per target, written by `Flow.run()` after
 the cache record; `docs/specs/gabbro-prov-1.md` is the normative
 schema (`gabbro.prov/1`), including growth rules for the Phase 4
 fields. A failing task discards the sidecar with the output and
-payload, so a `.prov.json` never describes a result that no longer
+binary, so a `.prov.json` never describes a result that no longer
 exists. Covered in `tests/flow/test_real_tool.py` (six checks) and
 `test_cli.py`; both the writer and the discard were mutation-tested
 (disable each, watch the checks fail, restore).
 
 ### 3.5 The adversarial suite, and what it found
 
-`tests/flow/adversarial.py`, nine scenarios: payload edited behind
+`tests/flow/adversarial.py`, nine scenarios: binary edited behind
 an unchanged header, the same with size and mtime_ns preserved, an
-intermediate payload corrupted, a final payload deleted, an input
-payload missing, a same-size swap with a backdated mtime, the tool
+intermediate binary corrupted, a final binary deleted, an input
+binary missing, a same-size swap with a backdated mtime, the tool
 binary swapped in place with stat preserved, the cache db corrupted,
 and the cache db deleted mid-run.
 
 **Run before any fix, six were CRITICAL false negatives and one
 crashed the engine.** The engine hashed only the file a task names;
-every attack through the rsf payload sidecar succeeded. The fixes:
+every attack through the rsf binary succeeded. The fixes:
 
 - `Cache.file_digest()` resolves a header's `in=` binding
   (conservatively: small, all-ascii-printable, no inline separator)
-  and folds the payload into every input and output digest, header
-  hashed in full, payload through the stat tiering, which is PLAN
+  and folds the binary into every input and output digest, header
+  hashed in full, binary through the stat tiering, which is PLAN
   sect. 6.4's rsf note implemented.
 - A corrupt `cache.db` is moved aside with a warning and the run
   starts empty (a full rebuild); an unreadable task record reads as
@@ -168,9 +168,9 @@ recorded in `tests/flow/README.md` and in `6be5caa`'s message.
 
 ## 5. Deliberate deviations, in the order you should care
 
-1. **The sidecar detection is a heuristic.** `file_digest()` treats
+1. **The binary detection is a heuristic.** `file_digest()` treats
    a file as an rsf header if it is at most 64 KB, decodes as
-   printable ascii, has no inline-payload separator, and binds
+   printable ascii, has no inline-binary separator, and binds
    `in=`. A text input that coincidentally matches folds the named
    file into its digest: strictly an over-rebuild risk, never an
    under-rebuild, and only when the named path exists. The
@@ -207,7 +207,7 @@ recorded in `tests/flow/README.md` and in `6be5caa`'s message.
    list.
 6. **The adversarial suite imports the engine directly** rather
    than going through the adapter surface of `scenarios.py`. The
-   attacks target sidecar semantics and the sqlite file, which the
+   attacks target binary semantics and the sqlite file, which the
    adapter vocabulary cannot express. The mutation rule still binds
    through the runner's `--engine mutant-never`.
 
@@ -279,7 +279,7 @@ the plan budgets at 1.53 ms and 1.79 ms against 100 and 2000. The
 sect. 2 walkthrough ran in an empty directory: plan explained, the
 second run was a no-op, `why` named the edited parameter, a failing
 task discarded its output and sidecar, and the sidecars carry the
-`header+payload` dual digests of §3.5. The subcommand-shadow guard
+`header+binary` dual digests of §3.5. The subcommand-shadow guard
 was independently mutation-tested (a `tools/plan/tool.toml` fixture
 fails codegen with the ADR 0010 message). ci green at `99ff972` was
 confirmed, including that the one red run is this packet's own
@@ -291,11 +291,11 @@ Disposition of the sect. 5 items, in order:
    tightens classification structurally, requiring the candidate to
    bind `n1` and `esize`/`data_format` alongside `in=`, which kills
    the coincidental-text false positive with no false-negative
-   risk. A size-equality gate (payload bytes must equal the product
+   risk. A size-equality gate (binary bytes must equal the product
    of the dimensions) was considered and rejected: a truncated
-   payload would fail the equality, declassify the header, and
+   binary would fail the equality, declassify the header, and
    reopen the exact hole scenarios a03/a04 closed. Dimension-size
-   disagreement is already caught through the folded payload stat
+   disagreement is already caught through the folded binary stat
    and hash.
 2. **Upheld.** Phase 3 passes with the serial executor; the rebuild
    decision is what the criterion tests and it is executor-

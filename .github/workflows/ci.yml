@@ -191,7 +191,7 @@ jobs:
         run: python3 -B tests/flow/test_slurm.py
 
       ## the criterion says zero false-negative rebuilds, tested
-      ## adversarially. payload swaps behind unchanged headers,
+      ## adversarially. binary swaps behind unchanged headers,
       ## stat-preserving forgeries, backdated mtimes, in-place binary
       ## swaps, and cache corruption or loss mid-run.
       - name: adversarial false-negative suite

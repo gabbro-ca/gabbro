@@ -17,6 +17,8 @@
 ##     make test                   build and run the tests
 ##     make asan                   rebuild with asan + ubsan, then test
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
+##     make install PREFIX=<dir>   gb, the gb* links, the python package,
+##                                 the completion file, and a modulefile
 ##     make clean
 ##
 ## -Werror is off here on purpose: this path exists to work on an
@@ -28,6 +30,8 @@ PYTHON  ?= python3
 BUILD   ?= build-make
 CORPUS  ?=
 WERROR  ?=
+PREFIX  ?= /usr/local
+DESTDIR ?=
 
 WARN     = -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes
 OPT     ?= -O2 -g
@@ -68,6 +72,15 @@ NAME_DEFS   = -DGB_NAME='"$(PROJ_NAME)"' -DGB_CLI_PREFIX='"$(CLI_PREFIX)"'
 
 SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
 
+## the install layout. the launcher probes $(PREFIX)/lib/$(PROJ_NAME)/python
+## from $(PREFIX)/bin on its own (src/cli/main.c), so an installed tree
+## needs PATH and nothing else; the modulefile says exactly that.
+VERSION := $(shell sed -n 's/^#define GB_VERSION "\([^"]*\)".*/\1/p' src/cli/gbcli.h)
+BINDIR   = $(DESTDIR)$(PREFIX)/bin
+PYDIR    = $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME)/python
+COMPDIR  = $(DESTDIR)$(PREFIX)/share/bash-completion/completions
+MODDIR   = $(DESTDIR)$(PREFIX)/share/modulefiles/$(PROJ_NAME)
+
 LIB_SRC = src/libgb/dict.c  \
           src/libgb/error.c \
           src/libgb/file.c  \
@@ -107,7 +120,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm flowmap clean
+.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm flowmap clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -225,6 +238,20 @@ corpus: $(CORPUS_BIN)
 	fi
 	@mkdir -p $(SCRATCH)/corpus
 	@DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
+
+install: tools
+	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR)
+	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_PREFIX)
+	@for t in $(TOOL_NAMES); do ln -sf $(CLI_PREFIX) $(BINDIR)/$(CLI_PREFIX)$$t; done
+	@rm -rf $(PYDIR)/$(PROJ_NAME)
+	@cp -R python/$(PROJ_NAME) $(PYDIR)/
+	@find $(PYDIR) -name __pycache__ -type d -prune -exec rm -rf {} +
+	install -m 644 completions/$(CLI_PREFIX).bash $(COMPDIR)/$(CLI_PREFIX)
+	@sed -e 's|@PREFIX@|$(PREFIX)|g' -e 's|@VERSION@|$(VERSION)|g' \
+	     -e 's|@NAME@|$(PROJ_NAME)|g' meta/modulefile.in > $(MODDIR)/$(VERSION)
+	@echo "installed $(PROJ_NAME) $(VERSION) under $(PREFIX)"
+	@echo "  PATH:   $(PREFIX)/bin"
+	@echo "  module: module use $(PREFIX)/share/modulefiles && module load $(PROJ_NAME)"
 
 clean:
 	rm -rf $(BUILD) $(BUILD)-asan

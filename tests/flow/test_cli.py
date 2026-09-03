@@ -23,7 +23,12 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 fails  = []
 checks = 0
@@ -179,7 +184,7 @@ def main():
     ## repo beyond what the binary can discover from its own path.
     env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
     env['GB_TEST_BUILD'] = str(build)
-    env['DATAPATH']      = ''
+    env['GB_DATAPATH']   = GB_DATAPATH_DIR
 
     def run(*argv, expect=0):
         p = subprocess.run([str(gb), *argv], cwd=work, env=env,
@@ -300,7 +305,7 @@ def main():
           f'exit {p.returncode}:\n{p.stdout}')
 
     ## --trust-inputs: the seed is declared immutable, so editing its
-    ## payload behind the flag is invisible (that is the contract),
+    ## binary behind the flag is invisible (that is the contract),
     ## while a plain plan sees the change.
     run('run')
     (work / 'seed.rsf@').write_bytes(struct.pack('<6f', *range(7, 13)))
@@ -323,7 +328,8 @@ def main():
           (work / 'ints.rsf.prov.json').exists())
     check('the conversion happened',
           (work / 'ints.rsf').exists() and
-          'data_format="native_int"' in (work / 'ints.rsf').read_text())
+          'data_format="native_int"' in
+          (work / 'ints.rsf').read_bytes().split(b'\x0c\x0c\x04')[0].decode())
 
     p = run('run')
     check('a second run is a no-op', '0 task(s) ran' in p.stdout, p.stdout)

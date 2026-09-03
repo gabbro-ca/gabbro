@@ -36,12 +36,12 @@ sect. "Third pass"; the load-bearing ones:
 
 ## Decision
 
-**Define compatibility as payload byte identity plus value equivalence.
+**Define compatibility as binary byte identity plus value equivalence.
 Do not pursue byte-identical header text.**
 
 Three levels, decided separately:
 
-- **L1, payload byte identity: required.** For `native_*` and `xdr_*`,
+- **L1, binary byte identity: required.** For `native_*` and `xdr_*`,
   the bytes gabbro writes are byte-for-byte what m8r would write for the
   same array. This is the level that actually matters to a downstream
   consumer, and it is free.
@@ -56,7 +56,7 @@ Ryu-style; a trimmed `%.17g` is an acceptable fallback). For ordinary
 values such as `0.004`, `0.1`, and `0`, this is byte-identical to m8r's
 `%g` output anyway. It diverges only where m8r would have lost digits.
 
-`ascii_float` payloads use the same shortest-round-trip tokens, laid out
+`ascii_float` binaries use the same shortest-round-trip tokens, laid out
 eight per line with a trailing space before each newline, matching m8r's
 layout so that diffs between the two align. Byte identity is not claimed
 for this format, for the same precision reason.

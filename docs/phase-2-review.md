@@ -105,7 +105,7 @@ against another implementation's committed output. By tool:
   goldens, the corpus round-trip, and parity_in.
 
 Local-only, by policy: every tool that has a reference binary was
-also black-box compared against it during development (payloads
+also black-box compared against it during development (binaries
 byte-identical on the probed cases); those runs are not in ci and
 their outputs are not in the tree.
 

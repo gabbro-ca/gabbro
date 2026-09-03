@@ -77,7 +77,7 @@ of the core mechanism. It has:
 Both comfortably beat the `PLAN.md` sect. 8 Phase 3 exit criterion
 (50 nodes in < 100 ms; 5000 nodes in < 2 s). The warm-cache 1 ms
 number is the load-bearing one; that includes topo sort, key
-computation for every task, sidecar hash verification, and SQLite
+computation for every task, binary hash verification, and SQLite
 lookup per node.
 
 ### Rebuild-detection scenarios

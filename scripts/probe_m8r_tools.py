@@ -33,7 +33,7 @@ def runner(work: Path, bindir: str):
     if bindir:
         env['PATH'] = bindir + os.pathsep + env['PATH']
     ## a trailing separator matters: the writer concatenates rather than
-    ## joins, so a missing one puts payloads beside the directory.
+    ## joins, so a missing one puts binaries beside the directory.
     env['DATAPATH'] = str(work) + os.sep
 
     def run(cmd, stdin_path=None, timeout=30):

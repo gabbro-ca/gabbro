@@ -9,7 +9,7 @@
 
 /* keys the destination handle derives for itself. copying them across
  * would either be ignored or, worse, point the new header at the old
- * file's payload. */
+ * file's binary. */
 static int is_own_key(const char *k)
 {
     static const char *stems[] = { "n", "d", "o", "label", "unit" };

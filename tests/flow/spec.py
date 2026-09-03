@@ -43,7 +43,7 @@ IMPLICIT_DEFAULTS = {
 
 ## the environment an engine is allowed to notice. anything outside
 ## this list must not affect a task key, or the cache never hits.
-ENV_ALLOWLIST = ['OMP_NUM_THREADS', 'GB_DATAPATH']
+ENV_ALLOWLIST = ['OMP_NUM_THREADS']
 
 
 @dataclass
@@ -72,7 +72,7 @@ class FlowSpec:
         return [t.name for t in self.tasks]
 
 
-def mock_payload(tool, input_paths, params):
+def mock_binary(tool, input_paths, params):
     '''what a tool writes: its own name plus a digest of everything it
     read and every parameter it was given. chaining the inputs this way
     means a wrong rebuild order or a stale input shows up as wrong

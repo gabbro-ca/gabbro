@@ -28,7 +28,12 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -50,7 +55,7 @@ def check(name, ok, detail=''):
 def attr(build, want, path):
     p = subprocess.run([str(Path(build) / 'gbattr'), f'want={want}',
                         str(path)], capture_output=True,
-                       env={**os.environ, 'DATAPATH': ''})
+                       env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
     return p.stdout.decode().strip()
 
 
@@ -99,7 +104,8 @@ def main():
           attr(build, 'mean', work / 'copy.rsf') == '3.5',
           attr(build, 'mean', work / 'copy.rsf'))
     check('the conversion happened',
-          'data_format="native_int"' in (work / 'ints.rsf').read_text())
+          'data_format="native_int"' in
+          (work / 'ints.rsf').read_bytes().split(b'\x0c\x0c\x04')[0].decode())
 
     ## the provenance sidecar, PLAN sect. 6.7 and
     ## docs/specs/gabbro-prov-1.md: one per output, schema versioned,
@@ -162,7 +168,8 @@ def main():
     done = flow2.run(executor=ProcExecutor(flow2))
     check('the chain reruns', done == 2, f'ran {done}')
     check('the new copy reflects it',
-          'data_format="native_float"' in (work / 'copy.rsf').read_text())
+          'data_format="native_float"' in
+          (work / 'copy.rsf').read_bytes().split(b'\x0c\x0c\x04')[0].decode())
 
     ## a failing tool raises and leaves nothing behind for the engine
     ## to mistake for a result. the output exists here from the

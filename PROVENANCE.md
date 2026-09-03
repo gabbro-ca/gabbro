@@ -68,22 +68,22 @@ Format per entry:
 - consulted: 2026-07-10
 - by:        aaronjgirard
 - what:      observed key set, value quoting patterns, data_format
-             and esize distributions, the sidecar `in="path.rsf@"`
-             convention, and shape-vs-payload consistency across
+             and esize distributions, the binary `in="path.rsf@"`
+             convention, and shape-vs-binary consistency across
              the entire corpus. six gaps remain (see rsf-v1.md).
 - copied?:   no. spec is written in our own words from observation.
              no .rsf file content is committed to the repo.
 
 ### scripts/generate_corner_cases.sh, docs/specs/rsf-v1.md (second pass)
 - source:    installed m8r binaries (sfdd, sfspray) run as a black
-             box on ~/dispersion_picker/hvsr.rsf and its sidecar.
+             box on ~/dispersion_picker/hvsr.rsf and its binary.
              the observed byte streams they produced. no m8r
              source, wiki, or docs consulted.
 - consulted: 2026-07-10
 - by:        aaronjgirard
-- what:      confirmed the header/payload separator sequence as
+- what:      confirmed the header/binary separator sequence as
              the three bytes 0x0c 0x0c 0x04, preceded by a blank
-             line. observed ascii_float and xdr_float payload
+             line. observed ascii_float and xdr_float binary
              framing. characterized DATAPATH placement behavior
              and confirmed that higher axis counts (up to 5D)
              have the same grammar as lower ones. spec updated
@@ -100,7 +100,7 @@ Format per entry:
 - what:      throwaway 207-line python reader/writer used to
              validate the spec end-to-end by round-tripping the
              54-file corpus. all 54 files survived with byte-
-             identical payloads. meets the Phase 0 I/O exit
+             identical binaries. meets the Phase 0 I/O exit
              criterion in PLAN sect. 8.
 - copied?:   no. this file is intentionally throwaway; the
              production reader (Phase 1) will be a fresh
@@ -168,7 +168,7 @@ Format per entry:
 ### scripts/probe_m8r_formatting.sh, docs/specs/rsf-v1.md (third pass), docs/adr/0006-rsf-output-compatibility.md
 - source:    installed m8r binaries (sfspike, sfmath, sfdd, sfin) run
              as a black box in a scratch directory. the observed
-             header text and payload bytes they produced. no m8r
+             header text and binary bytes they produced. no m8r
              source, wiki, or docs consulted.
 - consulted: 2026-08-17
 - by:        aaronjgirard
@@ -176,9 +176,9 @@ Format per entry:
              `%g` at six significant digits over single-precision
              values; established that its header write is therefore
              lossy relative to float32; confirmed key emission order
-             is deterministic but internal; confirmed a sidecar
+             is deterministic but internal; confirmed a binary
              header carries no separator sequence; refined the
-             ascii_float payload layout to eight tokens per line
+             ascii_float binary layout to eight tokens per line
              with a trailing space; verified the reader accepts a
              full-precision, tab-free, history-free header. this is
              the evidence base for ADR 0006.
@@ -233,10 +233,10 @@ Format per entry:
              ignorable prose, last assignment wins), the axis key
              convention n/d/o/label/unit for axes 1..9 with axis 1
              fastest-varying, the `esize` and `data_format` keys and
-             their six values, the sidecar `in="path.rsf@"` and
-             inline `in="stdin"` payload conventions, the three-byte
+             their six values, the binary `in="path.rsf@"` and
+             inline `in="stdin"` binary conventions, the three-byte
              separator, DATAPATH placement, and the ascii_float
-             payload layout. ADR 0006 supplied the writer rules:
+             binary layout. ADR 0006 supplied the writer rules:
              shortest decimal that round-trips exactly, and no
              history line.
 - copied?:   no. every line is original C written against our own
@@ -275,7 +275,7 @@ Format per entry:
 - what:      the layout of `sfin`'s report, recovered by measuring the
              starting column of every field: the axis fields sit at
              columns 4, 19, 34, and 48, an absent d or o prints as ?,
-             an ascii payload reports esize=0 and omits the byte
+             an ascii binary reports esize=0 and omits the byte
              count, and the first line names the file or the stream.
              Also that its header numerics pass through single
              precision before %g, which is why our text report rounds

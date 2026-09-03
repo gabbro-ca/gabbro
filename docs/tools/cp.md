@@ -3,6 +3,6 @@
 
 # gbcp
 
-Copy a file, header and payload.
+Copy a file, header and binary.
 
 Every tool also takes the universal options; `gbcp --help` shows usage and examples, `gbcp --describe` emits this reference as json.

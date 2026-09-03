@@ -68,7 +68,7 @@ def cat(
 
 
 def cp():
-    '''Copy a file, header and payload. see docs/tools/cp.md.'''
+    '''Copy a file, header and binary. see docs/tools/cp.md.'''
     return _pack('cp', {
     })
 
@@ -427,7 +427,7 @@ def pad(
 def put(
     **extra
 ):
-    '''Set header keys, leaving the payload alone. see docs/tools/put.md.'''
+    '''Set header keys, leaving the binary alone. see docs/tools/put.md.'''
     return _pack('put', {
     }, extra)
 

@@ -27,9 +27,13 @@ import shutil
 import struct
 import subprocess
 import sys
-import tempfile
 import time
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 fails  = []
 checks = 0
@@ -116,7 +120,7 @@ def main():
     part = os.environ.get('GB_SLURM_PARTITION') or None
     acct = os.environ.get('GB_SLURM_ACCOUNT') or None
     seed_dir(work, part, acct)
-    env = {**os.environ, 'DATAPATH': ''}
+    env = {**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR}
 
     p = sh(gb, 'run', '--executor', 'slurm', '--throttle', '2',
            cwd=work, env=env)

@@ -45,6 +45,14 @@ endforeach()
 
 install(TARGETS gb_launcher RUNTIME DESTINATION bin)
 
+## the same links at install time. the Makefile's install target does
+## the same by hand; a change here belongs there too.
+foreach(t IN LISTS GB_TOOL_NAMES)
+    install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink
+        ${GB_CLI_PREFIX}
+        \$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/${GB_CLI_PREFIX}${t})")
+endforeach()
+
 if(GB_BUILD_TESTS)
     add_executable(test_cli tests/test_cli.c)
     target_link_libraries(test_cli PRIVATE gb_cli gb_flags)

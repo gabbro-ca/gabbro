@@ -16,7 +16,7 @@ it, named by appending `.prov.json` to the target's path:
     out.rsf.prov.json
 
 A sidecar describes the run that produced the bytes currently beside
-it. A task that fails removes the target, its payload, and its
+it. A task that fails removes the target, its binary, and its
 sidecar together: a `.prov.json` must never describe a result that no
 longer exists.
 
@@ -35,14 +35,14 @@ A single JSON object. Keys, all required:
 | `tool_hash` | string or null | digest of the tool binary; null when no binary is registered |
 | `params` | object | canonical parameters: declared defaults resolved and included |
 | `inputs` | array | one `{"path": ..., "hash": ...}` per input, in task order |
-| `output_hash` | string | digest of the output, payload sidecar included |
+| `output_hash` | string | digest of the output, binary included |
 | `env` | object | the allowlisted environment subset the key saw |
 | `engine_version` | string | the engine version component of the key |
 | `started` | string | UTC start time, `YYYY-MM-DDTHH:MM:SSZ` |
 | `elapsed_s` | number | wall time of the task |
 
 Digests are the engine's content digests (currently BLAKE2b-128 hex;
-an rsf header digest and its payload digest are joined with `+`). The
+an rsf header digest and its binary digest are joined with `+`). The
 digest algorithm is an engine property, not a schema property: two
 sidecars are comparable when their `engine_version` matches.
 

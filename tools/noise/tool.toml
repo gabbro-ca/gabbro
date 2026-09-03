@@ -9,7 +9,7 @@ summary = "Add random noise, or replace the data with it."
 name = "seed"
 type = "int"
 default = "0"
-doc  = "random seed; the same seed always makes the same noise"
+doc  = "random seed; the same seed always makes the same noise, and with no seed= given it is 0 every run: two runs without a seed are identical, so give each realisation its own seed"
 
 [[param]]
 name = "type"

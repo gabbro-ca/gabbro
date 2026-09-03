@@ -8,7 +8,7 @@
 | [gbadd](add.md) | Combine files element by element. |
 | [gbattr](attr.md) | Report statistics over the values in a file. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
-| [gbcp](cp.md) | Copy a file, header and payload. |
+| [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
@@ -19,7 +19,7 @@
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
-| [gbput](put.md) | Set header keys, leaving the payload alone. |
+| [gbput](put.md) | Set header keys, leaving the binary alone. |
 | [gbreverse](reverse.md) | Reverse one or more axes. |
 | [gbrotate](rotate.md) | Rotate axes cyclically. |
 | [gbscale](scale.md) | Multiply by a constant, or normalize blockwise. |

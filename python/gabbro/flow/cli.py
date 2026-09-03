@@ -24,13 +24,16 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import viz
+from . import lineage, viz
+from .. import datapath
 from .graph import Flow, FlowError
-from .proc import ProcError, ProcExecutor, resolve
+from .proc import ProcError, ProcExecutor, output_files, resolve
 
 ## what a task key is allowed to notice by default; a flow file can
 ## append to f.allowlist inside build(). PLAN sect. 6.4.
-DEFAULT_ALLOWLIST = ['OMP_NUM_THREADS', 'GB_DATAPATH']
+## GB_DATAPATH is not here on purpose: it moves a binary, it never
+## changes one.
+DEFAULT_ALLOWLIST = ['OMP_NUM_THREADS']
 
 
 def load_flow(file, workdir):
@@ -417,7 +420,7 @@ def cmd_clean(flow, args):
     if args.orphans:
         n = 0
         for t in _orphans(flow):
-            for p in (t, Path(f'{t}@'), Path(f'{t}.prov.json')):
+            for p in output_files(t):
                 try:
                     p.unlink()
                     n += 1
@@ -438,11 +441,12 @@ def cmd_clean(flow, args):
             return 2
     n = 0
     for t in tasks:
-        ## the output, its payload sidecar, and its provenance sidecar
-        ## go together, exactly as a failed task discards them.
-        for p in (t.output, f'{t.output}@', f'{t.output}.prov.json'):
+        ## the output, its binary wherever in= put it, and its
+        ## provenance sidecar go together, exactly as a failed task
+        ## discards them.
+        for p in output_files(t.output):
             try:
-                Path(p).unlink()
+                p.unlink()
                 n += 1
             except FileNotFoundError:
                 pass
@@ -458,12 +462,74 @@ def cmd_clean(flow, args):
     return 0
 
 
+def cmd_lineage(args):
+    '''the ancestry of one file from its sidecars, drawn like a plan.
+    needs no flow file: the record is on disk beside the data.'''
+    if not Path(args.file).exists():
+        print(f'no such file: {args.file}', file=sys.stderr)
+        return 2
+    plan, by_out = lineage.load(args.file)
+    if args.dot:
+        print(viz.dot(plan, by_out))
+    elif args.boxy:
+        print(viz.boxy(plan, by_out))
+    elif args.tree:
+        print(viz.tree(plan, by_out))
+    else:
+        print(lineage.describe(args.file))
+    return 0
+
+
+def cmd_orphans(args):
+    '''walk GB_DATAPATH, invert every mirrored binary to its header, and
+    say which are stale. no flow file: the mirror is the record.'''
+    root = Path(args.root) if args.root else datapath.root()
+    if root is None:
+        print('no GB_DATAPATH set and no --root given', file=sys.stderr)
+        return 2
+    if not root.is_dir():
+        print(f'{root}: not a directory', file=sys.stderr)
+        return 2
+    rows  = datapath.scan(root)
+    stale = [r for r in rows if r[2] in ('orphan', 'detached')]
+    ok    = [r for r in rows if r[2] == 'ok']
+    other = [r for r in rows if r[2] in ('foreign', 'unreadable', 'misplaced')]
+    if args.json:
+        print(json.dumps([{'binary': str(b), 'header': str(h) if h else None,
+                           'status': st, 'bytes': n}
+                          for b, h, st, n in rows], indent=1))
+        return 0
+    for b, h, st, n in stale + other:
+        what = {'orphan':     'header gone:     ',
+                'detached':   'header elsewhere:',
+                'foreign':    'not gabbro\'s:    ',
+                'misplaced':  'work in scratch:  ',
+                'unreadable': 'header unreadable:'}[st]
+        print(f'{st:10s} {datapath.human(n):>8s}  {b}')
+        print(f'{"":10s} {"":8s}  {what} {h if h else "(no header for it)"}')
+    tot = sum(n for _, _, _, n in stale)
+    print(f'{len(ok)} binaries in place, {len(stale)} stale '
+          f'({datapath.human(tot)}), {len(other)} other, under {root}')
+    if args.remove:
+        n = 0
+        for b, _, _, _ in stale:
+            try:
+                b.unlink()
+                n += 1
+            except OSError as exc:
+                print(f'cannot remove {b}: {exc}', file=sys.stderr)
+        print(f'removed {n} stale binaries')
+    elif stale:
+        print('gb orphans --remove deletes the stale ones and nothing else')
+    return 0
+
+
 ## ---- entry --------------------------------------------------------------
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog='gb', description='flow verbs: plan, why, run, clean, '
-                               'status, cancel, resources')
+                               'status, cancel, resources, lineage, orphans')
     sub = ap.add_subparsers(dest='verb', required=True)
 
     def common(p):
@@ -547,7 +613,30 @@ def main(argv=None):
                         '.prov.json) that no current task claims')
     p.set_defaults(fn=cmd_clean)
 
+    p = sub.add_parser('lineage', help='where one file came from, from '
+                                       'its sidecars; no flow file needed')
+    p.add_argument('file', help='an rsf file (gbin --tree/--boxy/--dot '
+                                'FILE says the same)')
+    g = p.add_mutually_exclusive_group()
+    g.add_argument('--tree', action='store_true', help='ascii DAG')
+    g.add_argument('--boxy', action='store_true', help='layered boxes')
+    g.add_argument('--dot',  action='store_true', help='graphviz digraph')
+    p.set_defaults(fn=cmd_lineage)
+
+    p = sub.add_parser('orphans', help='binaries under GB_DATAPATH whose '
+                                       'header is gone or points elsewhere')
+    p.add_argument('--root', default=None,
+                   help='the mirror root (default: $GB_DATAPATH)')
+    p.add_argument('--remove', action='store_true',
+                   help='delete the stale binaries, and only those')
+    p.add_argument('--json', action='store_true')
+    p.set_defaults(fn=cmd_orphans)
+
     args = ap.parse_args(argv)
+    if args.verb == 'lineage':
+        return cmd_lineage(args)
+    if args.verb == 'orphans':
+        return cmd_orphans(args)
     flow = load_flow(args.file, args.workdir)
     ## the same trust set f.fetch fills, so the two stories agree.
     for pat in args.trust_inputs:

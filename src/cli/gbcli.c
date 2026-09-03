@@ -146,6 +146,30 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
 
         if (push_pos(a, s, err) != 0) return -1;
     }
+    /* the layout rule, from the two universal options: binary=beside
+     * is the rare escape and says so; pack= is the one knob; unset,
+     * the library decides from GB_DATAPATH. */
+    {
+        const char *b = gb_dict_get(&a->opt, "binary");
+        const char *p = gb_dict_get(&a->opt, "pack");
+
+        if (b != NULL) {
+            if (strcmp(b, "beside") != 0)
+                return gb_error_set(err, GB_E_USAGE,
+                                    "binary= takes 'beside' and nothing "
+                                    "else; a packed file is pack=y");
+            gb_layout_set(GB_LAYOUT_BESIDE);
+            fprintf(stderr, "%s: binary=beside: the binary will sit next "
+                            "to the header as a second file; a packed "
+                            "file (pack=y) is one file and cannot be "
+                            "orphaned\n", a->prog);
+        } else if (p != NULL) {
+            gb_layout_set(gbcli_bool(a, "pack", 0) ? GB_LAYOUT_PACKED
+                                                   : GB_LAYOUT_SPLIT);
+        } else {
+            gb_layout_set(GB_LAYOUT_AUTO);
+        }
+    }
     return 0;
 }
 
@@ -400,6 +424,9 @@ int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
     int     k;
     int     rc = -1;
 
+    if (gb_open_note(out) != NULL)
+        fprintf(stderr, "%s: %s\n", a->prog, gb_open_note(out));
+
     if (sb_put(&b, "# ", 0) != 0)                                goto done;
     if (sb_put(&b, tool != NULL ? tool->name : a->prog, 1) != 0) goto done;
     if (sb_put(&b, " " GB_VERSION, 0) != 0)                      goto done;
@@ -407,10 +434,13 @@ int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
     for (k = 0; k < gb_dict_count(&a->opt); k++) {
         const char *key = gb_dict_key_at(&a->opt, k);
 
-        /* -i/-o/out= route files, they are not parameters. */
+        /* -i/-o/out= route files and pack=/binary= place bytes; none
+         * of them is a parameter of the computation. */
         if (strcmp(key, "input")  == 0 ||
             strcmp(key, "output") == 0 ||
-            strcmp(key, "out")    == 0) continue;
+            strcmp(key, "out")    == 0 ||
+            strcmp(key, "pack")   == 0 ||
+            strcmp(key, "binary") == 0) continue;
         if (sb_put(&b, " ", 0)                        != 0 ||
             sb_put(&b, key, 1)                        != 0 ||
             sb_put(&b, ":", 0)                        != 0 ||

@@ -43,7 +43,7 @@ compile_commands.json
 .hypothesis/
 .gabbro/
 
-## m8r sidecar temp files that can leak into cwd when DATAPATH is unset
+## m8r binary temp files that can leak into cwd when DATAPATH is unset
 sf[a-z]*[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9]
 
 ## claude code tooling

@@ -21,7 +21,12 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
@@ -44,7 +49,7 @@ def check(name, ok, detail=''):
 def attr(build, want, path):
     p = subprocess.run([str(Path(build) / 'gbattr'), f'want={want}',
                         str(path)], capture_output=True,
-                       env={**os.environ, 'DATAPATH': ''})
+                       env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
     return p.stdout.decode().strip()
 
 

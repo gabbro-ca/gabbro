@@ -9,7 +9,7 @@ This is a second, independent implementation of the format that
 both recorded in ADR 0009.
 
 The short version: an RSF file is an ASCII header plus a raw binary
-payload, and NumPy already has the fast path for the second half. Going
+binary, and NumPy already has the fast path for the second half. Going
 through C to hand a buffer back to `np.memmap` would add a build
 dependency and a compiled artifact per platform without making the
 array access any faster. The cost is that the header grammar exists
@@ -34,6 +34,8 @@ import builtins
 import math
 import os
 import re
+import sys
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,7 +53,7 @@ DTYPES = {
     'native_complex': np.dtype('=c8'),
     'native_uchar':   np.dtype('=u1'),
     'xdr_float':      np.dtype('>f4'),
-    'ascii_float':    np.dtype('=f4'),   # nominal; the payload is text
+    'ascii_float':    np.dtype('=f4'),   # nominal; the binary is text
 }
 
 _TOKEN = re.compile(r'''
@@ -61,6 +63,10 @@ _TOKEN = re.compile(r'''
     | '(?:[^'\\]|\\.)*'
     | \S+ )
 ''', re.VERBOSE)
+
+
+class RsfLayoutWarning(UserWarning):
+    '''binary='beside' was asked for; filter this to silence it.'''
 
 
 class RsfError(Exception):
@@ -108,7 +114,7 @@ def parse_header(text):
 
 
 def _split(raw):
-    '''header text and the payload offset, when the payload is inline.'''
+    '''header text and the binary offset, when the binary is inline.'''
     idx = raw.find(SEPARATOR)
     if idx < 0:
         return raw.decode('latin-1'), None
@@ -154,29 +160,29 @@ class RsfFile:
         self.esize = int(esize) if esize and esize.isdigit() else self.dtype.itemsize
 
         self._inline_offset = inline
-        self._payload_path  = None if inline is not None else self._sidecar()
+        self._binary_path  = None if inline is not None else self._binary_file()
         self._array = None
 
-    ## ---- payload location ------------------------------------------
+    ## ---- binary location ------------------------------------------
 
-    def _sidecar(self):
+    def _binary_file(self):
         in_val = self.header.get('in')
         if in_val is None:
             raise RsfError(f'{self.path}: header has no in= key')
         if in_val == 'stdin':
-            raise RsfError(f'{self.path}: in=stdin but no payload separator')
+            raise RsfError(f'{self.path}: in=stdin but no binary separator')
         p = Path(in_val)
         ## a relative in= is resolved against the header's own
         ## directory, so that moving the pair together keeps it working.
         return p if p.is_absolute() else self.path.parent / p
 
     @property
-    def payload_path(self):
-        '''the sidecar, or the header file itself when inline.'''
-        return self._payload_path or self.path
+    def binary_path(self):
+        '''the binary, or the header file itself when inline.'''
+        return self._binary_path or self.path
 
     @property
-    def payload_offset(self):
+    def binary_offset(self):
         return self._inline_offset or 0
 
     ## ---- shape ------------------------------------------------------
@@ -206,7 +212,7 @@ class RsfFile:
 
     @property
     def array(self):
-        '''the payload as a numpy array in numpy axis order.
+        '''the binary as a numpy array in numpy axis order.
 
         Memory-mapped and read-only for the fixed-width formats, so
         slicing costs nothing and a file larger than memory is fine.
@@ -219,23 +225,23 @@ class RsfFile:
 
     def _load(self):
         if self.data_format == 'ascii_float':
-            with builtins.open(self.payload_path, 'rb') as fh:
-                fh.seek(self.payload_offset)
+            with builtins.open(self.binary_path, 'rb') as fh:
+                fh.seek(self.binary_offset)
                 text = fh.read().decode('latin-1')
             flat = np.array(text.split(), dtype='=f4')
             if flat.size < self.size:
-                raise RsfError(f'{self.path}: payload holds {flat.size} '
+                raise RsfError(f'{self.path}: binary holds {flat.size} '
                                f'elements, header declares {self.size}')
             return flat[:self.size].reshape(self.shape)
 
         want = self.size * self.dtype.itemsize
-        have = os.path.getsize(self.payload_path) - self.payload_offset
+        have = os.path.getsize(self.binary_path) - self.binary_offset
         if have < want:
             raise RsfError(
-                f'{self.path}: payload holds {have} bytes, header declares {want}')
+                f'{self.path}: binary holds {have} bytes, header declares {want}')
 
-        return np.memmap(self.payload_path, dtype=self.dtype, mode='r',
-                         offset=self.payload_offset, shape=self.shape)
+        return np.memmap(self.binary_path, dtype=self.dtype, mode='r',
+                         offset=self.binary_offset, shape=self.shape)
 
     def __getitem__(self, key):
         return self.array[key]
@@ -263,7 +269,7 @@ class RsfFile:
 
 
 def open(path):
-    '''open an RSF file. the header is read now, the payload lazily.'''
+    '''open an RSF file. the header is read now, the binary lazily.'''
     return RsfFile(path)
 
 
@@ -304,18 +310,23 @@ def _quote(s):
     return '"' + str(s).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def create(path, axes, dtype='float32', data_format=None, keys=None):
+def create(path, axes, dtype='float32', data_format=None, keys=None,
+           pack=None, binary=None):
     '''write a header and return a writer whose .array you fill.
 
-    The payload goes to a sidecar beside the header, named `<path>@`,
-    which is the convention the corpus uses and the one that survives
-    the pair being moved together.
+    where the binary goes is the one rule every writer shares (the
+    tools' pack= and binary=, docs/getting-started.md): pack=True is
+    one self-contained file; otherwise the header is at `path` and
+    the binary sits in the GB_DATAPATH mirror, and with no GB_DATAPATH
+    the call is refused; binary='beside' is the rare escape that puts
+    `<path>@` next to the header, and says so.
     '''
-    return RsfWriter(path, axes, dtype, data_format, keys)
+    return RsfWriter(path, axes, dtype, data_format, keys, pack, binary)
 
 
 class RsfWriter:
-    def __init__(self, path, axes, dtype, data_format, keys):
+    def __init__(self, path, axes, dtype, data_format, keys,
+                 pack=None, binary=None):
         self.path = Path(path)
         self.axes = tuple(
             a if isinstance(a, Axis) else Axis(*a) if isinstance(a, tuple)
@@ -333,10 +344,56 @@ class RsfWriter:
         self.dtype = DTYPES[data_format]
         self.keys  = dict(keys or {})
 
-        self.sidecar = self.path.with_name(self.path.name + '@')
+        if pack is not None and binary is not None:
+            raise RsfError('pack= and binary= are one choice; pass one')
+        if binary is not None and binary != 'beside':
+            raise RsfError("binary= takes 'beside' and nothing else; "
+                           "a packed file is pack=True")
+        root = os.environ.get('GB_DATAPATH')
+        if binary == 'beside':
+            self.binary = self.path.with_name(self.path.name + '@')
+            self.in_val = self.binary.name
+            warnings.warn(f'{self.path}: binary=beside: the binary will '
+                          f'sit next to the header as a second file; a '
+                          f'packed file (pack=True) is one file and cannot '
+                          f'be orphaned', RsfLayoutWarning, stacklevel=3)
+        elif pack:
+            self.binary = None
+            self.in_val = 'stdin'
+        else:
+            if not root:
+                raise RsfError(
+                    f"no GB_DATAPATH for the binary of '{path}': set "
+                    f"GB_DATAPATH to a scratch directory, or pack=True "
+                    f"for one self-contained file (binary='beside' puts "
+                    f"it next to the header)")
+            from .. import datapath
+            try:
+                self.binary, note = datapath.mirror(self.path, root)
+            except ValueError as exc:
+                raise RsfError(str(exc)) from None
+            self.in_val = str(self.binary)
+            if note:
+                warnings.warn(f'{self.path}: {note}', RsfLayoutWarning,
+                              stacklevel=3)
+
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self._write_header()
-        self._array = np.memmap(self.sidecar, dtype=self.dtype, mode='w+',
-                                shape=self.shape)
+        nbytes = int(np.prod(self.shape)) * self.dtype.itemsize
+        if self.binary is None:
+            ## packed: the header text, a blank line, the separator,
+            ## then the binary, exactly the bytes a tool writes to a
+            ## pipe. the file is sized first so the map can be r+.
+            with builtins.open(self.path, 'ab') as f:
+                f.write(b'\n' + SEPARATOR)
+                off = f.tell()
+            with builtins.open(self.path, 'r+b') as f:
+                f.truncate(off + nbytes)
+            self._array = np.memmap(self.path, dtype=self.dtype, mode='r+',
+                                    offset=off, shape=self.shape)
+        else:
+            self._array = np.memmap(self.binary, dtype=self.dtype,
+                                    mode='w+', shape=self.shape)
 
     @property
     def shape(self):
@@ -366,8 +423,7 @@ class RsfWriter:
                 out.append(f'unit{i}={_quote(a.unit)}')
         out.append(f'esize={self.dtype.itemsize}')
         out.append(f'data_format={_quote(self.data_format)}')
-        out.append(f'in={_quote(self.sidecar.name)}')
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        out.append(f'in={_quote(self.in_val)}')
         self.path.write_text('\n'.join(out) + '\n')
 
     def close(self):

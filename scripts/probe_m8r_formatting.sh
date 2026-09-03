@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 ## probe how installed Madagascar binaries format numeric values in an
-## .rsf header and in an ascii_float payload, and whether they accept a
+## .rsf header and in an ascii_float binary, and whether they accept a
 ## full-precision header written by someone else. drives the binaries as
 ## a black box; reads no Madagascar source.
 ##
@@ -25,7 +25,7 @@ for cmd in sfspike sfmath sfdd sfin; do
     command -v "$cmd" >/dev/null 2>&1 || { echo "missing: $cmd" >&2; exit 1; }
 done
 
-## every writer below places its sidecar in outdir, not the user's tree.
+## every writer below places its binary in outdir, not the user's tree.
 export DATAPATH="$outdir/"
 cd "$outdir"
 
@@ -62,21 +62,21 @@ echo "  header of r1.rsf:"
 cat -v r1.rsf | sed 's/^/    /'
 
 echo
-echo "=== 4. trailing bytes of a file-based (sidecar) header ==="
+echo "=== 4. trailing bytes of a file-based (binary) header ==="
 tail -c 24 r1.rsf | od -c | sed 's/^/  /'
 
 echo
-echo "=== 5. ascii_float payload layout ==="
+echo "=== 5. ascii_float binary layout ==="
 sfspike n1=30 n2=3 d1=1 2>/dev/null \
     | sfmath output="x1+x2*100" 2>/dev/null \
     | sfdd form=ascii > asc.rsf 2>/dev/null
-sidecar=$(grep -a '	in=' asc.rsf | tail -1 | sed 's/.*in="//; s/".*//')
+binary=$(grep -a '	in=' asc.rsf | tail -1 | sed 's/.*in="//; s/".*//')
 echo "  first two lines:"
-head -2 "$sidecar" | sed 's/^/    /'
+head -2 "$binary" | sed 's/^/    /'
 echo "  values per line (count occurrences):"
-awk '{print NF}' "$sidecar" | sort -n | uniq -c | sed 's/^/    /'
+awk '{print NF}' "$binary" | sort -n | uniq -c | sed 's/^/    /'
 echo "  trailing bytes:"
-tail -c 12 "$sidecar" | od -c | sed 's/^/  /'
+tail -c 12 "$binary" | od -c | sed 's/^/  /'
 
 echo
 echo "=== 6. does the reader accept a full-precision foreign header? ==="

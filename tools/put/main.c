@@ -14,7 +14,7 @@
 
 #define CHUNK 65536
 
-static const char *summary = "Set header keys, leaving the payload alone.";
+static const char *summary = "Set header keys, leaving the binary alone.";
 
 static void usage(void)
 {
@@ -26,16 +26,16 @@ static void usage(void)
             "  key=value     any header key; numbers stay numbers and\n"
             "                anything else is written as a string\n"
             "\n"
-            "The payload passes through untouched, so put can reshape\n"
+            "The binary passes through untouched, so put can reshape\n"
             "and relabel but never resize: the n1..n9 that come out\n"
             "must multiply to the element count that went in. The keys\n"
-            "that describe the payload itself (in, esize, data_format)\n"
+            "that describe the binary itself (in, esize, data_format)\n"
             "are refused; dd changes those.\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 
 /* the keys the container owns; putting them would let a header lie
- * about the payload beside it. */
+ * about the binary beside it. */
 static int reserved(const char *key)
 {
     return strcmp(key, "in") == 0 || strcmp(key, "esize") == 0 ||
@@ -97,7 +97,7 @@ int gb_tool_put(int argc, char **argv)
 
         if (reserved(key)) {
             fprintf(stderr,
-                    "put: %s describes the payload; dd changes that\n",
+                    "put: %s describes the binary; dd changes that\n",
                     key);
             rc = 1;
             goto done;
@@ -123,7 +123,7 @@ int gb_tool_put(int argc, char **argv)
     if (total != gb_size(in)) {
         fprintf(stderr,
                 "put: the axes multiply to %lld elements but the "
-                "payload holds %lld; put never resizes\n",
+                "binary holds %lld; put never resizes\n",
                 (long long)total, (long long)gb_size(in));
         rc = 1;
         goto done;

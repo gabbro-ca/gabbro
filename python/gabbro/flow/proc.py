@@ -5,7 +5,7 @@
 the seam between the engine and a real tool.
 
 Until this existed, everything the engine ever executed was a python
-callable writing a mock payload, so the library, the tools, and the
+callable writing a mock binary, so the library, the tools, and the
 engine were three separately correct components with no integration
 between any of them, and that gap was invisible in every test result
 (phase 1 review, sect. 5.3). This is the code that turns a Task into
@@ -21,7 +21,7 @@ form, then the inputs, then the output, which is the grammar every
 tool shares.
 
 A task that fails must not leave a plausible output behind: the engine
-hashes whatever file is present, and a partial payload with a healthy
+hashes whatever file is present, and a partial binary with a healthy
 header would be recorded as this key's result and reported up to date
 forever after. So on any failure the output and its sidecar are
 removed before the error is raised.
@@ -68,11 +68,16 @@ def describe(binary):
     ## param_names defers them to the tool, like the C parser does.
     names = () if d.get('open') else tuple(q['name']
                                            for q in d.get('params', ()))
+    ## a tool that declares pack= among its universal options takes
+    ## the engine's layout choice; anything else (a hand-built
+    ## ToolInfo, a stub) is not told where to put bytes.
+    layout = any(q.get('name') == 'pack' for q in d.get('universal', ()))
     return ToolInfo(name=d['name'],
                     tool_id=f"{d['name']}@{d.get('version', '')}",
                     binary=str(binary),
                     defaults=defaults,
-                    param_names=names)
+                    param_names=names,
+                    layout=layout)
 
 
 def find_tool(tool):
@@ -109,17 +114,42 @@ def resolve(tool):
     return describe(find_tool(tool))
 
 
+def output_files(output):
+    '''the files an output stands for: the header, the binary it
+    names (in the mirror, or beside it), and the provenance sidecar.
+    what a failed task discards and what gb clean removes.'''
+    from .cache import rsf_binary
+
+    paths = [Path(output)]
+    side  = rsf_binary(str(output))
+    if side is not None:
+        paths.append(Path(side))
+    paths.append(Path(f'{output}@'))
+    paths.append(Path(f'{output}.prov.json'))
+    return paths
+
+
 class ProcExecutor:
     '''runs each task as its tool's command line.
 
-    env defaults to the caller's with DATAPATH cleared, so the payload
-    lands in a sidecar beside the output header, which is what the
-    engine's content hashing expects to find.
+    every output is laid out by the same rule as a tool run by hand:
+    the task's pack (flow.pack_of) is passed to the tool as pack=y or
+    pack=n, so a packed output is one file and a split one has its
+    header at the target and its binary in the GB_DATAPATH mirror,
+    which the tool refuses to write without GB_DATAPATH. the engine
+    never decides placement on its own and never reads DATAPATH.
     '''
 
     def __init__(self, flow, env=None):
         self.flow = flow
-        self.env  = {**os.environ, 'DATAPATH': '', **(env or {})}
+        self.env  = {**os.environ, **(env or {})}
+
+    def _pack_arg(self, task, info):
+        '''the layout argument for a tool that declares pack=; nothing
+        for one that does not.'''
+        if not getattr(info, 'layout', False):
+            return []
+        return ['pack=y' if self.flow.pack_of(task) else 'pack=n']
 
     def argv(self, task):
         info = self.flow.tools.get(task.tool)
@@ -130,7 +160,8 @@ class ProcExecutor:
         rendered = keys.cli_params(task.params)
         return ([info.binary] +
                 [f'{k}={v}' for k, v in sorted(rendered.items())] +
-                [str(p) for p in task.inputs] + [str(task.output)])
+                [str(p) for p in task.inputs] + [str(task.output)] +
+                self._pack_arg(task, info))
 
     def run(self, task):
         if task.pipeline:
@@ -149,11 +180,11 @@ class ProcExecutor:
     def _run_pipe(self, task):
         '''the whole point of a pipeline task: one shell pipe, the
         intermediates never on disk. the first stage gets the task's
-        inputs as positionals, the last writes stdout into the output,
-        so the result is a single self-contained file with its payload
-        inline. any stage failing discards the output, because a
-        partial file with a healthy header would be recorded as this
-        key's result.'''
+        inputs as positionals, the last writes stdout into the output
+        and carries the task's pack=, so the redirect is laid out
+        exactly as a named output would be. any stage failing discards
+        the output, because a partial file with a healthy header would
+        be recorded as this key's result.'''
         argvs = []
         for i, (tool, params) in enumerate(task.pipeline):
             info = self.flow.tools.get(tool)
@@ -164,6 +195,8 @@ class ProcExecutor:
                     [f'{k}={v}' for k, v in sorted(params.items())])
             if i == 0:
                 argv += [str(p) for p in task.inputs]
+            if i == len(task.pipeline) - 1:
+                argv += self._pack_arg(task, info)
             argvs.append(argv)
 
         procs = []
@@ -226,11 +259,10 @@ class ProcExecutor:
 
     @staticmethod
     def _discard(output):
-        ## the payload sidecar and the provenance sidecar go with the
-        ## header: a surviving .prov.json would describe a result that
-        ## no longer exists.
-        for path in (Path(output), Path(f'{output}@'),
-                     Path(f'{output}.prov.json')):
+        ## the binary and the provenance sidecar go with the header: a
+        ## surviving .prov.json would describe a result that no longer
+        ## exists, and a surviving binary in the mirror is an orphan.
+        for path in output_files(output):
             try:
                 path.unlink()
             except FileNotFoundError:

@@ -1,0 +1,13 @@
+#%Module1.0
+## @NAME@ @VERSION@. written at install time from meta/modulefile.in,
+## by make install and by cmake --install alike.
+##
+## PATH is the whole environment: the launcher finds its tools and its
+## python package relative to its own location, and the tools read
+## nothing else from the shell. DATAPATH stays whatever the user set.
+proc ModulesHelp { } {
+    puts stderr "@NAME@ @VERSION@: reproducible multidimensional data analysis, rsf-compatible"
+}
+module-whatis "@NAME@ @VERSION@"
+conflict @NAME@
+prepend-path PATH @PREFIX@/bin

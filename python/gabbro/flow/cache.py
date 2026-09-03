@@ -25,16 +25,16 @@ BLAKE2b at 128 bits, from the standard library. PLAN names xxHash3 for
 speed; that is a dependency, and tier 1 means full hashing is rare
 enough that it has not earned one yet.
 
-An rsf file is two files. The header names its payload with in=, and a
+An rsf file is two files. The header names its binary with in=, and a
 digest of the header alone certifies nothing about the bytes a tool
-will actually read, which is how a payload edited behind an unchanged
+will actually read, which is how a binary edited behind an unchanged
 header becomes a stale result nobody is told about. file_digest()
 therefore resolves the sidecar and folds it in: the header in full,
-the payload through the same tiering as any input (PLAN sect. 6.4).
+the binary through the same tiering as any input (PLAN sect. 6.4).
 Detection is conservative and structural: a small all-text file
 binding in= alongside n1 and esize or data_format, so an opaque
 binary input costs one bounded read and a coincidental in= in prose
-classifies nothing. Structure is the only gate; payload state never
+classifies nothing. Structure is the only gate; binary state never
 declassifies a header (the phase 3 gate's size-equality ruling).
 '''
 import hashlib
@@ -48,7 +48,7 @@ from pathlib import Path
 
 CHUNK     = 1 << 20
 HDR_MAX   = 1 << 16          # a header is kilobytes; bigger is not one
-SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: payload inline after this
+SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: binary inline after this
 
 
 def _i64(v):
@@ -63,18 +63,18 @@ _IN_KEY = re.compile(r'''\bin[ \t]*=[ \t]*("[^"]*"|'[^']*'|\S+)''')
 ## data_format, must be bound alongside in= before a file is treated
 ## as a header (the phase 3 gate's ruling). this kills the
 ## coincidental-text false positive. classification tightens on
-## structure only, never on payload state: gating on payload size
-## would let a truncated payload declassify its own header and
+## structure only, never on binary state: gating on binary size
+## would let a truncated binary declassify its own header and
 ## reopen the hole scenarios a03/a04 closed.
 _N1_KEY  = re.compile(r'\bn1[ \t]*=')
 _FMT_KEY = re.compile(r'\b(esize|data_format)[ \t]*=')
 
 
-def rsf_sidecar(path):
-    '''the payload file an rsf header points at, or None.
+def rsf_binary(path):
+    '''the binary file an rsf header points at, or None.
 
     None means the path is self-contained: an opaque binary, an inline
-    in=stdin file (whose payload the plain content hash already
+    in=stdin file (whose binary the plain content hash already
     covers), no in= binding, or text without the structural keys that
     make it a header. a returned path may not exist, and the caller
     must treat that as a real answer, not skip it.
@@ -223,17 +223,17 @@ class Cache:
 
     def file_digest(self, path, verify='stat'):
         '''digest of everything the file stands for: the file itself,
-        plus the payload sidecar when it is an rsf header. this is the
-        digest the engine keys and verifies with, so that a payload
+        plus the binary when it is an rsf header. this is the
+        digest the engine keys and verifies with, so that a binary
         edited behind an unchanged header can never read as up to
-        date. raises FileNotFoundError for a named-but-missing payload,
+        date. raises FileNotFoundError for a named-but-missing binary,
         which is a real answer, exactly as for the file itself.'''
         head = self.content_hash(path, verify=verify)
         memo_key = ('sidecar', path)
         if memo_key in self._memo:
             side = self._memo[memo_key]
         else:
-            side = rsf_sidecar(path)
+            side = rsf_binary(path)
             self._memo[memo_key] = side
         if side is None:
             return head

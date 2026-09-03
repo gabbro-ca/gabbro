@@ -17,6 +17,12 @@ const gb_param gb_universal_params[] = {
     { "version",  "bool",   "false", "print the tool version and exit" },
     { "describe", "bool",   "false", "print this schema as json and exit" },
     { "verbose",  "bool",   "false", "report more about what is happening" },
+    { "pack",     "bool",   "false",
+      "write the binary inline after the header, one self-contained "
+      "file; unset, a named output splits under GB_DATAPATH" },
+    { "binary",   "string", NULL,
+      "beside: put the binary next to the header as <name>@ (rare; "
+      "packed is better when the two travel together)" },
 };
 const int gb_universal_count =
     (int)(sizeof gb_universal_params / sizeof gb_universal_params[0]);
@@ -255,7 +261,9 @@ static const gb_param params_math[] = {
 
 static const gb_param params_noise[] = {
     { "seed",  "int",   "0",
-      "random seed; the same seed always makes the same noise" },
+      "random seed; the same seed always makes the same noise, and "
+      "with no seed= given it is 0 every run: two runs without a "
+      "seed are identical, so give each realisation its own seed" },
     { "type",  "enum",  "normal", "normal or uniform" },
     { "var",   "float", "1",      "variance of the normal noise" },
     { "range", "float", "1",      "half-width of the uniform noise" },
@@ -611,7 +619,7 @@ const gb_tool gb_tools[] = {
       params_attr, NP(params_attr), 0, gb_tool_attr },
     { "cat",       "Concatenate files along an axis.",
       params_cat, NP(params_cat), 0, gb_tool_cat },
-    { "cp",        "Copy a file, header and payload.",
+    { "cp",        "Copy a file, header and binary.",
       params_cp, 0, 0, gb_tool_cp },
     { "cut",       "Zero a portion of a hypercube.",
       params_cut, NP(params_cut), 0, gb_tool_cut },
@@ -633,7 +641,7 @@ const gb_tool gb_tools[] = {
       params_noise, NP(params_noise), 0, gb_tool_noise },
     { "pad",       "Pad a hypercube with zeros.",
       params_pad, NP(params_pad), 0, gb_tool_pad },
-    { "put",       "Set header keys, leaving the payload alone.",
+    { "put",       "Set header keys, leaving the binary alone.",
       params_put, 0, 1, gb_tool_put },
     { "reverse",   "Reverse one or more axes.",
       params_reverse, NP(params_reverse), 0, gb_tool_reverse },

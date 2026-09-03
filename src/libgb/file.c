@@ -2,12 +2,14 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  *
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
- * Decision:   docs/adr/0006-rsf-output-compatibility.md (payload byte
+ * Decision:   docs/adr/0006-rsf-output-compatibility.md (binary byte
  *             identity and value equivalence; no history line).
  */
 #include <ctype.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pwd.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,25 +23,34 @@
 
 #define GB_CHUNK 4096           /* elements per scratch buffer */
 
+/* the mirror's spelling of the user's home, and the caution a header
+ * written under the root earns. both stated once more in
+ * the python datapath module. */
+#define GB_HOME_TAG     "myhome"
+#define GB_SCRATCH_NOTE "DONT WORK HERE! correct practice is to work in a " \
+                        "project, home, or other backed-up directory. " \
+                        "DONT LOSE YOUR SCRIIIIIPPPPTTTTSSSSSSSSS!"
+
 struct gb_file {
     gb_dict   dict;
 
     FILE     *hdr_fp;
-    FILE     *pay_fp;
+    FILE     *bin_fp;
     int       own_hdr;
-    int       own_pay;
+    int       own_bin;
+    const char *note;           /* a caution about placement, or null */
 
     int       writing;
     int       flushed;          /* write: header already emitted     */
-    int       inlined;          /* payload shares the header stream  */
+    int       inlined;          /* binary shares the header stream  */
 
     gb_format fmt;
 
-    char     *pay_path;         /* sidecar path, null when inline    */
+    char     *bin_path;         /* binary path, null when inline    */
     char     *in_val;           /* what the in= key will record      */
-    int64_t   pay_off;          /* byte offset of the payload start  */
+    int64_t   bin_off;          /* byte offset of the binary start  */
 
-    int64_t   bpos;             /* payload bytes read or written     */
+    int64_t   bpos;             /* binary bytes read or written     */
     int64_t   epos;             /* elements, tracked for ascii       */
     int       acol;             /* ascii write: tokens on this line  */
 
@@ -411,17 +422,22 @@ const char *gb_key_at(const gb_file *f, int idx)
     return (f == NULL) ? NULL : gb_dict_key_at(&f->dict, idx);
 }
 
-const char *gb_payload_path(const gb_file *f)
+const char *gb_open_note(const gb_file *f)
 {
-    return (f == NULL) ? NULL : f->pay_path;
+    return (f == NULL) ? NULL : f->note;
 }
 
-int64_t gb_payload_offset(const gb_file *f)
+const char *gb_binary_path(const gb_file *f)
 {
-    return (f == NULL) ? -1 : f->pay_off;
+    return (f == NULL) ? NULL : f->bin_path;
 }
 
-int64_t gb_payload_bytes(const gb_file *f)
+int64_t gb_binary_offset(const gb_file *f)
+{
+    return (f == NULL) ? -1 : f->bin_off;
+}
+
+int64_t gb_binary_bytes(const gb_file *f)
 {
     struct stat st;
     off_t       here;
@@ -429,24 +445,24 @@ int64_t gb_payload_bytes(const gb_file *f)
 
     if (f == NULL) return -1;
 
-    /* a sidecar can be measured without being opened, which is what
-     * lets a header-only handle still report whether the payload is
+    /* a binary can be measured without being opened, which is what
+     * lets a header-only handle still report whether the binary is
      * there and whether it is the size the header claims. */
-    if (f->pay_path != NULL) {
-        if (stat(f->pay_path, &st) != 0) return -1;
+    if (f->bin_path != NULL) {
+        if (stat(f->bin_path, &st) != 0) return -1;
         return (int64_t)st.st_size;
     }
 
-    if (f->pay_fp == NULL) return -1;
+    if (f->bin_fp == NULL) return -1;
 
-    /* inline payload: measure the stream and subtract the header. */
-    here = ftello(f->pay_fp);
+    /* inline binary: measure the stream and subtract the header. */
+    here = ftello(f->bin_fp);
     if (here < 0)                                  return -1;
-    if (fseeko(f->pay_fp, 0, SEEK_END) != 0)       return -1;
-    end = ftello(f->pay_fp);
-    if (fseeko(f->pay_fp, here, SEEK_SET) != 0)    return -1;
-    if (end < f->pay_off)                          return -1;
-    return (int64_t)end - f->pay_off;
+    if (fseeko(f->bin_fp, 0, SEEK_END) != 0)       return -1;
+    end = ftello(f->bin_fp);
+    if (fseeko(f->bin_fp, here, SEEK_SET) != 0)    return -1;
+    if (end < f->bin_off)                          return -1;
+    return (int64_t)end - f->bin_off;
 }
 
 /* ---- open for read ----------------------------------------------------- */
@@ -461,7 +477,7 @@ static gb_file *alloc_handle(gb_error *err)
     }
     gb_dict_init(&f->dict);
     f->fmt     = GB_NATIVE_FLOAT;
-    f->pay_off = 0;
+    f->bin_off = 0;
     return f;
 }
 
@@ -472,11 +488,11 @@ static void free_handle(gb_file *f)
     if (f == NULL) return;
     gb_dict_free(&f->dict);
     if (f->own_hdr && f->hdr_fp != NULL) fclose(f->hdr_fp);
-    if (f->own_pay && f->pay_fp != NULL) fclose(f->pay_fp);
+    if (f->own_bin && f->bin_fp != NULL) fclose(f->bin_fp);
     for (i = 0; i < f->nhist; i++) free(f->hist[i]);
     free(f->hist);
     free(f->stamp);
-    free(f->pay_path);
+    free(f->bin_path);
     free(f->in_val);
     free(f->push);
     free(f);
@@ -589,7 +605,7 @@ static long find_sep(const unsigned char *buf, size_t len, size_t from)
 }
 
 /* read header text up to the separator, or to end of stream when the
- * payload lives in a sidecar. bytes taken past the separator become the
+ * binary lives in a binary. bytes taken past the separator become the
  * pushback buffer, which matters only for a non-seekable stream. */
 static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
                         gb_error *err)
@@ -637,14 +653,14 @@ static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
     if (*sep >= 0) {
         size_t after = (size_t)*sep + GB_SEP_LEN;
 
-        f->pay_off  = (int64_t)after;
+        f->bin_off  = (int64_t)after;
         f->push_len = len - after;
         f->push_pos = 0;
         if (f->push_len > 0) {
             f->push = malloc(f->push_len);
             if (f->push == NULL) {
                 free(buf);
-                return gb_error_set(err, GB_E_NOMEM, "cannot buffer payload head");
+                return gb_error_set(err, GB_E_NOMEM, "cannot buffer binary head");
             }
             memcpy(f->push, buf + after, f->push_len);
         }
@@ -720,35 +736,35 @@ static char *resolve_sidecar(const char *hdr_path, const char *in_val)
     return out;
 }
 
-/* a payload whose size can be measured must hold exactly the bytes the
+/* a binary whose size can be measured must hold exactly the bytes the
  * header declares, or the open fails. before this guard, a truncated
  * file was refused by `in` but silently accepted by every tool that
- * reads data, so `dd` and `cp` would propagate a payload shorter than
+ * reads data, so `dd` and `cp` would propagate a binary shorter than
  * its own header claims and exit 0. checked here, once, so a tool
  * cannot forget it. ascii has no fixed element size, and a pipe cannot
  * be measured before it is read; both are skipped, and a short pipe
  * still surfaces as a short read. header-only opens skip it on
  * purpose: their point is that a broken file can be described. */
-static int payload_bytes_guard(gb_file *f, gb_error *err)
+static int binary_bytes_guard(gb_file *f, gb_error *err)
 {
     int64_t have;
     int64_t want;
 
     if (f->fmt == GB_ASCII_FLOAT) return 0;
-    have = gb_payload_bytes(f);
+    have = gb_binary_bytes(f);
     if (have < 0) return 0;
     want = gb_size(f) * (int64_t)gb_esize(f);
     if (have != want) {
         gb_error_set(err, GB_E_FORMAT,
-                     "payload '%s' holds %lld bytes, header declares %lld",
-                     (f->pay_path != NULL) ? f->pay_path : "(inline)",
+                     "binary '%s' holds %lld bytes, header declares %lld",
+                     (f->bin_path != NULL) ? f->bin_path : "(inline)",
                      (long long)have, (long long)want);
         return -1;
     }
     return 0;
 }
 
-static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err)
+static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
 {
     gb_file    *f;
     char       *text = NULL;
@@ -813,18 +829,18 @@ static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err
 
     if (sep >= 0) {
         f->inlined = 1;
-        f->pay_fp  = f->hdr_fp;
-        f->own_pay = 0;
-        /* a seekable stream needs no pushback: rewind to the payload
+        f->bin_fp  = f->hdr_fp;
+        f->own_bin = 0;
+        /* a seekable stream needs no pushback: rewind to the binary
          * start and let ordinary reads and gb_seek work from there. */
-        if (seekable(f->pay_fp) &&
-            fseeko(f->pay_fp, (off_t)f->pay_off, SEEK_SET) == 0) {
+        if (seekable(f->bin_fp) &&
+            fseeko(f->bin_fp, (off_t)f->bin_off, SEEK_SET) == 0) {
             free(f->push);
             f->push     = NULL;
             f->push_len = 0;
             f->push_pos = 0;
         }
-        if (want_payload && payload_bytes_guard(f, err) != 0) {
+        if (want_binary && binary_bytes_guard(f, err) != 0) {
             free_handle(f);
             return NULL;
         }
@@ -839,7 +855,7 @@ static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err
     }
     if (strcmp(in_val, "stdin") == 0) {
         gb_error_set(err, GB_E_FORMAT,
-                     "in=stdin but the stream holds no payload separator");
+                     "in=stdin but the stream holds no binary separator");
         free_handle(f);
         return NULL;
     }
@@ -852,40 +868,40 @@ static gb_file *open_read_impl(const char *path, int want_payload, gb_error *err
         fd_path(fileno(f->hdr_fp), stream_path, sizeof stream_path) == 0)
         resolve_from = stream_path;
 
-    f->pay_path = resolve_sidecar(resolve_from, in_val);
-    if (f->pay_path == NULL) {
-        gb_error_set(err, GB_E_NOMEM, "cannot resolve payload path");
+    f->bin_path = resolve_sidecar(resolve_from, in_val);
+    if (f->bin_path == NULL) {
+        gb_error_set(err, GB_E_NOMEM, "cannot resolve binary path");
         free_handle(f);
         return NULL;
     }
 
     /* a header-only open stops here: the caller wanted the metadata and
-     * gets to decide for itself what a missing payload means. */
-    if (!want_payload) return f;
+     * gets to decide for itself what a missing binary means. */
+    if (!want_binary) return f;
 
-    f->pay_fp = fopen(f->pay_path, "rb");
+    f->bin_fp = fopen(f->bin_path, "rb");
 
     /* the recovered directory is a better guess, not a promise. if the
-     * sidecar is not there, fall back to the working directory. */
-    if (f->pay_fp == NULL && resolve_from == stream_path) {
-        free(f->pay_path);
-        f->pay_path = dup_str(in_val);
-        if (f->pay_path == NULL) {
-            gb_error_set(err, GB_E_NOMEM, "cannot resolve payload path");
+     * binary is not there, fall back to the working directory. */
+    if (f->bin_fp == NULL && resolve_from == stream_path) {
+        free(f->bin_path);
+        f->bin_path = dup_str(in_val);
+        if (f->bin_path == NULL) {
+            gb_error_set(err, GB_E_NOMEM, "cannot resolve binary path");
             free_handle(f);
             return NULL;
         }
-        f->pay_fp = fopen(f->pay_path, "rb");
+        f->bin_fp = fopen(f->bin_path, "rb");
     }
 
-    if (f->pay_fp == NULL) {
-        gb_error_set(err, GB_E_IO, "cannot open payload '%s'", f->pay_path);
+    if (f->bin_fp == NULL) {
+        gb_error_set(err, GB_E_IO, "cannot open binary '%s'", f->bin_path);
         free_handle(f);
         return NULL;
     }
-    f->own_pay = 1;
-    f->pay_off = 0;
-    if (payload_bytes_guard(f, err) != 0) {
+    f->own_bin = 1;
+    f->bin_off = 0;
+    if (binary_bytes_guard(f, err) != 0) {
         free_handle(f);
         return NULL;
     }
@@ -911,75 +927,227 @@ static const char *base_of(const char *path)
     return (slash == NULL) ? path : slash + 1;
 }
 
-/* the sidecar goes under $DATAPATH when that is set, and beside the
- * header when it is not. a sibling is recorded as a bare relative name
- * so that moving the pair together keeps it readable.
- *
- * a $DATAPATH sidecar is recorded as an absolute path instead. it has
- * to be: a relative in= is resolved against the header's directory on
- * read, but a relative $DATAPATH is relative to the writer's working
- * directory, and those are not the same place. absolutizing here is
- * also what the reference writer does (docs/specs/rsf-v1.md, second
- * pass). */
-static int plan_sidecar(gb_file *f, const char *path, gb_error *err)
+/* where a named output's binary goes: gb_layout in gb/file.h. the cli
+ * sets it from pack= and binary=; the default is AUTO. */
+static gb_layout g_layout = GB_LAYOUT_AUTO;
+
+void gb_layout_set(gb_layout l)
 {
-    const char *datapath = getenv("DATAPATH");
-    const char *base     = base_of(path);
-    char        abs[2048];
-    size_t      dlen;
-    int         need_slash;
+    g_layout = l;
+}
 
-    if (datapath == NULL || datapath[0] == '\0') {
-        size_t n = strlen(path);
+gb_layout gb_layout_get(void)
+{
+    return g_layout;
+}
 
-        f->pay_path = malloc(n + 2);
-        if (f->pay_path == NULL)
-            return gb_error_set(err, GB_E_NOMEM, "cannot plan sidecar path");
-        memcpy(f->pay_path, path, n);
-        f->pay_path[n]     = '@';
-        f->pay_path[n + 1] = '\0';
+/* beside the header: <path>@, recorded as a bare relative name so that
+ * moving the pair together keeps it readable. the rare case
+ * (binary=beside); a packed file is the answer whenever the two are
+ * meant to travel together. */
+static int plan_beside(gb_file *f, const char *path, gb_error *err)
+{
+    const char *base = base_of(path);
+    size_t      n    = strlen(path);
 
-        n = strlen(base);
-        f->in_val = malloc(n + 2);
-        if (f->in_val == NULL)
-            return gb_error_set(err, GB_E_NOMEM, "cannot plan sidecar path");
-        memcpy(f->in_val, base, n);
-        f->in_val[n]     = '@';
-        f->in_val[n + 1] = '\0';
-        return 0;
-    }
+    f->bin_path = malloc(n + 2);
+    if (f->bin_path == NULL)
+        return gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
+    memcpy(f->bin_path, path, n);
+    f->bin_path[n]     = '@';
+    f->bin_path[n + 1] = '\0';
 
-    if (datapath[0] != '/') {
-        char cwd[1024];
-
-        if (getcwd(cwd, sizeof cwd) == NULL)
-            return gb_error_set(err, GB_E_IO,
-                                "cannot resolve a relative DATAPATH");
-        if ((size_t)snprintf(abs, sizeof abs, "%s/%s", cwd, datapath)
-                >= sizeof abs)
-            return gb_error_set(err, GB_E_RANGE, "DATAPATH is too long");
-        datapath = abs;
-    }
-
-    dlen       = strlen(datapath);
-    need_slash = (datapath[dlen - 1] != '/');
-    f->pay_path = malloc(dlen + (size_t)need_slash + strlen(base) + 2);
-    if (f->pay_path == NULL)
-        return gb_error_set(err, GB_E_NOMEM, "cannot plan sidecar path");
-    memcpy(f->pay_path, datapath, dlen);
-    if (need_slash) f->pay_path[dlen++] = '/';
-    strcpy(f->pay_path + dlen, base);
-    strcat(f->pay_path, "@");
-
-    f->in_val = dup_str(f->pay_path);
+    n = strlen(base);
+    f->in_val = malloc(n + 2);
     if (f->in_val == NULL)
-        return gb_error_set(err, GB_E_NOMEM, "cannot plan sidecar path");
+        return gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
+    memcpy(f->in_val, base, n);
+    f->in_val[n]     = '@';
+    f->in_val[n + 1] = '\0';
+    return 0;
+}
+
+/* create every directory above the final component of an absolute
+ * path; an existing one is fine. */
+static int mkdir_p(char *path, gb_error *err)
+{
+    char *p;
+
+    for (p = path + 1; *p != '\0'; p++) {
+        if (*p != '/') continue;
+        *p = '\0';
+        if (mkdir(path, 0777) != 0 && errno != EEXIST) {
+            int rc = gb_error_set(err, GB_E_IO,
+                                  "cannot create directory '%s'", path);
+            *p = '/';
+            return rc;
+        }
+        *p = '/';
+    }
+    return 0;
+}
+
+/* the mirror under $GB_DATAPATH (ADR 0013): <root>/myhome/<rest> for
+ * a header under the user's home, <root>/<real absolute dir> for
+ * anything else, then the header's own name plus @. invertible by
+ * construction: from a binary's path under the root the header's
+ * path follows exactly, which is what lets gb orphans walk the root
+ * and name what is stale instead of guessing. the header's directory
+ * is realpath'd so two spellings of one place land together and the
+ * mirror says where the header really is; home comes from the passwd
+ * entry. in= records the absolute result. no random names, ever.
+ *
+ * a header that itself sits under the root is written by the same
+ * rule and earns a note: binaries live there, work does not. */
+static int plan_mirror(gb_file *f, const char *path, const char *root,
+                       gb_error *err)
+{
+    const char    *base  = base_of(path);
+    const char    *slash = strrchr(path, '/');
+    struct passwd *pw    = getpwuid(getuid());
+    char           dir[GB_PATH_MAX];
+    char          *rdir  = NULL;
+    char          *rhome = NULL;
+    char          *rroot = NULL;
+    char          *out   = NULL;
+    const char    *rel;
+    const char    *tag   = "";
+    size_t         rlen, hlen, need;
+    int            rc = -1;
+
+    /* the root itself: created if missing, then resolved, so that a
+     * `..` or a symlink in GB_DATAPATH never reaches in=. */
+    {
+        size_t n   = strlen(root);
+        char  *tmp = malloc(n + 2);
+
+        if (tmp == NULL)
+            return gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
+        memcpy(tmp, root, n);
+        tmp[n]     = '/';
+        tmp[n + 1] = '\0';
+        rc = mkdir_p(tmp, err);
+        free(tmp);
+        if (rc != 0) return rc;
+        rc = -1;
+    }
+    rroot = realpath(root, NULL);
+    if (rroot == NULL)
+        return gb_error_set(err, GB_E_IO, "cannot resolve GB_DATAPATH '%s'",
+                            root);
+
+    if (slash == NULL) {
+        if (getcwd(dir, sizeof dir) == NULL) {
+            rc = gb_error_set(err, GB_E_IO,
+                              "cannot resolve the working directory");
+            goto done;
+        }
+    } else if (path[0] == '/') {
+        size_t n = (size_t)(slash - path);
+
+        if (n == 0) n = 1;
+        if (n >= sizeof dir) {
+            rc = gb_error_set(err, GB_E_RANGE, "'%s' is too long", path);
+            goto done;
+        }
+        memcpy(dir, path, n);
+        dir[n] = '\0';
+    } else {
+        char cwd[GB_PATH_MAX];
+
+        if (getcwd(cwd, sizeof cwd) == NULL) {
+            rc = gb_error_set(err, GB_E_IO,
+                              "cannot resolve the working directory");
+            goto done;
+        }
+        if ((size_t)snprintf(dir, sizeof dir, "%s/%.*s", cwd,
+                             (int)(slash - path), path) >= sizeof dir) {
+            rc = gb_error_set(err, GB_E_RANGE, "'%s' is too long", path);
+            goto done;
+        }
+    }
+
+    rdir = realpath(dir, NULL);
+    if (rdir == NULL) {
+        rc = gb_error_set(err, GB_E_IO,
+                          "cannot resolve directory '%s' of '%s'", dir, path);
+        goto done;
+    }
+
+    rlen = strlen(rroot);
+    while (rlen > 1 && rroot[rlen - 1] == '/') rlen--;
+    if (strncmp(rdir, rroot, rlen) == 0 &&
+        (rdir[rlen] == '\0' || rdir[rlen] == '/'))
+        f->note = GB_SCRATCH_NOTE;
+
+    if (pw != NULL && pw->pw_dir != NULL) rhome = realpath(pw->pw_dir, NULL);
+    hlen = (rhome != NULL) ? strlen(rhome) : 0;
+    if (rhome != NULL && strncmp(rdir, rhome, hlen) == 0 &&
+        (rdir[hlen] == '\0' || rdir[hlen] == '/')) {
+        tag = "/" GB_HOME_TAG;
+        rel = rdir + hlen;                            /* "" or "/rest" */
+    } else {
+        rel = (strcmp(rdir, "/") == 0) ? "" : rdir;   /* "/abs/dir" */
+    }
+
+    need = rlen + strlen(tag) + strlen(rel) + 1 + strlen(base) + 2;
+    out  = malloc(need);
+    if (out == NULL) {
+        rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
+        goto done;
+    }
+    snprintf(out, need, "%.*s%s%s/%s@", (int)rlen, rroot, tag, rel, base);
+
+    if (mkdir_p(out, err) != 0) goto done;
+    f->in_val = dup_str(out);
+    if (f->in_val == NULL) {
+        rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
+        goto done;
+    }
+    f->bin_path = out;
+    out = NULL;
+    rc  = 0;
+done:
+    free(out);
+    free(rdir);
+    free(rhome);
+    free(rroot);
+    return rc;
+}
+
+/* the named-output rule, in one place. */
+static int plan_binary(gb_file *f, const char *path, gb_error *err)
+{
+    const char *root;
+
+    if (g_layout == GB_LAYOUT_BESIDE) return plan_beside(f, path, err);
+    root = getenv("GB_DATAPATH");
+    if (root == NULL || root[0] == '\0')
+        return gb_error_set(err, GB_E_USAGE,
+                            "no GB_DATAPATH for the binary of '%s': set "
+                            "GB_DATAPATH to a scratch directory, or pack=y "
+                            "for one self-contained file (binary=beside "
+                            "puts it next to the header)", path);
+    if (root[0] != '/')
+        return gb_error_set(err, GB_E_USAGE,
+                            "GB_DATAPATH must be an absolute path, not '%s'",
+                            root);
+    return plan_mirror(f, path, root, err);
+}
+
+static int plan_packed(gb_file *f, gb_error *err)
+{
+    f->inlined = 1;
+    f->in_val  = dup_str("stdin");
+    if (f->in_val == NULL)
+        return gb_error_set(err, GB_E_NOMEM, "cannot record in= value");
     return 0;
 }
 
 gb_file *gb_open_write(const char *path, gb_error *err)
 {
     gb_file *f;
+    char     redir[GB_PATH_MAX];
 
     gb_error_clear(err);
     f = alloc_handle(err);
@@ -994,17 +1162,37 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     if (path == NULL) {
         f->hdr_fp  = stdout;
         f->own_hdr = 0;
-        f->inlined = 1;
-        f->in_val  = dup_str("stdin");
-        if (f->in_val == NULL) {
-            gb_error_set(err, GB_E_NOMEM, "cannot record in= value");
+        /* a redirect has a file behind it, so the named-output rule
+         * applies to that file; a pipe or a terminal has none and
+         * packs, which is the only thing a stream can do. */
+        if (g_layout != GB_LAYOUT_PACKED &&
+            fd_path(fileno(stdout), redir, sizeof redir) == 0) {
+            if (plan_binary(f, redir, err) != 0) {
+                free_handle(f);
+                return NULL;
+            }
+            return f;
+        }
+        if (g_layout == GB_LAYOUT_SPLIT) {
+            gb_error_set(err, GB_E_USAGE,
+                         "pack=n: a pipe has no name to place a binary "
+                         "by; name the output, or drop pack=n");
+            free_handle(f);
+            return NULL;
+        }
+        if (plan_packed(f, err) != 0) {
             free_handle(f);
             return NULL;
         }
         return f;
     }
 
-    if (plan_sidecar(f, path, err) != 0) {
+    if (g_layout == GB_LAYOUT_PACKED) {
+        if (plan_packed(f, err) != 0) {
+            free_handle(f);
+            return NULL;
+        }
+    } else if (plan_binary(f, path, err) != 0) {
         free_handle(f);
         return NULL;
     }
@@ -1094,23 +1282,23 @@ int gb_flush_header(gb_file *f, gb_error *err)
 
     if (f->inlined) {
         /* a blank line closes the header text, then the separator, then
-         * the payload, all in the one stream. */
+         * the binary, all in the one stream. */
         if (fputc('\n', f->hdr_fp) == EOF ||
             fwrite(GB_SEP, 1, GB_SEP_LEN, f->hdr_fp) != GB_SEP_LEN)
-            return gb_error_set(err, GB_E_IO, "cannot write payload separator");
-        f->pay_fp  = f->hdr_fp;
-        f->own_pay = 0;
-        f->pay_off = ftello(f->hdr_fp);
-        if (f->pay_off < 0) f->pay_off = 0;
+            return gb_error_set(err, GB_E_IO, "cannot write binary separator");
+        f->bin_fp  = f->hdr_fp;
+        f->own_bin = 0;
+        f->bin_off = ftello(f->hdr_fp);
+        if (f->bin_off < 0) f->bin_off = 0;
     } else {
         if (fflush(f->hdr_fp) != 0)
             return gb_error_set(err, GB_E_IO, "cannot write header");
-        f->pay_fp = fopen(f->pay_path, "wb");
-        if (f->pay_fp == NULL)
+        f->bin_fp = fopen(f->bin_path, "wb");
+        if (f->bin_fp == NULL)
             return gb_error_set(err, GB_E_IO,
-                                "cannot create payload '%s'", f->pay_path);
-        f->own_pay = 1;
-        f->pay_off = 0;
+                                "cannot create binary '%s'", f->bin_path);
+        f->own_bin = 1;
+        f->bin_off = 0;
     }
 
     f->flushed = 1;
@@ -1132,7 +1320,7 @@ static size_t src_read(gb_file *f, void *buf, size_t nbytes)
         f->push_pos += take;
         got          = take;
     }
-    if (got < nbytes) got += fread(out + got, 1, nbytes - got, f->pay_fp);
+    if (got < nbytes) got += fread(out + got, 1, nbytes - got, f->bin_fp);
     return got;
 }
 
@@ -1140,7 +1328,7 @@ static int src_getc(gb_file *f)
 {
     if (f->push != NULL && f->push_pos < f->push_len)
         return f->push[f->push_pos++];
-    return fgetc(f->pay_fp);
+    return fgetc(f->bin_fp);
 }
 
 /* every read entry point funnels through here: it validates the mode,
@@ -1161,8 +1349,8 @@ static int io_guard(gb_file *f, int writing, gb_format want_a, gb_format want_b,
     if (nelem > (size_t)INT64_MAX / 8)
         return gb_error_set(err, GB_E_RANGE, "element count too large");
     if (writing && !f->flushed && gb_flush_header(f, err) != 0) return -1;
-    if (!writing && f->pay_fp == NULL)
-        return gb_error_set(err, GB_E_IO, "no payload stream");
+    if (!writing && f->bin_fp == NULL)
+        return gb_error_set(err, GB_E_IO, "no binary stream");
     return 0;
 }
 
@@ -1172,8 +1360,8 @@ static ssize_t read_fixed(gb_file *f, void *buf, size_t nelem, size_t width,
     size_t want = nelem * width;
     size_t got  = src_read(f, buf, want);
 
-    if (got < want && ferror(f->pay_fp))
-        return gb_error_set(err, GB_E_IO, "cannot read payload");
+    if (got < want && ferror(f->bin_fp))
+        return gb_error_set(err, GB_E_IO, "cannot read binary");
     f->bpos += (int64_t)got;
     return (ssize_t)(got / width);
 }
@@ -1181,15 +1369,15 @@ static ssize_t read_fixed(gb_file *f, void *buf, size_t nelem, size_t width,
 static ssize_t write_fixed(gb_file *f, const void *buf, size_t nelem,
                            size_t width, gb_error *err)
 {
-    size_t put = fwrite(buf, 1, nelem * width, f->pay_fp);
+    size_t put = fwrite(buf, 1, nelem * width, f->bin_fp);
 
     if (put != nelem * width)
-        return gb_error_set(err, GB_E_IO, "cannot write payload");
+        return gb_error_set(err, GB_E_IO, "cannot write binary");
     f->bpos += (int64_t)put;
     return (ssize_t)nelem;
 }
 
-/* ---- ascii payload ------------------------------------------------------ */
+/* ---- ascii binary ------------------------------------------------------ */
 
 static ssize_t read_ascii(gb_file *f, float *buf, size_t n, gb_error *err)
 {
@@ -1231,11 +1419,11 @@ static ssize_t write_ascii(gb_file *f, const float *buf, size_t n, gb_error *err
 
         if (gb_fmt_float(tok, sizeof tok, buf[i]) < 0)
             return gb_error_set(err, GB_E_RANGE, "cannot format element %zu", i);
-        if (fprintf(f->pay_fp, "%s ", tok) < 0)
-            return gb_error_set(err, GB_E_IO, "cannot write payload");
+        if (fprintf(f->bin_fp, "%s ", tok) < 0)
+            return gb_error_set(err, GB_E_IO, "cannot write binary");
         if (++f->acol == 8) {
-            if (fputc('\n', f->pay_fp) == EOF)
-                return gb_error_set(err, GB_E_IO, "cannot write payload");
+            if (fputc('\n', f->bin_fp) == EOF)
+                return gb_error_set(err, GB_E_IO, "cannot write binary");
             f->acol = 0;
         }
     }
@@ -1333,12 +1521,12 @@ ssize_t gb_read_raw(gb_file *f, void *buf, size_t nbytes, gb_error *err)
     if (f->writing)  return gb_error_set(err, GB_E_USAGE, "handle is write-only");
     if (f->fmt == GB_ASCII_FLOAT)
         return gb_error_set(err, GB_E_FORMAT,
-                            "ascii_float has no fixed-width payload");
-    if (f->pay_fp == NULL) return gb_error_set(err, GB_E_IO, "no payload stream");
+                            "ascii_float has no fixed-width binary");
+    if (f->bin_fp == NULL) return gb_error_set(err, GB_E_IO, "no binary stream");
 
     got = src_read(f, buf, nbytes);
-    if (got < nbytes && ferror(f->pay_fp))
-        return gb_error_set(err, GB_E_IO, "cannot read payload");
+    if (got < nbytes && ferror(f->bin_fp))
+        return gb_error_set(err, GB_E_IO, "cannot read binary");
     f->bpos += (int64_t)got;
     return (ssize_t)got;
 }
@@ -1351,11 +1539,11 @@ ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err)
     if (!f->writing) return gb_error_set(err, GB_E_USAGE, "handle is read-only");
     if (f->fmt == GB_ASCII_FLOAT)
         return gb_error_set(err, GB_E_FORMAT,
-                            "ascii_float has no fixed-width payload");
+                            "ascii_float has no fixed-width binary");
     if (!f->flushed && gb_flush_header(f, err) != 0) return -1;
 
-    put = fwrite(buf, 1, nbytes, f->pay_fp);
-    if (put != nbytes) return gb_error_set(err, GB_E_IO, "cannot write payload");
+    put = fwrite(buf, 1, nbytes, f->bin_fp);
+    if (put != nbytes) return gb_error_set(err, GB_E_IO, "cannot write binary");
     f->bpos += (int64_t)put;
     return (ssize_t)put;
 }
@@ -1373,7 +1561,7 @@ int gb_seek(gb_file *f, int64_t element_offset, gb_whence whence, gb_error *err)
         return gb_error_set(err, GB_E_UNSUPPORTED,
                             "ascii_float elements are not fixed-width");
     if (f->writing && !f->flushed && gb_flush_header(f, err) != 0) return -1;
-    if (f->pay_fp == NULL) return gb_error_set(err, GB_E_IO, "no payload stream");
+    if (f->bin_fp == NULL) return gb_error_set(err, GB_E_IO, "no binary stream");
 
     esize = gb_esize(f);
     if (esize == 0) return gb_error_set(err, GB_E_FORMAT, "element size is zero");
@@ -1391,7 +1579,7 @@ int gb_seek(gb_file *f, int64_t element_offset, gb_whence whence, gb_error *err)
     }
     if (target < 0) return gb_error_set(err, GB_E_RANGE, "seek before start");
 
-    if (fseeko(f->pay_fp, (off_t)(f->pay_off + target * (int64_t)esize),
+    if (fseeko(f->bin_fp, (off_t)(f->bin_off + target * (int64_t)esize),
                SEEK_SET) != 0)
         return gb_error_set(err, GB_E_IO, "stream does not support seeking");
 
@@ -1420,12 +1608,12 @@ int gb_close(gb_file *f, gb_error *err)
 
     if (f->writing) {
         if (!f->flushed && gb_flush_header(f, err) != 0) rc = -1;
-        if (f->fmt == GB_ASCII_FLOAT && f->acol != 0 && f->pay_fp != NULL &&
-            fputc('\n', f->pay_fp) == EOF)
-            rc = gb_error_set(err, GB_E_IO, "cannot terminate ascii payload");
-        if (f->pay_fp != NULL && fflush(f->pay_fp) != 0)
-            rc = gb_error_set(err, GB_E_IO, "cannot flush payload");
-        if (f->hdr_fp != NULL && f->hdr_fp != f->pay_fp &&
+        if (f->fmt == GB_ASCII_FLOAT && f->acol != 0 && f->bin_fp != NULL &&
+            fputc('\n', f->bin_fp) == EOF)
+            rc = gb_error_set(err, GB_E_IO, "cannot terminate ascii binary");
+        if (f->bin_fp != NULL && fflush(f->bin_fp) != 0)
+            rc = gb_error_set(err, GB_E_IO, "cannot flush binary");
+        if (f->hdr_fp != NULL && f->hdr_fp != f->bin_fp &&
             fflush(f->hdr_fp) != 0)
             rc = gb_error_set(err, GB_E_IO, "cannot flush header");
     }

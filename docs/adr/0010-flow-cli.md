@@ -44,12 +44,15 @@ c99-and-make only.
 **Finding the package:** `$GB_PYTHONPATH`, if set, is prepended to
 `PYTHONPATH`. Otherwise the binary resolves its own real path and
 walks up at most four directories looking for
-`python/gabbro/flow/cli.py`; the first hit prepends that `python/`
-directory. This makes a clean checkout work from any build directory
-(`build-make/gb`, cmake's nested layouts) with nothing installed. If
-neither finds it, the exec proceeds anyway and an installed `gabbro`
-package serves; failing that, python's own import error is the
-message.
+`python/gabbro/flow/cli.py` (a checkout) or
+`lib/gabbro/python/gabbro/flow/cli.py` (an installed prefix, where
+`make install` and `cmake --install` put the package); the first hit
+prepends that package directory. This makes a clean checkout work
+from any build directory (`build-make/gb`, cmake's nested layouts)
+with nothing installed, and an installed tree work with PATH alone.
+If neither finds it, the exec proceeds anyway and a pip-installed
+`gabbro` package serves; failing that, python's own import error is
+the message.
 
 **The flow file:** a user python file, `flow.py` by default,
 `-f/--file` to override, defining
@@ -82,3 +85,14 @@ collision is a failed build, not a shadowed verb.
   to the C dispatch, which forwards argv wholesale.
 - Windows needs a different exec story; that is already ADR 0007's
   problem, not a new one.
+
+## Addendum (2026-09-02): `gb lineage`
+
+`gb lineage FILE [--tree|--boxy|--dot]` joins the verbs. It walks
+the provenance sidecars from one file back to the raw data and
+draws the result with `viz`, the same renderers `gb plan` uses; a
+file with no sidecar contributes its header history lines. It needs
+no flow file and loads none. `gbin --tree|--boxy|--dot FILE` is the
+same call from the tool side: the launcher routes it to the verb.
+There is no run-together spelling for any verb (`gblineage`, like
+`gbplan`, does not exist).

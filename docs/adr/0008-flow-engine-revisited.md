@@ -146,7 +146,7 @@ discharged in the direction that favours the bespoke core: the exit
 criterion did not slip, 28 perturbation and 9 adversarial scenarios
 pass with mutant inversions proving the suites can fail, and the
 false-negative invariant held against attacks a dispatcher library
-would not have prevented (the rsf header/payload split was a domain
+would not have prevented (the rsf header/binary split was a domain
 gap, not a plumbing gap).
 
 The rescope line is now **2 kLOC**, measured the same way (`wc -l`

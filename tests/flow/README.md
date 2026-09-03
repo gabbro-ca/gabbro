@@ -112,14 +112,14 @@ release-blocking and says to test it adversarially. The 28 scenarios
 above check the polite failure modes; `adversarial.py` attacks the way
 an unlucky filesystem or a hostile user would:
 
-- **a01 to a05** rsf header/payload sidecar semantics: a payload
+- **a01 to a05** rsf header/binary semantics: a binary
   edited behind an unchanged header, the same with size and mtime_ns
-  preserved, an intermediate payload corrupted, a final payload
-  deleted, an input payload missing. When first run, five of these
+  preserved, an intermediate binary corrupted, a final binary
+  deleted, an input binary missing. When first run, five of these
   were CRITICAL failures: the engine hashed only the file a task
   names, and an rsf file is two files. The fix is
   `Cache.file_digest()`, which resolves the `in=` binding and folds
-  the payload into every input and output digest.
+  the binary into every input and output digest.
 - **a06** a same-size swap with the mtime set into the past, which
   catches an engine comparing mtimes by ordering instead of equality.
 - **a07** the tool binary replaced in place, size and mtime preserved,
@@ -132,7 +132,7 @@ an unlucky filesystem or a hostile user would:
   rebuild.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
-the attacks aim at sidecar semantics and the sqlite file itself, which
+the attacks aim at binary semantics and the sqlite file itself, which
 the adapter surface has no vocabulary for. The mutation rule still
 binds: `--engine mutant-never` must fail every scenario, and ci runs
 that inversion.
@@ -152,7 +152,7 @@ missing, and the engine has all five from its first commit:
 | `engine_version` | a blunt instrument for when the key's meaning changes |
 
 Timing, from `bench.py`, against a budget of 100 ms and 2 s. The
-payload-aware digests bought correctness with about a millisecond over
+binary-aware digests bought correctness with about a millisecond over
 50 nodes; ci records the numbers of every run in its step summary.
 
 | | measured | budget |

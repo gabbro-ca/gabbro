@@ -4,7 +4,7 @@
 (`docs/phase-3-review.md` sect. 8 is the record). All four work
 items of sect. 3 landed: the verbs per ADR 0010, `.prov.json` under
 `docs/specs/gabbro-prov-1.md`, the adversarial suite (which found
-six critical false negatives, all payload-blindness, all fixed),
+six critical false negatives, all binary-blindness, all fixed),
 and the bench numbers in every ci run's step summary. This document
 stays as the map of how the phase was entered and built; the next
 session starts from `docs/phase-4-handoff.md`, which carries the
@@ -65,7 +65,7 @@ Already exists, in `python/gabbro/flow/`:
    describe schema (`gabbro.prov/1`).
 3. **The adversarial false-negative suite.** The 28 scenarios check
    the polite failure modes. The criterion says adversarial: think
-   same-size-same-mtime content swaps, clock skew, a payload edited
+   same-size-same-mtime content swaps, clock skew, a binary edited
    behind an unchanged header, a tool binary swapped without its
    version changing, cache db deleted or corrupted mid-run.
    Every scenario must fail before its fix is trusted, per the

@@ -125,7 +125,7 @@ proves nothing about the ubuntu jobs.
 - **Generated files are never edited by hand.** Change the toml,
   regenerate, commit both. ci enforces it.
 - **Failure must leave nothing plausible behind.** gb_open_read
-  rejects payloads whose measurable size disagrees with the header
+  rejects binaries whose measurable size disagrees with the header
   (both directions); ProcExecutor removes outputs on failure. Keep
   new tools consistent with both.
 - **Cleanroom:** never read Madagascar source, wiki, or selfdoc.

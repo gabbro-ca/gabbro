@@ -34,11 +34,18 @@ mkdir -p "$WORK"
 # path may stay relative to wherever make was invoked.
 BUILD=$(cd "$1" && pwd)
 WORK=$(cd "$WORK" && pwd)
+GB=$BUILD/$PREFIX
 
-# a payload placement decided by the environment would make every
-# expected string below wrong.
-DATAPATH=
-export DATAPATH
+# where the tools put the binary of a named output: the mirror under
+# this scratch root. binof reads the answer back from a header, so no
+# expectation below spells the mirror out.
+mkdir -p "$WORK/datapath"
+GB_DATAPATH=$(cd "$WORK/datapath" && pwd -P)
+export GB_DATAPATH
+
+binof() {
+    "$GB"in "$1" | sed -n 's/^ *in="\(.*\)"$/\1/p'
+}
 
 fail=0
 checks=0
@@ -53,10 +60,9 @@ check() {
     fi
 }
 
-GB=$BUILD/$PREFIX
 
 # a 3x2 file of known values, written by hand so the expectations below
-# are arithmetic and not another program's opinion. the payload is the
+# are arithmetic and not another program's opinion. the binary is the
 # six float32 values 1.0 through 6.0, little-endian, spelled out in
 # octal so the fixture needs no interpreter.
 printf '\000\000\200\077\000\000\000\100\000\000\100\100' >  "$WORK/a.rsf@"
@@ -83,10 +89,10 @@ check "in counts" \
 # directory, which is the only place it can mean anything.
 check "in via stdin" "in:" \
     "$(cd "$WORK" && "$GB"in < a.rsf | sed -n 1p)"
-check "in via stdin resolves a relative sidecar" "6" \
+check "in via stdin resolves a relative binary" "6" \
     "$(cd "$WORK" && "$GB"attr want=total < a.rsf)"
 
-# a redirected stream still has a file behind it, so a relative sidecar
+# a redirected stream still has a file behind it, so a relative binary
 # resolves against that file's directory rather than the caller's.
 mkdir -p "$WORK/sub"
 cp "$WORK/a.rsf" "$WORK/a.rsf@" "$WORK/sub/"
@@ -95,7 +101,7 @@ check "redirect resolves against the stream's own directory" "6" \
 check "named argument still resolves too" "6" \
     "$("$GB"attr want=total "$WORK/sub/a.rsf")"
 # a pipe has no path to recover, so this one legitimately cannot resolve.
-check "a pipe with no resolvable sidecar fails cleanly" "1" \
+check "a pipe with no resolvable binary fails cleanly" "1" \
     "$(cat "$WORK/sub/a.rsf" | "$GB"attr want=total > /dev/null 2>&1; echo $?)"
 
 # the multicall binary and the symlink are the same code path.
@@ -133,7 +139,7 @@ else
     skips=$((skips + 3))
 fi
 
-# a file whose payload is missing is described, not merely refused: the
+# a file whose binary is missing is described, not merely refused: the
 # report goes to stdout, the complaint to stderr, and the status still
 # says the file is unusable.
 printf 'n1=3\nesize=4\ndata_format="native_float"\nin="gone.rsf@"\n' \
@@ -142,29 +148,29 @@ check "broken file still reports its shape" \
     "$(printf '\t3 elements 12 bytes')" \
     "$("$GB"in "$WORK/broken.rsf" 2>/dev/null | sed -n 5p)"
 check "broken file complains on stderr" "1" \
-    "$("$GB"in "$WORK/broken.rsf" 2>&1 >/dev/null | grep -c 'cannot read payload')"
+    "$("$GB"in "$WORK/broken.rsf" 2>&1 >/dev/null | grep -c 'cannot read binary')"
 check "broken file exits nonzero" "1" \
     "$("$GB"in "$WORK/broken.rsf" >/dev/null 2>&1; echo $?)"
 
-# a payload that is present but the wrong size is caught as well.
+# a binary that is present but the wrong size is caught as well.
 cp "$WORK/a.rsf" "$WORK/short.rsf"
 sed 's/in="a.rsf@"/in="short.rsf@"/' "$WORK/a.rsf" > "$WORK/short.rsf"
 head -c 8 "$WORK/a.rsf@" > "$WORK/short.rsf@"
-check "truncated payload is caught" "1" \
+check "truncated binary is caught" "1" \
     "$("$GB"in "$WORK/short.rsf" 2>&1 >/dev/null | grep -c 'header declares')"
 
 # and not only by in: every data-reading tool must refuse it, or dd
-# and cp propagate a payload shorter than its own header claims and
+# and cp propagate a binary shorter than its own header claims and
 # exit 0, which is how the corruption was found spreading.
-check "dd refuses a truncated payload" "1" \
+check "dd refuses a truncated binary" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
        >/dev/null 2>&1; echo $?)"
 check "dd wrote nothing from it" "absent" \
     "$(test -e "$WORK/short_out.rsf" && echo present || echo absent)"
-check "cp refuses a truncated payload" "1" \
+check "cp refuses a truncated binary" "1" \
     "$("$GB"cp "$WORK/short.rsf" "$WORK/short_cp.rsf" \
        >/dev/null 2>&1; echo $?)"
-check "attr refuses a truncated payload" "1" \
+check "attr refuses a truncated binary" "1" \
     "$("$GB"attr want=mean "$WORK/short.rsf" >/dev/null 2>&1; echo $?)"
 check "the refusal says why" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
@@ -206,14 +212,19 @@ check "disfil count=" \
 
 # ---- cp ------------------------------------------------------------
 "$GB"cp "$WORK/a.rsf" "$WORK/b.rsf"
-check "cp payload identical" "same" \
-    "$(cmp -s "$WORK/a.rsf@" "$WORK/b.rsf@" && echo same || echo differs)"
+check "cp binary identical" "same" \
+    "$(cmp -s "$WORK/a.rsf@" "$(binof "$WORK/b.rsf")" && echo same || echo differs)"
 check "cp keeps values" \
     "$("$GB"disfil "$WORK/a.rsf")" \
     "$("$GB"disfil "$WORK/b.rsf")"
-# the copy states its own payload location rather than the original's.
-check "cp rewrites in=" '    in="b.rsf@"' \
-    "$("$GB"in "$WORK/b.rsf" | sed -n 2p)"
+# the copy states its own binary location rather than the original's:
+# absolute, under the mirror, named after the copy.
+check "cp rewrites in=" "mirrored" \
+    "$(case "$(binof "$WORK/b.rsf")" in
+           "$GB_DATAPATH/"*/b.rsf@) echo mirrored ;;
+           *)                      binof "$WORK/b.rsf" ;;
+       esac)"
+check "cp in= is absolute" "/" "$(binof "$WORK/b.rsf" | cut -c1)"
 
 # ---- dd ------------------------------------------------------------
 "$GB"dd form=xdr "$WORK/a.rsf" "$WORK/x.rsf"
@@ -221,21 +232,21 @@ check "dd to xdr" "    esize=4 type=float form=xdr " \
     "$("$GB"in "$WORK/x.rsf" | sed -n 3p)"
 # big-endian on disk: 1.0f is 3f 80 00 00 rather than 00 00 80 3f.
 check "dd xdr byte order" "3f 80 00 00" \
-    "$(od -An -tx1 -N4 "$WORK/x.rsf@" | tr -s ' ' | sed 's/^ //;s/ $//')"
+    "$(od -An -tx1 -N4 "$(binof "$WORK/x.rsf")" | tr -s ' ' | sed 's/^ //;s/ $//')"
 
 "$GB"dd form=native "$WORK/x.rsf" "$WORK/y.rsf"
 check "dd xdr round trip" "same" \
-    "$(cmp -s "$WORK/a.rsf@" "$WORK/y.rsf@" && echo same || echo differs)"
+    "$(cmp -s "$WORK/a.rsf@" "$(binof "$WORK/y.rsf")" && echo same || echo differs)"
 
 "$GB"dd form=ascii "$WORK/a.rsf" "$WORK/t.rsf"
 check "dd to ascii" "    esize=0 type=float form=ascii " \
     "$("$GB"in "$WORK/t.rsf" | sed -n 3p)"
-# an ascii payload has no byte count to report.
+# an ascii binary has no byte count to report.
 check "dd ascii counts" "$(printf '\t6 elements')" \
     "$("$GB"in "$WORK/t.rsf" | sed -n 6p)"
 "$GB"dd form=native "$WORK/t.rsf" "$WORK/u.rsf"
 check "dd ascii round trip" "same" \
-    "$(cmp -s "$WORK/a.rsf@" "$WORK/u.rsf@" && echo same || echo differs)"
+    "$(cmp -s "$WORK/a.rsf@" "$(binof "$WORK/u.rsf")" && echo same || echo differs)"
 
 "$GB"dd type=int "$WORK/a.rsf" "$WORK/i.rsf"
 check "dd to int" "    esize=4 type=int form=native " \
@@ -301,7 +312,7 @@ check "spike rejects more entries than nsp" "1" \
 # ---- window --------------------------------------------------------
 # the fixture is 1..6 as 3x2 with d1=0.5 o1=-1, d2=2 o2=0: keeping
 # index 1 of axis 1 keeps the values 2 and 5, and so on, arithmetic
-# a reader can redo from the payload spelled out above.
+# a reader can redo from the binary spelled out above.
 check "window f and n select by index" \
     "   0:             2            5" \
     "$("$GB"window f1=1 n1=1 "$WORK/a.rsf" - | "$GB"disfil)"
@@ -426,8 +437,8 @@ check "cat refuses mixed formats" "1" \
        "$WORK/a.rsf" "$WORK/ci.rsf" >/dev/null 2>&1; echo $?)"
 
 # ---- transp --------------------------------------------------------
-# 3x2 transposed is 2x3: the payload reads down the old columns.
-check "transp payload" \
+# 3x2 transposed is 2x3: the binary reads down the old columns.
+check "transp binary" \
     "$(printf '   0:             1            4            2            5            3\n   5:             6')" \
     "$("$GB"transp < "$WORK/a.rsf" | "$GB"disfil)"
 check "transp swaps the axes whole" \
@@ -500,7 +511,7 @@ check "put never resizes" "1" \
     "$("$GB"put n1=7 "$WORK/a.rsf" "$WORK/qbad.rsf" >/dev/null 2>&1; echo $?)"
 check "put wrote nothing from it" "absent" \
     "$(test -e "$WORK/qbad.rsf" && echo present || echo absent)"
-check "put refuses the payload's own keys" "1" \
+check "put refuses the binary's own keys" "1" \
     "$("$GB"put data_format=native_int < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 
 # ---- scale ---------------------------------------------------------
@@ -890,8 +901,12 @@ check "history names the input" "1" \
 mkdir -p "$WORK/da" "$WORK/db"
 (cd "$WORK/da" && "$GB"spike n1=4 mag=2 h.rsf)
 (cd "$WORK/db" && "$GB"spike n1=4 mag=2 h.rsf)
+# in= is the one line allowed to differ: it names each header's own
+# binary in the mirror, absolutely.
+grep -v '^ *in=' "$WORK/da/h.rsf" > "$WORK/da/h.noin"
+grep -v '^ *in=' "$WORK/db/h.rsf" > "$WORK/db/h.noin"
 check "history is deterministic" "same" \
-    "$(cmp -s "$WORK/da/h.rsf" "$WORK/db/h.rsf" && echo same || echo differs)"
+    "$(cmp -s "$WORK/da/h.noin" "$WORK/db/h.noin" && echo same || echo differs)"
 
 # a value carrying = must not smuggle a binding into the header.
 "$GB"put v=a=b "$WORK/h1.rsf" "$WORK/h3.rsf"

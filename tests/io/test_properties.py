@@ -9,7 +9,7 @@ the property PLAN sect. 7.3 names: for any axes, dtype and values,
 exactly, not to a tolerance. This is the Phase 1 exit item that the
 54-file corpus cannot cover, because that corpus is one producer's
 output: all 2D or 3D, only three of the six formats, and none of the
-edge cases the spec itself lists as open (empty payloads, exactly one
+edge cases the spec itself lists as open (empty binaries, exactly one
 element, four or more axes).
 
 Run with the test extra installed:
@@ -27,6 +27,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 import numpy as np
 from hypothesis import HealthCheck, assume, given, settings
@@ -126,7 +130,7 @@ def test_roundtrip(spec):
         got = np.asarray(f.array)
         ## bitwise: a float that comes back as a different nan or a
         ## flipped sign of zero has not survived.
-        assert got.tobytes() == arr.astype(got.dtype).tobytes(), 'payload differs'
+        assert got.tobytes() == arr.astype(got.dtype).tobytes(), 'binary differs'
 
         for i, a in enumerate(axes):
             b = f.axes[i]
@@ -161,7 +165,7 @@ def test_c_agrees(spec):
 
         p = subprocess.run([str(gbin), '--json', str(path)],
                            capture_output=True,
-                           env={'DATAPATH': '', 'PATH': '/usr/bin:/bin'})
+                           env={'GB_DATAPATH': GB_DATAPATH_DIR, 'PATH': '/usr/bin:/bin'})
         assert p.returncode == 0, p.stderr.decode()
 
         import json

@@ -31,18 +31,18 @@ Newest entries appear at the top of each section.
 - 2026-08-25  ADR 0008 supersedes ADR 0004: same decision (bespoke DAG core plus Parsl), entirely new reasoning after all three original arguments were measured false. Rescope ceiling cut from 3 kLOC to 1 kLOC; fallback is now doit.
 - 2026-08-25  Parsl-under-doit spike settled: it works, in 91 lines, with real concurrency and correct ordering. The last strong argument for a bespoke flow engine is gone; the choice is now close to a wash on line count.
 - 2026-08-25  doit spike run against the same reference flow. Two of ADR 0004's arguments (tiered hashing, absent explainability) do not survive measurement; the corrupted-output gap is real but a 15-line fix. Decision deferred to human review; the open question is Parsl under doit's runner.
-- 2026-08-25  gbin now reports a broken file's header before failing on it, and catches truncated payloads. libgb gains gb_open_header for inspection without opening the payload.
-- 2026-08-25  Parity claim corrected: the earlier 54/54 included two vacuous passes where both tools failed on a relative sidecar and emitted nothing. With stream-path recovery and a stricter parity script, gbin now matches sfin byte-for-byte on all 54 files for real.
+- 2026-08-25  gbin now reports a broken file's header before failing on it, and catches truncated binaries. libgb gains gb_open_header for inspection without opening the binary.
+- 2026-08-25  Parity claim corrected: the earlier 54/54 included two vacuous passes where both tools failed on a relative binary and emitted nothing. With stream-path recovery and a stricter parity script, gbin now matches sfin byte-for-byte on all 54 files for real.
 - 2026-08-25  Phase 1 exit criterion met for reading: gbin output is byte-identical to sfin on all 54 corpus files. Five tools (in, attr, disfil, cp, dd) land behind a multicall launcher.
-- 2026-08-25  Phase 1 core I/O lands: libgb (c99, no library dependencies) reads and writes all six data_format variants. 54/54 corpus round-trip with byte-identical payloads through the C core. Buildable with cc and make alone; cmake optional, ninja not required.
-- 2026-08-17  PLAN sect. 11 item 9 decided: RSF output compatibility is payload byte identity plus value equivalence, not header byte identity. m8r writer measured as %g at six significant digits over float32, therefore lossy. ADR 0006.
+- 2026-08-25  Phase 1 core I/O lands: libgb (c99, no library dependencies) reads and writes all six data_format variants. 54/54 corpus round-trip with byte-identical binaries through the C core. Buildable with cc and make alone; cmake optional, ninja not required.
+- 2026-08-17  PLAN sect. 11 item 9 decided: RSF output compatibility is binary byte identity plus value equivalence, not header byte identity. m8r writer measured as %g at six significant digits over float32, therefore lossy. ADR 0006.
 - 2026-08-17  PLAN sect. 11 item 6 decided: three supported platforms (manylinux_2_28 x86-64 and aarch64, macOS arm64). Windows deferred indefinitely. ADR 0007.
 - 2026-07-23  CLA drafts landed (DRAFT status): CLA/ICLA.md and CLA/CCLA.md adapted from Apache templates. ADR 0005 names initial maintainers (Aaron Girard, Jeffrey Shragge).
 - 2026-07-23  LICENSE landed: Apache-2.0 for code, CC-BY-4.0 for docs. SPDX headers backfilled on scripts/ and spikes/. Phase 0 exits.
 - 2026-07-10  Flow engine spike: 330-line bespoke DAG plans 50 nodes in 1 ms warm, 5000 in 2 ms; 7 rebuild scenarios pass. Decision recorded in ADR 0004.
 - 2026-07-10  Phase 0 I/O exit criterion met: 54/54 corpus files round-trip cleanly through the 207-line prototype reader. openSeaSeis noted as a Phase-5 SEG-Y donor pending audit.
 - 2026-07-10  RSF spec second empirical pass: separator 0x0c0c04 confirmed; ascii_float, xdr_float, DATAPATH, 4D/5D all closed.
-- 2026-07-10  RSF spec first empirical pass: probed 54 .rsf files from ~/dispersion_picker/, 100% shape-vs-payload consistent.
+- 2026-07-10  RSF spec first empirical pass: probed 54 .rsf files from ~/dispersion_picker/, 100% shape-vs-binary consistent.
 - 2026-07-10  gabbro-fwi PyPI reservation deferred to Phase 7 (repeated 429; low priority).
 - 2026-07-09  PyPI names reserved as placeholder v0.0.0: `gabbro`,
               `gabbro-plot`, `gabbro-wave`, `gabbro-image`
@@ -142,7 +142,7 @@ Newest entries appear at the top of each section.
 - `2aca40b` (2026-08-25) phase 2: tool.toml is the single source of truth
 - `03d3346` (2026-08-25) docs: record the phase 1 review outcome; enter phase 2
 - `9ba26ed` (2026-08-25) tests: check truncate's return, which glibc insists on
-- `2ae7835` (2026-08-25) libgb: a payload the wrong size fails the open
+- `2ae7835` (2026-08-25) libgb: a binary the wrong size fails the open
 - `08b25e3` (2026-08-25) ci: three linux failures from the workflow's first real run
 - `219be11` (2026-08-25) flow: the engine drives a real tool
 - `e8e6a0b` (2026-08-25) io: carry the parity criterion and the edge cases into ci

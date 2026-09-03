@@ -29,8 +29,8 @@ def mock_tool(name: str):
     '''return a function(inputs, output, params) that writes a tiny
     binary derived from its inputs and params.'''
     def _run(inputs, output, params):
-        payload = name.encode() + _hash_of(inputs, params)
-        Path(output).write_bytes(payload)
+        binary = name.encode() + _hash_of(inputs, params)
+        Path(output).write_bytes(binary)
     return _run
 
 def build(workdir: Path, n_shots: int = 10):

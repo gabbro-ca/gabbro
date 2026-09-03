@@ -4,7 +4,7 @@
 # Provenance: original work.
 ## generate corner-case .rsf files by driving installed Madagascar
 ## binaries as a black box, so scripts/rsf_probe.py can observe every
-## data_format variant, the stdin inline-payload separator, DATAPATH
+## data_format variant, the stdin inline-binary separator, DATAPATH
 ## placement behavior, and 4D+ axis counts.
 ##
 ## reads no Madagascar source. binaries only. output goes to a fresh
@@ -21,7 +21,7 @@ input=${1:?usage: $0 <input.rsf> [outdir]}
 outdir=${2:-/tmp/gabbro-corner-cases}
 mkdir -p "$outdir"
 
-## absolute path in case the input's sidecar is resolved relative to
+## absolute path in case the input's binary is resolved relative to
 ## its directory.
 inputabs=$(cd "$(dirname "$input")" && pwd)/$(basename "$input")
 
@@ -38,12 +38,12 @@ for fmt in ascii_float xdr_float native_int native_uchar; do
     fi
 done
 
-echo "=== 2. inline payload attempts (form=native_float no-op) ==="
+echo "=== 2. inline binary attempts (form=native_float no-op) ==="
 ## attempt A: force output to stdout via `out=stdout` param.
 if sfdd form=native_float out=stdout < "$inputabs" > "$outdir/inline_a.rsf" 2>"$outdir/inline_a.err"; then
     echo "  wrote inline_a.rsf (out=stdout)"
 fi
-## attempt B: unset DATAPATH so the writer cannot place a sidecar.
+## attempt B: unset DATAPATH so the writer cannot place a binary.
 if env -u DATAPATH sfdd form=native_float < "$inputabs" > "$outdir/inline_b.rsf" 2>"$outdir/inline_b.err"; then
     echo "  wrote inline_b.rsf (no DATAPATH)"
 fi
@@ -56,7 +56,7 @@ echo "=== 3. DATAPATH placement ==="
 dp=$outdir/datapath_target/
 mkdir -p "$dp"
 if DATAPATH="$dp" sfdd form=native_float < "$inputabs" > "$outdir/datapath_test.rsf" 2>"$outdir/datapath_test.err"; then
-    echo "  wrote datapath_test.rsf, sidecar expected under $dp"
+    echo "  wrote datapath_test.rsf, binary expected under $dp"
     ls -1 "$dp" | sed 's/^/    /'
 fi
 

@@ -53,6 +53,7 @@ class ToolInfo:
     binary_hash: str  = None    # or a digest supplied outright
     defaults:    dict = field(default_factory=dict)
     param_names: tuple = None   # declared params; None or () skips checks
+    layout:      bool  = False  # declares pack=; the engine may pass it
 
     def identity_hash(self, cache, verify='stat'):
         if self.binary_hash is not None:
@@ -93,6 +94,7 @@ class Task:
     pipeline: list    = None    # [(tool_name, params), ...]
     resources: Resources = None # None means the flow's default
     group:    str     = None    # set by f.map; one sbatch --array
+    pack:     object  = None    # None means the flow's default (True)
 
 
 class Flow:
@@ -111,6 +113,13 @@ class Flow:
         ## what tasks that state nothing get; a flow file may replace
         ## it inside build(f).
         self.resources      = Resources()
+        ## how an output is laid out: packed, one file with the binary
+        ## inline, unless a task or the flow says pack=False, in which
+        ## case the header is the target and the binary goes to the
+        ## GB_DATAPATH mirror (the same rule as every tool by hand).
+        ## never part of a task key: it changes where bytes sit, not
+        ## what they are.
+        self.pack           = True
         ## paths hashed once and never rehashed (PLAN sect. 6.4):
         ## f.fetch and --trust-inputs both land here, so their trust
         ## stories cannot drift apart. exact path strings.
@@ -144,6 +153,11 @@ class Flow:
         return task.resources if task.resources is not None \
             else self.resources
 
+    def pack_of(self, task):
+        '''whether the task's output is packed: its own say, else the
+        flow's.'''
+        return bool(task.pack if task.pack is not None else self.pack)
+
     def _tool_named(self, name):
         return self.tools.get(name, ToolInfo(name=name, tool_id=name))
 
@@ -171,7 +185,7 @@ class Flow:
         return hits if any(c in pat for c in '*?[') else hits[0]
 
     def map(self, target, inputs, *, pipeline, name=None,
-            resources=None):
+            resources=None, pack=None):
         '''one pipeline over N inputs, one task per element (PLAN
         sect. 6.5): each element gets its own key, output, and
         sidecar, with the output rendered from a template ({stem} is
@@ -196,7 +210,7 @@ class Flow:
                          else str(first)).stem
             tasks.append(self._declare(tmpl.format(stem=stem, i=i),
                                        ins, pipeline, f'{group}-{i}',
-                                       resources, group=group))
+                                       resources, group=group, pack=pack))
         outs = [t.output for t in tasks]
         if len(set(outs)) != len(outs):
             raise FlowError(f'the map template {tmpl!r} renders '
@@ -225,7 +239,7 @@ class Flow:
         return outs
 
     def _declare(self, target, inputs, pipeline, name, resources,
-                 group=None):
+                 group=None, pack=None):
         stages = []
         for s in pipeline:
             if isinstance(s, str):
@@ -265,7 +279,7 @@ class Flow:
                              tool='|'.join(t for t, _ in stages),
                              inputs=ins, output=str(target),
                              pipeline=stages, resources=resources,
-                             group=group))
+                             group=group, pack=pack))
 
     @staticmethod
     def _check_params(tool, info, params):
@@ -402,7 +416,7 @@ class Flow:
             return f'output {out_path} is missing'
 
         ## a key match is not enough. the file has to be the file this
-        ## key produced, payload sidecar included, or a parameter
+        ## key produced, binary included, or a parameter
         ## changed and changed back leaves the wrong bytes in place
         ## forever.
         try:
@@ -467,7 +481,8 @@ class Flow:
     ## ---- execution ---------------------------------------------------
 
     def run(self, target=None, *, inputs=(), pipeline=None, name=None,
-            resources=None, verify='stat', executor=None, jobs=None):
+            resources=None, pack=None, verify='stat', executor=None,
+            jobs=None):
         '''two meanings, split by the first argument (PLAN sect. 6.3).
 
         **inside build(f), with a target: declare a pipeline task.**
@@ -491,8 +506,8 @@ class Flow:
         never calls it.
         '''
         if target is None and pipeline is None:
-            if resources is not None:
-                raise FlowError('resources= belongs to a task '
+            if resources is not None or pack is not None:
+                raise FlowError('resources= and pack= belong to a task '
                                 'declaration, not to the executing call')
             return self._bring_up_to_date(verify, executor, jobs)
         if target is None or not pipeline:
@@ -502,7 +517,8 @@ class Flow:
         if executor is not None or jobs is not None:
             raise FlowError('executor= and jobs= belong to the '
                             'executing call, not to a task declaration')
-        return self._declare(target, inputs, pipeline, name, resources)
+        return self._declare(target, inputs, pipeline, name, resources,
+                             pack=pack)
 
     def _bring_up_to_date(self, verify, executor, jobs):
         '''one pass in dependency order. by the time a task is reached

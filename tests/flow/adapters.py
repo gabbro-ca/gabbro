@@ -15,7 +15,7 @@ are different findings.
 import os
 from pathlib import Path
 
-from spec import mock_payload
+from spec import mock_binary
 
 
 class Unsupported(Exception):
@@ -99,7 +99,7 @@ class FlowAdapter(EngineAdapter):
 
     def _task(self, t):
         tool = t.tool
-        mock = self.spec.mock_payload
+        mock = self.spec.mock_binary
 
         def action(inputs, output, params, _tool=tool):
             Path(output).parent.mkdir(parents=True, exist_ok=True)
@@ -236,7 +236,7 @@ class BespokeSpikeAdapter(EngineAdapter):
 
         def action(inputs, output, params, _tool=tool):
             Path(output).parent.mkdir(parents=True, exist_ok=True)
-            Path(output).write_bytes(mock_payload(_tool, inputs, params))
+            Path(output).write_bytes(mock_binary(_tool, inputs, params))
 
         return self.engine.Task(name=t.name, fn=action, inputs=list(t.inputs),
                                 params=params, output=t.output,

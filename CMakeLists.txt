@@ -71,3 +71,19 @@ if(GB_BUILD_TESTS)
 endif()
 
 add_subdirectory(src/cli)
+
+## the rest of the install: the python package where the launcher
+## probes for it, the completion file, and a modulefile that adds bin
+## to PATH and nothing else. mirrors the Makefile's install target.
+install(DIRECTORY python/${GB_NAME} DESTINATION lib/${GB_NAME}/python
+        PATTERN __pycache__ EXCLUDE)
+install(FILES completions/${GB_CLI_PREFIX}.bash
+        DESTINATION share/bash-completion/completions
+        RENAME ${GB_CLI_PREFIX})
+set(PREFIX  ${CMAKE_INSTALL_PREFIX})
+set(VERSION ${PROJECT_VERSION})
+set(NAME    ${GB_NAME})
+configure_file(meta/modulefile.in ${CMAKE_BINARY_DIR}/modulefile @ONLY)
+install(FILES ${CMAKE_BINARY_DIR}/modulefile
+        DESTINATION share/modulefiles/${GB_NAME}
+        RENAME ${PROJECT_VERSION})

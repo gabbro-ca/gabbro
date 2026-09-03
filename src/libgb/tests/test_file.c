@@ -5,6 +5,7 @@
  * Decision:   docs/adr/0006-rsf-output-compatibility.md
  */
 #include <stdlib.h>
+#include <pwd.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -112,7 +113,7 @@ static void read_back_floats(const char *path, gb_format fmt, const float *src)
     CHECK_INT(gb_read_floats(f, got, NELEM, &e), NELEM);
     CHECK(memcmp(got, src, sizeof got) == 0);
 
-    /* reading past the payload is a short count, not an error. */
+    /* reading past the binary is a short count, not an error. */
     CHECK_INT(gb_read_floats(f, got, 4, &e), 0);
     CHECK_INT(e.code, GB_OK);
 
@@ -128,9 +129,9 @@ static void check_float_format(gb_format fmt, const char *name,
     read_back_floats(path, fmt, src);
 }
 
-/* ---- payload byte identity ------------------------------------------- */
+/* ---- binary byte identity ------------------------------------------- */
 
-static void check_native_payload_bytes(const float *src)
+static void check_native_binary_bytes(const float *src)
 {
     const char *path = scratch("bytes.rsf");
     char        side[640];
@@ -141,7 +142,7 @@ static void check_native_payload_bytes(const float *src)
     write_floats(path, GB_NATIVE_FLOAT, src);
     snprintf(side, sizeof side, "%s@", path);
 
-    /* ADR 0006 level one: for a native format the payload is exactly
+    /* ADR 0006 level one: for a native format the binary is exactly
      * the host bytes of the array, with no framing of any kind. */
     fp = fopen(side, "rb");
     CHECK_NOT_NULL(fp);
@@ -153,9 +154,9 @@ static void check_native_payload_bytes(const float *src)
     fclose(fp);
 }
 
-/* ---- inline payload in a single stream -------------------------------- */
+/* ---- inline binary in a single stream -------------------------------- */
 
-static void check_inline_payload(const float *src)
+static void check_inline_binary(const float *src)
 {
     const char *path = scratch("inline.rsf");
     gb_error    e;
@@ -166,7 +167,7 @@ static void check_inline_payload(const float *src)
 
     gb_error_clear(&e);
 
-    /* gb_open_write(null) writes the header and the payload into one
+    /* gb_open_write(null) writes the header and the binary into one
      * stream, separated by the three-byte marker. redirect stdout so
      * the test can capture it. */
     fflush(stdout);
@@ -175,6 +176,7 @@ static void check_inline_payload(const float *src)
     fp = freopen(path, "wb", stdout);
     CHECK_NOT_NULL(fp);
 
+    gb_layout_set(GB_LAYOUT_PACKED);
     f = gb_open_write(NULL, &e);
     if (f != NULL) {
         gb_axis_set(f, 1, mkaxis(NX, 0.004, 0.0, NULL, NULL), &e);
@@ -182,6 +184,7 @@ static void check_inline_payload(const float *src)
         gb_write_floats(f, src, NELEM, &e);
         gb_close(f, &e);
     }
+    gb_layout_set(GB_LAYOUT_BESIDE);
     fflush(stdout);
 
     if (saved >= 0) {
@@ -199,15 +202,15 @@ static void check_inline_payload(const float *src)
         fprintf(stderr, "  inline open failed: %s\n", gb_error_msg(&e));
         return;
     }
-    CHECK_NULL(gb_payload_path(f));
-    CHECK(gb_payload_offset(f) > 0);
+    CHECK_NULL(gb_binary_path(f));
+    CHECK(gb_binary_offset(f) > 0);
     CHECK_INT(gb_size(f), NELEM);
 
     memset(got, 0, sizeof got);
     CHECK_INT(gb_read_floats(f, got, NELEM, &e), NELEM);
     CHECK(memcmp(got, src, sizeof got) == 0);
 
-    /* an inline payload is still seekable when the stream is a file. */
+    /* an inline binary is still seekable when the stream is a file. */
     CHECK_INT(gb_seek(f, 3, GB_SEEK_SET, &e), 0);
     CHECK_INT(gb_tell(f), 3);
     CHECK_INT(gb_read_floats(f, got, 2, &e), 2);
@@ -309,7 +312,7 @@ static void check_complex(void)
     CHECK_NOT_NULL(f);
     if (f == NULL) return;
     CHECK_INT(gb_esize(f), 8);
-    CHECK_INT(gb_payload_bytes(f), NELEM * 8);
+    CHECK_INT(gb_binary_bytes(f), NELEM * 8);
     CHECK_INT(gb_read_complex(f, got, NELEM, &e), NELEM);
     CHECK(memcmp(got, src, sizeof got) == 0);
     CHECK_INT(gb_close(f, &e), 0);
@@ -434,7 +437,7 @@ static void check_seek_and_raw(const float *src)
     CHECK_INT(e.code, GB_E_RANGE);
     gb_error_clear(&e);
 
-    /* raw io moves payload bytes without interpreting them, which is
+    /* raw io moves binary bytes without interpreting them, which is
      * what a copy tool needs. */
     CHECK_INT(gb_seek(f, 0, GB_SEEK_SET, &e), 0);
     CHECK_INT(gb_read_raw(f, got, NELEM * 4, &e), NELEM * 4);
@@ -564,69 +567,204 @@ static void check_shape_wins(void)
     CHECK_INT(gb_close(f, &e), 0);
 }
 
-/* ---- $DATAPATH redirects the sidecar ------------------------------------ */
+/* ---- where a named output's binary goes ------------------------------ */
 
-static void check_datapath(const float *src)
+/* the mirror the writer must produce for a header at `path`: the
+ * root, the user, home/<user> or the absolute directory, the name. an
+ * independent statement of the rule, so a change to either side shows. */
+static char *expect_mirror(const char *root, const char *path)
 {
-    const char *path = scratch("dp.rsf");
-    char        dir[640];
-    char        back[4096];
-    char        real[4096];
-    char        side[4112];
+    struct passwd *pw    = getpwuid(getuid());
+    char          *rroot = realpath(root, NULL);
+    char           dirbuf[1024];
+    const char    *slash = strrchr(path, '/');
+    char          *rdir, *rhome, *out;
+    size_t         hlen;
+
+    if (pw == NULL || rroot == NULL) return NULL;
+    if (slash == NULL) snprintf(dirbuf, sizeof dirbuf, ".");
+    else snprintf(dirbuf, sizeof dirbuf, "%.*s", (int)(slash - path), path);
+    rdir  = realpath(dirbuf, NULL);
+    rhome = realpath(pw->pw_dir, NULL);
+    if (rdir == NULL || rhome == NULL) return NULL;
+    out  = malloc(4096);
+    hlen = strlen(rhome);
+    if (strncmp(rdir, rhome, hlen) == 0 && (rdir[hlen] == '\0' || rdir[hlen] == '/'))
+        snprintf(out, 4096, "%s/myhome%s/%s@", rroot, rdir + hlen,
+                 slash ? slash + 1 : path);
+    else
+        snprintf(out, 4096, "%s%s/%s@", rroot, rdir, slash ? slash + 1 : path);
+    free(rroot); free(rdir); free(rhome);
+    return out;
+}
+
+static void read_expect(const char *path, const char *in_expect,
+                        const float *src)
+{
     gb_error    e;
     gb_file    *f;
     float       got[NELEM];
     const char *sv;
-    FILE       *fp;
 
     gb_error_clear(&e);
-    snprintf(dir, sizeof dir, "%s/dp", work);
-    mkdir(dir, 0777);
-    setenv("DATAPATH", dir, 1);
-
-    write_floats(path, GB_NATIVE_FLOAT, src);
-
-    /* in= must come out absolute even when $DATAPATH is relative: a
-     * relative in= is resolved against the header's directory on read,
-     * but a relative $DATAPATH is relative to the writer's working
-     * directory, and those are different places. `dir` here is relative
-     * whenever the scratch path is, which is what makes this bite.
-     *
-     * chdir+getcwd rather than realpath, which the first real ci run
-     * rejected twice on linux: glibc's fortified realpath aborts the
-     * process unless the destination holds PATH_MAX bytes, and its
-     * declaration is dropped under a strict -std=c99 in the debug
-     * configuration. getcwd is plain posix and answers the same
-     * question. */
-    if (getcwd(back, sizeof back) == NULL || chdir(dir) != 0) {
-        GBT_LOG("cannot resolve %s", dir);
-        unsetenv("DATAPATH");
-        return;
-    }
-    if (getcwd(real, sizeof real) == NULL || chdir(back) != 0) {
-        GBT_LOG("cannot return from %s", dir);
-        unsetenv("DATAPATH");
-        return;
-    }
-    snprintf(side, sizeof side, "%s/dp.rsf@", real);
-    CHECK(side[0] == '/');
-
-    fp = fopen(side, "rb");
-    CHECK_NOT_NULL(fp);
-    if (fp != NULL) fclose(fp);
-
     f = gb_open_read(path, &e);
     CHECK_NOT_NULL(f);
-    if (f != NULL) {
-        CHECK_INT(gb_get_string(f, "in", &sv), 1);
-        CHECK_STR(sv, side);
-        CHECK_STR(gb_payload_path(f), side);
-        CHECK_INT(gb_read_floats(f, got, NELEM, &e), NELEM);
-        CHECK(memcmp(got, src, sizeof got) == 0);
-        CHECK_INT(gb_close(f, &e), 0);
+    if (f == NULL) return;
+    CHECK_INT(gb_get_string(f, "in", &sv), 1);
+    if (in_expect != NULL) CHECK_STR(sv, in_expect);
+    CHECK_INT(gb_read_floats(f, got, NELEM, &e), NELEM);
+    CHECK(memcmp(got, src, sizeof got) == 0);
+    CHECK_INT(gb_close(f, &e), 0);
+}
+
+static void check_layouts(const float *src)
+{
+    char      root[640];
+    char     *want;
+    gb_error  e;
+    gb_file  *f;
+    FILE     *fp;
+    int       saved;
+    int       pfd[2];
+
+    gb_error_clear(&e);
+    /* an absolute root with a `..` in it: GB_DATAPATH must be absolute,
+     * and the writer must still normalise what it records. */
+    {
+        char cwd[1024];
+
+        if (work[0] == '/' || getcwd(cwd, sizeof cwd) == NULL)
+            snprintf(root, sizeof root, "%s/datapath", work);
+        else
+            snprintf(root, sizeof root, "%s/%s/datapath", cwd, work);
+        mkdir(root, 0777);
+        strncat(root, "/../datapath", sizeof root - strlen(root) - 1);
     }
 
-    unsetenv("DATAPATH");
+    /* AUTO under GB_DATAPATH: the mirror, in= absolute and normalised,
+     * even when the root and the header path are both relative. */
+    setenv("GB_DATAPATH", root, 1);
+    gb_layout_set(GB_LAYOUT_AUTO);
+    write_floats(scratch("dp.rsf"), GB_NATIVE_FLOAT, src);
+    want = expect_mirror(root, scratch("dp.rsf"));
+    CHECK_NOT_NULL(want);
+    if (want != NULL) {
+        CHECK(want[0] == '/');
+        CHECK(strstr(want, "/../") == NULL);
+        fp = fopen(want, "rb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) fclose(fp);
+        read_expect(scratch("dp.rsf"), want, src);
+        free(want);
+    }
+
+    /* a header written under the root itself: the same rule, plus the
+     * caution. */
+    {
+        char     under[700];
+        gb_file *uf;
+
+        snprintf(under, sizeof under, "%s/under", root);
+        mkdir(under, 0777);
+        strncat(under, "/u.rsf", sizeof under - strlen(under) - 1);
+        uf = gb_open_write(under, &e);
+        CHECK_NOT_NULL(uf);
+        if (uf != NULL) {
+            CHECK_NOT_NULL(gb_open_note(uf));
+            CHECK(strstr(gb_open_note(uf), "DONT WORK HERE") != NULL);
+            gb_close(uf, &e);
+        }
+        f = gb_open_write(scratch("dp.rsf"), &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_NULL(gb_open_note(f));
+            gb_close(f, &e);
+        }
+    }
+
+    /* PACKED with a name: one file, no binary anywhere. */
+    gb_layout_set(GB_LAYOUT_PACKED);
+    write_floats(scratch("pk.rsf"), GB_NATIVE_FLOAT, src);
+    f = gb_open_read(scratch("pk.rsf"), &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_NULL(gb_binary_path(f));
+        CHECK(gb_binary_offset(f) > 0);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+    read_expect(scratch("pk.rsf"), "stdin", src);
+
+    /* BESIDE: <path>@ with a bare relative in=. */
+    gb_layout_set(GB_LAYOUT_BESIDE);
+    write_floats(scratch("bs.rsf"), GB_NATIVE_FLOAT, src);
+    read_expect(scratch("bs.rsf"), "bs.rsf@", src);
+
+    /* a redirected stdout is a named output: header in the file, the
+     * binary in the mirror. */
+    gb_layout_set(GB_LAYOUT_AUTO);
+    fflush(stdout);
+    saved = dup(fileno(stdout));
+    fp    = freopen(scratch("rd.rsf"), "wb", stdout);
+    CHECK_NOT_NULL(fp);
+    f = gb_open_write(NULL, &e);
+    if (f != NULL) {
+        gb_axis_set(f, 1, mkaxis(NX, 0.004, 0.0, NULL, NULL), &e);
+        gb_axis_set(f, 2, mkaxis(NY, 1.0, 0.0, NULL, NULL), &e);
+        gb_write_floats(f, src, NELEM, &e);
+        gb_close(f, &e);
+    }
+    fflush(stdout);
+    dup2(saved, fileno(stdout));
+    close(saved);
+    clearerr(stdout);
+    CHECK_NOT_NULL(f);
+    want = expect_mirror(root, scratch("rd.rsf"));
+    if (want != NULL) {
+        read_expect(scratch("rd.rsf"), want, src);
+        free(want);
+    }
+
+    /* a pipe packs under AUTO and is refused under SPLIT. */
+    CHECK_INT(pipe(pfd), 0);
+    fflush(stdout);
+    saved = dup(fileno(stdout));
+    dup2(pfd[1], fileno(stdout));
+    gb_layout_set(GB_LAYOUT_AUTO);
+    f = gb_open_write(NULL, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_STR(gb_binary_path(f) == NULL ? "inline" : "split", "inline");
+        gb_axis_set(f, 1, mkaxis(2, 1.0, 0.0, NULL, NULL), &e);
+        gb_write_floats(f, src, 2, &e);
+        gb_close(f, &e);
+    }
+    gb_layout_set(GB_LAYOUT_SPLIT);
+    f = gb_open_write(NULL, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_USAGE);
+    fflush(stdout);
+    dup2(saved, fileno(stdout));
+    close(saved);
+    close(pfd[0]);
+    close(pfd[1]);
+    clearerr(stdout);
+
+    /* nothing set: a named output is refused, with the variable named. */
+    unsetenv("GB_DATAPATH");
+    gb_layout_set(GB_LAYOUT_AUTO);
+    f = gb_open_write(scratch("no.rsf"), &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_USAGE);
+    CHECK(strstr(gb_error_msg(&e), "GB_DATAPATH") != NULL);
+
+    /* a relative GB_DATAPATH is refused: the mirror must be absolute. */
+    setenv("GB_DATAPATH", "rel/dir", 1);
+    f = gb_open_write(scratch("no.rsf"), &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_USAGE);
+
+    unsetenv("GB_DATAPATH");
+    gb_layout_set(GB_LAYOUT_BESIDE);
 }
 
 /* ---- header-only open --------------------------------------------------- */
@@ -643,16 +781,16 @@ static void check_open_header(const float *src)
     write_floats(path, GB_NATIVE_FLOAT, src);
     snprintf(side, sizeof side, "%s@", path);
 
-    /* with the payload present it behaves like a read handle for every
-     * question about metadata, and can size the payload without having
+    /* with the binary present it behaves like a read handle for every
+     * question about metadata, and can size the binary without having
      * opened it. */
     f = gb_open_header(path, &e);
     CHECK_NOT_NULL(f);
     if (f == NULL) return;
     CHECK_INT(gb_ndim(f), 2);
     CHECK_INT(gb_size(f), NELEM);
-    CHECK_STR(gb_payload_path(f), side);
-    CHECK_INT(gb_payload_bytes(f), NELEM * 4);
+    CHECK_STR(gb_binary_path(f), side);
+    CHECK_INT(gb_binary_bytes(f), NELEM * 4);
     CHECK_INT(gb_axis_get(f, 1).n, NX);
 
     /* but it is not a data handle. */
@@ -661,7 +799,7 @@ static void check_open_header(const float *src)
     gb_error_clear(&e);
     CHECK_INT(gb_close(f, &e), 0);
 
-    /* with the payload gone the header still opens, which is the whole
+    /* with the binary gone the header still opens, which is the whole
      * point: a broken file can be described instead of only refused. */
     CHECK_INT(remove(side), 0);
     f = gb_open_header(path, &e);
@@ -669,7 +807,7 @@ static void check_open_header(const float *src)
     if (f != NULL) {
         CHECK_INT(gb_ndim(f), 2);
         CHECK_INT(gb_size(f), NELEM);
-        CHECK_INT(gb_payload_bytes(f), -1);
+        CHECK_INT(gb_binary_bytes(f), -1);
         CHECK_INT(gb_close(f, &e), 0);
     }
 
@@ -680,9 +818,9 @@ static void check_open_header(const float *src)
     gb_error_clear(&e);
 }
 
-/* ---- a payload the wrong size fails the open ---------------------------- */
+/* ---- a binary the wrong size fails the open ---------------------------- */
 
-static void check_payload_size_guard(const float *src)
+static void check_binary_size_guard(const float *src)
 {
     const char *path = scratch("sized.rsf");
     char        side[640];
@@ -700,7 +838,7 @@ static void check_payload_size_guard(const float *src)
     if (f != NULL) CHECK_INT(gb_close(f, &e), 0);
 
     /* truncated: before this guard, `in` refused the file but every
-     * data-reading tool accepted it, so dd and cp propagated a payload
+     * data-reading tool accepted it, so dd and cp propagated a binary
      * shorter than its own header claims and exited 0. */
     CHECK_INT(truncate(side, NELEM * 2), 0);
     f = gb_open_read(path, &e);
@@ -710,7 +848,7 @@ static void check_payload_size_guard(const float *src)
     gb_error_clear(&e);
 
     /* oversized is exactly as wrong: those bytes belong to no element.
-     * restore the full payload first, then append one extra element. */
+     * restore the full binary first, then append one extra element. */
     fp = fopen(side, "wb");
     CHECK_NOT_NULL(fp);
     if (fp != NULL) {
@@ -729,11 +867,11 @@ static void check_payload_size_guard(const float *src)
     CHECK_NOT_NULL(f);
     if (f != NULL) {
         CHECK_INT(gb_ndim(f), 2);
-        CHECK(gb_payload_bytes(f) != gb_size(f) * (int64_t)gb_esize(f));
+        CHECK(gb_binary_bytes(f) != gb_size(f) * (int64_t)gb_esize(f));
         CHECK_INT(gb_close(f, &e), 0);
     }
 
-    /* an inline payload in a seekable stream is measurable too. */
+    /* an inline binary in a seekable stream is measurable too. */
     {
         const char *ipath = scratch("sized_inline.rsf");
         struct stat st;
@@ -744,6 +882,7 @@ static void check_payload_size_guard(const float *src)
         CHECK(saved >= 0);
         fp = freopen(ipath, "wb", stdout);
         CHECK_NOT_NULL(fp);
+        gb_layout_set(GB_LAYOUT_PACKED);    /* a redirect would split */
         f = gb_open_write(NULL, &e);
         if (f != NULL) {
             gb_axis_set(f, 1, mkaxis(NX, 0.004, 0.0, NULL, NULL), &e);
@@ -751,6 +890,7 @@ static void check_payload_size_guard(const float *src)
             gb_write_floats(f, src, NELEM, &e);
             gb_close(f, &e);
         }
+        gb_layout_set(GB_LAYOUT_BESIDE);
         fflush(stdout);
         if (saved >= 0) {
             dup2(saved, fileno(stdout));
@@ -783,7 +923,7 @@ static void check_stream_path_recovery(void)
 
     gb_error_clear(&e);
 
-    /* a header in its own directory naming its sidecar relatively. read
+    /* a header in its own directory naming its binary relatively. read
      * through a redirect from elsewhere, the only thing that can make
      * "s.rsf@" mean anything is the directory the stream came from. */
     snprintf(dir,  sizeof dir,  "%s/streamdir", work);
@@ -884,25 +1024,27 @@ int main(int argc, char **argv)
     }
     snprintf(work, sizeof work, "%s", argv[1]);
 
-    /* the ambient environment must not decide where payloads land:
-     * every case below sets $DATAPATH deliberately or not at all. */
-    unsetenv("DATAPATH");
+    /* the ambient environment must not decide where binaries land:
+     * the format checks write beside the header (they are about bytes,
+     * not placement), and check_layouts sets what it needs. */
+    unsetenv("GB_DATAPATH");
+    gb_layout_set(GB_LAYOUT_BESIDE);
 
     for (i = 0; i < NELEM; i++) src[i] = (float)(i - 12) * 0.125f;
 
     check_float_format(GB_NATIVE_FLOAT, "native.rsf", src);
-    check_native_payload_bytes(src);
+    check_native_binary_bytes(src);
     check_xdr_on_disk(src);
     check_ascii(src);
-    check_inline_payload(src);
+    check_inline_binary(src);
     check_ints();
     check_uchars();
     check_complex();
     check_seek_and_raw(src);
     check_shape_wins();
     check_errors();
-    check_datapath(src);
-    check_payload_size_guard(src);
+    check_layouts(src);
+    check_binary_size_guard(src);
     check_stream_path_recovery();
     check_open_header(src);
     check_history(src);

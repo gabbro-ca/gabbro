@@ -123,7 +123,7 @@ static void report_text(gb_file *f, const char *name)
     if (gb_get_string(f, "in", &in_val))
         printf("    in=\"%s\"\n", in_val);
 
-    /* an ascii payload has no fixed element width, and the reference
+    /* an ascii binary has no fixed element width, and the reference
      * tool reports that as esize=0 rather than as the header's claim. */
     printf("    esize=%zu type=%s form=%s \n",
            (fmt == GB_ASCII_FLOAT) ? (size_t)0 : gb_esize(f),
@@ -270,14 +270,14 @@ static void report_json(gb_file *f, const char *name)
     fputs("]}\n", stdout);
 }
 
-/* a file whose payload has gone missing is still worth describing: the
+/* a file whose binary has gone missing is still worth describing: the
  * header says where it expected to find one, which is most of what a
  * person needs in order to work out what happened. so the report goes
  * out first and the complaint follows on stderr, and the exit status
  * still says the file is not usable. */
-static int check_payload(gb_file *f, const char *name)
+static int check_binary(gb_file *f, const char *name)
 {
-    const char *pay = gb_payload_path(f);
+    const char *pay = gb_binary_path(f);
     int64_t     have;
     int64_t     want;
 
@@ -287,16 +287,16 @@ static int check_payload(gb_file *f, const char *name)
      * complaint can surface above the report it is complaining about. */
     fflush(stdout);
 
-    have = gb_payload_bytes(f);
+    have = gb_binary_bytes(f);
     if (have < 0) {
-        fprintf(stderr, "in: %s: cannot read payload '%s'\n", name, pay);
+        fprintf(stderr, "in: %s: cannot read binary '%s'\n", name, pay);
         return 1;
     }
 
     want = gb_size(f) * (int64_t)gb_esize(f);
     if (gb_format_get(f) != GB_ASCII_FLOAT && have != want) {
         fprintf(stderr,
-                "in: %s: payload '%s' holds %lld bytes, header declares %lld\n",
+                "in: %s: binary '%s' holds %lld bytes, header declares %lld\n",
                 name, pay, (long long)have, (long long)want);
         return 1;
     }
@@ -312,7 +312,7 @@ static int report(const char *path, int as_json)
 
     gb_error_clear(&e);
 
-    /* the header alone is what the report needs; opening the payload
+    /* the header alone is what the report needs; opening the binary
      * would turn a describable broken file into no output at all. */
     f = gb_open_header(path, &e);
     if (f == NULL) return gbcli_fail("in", &e);
@@ -320,7 +320,7 @@ static int report(const char *path, int as_json)
     if (as_json) report_json(f, name);
     else         report_text(f, name);
 
-    rc = check_payload(f, name);
+    rc = check_binary(f, name);
     gb_close(f, &e);
     return rc;
 }

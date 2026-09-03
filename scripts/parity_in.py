@@ -27,7 +27,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+## where the tools put the binaries of named outputs during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 axis_re = re.compile(
     r'n(?P<i>\d)=(?P<n>\S+)\s+'
@@ -85,12 +90,12 @@ def substantive(d: dict) -> str:
 
 def run(cmd, path, timeout=60):
     '''both tools are run with the corpus directory as the working
-    directory. two of the corpus files name their sidecar relatively,
+    directory. two of the corpus files name their binary relatively,
     and from anywhere else neither tool can resolve them.'''
     with open(path, 'rb') as fin:
         p = subprocess.run(cmd, stdin=fin, capture_output=True, timeout=timeout,
                            cwd=path.parent,
-                           env={**os.environ, 'DATAPATH': ''})
+                           env={**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR})
     return p.stdout.decode(errors='replace')
 
 def main() -> int:
@@ -121,7 +126,7 @@ def main() -> int:
 
         ## two tools that both produced nothing are not in agreement,
         ## they have both failed. counting that as a match is how an
-        ## unresolvable sidecar once passed this check silently.
+        ## unresolvable binary once passed this check silently.
         if not ours.strip() or not theirs.strip():
             print(f'EMPTY {path.name}: ours={len(ours)} bytes, '
                   f'theirs={len(theirs)} bytes')

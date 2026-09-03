@@ -8,19 +8,19 @@ The 28 perturbation scenarios check the polite failure modes. The Phase
 3 exit criterion (PLAN.md sect. 8) says zero false-negative rebuilds is
 release-blocking and says to test it adversarially, so these scenarios
 attack the engine the way an unlucky filesystem or a hostile user
-would: payloads edited behind unchanged headers, content swaps that
+would: binaries edited behind unchanged headers, content swaps that
 preserve size and mtime, clocks that run backwards, binaries replaced
 in place, and the cache database corrupted or deleted mid-run.
 
 Unlike scenarios.py, this suite imports the shipped engine directly:
-several attacks aim at rsf header/payload sidecar semantics and at the
+several attacks aim at rsf header/binary semantics and at the
 sqlite cache file itself, which the engine-neutral adapter surface has
 no vocabulary for. What is engine-neutral about it is the mutation
 rule: run_adversarial.py --engine mutant-never must fail every scenario
 here, or the suite has stopped testing anything.
 
-Each task in these flows reads real header+payload pairs and writes
-real header+payload pairs, so a stale payload shows up as wrong bytes
+Each task in these flows reads real header+binary pairs and writes
+real header+binary pairs, so a stale binary shows up as wrong bytes
 and not merely as a wrong verdict.
 '''
 import hashlib
@@ -71,17 +71,17 @@ class MutantNever(Engine):
 
 ## ---- rsf pairs and the tasks that consume them --------------------------
 
-def write_pair(hdr_path, payload):
-    '''an rsf header and its payload sidecar, written by hand.'''
+def write_pair(hdr_path, binary):
+    '''an rsf header and its binary, written by hand.'''
     hdr = Path(hdr_path)
-    Path(f'{hdr}@').write_bytes(payload)
-    hdr.write_text(f'n1={len(payload)}\nesize=1\n'
+    Path(f'{hdr}@').write_bytes(binary)
+    hdr.write_text(f'n1={len(binary)}\nesize=1\n'
                    f'data_format="native_uchar"\nin="{hdr.name}@"\n')
     return hdr
 
 
-def read_payload(hdr_path):
-    '''the payload the header points at, resolved the way a tool would.'''
+def read_binary(hdr_path):
+    '''the binary the header points at, resolved the way a tool would.'''
     hdr = Path(hdr_path)
     for line in hdr.read_text().splitlines():
         if line.startswith('in="') and line.endswith('"'):
@@ -90,14 +90,14 @@ def read_payload(hdr_path):
 
 
 def act(tool):
-    '''what a tool does: digest everything it read, header and payload
+    '''what a tool does: digest everything it read, header and binary
     both, plus its parameters. a stale input therefore produces wrong
     output bytes, not just a wrong rebuild verdict.'''
     def action(inputs, output, params):
         h = hashlib.blake2b(digest_size=16)
         for p in inputs:
             h.update(Path(p).read_bytes())
-            h.update(read_payload(p))
+            h.update(read_binary(p))
         h.update(repr(sorted(params.items())).encode())
         Path(output).parent.mkdir(parents=True, exist_ok=True)
         write_pair(output, tool.encode() + h.digest())
@@ -171,14 +171,14 @@ def _cmp(name, got, want, critical_if_missing=True):
 
 ## ---- the scenarios ------------------------------------------------------
 
-def a01_payload_edited_behind_header(eng, root):
-    '''the payload sidecar changes; the header, which is the path the
+def a01_binary_edited_behind_header(eng, root):
+    '''the binary changes; the header, which is the path the
     flow names, does not. an engine that hashes only the named file
     reports up to date while every downstream byte is stale.'''
     flow = _steady(eng, root)
     pay  = Path(root) / 'raw' / 'seed.rsf@'
     pay.write_bytes(bytes(reversed(range(64))))
-    r = _cmp('a01 payload edited behind unchanged header',
+    r = _cmp('a01 binary edited behind unchanged header',
              eng.plan_set(flow), {'t1', 't2'})
     if not r.passed:
         return r
@@ -189,7 +189,7 @@ def a01_payload_edited_behind_header(eng, root):
     return r
 
 
-def a02_payload_swap_same_size_and_mtime(eng, root):
+def a02_binary_swap_same_size_and_mtime(eng, root):
     '''a01 with the stat fingerprint preserved too. the contract is the
     same as scenario 06: verify=stat is designed to miss this,
     verify=hash must not.'''
@@ -198,7 +198,7 @@ def a02_payload_swap_same_size_and_mtime(eng, root):
                           bytes(reversed(range(64))))
     got_stat = set(eng.plan_set(flow, verify='stat'))
     got_hash = eng.plan_set(flow, verify='hash')
-    r = _cmp('a02 payload swap, size and mtime preserved (verify=hash)',
+    r = _cmp('a02 binary swap, size and mtime preserved (verify=hash)',
              got_hash, {'t1', 't2'})
     if not r.passed:
         return r
@@ -207,40 +207,40 @@ def a02_payload_swap_same_size_and_mtime(eng, root):
     return Result(r.name, True, note)
 
 
-def a03_intermediate_payload_corrupted(eng, root):
-    '''an intermediate output's payload rots on disk. its producer must
+def a03_intermediate_binary_corrupted(eng, root):
+    '''an intermediate output's binary rots on disk. its producer must
     rerun (the recorded result is gone) and its consumer must rerun
     (its input is not what it read).'''
     flow = _steady(eng, root)
     pay  = Path(root) / 'work' / 'b.rsf@'
     pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
-    return _cmp('a03 intermediate payload corrupted',
+    return _cmp('a03 intermediate binary corrupted',
                 eng.plan_set(flow), {'t1', 't2'})
 
 
-def a04_final_payload_deleted(eng, root):
-    '''the terminal output's payload is deleted; its header survives.
+def a04_final_binary_deleted(eng, root):
+    '''the terminal output's binary is deleted; its header survives.
     the target looks present to any check that stops at the named
     file.'''
     flow = _steady(eng, root)
     (Path(root) / 'work' / 'c.rsf@').unlink()
-    return _cmp('a04 final output payload deleted',
+    return _cmp('a04 final output binary deleted',
                 eng.plan_set(flow), {'t2'})
 
 
-def a05_input_payload_missing(eng, root):
-    '''a raw input's payload is gone. this must never read as up to
+def a05_input_binary_missing(eng, root):
+    '''a raw input's binary is gone. this must never read as up to
     date; rebuild or a loud error are both honest answers.'''
     flow = _steady(eng, root)
     (Path(root) / 'raw' / 'seed.rsf@').unlink()
     try:
         got = set(eng.plan_set(flow))
     except Exception as exc:                                  # noqa: BLE001
-        return Result('a05 input payload missing', True,
+        return Result('a05 input binary missing', True,
                       f'raised {type(exc).__name__}')
     ok = 't1' in got
-    return Result('a05 input payload missing', ok,
-                  '' if ok else 'reported up to date with a missing payload',
+    return Result('a05 input binary missing', ok,
+                  '' if ok else 'reported up to date with a missing binary',
                   critical=not ok)
 
 
@@ -337,7 +337,7 @@ def a09_cache_db_deleted_mid_run(eng, root):
     if left:
         return Result('a09 cache db deleted mid-run', False,
                       f'still stale after a run: {sorted(left)}')
-    if read_payload(Path(root) / 'work' / 'b.rsf') != expect_b:
+    if read_binary(Path(root) / 'work' / 'b.rsf') != expect_b:
         return Result('a09 cache db deleted mid-run', False,
                       'final bytes are not the params={a:2} result',
                       critical=True)
@@ -396,7 +396,7 @@ def a10_coincidental_text_is_not_a_header(eng, root):
 def a11_header_without_esize_still_folds(eng, root):
     '''a header binding n1 and data_format but no esize is still a
     header: the classifier needs esize OR data_format, not both.
-    the payload edit behind it must rebuild.'''
+    the binary edit behind it must rebuild.'''
     flow = _steady(eng, root)
     hdr  = Path(root) / 'raw' / 'seed.rsf'
     pay  = Path(f'{hdr}@')
@@ -421,16 +421,16 @@ def a12_header_without_data_format_still_folds(eng, root):
                 eng.plan_set(flow), {'t1', 't2'})
 
 
-def a13_truncated_payload_behind_intact_header(eng, root):
-    '''the payload is truncated; the header, which still declares the
+def a13_truncated_binary_behind_intact_header(eng, root):
+    '''the binary is truncated; the header, which still declares the
     full size, is untouched. the gate rejected size-equality
     classification precisely because it would declassify this header
     and reopen the hole: classification may tighten on structure
-    only, never on payload state.'''
+    only, never on binary state.'''
     flow = _steady(eng, root)
     pay  = Path(root) / 'raw' / 'seed.rsf@'
     pay.write_bytes(pay.read_bytes()[:16])
-    return _cmp('a13 truncated payload behind intact header',
+    return _cmp('a13 truncated binary behind intact header',
                 eng.plan_set(flow), {'t1', 't2'})
 
 
@@ -473,17 +473,17 @@ def _digest_of(root, rel, params):
     hdr = Path(root) / rel
     h = hashlib.blake2b(digest_size=16)
     h.update(hdr.read_bytes())
-    h.update(read_payload(hdr))
+    h.update(read_binary(hdr))
     h.update(repr(sorted(params.items())).encode())
     return h.digest()
 
 
 ALL = [
-    a01_payload_edited_behind_header,
-    a02_payload_swap_same_size_and_mtime,
-    a03_intermediate_payload_corrupted,
-    a04_final_payload_deleted,
-    a05_input_payload_missing,
+    a01_binary_edited_behind_header,
+    a02_binary_swap_same_size_and_mtime,
+    a03_intermediate_binary_corrupted,
+    a04_final_binary_deleted,
+    a05_input_binary_missing,
     a06_input_swapped_with_backdated_mtime,
     a07_binary_swapped_same_size_and_mtime,
     a08_cache_db_corrupted,
@@ -491,6 +491,6 @@ ALL = [
     a10_coincidental_text_is_not_a_header,
     a11_header_without_esize_still_folds,
     a12_header_without_data_format_still_folds,
-    a13_truncated_payload_behind_intact_header,
+    a13_truncated_binary_behind_intact_header,
     a14_renamed_target_reads_up_to_date,
 ]

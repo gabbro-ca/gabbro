@@ -60,26 +60,54 @@ typedef struct {
 
 /* ---- lifecycle ------------------------------------------------------ */
 
-/* path == null reads stdin. the payload is taken from the in= key, or
- * from the same stream when a header/payload separator is present.
- * a measurable payload whose size disagrees with what the header
+/* path == null reads stdin. the binary is taken from the in= key, or
+ * from the same stream when a header/binary separator is present.
+ * a measurable binary whose size disagrees with what the header
  * declares fails the open with GB_E_FORMAT; an unmeasurable one (a
  * pipe) is accepted and a shortfall surfaces as a short read. */
 gb_file *gb_open_read (const char *path, gb_error *err);
 
-/* the same, but the payload is never opened. the shape, the format,
+/* the same, but the binary is never opened. the shape, the format,
  * and every key are available; any bulk read fails. for a tool that
  * inspects a file rather than consuming it, which should be able to
- * describe a file whose payload has gone missing rather than only
- * refusing it. gb_payload_path still reports where the payload was
+ * describe a file whose binary has gone missing rather than only
+ * refusing it. gb_binary_path still reports where the binary was
  * expected, so the caller can decide what to say about it. */
 gb_file *gb_open_header(const char *path, gb_error *err);
 
-/* path == null writes stdout with an inline payload. otherwise the
- * header goes to path and the payload to a sidecar, placed per
- * $DATAPATH when that is set and beside the header when it is not.
- * the handle starts with no axes and format GB_NATIVE_FLOAT; set them
- * before the first write. */
+/* where a named output's binary goes: the process-wide setting the
+ * cli derives from pack= and binary=, which library callers may set
+ * too. the table (docs/getting-started.md):
+ *
+ *   AUTO    split: header at path, binary mirrored under $GB_DATAPATH
+ *           as <root>/myhome/<rest>/<name>@ for a header under the
+ *           user's home and <root>/<real absolute dir>/<name>@
+ *           elsewhere, invertibly; refused when GB_DATAPATH is unset
+ *   PACKED  header and binary in the one file (pack=y)
+ *   SPLIT   as AUTO, and a pipe is refused rather than packed (pack=n)
+ *   BESIDE  <path>@ next to the header, relative in= (binary=beside)
+ *
+ * a pipe or a terminal packs whatever the setting, since there is no
+ * name to place a binary by; a redirected stdout has one and is a
+ * named output. DATAPATH is never read. */
+typedef enum {
+    GB_LAYOUT_AUTO,
+    GB_LAYOUT_PACKED,
+    GB_LAYOUT_SPLIT,
+    GB_LAYOUT_BESIDE
+} gb_layout;
+
+void      gb_layout_set(gb_layout l);
+gb_layout gb_layout_get(void);
+
+/* a caution the writer attached when planning the binary (a header
+ * written under GB_DATAPATH itself, where binaries live and work does
+ * not), or null. the cli prints it once, on stderr. */
+const char *gb_open_note(const gb_file *f);
+
+/* path == null writes the header to stdout, the binary per the layout
+ * above; otherwise the header goes to path. the handle starts with no
+ * axes and format GB_NATIVE_FLOAT; set them before the first write. */
 gb_file *gb_open_write(const char *path, gb_error *err);
 
 /* flush a pending write header. called implicitly by the first write.
@@ -137,19 +165,19 @@ const char *gb_history_at   (const gb_file *f, int i);  /* borrowed */
 int gb_history_add  (gb_file *f, const char *line, gb_error *err);
 int gb_history_stamp(gb_file *f, const char *line, gb_error *err);
 
-/* ---- payload location ------------------------------------------------ */
+/* ---- binary location ------------------------------------------------ */
 
-/* the sidecar path, or null when the payload is inline in the header
- * stream. gb_payload_offset is the byte offset at which the payload
- * starts, which is 0 for a sidecar and just past the separator for an
- * inline payload. together these are what a zero-copy mmap needs. */
-const char *gb_payload_path  (const gb_file *f);
-int64_t     gb_payload_offset(const gb_file *f);
+/* the binary path, or null when the binary is inline in the header
+ * stream. gb_binary_offset is the byte offset at which the binary
+ * starts, which is 0 for a binary and just past the separator for an
+ * inline binary. together these are what a zero-copy mmap needs. */
+const char *gb_binary_path  (const gb_file *f);
+int64_t     gb_binary_offset(const gb_file *f);
 
-/* payload size in bytes as it actually exists, which a caller compares
+/* binary size in bytes as it actually exists, which a caller compares
  * against gb_size() * gb_esize() to detect a truncated file. -1 when
  * the stream is not seekable and so cannot be measured. */
-int64_t gb_payload_bytes(const gb_file *f);
+int64_t gb_binary_bytes(const gb_file *f);
 
 /* ---- bulk io --------------------------------------------------------- */
 
@@ -158,7 +186,7 @@ int64_t gb_payload_bytes(const gb_file *f);
  * native_float, xdr_float, and ascii_float; ints for native_int; uchars
  * for native_uchar; complex for native_complex. otherwise the call
  * fails with GB_E_FORMAT and the caller converts explicitly.
- * short counts at end-of-payload are returned, not treated as errors. */
+ * short counts at end-of-binary are returned, not treated as errors. */
 
 ssize_t gb_read_floats  (gb_file *f, float      *buf, size_t n, gb_error *err);
 ssize_t gb_read_ints    (gb_file *f, int32_t    *buf, size_t n, gb_error *err);
@@ -170,8 +198,8 @@ ssize_t gb_write_ints   (gb_file *f, const int32_t    *buf, size_t n, gb_error *
 ssize_t gb_write_uchars (gb_file *f, const uint8_t    *buf, size_t n, gb_error *err);
 ssize_t gb_write_complex(gb_file *f, const gb_complex *buf, size_t n, gb_error *err);
 
-/* uninterpreted payload bytes, for tools that copy rather than compute.
- * not available for ascii_float, whose payload has no fixed element
+/* uninterpreted binary bytes, for tools that copy rather than compute.
+ * not available for ascii_float, whose binary has no fixed element
  * width on disk. */
 ssize_t gb_read_raw (gb_file *f, void       *buf, size_t nbytes, gb_error *err);
 ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err);

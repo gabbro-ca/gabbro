@@ -64,7 +64,7 @@ Expect `total: 54  byte-identical: 54  fields agree: 54`.
 **Look closely at this one.** An earlier version of that script counted
 two files where *both* tools produced no output as agreement, so it
 reported 54/54 when the truth was 52 real matches and 2 vacuous ones.
-It now runs both tools from the corpus directory, so relative sidecars
+It now runs both tools from the corpus directory, so relative binaries
 resolve, and treats empty output as a failure. If you want to satisfy
 yourself the check can fail, break something in `tools/in/main.c` and
 rerun it.
@@ -204,7 +204,7 @@ either be written down or corrected.
 ### 5.3 The flow engine has never run a real tool
 
 Everything the engine executes in its 28 passing scenarios is a Python
-callable writing a mock payload. There is no code anywhere that turns
+callable writing a mock binary. There is no code anywhere that turns
 a task into `gbwindow n1=400 < a.rsf > b.rsf`. So `libgb`, the tools,
 and the engine are three separately correct things with no integration
 between any of them, and that gap is invisible in every test result on
@@ -328,7 +328,7 @@ That is no longer true:
   Task into a real command line; the engine has now run `dd` and `cp`
   against the built binaries, incremental rebuilds and `why` included,
   in a stdlib-only test that ci runs. Probing its failure path found
-  a real bug: `dd` and `cp` accepted truncated payloads, exited 0,
+  a real bug: `dd` and `cp` accepted truncated binaries, exited 0,
   and propagated the corruption. The size check now lives in
   `gb_open_read`, once, so no tool can forget it.
 - **5.4, the absences.** Now phase 2's scope: `tool.toml` codegen,

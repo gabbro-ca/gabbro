@@ -116,7 +116,7 @@ int gb_tool_window(int argc, char **argv)
     }
 
     /* squeezing moves every length-1 axis behind the others, axes
-     * keeping their order otherwise. the payload does not care: a
+     * keeping their order otherwise. the binary does not care: a
      * length-1 axis contributes nothing to the linearization. */
     nu = 0;
     if (gbcli_bool(&a, "squeeze", 1)) {

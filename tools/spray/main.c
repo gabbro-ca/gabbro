@@ -21,7 +21,7 @@ static void usage(void)
             "       %sspray n=10 d=0.1 o=0 < in.rsf > out.rsf\n"
             "\n"
             "Every value is copied n times along the new axis. Works on\n"
-            "any element type; the payload is moved by raw bytes.\n",
+            "any element type; the binary is moved by raw bytes.\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 

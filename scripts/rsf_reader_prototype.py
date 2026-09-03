@@ -14,9 +14,9 @@ usage:
 
 `roundtrip` reads every .rsf file in DIR, writes each one back to
 --out (default /tmp/gabbro-roundtrip), and reports per-file whether
-the payload survived byte-for-byte. header text does NOT need to
+the binary survived byte-for-byte. header text does NOT need to
 match byte-for-byte (rewriting reorders/canonicalizes tokens); we
-check header semantics and payload bytes.
+check header semantics and binary bytes.
 '''
 import argparse
 import re
@@ -53,14 +53,14 @@ def _unquote(v: str) -> str:
     return v
 
 def parse_header_bytes(raw: bytes):
-    '''return (Header, payload_offset_or_None). does not read the payload.'''
+    '''return (Header, binary_offset_or_None). does not read the binary.'''
     idx = raw.find(sep_bytes)
     if idx >= 0:
         text = raw[:idx].decode('latin-1', errors='replace')
-        payload_off = idx + len(sep_bytes)
+        binary_off = idx + len(sep_bytes)
     else:
         text = raw.decode('latin-1', errors='replace')
-        payload_off = None
+        binary_off = None
 
     latest = {}
     for line in text.splitlines():
@@ -87,19 +87,19 @@ def parse_header_bytes(raw: bytes):
         unit  = latest.get(f'unit{i}', '')
         hdr.axes.append((n, d, o, label, unit))
 
-    return hdr, payload_off
+    return hdr, binary_off
 
-def resolve_payload(rsf_path: Path, hdr: Header, raw: bytes, payload_off):
-    '''return the payload bytes. supports inline (payload_off given)
-    and sidecar (in= path, absolute or relative to rsf_path.parent).'''
-    if hdr.in_val == 'stdin' or payload_off is not None:
-        return raw[payload_off:] if payload_off is not None else b''
+def resolve_binary(rsf_path: Path, hdr: Header, raw: bytes, binary_off):
+    '''return the binary bytes. supports inline (binary_off given)
+    and binary (in= path, absolute or relative to rsf_path.parent).'''
+    if hdr.in_val == 'stdin' or binary_off is not None:
+        return raw[binary_off:] if binary_off is not None else b''
     p = Path(hdr.in_val)
     if not p.is_absolute():
         p = rsf_path.parent / p
     return p.read_bytes()
 
-def expected_payload_size(hdr: Header):
+def expected_binary_size(hdr: Header):
     n = hdr.esize
     for (ni, _d, _o, _l, _u) in hdr.axes:
         n *= ni
@@ -130,52 +130,52 @@ def write_header(hdr: Header, in_val: str) -> str:
     return '\n'.join(parts) + '\n'
 
 def read_rsf(path: Path):
-    '''return (header, payload_bytes).'''
+    '''return (header, binary_bytes).'''
     raw = path.read_bytes()
-    hdr, payload_off = parse_header_bytes(raw)
-    payload = resolve_payload(path, hdr, raw, payload_off)
-    return hdr, payload
+    hdr, binary_off = parse_header_bytes(raw)
+    binary = resolve_binary(path, hdr, raw, binary_off)
+    return hdr, binary
 
-def write_rsf(out_dir: Path, name: str, hdr: Header, payload: bytes):
-    '''write header + sidecar payload. returns (header_path, sidecar_path).'''
+def write_rsf(out_dir: Path, name: str, hdr: Header, binary: bytes):
+    '''write header + binary. returns (header_path, binary_path).'''
     hdr_path     = out_dir / f'{name}.rsf'
-    sidecar_path = out_dir / f'{name}.rsf@'
+    binary_path = out_dir / f'{name}.rsf@'
     text = write_header(hdr, f'{name}.rsf@')
     hdr_path.write_text(text)
-    sidecar_path.write_bytes(payload)
-    return hdr_path, sidecar_path
+    binary_path.write_bytes(binary)
+    return hdr_path, binary_path
 
 def roundtrip_dir(src: Path, out: Path):
     out.mkdir(parents=True, exist_ok=True)
-    total = ok = payload_mismatch = header_mismatch = errors = 0
+    total = ok = binary_mismatch = header_mismatch = errors = 0
     for rsf in sorted(src.glob('*.rsf')):
         total += 1
         try:
-            hdr, payload = read_rsf(rsf)
-            declared     = expected_payload_size(hdr)
-            if declared != len(payload):
+            hdr, binary = read_rsf(rsf)
+            declared     = expected_binary_size(hdr)
+            if declared != len(binary):
                 header_mismatch += 1
-                print(f'HDR   {rsf.name}: declared {declared}, actual {len(payload)}')
+                print(f'HDR   {rsf.name}: declared {declared}, actual {len(binary)}')
                 continue
 
             out_name = rsf.stem
-            hp, sp   = write_rsf(out, out_name, hdr, payload)
+            hp, sp   = write_rsf(out, out_name, hdr, binary)
             hdr2, pl2 = read_rsf(hp)
-            if pl2 == payload and expected_payload_size(hdr2) == declared:
+            if pl2 == binary and expected_binary_size(hdr2) == declared:
                 ok += 1
             else:
-                payload_mismatch += 1
+                binary_mismatch += 1
                 print(f'PAY   {rsf.name}: round-tripped bytes differ')
         except Exception as e:
             errors += 1
             print(f'ERR   {rsf.name}: {type(e).__name__}: {e}')
     print()
     print(f'total: {total}  ok: {ok}  header_mismatch: {header_mismatch}  '
-          f'payload_mismatch: {payload_mismatch}  errors: {errors}')
+          f'binary_mismatch: {binary_mismatch}  errors: {errors}')
     return 0 if (ok == total and total > 0) else 1
 
 def show(path: Path):
-    hdr, payload = read_rsf(path)
+    hdr, binary = read_rsf(path)
     print(f'file:        {path}')
     print(f'in:          {hdr.in_val}')
     print(f'data_format: {hdr.data_format}')
@@ -183,8 +183,8 @@ def show(path: Path):
     print(f'ndim:        {hdr.ndim}')
     for i, (n, d, o, label, unit) in enumerate(hdr.axes, start=1):
         print(f'  axis {i}: n={n} d={d} o={o} label={label!r} unit={unit!r}')
-    print(f'payload:     {len(payload)} bytes')
-    print(f'declared:    {expected_payload_size(hdr)} bytes')
+    print(f'binary:     {len(binary)} bytes')
+    print(f'declared:    {expected_binary_size(hdr)} bytes')
     return 0
 
 def main():

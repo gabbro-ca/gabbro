@@ -498,7 +498,7 @@ def body(root):
     work = root / 'bigino'
     work.mkdir()
     data = work / 'x.dat'
-    data.write_text('payload')
+    data.write_text('binary')
     cache = Cache(work / 'cache.db')
     saved = cache_mod.os
     cache_mod.os = u64_stat_shim()

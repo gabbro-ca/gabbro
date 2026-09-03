@@ -28,8 +28,11 @@ static void usage(void)
             "       %snoise type=uniform range=0.5 rep=y < in.rsf\n"
             "\n"
             "Deterministic by construction: runs repeat exactly, and\n"
-            "reproducing an experiment needs only the seed. Float data\n"
-            "only; run dd first for anything else.\n",
+            "reproducing an experiment needs only the seed. No seed=\n"
+            "means seed=0, every time, never the clock: two runs without\n"
+            "a seed are identical, so give each realisation its own\n"
+            "(seed=1, seed=2, ...). Float data only; run dd first for\n"
+            "anything else.\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX);
 }
 

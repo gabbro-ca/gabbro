@@ -106,7 +106,8 @@ static int find_tools(const char *pattern)
  * the same seam. the launcher's whole job is to find the interpreter
  * and the package. */
 static const char *const flow_verbs[] = { "plan", "why", "run", "clean",
-                                          "status", "cancel", "resources" };
+                                          "status", "cancel", "resources",
+                                          "lineage", "orphans" };
 
 static int is_flow_verb(const char *name)
 {
@@ -147,8 +148,10 @@ static const char *find_self(const char *argv0, char *buf, size_t n)
 
 /* prepend the package directory to PYTHONPATH so a clean checkout
  * works with nothing installed: $GB_PYTHONPATH wins, else walk up
- * from the binary's real location looking for the package. quietly
- * does nothing when neither is found; an installed package serves. */
+ * from the binary's real location looking for the package in either
+ * layout, <root>/python (a checkout) or <prefix>/lib/<name>/python
+ * (make install, cmake --install). quietly does nothing when neither
+ * is found; a pip-installed package serves. */
 static void flow_pythonpath(const char *argv0)
 {
     static char self[4096];
@@ -171,6 +174,15 @@ static void flow_pythonpath(const char *argv0)
                          "%s/python/%s/flow/cli.py", root, GB_NAME);
                 if (access(probe, R_OK) == 0) {
                     snprintf(probe, sizeof probe, "%s/python", root);
+                    pkg = probe;
+                    break;
+                }
+                snprintf(probe, sizeof probe,
+                         "%s/lib/%s/python/%s/flow/cli.py",
+                         root, GB_NAME, GB_NAME);
+                if (access(probe, R_OK) == 0) {
+                    snprintf(probe, sizeof probe, "%s/lib/%s/python",
+                             root, GB_NAME);
                     pkg = probe;
                     break;
                 }
@@ -236,6 +248,34 @@ static int run_flow_verb(int argc, char **argv, const char *argv0)
     return 127;
 }
 
+/* `in --tree|--boxy|--dot FILE` is the lineage drawing, which lives
+ * with the flow verbs: the same argv with the verb in front. */
+static int wants_lineage(int argc, char **argv)
+{
+    int i;
+
+    for (i = 0; i < argc; i++) {
+        if (strcmp(argv[i], "--tree") == 0 ||
+            strcmp(argv[i], "--boxy") == 0 ||
+            strcmp(argv[i], "--dot")  == 0) return 1;
+    }
+    return 0;
+}
+
+static int run_lineage(int argc, char **argv, const char *argv0)
+{
+    char **v = malloc(((size_t)argc + 2) * sizeof *v);
+    int    i, rc;
+
+    if (v == NULL) return 127;
+    v[0] = (char *)"lineage";
+    for (i = 0; i < argc; i++) v[i + 1] = argv[i];
+    v[argc + 1] = NULL;
+    rc = run_flow_verb(argc + 1, v, argv0);
+    free(v);
+    return rc;
+}
+
 static int usage(void)
 {
     fprintf(stderr,
@@ -248,9 +288,13 @@ static int usage(void)
             "  %s <tool> --help     usage for one tool\n"
             "  %s plan | why | run | clean | status | cancel | resources\n"
             "                       the flow verbs, on ./flow.py\n"
+            "  %s lineage <file>    where a file came from, from its sidecars\n"
+            "                       (also %sin --tree|--boxy|--dot <file>)\n"
+            "  %s orphans           binaries under GB_DATAPATH whose header is gone\n"
             "  %s --version\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
-            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
     return 1;
 }
 
@@ -263,7 +307,11 @@ int main(int argc, char **argv)
     /* argv[0] dispatch: <prefix>in resolves to the `in` tool. */
     if (strncmp(base, GB_CLI_PREFIX, plen) == 0 && base[plen] != '\0') {
         tool = gb_tool_find(base + plen);
-        if (tool != NULL) return tool->run(argc, argv);
+        if (tool != NULL) {
+            if (strcmp(tool->name, "in") == 0 && wants_lineage(argc - 1, argv + 1))
+                return run_lineage(argc - 1, argv + 1, argv[0]);
+            return tool->run(argc, argv);
+        }
     }
 
     if (argc > 1) {
@@ -296,7 +344,11 @@ int main(int argc, char **argv)
             return run_flow_verb(argc - 1, argv + 1, argv[0]);
 
         tool = gb_tool_find(argv[1]);
-        if (tool != NULL) return tool->run(argc - 1, argv + 1);
+        if (tool != NULL) {
+            if (strcmp(tool->name, "in") == 0 && wants_lineage(argc - 2, argv + 2))
+                return run_lineage(argc - 2, argv + 2, argv[0]);
+            return tool->run(argc - 1, argv + 1);
+        }
 
         fprintf(stderr, "%s: no tool named '%s'. try `%s list`.\n",
                 GB_CLI_PREFIX, argv[1], GB_CLI_PREFIX);

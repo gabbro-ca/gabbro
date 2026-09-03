@@ -264,8 +264,8 @@ CI rejects any file lacking an SPDX line or a `Provenance:` line.
 - Axis metadata: `n1..n9` (samples), `d1..d9` (sampling interval), `o1..o9` (origin), `label1..9`, `unit1..9`. Axis 1 is the fastest-varying (contiguous) axis.
 - `esize`: bytes per element.
 - `data_format`: e.g. `native_float`, `native_int`, `native_complex`, `native_uchar`, `ascii_float`, `xdr_float`. `native_*` means host byte order; `xdr_*` means big-endian IEEE.
-- `in=`: path to the binary payload, OR `in="stdin"` meaning the payload follows in the same stream after a separator sequence. **Verify the separator bytes empirically.** (Expected: form-feed, form-feed, EOT, i.e. `\x0c\x0c\x04`.)
-- `data_format=ascii_*` payloads are whitespace-separated text.
+- `in=`: path to the binary binary, OR `in="stdin"` meaning the binary follows in the same stream after a separator sequence. **Verify the separator bytes empirically.** (Expected: form-feed, form-feed, EOT, i.e. `\x0c\x0c\x04`.)
+- `data_format=ascii_*` binaries are whitespace-separated text.
 - The `datapath` environment variable / `.datapath` file controls where a writer places the binary.
 
 Write the ABNF from what you observe. If a detail above is wrong, fix the spec and note it. Do not go look at `file.c`.
@@ -317,12 +317,12 @@ Error handling: an out-parameter `gb_error*` with a code and a message. **No `sf
 
 ### 4.3 Python API
 
-Zero-copy where possible. `mmap` the binary payload.
+Zero-copy where possible. `mmap` the binary binary.
 
 ```python
 import gabbro as gb
 
-f = gb.open("shots.rsf")            # lazy; header parsed, payload mmapped
+f = gb.open("shots.rsf")            # lazy; header parsed, binary mmapped
 f.shape                             # (n3, n2, n1) numpy order, axis-1 last/contiguous
 f.axes                              # tuple of Axis(n, d, o, label, unit)
 f.axes[0].label                     # "Time"
@@ -562,7 +562,7 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 
 - `tool_identity` = tool name + tool version + a hash of the tool binary (cached by inode/mtime/size).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.
-- `env_subset` = an explicit allowlist (`OMP_NUM_THREADS`, `GB_DATAPATH`, ...). Never the full environment; that guarantees permanent cache misses.
+- `env_subset` = an explicit allowlist (`OMP_NUM_THREADS`, ...; never `GB_DATAPATH`, which moves a binary and cannot change one). Never the full environment; that guarantees permanent cache misses.
 - `engine_version` bumps invalidate everything. Use sparingly.
 
 **Input digests, at seismic scale.** Take a 200 GB input. MD5 at ~500 MB/s costs about seven minutes, every time you type `gb run`, per input. That is what makes SCons's signature model unusable here. xxHash3 at ~5 GB/s costs forty seconds, which is better and still absurd for a no-op rebuild check. Three-tier strategy:
@@ -571,7 +571,7 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 2. **Full content hash** with xxHash3 (multi-GB/s) computed lazily, only when the stat fingerprint misses.
 3. **`--verify=hash`** forces full re-hashing of everything. `--verify=stat` (default) trusts tier 1. `--trust-inputs raw/*.rsf` marks immutable raw data as never-rehashed.
 
-For RSF specifically: the header is always hashed in full (it is kilobytes); the binary payload uses the tiering above.
+For RSF specifically: the header is always hashed in full (it is kilobytes); the binary binary uses the tiering above.
 
 **Explainability is a feature.** `gb why out.rsf` must print:
 
@@ -927,7 +927,7 @@ Each phase has a hard exit criterion. The agent does not begin phase N+1 until p
 
 ### Phase 1: Core I/O
 
-`libgb` (read, write, headers, stdin/stdout in-stream payloads, all `data_format` variants), `gabbro.io.rsf` with mmap and zero-copy NumPy views, `gbin` / `gbattr` / `gbdisfil` / `gbcp` / `gbdd`.
+`libgb` (read, write, headers, stdin/stdout in-stream binaries, all `data_format` variants), `gabbro.io.rsf` with mmap and zero-copy NumPy views, `gbin` / `gbattr` / `gbdisfil` / `gbcp` / `gbdd`.
 
 **Exit:** `gbin` output agrees with `sfin` on 100% of the corpus. Hypothesis round-trip suite green. ASAN clean. Wheel builds on three platforms.
 
@@ -959,7 +959,7 @@ PocketFFT integration, `fft1`/`fft3`, filtering, deconvolution, NMO/velocity ana
 
 `gabbro.io.segy` (rev 1 + rev 2), `gabbro.io.su`, `ChunkStore` on Zarr v3, `gbconvert`. `gabbro-plot` with `gbgrey`/`gbwiggle`/`gbgraph`.
 
-**Exit:** round-trip a public SEG-Y dataset (e.g. a Teapot Dome or Stratton line) to RSF, to Zarr, and back, with byte-identical trace payloads and no header loss. Plots reproduce a published figure qualitatively.
+**Exit:** round-trip a public SEG-Y dataset (e.g. a Teapot Dome or Stratton line) to RSF, to Zarr, and back, with byte-identical trace binaries and no header loss. Plots reproduce a published figure qualitatively.
 
 ### Phase 7: Heavy kernels
 

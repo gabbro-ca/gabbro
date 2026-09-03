@@ -23,8 +23,8 @@ The fact that earns the phase, and that any future digest-path work
 must never forget: **an rsf file is two files.** The adversarial
 suite (`tests/flow/adversarial.py`, nine scenarios) found the
 engine hashing only the file a task names; every attack through the
-payload sidecar succeeded. `Cache.file_digest()` now resolves a
-header's `in=` binding and folds the payload into every input and
+binary succeeded. `Cache.file_digest()` now resolves a
+header's `in=` binding and folds the binary into every input and
 output digest. The companion invariant: losing or corrupting
 `.gabbro/cache.db` costs a rebuild, never correctness, never a
 crash.
@@ -49,7 +49,7 @@ All are ruled and scheduled, not forgotten; see sect. 5.
   scenarios) speaks an engine-neutral adapter vocabulary in
   `scenarios.py`; the adversarial suite imports the engine
   directly because its attacks (sqlite bytes, stat-preserving
-  payload swaps) have no adapter words. Both must fail under
+  binary swaps) have no adapter words. Both must fail under
   `--engine mutant-never`; ci runs the inversions.
 
 ## 3. The verification battery
@@ -104,7 +104,7 @@ and make, generated files are never hand-edited, failure leaves
 nothing plausible behind, cleanroom, DCO sign-off, no Claude
 attribution, the HISTORY.md hook). Phase 3 adds:
 
-- **Any new digest path folds the payload.** If code hashes a file
+- **Any new digest path folds the binary.** If code hashes a file
   that could be an rsf header, it must go through
   `Cache.file_digest()` or repeat its two-file treatment. The
   adversarial suite is the enforcement; extend it when adding
@@ -112,10 +112,10 @@ attribution, the HISTORY.md hook). Phase 3 adds:
 - **The size-equality trap.** The gate ruled the header heuristic
   will be tightened structurally (require `n1` and
   `esize`/`data_format` alongside `in=`). It explicitly rejected
-  gating on payload-size-equals-dimensions: a truncated payload
+  gating on binary-size-equals-dimensions: a truncated binary
   fails the equality, declassifies the header, and reopens the
   false negative that scenarios a03/a04 closed. Classification may
-  only ever tighten on structure, never on payload state.
+  only ever tighten on structure, never on binary state.
 - **Nothing in an output's bytes may be non-deterministic.** The
   golden baselines, the sfin parity check (54 byte-identical), and
   cheap cache verification all depend on it. This is why the ruled

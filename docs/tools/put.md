@@ -3,7 +3,7 @@
 
 # gbput
 
-Set header keys, leaving the payload alone.
+Set header keys, leaving the binary alone.
 
 Any other key is accepted; `gbput --help` says what they mean here.
 

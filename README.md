@@ -24,6 +24,8 @@ A C99 compiler and make, nothing else:
 ```sh
 make                            # builds build-make/gb and the gb* links
 make test WERROR=1              # 282 end-to-end checks, no python needed
+make install PREFIX=$HOME/.local   # optional: PATH is then the whole environment
+export GB_DATAPATH=/scratch/$USER/gabbro   # your own scratch dir; split outputs put binaries here
 ```
 
 A first pipeline, checkable by hand:

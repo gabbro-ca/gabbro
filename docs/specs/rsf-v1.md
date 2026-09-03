@@ -26,7 +26,7 @@ Per `PLAN.md` sect. 4.1, this spec is derived empirically:
 54 real `.rsf` files from a user seismic-processing project
 (dispersion-picker workflow). All files scanned successfully with
 `scripts/rsf_probe.py`. Every declared shape matched the on-disk
-sidecar payload size to the byte.
+binary size to the byte.
 
 Distributions observed:
 
@@ -35,8 +35,8 @@ Distributions observed:
   1 file `native_int`. No `ascii_*` or `xdr_*` observed.
 - **`esize`:** 52 files use 4 bytes, 2 use 8 bytes (matching the two
   `native_complex` files).
-- **`in=`:** every file used the sidecar convention (`in="path.rsf@"`),
-  a sibling file next to the header. No inline-payload files.
+- **`in=`:** every file used the binary convention (`in="path.rsf@"`),
+  a sibling file next to the header. No inline-binary files.
 - **Separator bytes (`\x0c\x0c\x04` hypothesis):** untested in this
   corpus. See gaps below.
 
@@ -72,11 +72,11 @@ ignore.
   `native_complex` (esize=8, real+imag float32). Hypothesized but
   unobserved so far: `ascii_float`, `xdr_float`, `native_uchar`.
 - **`in=`:** two conventions, one confirmed, one hypothesized:
-  - `in="<path>@"` (confirmed). The binary payload is a sibling
+  - `in="<path>@"` (confirmed). The binary binary is a sibling
     file. When `<path>` is relative, it is relative to the header
     file's directory.
-  - `in="stdin"` (hypothesized, unobserved). Payload follows in
-    the same stream after a header/payload separator.
+  - `in="stdin"` (hypothesized, unobserved). Binary follows in
+    the same stream after a header/binary separator.
 
 ## Semantics
 
@@ -95,28 +95,28 @@ ignore.
 `scripts/generate_corner_cases.sh` produced additional `.rsf` files
 by driving `sfdd` and `sfspray` as a black box. Findings below.
 
-### Header/payload separator (confirmed)
+### Header/binary separator (confirmed)
 
 The `\x0c\x0c\x04` (FF FF EOT) hypothesis is confirmed. Exact
 byte sequence observed at the boundary between the ASCII header
-and the inline binary payload of a file produced by
+and the inline binary binary of a file produced by
 `sfdd form=native_float out=stdout < in.rsf > out.rsf`:
 
-    ... in="stdin" \n \n \x0c \x0c \x04 <binary payload>
+    ... in="stdin" \n \n \x0c \x0c \x04 <binary binary>
 
 Grammar: the header terminates with a blank line (two consecutive
 `\n`), followed immediately by the three-byte separator, followed
-by the payload. A reader can locate the payload by searching for
+by the binary. A reader can locate the binary by searching for
 the byte sequence `\x0c\x0c\x04` in the stream.
 
 ### `in="stdin"` semantics (confirmed)
 
-When the header contains `in="stdin"`, the payload follows in the
+When the header contains `in="stdin"`, the binary follows in the
 same stream after the separator above. The writer emits this when
-its output would otherwise be a stream with no viable sidecar
+its output would otherwise be a stream with no viable binary
 location.
 
-### `ascii_float` payload (confirmed)
+### `ascii_float` binary (confirmed)
 
 Whitespace-separated decimal float tokens, one token per element,
 in the axis-1-fastest order. Tokens use scientific notation with
@@ -125,11 +125,11 @@ are wrapped to lines of eight per line in the observed corpus,
 though a reader must not depend on the line count and should
 treat any run of whitespace as a token separator.
 
-### `xdr_float` payload (confirmed)
+### `xdr_float` binary (confirmed)
 
 Raw big-endian IEEE-754 32-bit floats. No framing, no header, no
 per-element separator. Byte-for-byte the reverse-byte-order of
-the corresponding `native_float` payload on a little-endian host.
+the corresponding `native_float` binary on a little-endian host.
 
 ### `native_uchar` (still hypothesized)
 
@@ -143,7 +143,7 @@ tool that produces one.
 ### `DATAPATH` behavior (confirmed)
 
 When `DATAPATH` is set to an existing writable directory, the
-writer places the binary payload there as `<toolname><random>`
+writer places the binary binary there as `<toolname><random>`
 and records the absolute path in `in=`. When `DATAPATH` is unset,
 the writer falls back to `./` and records a relative path
 (`in="./sfdd<random>"`). When `DATAPATH` points at a
@@ -211,9 +211,9 @@ history line's timestamp and in the `in=` filename.
 
 ### Header framing (confirmed)
 
-A header whose payload lives in a sidecar file ends with an
+A header whose binary lives in a binary file ends with an
 ordinary newline and **no** separator sequence. The
-`\x0c\x0c\x04` separator appears only when the payload is inline
+`\x0c\x0c\x04` separator appears only when the binary is inline
 in the same stream, as documented in the second pass above.
 
 The header opens with a history line carrying tool version, tool
@@ -223,7 +223,7 @@ per line, each preceded by a tab. Neither the tab nor the history
 line is required by the reader: a tab-free, history-free header
 is parsed correctly (verified with `sfin`).
 
-### `ascii_float` payload layout (confirmed)
+### `ascii_float` binary layout (confirmed)
 
 Refines the second-pass observation. Tokens are `%g` at the same
 six significant digits, eight per line, each followed by a single
@@ -282,7 +282,7 @@ observation.
 ## The gabbro history line (gabbro convention, 2026-08-31)
 
 Our tools stamp one prose line per invocation into every header they
-write, so a bare `.rsf` that loses its `.prov.json` sidecar still
+write, so a bare `.rsf` that loses its `.prov.json` binary still
 says how it was made (`PLAN.md` sect. 6.7):
 
     # spike 0.4.0 n1:1000 n2:100
@@ -299,7 +299,7 @@ says how it was made (`PLAN.md` sect. 6.7):
 - Nothing in the line comes from a clock, the working directory, or
   the user: rerunning the same command writes the same bytes. This
   is load-bearing for the flow engine's content addressing and for
-  the golden and parity checks; timestamps live in the sidecar.
+  the golden and parity checks; timestamps live in the binary.
 - A writing tool re-emits the history lines of its (first) input,
   verbatim and in order, ahead of its own line, so lineage reads top
   to bottom. All history precedes every key.
@@ -315,7 +315,7 @@ gabbro's files only, and readers need no knowledge of either form.
 - `.datapath` file semantics.
 - Non-ASCII UTF-8 in string values. (Embedded quotes and backslashes
   are covered by the section above.)
-- Payload size edge cases (empty, exactly one element, very large).
+- Binary size edge cases (empty, exactly one element, very large).
 
 None of these are blocking a Phase 1 reader; they can be
 addressed as issues surface.
@@ -326,16 +326,16 @@ addressed as issues surface.
 reader/writer implementing the grammar in this document. It:
 
 - Parses each header via the token grammar above.
-- Resolves the payload from either the `in="path.rsf@"` sidecar
+- Resolves the binary from either the `in="path.rsf@"` binary
   or an inline stream after the `\x0c\x0c\x04` separator.
-- Emits a canonical header (fixed key order) plus a sidecar
-  payload file at `<name>.rsf@`.
+- Emits a canonical header (fixed key order) plus a binary
+  binary file at `<name>.rsf@`.
 
 Run against the 54-file corpus at `~/dispersion_picker/`:
 
-    total: 54  ok: 54  header_mismatch: 0  payload_mismatch: 0  errors: 0
+    total: 54  ok: 54  header_mismatch: 0  binary_mismatch: 0  errors: 0
 
-All 54 files round-trip with byte-identical payloads. The spec
+All 54 files round-trip with byte-identical binaries. The spec
 above is therefore complete enough for a Phase 1 production
 reader to be written from. It is not yet frozen; the four gaps
 listed above will be closed against real files that exhibit

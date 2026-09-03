@@ -21,16 +21,16 @@ nanobind, and cibuildwheel, and produces a wheel per platform.
 ships as a binary per platform, so cibuildwheel and CMake return
 anyway. Worse, ctypes signatures are unchecked: a wrong declaration
 gives silent memory corruption rather than an error. And for zero-copy
-access it would call `gb_payload_path()` and then hand off to
+access it would call `gb_binary_path()` and then hand off to
 `np.memmap` regardless, so the FFI buys nothing on the path that
 matters. Dominated on every axis; rejected.
 
 **Pure Python plus `np.memmap`.** Parse the header in Python, map the
-payload. One `py3-none-any` wheel, no build step, no compiler anywhere
+binary. One `py3-none-any` wheel, no build step, no compiler anywhere
 in the user's path.
 
 The deciding observation is that an RSF file is an ASCII header plus a
-raw binary payload, and **NumPy is already the C layer for the second
+raw binary binary, and **NumPy is already the C layer for the second
 half**. Routing through libgb to hand a buffer back to `np.memmap`
 adds a build dependency and a per-platform artifact without making
 array access any faster.
