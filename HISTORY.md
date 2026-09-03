@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c0b449b` (2026-09-02) io: one rule for where a binary goes, and the verbs to find it again
 - `286fbef` (2026-09-01) docs: the packet records the workstation verification
 - `f762bf5` (2026-09-01) Merge remote-tracking branch 'origin/main'
 - `3f659ce` (2026-09-01) docs: the phase 4 review packet, and the machine handovers retire

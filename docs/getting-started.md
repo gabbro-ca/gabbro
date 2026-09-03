@@ -36,6 +36,36 @@ $PREFIX/share/modulefiles`, then `module load gabbro`); it prepends
 without touching it. For `import gabbro` in your own scripts, `pip
 install -e .` (pure python, numpy only).
 
+One setting completes the setup: where binaries go.
+
+```sh
+export GB_DATAPATH=/scratch/$USER/gabbro    # your own directory, gabbro's alone
+```
+
+`/scratch/$USER/gabbro` (or your site's spelling of a per-user
+scratch) is the preferred choice; any other root may cause issues,
+explained under "Where are my binaries" below. Without it, a named
+output is refused until you either set it or ask for a packed file.
+
+New here? The rules that keep your data findable, in one place:
+
+- **`GB_DATAPATH` is a directory of your own, on scratch, holding
+  gabbro binaries and nothing else.** Set it once in your shell
+  startup. It is the only variable gabbro reads for placement;
+  Madagascar's `DATAPATH` is ignored.
+- **Work in your home or a project directory, never inside
+  `GB_DATAPATH` or any scratch.** Your scripts, flow files, and
+  headers stay on backed-up storage; only the large binaries go to
+  scratch, and gabbro puts them there for you. Writing a header
+  inside `GB_DATAPATH` prints a loud caution.
+- **Every binary lands at a path that spells out where its header
+  is**: `$GB_DATAPATH/myhome/<path under your home>/name@`, or
+  `$GB_DATAPATH/<absolute path>/name@` elsewhere. No random names.
+  `gbin name.rsf` shows it; `gb orphans` lists the ones whose header
+  is gone.
+- **A file that must travel or survive a scratch purge: `pack=y`.**
+  One self-contained file.
+
 ## The file format
 
 An `.rsf` file is a small text header describing a hypercube: axis

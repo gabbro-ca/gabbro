@@ -28,6 +28,14 @@ make install PREFIX=$HOME/.local   # optional: PATH is then the whole environmen
 export GB_DATAPATH=/scratch/$USER/gabbro   # your own scratch dir; split outputs put binaries here
 ```
 
+Two rules for new users: `GB_DATAPATH` is a directory of your own on
+scratch, gabbro's alone; and you work in home or a project directory,
+never in scratch, because gabbro moves the large binaries there for
+you and keeps their paths spelling out where the headers are. The
+"Where are my binaries" section of `docs/getting-started.md` says
+why, and names `gbin`, `gb orphans`, and `gb lineage` for when things
+go wrong.
+
 A first pipeline, checkable by hand:
 
 ```sh
