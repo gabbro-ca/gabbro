@@ -27,6 +27,7 @@ from pathlib import Path
 from . import lineage, viz
 from .. import datapath
 from .graph import Flow, FlowError
+from .lock import LockHeld, RunLock
 from .proc import ProcError, ProcExecutor, output_files, resolve
 
 ## what a task key is allowed to notice by default; a flow file can
@@ -128,7 +129,22 @@ def cmd_why(flow, args):
     return 0
 
 
+def _locked(flow, verb, fn, args):
+    '''run and clean write the outputs and the cache, so one at a
+    time per flow: a second is refused naming the first (lock.py).'''
+    try:
+        with RunLock(flow.workdir, verb):
+            return fn(flow, args)
+    except LockHeld as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
+
+
 def cmd_run(flow, args):
+    return _locked(flow, 'run', _run, args)
+
+
+def _run(flow, args):
     if args.executor == 'slurm':
         return _run_slurm(flow, args)
     if args.executor == 'srun':
@@ -417,6 +433,10 @@ def _orphans(flow):
 
 
 def cmd_clean(flow, args):
+    return _locked(flow, 'clean', _clean, args)
+
+
+def _clean(flow, args):
     if args.orphans:
         n = 0
         for t in _orphans(flow):

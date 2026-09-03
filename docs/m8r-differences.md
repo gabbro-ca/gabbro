@@ -134,6 +134,7 @@ fit; what replaces it is a python API, not an SCons dialect
 | `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
+| nothing stops two `scons` runs in one directory | a second `gb run` on one flow is refused, naming the one that holds it (`.gabbro/run.lock`) |
 | MD5 of every file, every run | stat-tiered content digests in `.gabbro/cache.db`; `--verify hash` rehashes |
 | `Fetch(...)` | not built yet; scheduled with `f.map()` later in phase 4 |
 | `Result(...)` / vplot | not built; plots are your plotting library's job (PLAN sect. 5.7) |

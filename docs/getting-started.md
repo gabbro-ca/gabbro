@@ -271,6 +271,14 @@ target mid-project leaves the old output behind, `gb clean` names
 such orphans, and `--orphans` removes them. A file without a
 sidecar is somebody else's and is never touched.
 
+One `gb run` at a time per flow. A second `gb run`, or a `gb clean`,
+while one is live is refused and names the one that holds the flow
+(`.gabbro/run.lock`: host, pid, start time, command). `gb plan` and
+`gb status` are not held up. A lock left by a run that died on this
+host is taken over on the next run, with a note; one from another
+host cannot be checked from here, so when you know that run is dead,
+remove the file by hand.
+
 On a SLURM cluster the same flow file runs unchanged; declare what
 tasks need with `Resources` (per task, or `f.resources` for the
 flow) and pick an executor. Partition and account are facts about

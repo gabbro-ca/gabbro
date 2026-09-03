@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -536,6 +537,55 @@ def main():
           'convert' in p.stdout and 'copy' in p.stdout, p.stdout)
     check('suggest has a wall time but no peak rss to suggest from',
           '00:05:00' in p.stdout and '-' in p.stdout, p.stdout)
+
+    ## pet-peeve 15: one gb run at a time per flow. a lock file in
+    ## the workdir names the holder; a second run or a clean is
+    ## refused, a plan is not. a lock whose pid is dead on this host
+    ## is taken over; one from another host cannot be checked and is
+    ## honoured until removed by hand.
+    lock = work / '.gabbro' / 'run.lock'
+    host = socket.gethostname()
+
+    def hold(pid, where=host):
+        lock.write_text(json.dumps({'host': where, 'pid': pid,
+                                    'started': '2026-09-03 00:00:00',
+                                    'command': 'gb run --jobs 4'}))
+
+    hold(os.getpid())
+    p = run('run', expect=2)
+    check('a live lock refuses a second run',
+          'another gb run holds this flow' in p.stderr
+          and str(os.getpid()) in p.stderr and 'run.lock' in p.stderr,
+          p.stderr)
+    p = run('clean', expect=2)
+    check('a live lock refuses a clean', 'another gb run' in p.stderr,
+          p.stderr)
+    p = run('plan')
+    check('a live lock does not stop a plan', 'task(s) would run' in p.stdout,
+          p.stdout)
+    check('the refusal leaves the lock in place', lock.exists())
+
+    dead = subprocess.Popen(['true'])
+    dead.wait()
+    hold(dead.pid)
+    p = run('run')
+    check('a dead lock on this host is taken over',
+          'no longer running' in p.stderr and 'taking over' in p.stderr,
+          p.stderr)
+    check('a finished run leaves no lock', not lock.exists())
+
+    hold(dead.pid, where='elsewhere.example')
+    p = run('run', expect=2)
+    check('a lock from another host is honoured',
+          'elsewhere.example' in p.stderr and 'another host' in p.stderr,
+          p.stderr)
+    lock.unlink()
+
+    lock.write_text('not json')
+    p = run('run', expect=2)
+    check('an unreadable lock is still a lock',
+          'cannot be read' in p.stderr and 'run.lock' in p.stderr, p.stderr)
+    lock.unlink()
 
     ## the launcher found via PATH, argv[0] a bare name, must still
     ## locate the package: the `export PATH=.../build-make` usage of

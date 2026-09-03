@@ -22,6 +22,7 @@ binaries, never from its source (`CLEANROOM.md`).
 | 12 | `SConstruct` is the only way to a reproducible flow | `flow.py` with `build(f)`, `gb plan / why / run` | built (ADR 0010) |
 | 13 | a math expression naming an unbound variable reads stdin | "'y' is not the input, a coordinate, or pi; bind it with y=file.rsf" | built |
 | 14 | a zero-length axis can be written | refused by the C tools and by `rsf.create` | built |
-| 15 | two runs on one flow at once race on the cache | not yet decided: a lock, or a refusal | open |
+| 15 | two runs on one flow at once race on the cache | refused: `gb run` and `gb clean` take `.gabbro/run.lock` (host, pid, time, command) and a second one names the first; a dead holder on this host is taken over, one on another host is honoured until the file is removed by hand | built |
 | 16 | `n1=1e2` for an integer | refused by design: an int parameter takes digits only, never `1e2` or `100.0`; a float parameter takes `10` or `1e-3` and the header gets `0.001` | built |
 | 17 | `%g` writes a UTM origin as `5.12346e+05` and a fine interval as `1e-07`, six digits and an exponent, and the digits are gone | every numeric token is written positionally with every digit that round-trips it; exponent form is read from anyone and written by no one | built (ADR 0006 amended) |
+| 18 | a second `gb run --executor slurm` while the first batch is still queued resubmits every task | the submitter should consult the queue state `gb status` already reads and skip a task whose job is pending or running; the lock of 15 covers only the submission window | open |
