@@ -65,6 +65,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2b9003b` (2026-09-02) docs: the install notes state the GB_DATAPATH and working-directory rules for new users
 - `c0b449b` (2026-09-02) io: one rule for where a binary goes, and the verbs to find it again
 - `286fbef` (2026-09-01) docs: the packet records the workstation verification
 - `f762bf5` (2026-09-01) Merge remote-tracking branch 'origin/main'
