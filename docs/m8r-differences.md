@@ -38,6 +38,10 @@ reference binaries show, verified black-box during development.
   and `n1=2147483648` are refused at parse time, naming the value;
   the reference quietly takes a default. `n1 = 10` with spaces is
   refused with the spelling that works.
+- **An integer parameter takes digits only.** `n1=1e2` and
+  `n1=100.0` are refused; an int is an int. A float parameter takes
+  an integer literal or an exponent (`d1=1`, `d1=1e-3`) and the
+  header gets the value in positional form (`d1=0.001`).
 - **An output that is also an input is refused**, by every tool and by
   the flow engine at declaration, before anything is opened or
   truncated.
@@ -106,8 +110,12 @@ reference binaries show, verified black-box during development.
   host, no cwd, every `=` rendered as `:` so nothing in the line
   binds a key, and rerunning the same command writes the same
   bytes. See `docs/specs/rsf-v1.md`, the history-line section.
-- Header numerics are written as shortest round-trip decimals
-  (ADR 0006).
+- **Header numerics are written as shortest round-trip decimals,
+  never in exponent form** (ADR 0006, amended 2026-09-03). The
+  reference's `%g` writes a UTM origin as `5.12346e+05` and a fine
+  interval as `1e-07`, six digits and an exponent; we write
+  `512345.67` and `0.0000001`, every digit present, in headers and
+  in `ascii_float` binaries. Reading either form is fine.
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.

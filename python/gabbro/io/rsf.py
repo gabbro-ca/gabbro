@@ -37,6 +37,7 @@ import re
 import sys
 import warnings
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -303,7 +304,14 @@ def _fmt(v):
         return '-0' if math.copysign(1.0, f) < 0 else '0'
     if f == int(f) and abs(f) < 1e16:
         return str(int(f))
-    return repr(f)
+    r = repr(f)
+    ## repr is shortest round-trip but switches to exponent form for
+    ## the very small and the very large; gabbro never writes that
+    ## form (ADR 0006, amended 2026-09-03). Decimal re-lays the same
+    ## digits out positionally, exactly, matching the C writer.
+    if 'e' in r:
+        return format(Decimal(r), 'f')
+    return r
 
 
 def _quote(s):

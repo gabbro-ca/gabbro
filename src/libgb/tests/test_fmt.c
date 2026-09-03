@@ -23,7 +23,8 @@ static void check_roundtrip(double v)
     char   buf[GB_NUM_MAX];
     double back = 0.0;
 
-    gb_fmt_double(buf, sizeof buf, v);
+    CHECK(gb_fmt_double(buf, sizeof buf, v) > 0);
+    CHECK(strchr(buf, 'e') == NULL);
     CHECK_INT(gb_parse_double(buf, &back), 1);
     CHECK_DBL(back, v);
 }
@@ -44,15 +45,22 @@ int main(void)
     check_token(0.5,     "0.5");
     check_token(0.004,   "0.004");
     check_token(0.0001,  "0.0001");
-    check_token(1e-05,   "1e-05");
     check_token(0.0,     "0");
     check_token(-0.0,    "-0");
-    check_token(1e20,    "1e+20");
     check_token(-2.5,    "-2.5");
 
-    /* these round-trip at precision 1 as 1e+02 and 2.5e+01, which is
-     * both longer and unlike what a %g writer emits. the formatter
-     * minimizes the token, not the precision. */
+    /* and never an exponent (ADR 0006, amended 2026-09-03): a %g
+     * writer emits 1e-05 and 1e+20 here, and a reader who sees the
+     * exponent form has lost the digits that mattered. */
+    check_token(1e-05,   "0.00001");
+    check_token(1e-07,   "0.0000001");
+    check_token(1.5e-05, "0.000015");
+    check_token(1e20,    "100000000000000000000");
+    check_token(1.5e20,  "150000000000000000000");
+    check_token(512345.67, "512345.67");
+    check_token(4712345.678, "4712345.678");
+
+    /* round-tripping at precision 1 lays 100 out as 100, not 1e+02. */
     check_token(100.0,   "100");
     check_token(25.0,    "25");
     check_token(1000.0,  "1000");
@@ -100,7 +108,8 @@ int main(void)
         double scale = ldexp(1.0, (i % 60) - 30);
 
         v = (float)((double)(i * 7919 % 1000 - 500) * 0.001 * scale);
-        gb_fmt_float(buf, sizeof buf, v);
+        CHECK(gb_fmt_float(buf, sizeof buf, v) > 0);
+        CHECK(strchr(buf, 'e') == NULL);
         CHECK_INT(gb_parse_float(buf, &back), 1);
         CHECK(memcmp(&back, &v, sizeof v) == 0);
     }
@@ -115,12 +124,24 @@ int main(void)
     CHECK_INT(gb_parse_int("abc", &iv), 0);
     CHECK_INT(gb_parse_int("99999999999999999999", &iv), 0);
     CHECK_INT(gb_parse_int("3000000000", &iv), 0);
+    /* an integer is digits: 1e2 and 100.0 are floats spelled as
+     * floats, and a key that asks for an int does not take them. */
+    CHECK_INT(gb_parse_int("1e2", &iv), 0);
+    CHECK_INT(gb_parse_int("100.0", &iv), 0);
+    CHECK_INT(gb_parse_int64("1e2", &lv), 0);
 
     CHECK_INT(gb_parse_int64("3000000000", &lv), 1);
     CHECK_INT(lv, 3000000000LL);
 
     CHECK_INT(gb_parse_double("0.004", &dv), 1);
     CHECK_DBL(dv, 0.004);
+    /* reading is lenient where writing is not: a float parameter or
+     * a header written by the reference may say 1e-3, and a float
+     * key takes an integer literal as that value. */
+    CHECK_INT(gb_parse_double("1e-3", &dv), 1);
+    CHECK_DBL(dv, 0.001);
+    CHECK_INT(gb_parse_double("10", &dv), 1);
+    CHECK_DBL(dv, 10.0);
     CHECK_INT(gb_parse_double("1.5x", &dv), 0);
     CHECK_INT(gb_parse_double("", &dv), 0);
 

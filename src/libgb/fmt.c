@@ -18,11 +18,14 @@
 /* ADR 0006 requires that read(write(x)) == x for every header value,
  * which rules out a fixed six-significant-digit %g. c99 has no
  * shortest-round-trip printf, so we try every precision in 1..17 and
- * keep the shortest token that parses back to the identical bit
- * pattern. minimizing the token rather than the precision matters:
- * 100 round-trips at precision 1, but as the five characters 1e+02,
- * where precision 3 gives the three characters an ordinary %g writer
- * would have emitted. ties go to the lower precision. */
+ * keep the first that parses back to the identical bit pattern. the
+ * token is then laid out positionally, never in exponent form: the
+ * amendment of 2026-09-03 to ADR 0006 says we read 1e-05 from
+ * anyone but writes 0.00001, because a reader who sees an exponent
+ * has already lost the digits that mattered. the first round-tripping
+ * precision carries no trailing zero (dropping one would have
+ * round-tripped one precision earlier), so the positional token is
+ * exactly those digits and nothing more. */
 
 #define GB_SIG_MAX 17
 
@@ -41,52 +44,70 @@ static int fmt_nonfinite(char *buf, size_t cap, double v)
     return (int)n;
 }
 
+/* v laid out positionally with prec significant digits: the decimal
+ * exponent comes from %e, and the count of decimals follows from it.
+ * a value at or above 10^prec prints every integer digit exactly,
+ * which is more digits than prec but never a wrong one. */
+static int fmt_positional(char *buf, size_t cap, double v, int prec)
+{
+    char  e[GB_NUM_MAX];
+    char *ep;
+    int   n, ex, dec;
+
+    n = snprintf(e, sizeof e, "%.*e", prec - 1, v);
+    if (n < 0 || (size_t)n >= sizeof e) return -1;
+    ep = strchr(e, 'e');
+    if (ep == NULL) return -1;
+    ex  = atoi(ep + 1);
+    dec = prec - 1 - ex;
+    if (dec < 0) dec = 0;
+    n = snprintf(buf, cap, "%.*f", dec, v);
+    if (n < 0 || (size_t)n >= cap) return -1;
+    return n;
+}
+
 int gb_fmt_double(char *buf, size_t cap, double v)
 {
-    char   cand[GB_NUM_MAX];
-    int    best = -1;
-    int    prec;
+    char cand[GB_NUM_MAX];
+    int  prec;
 
     if (cap == 0)     return -1;
     if (!isfinite(v)) return fmt_nonfinite(buf, cap, v);
 
     for (prec = 1; prec <= GB_SIG_MAX; prec++) {
-        int    n = snprintf(cand, sizeof cand, "%.*g", prec, v);
+        int    n = fmt_positional(cand, sizeof cand, v, prec);
         double back;
 
-        if (n < 0 || (size_t)n >= sizeof cand) continue;
-        if (best >= 0 && n >= best)            continue;
+        if (n < 0) continue;
         back = strtod(cand, NULL);
-        if (memcmp(&back, &v, sizeof v) != 0)  continue;
-        if ((size_t)n >= cap)                  return -1;
+        if (memcmp(&back, &v, sizeof v) != 0) continue;
+        if ((size_t)n >= cap)                 return -1;
         memcpy(buf, cand, (size_t)n + 1);
-        best = n;
+        return n;
     }
-    return best;
+    return -1;
 }
 
 int gb_fmt_float(char *buf, size_t cap, float v)
 {
     char cand[GB_NUM_MAX];
-    int  best = -1;
     int  prec;
 
     if (cap == 0)     return -1;
     if (!isfinite(v)) return fmt_nonfinite(buf, cap, (double)v);
 
     for (prec = 1; prec <= 9; prec++) {
-        int   n = snprintf(cand, sizeof cand, "%.*g", prec, (double)v);
+        int   n = fmt_positional(cand, sizeof cand, (double)v, prec);
         float back;
 
-        if (n < 0 || (size_t)n >= sizeof cand) continue;
-        if (best >= 0 && n >= best)            continue;
+        if (n < 0) continue;
         back = strtof(cand, NULL);
-        if (memcmp(&back, &v, sizeof v) != 0)  continue;
-        if ((size_t)n >= cap)                  return -1;
+        if (memcmp(&back, &v, sizeof v) != 0) continue;
+        if ((size_t)n >= cap)                 return -1;
         memcpy(buf, cand, (size_t)n + 1);
-        best = n;
+        return n;
     }
-    return best;
+    return -1;
 }
 
 /* a token is only accepted when the conversion consumes all of it,

@@ -175,7 +175,8 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not an integer%s", key, val,
                                     strchr(val, '.') != NULL || strchr(val, 'e') != NULL
-                                        ? "" : " (or is out of range)");
+                                        ? ": an int parameter takes digits only"
+                                        : " (or is out of range)");
             if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not a number", key, val);

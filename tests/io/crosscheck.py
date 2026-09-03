@@ -27,6 +27,7 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -181,6 +182,61 @@ def python_writes_c_reads(build, work):
                   f'{got} vs {want}')
 
 
+## ---- neither writes an exponent -----------------------------------------
+
+TOKEN = re.compile(r'^(?:[dno]\d)=(\S+)$', re.M)
+
+
+def _numeric_tokens(path):
+    text = Path(path).read_bytes().split(b'\x0c\x0c\x04', 1)[0]
+    return TOKEN.findall(text.decode('latin-1'))
+
+
+def no_exponent_written(build, work):
+    '''ADR 0006 as amended 2026-09-03: a tiny or huge value is written
+    positionally by both writers, and read back exactly by both
+    readers. exponent form is read from anyone and written by no one,
+    and what a user types as 1e-3 lands in the header as 0.001.'''
+    path = work / 'py_tiny.rsf'
+    with rsf.create(path, axes=[rsf.Axis(3, 1e-7, 2.5e-5, 't', 's'),
+                                rsf.Axis(2, 1.5e20, 512345.67, 'x', 'm')],
+                    pack=True) as w:
+        w.array[:] = 0.0
+    toks = _numeric_tokens(path)
+    check('python writes no exponent',
+          toks and not any('e' in t for t in toks), repr(toks))
+    check('python writes the digits',
+          'd1=0.0000001' in path.read_text(errors='replace') and
+          'o2=512345.67' in path.read_text(errors='replace'), repr(toks))
+    rc, out, err = run(build, 'in', '--json', str(path))
+    check('C reads the positional tokens exactly', rc == 0 and
+          same_num(float(json.loads(out)['axes'][0]['d']), 1e-7) and
+          same_num(float(json.loads(out)['axes'][1]['d']), 1.5e20),
+          err.strip() or out)
+
+    out = work / 'c_tiny.rsf'
+    rc, _o, err = run(build, 'put', 'd1=1e-7', 'o1=2.5e-05', 'd2=1.5e+20',
+                      'pack=y', str(path), str(out))
+    check('C accepts exponent form on the command line', rc == 0, err.strip())
+    if rc == 0:
+        toks = _numeric_tokens(out)
+        check('C writes no exponent',
+              toks and not any('e' in t for t in toks), repr(toks))
+        check('C converts what was typed',
+              'd1=0.0000001' in out.read_text(errors='replace') and
+              'o1=0.000025' in out.read_text(errors='replace') and
+              'd2=150000000000000000000' in out.read_text(errors='replace'),
+              repr(toks))
+        f = gabbro.open(out)
+        check('python reads the C tokens exactly',
+              same_num(f.axes[0].d, 1e-7) and same_num(f.axes[1].d, 1.5e20),
+              f'{f.axes[0].d} {f.axes[1].d}')
+
+    rc, _o, err = run(build, 'window', 'n1=1e2', str(path), str(work / 'no.rsf'))
+    check('an int parameter refuses 1e2',
+          rc != 0 and 'digits only' in err, err.strip())
+
+
 ## ---- direction 3: both read the same file -------------------------------
 
 def both_read(build, files):
@@ -255,6 +311,8 @@ def main():
     zero_axis_refused(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
+    print('== neither writes an exponent ==')
+    no_exponent_written(args.build, work)
     ## the synthetic corpus rides along so that the edge cases live in
     ## every ci run: the property suite found two drifts this file's
     ## own generated files could not show, and the corpus carries

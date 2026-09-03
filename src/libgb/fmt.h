@@ -11,15 +11,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* longest token gb_fmt_double can emit is a 17-significant-digit
- * %g form plus sign, point, and exponent. 32 is comfortable. */
-#define GB_NUM_MAX 32
+/* tokens are positional, never exponent form (ADR 0006, amended
+ * 2026-09-03), so the longest is the smallest denormal double: "0."
+ * and 323 zeros before its 17 significant digits, 343 characters
+ * with the sign, plus the terminator. */
+#define GB_NUM_MAX 352
 
-/* write the shortest decimal token that reads back as exactly v.
- * returns the token length, or -1 if cap was too small. */
+/* write the decimal token with the fewest significant digits that
+ * reads back as exactly v, laid out positionally: 0.00001, never
+ * 1e-05. returns the token length, or -1 if cap was too small. */
 int gb_fmt_double(char *buf, size_t cap, double v);
 
-/* write v as a decimal token, shortest form that round-trips a float. */
+/* the same for a float: fewest digits that round-trip it, positional. */
 int gb_fmt_float(char *buf, size_t cap, float v);
 
 /* strict full-token parsers: the whole string, less surrounding

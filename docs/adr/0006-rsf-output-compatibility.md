@@ -105,6 +105,45 @@ upstream of us and nothing we write can recover it.
   L3 has to reopen this ADR, and will find that L3 is unreachable for
   the history line regardless.
 
+## Amendment (2026-09-03): never exponent form
+
+**Decided by:** aaronjgirard, in review of pet-peeve 16.
+
+The shortest-round-trip rule above let the formatter pick the
+exponent form when it was the shorter token: `1e-05`, `1e+20`. It
+no longer does. gabbro writes every numeric token positionally
+(`0.00001`, `100000000000000000000`), with the same fewest
+significant digits that round-trip the value, in headers and in
+`ascii_float` binaries alike, from both writers.
+
+The reason is the one that motivated this ADR in the first place,
+seen from the other side. The reference writer's `%g` costs a UTM
+coordinate its metres and a fine sample interval its digits, and a
+user who sees `5.12346e+05` in a header cannot tell what was lost.
+A positional token with every digit present cannot mislead that
+way. Longer columns for the rare tiny or huge value are a cost
+worth paying; those values are rare.
+
+The rule is asymmetric on purpose:
+
+- **Reading stays lenient.** `1e-05` in a header written by the
+  reference, or typed as a float parameter (`d1=1e-3`), is read as
+  the value it names; a float parameter also takes an integer
+  literal (`d1=1` is `1.0`). Nothing warns.
+- **An integer parameter takes digits only.** `n1=1e2` and
+  `n1=100.0` are refused at parse time, naming the value; an int is
+  an int.
+- **What a user typed is converted on the way to the header.**
+  `put d1=1e-3` writes `d1=0.001`, silently: every tool writes
+  numbers through the formatter, never by copying the text.
+
+Two displays are unchanged by this amendment and are recorded here
+so nobody mistakes them for oversights: `gbin` prints axis values
+with `%g` because the Phase 1 parity criterion holds its output
+byte-identical to `sfin` (`--json` reports the stored token,
+exact), and `gbattr` prints statistics with `%g`. Whether those
+human summaries should also go positional is a separate decision.
+
 ## References
 
 - `scripts/probe_m8r_formatting.sh`, the reproducible evidence base.

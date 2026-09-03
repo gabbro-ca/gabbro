@@ -23,4 +23,5 @@ binaries, never from its source (`CLEANROOM.md`).
 | 13 | a math expression naming an unbound variable reads stdin | "'y' is not the input, a coordinate, or pi; bind it with y=file.rsf" | built |
 | 14 | a zero-length axis can be written | refused by the C tools and by `rsf.create` | built |
 | 15 | two runs on one flow at once race on the cache | not yet decided: a lock, or a refusal | open |
-| 16 | `n1=1e2` for an integer | refused as not an integer; should it be accepted when exact? | open |
+| 16 | `n1=1e2` for an integer | refused by design: an int parameter takes digits only, never `1e2` or `100.0`; a float parameter takes `10` or `1e-3` and the header gets `0.001` | built |
+| 17 | `%g` writes a UTM origin as `5.12346e+05` and a fine interval as `1e-07`, six digits and an exponent, and the digits are gone | every numeric token is written positionally with every digit that round-trips it; exponent form is read from anyone and written by no one | built (ADR 0006 amended) |

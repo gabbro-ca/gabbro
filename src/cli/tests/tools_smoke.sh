@@ -922,7 +922,7 @@ check "history names a piped input as -" "2" \
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \
     "$("$GB"window n1=10.5 < "$WORK/a.rsf" > /dev/null 2>&1; echo $?)"
-check "the refusal names the value" "n1=10.5 is not an integer" \
+check "the refusal names the value" "n1=10.5 is not an integer: an int parameter takes digits only" \
     "$("$GB"window n1=10.5 < "$WORK/a.rsf" 2>&1 >/dev/null | sed 's/^window: //')"
 check "an out-of-range int is refused" "1" \
     "$("$GB"spike n1=2147483648 > /dev/null 2>&1; echo $?)"
