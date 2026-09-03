@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-03  Ruled in review of pet-peeves 15 and 16: a second gb run on one flow is refused (a lock file naming the holder), an integer parameter takes digits only, and gabbro never writes exponent notation anywhere (reads it from anyone, converts what a user types, silently); ADR 0006 amended. Pet-peeve 18 opened for sbatch resubmission while queued. gb orphans and gb lineage join the flow battery and ci.
 - 2026-08-25  Phase 1 gate passed after human review; docs/phase-1-review.md sect. 8 records the outcome. Phase 2 (tool framework + Tier 1) entered.
 - 2026-08-25  Phase 1 review packet written (docs/phase-1-review.md): claim, verification commands, and the pushback a reviewer should apply. Awaiting human review before Phase 2.
 - 2026-08-25  Phase 1 exit criteria all met: gbin/sfin 54/54, hypothesis properties green, asan clean, one universal wheel. The property suite found -0.0 and inf/nan round-trip bugs in the python writer and invalid json from gbin --json.
@@ -65,6 +66,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ab44a14` (2026-09-03) tests: gb orphans and gb lineage join the flow battery and ci
+- `7496338` (2026-09-03) flow: one gb run at a time per flow
+- `5ac9bd1` (2026-09-03) io: never write an exponent, and an int parameter takes digits only
 - `efd2379` (2026-09-02) cli: refuse what used to be quietly wrong, and start the pet-peeve ledger
 - `2b9003b` (2026-09-02) docs: the install notes state the GB_DATAPATH and working-directory rules for new users
 - `c0b449b` (2026-09-02) io: one rule for where a binary goes, and the verbs to find it again
