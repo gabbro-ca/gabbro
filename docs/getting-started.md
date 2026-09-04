@@ -198,16 +198,26 @@ Madagascar with `1e-07` in them read fine.
 
 ```sh
 gb list                         # every tool and its summary
-gb doc window                   # the full parameter reference
+gb doc window                   # the manual: usage, what it reads, parameters, examples
 gb find triangle                # search names, summaries, parameters
 gbwindow --help                 # usage, examples, then the reference
 gbwindow --describe             # the same reference as json
 source completions/gb.bash      # tab completion (zsh: bashcompinit)
 ```
 
-The same references live in `docs/tools/` as markdown. All of it is
+The same manuals live in `docs/tools/` as markdown. All of it is
 generated from each tool's `tool.toml`, so none of it can drift from
-what the tool actually accepts.
+what the tool actually accepts, and every example in every manual
+runs in ci and prints what it says it prints.
+
+Each manual says what the tool expects of its inputs, under
+`inputs:` in `--help` and as a table on the page: how many files,
+in what format, and what they must share. `gbcat` reads one or more
+files of any one format whose other axes agree; `gbmath` reads one
+float file, or none when generating, plus any number of files bound
+to names in the expression, each the input's shape. If a manual
+does not answer "what does this tool want from me", that is a bug
+in the manual; say so.
 
 ## From python
 

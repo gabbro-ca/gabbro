@@ -55,21 +55,31 @@ until the multicomp flow is ported.
 The phase is forty tools, each a small, separately reviewable
 change. One tool is one commit series:
 
-- `tools/<name>/tool.toml`: `name`, `summary`, a prose
-  `description`, one `[[param]]` per parameter with `type` (`int`,
-  `float`, `bool`, `string`), `default`, and a one-line `doc`, and
-  `[[example]]` blocks. Axis families (`rect1`..`rect9`) are nine
-  blocks; the help folds them to one row. `tools/smooth/tool.toml`
-  and `tools/window/tool.toml` are the models.
+- `tools/<name>/tool.toml` holds everything a user reads:
+  `summary`, `usage` lines (the prefix written `{gb}`), the prose
+  `description`, one `[[input]]` per kind of input (count, format,
+  what they must share), one `[[param]]` per parameter with `type`,
+  `default`, and `doc`, at least one `[[example]]` with a command
+  and the line it prints, and `references` for a published
+  algorithm. `CONTRIBUTING.md` sect. 3 spells each out;
+  `docs/specs/gabbro-tool-1.md` is the schema. Axis families
+  (`rect1`..`rect9`) are nine blocks; the help folds them to one
+  row. `tools/math/tool.toml` is the model for a tool with several
+  kinds of input, `tools/window/tool.toml` for one that reshapes.
 - `tools/<name>/main.c`: parse with `gbcli_parse`, open the input
   with `gb_open_read`, validate everything, then `gb_open_write`,
   `gbcli_stamp`, `gb_copy_meta`, set the axes that change, stream
-  the data. `tools/smooth/main.c` is the model for a float-only
-  compute tool, `tools/window/main.c` for one that reshapes.
-- `scripts/codegen.py` regenerates the registry, the prototypes,
-  both build systems' tool lists, the bash completion, the python
-  wrappers, and `docs/tools/<name>.md`. Never edit those by hand;
-  `--check` is the ci gate.
+  the data. Its help is `gbcli_usage(gb_tool_find("name"), a.help)`
+  and nothing else: no prose lives in C. `tools/smooth/main.c` is
+  the model for a float-only compute tool, `tools/window/main.c`
+  for one that reshapes.
+- `scripts/codegen.py` regenerates the registry (which is `--help`,
+  `gb doc`, and `--describe`), the prototypes, both build systems'
+  tool lists, the bash completion, the python wrappers, and
+  `docs/tools/<name>.md`. Never edit those by hand; `--check` is the
+  ci gate, `scripts/check_docs.py` fails a tool missing any field
+  above, and `scripts/test_examples.py` (`make examples`) runs every
+  example.
 - A reference test: a function in `tests/tools/test_reference.py`
   against numpy or a closed form, exact where the tool moves values
   and rtol 1e-6 where float32 arithmetic is involved (PLAN sect.
@@ -99,6 +109,8 @@ make asan                       # same, sanitized (workstation or ci)
 make golden                     # gbin vs committed baselines
 make reference                  # every compute tool vs numpy
 make wrappers                   # the generated python wrappers
+make examples                   # every manual example runs and prints what it says
+make checkdocs                  # every tool documented: inputs, examples, params
 make realtool flowcli flowpipe flowmap flowres flowslurm flowrecover
 make adversarial
 python3 -B tests/flow/run_scenarios.py
@@ -182,6 +194,12 @@ Claude attribution, the HISTORY.md hook). Phase 5 adds:
   that names an input is an error before the output exists, never
   a corrupt file after. The Tier 1 tools set the pattern; the
   novice table in the playground is where a lapse shows.
+- **A tool without an executable example does not merge.** The
+  example is the manual's proof: it makes its own input, prints a
+  line, and ci runs it (`make examples`). A refusal makes a good
+  second example (`refuses = true`). A tool's `[[input]]` blocks
+  say what it reads; a user who has to guess the format or the
+  count has found a bug in the manual.
 - **Name nothing after a subcommand** (`plan why run clean status
   cancel resources lineage orphans list doc find`); codegen refuses
   and the check is mutation-tested.

@@ -44,9 +44,9 @@ gbspike n1=1000 n2=100 k1=500 mag=2 | gbwindow f1=300 n1=400 j2=2 | \
     gbsmooth rect1=3 | gbattr
 ```
 
-`gb list` names every tool, `gb doc <tool>` prints its parameter
-reference, `gb find <pattern>` searches all of them, and every tool
-answers `--help`.
+`gb list` names every tool, `gb doc <tool>` prints its manual
+(usage, what it reads, parameters, worked examples), `gb find
+<pattern>` searches all of them, and every tool answers `--help`.
 
 The same pipeline as a reproducible flow, in a `flow.py`:
 

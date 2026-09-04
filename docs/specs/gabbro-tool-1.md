@@ -1,0 +1,55 @@
+# The tool schema: `gabbro.tool/1`
+
+The json a tool emits for `--describe`, and that `gb doc`, `--help`,
+the manuals, the python wrappers, and the flow engine's plan-time
+validation all read from the same registry. Normative: a consumer
+may rely on every field below; a producer may add fields, never
+remove or retype one, without bumping the version.
+
+```json
+{
+  "schema":      "gabbro.tool/1",
+  "name":        "window",
+  "version":     "0.0.0",
+  "summary":     "Keep a portion of a hypercube.",
+  "open":        false,
+  "description": "Each output axis starts at o+f*d ...\n",
+  "usage":       ["gbwindow [n1=...] [f1=...] [j1=...] in.rsf out.rsf", "..."],
+  "inputs":      [{"name": "in.rsf", "count": "one", "format": "any",
+                   "doc": "the data, any element type; stdin when no file is named"}],
+  "examples":    [{"title": "...", "cmd": "gbspike ... | gbin",
+                   "expect": "n1=3 ...", "refuses": false}],
+  "references":  [],
+  "params":      [{"name": "n1", "type": "int", "default": "all that remain",
+                   "doc": "samples to keep on axis 1"}],
+  "universal":   [{"name": "input", "type": "string"}, "..."]
+}
+```
+
+- `name` is the bare tool name; the binary is the cli prefix plus
+  the name (`meta/project.toml`).
+- `open` is true for a tool that accepts keys it does not declare
+  (`put`, `math`); a validator defers unknown keys to the tool then
+  and refuses them otherwise.
+- `description` is prose, newline-terminated paragraphs, as `--help`
+  prints it.
+- `usage` lines and example commands carry the cli prefix already
+  expanded; the toml they come from writes it as `{gb}`.
+- `inputs[].count` is one of `none`, `one`, `one or none`,
+  `one or more`, `two or more`, `any number`. `format` is prose:
+  `float`, `any`, `int or float`, and what several inputs must
+  share. A generator has one input with count `none`.
+- `examples[]` are executed by `scripts/test_examples.py`: `cmd` runs
+  under `bash -c` in an empty directory with the tools on PATH and a
+  private `GB_DATAPATH`, and `expect` must occur in its stdout, or
+  in its stderr with a nonzero exit when `refuses` is true.
+- `params[].type` is one of `int`, `float`, `string`, `bool`, `enum`;
+  `default` is text, `null` when the default is derived from the
+  input.
+- `universal` lists the options every tool accepts; `pack` among
+  them tells the flow engine the tool honours the layout knob.
+
+The source of every field is `tools/<name>/tool.toml`;
+`scripts/codegen.py` generates the registry and `--check` fails ci
+when the two differ. `CONTRIBUTING.md` sect. 3 says what a tool
+author writes.

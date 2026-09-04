@@ -111,17 +111,40 @@ perfect. It is materially better than nothing.
 
 ## 3. How to add a tool
 
-Once the tool framework lands (Phase 2 of `PLAN.md`), adding a tool is
-one PR containing:
+One tool is one commit series, and `tools/<name>/tool.toml` is its
+single source of truth (PLAN sect. 5.1, 7.5). It carries:
 
-- `tools/<name>/tool.toml` with `summary`, `description`, `[[param]]`
-  blocks, `references`, and at least one `[[example]]`.
-- `tools/<name>/main.c` (the implementation) or equivalent.
-- `tools/<name>/test_*.py` with an independent reference (analytic or
-  SciPy). No parity tests against Madagascar in CI (see PLAN sect. 5.5).
+- `name`, `summary`, and `usage`: one line per way to call it, the
+  cli prefix written as `{gb}` (`"{gb}window n1=400 in.rsf out.rsf"`).
+- `description`: the prose a user reads in `--help`, in `gb doc`,
+  and in `docs/tools/<name>.md`. What it computes, what it refuses,
+  what it holds in memory.
+- one `[[input]]` per kind of input, with `count` (`none`, `one`,
+  `one or none`, `one or more`, `two or more`, `any number`),
+  `format` (`float`, `any`, `int or float`, and what the inputs must
+  share), and `doc`. This is the answer to "what does this tool
+  expect of its files", stated once and printed everywhere. A
+  generator declares one input with `count = "none"`.
+- one `[[param]]` per parameter with `type`, `default`, and `doc`.
+- at least one `[[example]]`: a `title`, a shell `cmd` that makes its
+  own input (`{gb}spike ... | {gb}window ... | {gb}in`), and
+  `expect`, a line the command prints. `refuses = true` marks an
+  example that shows a refusal, and `expect` is then a line of
+  stderr. Every example runs in ci (`make examples`).
+- `references`, a list of citations, for any tool that implements a
+  published algorithm.
 
-Until Phase 2, contributions are limited to documentation, ADRs, and
-Phase 0 deliverables.
+Then `scripts/codegen.py` regenerates the registry (`--help`,
+`gb doc`, `--describe`), the build lists, the bash completion, the
+python wrapper, and the manual page; commit the result. The
+implementation is `tools/<name>/main.c`, which parses with
+`gbcli_parse`, validates everything before opening the output, and
+prints its help with `gbcli_usage`; it holds no prose of its own.
+The independent reference test is a function in
+`tests/tools/test_reference.py` (analytic or numpy), with a few
+hand-checkable lines in `src/cli/tests/tools_smoke.sh`. No parity
+test against Madagascar in ci (PLAN sect. 5.5). `scripts/check_docs.py`
+fails the build for a tool missing any of the above.
 
 ## 4. PR checklist
 
