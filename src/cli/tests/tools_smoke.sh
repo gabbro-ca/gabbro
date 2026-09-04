@@ -230,11 +230,15 @@ check "cp keeps values" \
     "$("$GB"disfil "$WORK/b.rsf")"
 # the copy states its own binary location rather than the original's:
 # absolute, under the mirror, named after the copy.
-check "cp rewrites in=" "mirrored" \
-    "$(case "$(binof "$WORK/b.rsf")" in
-           "$GB_DATAPATH/"*/b.rsf@) echo mirrored ;;
-           *)                      binof "$WORK/b.rsf" ;;
-       esac)"
+# a case inside $( ) trips the parser of bash 3.2, which is what
+# macOS ships as sh, so the test is a function.
+mirrored_b() {
+    case "$(binof "$WORK/b.rsf")" in
+        "$GB_DATAPATH/"*/b.rsf@) echo mirrored ;;
+        *)                      binof "$WORK/b.rsf" ;;
+    esac
+}
+check "cp rewrites in=" "mirrored" "$(mirrored_b)"
 check "cp in= is absolute" "/" "$(binof "$WORK/b.rsf" | cut -c1)"
 
 # ---- dd ------------------------------------------------------------
