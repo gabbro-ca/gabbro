@@ -66,6 +66,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2a1f980` (2026-09-03) tools: a derived origin carries no arithmetic noise
 - `1d8ad0f` (2026-09-03) docs: getting-started states the number rule, and the readme's check count catches up
 - `b9c186c` (2026-09-03) tools: gbattr's text summary stops at float32 digits, json keeps the double
 - `e48a333` (2026-09-03) tools: the displays show every digit, and parity is scored on values
