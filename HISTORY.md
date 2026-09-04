@@ -66,6 +66,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e48a333` (2026-09-03) tools: the displays show every digit, and parity is scored on values
 - `80edb84` (2026-09-03) cli: the history line stamps a value as the header carries it
 - `ab44a14` (2026-09-03) tests: gb orphans and gb lineage join the flow battery and ci
 - `7496338` (2026-09-03) flow: one gb run at a time per flow
