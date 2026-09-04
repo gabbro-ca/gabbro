@@ -69,6 +69,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `915dfa6` (2026-09-03) docs: the phase 4 gate is passed; sect. 8 records the review
 - `65d35e4` (2026-09-03) docs: the packet records the real-slurm run at ddb2ef2
 - `4d59467` (2026-09-03) docs: the packet records the workstation verification at ddb2ef2
 - `c839692` (2026-09-03) tests: the corpus round-trip writes packed copies

@@ -438,7 +438,6 @@ package is 2853 lines with the executor ladder complete, the
 maintainer is content with the shape, and the next feature does
 not reopen the ADR.
 
-Phase 5 (Tier 2 tools and FFT, PLAN sect. 8) is entered. Its
-handoff, in the shape of `docs/phase-4-handoff.md`, is the next
-document to write, and carries `--cas` and pet-peeves 18 and 19
-onto its list.
+Phase 5 (Tier 2 tools and FFT, PLAN sect. 8) is entered.
+`docs/phase-5-handoff.md` is its prompt, and carries `--cas` and
+pet-peeves 18 and 19 onto its list.
