@@ -69,6 +69,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `283d8b3` (2026-09-04) docs: the readme's status catches up with the phase 4 gate
 - `8094fe7` (2026-09-04) flow: the lock record is complete before the lock exists
 - `3b0264c` (2026-09-03) docs: the phase 5 handoff, and the phase 4 record names it
 - `915dfa6` (2026-09-03) docs: the phase 4 gate is passed; sect. 8 records the review
