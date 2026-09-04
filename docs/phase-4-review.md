@@ -378,8 +378,11 @@ same day: make 3.81's `#` inside `$(shell)`, bash 3.2's `case`
 inside `$( )`, unrecorded executable bits on five scripts, and the
 corpus round-trip writing a named output with no `GB_DATAPATH`.
 The playground battery (`~/gabbro_tests/run_all.sh`) ran clean on
-Wendian the same day, zero surprises. Still to run before the
-ruling: `tests/flow/test_slurm_real.py` on geop against `ddb2ef2`.
+Wendian the same day, zero surprises, and so did
+`tests/flow/test_slurm_real.py` on geop against `ddb2ef2` from
+allocation 1384791: 20 checks, 0 failed, with `gb run` taking the
+new run lock under both executor shapes. Nothing in sect. 7 remains
+unrun against the code the ruling would cover.
 
 ## 8. The review
 
