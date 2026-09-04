@@ -151,6 +151,16 @@ a parameter value the same way the header carries it, so `d1=1e-3`
 typed is `d1:0.001` stamped; an inherited history line is never
 re-rendered.
 
+Showing every digit exposed one more thing: an origin a tool derives
+in double arithmetic carries the arithmetic's noise (`pad beg1=20`
+on `o1=0.2 d1=0.004` computed `0.12000000000000001`), and the writer
+stored it faithfully. A derived axis value is now snapped to the
+nearest 15-significant-digit decimal before it is stored
+(`gb_snap`, used by `pad`, `window`, and `reverse`): one ulp of
+drift goes, fifteen real digits stay, and a value the user typed is
+never touched. The writer itself is unchanged, so `read(write(x))`
+is still `x` for every double.
+
 ## References
 
 - `scripts/probe_m8r_formatting.sh`, the reproducible evidence base.

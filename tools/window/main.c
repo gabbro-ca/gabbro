@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -100,8 +101,8 @@ int gb_tool_window(int argc, char **argv)
         }
         oax[ax]    = iax;
         oax[ax].n  = w[ax].n;
-        oax[ax].o  = iax.o + (double)w[ax].f * iax.d;
-        oax[ax].d  = iax.d * (double)w[ax].j;
+        oax[ax].o  = gb_snap(iax.o + (double)w[ax].f * iax.d);
+        oax[ax].d  = gb_snap(iax.d * (double)w[ax].j);
     }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);

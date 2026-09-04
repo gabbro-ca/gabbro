@@ -110,6 +110,15 @@ int gb_fmt_float(char *buf, size_t cap, float v)
     return -1;
 }
 
+double gb_snap(double v)
+{
+    char buf[GB_NUM_MAX];
+
+    if (!isfinite(v)) return v;
+    if (snprintf(buf, sizeof buf, "%.15g", v) < 0) return v;
+    return strtod(buf, NULL);
+}
+
 /* a token is only accepted when the conversion consumes all of it,
  * so that "10abc" and "" are rejected rather than silently read as 10
  * and 0. trailing whitespace is tolerated. */

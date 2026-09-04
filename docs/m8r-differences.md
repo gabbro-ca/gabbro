@@ -122,6 +122,10 @@ reference binaries show, verified black-box during development.
   all positional; the reference's `sfin`, `sfattr`, and `sfdisfil`
   show six digits and an exponent. A column may stretch for a very
   small or very large value; that is rare and was ruled worth it.
+- **A derived origin carries no arithmetic noise.** `pad`, `window`,
+  and `reverse` snap the origin they compute to 15 significant
+  digits, so `0.2 - 20 * 0.004` is stored as `0.12`, not
+  `0.12000000000000001`; what you typed is stored as typed.
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.

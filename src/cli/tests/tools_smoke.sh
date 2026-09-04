@@ -182,6 +182,15 @@ check "healthy file is quiet on stderr" "" \
 check "healthy file exits zero" "0" \
     "$("$GB"in "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 
+# ---- derived axis values carry no arithmetic noise -----------------
+# 0.2 - 20*0.004 is one ulp off 0.12 in double; the header says 0.12.
+check "pad snaps a derived origin" "o1=0.12" \
+    "$("$GB"spike n1=10 d1=0.004 o1=0.2 | "$GB"pad beg1=20 | grep -a '^o1=')"
+check "window snaps a derived origin" "o1=0.12" \
+    "$("$GB"spike n1=100 d1=0.004 o1=0 | "$GB"window f1=30 | grep -a '^o1=')"
+check "reverse snaps a derived origin" "o1=0.36" \
+    "$("$GB"spike n1=10 d1=0.004 o1=0.324 | "$GB"reverse which=1 | grep -a '^o1=')"
+
 # ---- attr ----------------------------------------------------------
 # mean of 1..6 is 3.5; sum of squares is 91, so rms is sqrt(91/6).
 # the nine digits a float32 needs, positional; --json has the double.

@@ -25,6 +25,13 @@ int gb_fmt_double(char *buf, size_t cap, double v);
 /* the same for a float: fewest digits that round-trip it, positional. */
 int gb_fmt_float(char *buf, size_t cap, float v);
 
+/* a computed axis value with its arithmetic noise removed: the
+ * nearest double to v's 15-significant-digit decimal, so that
+ * 0.2 - 20*0.004 is 0.12 and not 0.12000000000000001, while a value
+ * with 15 real digits keeps every one. for values a tool derives
+ * (an origin after pad or window), never for values a user typed. */
+double gb_snap(double v);
+
 /* strict full-token parsers: the whole string, less surrounding
  * whitespace, must be consumed. return 1 on success, 0 on failure. */
 int gb_parse_int   (const char *s, int     *out);

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -142,7 +143,7 @@ int gb_tool_pad(int argc, char **argv)
         gb_axis oax = gb_axis_get(in, ax);
 
         oax.n  = nout[ax];
-        oax.o -= (double)beg[ax] * oax.d;
+        oax.o  = gb_snap(oax.o - (double)beg[ax] * oax.d);
         if (gb_axis_set(out, ax, oax, &e) != 0) {
             rc = gbcli_fail("pad", &e);
             goto done;

@@ -114,6 +114,18 @@ int main(void)
         CHECK(memcmp(&back, &v, sizeof v) == 0);
     }
 
+    /* a derived axis value loses its arithmetic noise and nothing
+     * else: one ulp of drift goes, fifteen real digits stay. */
+    CHECK_DBL(gb_snap(0.2 - 20 * 0.004), 0.12);
+    CHECK_DBL(gb_snap(0.1 + 0.2), 0.3);
+    CHECK_DBL(gb_snap(512345.67), 512345.67);
+    CHECK_DBL(gb_snap(4712345.678901), 4712345.678901);
+    CHECK_DBL(gb_snap(-0.0), -0.0);
+    CHECK(isinf(gb_snap(INFINITY)));
+    CHECK(isnan(gb_snap(NAN)));
+    gb_fmt_double(buf, sizeof buf, gb_snap(0.2 - 20 * 0.004));
+    CHECK_STR(buf, "0.12");
+
     /* strict parsing: a token must be consumed whole. */
     CHECK_INT(gb_parse_int("42", &iv), 1);
     CHECK_INT(iv, 42);

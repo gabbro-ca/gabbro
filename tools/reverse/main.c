@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -143,7 +144,7 @@ int gb_tool_reverse(int argc, char **argv)
             gb_axis oax = gb_axis_get(in, ax);
 
             if (!flip[ax]) continue;
-            oax.o += (double)(oax.n - 1) * oax.d;
+            oax.o  = gb_snap(oax.o + (double)(oax.n - 1) * oax.d);
             oax.d  = -oax.d;
             if (gb_axis_set(out, ax, oax, &e) != 0) {
                 rc = gbcli_fail("reverse", &e);
