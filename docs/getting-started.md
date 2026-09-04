@@ -184,6 +184,16 @@ misread. One exception by design: `put` and `math` accept keys they
 do not declare, because setting header keys and binding file
 variables is their business.
 
+Numbers are strict on the way in and complete on the way out. An
+integer parameter takes digits only: `n1=1e2` and `n1=100.0` are
+refused, an int is an int. A float parameter takes what you type
+(`d1=1`, `d1=0.001`, `d1=1e-3` all work) and the header gets the
+value spelled out in full, `d1=0.001`. Nothing gabbro writes or
+shows ever uses exponent notation: a header holds `0.0000001`,
+never `1e-07`, with every digit that names the value, and `gbin`,
+`gbattr`, and `gbdisfil` show the same digits. Files written by
+Madagascar with `1e-07` in them read fine.
+
 ## Finding things
 
 ```sh
@@ -354,7 +364,8 @@ instead of trusting stat fingerprints.
 
 The tools fail loudly and early on purpose: a truncated binary, a
 window outside the input, a shape mismatch between inputs, a value
-that is not what its parameter declares (`n1=10.5`), an output that
+that is not what its parameter declares (`n1=10.5`, `n1=1e2`), an
+output that
 names an input, or a reshape that changes the element count is an
 error before any output exists, not a corrupt file after. If a tool says "run dd
 first", it wants float data: `gbdd type=float < in.rsf | ...`.
