@@ -66,6 +66,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13e1891` (2026-09-03) tests: the smoke script parses under bash 3.2
 - `ca3ae02` (2026-09-03) build: the version probe carries no # for make 3.81 to trip on
 - `2a1f980` (2026-09-03) tools: a derived origin carries no arithmetic noise
 - `1d8ad0f` (2026-09-03) docs: getting-started states the number rule, and the readme's check count catches up
