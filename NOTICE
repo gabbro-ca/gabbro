@@ -16,7 +16,14 @@ and CLEANROOM.md.
 Third-party attributions accumulate here as dependencies and vendored
 components are added:
 
-  (none yet)
+  PocketFFT (third_party/pocketfft/)
+    Copyright (C) 2004-2019 Max-Planck-Society
+    Author: Martin Reinecke
+    Licensed under the 3-clause BSD license; the full text, which
+    binary redistribution must reproduce, is third_party/pocketfft/LICENSE.md.
+    Source: https://gitlab.mpcdf.mpg.de/mtr/pocketfft (branch master,
+    commit 81d171a, 2019-05-10), kept byte for byte; the vendoring
+    record is third_party/pocketfft/MANIFEST.toml.
 
 The RSF file format used for interoperability is a de facto standard
 originating in the Madagascar project. Formats are not covered by

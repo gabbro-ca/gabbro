@@ -1,7 +1,8 @@
-## phase 1 CI. the source-file gates are live now that src/ exists.
-## still dormant: the resolved-dependency licence scan (gate 3) and the
-## third_party scan (gate 5), which need a python package and a
-## third_party/ tree respectively.
+## the source-file gates are live since phase 1; the link-map gate
+## (gate 4) and the third_party gate (gate 5, in the manifest form
+## scripts/check_third_party.py enforces) since phase 5, when the fft
+## was vendored. still dormant: the resolved-dependency licence scan
+## (gate 3), which needs a python package with dependencies.
 ##
 ## see PLAN.md sect. 7.4.
 
@@ -37,6 +38,15 @@ jobs:
 
       - name: check SPDX and provenance headers (§7.4 gate 2)
         run: python3 scripts/check_provenance.py
+
+      ## every vendored file is byte for byte what its MANIFEST.toml
+      ## says, under a permitted licence, and named in NOTICE. the
+      ## self-test breaks a copy of the tree four ways and expects each
+      ## caught, so the gate is known to be able to fail.
+      - name: vendored code matches its manifests (§7.4 gate 5)
+        run: |
+          python3 scripts/check_third_party.py
+          python3 scripts/check_third_party.py --self-test
 
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
@@ -112,6 +122,27 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+
+      ## nothing built under either build system references or links
+      ## fftw, gsl, or readline: every object, archive, and executable
+      ## read with nm and ldd. the self-test compiles one stub per
+      ## family and expects each caught.
+      - name: no fftw, gsl, or readline in the link map (§7.4 gate 4)
+        run: |
+          python3 scripts/check_link_map.py --self-test
+          python3 scripts/check_link_map.py --build build --build build-make
+
+      ## the vendored fft timed at seismic trace lengths (PLAN sect.
+      ## 10), in the step summary so the risk-register claim stays a
+      ## number a reviewer can reread. docs/design/fft-benchmark.md has
+      ## the comparison against fftw, which cannot run here by design.
+      - name: fft benchmark
+        run: |
+          ./build-make/fft_bench -t 0.1 512 1000 1001 1009 1024 2048 4096 \
+            | tee /tmp/fft.txt
+          { echo '### fft benchmark (benchmarks/fft_bench.c)';
+            echo '```'; cat /tmp/fft.txt; echo '```'; } \
+            >> "$GITHUB_STEP_SUMMARY"
 
       - name: install numpy
         run: python3 -m pip install --quiet numpy

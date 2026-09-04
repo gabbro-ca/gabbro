@@ -34,7 +34,8 @@ function(gb_add_test name)
     target_link_libraries(${name} PRIVATE ${GB_LIB} gb_flags)
     target_include_directories(${name} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/..)
+        ${CMAKE_CURRENT_SOURCE_DIR}/..
+        ${CMAKE_SOURCE_DIR}/third_party)
     add_test(NAME ${name} COMMAND ${name} ${ARGN})
 endfunction()
 
@@ -42,6 +43,7 @@ gb_add_test(test_dict)
 gb_add_test(test_fmt)
 gb_add_test(test_hdr)
 gb_add_test(test_file ${GB_SCRATCH})
+gb_add_test(test_pocketfft)
 
 ## the corpus is real user data: never committed, never in ci. point
 ## GB_CORPUS_DIR at a directory of .rsf files to exercise it. the test

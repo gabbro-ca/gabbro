@@ -1,0 +1,90 @@
+# the vendoring record for pocketfft: where it came from, under what licence, and the hash of every file kept beside it.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+## this manifest is ours; the files it lists are not. they are
+## upstream's, byte for byte, and scripts/check_third_party.py refuses
+## a tree where any hash below no longer matches, where a file sits
+## beside them unlisted, or where NOTICE has stopped naming the
+## upstream. an adaptation never edits a listed file: it goes in a
+## wrapper of our own carrying the "derived from" Provenance form of
+## CLEANROOM.md sect. 3, which points back here.
+
+[upstream]
+name         = "pocketfft"
+description  = "a c99 fft library: a heavily modified fftpack with accurate twiddles, fast planning, and bluestein for awkward lengths"
+url          = "https://gitlab.mpcdf.mpg.de/mtr/pocketfft"
+mirror       = "https://github.com/mreineck/pocketfft"
+branch       = "master"                                      # the c form; the cpp branch is the c++ header-only rewrite
+commit       = "81d171a6d5562e3aaa2c73489b70f564c633ff81"
+commit_date  = "2019-05-10"
+license      = "BSD-3-Clause"
+license_file = "LICENSE.md"
+copyright    = "2004-2019 Max-Planck-Society"
+author       = "Martin Reinecke"
+fetched      = "2026-09-04"
+by           = "aaronjgirard"
+modified     = false
+
+## why it is here at all, and why this form of it.
+why = """
+docs/design/dependency-policy.md names pocketfft the approved cpu fft
+and prohibits fftw (gpl). the c core must stay buildable with a c99
+compiler and make and nothing else, so the fft cannot be a library the
+user has to install; it has to be source in the tree. the c branch is
+one .c file and one .h, strictly c99, with no threading, no simd
+intrinsics, and no allocator of its own beyond malloc, which is
+exactly the shape the transportable build wants. the cpp branch
+(header-only c++17, simd, threads) would add a c++ toolchain to the
+required set and buy nothing the tools need. numpy carries this same c
+code, so the reference tests in tests/tools/test_reference.py compare
+a tool against the same algorithm at a different precision, which is
+a check on the tool and not on the fft; the fft is checked against a
+naive dft in src/libgb/tests/test_pocketfft.c.
+"""
+
+## how it is built: the project's flags minus -Wconversion, which is
+## the one warning upstream does not clear (19 sites, all size_t to
+## double or the reverse). that exception is scoped to this file in
+## the Makefile and in src/libgb/CMakeLists.txt, and the objects go
+## into libgb's archive. nothing else about the compile differs.
+build_note = "compiled with the project's warning set minus -Wconversion; archived into libgb"
+
+[[file]]
+path   = "pocketfft.c"
+sha256 = "4f9f4095080fdba96d7112bcfe6ed66cb5c094077e92f7544602756eccd0f97c"
+role   = "the implementation"
+
+[[file]]
+path   = "pocketfft.h"
+sha256 = "8c12a7b2467a86c3f8818a5ab85cec2a8e90dfb2ff273cb8cf3ad937ea286ba3"
+role   = "the public interface: complex and real plans, forward and backward"
+
+[[file]]
+path   = "LICENSE.md"
+sha256 = "c254b2b5fd30ae3c89d36ba061730563b9760fca04f1b746a1b2c3157da2c789"
+role   = "the 3-clause bsd text, which binary redistribution must reproduce (NOTICE points here)"
+
+[[file]]
+path   = "README.md"
+sha256 = "0020778a2b2ee3f607b6aeeb4b8e47c63113d19e08807e310418957f0459a398"
+role   = "upstream's description of the algorithm and its references (swarztrauber 1982, fftpack, bluestein)"

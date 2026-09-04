@@ -24,7 +24,9 @@
 
 ## the c99 core. no external dependencies by design: the whole reason
 ## this project exists is that a dependency graph, not a format, forced
-## a licence. see docs/design/dependency-policy.md.
+## a licence. see docs/design/dependency-policy.md. the one piece of
+## outside code, the fft, is vendored source (third_party/pocketfft,
+## bsd-3), not a library to install.
 
 add_library(${GB_LIB}
     dict.c
@@ -41,6 +43,17 @@ target_include_directories(${GB_LIB}
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(${GB_LIB} PRIVATE gb_flags)
+
+## the vendored fft, kept byte for byte (its MANIFEST.toml carries the
+## hashes; scripts/check_third_party.py holds them), compiled with the
+## project's flags minus -Wconversion, the one warning upstream does
+## not clear, and archived into the library. the Makefile does the
+## same; a change here belongs there too.
+set(GB_FFT_SRC ${CMAKE_SOURCE_DIR}/third_party/pocketfft/pocketfft.c)
+target_sources(${GB_LIB} PRIVATE ${GB_FFT_SRC})
+set_source_files_properties(${GB_FFT_SRC} PROPERTIES
+    COMPILE_OPTIONS -Wno-conversion)
+target_include_directories(${GB_LIB} PRIVATE ${CMAKE_SOURCE_DIR}/third_party)
 
 set_target_properties(${GB_LIB} PROPERTIES
     POSITION_INDEPENDENT_CODE ON

@@ -38,6 +38,9 @@
 ##     make test                   build and run the tests
 ##     make asan                   rebuild with asan + ubsan, then test
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
+##     make checklink              no fftw, gsl, or readline in the link map
+##     make checkvendor            third_party/ matches its manifests
+##     make benchfft               time the vendored fft
 ##     make install PREFIX=<dir>   gb, the gb* links, the python package,
 ##                                 the completion file, and a modulefile
 ##     make clean
@@ -67,7 +70,7 @@ endif
 ## -std=c99. _XOPEN_SOURCE=700 implies posix 2008 and adds the xsi
 ## declarations: some glibc versions keep realpath behind the latter,
 ## and which ones a given runner has is not worth betting the build on.
-CPPFLAGS += -Isrc/libgb/include -Isrc/libgb -D_FILE_OFFSET_BITS=64
+CPPFLAGS += -Isrc/libgb/include -Isrc/libgb -Ithird_party -D_FILE_OFFSET_BITS=64
 
 ## emit a .d beside every .o so that editing a header rebuilds what
 ## includes it. without this a struct can change shape in one
@@ -111,10 +114,19 @@ LIB_SRC = src/libgb/dict.c  \
 LIB_OBJ = $(LIB_SRC:%.c=$(BUILD)/%.o)
 LIB     = $(BUILD)/libgb.a
 
+## the vendored fft (third_party/pocketfft, bsd-3, kept byte for byte:
+## its MANIFEST.toml carries the hashes and scripts/check_third_party.py
+## holds them). it is compiled with the project's flags minus
+## -Wconversion, the one warning upstream does not clear, and archived
+## into libgb, so a tool links the fft as it links everything else.
+FFT_SRC = third_party/pocketfft/pocketfft.c
+FFT_OBJ = $(FFT_SRC:%.c=$(BUILD)/%.o)
+
 TEST_SRC = src/libgb/tests/test_dict.c \
            src/libgb/tests/test_fmt.c  \
            src/libgb/tests/test_hdr.c  \
-           src/libgb/tests/test_file.c
+           src/libgb/tests/test_file.c \
+           src/libgb/tests/test_pocketfft.c
 TEST_BIN = $(TEST_SRC:src/libgb/tests/%.c=$(BUILD)/%)
 
 ## the cli test links everything the launcher does except its main().
@@ -124,6 +136,11 @@ SMOKE        = src/cli/tests/tools_smoke.sh
 
 CORPUS_BIN = $(BUILD)/corpus_roundtrip
 SCRATCH    = $(BUILD)/scratch
+
+## the fft benchmark, PLAN sect. 10: built with everything, run on
+## request (`make benchfft`), its numbers kept in
+## docs/design/fft-benchmark.md.
+BENCH_BIN  = $(BUILD)/fft_bench
 
 ## the multicall binary plus one symlink per tool. the tool list is
 ## generated from the tool.toml files into src/cli/tools.mk; adding a
@@ -141,9 +158,9 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs headers checkheaders adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
-all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
+all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
 tools: $(CLI_BIN) $(CLI_LINK)
 
@@ -162,9 +179,17 @@ $(CLI_BIN): $(CLI_OBJ) $(LIB)
 $(CLI_LINK): $(CLI_BIN)
 	@ln -sf $(CLI_PREFIX) $@
 
-$(LIB): $(LIB_OBJ)
+$(LIB): $(LIB_OBJ) $(FFT_OBJ)
 	@mkdir -p $(dir $@)
-	$(AR) rcs $@ $(LIB_OBJ)
+	$(AR) rcs $@ $(LIB_OBJ) $(FFT_OBJ)
+
+## `override`, because `make asan` hands CFLAGS down on the command
+## line and a plain target-specific += would be ignored there.
+$(FFT_OBJ): override CFLAGS += -Wno-conversion
+
+$(BENCH_BIN): benchmarks/fft_bench.c $(LIB)
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(LIB) $(LDLIBS) -o $@
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
@@ -238,6 +263,21 @@ headers:
 checkheaders:
 	@$(PYTHON) -B scripts/stamp_headers.py --check
 
+## PLAN sect. 7.4 gate 4: nothing built here references or links fftw,
+## gsl, or readline. reads every binary under $(BUILD) with nm and ldd.
+checklink: all
+	@$(PYTHON) -B scripts/check_link_map.py --build $(BUILD)
+
+## PLAN sect. 7.4 gate 5, in the form the tree enforces: every vendored
+## file is byte for byte what its MANIFEST.toml says, under a permitted
+## licence, and named in NOTICE.
+checkvendor:
+	@$(PYTHON) -B scripts/check_third_party.py
+
+## the vendored fft timed at seismic trace lengths (PLAN sect. 10).
+benchfft: $(BENCH_BIN)
+	@$(BENCH_BIN)
+
 ## the flow engine driving the built tools for real, phase 1 review
 ## sect. 5.3. stdlib python only.
 realtool: tools
@@ -305,6 +345,6 @@ clean:
 
 ## the generated header dependencies. the test and tool binaries are
 ## compiled in one step, so their .d files sit beside the binary.
-DEPS = $(LIB_OBJ:.o=.d) $(CLI_OBJ:.o=.d) \
-       $(TEST_BIN:=.d) $(CLI_TEST_BIN:=.d) $(CORPUS_BIN:=.d)
+DEPS = $(LIB_OBJ:.o=.d) $(FFT_OBJ:.o=.d) $(CLI_OBJ:.o=.d) \
+       $(TEST_BIN:=.d) $(CLI_TEST_BIN:=.d) $(CORPUS_BIN:=.d) $(BENCH_BIN:=.d)
 -include $(DEPS)

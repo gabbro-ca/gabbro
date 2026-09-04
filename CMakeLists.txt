@@ -92,6 +92,7 @@ if(GB_BUILD_TESTS)
 endif()
 
 add_subdirectory(src/cli)
+add_subdirectory(benchmarks)
 
 ## the rest of the install: the python package where the launcher
 ## probes for it, the completion file, and a modulefile that adds bin

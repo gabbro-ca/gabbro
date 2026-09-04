@@ -23,11 +23,18 @@ format, is what forced GPL. See `PLAN.md` sect. 1.4.
 
 `*` audit SuiteSparse per-module before use.
 
+The first three rows are enforced, not just listed:
+`scripts/check_link_map.py` (`make checklink`, and ci on both build
+systems) reads every object, archive, shared object, and executable
+under a build directory with `nm` and `ldd` and fails on any symbol
+or library of the fftw, gsl, or readline families. It carries a
+self-test that compiles one stub per family and expects each caught.
+
 ## Approved and preferred
 
 | Library                | License         | Role                              |
 |------------------------|-----------------|-----------------------------------|
-| PocketFFT              | BSD-3           | default CPU FFT                   |
+| PocketFFT              | BSD-3           | default CPU FFT, vendored (below) |
 | OpenBLAS / LAPACK      | BSD-3           | dense linear algebra              |
 | Eigen                  | MPL-2.0 *       | headers-only linear algebra       |
 | nanobind (fallback: pybind11) | BSD-3    | Python bindings                   |
@@ -48,6 +55,32 @@ format, is what forced GPL. See `PLAN.md` sect. 1.4.
 a permissively licensed project are fine. Modifications to Eigen's own
 files must be published. If the maintainer wants zero copyleft
 anywhere, drop Eigen and use LAPACK directly.
+
+## Vendored
+
+Source that lives in this tree under `third_party/<x>/`, byte for
+byte as upstream ships it, beside a `MANIFEST.toml` that names the
+upstream, the commit, the licence, and the sha256 of every file.
+`scripts/check_third_party.py` (`make checkvendor`, and ci) refuses a
+tree where a hash has changed, a file sits unlisted, the licence is
+not one `CLEANROOM.md` sect. 2 permits, or `NOTICE` has stopped
+naming the upstream. An adaptation never edits a vendored file: it
+goes in a wrapper of our own whose header carries the
+`derived from <upstream>, <license>, see third_party/<x>/MANIFEST.toml`
+Provenance form of `CLEANROOM.md` sect. 3.
+
+| Project              | License      | Where                   | Upstream                                  | Why source, not a library                                          |
+|----------------------|--------------|-------------------------|-------------------------------------------|--------------------------------------------------------------------|
+| PocketFFT (C branch) | BSD-3-Clause | `third_party/pocketfft/` | gitlab.mpcdf.mpg.de/mtr/pocketfft `81d171a` (2019-05-10) | the core must build with c99 and make alone; one .c, one .h, no simd, no threads |
+
+PocketFFT is compiled with the project's warning set minus
+`-Wconversion`, the one warning upstream does not clear; the
+exception is scoped to that file in both build systems and recorded
+in its manifest. The copy is held to a naive DFT at twenty-five
+lengths in `src/libgb/tests/test_pocketfft.c`, which also pins the
+sign convention (forward is a negative exponent). The risk-register
+row "PocketFFT is slower than FFTW for our sizes" was measured in
+phase 5 and retired: `docs/design/fft-benchmark.md`.
 
 ## Build tooling
 
@@ -97,6 +130,9 @@ standard is preferred wherever possible.
 3. Include the SPDX identifier and a one-line justification.
 4. CI runs `pip-licenses` on the resolved dependency tree and fails on
    any GPL, AGPL, or LGPL transitive.
+5. Vendored source goes under `third_party/<x>/` with a `MANIFEST.toml`
+   in the form `third_party/pocketfft/MANIFEST.toml` sets, an entry in
+   `NOTICE`, an entry in `PROVENANCE.md`, and a row in the table above.
 
 ## References
 

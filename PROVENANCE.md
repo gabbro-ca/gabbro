@@ -309,3 +309,68 @@ Format per entry:
 - what:      the gate that enforces the header convention, now that
              there are source files to enforce it on.
 - copied?:   no. original work.
+
+---
+
+## Phase 5
+
+### third_party/pocketfft/
+- source:    pocketfft, the c branch, by Martin Reinecke,
+             Copyright 2004-2019 Max-Planck-Society, 3-clause BSD.
+             https://gitlab.mpcdf.mpg.de/mtr/pocketfft, branch master,
+             commit 81d171a6d5562e3aaa2c73489b70f564c633ff81
+             (2019-05-10); the github mirror mreineck/pocketfft
+             resolves the same branch to the same commit. the cpp
+             branch (header-only c++, simd, threads) was looked at
+             and rejected: it would add a c++ toolchain to the
+             required set.
+- consulted: 2026-09-04
+- by:        aaronjgirard
+- what:      the four files vendored (pocketfft.c, pocketfft.h,
+             LICENSE.md, README.md) and the api the header declares:
+             a plan per length, forward and backward in place with a
+             scale factor, complex interleaved and real
+             half-complex. the half-complex packing and the sign of
+             the forward exponent were established by test against
+             the definition of the dft (src/libgb/tests/
+             test_pocketfft.c), not taken from documentation.
+- copied?:   yes, verbatim, under BSD-3-Clause, at
+             third_party/pocketfft/, hashes in its MANIFEST.toml,
+             attribution in NOTICE. nothing else from the upstream
+             repository (its test program, its ci file) was taken.
+
+### src/libgb/tests/test_pocketfft.c, benchmarks/fft_bench.c
+- source:    the definition of the discrete fourier transform, and
+             PLAN.md sect. 10 (the risk-register row on fft speed).
+             no fft implementation was read while writing either.
+- consulted: 2026-09-04
+- by:        aaronjgirard
+- what:      a naive dft as the oracle for the vendored copy at
+             lengths that exercise every code path it has; a timing
+             loop shaped the way fft1 will use the library.
+- copied?:   no. original work.
+
+### scripts/check_link_map.py, scripts/check_third_party.py
+- source:    PLAN.md sect. 7.4 gates 4 and 5, CLEANROOM.md sect. 2
+             through 4, docs/design/dependency-policy.md.
+- consulted: 2026-09-04
+- by:        aaronjgirard
+- what:      the link-map gate (nm and ldd over every built binary,
+             the fftw, gsl, and readline families) and the vendoring
+             gate (manifest hashes, permitted licences, NOTICE), each
+             with a self-test that proves it can fail.
+- copied?:   no. original work.
+
+### docs/design/fft-benchmark.md
+- source:    measurements on wendian node g001 (xeon gold 5118, gcc
+             11.5, -O2): the vendored pocketfft, the site's fftw
+             3.3.8 module used as a black box from a throwaway
+             program in a scratch directory that is not committed
+             (nothing in this tree links fftw, and the link-map gate
+             holds that), and numpy 2.4.6's fft as a third point.
+- consulted: 2026-09-04
+- by:        aaronjgirard
+- what:      microseconds per transform at eighteen lengths, complex
+             and real, and the ratio to fftw. no fftw source or
+             documentation beyond its public header was consulted.
+- copied?:   no. numbers only.
