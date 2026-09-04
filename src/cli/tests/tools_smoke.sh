@@ -915,6 +915,18 @@ check "history line binds nothing" "0" \
 check "history renders = as :" "1" \
     "$(grep '^# put ' "$WORK/h3.rsf" | grep -c 'v:a:b')"
 
+# a value is stamped as the header carries it, not as it was typed:
+# a float given in exponent form is positional in the line too, on a
+# typed tool and on put alike. an int is digits and stays digits.
+"$GB"spike n1=4 d1=1e-3 o1=2.5e1 "$WORK/h4.rsf"
+check "history stamps a float as the header writes it" "1" \
+    "$(grep '^# spike ' "$WORK/h4.rsf" | grep -c 'd1:0.001 o1:25')"
+"$GB"put d1=1e-3 "$WORK/h1.rsf" "$WORK/h5.rsf"
+check "history stamps put's floats the same way" "1" \
+    "$(grep '^# put ' "$WORK/h5.rsf" | grep -c 'd1:0.001')"
+check "the stamped value is the header's value" "1" \
+    "$(grep -c '^d1=0.001$' "$WORK/h5.rsf")"
+
 # a piped input is named as -, and the inherited line still rides.
 check "history names a piped input as -" "2" \
     "$("$GB"window n1=2 < "$WORK/h1.rsf" | grep -c '^# ')"

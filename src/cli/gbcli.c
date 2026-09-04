@@ -487,10 +487,35 @@ static int sb_put(gb_sbuf *b, const char *s, int sane)
     return 0;
 }
 
+/* a value as the header will carry it, not as it was typed: a float
+ * given as 1e-3 is stamped 0.001, the token the header itself gets
+ * (ADR 0006 as amended). a typed tool goes by the declared type; an
+ * open-parameter tool (put, math) by what the text parses as, the
+ * same reading put itself makes. everything else is verbatim. */
+static const char *stamp_value(const gb_tool *tool, const char *key,
+                               const char *val, char *buf, size_t cap)
+{
+    const gb_param *p = tool != NULL ? gb_param_find(tool, key) : NULL;
+    int             is_float;
+    int64_t         iv;
+    double          dv;
+
+    if (p != NULL)
+        is_float = strcmp(p->type, "float") == 0;
+    else
+        is_float = (tool == NULL || tool->open_params) &&
+                   !gb_parse_int64(val, &iv);
+    if (is_float && gb_parse_double(val, &dv) &&
+        gb_fmt_double(buf, cap, dv) > 0)
+        return buf;
+    return val;
+}
+
 int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
                 int ninput, gb_error *err)
 {
     gb_sbuf b = { NULL, 0, 0 };
+    char    num[GB_NUM_MAX];
     int     k;
     int     rc = -1;
 
@@ -511,10 +536,11 @@ int gbcli_stamp(gb_file *out, const gb_tool *tool, const gb_args *a,
             strcmp(key, "out")    == 0 ||
             strcmp(key, "pack")   == 0 ||
             strcmp(key, "binary") == 0) continue;
-        if (sb_put(&b, " ", 0)                        != 0 ||
-            sb_put(&b, key, 1)                        != 0 ||
-            sb_put(&b, ":", 0)                        != 0 ||
-            sb_put(&b, gb_dict_val_at(&a->opt, k), 1) != 0) goto done;
+        if (sb_put(&b, " ", 0) != 0 ||
+            sb_put(&b, key, 1) != 0 ||
+            sb_put(&b, ":", 0) != 0 ||
+            sb_put(&b, stamp_value(tool, key, gb_dict_val_at(&a->opt, k),
+                                   num, sizeof num), 1) != 0) goto done;
     }
 
     if (ninput > 0 && sb_put(&b, " <", 0) != 0) goto done;

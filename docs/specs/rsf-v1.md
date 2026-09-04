@@ -289,9 +289,12 @@ says how it was made (`PLAN.md` sect. 6.7):
     # window 0.4.0 n1:400 j1:2 < spike.rsf
 
 - A history line opens with `# ` and carries the tool name, the tool
-  version, the parameters as given on the command line, and the
-  input paths after a `<`. A piped input is named `-`. The output is
-  never named; the file knows its own name.
+  version, the parameters, and the input paths after a `<`. A piped
+  input is named `-`. The output is never named; the file knows its
+  own name. A parameter value is rendered as the header carries it,
+  not as it was typed: a float given as `1e-3` is stamped `0.001`
+  (ADR 0006 as amended), an int is digits either way, a string is
+  verbatim.
 - Every `=` in a rendered token becomes `:`, and every embedded
   newline or tab a space, so no token in the line can parse as a
   `key=value` binding under the grammar above. The line is prose to
@@ -302,7 +305,8 @@ says how it was made (`PLAN.md` sect. 6.7):
   the golden and parity checks; timestamps live in the binary.
 - A writing tool re-emits the history lines of its (first) input,
   verbatim and in order, ahead of its own line, so lineage reads top
-  to bottom. All history precedes every key.
+  to bottom. All history precedes every key. Verbatim means verbatim:
+  an inherited line is never re-rendered, whatever it says.
 
 The reference implementation writes its own history differently (a
 prose command line with a timestamp, whose `key=value` tokens do
