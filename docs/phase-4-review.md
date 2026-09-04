@@ -386,4 +386,59 @@ unrun against the code the ruling would cover.
 
 ## 8. The review
 
-To be written when the review happens.
+**The review happened 2026-09-03 and the gate is passed.** The
+maintainer ruled on each sect. 5 item in conversation and accepted
+this record as drafted, to be read and amended on the next pass;
+nothing below was invented, and the evidence it rests on is the
+sect. 7 verification of the same day. The full battery ran against
+`ddb2ef2`, on the workstation (WERROR clang, asan, crosscheck 223,
+golden 9 of 9, both properties, cmake with all seven ctest suites,
+corpus 54, parity 54 of 54 on values) and on Wendian (every suite
+and gate, the playground battery with zero surprises, the
+real-slurm script from allocation 1384791: 20 of 20). Between the
+packet and the ruling the number rule, the run lock, and the
+recovery-kit coverage landed (`HISTORY.md`, 2026-09-03) and the
+battery above covers them; four portability slips from the layout
+work surfaced on the workstation's first run and were fixed the
+same day, none in the executors under review.
+
+Disposition of the sect. 5 items, in order:
+
+1. **Deferred to phase 5.** `--cas`, the content-addressed store,
+   moves onto the phase 5 list; it stays off the critical path and
+   nothing built here assumes it.
+2. **Accepted, not built.** `ParslExecutor` was the optional
+   adapter for schedulers other than SLURM (Flux, PBS, LSF,
+   Cobalt) through the Parsl library. No site in reach runs one;
+   it stays optional and unbuilt until one does.
+3. **Kept.** `gb status` goes on amending the provenance sidecars
+   with what `sacct` knows; the sidecar is the provenance record
+   PLAN sect. 6.5 names, and a separate scrape verb would be a
+   second place to look.
+4. **Accepted.** srun steps carry no per-step memory limit; the
+   allocation owns its memory, and `Resources.mem` becomes an
+   `#SBATCH` directive only under sbatch. Portable across sites
+   that do not track step memory, documented in ADR 0012.
+5. **Deferred, as ruled 2026-09-01.** Multi-output tasks are
+   designed when the multicomp flow is ported; nothing in `f.map`
+   or the array executor bakes in a single-output assumption
+   beyond `Task.output` itself.
+6. **Accepted, as ruled 2026-09-01.** The criterion's ci test is
+   docker-free: the runner becomes a one-node slurm-wlm cluster.
+7. **Accepted.** `MaxRSS` is whatever SLURM's accounting sampled at
+   its `JobAcctGatherFrequency` (30 s on the probed site), so a
+   task shorter than one interval reports less memory than it
+   used, and `gb resources suggest` rounds up through its floors.
+   The number is advice for the next submission and never enters
+   a task key, so an under-report costs at most a retry with more
+   memory, never a wrong result.
+
+On sect. 6's line count: ADR 0008's 2 kLOC line stays soft. The
+package is 2853 lines with the executor ladder complete, the
+maintainer is content with the shape, and the next feature does
+not reopen the ADR.
+
+Phase 5 (Tier 2 tools and FFT, PLAN sect. 8) is entered. Its
+handoff, in the shape of `docs/phase-4-handoff.md`, is the next
+document to write, and carries `--cas` and pet-peeves 18 and 19
+onto its list.

@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-03  Phase 4 gate passed after human review; docs/phase-4-review.md sect. 8 records the ruling on every sect. 5 deviation (--cas to phase 5, Parsl optional and unbuilt, status keeps amending sidecars, srun memory as is, multi-output deferred, docker-free ci, MaxRSS as advice; ADR 0008's line stays soft). Phase 5 (Tier 2 tools + FFT) entered; its handoff is the next document.
 - 2026-09-03  Real-slurm battery on geop passes against ddb2ef2 (20/20, allocation 1384791). Every line of the phase 4 packet's sect. 7 has now run against current main; the packet awaits the human ruling in sect. 8.
 - 2026-09-03  Workstation battery verified at ddb2ef2: WERROR clang build, asan, crosscheck, golden, properties, cmake+ctest (7/7), corpus (54), parity 54/54 on values (53 byte-identical, the one divergence the intended full-digit display). Four mac portability slips from the 2026-09-02 work fixed the same day.
 - 2026-09-03  Ruled in review of pet-peeves 15 and 16: a second gb run on one flow is refused (a lock file naming the holder), an integer parameter takes digits only, and gabbro never writes exponent notation anywhere (reads it from anyone, converts what a user types, silently); ADR 0006 amended. Pet-peeve 18 opened for sbatch resubmission while queued. gb orphans and gb lineage join the flow battery and ci.
@@ -68,6 +69,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `65d35e4` (2026-09-03) docs: the packet records the real-slurm run at ddb2ef2
 - `4d59467` (2026-09-03) docs: the packet records the workstation verification at ddb2ef2
 - `c839692` (2026-09-03) tests: the corpus round-trip writes packed copies
 - `f8d57bb` (2026-09-03) scripts: every python script with a shebang is executable
