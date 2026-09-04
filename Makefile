@@ -75,7 +75,7 @@ SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
 ## the install layout. the launcher probes $(PREFIX)/lib/$(PROJ_NAME)/python
 ## from $(PREFIX)/bin on its own (src/cli/main.c), so an installed tree
 ## needs PATH and nothing else; the modulefile says exactly that.
-VERSION := $(shell sed -n 's/^#define GB_VERSION "\([^"]*\)".*/\1/p' src/cli/gbcli.h)
+VERSION := $(shell sed -n 's/^.define GB_VERSION "\([^"]*\)".*/\1/p' src/cli/gbcli.h)
 BINDIR   = $(DESTDIR)$(PREFIX)/bin
 PYDIR    = $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME)/python
 COMPDIR  = $(DESTDIR)$(PREFIX)/share/bash-completion/completions
