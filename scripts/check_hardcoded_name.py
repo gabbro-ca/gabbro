@@ -1,4 +1,24 @@
 #!/usr/bin/env python3
+# check_hardcoded_name: fail if the project name literal appears outside
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, July 2026.
+# Updated September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -104,6 +124,12 @@ def main() -> int:
             ## they are not the kind of hardcoded reference this gate
             ## exists to prevent.
             if 'SPDX-FileCopyrightText' in line:
+                continue
+            ## so is the copyright line of the uniform file header, and
+            ## the holder constant the header module builds from the
+            ## project name (scripts/gbheader.py).
+            if re.search(r'Copyright \d{4} The \w+ authors', line) or \
+               "HOLDER    = f'The {_PROJECT} authors'" in line:
                 continue
             if pattern.search(line):
                 violations.append(f'{rel}:{i}: {line.strip()}')

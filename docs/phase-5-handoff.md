@@ -111,6 +111,7 @@ make reference                  # every compute tool vs numpy
 make wrappers                   # the generated python wrappers
 make examples                   # every manual example runs and prints what it says
 make checkdocs                  # every tool documented: inputs, examples, params
+make checkheaders               # every file's header present, months true to git
 make realtool flowcli flowpipe flowmap flowres flowslurm flowrecover
 make adversarial
 python3 -B tests/flow/run_scenarios.py

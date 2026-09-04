@@ -18,7 +18,11 @@ jobs:
     name: policy gates
     runs-on: ubuntu-latest
     steps:
+      ## full history: the header gate reads each file's written and
+      ## updated months out of git log.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: set up python
         uses: actions/setup-python@v6
@@ -56,6 +60,11 @@ jobs:
       ## states what it does, what it reads, and shows an example.
       - name: every tool is documented
         run: python3 scripts/check_docs.py
+
+      ## every source file carries the uniform header of
+      ## scripts/gbheader.py, its months true to git history.
+      - name: every source file carries the header, months true to git
+        run: python3 scripts/stamp_headers.py --check
 
       - name: rename script self-test
         run: |

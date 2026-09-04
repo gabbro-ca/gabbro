@@ -1,4 +1,24 @@
 #!/usr/bin/env python3
+# check_provenance: every source file must carry an SPDX licence line, an
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, August 2026.
+# Updated September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -52,7 +72,7 @@ def is_skipped(rel: Path) -> bool:
             return True
     return False
 
-def head(path: Path, nlines: int = 20) -> str:
+def head(path: Path, nlines: int = 40) -> str:
     '''the header must be at the top; do not scan a whole file for a
     line that happens to look like one.'''
     try:
@@ -67,20 +87,20 @@ def check_file(path: Path, rel: str, problems: list) -> None:
 
     m = license_re.search(text)
     if m is None:
-        problems.append(f'{rel}: no SPDX-License-Identifier in the first 20 lines')
+        problems.append(f'{rel}: no SPDX-License-Identifier in the first 40 lines')
     elif m.group(1) not in allowed_licenses:
         problems.append(f'{rel}: SPDX licence is {m.group(1)}, expected one of '
                         f'{sorted(allowed_licenses)}')
 
     if copyright_re.search(text) is None:
-        problems.append(f'{rel}: no SPDX-FileCopyrightText in the first 20 lines')
+        problems.append(f'{rel}: no SPDX-FileCopyrightText in the first 40 lines')
 
     if is_build:
         return
 
     m = prov_re.search(text)
     if m is None:
-        problems.append(f'{rel}: no Provenance line in the first 20 lines')
+        problems.append(f'{rel}: no Provenance line in the first 40 lines')
         return
     claim = m.group(1)
     if not any(form.match(claim) for form in prov_forms):

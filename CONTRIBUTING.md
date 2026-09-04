@@ -149,8 +149,14 @@ fails the build for a tool missing any of the above.
 ## 4. PR checklist
 
 - [ ] Every commit is `Signed-off-by`.
-- [ ] Every new source file has an SPDX identifier and a `Provenance:`
-      line (once we have source files).
+- [ ] Every source file carries the uniform header
+      (`scripts/gbheader.py`): its purpose in one line, who wrote it,
+      where, and when, the Apache notice, the SPDX lines, and the
+      `Provenance:` form of `CLEANROOM.md` sect. 3. `make headers`
+      stamps it and the pre-commit hook keeps the months true to git
+      (`scripts/install_git_hooks.sh` once after cloning); ci refuses
+      a missing or stale one. A new file needs only a first comment
+      line saying what it is for; the stamp does the rest.
 - [ ] Every new dependency has an entry in
       `docs/design/dependency-policy.md` with SPDX and a one-line
       justification. GPL, AGPL, and LGPL are auto-rejected.

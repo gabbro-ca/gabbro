@@ -1,5 +1,26 @@
+## dependency-free build of the c core.
+##
+## Written by Aaron Girard, Center for Wave Phenomena,
+## Colorado School of Mines, August 2026.
+## Updated September 2026.
+##
+## Copyright 2026 The gabbro authors
+##
+## Licensed under the Apache License, Version 2.0 (the "License");
+## you may not use this file except in compliance with the License.
+## You may obtain a copy of the License at
+##
+##     http://www.apache.org/licenses/LICENSE-2.0
+##
+## Unless required by applicable law or agreed to in writing, software
+## distributed under the License is distributed on an "AS IS" BASIS,
+## WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+## See the License for the specific language governing permissions and
+## limitations under the License.
+##
 ## SPDX-License-Identifier: Apache-2.0
 ## SPDX-FileCopyrightText: 2026 The gabbro authors
+## Provenance: original work.
 
 ## dependency-free build of the c core. needs a c99 compiler and make,
 ## and nothing else: no cmake, no ninja, no python, no libraries. that
@@ -120,7 +141,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs headers checkheaders adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -207,6 +228,15 @@ examples: tools
 ## description, usage, inputs, examples, and a doc on every param.
 checkdocs:
 	@$(PYTHON) -B scripts/check_docs.py
+
+## every source file carries the uniform header (scripts/gbheader.py)
+## with its written and updated months true to git; `make headers`
+## stamps, `make checkheaders` is the ci gate.
+headers:
+	@$(PYTHON) -B scripts/stamp_headers.py
+
+checkheaders:
+	@$(PYTHON) -B scripts/stamp_headers.py --check
 
 ## the flow engine driving the built tools for real, phase 1 review
 ## sect. 5.3. stdlib python only.
