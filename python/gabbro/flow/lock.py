@@ -54,26 +54,35 @@ class RunLock:
 
     def acquire(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        for attempt in (0, 1):
-            try:
-                fd = os.open(self.path,
-                             os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-            except FileExistsError:
-                holder = self._holder()
-                if attempt == 0 and self._dead(holder):
-                    print(f'note: {self.path} was left by pid '
-                          f'{holder["pid"]} on {holder["host"]}, which is '
-                          f'no longer running; taking over',
-                          file=sys.stderr)
-                    self.path.unlink(missing_ok=True)
-                    continue
-                raise LockHeld(self._message(holder))
-            with os.fdopen(fd, 'w') as f:
-                json.dump({'host':    socket.gethostname(),
-                           'pid':     os.getpid(),
-                           'started': time.strftime('%Y-%m-%d %H:%M:%S'),
-                           'command': 'gb ' + ' '.join(self.argv)}, f)
-            self.held = True
+        ## the record is written in full to a private file and then
+        ## linked into place: the link is atomic and fails if the name
+        ## exists, so a second run never sees a lock that is there but
+        ## not yet written (the playground caught that window once).
+        tmp = self.path.with_name(f'{LOCK}.{os.getpid()}')
+        tmp.write_text(json.dumps(
+            {'host':    socket.gethostname(),
+             'pid':     os.getpid(),
+             'started': time.strftime('%Y-%m-%d %H:%M:%S'),
+             'command': 'gb ' + ' '.join(self.argv)}))
+        try:
+            for attempt in (0, 1):
+                try:
+                    os.link(tmp, self.path)
+                except FileExistsError:
+                    holder = self._holder()
+                    if attempt == 0 and self._dead(holder):
+                        print(f'note: {self.path} was left by pid '
+                              f'{holder["pid"]} on {holder["host"]}, '
+                              f'which is no longer running; taking over',
+                              file=sys.stderr)
+                        self.path.unlink(missing_ok=True)
+                        continue
+                    raise LockHeld(self._message(holder))
+                self.held = True
+                break
+        finally:
+            tmp.unlink(missing_ok=True)
+        if self.held:
             ## a SIGTERM (scancel, a closed terminal's hangup follow-up)
             ## must release the lock like any other exit does.
             if signal.getsignal(signal.SIGTERM) == signal.SIG_DFL:
