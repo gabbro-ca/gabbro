@@ -137,12 +137,18 @@ The rule is asymmetric on purpose:
   `put d1=1e-3` writes `d1=0.001`, silently: every tool writes
   numbers through the formatter, never by copying the text.
 
-Two displays are unchanged by this amendment and are recorded here
-so nobody mistakes them for oversights: `gbin` prints axis values
-with `%g` because the Phase 1 parity criterion holds its output
-byte-identical to `sfin` (`--json` reports the stored token,
-exact), and `gbattr` prints statistics with `%g`. Whether those
-human summaries should also go positional is a separate decision.
+The displays follow, decided the same day: `gbin` prints an axis
+value with every digit of the stored token, `gbattr` its statistics
+with every digit of the double, and `gbdisfil` each float with the
+fewest digits that name it, all positional, where each had printed
+six digits with `%g`. This reopened the Phase 1 parity criterion,
+which had been scored byte-identical against `sfin`; it is now
+scored on values, to the six digits the reference shows, which is
+what the parity script's `fields agree` level always measured and
+exited on (`docs/phase-1-review.md` §8.6). The history line stamps
+a parameter value the same way the header carries it, so `d1=1e-3`
+typed is `d1:0.001` stamped; an inherited history line is never
+re-rendered.
 
 ## References
 

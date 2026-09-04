@@ -184,16 +184,18 @@ check "healthy file exits zero" "0" \
 
 # ---- attr ----------------------------------------------------------
 # mean of 1..6 is 3.5; sum of squares is 91, so rms is sqrt(91/6).
+# every digit of the double, positional: the reference's six-digit
+# %g is exactly what ADR 0006 as amended refuses to imitate.
 check "attr mean"    "3.5"     "$("$GB"attr want=mean    "$WORK/a.rsf")"
-check "attr rms"     "3.89444" "$("$GB"attr want=rms     "$WORK/a.rsf")"
-check "attr norm"    "9.53939" "$("$GB"attr want=norm    "$WORK/a.rsf")"
+check "attr rms"     "3.8944404818493075" "$("$GB"attr want=rms     "$WORK/a.rsf")"
+check "attr norm"    "9.539392014169456" "$("$GB"attr want=norm    "$WORK/a.rsf")"
 check "attr max"     "6"       "$("$GB"attr want=max     "$WORK/a.rsf")"
 check "attr min"     "1"       "$("$GB"attr want=min     "$WORK/a.rsf")"
 check "attr total"   "6"       "$("$GB"attr want=total   "$WORK/a.rsf")"
 check "attr nonzero" "6"       "$("$GB"attr want=nonzero "$WORK/a.rsf")"
 # sample variance of 1..6 is 3.5, so the standard deviation is its root.
 check "attr variance" "3.5"     "$("$GB"attr want=variance "$WORK/a.rsf")"
-check "attr stddev"   "1.87083" "$("$GB"attr want=stddev   "$WORK/a.rsf")"
+check "attr stddev"   "1.8708286933869707" "$("$GB"attr want=stddev   "$WORK/a.rsf")"
 # the extreme is reported at 1-based indices, axis 1 first.
 check "attr max location" \
     "      max = 6 at 3 2" \
@@ -284,7 +286,7 @@ check "spike per-spike magnitudes" \
 check "spike coincident spikes add" "2" \
     "$("$GB"spike n1=5 nsp=2 k1=3,3 | "$GB"attr want=max)"
 # mags 5,7,7: the norm is sqrt(25+49+49) = sqrt(123).
-check "spike short mag list repeats its last entry" "11.0905" \
+check "spike short mag list repeats its last entry" "11.090536506409418" \
     "$("$GB"spike n1=6 nsp=3 k1=2,4,6 mag=5,7 | "$GB"attr want=norm)"
 # k1 with no k2 marks the whole of axis 2: one spike per column.
 check "spike k on one axis spans the others" "3" \
@@ -374,7 +376,7 @@ check "smooth folds the edge" \
 # rect=3 tells a mirror from a clamp: the tap two outside the edge
 # lands on sample 1, so the impulse becomes 5/9 3/9 1/9, not 6/9 2/9.
 check "smooth mirrors rather than clamps" \
-    "   0:      0.555556     0.333333     0.111111            0            0" \
+    "   0:     0.5555556   0.33333334   0.11111111            0            0" \
     "$("$GB"spike n1=5 k1=1 | "$GB"smooth rect1=3 | "$GB"disfil)"
 # the fold is what keeps a constant exactly constant.
 check "smooth keeps a constant constant" "1" \
@@ -386,7 +388,7 @@ check "smooth repeat cascades" "0.375" \
 check "smooth smooths two axes" "0.25" \
     "$("$GB"spike n1=3 n2=3 k1=2 k2=2 | "$GB"smooth rect1=2 rect2=2 \
        | "$GB"attr want=max)"
-check "smooth conserves the total" "0.111111" \
+check "smooth conserves the total" "0.1111111111111111" \
     "$("$GB"spike n1=3 n2=3 k1=2 k2=2 | "$GB"smooth rect1=2 rect2=2 \
        | "$GB"attr want=mean)"
 check "smooth refuses non-float data" "1" \
@@ -468,7 +470,7 @@ check "pad origin follows beg" \
 # zeros change no norm: the padded file keeps sqrt(91).
 check "pad end2 appends a zero block" "9" \
     "$("$GB"pad end2=1 < "$WORK/a.rsf" | "$GB"attr want=total)"
-check "pad zeros carry no energy" "9.53939" \
+check "pad zeros carry no energy" "9.539392014169456" \
     "$("$GB"pad end2=1 < "$WORK/a.rsf" | "$GB"attr want=norm)"
 check "pad n1out sets the total" \
     "5" \
@@ -523,7 +525,7 @@ check "scale accepts the older spelling" \
     "$("$GB"scale rscale=2 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 # axis=1 normalizes each trace by its own peak: 3 and 6 here.
 check "scale axis=1 normalizes per trace" \
-    "   0:      0.333333     0.666667            1     0.666667     0.833333" \
+    "   0:    0.33333334    0.6666667            1    0.6666667    0.8333333" \
     "$("$GB"scale axis=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "scale axis=2 normalizes the pane" "0.166667" \
     "$("$GB"scale axis=2 < "$WORK/a.rsf" | "$GB"attr want=min)"
@@ -612,7 +614,7 @@ check "stack op=sum" \
     "   0:             5            7            9" \
     "$("$GB"stack op=sum < "$WORK/a.rsf" | "$GB"disfil)"
 check "stack op=rms" \
-    "   0:       2.91548      3.80789      4.74342" \
+    "   0:     2.9154758    3.8078866    4.7434163" \
     "$("$GB"stack op=rms < "$WORK/a.rsf" | "$GB"disfil)"
 check "stack op=min" \
     "   0:             1            2            3" \

@@ -55,22 +55,21 @@ static int pad_to(int at, int to)
     return at;
 }
 
-/* the reference tool holds header numerics in single precision and
- * prints them with %g, so a value stated at full double precision in
- * the header shows up rounded. reproduce that here, because this is a
- * summary for a human and because PLAN.md sect. 8 measures this output
- * against that tool. measured black-box: it prints "?" for both
- * infinities and "nan" for nan, which the golden files hold us to.
+/* an axis value as the header holds it, every digit, laid out
+ * positionally (ADR 0006 as amended 2026-09-03): 0.0000001, never
+ * 1e-07, and 512345.67 rather than the 512346 a six-digit %g would
+ * show. the reference tool prints "?" for an infinity, and so do we;
+ * the phase 1 parity is on values, not bytes (scripts/parity_in.py).
  * --json reports the stored token instead, exact. */
 static void axis_num(char *buf, size_t cap, const char *tok)
 {
-    float v;
+    double v;
 
     if (tok == NULL) {
         snprintf(buf, cap, "?");
-    } else if (gb_parse_float(tok, &v)) {
-        if (isinf(v)) snprintf(buf, cap, "?");
-        else          snprintf(buf, cap, "%g", (double)v);
+    } else if (gb_parse_double(tok, &v)) {
+        if (isinf(v))                            snprintf(buf, cap, "?");
+        else if (gb_fmt_double(buf, cap, v) < 0) snprintf(buf, cap, "%s", tok);
     } else {
         snprintf(buf, cap, "%s", tok);
     }

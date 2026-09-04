@@ -5,6 +5,7 @@
  */
 #include <stdio.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "tools.h"
@@ -45,19 +46,35 @@ static void end_value(writer *w)
     }
 }
 
-static void put_scalar(writer *w, double v)
+/* a float is printed with the fewest digits that name it, laid out
+ * positionally, never an exponent (ADR 0006 as amended 2026-09-03);
+ * a column may stretch for a very small or very large value, which
+ * is rare and was ruled worth it. an integer is an integer. */
+static void put_float(writer *w, float v)
 {
+    char tok[GB_NUM_MAX];
+
     begin_line(w);
-    printf("%13g", v);
+    if (gb_fmt_float(tok, sizeof tok, v) < 0) snprintf(tok, sizeof tok, "?");
+    printf("%13s", tok);
     end_value(w);
 }
 
-static void put_complex(writer *w, double re, double im)
+static void put_int(writer *w, long long v)
 {
-    char pair[64];
+    begin_line(w);
+    printf("%13lld", v);
+    end_value(w);
+}
+
+static void put_complex(writer *w, float re, float im)
+{
+    char r[GB_NUM_MAX], i[GB_NUM_MAX], pair[2 * GB_NUM_MAX + 4];
 
     begin_line(w);
-    snprintf(pair, sizeof pair, "(%g,%g)", re, im);
+    if (gb_fmt_float(r, sizeof r, re) < 0) snprintf(r, sizeof r, "?");
+    if (gb_fmt_float(i, sizeof i, im) < 0) snprintf(i, sizeof i, "?");
+    snprintf(pair, sizeof pair, "(%s,%s)", r, i);
     printf("%21s", pair);
     end_value(w);
 }
@@ -120,7 +137,7 @@ int gb_tool_disfil(int argc, char **argv)
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
             for (i = 0; i < got; i++) {
                 if (limit > 0 && w.pos >= limit) break;
-                put_complex(&w, (double)buf[i].re, (double)buf[i].im);
+                put_complex(&w, buf[i].re, buf[i].im);
             }
         } else if (fmt == GB_NATIVE_INT) {
             int32_t buf[CHUNK];
@@ -129,7 +146,7 @@ int gb_tool_disfil(int argc, char **argv)
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
             for (i = 0; i < got; i++) {
                 if (limit > 0 && w.pos >= limit) break;
-                put_scalar(&w, (double)buf[i]);
+                put_int(&w, (long long)buf[i]);
             }
         } else if (fmt == GB_NATIVE_UCHAR) {
             uint8_t buf[CHUNK];
@@ -138,7 +155,7 @@ int gb_tool_disfil(int argc, char **argv)
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
             for (i = 0; i < got; i++) {
                 if (limit > 0 && w.pos >= limit) break;
-                put_scalar(&w, (double)buf[i]);
+                put_int(&w, (long long)buf[i]);
             }
         } else {
             float buf[CHUNK];
@@ -147,7 +164,7 @@ int gb_tool_disfil(int argc, char **argv)
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
             for (i = 0; i < got; i++) {
                 if (limit > 0 && w.pos >= limit) break;
-                put_scalar(&w, (double)buf[i]);
+                put_float(&w, buf[i]);
             }
         }
         if (got == 0 || (limit > 0 && w.pos >= limit)) break;

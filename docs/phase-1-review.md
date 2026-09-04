@@ -22,7 +22,7 @@ Phase 1 asked for `libgb`, `gabbro.io.rsf`, and the five tools
 
 | Exit condition | Claim | Check it with |
 |---|---|---|
-| `gbin` agrees with `sfin` on 100% of the corpus | 54/54, byte-identical | §3.1 |
+| `gbin` agrees with `sfin` on 100% of the corpus | 54/54, byte-identical at the time; on values since 2026-09-03, see §8.6 | §3.1 |
 | Hypothesis round-trip suite green | both properties hold | §3.2 |
 | ASAN clean | yes, plus UBSAN | §3.3 |
 | Wheel builds on three platforms | one universal wheel instead | §3.4 |
@@ -59,7 +59,10 @@ python3 scripts/parity_in.py ~/dispersion_picker \
     --sfin  "$HOME/CODE/RSF4.2/bin/sfin"
 ```
 
-Expect `total: 54  byte-identical: 54  fields agree: 54`.
+Expect `total: 54  byte-identical: 54  fields agree: 54` at the
+gate. Since 2026-09-03 (§8.6) the byte-identical count is allowed to
+fall wherever a header value has more than six digits; `fields agree`
+is the criterion.
 
 **Look closely at this one.** An earlier version of that script counted
 two files where *both* tools produced no output as agreement, so it
@@ -346,3 +349,21 @@ That is no longer true:
 | `python/gabbro/flow/proc.py` | describe() and ProcExecutor |
 | `scripts/check_build_lists.py` | source lists held to each other |
 | `make golden`, `make realtool` | the local entry points |
+
+### 8.6 The display diverges deliberately (added 2026-09-03)
+
+The maintainer ruled, in review of pet-peeves 16 and 17, that gabbro
+never writes exponent notation and never shows fewer digits than a
+file holds (ADR 0006, amendment of 2026-09-03). `gbin` now prints an
+axis value with every digit of the stored token, positionally, where
+`sfin` prints six with `%g`: `d2=0.0000001` and `o2=3.14159265`
+where the reference shows `1e-07` and `3.14159`. `gbattr` and
+`gbdisfil` print the same way. The exit condition "agrees with
+`sfin`" is therefore met on values, to the six significant digits
+the reference shows, which is what `scripts/parity_in.py` has always
+scored as `fields agree` and always exited on; byte identity was a
+bonus the script reported and is no longer expected. The maintainer's
+words on the gate as first written: it was a mistake to hold a
+display to a byte-for-byte match with the reference in the first
+place. The goldens were re-recorded; one of nine changed, and only
+in those two tokens.

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -156,27 +157,38 @@ static void print_at(gb_file *f, int64_t pos)
     for (i = 0; i < nd; i++) printf(" %d", idx[i]);
 }
 
+/* every number this tool prints goes through the header formatter:
+ * the fewest digits that name the double exactly, positional, never
+ * an exponent (ADR 0006 as amended 2026-09-03). */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 static void report_text(gb_file *f, const stats *s)
 {
-    printf("%9s = %g\n", "rms",      st_rms(s));
-    printf("%9s = %g\n", "mean",     st_mean(s));
-    printf("%9s = %g\n", "2-norm",   st_norm(s));
-    printf("%9s = %g\n", "variance", st_var(s));
-    printf("%9s = %g\n", "std dev",  sqrt(st_var(s)));
+    char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+    printf("%9s = %s\n", "rms",      num(b1, st_rms(s)));
+    printf("%9s = %s\n", "mean",     num(b1, st_mean(s)));
+    printf("%9s = %s\n", "2-norm",   num(b1, st_norm(s)));
+    printf("%9s = %s\n", "variance", num(b1, st_var(s)));
+    printf("%9s = %s\n", "std dev",  num(b1, sqrt(st_var(s))));
 
     if (s->complex) {
-        printf("%9s = (%g,%g)", "max real", s->re_at_max_re, s->im_at_max_re);
+        printf("%9s = (%s,%s)", "max real", num(b1, s->re_at_max_re), num(b2, s->im_at_max_re));
         print_at(f, s->i_re_max); fputc('\n', stdout);
-        printf("%9s = (%g,%g)", "max imag", s->re_at_max_im, s->im_at_max_im);
+        printf("%9s = (%s,%s)", "max imag", num(b1, s->re_at_max_im), num(b2, s->im_at_max_im));
         print_at(f, s->i_im_max); fputc('\n', stdout);
-        printf("%9s = (%g,%g)", "min real", s->re_at_min_re, s->im_at_min_re);
+        printf("%9s = (%s,%s)", "min real", num(b1, s->re_at_min_re), num(b2, s->im_at_min_re));
         print_at(f, s->i_re_min); fputc('\n', stdout);
-        printf("%9s = (%g,%g)", "min imag", s->re_at_min_im, s->im_at_min_im);
+        printf("%9s = (%s,%s)", "min imag", num(b1, s->re_at_min_im), num(b2, s->im_at_min_im));
         print_at(f, s->i_im_min); fputc('\n', stdout);
     } else {
-        printf("%9s = %g", "max", s->vmax);
+        printf("%9s = %s", "max", num(b1, s->vmax));
         print_at(f, s->imax); fputc('\n', stdout);
-        printf("%9s = %g", "min", s->vmin);
+        printf("%9s = %s", "min", num(b1, s->vmin));
         print_at(f, s->imin); fputc('\n', stdout);
     }
 
@@ -186,19 +198,21 @@ static void report_text(gb_file *f, const stats *s)
 
 static void report_json(const stats *s)
 {
+    char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
     printf("{\"schema\":\"" GB_SCHEMA("attr") "\"");
-    printf(",\"rms\":%.17g",      st_rms(s));
-    printf(",\"mean\":%.17g",     st_mean(s));
-    printf(",\"norm\":%.17g",     st_norm(s));
-    printf(",\"variance\":%.17g", st_var(s));
-    printf(",\"stddev\":%.17g",   sqrt(st_var(s)));
+    printf(",\"rms\":%s",      num(b1, st_rms(s)));
+    printf(",\"mean\":%s",     num(b1, st_mean(s)));
+    printf(",\"norm\":%s",     num(b1, st_norm(s)));
+    printf(",\"variance\":%s", num(b1, st_var(s)));
+    printf(",\"stddev\":%s",   num(b1, sqrt(st_var(s))));
     if (s->complex) {
-        printf(",\"max_real\":[%.17g,%.17g]", s->re_at_max_re, s->im_at_max_re);
-        printf(",\"max_imag\":[%.17g,%.17g]", s->re_at_max_im, s->im_at_max_im);
-        printf(",\"min_real\":[%.17g,%.17g]", s->re_at_min_re, s->im_at_min_re);
-        printf(",\"min_imag\":[%.17g,%.17g]", s->re_at_min_im, s->im_at_min_im);
+        printf(",\"max_real\":[%s,%s]", num(b1, s->re_at_max_re), num(b2, s->im_at_max_re));
+        printf(",\"max_imag\":[%s,%s]", num(b1, s->re_at_max_im), num(b2, s->im_at_max_im));
+        printf(",\"min_real\":[%s,%s]", num(b1, s->re_at_min_re), num(b2, s->im_at_min_re));
+        printf(",\"min_imag\":[%s,%s]", num(b1, s->re_at_min_im), num(b2, s->im_at_min_im));
     } else {
-        printf(",\"max\":%.17g,\"min\":%.17g", s->vmax, s->vmin);
+        printf(",\"max\":%s,\"min\":%s", num(b1, s->vmax), num(b2, s->vmin));
     }
     printf(",\"nonzero\":%lld,\"total\":%lld}\n",
            (long long)s->nonzero, (long long)s->n);
@@ -206,11 +220,13 @@ static void report_json(const stats *s)
 
 static int report_one(const gb_file *f, const stats *s, const char *want)
 {
-    if (strcmp(want, "rms")      == 0) printf("%g\n",  st_rms(s));
-    else if (strcmp(want, "mean")     == 0) printf("%g\n", st_mean(s));
-    else if (strcmp(want, "norm")     == 0) printf("%g\n", st_norm(s));
-    else if (strcmp(want, "variance") == 0) printf("%g\n", st_var(s));
-    else if (strcmp(want, "stddev")   == 0) printf("%g\n", sqrt(st_var(s)));
+    char b1[GB_NUM_MAX];
+
+    if (strcmp(want, "rms")      == 0) printf("%s\n", num(b1, st_rms(s)));
+    else if (strcmp(want, "mean")     == 0) printf("%s\n", num(b1, st_mean(s)));
+    else if (strcmp(want, "norm")     == 0) printf("%s\n", num(b1, st_norm(s)));
+    else if (strcmp(want, "variance") == 0) printf("%s\n", num(b1, st_var(s)));
+    else if (strcmp(want, "stddev")   == 0) printf("%s\n", num(b1, sqrt(st_var(s))));
     else if (strcmp(want, "nonzero")  == 0) printf("%lld\n", (long long)s->nonzero);
     else if (strcmp(want, "total")    == 0) printf("%lld\n", (long long)s->n);
     else if (strcmp(want, "max") == 0) {

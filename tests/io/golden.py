@@ -5,21 +5,24 @@
 '''
 gbin's report over the synthetic corpus, held to a committed baseline.
 
-The phase 1 exit criterion is byte identity between gbin and the
-reference tool over a real corpus, and it can only be measured
-locally: the corpus is user data and the reference binary is not a
-build dependency (PLAN sect. 5.5). So the criterion had no defence in
-ci at all; gbin could regress and nothing would notice until a human
-reran the parity script by hand.
+The phase 1 exit criterion is that gbin agrees with the reference
+tool over a real corpus: on values, since ADR 0006 as amended
+2026-09-03 has gbin print every digit positionally where the
+reference prints six with %g (scripts/parity_in.py). It can only be
+measured locally: the corpus is user data and the reference binary
+is not a build dependency (PLAN sect. 5.5). So the criterion had no
+defence in ci at all; gbin could regress and nothing would notice
+until a human reran the parity script by hand.
 
 This is the defence. tests/io/golden/ holds gbin's exact text output
 over the synthetic corpus in synth.py, and this script regenerates the
-corpus and compares byte for byte. The goldens are our own tool's
-output, recorded with --record and verified locally against the
-reference binary with --reference before being committed, so what ci
-defends is a baseline a human has tied to the reference. Program
-output is not covered by the program's copyright (CLEANROOM sect. 2),
-and nothing here reads or ships reference output in any case.
+corpus and compares byte for byte against that baseline. The goldens
+are our own tool's output, recorded with --record and checked locally
+against the reference binary with --reference (which now differs in
+spelling wherever a value has more than six digits, and in nothing
+else) before being committed. Program output is not covered by the
+program's copyright (CLEANROOM sect. 2), and nothing here reads or
+ships reference output in any case.
 
     tests/io/golden.py --build build-make              compare (ci)
     tests/io/golden.py --build build-make --record     rewrite baselines

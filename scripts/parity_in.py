@@ -19,10 +19,18 @@ Reports two levels of agreement:
 
   text    the two outputs are byte-identical
   fields  the parsed facts agree (shape, esize, type, form, counts,
-          labels, units), which is what "agrees" has to mean given
-          that ADR 0006 declines to chase byte identity in general
+          labels, units, and axis values to the six significant
+          digits the reference prints), which is what "agrees" has
+          to mean given that ADR 0006 declines to chase byte identity
+          in general and, as amended 2026-09-03, has gbin print every
+          digit positionally where the reference prints %g
+
+The criterion is the fields level. Byte identity is reported because
+it is interesting, and was 54/54 before the amendment; it is not what
+the exit condition asks.
 '''
 import argparse
+import math
 import os
 import re
 import subprocess
@@ -67,12 +75,39 @@ def parse(text: str) -> dict:
         if m:
             out['axes'].append({
                 'n':     m.group('n'),
-                'd':     m.group('d'),
-                'o':     m.group('o'),
+                'd':     value(m.group('d')),
+                'o':     value(m.group('o')),
                 'label': m.group('label'),
                 'unit':  m.group('unit'),
             })
     return out
+
+
+class value:
+    '''an axis value as either tool printed it, compared as a number
+    to six significant digits, the precision the reference shows;
+    ours prints every digit. a token that is not a number (the "?"
+    both print for an infinity) compares as text.'''
+    def __init__(self, tok):
+        self.tok = tok
+        try:
+            self.num = float(tok)
+        except ValueError:
+            self.num = None
+
+    def __eq__(self, other):
+        if not isinstance(other, value):
+            return NotImplemented
+        if self.num is None or other.num is None:
+            return self.tok == other.tok
+        if self.num == other.num:
+            return True
+        if math.isnan(self.num) and math.isnan(other.num):
+            return True
+        return abs(self.num - other.num) <= 1e-6 * max(abs(self.num), abs(other.num))
+
+    def __repr__(self):
+        return self.tok
 
 def substantive(d: dict) -> str:
     '''what is missing from a parse, or '' if it is a real report.

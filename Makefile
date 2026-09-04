@@ -181,9 +181,10 @@ properties:
 	@GB_BUILD=$(BUILD) $(PYTHON) -B tests/io/test_properties.py
 
 ## gbin's report over the synthetic corpus against its committed
-## baseline, which was verified byte for byte against the reference
-## tool before being recorded. this is the parity criterion's proxy in
-## ci; the real thing stays local (PLAN sect. 5.5).
+## baseline, which was checked against the reference tool (on values;
+## the spelling diverges by ADR 0006 as amended) before being
+## recorded. this is the parity criterion's proxy in ci; the real
+## thing stays local (PLAN sect. 5.5).
 golden: tools
 	@$(PYTHON) -B tests/io/golden.py --build $(BUILD)
 

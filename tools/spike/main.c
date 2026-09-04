@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -136,9 +137,12 @@ int gb_tool_spike(int argc, char **argv)
                 k[ax][s] = (int)kd[s];
                 if ((double)k[ax][s] != kd[s] ||
                     k[ax][s] < 0 || k[ax][s] > n[ax]) {
+                    char num[GB_NUM_MAX];
+
+                    gb_fmt_double(num, sizeof num, kd[s]);
                     fprintf(stderr,
-                            "spike: %s=%g outside 0..n%d=%d\n",
-                            key, kd[s], ax, n[ax]);
+                            "spike: %s=%s outside 0..n%d=%d\n",
+                            key, num, ax, n[ax]);
                     rc = 1;
                     goto done;
                 }
