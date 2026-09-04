@@ -120,7 +120,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) tools
 
@@ -196,6 +196,17 @@ reference: tools
 ## the generated python wrappers against the registry, stdlib only.
 wrappers: tools
 	@$(PYTHON) -B tests/tools/test_wrappers.py --build $(BUILD)
+
+## every [[example]] in every tool.toml runs and prints what it says
+## it prints (PLAN sect. 7.5.2); the manuals never show a command
+## that no longer works. stdlib python only.
+examples: tools
+	@$(PYTHON) -B scripts/test_examples.py --build $(BUILD)
+
+## the documentation coverage gate (PLAN sect. 7.5.3): summary,
+## description, usage, inputs, examples, and a doc on every param.
+checkdocs:
+	@$(PYTHON) -B scripts/check_docs.py
 
 ## the flow engine driving the built tools for real, phase 1 review
 ## sect. 5.3. stdlib python only.

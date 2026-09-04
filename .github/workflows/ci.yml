@@ -52,6 +52,11 @@ jobs:
       - name: check the generated tool files are current
         run: python3 scripts/codegen.py --check
 
+      ## the documentation coverage gate, PLAN sect. 7.5.3: every tool
+      ## states what it does, what it reads, and shows an example.
+      - name: every tool is documented
+        run: python3 scripts/check_docs.py
+
       - name: rename script self-test
         run: |
           python3 scripts/rename_project.py \
@@ -121,6 +126,11 @@ jobs:
 
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
+
+      ## the manuals' examples, executed: each prints what it says it
+      ## prints, or the build fails (PLAN sect. 7.5.2).
+      - name: every documented example runs and prints what it says
+        run: python3 -B scripts/test_examples.py --build build-make
 
       - name: install hypothesis
         run: python3 -m pip install --quiet hypothesis
