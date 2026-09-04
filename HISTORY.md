@@ -66,6 +66,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c839692` (2026-09-03) tests: the corpus round-trip writes packed copies
 - `f8d57bb` (2026-09-03) scripts: every python script with a shebang is executable
 - `13e1891` (2026-09-03) tests: the smoke script parses under bash 3.2
 - `ca3ae02` (2026-09-03) build: the version probe carries no # for make 3.81 to trip on
