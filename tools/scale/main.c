@@ -14,22 +14,6 @@
 
 #define CHUNK 65536
 
-static const char *summary =
-    "Multiply by a constant, or normalize blockwise.";
-
-static void usage(void)
-{
-    gbcli_usage_head("scale", summary);
-    fprintf(stderr,
-            "usage: %sscale dscale=2 in.rsf out.rsf\n"
-            "       %sscale axis=2 < in.rsf > out.rsf\n"
-            "\n"
-            "One or the other: a constant and a normalization together\n"
-            "are refused. An all-zero block stays zero. Float data only;\n"
-            "run dd first for anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_scale(int argc, char **argv)
 {
     gb_args   a;
@@ -59,8 +43,7 @@ int gb_tool_scale(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("scale"));
+        gbcli_usage(gb_tool_find("scale"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

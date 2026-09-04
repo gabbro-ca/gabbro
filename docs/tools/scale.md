@@ -5,10 +5,55 @@
 
 Multiply by a constant, or normalize blockwise.
 
+```sh
+gbscale dscale=2 in.rsf out.rsf
+gbscale axis=2 < in.rsf > out.rsf
+```
+
+One or the other: a constant and a normalization together
+are refused. An all-zero block stays zero. Float data only;
+run dd first for anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `dscale=` | float | 1 | multiply every value by this |
 | `rscale=` | float | 1 | same as dscale, in the older spelling |
 | `axis=` | int | 0 | normalize instead: divide each block of the first axis..axis axes by its own largest magnitude |
 
-Every tool also takes the universal options; `gbscale --help` shows usage and examples, `gbscale --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Multiply by a constant**
+
+```sh
+gbspike n1=3 | gbscale dscale=2.5 | gbdisfil
+```
+
+prints:
+
+```
+2.5          2.5          2.5
+```
+
+**Normalize each trace by its own peak**
+
+```sh
+gbspike n1=3 k1=2 mag=4 | gbscale axis=1 | gbdisfil
+```
+
+prints:
+
+```
+0            1            0
+```
+
+Every tool also takes the universal options (`gbscale --help` lists them); `gbscale --describe` emits this whole reference as json, `gb doc scale` prints it.

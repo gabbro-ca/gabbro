@@ -13,23 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary =
-    "Generate a hypercube of spikes on a zero background.";
-
-static void usage(void)
-{
-    gbcli_usage_head("spike", summary);
-    fprintf(stderr,
-            "usage: %sspike n1=... [n2=...] [out.rsf]\n"
-            "       %sspike n1=... > out.rsf\n"
-            "\n"
-            "Coincident spikes add. A magnitude or position list shorter\n"
-            "than nsp repeats its last entry. With every k at 0, which is\n"
-            "the default, each spike covers the whole cube, so plain\n"
-            "`%sspike n1=100` is one hundred ones.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_spike(int argc, char **argv)
 {
     gb_args   a;
@@ -62,8 +45,7 @@ int gb_tool_spike(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("spike"));
+        gbcli_usage(gb_tool_find("spike"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

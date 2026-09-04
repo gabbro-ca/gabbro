@@ -5,9 +5,41 @@
 
 Reverse one or more axes.
 
+```sh
+gbreverse [which=1] in.rsf out.rsf
+gbreverse which=3 < in.rsf > out.rsf
+```
+
+With opt=y a flipped axis keeps its coordinates: d becomes
+-d and o moves to the far end. The input is held in memory.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `which=` | int | 1 | bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is both, and so on |
 | `opt=` | bool | true | rewrite d and o so the coordinates follow the flip; opt=n leaves the header alone |
 
-Every tool also takes the universal options; `gbreverse --help` shows usage and examples, `gbreverse --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Flip axis 1**
+
+```sh
+gbspike n1=4 k1=1 | gbreverse which=1 | gbdisfil
+```
+
+prints:
+
+```
+0            0            0            1
+```
+
+Every tool also takes the universal options (`gbreverse --help` lists them); `gbreverse --describe` emits this whole reference as json, `gb doc reverse` prints it.

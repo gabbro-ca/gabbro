@@ -36,6 +36,27 @@ static const gb_param params_add[] = {
       "constants added to each input before its factor, same list "
       "rules" },
 };
+static const char desc_add[] =
+    "Each input becomes scale*(value+add) and the results are\n"
+    "combined in order. Every input must share one shape and a\n"
+    "float format; run dd first for anything else. The standard\n"
+    "input joins only where a '-' names it.\n";
+static const char *const usage_add[] = {
+    "" GB_CLI_PREFIX "add a.rsf b.rsf ... > out.rsf",
+    "... | " GB_CLI_PREFIX "add mode=mul scale=1,-1 - b.rsf > out.rsf",
+};
+static const gb_input inputs_add[] = {
+    { "a.rsf b.rsf ...", "one or more", "float, all one shape",
+      "the files to combine, in order; stdin joins only where a - names it" },
+};
+static const gb_example examples_add[] = {
+    { "Subtract one file from another",
+      "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf; " GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf; " GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf | " GB_CLI_PREFIX "disfil",
+      "-1           -1           -1           -1", 0 },
+    { "Shapes that differ are refused",
+      "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "spike n1=5 > b.rsf; " GB_CLI_PREFIX "add a.rsf b.rsf",
+      "input 2 has n1=5, the first has 4", 1 },
+};
 
 static const gb_param params_attr[] = {
     { "want", "enum", NULL,
@@ -43,15 +64,74 @@ static const gb_param params_attr[] = {
       "min, max, nonzero, or total" },
     { "json", "bool", "false", "emit a json object instead" },
 };
+static const char desc_attr[] =
+    "For complex data the scalar statistics are taken over\n"
+    "amplitude, and the extremes are reported separately for the\n"
+    "real and the imaginary part.\n";
+static const char *const usage_attr[] = {
+    "" GB_CLI_PREFIX "attr [file]",
+    "" GB_CLI_PREFIX "attr < file",
+};
+static const gb_input inputs_attr[] = {
+    { "file", "one", "any",
+      "the file to report on; stdin when no file is named" },
+};
+static const gb_example examples_attr[] = {
+    { "Statistics of a cube with one spike",
+      "" GB_CLI_PREFIX "spike n1=6 k1=3 mag=2 | " GB_CLI_PREFIX "attr",
+      "max = 2 at 3", 0 },
+    { "One statistic, bare, for a script",
+      "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "attr want=total",
+      "6", 0 },
+};
 
 static const gb_param params_cat[] = {
     { "axis", "int", "one past the last axis",
       "axis to concatenate along; a new axis unless the inputs "
       "already have it" },
 };
+static const char desc_cat[] =
+    "Every other axis must agree across the inputs, and so must\n"
+    "the data format; the output takes its header from the first\n"
+    "input. A created axis gets d=1 and o=0. The standard input\n"
+    "joins only where a '-' names it. The output is the standard\n"
+    "output or -o; positionals are all inputs.\n";
+static const char *const usage_cat[] = {
+    "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
+    "... | " GB_CLI_PREFIX "cat axis=2 - b.rsf > out.rsf",
+};
+static const gb_input inputs_cat[] = {
+    { "a.rsf b.rsf ...", "one or more", "any, all one format",
+      "the files to join; every axis but the one named must agree. stdin joins only where a - names it" },
+};
+static const gb_example examples_cat[] = {
+    { "Join two traces side by side on a new axis",
+      "" GB_CLI_PREFIX "spike n1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "cat axis=2 a.rsf b.rsf | " GB_CLI_PREFIX "in",
+      "n2=2", 0 },
+    { "A pipe joins where - names it",
+      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "cat axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
+      "1            1            1            2            2", 0 },
+};
 
 static const gb_param params_cp[] = {
     { NULL, NULL, NULL, NULL },
+};
+static const char desc_cp[] =
+    "The binary is copied byte for byte and the header is\n"
+    "rewritten, so the copy states its own binary location\n"
+    "rather than pointing at the original's.\n";
+static const char *const usage_cp[] = {
+    "" GB_CLI_PREFIX "cp in.rsf out.rsf",
+    "" GB_CLI_PREFIX "cp < in.rsf > out.rsf",
+};
+static const gb_input inputs_cp[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_cp[] = {
+    { "Copy, and the copy states its own binary",
+      "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "cp a.rsf b.rsf; " GB_CLI_PREFIX "attr want=total b.rsf",
+      "4", 0 },
 };
 
 static const gb_param params_cut[] = {
@@ -155,6 +235,24 @@ static const gb_param params_cut[] = {
       "highest coordinate to zero on axis 9, inclusive; n9 wins "
       "when both are given" },
 };
+static const char desc_cut[] =
+    "The complement of window: the same selection, erased in\n"
+    "place of extracted, the shape and header untouched. An\n"
+    "element is zeroed only where every axis selects it.\n"
+    "Float data only; run dd first for anything else.\n";
+static const char *const usage_cut[] = {
+    "" GB_CLI_PREFIX "cut [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "cut min1=0.2 max1=0.4 < in.rsf > out.rsf",
+};
+static const gb_input inputs_cut[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_cut[] = {
+    { "Zero the first three samples of six",
+      "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "cut f1=0 n1=3 | " GB_CLI_PREFIX "disfil",
+      "0            0            0            1            1", 0 },
+};
 
 static const gb_param params_dd[] = {
     { "type",        "enum",   NULL, "float, complex, int, or uchar" },
@@ -162,11 +260,52 @@ static const gb_param params_dd[] = {
     { "data_format", "string", NULL,
       "name the type and form together, e.g. xdr_float" },
 };
+static const char desc_dd[] =
+    "type and form default to the input's. Only float has an\n"
+    "ascii and an xdr form; naming either for another type is an\n"
+    "error rather than a silent no-op.\n"
+    "\n"
+    "Converting complex to a real type keeps the real part.\n"
+    "Converting a real type to complex sets the imaginary part\n"
+    "to zero. Narrowing to int truncates toward zero; narrowing\n"
+    "to uchar also clamps to 0..255.\n";
+static const char *const usage_dd[] = {
+    "" GB_CLI_PREFIX "dd type=<t> form=<f> < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "dd data_format=<d> in.rsf out.rsf",
+};
+static const gb_input inputs_dd[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_dd[] = {
+    { "Convert float data to int",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "dd type=int | " GB_CLI_PREFIX "in",
+      "type=int", 0 },
+    { "Write the values as text",
+      "" GB_CLI_PREFIX "spike n1=3 mag=2.5 | " GB_CLI_PREFIX "dd form=ascii | tail -1",
+      "2.5 2.5 2.5", 0 },
+};
 
 static const gb_param params_disfil[] = {
     { "number", "int", NULL,
       "values per line; 5 for real data, 3 for complex" },
     { "count",  "int", "0",  "stop after this many elements; 0 means all" },
+};
+static const char desc_disfil[] =
+    "Values are printed in storage order, axis 1 varying fastest,\n"
+    "each line prefixed with the index of its first element.\n";
+static const char *const usage_disfil[] = {
+    "" GB_CLI_PREFIX "disfil [file]",
+    "" GB_CLI_PREFIX "disfil < file",
+};
+static const gb_input inputs_disfil[] = {
+    { "file", "one", "any",
+      "the file to print; stdin when no file is named" },
+};
+static const gb_example examples_disfil[] = {
+    { "Print a short trace with its indices",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            0            0", 0 },
 };
 
 static const gb_param params_headermath[] = {
@@ -174,19 +313,90 @@ static const gb_param params_headermath[] = {
       "the expression; rows go by the names key1..keyN give them, "
       "and N is the trace index" },
 };
+static const char desc_headermath[] =
+    "Axis 1 holds one header row per trace; a header key\n"
+    "key3=\"offset\" names row 3, the expression uses those\n"
+    "names, and N is the 0-based trace index. One value comes\n"
+    "out per trace, float, with axis 1 collapsed to a single\n"
+    "sample. int and float tables both work; the operators and\n"
+    "functions are math's.\n";
+static const char *const usage_headermath[] = {
+    "" GB_CLI_PREFIX "headermath expr=\"offset/2\" hdr.rsf out.rsf",
+    "" GB_CLI_PREFIX "headermath expr=\"N+1\" < hdr.rsf > out.rsf",
+};
+static const gb_input inputs_headermath[] = {
+    { "hdr.rsf", "one", "int or float",
+      "a table with one header row per trace on axis 1, the rows named by the header keys key1=, key2=, ..." },
+};
+static const gb_example examples_headermath[] = {
+    { "Double a named header row and add the trace index",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "put key1=offset key2=cdp | " GB_CLI_PREFIX "headermath expr=\"offset*2+N\" | " GB_CLI_PREFIX "disfil",
+      "2            3            4", 0 },
+};
 
 static const gb_param params_in[] = {
     { "json", "bool", "false",
       "emit one json object per file instead of the text report" },
 };
+static const char desc_in[] =
+    "With no file arguments the header is read from stdin.\n";
+static const char *const usage_in[] = {
+    "" GB_CLI_PREFIX "in [file ...]",
+    "" GB_CLI_PREFIX "in < file",
+};
+static const gb_input inputs_in[] = {
+    { "file ...", "one or more", "any",
+      "the headers to describe; stdin when no file is named" },
+};
+static const gb_example examples_in[] = {
+    { "Describe a file",
+      "" GB_CLI_PREFIX "spike n1=100 d1=0.004 | " GB_CLI_PREFIX "in",
+      "n1=100         d1=0.004", 0 },
+};
 
 static const gb_param params_interleave[] = {
     { "axis", "int", "2", "axis whose planes alternate between the inputs" },
+};
+static const char desc_interleave[] =
+    "Every input must share one shape and one format; the axis\n"
+    "grows by the input count, its planes alternating a1 b1 a2\n"
+    "b2 ... The standard input joins only where a '-' names it.\n"
+    "The output is the standard output or -o; positionals are\n"
+    "all inputs.\n";
+static const char *const usage_interleave[] = {
+    "" GB_CLI_PREFIX "interleave [axis=2] a.rsf b.rsf ... > out.rsf",
+    "... | " GB_CLI_PREFIX "interleave axis=1 - b.rsf > out.rsf",
+};
+static const gb_input inputs_interleave[] = {
+    { "a.rsf b.rsf ...", "two or more", "any, all one shape and one format",
+      "the files whose planes alternate; stdin joins only where a - names it" },
+};
+static const gb_example examples_interleave[] = {
+    { "Alternate the samples of two traces",
+      "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "interleave axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
+      "1            2            1            2            1", 0 },
 };
 
 static const gb_param params_mask[] = {
     { "min", "float", NULL, "lowest value inside, inclusive" },
     { "max", "float", NULL, "highest value inside, inclusive" },
+};
+static const char desc_mask[] =
+    "The output is int data, one per element inside the bounds\n"
+    "and zero per element outside; at least one bound must be\n"
+    "given. Float data only; run dd first for anything else.\n";
+static const char *const usage_mask[] = {
+    "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",
+};
+static const gb_input inputs_mask[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_mask[] = {
+    { "One where a value is at least 1",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=1 | " GB_CLI_PREFIX "disfil",
+      "0            0            1            0            0", 0 },
 };
 
 static const gb_param params_math[] = {
@@ -258,6 +468,41 @@ static const gb_param params_math[] = {
     { "unit8",  "string", "km",       "unit of axis 8 when generating" },
     { "unit9",  "string", "km",       "unit of axis 9 when generating" },
 };
+static const char desc_math[] =
+    "Any name in the expression that is not input, x1..x9, or\n"
+    "pi is a file bound with name=file.rsf, sharing the input's\n"
+    "shape.\n"
+    "\n"
+    "Because output= is the expression, -o and --output do not\n"
+    "name the destination here: that is out=, a positional, or\n"
+    "the redirect.\n"
+    "\n"
+    "Operators + - * / ^ and the functions sin cos tan asin\n"
+    "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
+    "ceil. Arithmetic runs in double and writes float. Float\n"
+    "inputs only; run dd first.\n";
+static const char *const usage_math[] = {
+    "" GB_CLI_PREFIX "math output=\"input*2+1\" in.rsf out.rsf",
+    "" GB_CLI_PREFIX "math n1=100 output=\"sin(2*pi*x1)\" > out.rsf",
+    "" GB_CLI_PREFIX "math y=other.rsf output=\"input-y\" < in.rsf",
+};
+static const gb_input inputs_math[] = {
+    { "in.rsf", "one or none", "float",
+      "the data the expression calls input; with none, n1= and the d, o, label, unit parameters describe the cube to generate" },
+    { "name=file.rsf", "any number", "float, the shape of the input",
+      "a file bound to a name the expression uses; any name that is not input, x1..x9, or pi" },
+};
+static const gb_example examples_math[] = {
+    { "Generate a ramp from the coordinate",
+      "" GB_CLI_PREFIX "math n1=4 d1=1 output=\"x1*2\" | " GB_CLI_PREFIX "disfil",
+      "0            2            4            6", 0 },
+    { "Bind a second file to a name",
+      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math y=y.rsf output=\"input+y\" | " GB_CLI_PREFIX "disfil",
+      "6            6            6", 0 },
+    { "An unbound name is refused, not read from stdin",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math output=\"input+z\"",
+      "'z' in the expression is not the input, a coordinate, or pi", 1 },
+};
 
 static const gb_param params_noise[] = {
     { "seed",  "int",   "0",
@@ -269,6 +514,26 @@ static const gb_param params_noise[] = {
     { "range", "float", "1",      "half-width of the uniform noise" },
     { "mean",  "float", "0",      "mean of the noise" },
     { "rep",   "bool",  "false",  "replace the data instead of adding to it" },
+};
+static const char desc_noise[] =
+    "Deterministic by construction: runs repeat exactly, and\n"
+    "reproducing an experiment needs only the seed. No seed=\n"
+    "means seed=0, every time, never the clock: two runs without\n"
+    "a seed are identical, so give each realisation its own\n"
+    "(seed=1, seed=2, ...). Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_noise[] = {
+    "" GB_CLI_PREFIX "noise seed=1 var=0.01 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "noise type=uniform range=0.5 rep=y < in.rsf",
+};
+static const gb_input inputs_noise[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_noise[] = {
+    { "Noise is repeatable: the same seed, the same rms",
+      "" GB_CLI_PREFIX "spike n1=1000 mag=0 | " GB_CLI_PREFIX "noise seed=7 var=0.01 | " GB_CLI_PREFIX "attr want=rms",
+      "0.09750341", 0 },
 };
 
 static const gb_param params_pad[] = {
@@ -318,9 +583,50 @@ static const gb_param params_pad[] = {
     { "n9out", "int", "beg+n+end",
       "total samples on axis 9; sets end9 when that is not given" },
 };
+static const char desc_pad[] =
+    "Padding never removes anything: an n#out smaller than what\n"
+    "the axis holds is refused, before the output exists.\n";
+static const char *const usage_pad[] = {
+    "" GB_CLI_PREFIX "pad [beg1=...] [end1=...] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "pad n1out=512 < in.rsf > out.rsf",
+};
+static const gb_input inputs_pad[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_pad[] = {
+    { "Pad one zero before and two after",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pad beg1=1 end1=2 | " GB_CLI_PREFIX "disfil",
+      "0            1            1            1            0", 0 },
+};
 
 static const gb_param params_put[] = {
     { NULL, NULL, NULL, NULL },
+};
+static const char desc_put[] =
+    "  key=value     any header key; numbers stay numbers and\n"
+    "                anything else is written as a string\n"
+    "\n"
+    "The binary passes through untouched, so put can reshape\n"
+    "and relabel but never resize: the n1..n9 that come out\n"
+    "must multiply to the element count that went in. The keys\n"
+    "that describe the binary itself (in, esize, data_format)\n"
+    "are refused; dd changes those.\n";
+static const char *const usage_put[] = {
+    "" GB_CLI_PREFIX "put key=value ... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "put n1=12 n2=1 d1=0.002 < in.rsf > out.rsf",
+};
+static const gb_input inputs_put[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_put[] = {
+    { "Reshape six samples into three by two, and label the axis",
+      "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=3 n2=2 label1=Time | " GB_CLI_PREFIX "in",
+      "n1=3", 0 },
+    { "A reshape that changes the element count is refused",
+      "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=4",
+      "put never resizes", 1 },
 };
 
 static const gb_param params_reverse[] = {
@@ -330,6 +636,22 @@ static const gb_param params_reverse[] = {
     { "opt",   "bool", "true",
       "rewrite d and o so the coordinates follow the flip; opt=n "
       "leaves the header alone" },
+};
+static const char desc_reverse[] =
+    "With opt=y a flipped axis keeps its coordinates: d becomes\n"
+    "-d and o moves to the far end. The input is held in memory.\n";
+static const char *const usage_reverse[] = {
+    "" GB_CLI_PREFIX "reverse [which=1] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "reverse which=3 < in.rsf > out.rsf",
+};
+static const gb_input inputs_reverse[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_reverse[] = {
+    { "Flip axis 1",
+      "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "reverse which=1 | " GB_CLI_PREFIX "disfil",
+      "0            0            0            1", 0 },
 };
 
 static const gb_param params_rotate[] = {
@@ -352,6 +674,23 @@ static const gb_param params_rotate[] = {
     { "rot9", "int", "0",
       "samples to rotate axis 9 by; negative rotates the other way" },
 };
+static const char desc_rotate[] =
+    "What falls off one end comes back on the other. The header\n"
+    "does not change. Works on any element type; the input is\n"
+    "held in memory.\n";
+static const char *const usage_rotate[] = {
+    "" GB_CLI_PREFIX "rotate rot1=10 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "rotate rot2=-1 < in.rsf > out.rsf",
+};
+static const gb_input inputs_rotate[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_rotate[] = {
+    { "Rotate axis 1 by one sample",
+      "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "rotate rot1=1 | " GB_CLI_PREFIX "disfil",
+      "0            1            0            0", 0 },
+};
 
 static const gb_param params_scale[] = {
     { "dscale", "float", "1", "multiply every value by this" },
@@ -359,6 +698,26 @@ static const gb_param params_scale[] = {
     { "axis",   "int",   "0",
       "normalize instead: divide each block of the first axis..axis "
       "axes by its own largest magnitude" },
+};
+static const char desc_scale[] =
+    "One or the other: a constant and a normalization together\n"
+    "are refused. An all-zero block stays zero. Float data only;\n"
+    "run dd first for anything else.\n";
+static const char *const usage_scale[] = {
+    "" GB_CLI_PREFIX "scale dscale=2 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "scale axis=2 < in.rsf > out.rsf",
+};
+static const gb_input inputs_scale[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_scale[] = {
+    { "Multiply by a constant",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale dscale=2.5 | " GB_CLI_PREFIX "disfil",
+      "2.5          2.5          2.5", 0 },
+    { "Normalize each trace by its own peak",
+      "" GB_CLI_PREFIX "spike n1=3 k1=2 mag=4 | " GB_CLI_PREFIX "scale axis=1 | " GB_CLI_PREFIX "disfil",
+      "0            1            0", 0 },
 };
 
 static const gb_param params_smooth[] = {
@@ -391,12 +750,47 @@ static const gb_param params_smooth[] = {
       "alone" },
     { "repeat", "int", "1", "apply the whole smoothing this many times" },
 };
+static const char desc_smooth[] =
+    "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
+    "-(r-1)..r-1, one axis at a time. The edges mirror, so a\n"
+    "constant stays exactly constant. Float data only; run dd\n"
+    "first for anything else.\n";
+static const char *const usage_smooth[] = {
+    "" GB_CLI_PREFIX "smooth rect1=... [rect2=...] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "smooth rect1=3 < in.rsf > out.rsf",
+};
+static const gb_input inputs_smooth[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_smooth[] = {
+    { "A spike becomes a triangle",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "smooth rect1=2 | " GB_CLI_PREFIX "disfil",
+      "0         0.25          0.5         0.25            0", 0 },
+};
 
 static const gb_param params_sort[] = {
     { "order",    "enum", "desc", "desc or asc" },
     { "absolute", "bool", "true",
       "sort and write magnitudes; absolute=n keeps the signed "
       "values" },
+};
+static const char desc_sort[] =
+    "The whole file sorts as one sequence and refills the same\n"
+    "shape, which is what picking a threshold or a quantile\n"
+    "wants. Float data only; run dd first for anything else.\n";
+static const char *const usage_sort[] = {
+    "" GB_CLI_PREFIX "sort [order=desc] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "sort order=asc absolute=n < in.rsf > out.rsf",
+};
+static const gb_input inputs_sort[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_sort[] = {
+    { "Sort a whole file, largest first",
+      "" GB_CLI_PREFIX "spike n1=4 k1=2 mag=3 | " GB_CLI_PREFIX "sort | " GB_CLI_PREFIX "disfil",
+      "3            0            0            0", 0 },
 };
 
 static const gb_param params_spike[] = {
@@ -477,6 +871,27 @@ static const gb_param params_spike[] = {
       "1-based spike positions on axis 9, comma-separated, one per "
       "spike; 0 means every sample" },
 };
+static const char desc_spike[] =
+    "Coincident spikes add. A magnitude or position list shorter\n"
+    "than nsp repeats its last entry. With every k at 0, which is\n"
+    "the default, each spike covers the whole cube, so plain\n"
+    "`" GB_CLI_PREFIX "spike n1=100` is one hundred ones.\n";
+static const char *const usage_spike[] = {
+    "" GB_CLI_PREFIX "spike n1=... [n2=...] [out.rsf]",
+    "" GB_CLI_PREFIX "spike n1=... > out.rsf",
+};
+static const gb_input inputs_spike[] = {
+    { "(none)", "none", "-",
+      "a generator: n1= is required and n2..n9, d, o, label, and unit describe the cube" },
+};
+static const gb_example examples_spike[] = {
+    { "One spike of height 3 at sample 2",
+      "" GB_CLI_PREFIX "spike n1=5 k1=2 mag=3 | " GB_CLI_PREFIX "disfil",
+      "0            3            0            0            0", 0 },
+    { "Plain spike is all ones",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "attr want=total",
+      "4", 0 },
+};
 
 static const gb_param params_spray[] = {
     { "axis",  "int",    "2",
@@ -487,14 +902,65 @@ static const gb_param params_spray[] = {
     { "label", "string", NULL, "label of the new axis" },
     { "unit",  "string", NULL, "unit of the new axis" },
 };
+static const char desc_spray[] =
+    "Every value is copied n times along the new axis. Works on\n"
+    "any element type; the binary is moved by raw bytes.\n";
+static const char *const usage_spray[] = {
+    "" GB_CLI_PREFIX "spray axis=2 n=10 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "spray n=10 d=0.1 o=0 < in.rsf > out.rsf",
+};
+static const gb_input inputs_spray[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_spray[] = {
+    { "Copy a trace three times along a new axis",
+      "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "spray axis=2 n=3 | " GB_CLI_PREFIX "in",
+      "n2=3", 0 },
+};
 
 static const gb_param params_stack[] = {
     { "axis", "int",  "2",    "axis to collapse" },
     { "op",   "enum", "mean", "mean, sum, rms, min, max, or prod" },
 };
+static const char desc_stack[] =
+    "The axis stays in the header with one sample on it.\n"
+    "Arithmetic runs in double. Float data only; run dd first\n"
+    "for anything else.\n";
+static const char *const usage_stack[] = {
+    "" GB_CLI_PREFIX "stack [axis=2] [op=mean] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "stack op=rms < in.rsf > out.rsf",
+};
+static const gb_input inputs_stack[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_stack[] = {
+    { "Sum three traces into one",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 mag=2 | " GB_CLI_PREFIX "stack axis=2 op=sum | " GB_CLI_PREFIX "disfil",
+      "6            6", 0 },
+};
 
 static const gb_param params_transp[] = {
     { "plane", "int", "12", "the two axes to swap, as two digits, e.g. 13" },
+};
+static const char desc_transp[] =
+    "The axes trade places whole: n, d, o, label, and unit move\n"
+    "together. Naming an axis past the input's last treats it as\n"
+    "length one, so plane=13 on a 2-D file makes a 3-D one. The\n"
+    "input is held in memory.\n";
+static const char *const usage_transp[] = {
+    "" GB_CLI_PREFIX "transp [plane=12] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "transp plane=13 < in.rsf > out.rsf",
+};
+static const gb_input inputs_transp[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_transp[] = {
+    { "Swap the first two axes",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "transp plane=12 | " GB_CLI_PREFIX "in",
+      "n1=3", 0 },
 };
 
 static const gb_param params_window[] = {
@@ -609,60 +1075,181 @@ static const gb_param params_window[] = {
     { "squeeze", "bool",  "true",
       "move length-1 axes behind the others" },
 };
+static const char desc_window[] =
+    "Each output axis starts at o+f*d and is sampled at j*d.\n"
+    "An explicit f or n wins over min or max. A window that\n"
+    "selects nothing, or reaches outside the input, is refused\n"
+    "before the output exists.\n";
+static const char *const usage_window[] = {
+    "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",
+};
+static const gb_input inputs_window[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_window[] = {
+    { "Keep three samples starting at the third",
+      "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "window f1=2 n1=3 | " GB_CLI_PREFIX "in",
+      "n1=3           d1=0.1         o1=0.2", 0 },
+    { "A window past the end is refused before anything is written",
+      "" GB_CLI_PREFIX "spike n1=10 | " GB_CLI_PREFIX "window f1=8 n1=5",
+      "wants more than the axis holds", 1 },
+};
 
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
     { "add",       "Combine files element by element.",
-      params_add, NP(params_add), 0, gb_tool_add },
+      desc_add, usage_add, NP(usage_add),
+      params_add, NP(params_add),
+      inputs_add, NP(inputs_add),
+      examples_add, NP(examples_add),
+      NULL, 0, 0, gb_tool_add },
     { "attr",      "Report statistics over the values in a file.",
-      params_attr, NP(params_attr), 0, gb_tool_attr },
+      desc_attr, usage_attr, NP(usage_attr),
+      params_attr, NP(params_attr),
+      inputs_attr, NP(inputs_attr),
+      examples_attr, NP(examples_attr),
+      NULL, 0, 0, gb_tool_attr },
     { "cat",       "Concatenate files along an axis.",
-      params_cat, NP(params_cat), 0, gb_tool_cat },
+      desc_cat, usage_cat, NP(usage_cat),
+      params_cat, NP(params_cat),
+      inputs_cat, NP(inputs_cat),
+      examples_cat, NP(examples_cat),
+      NULL, 0, 0, gb_tool_cat },
     { "cp",        "Copy a file, header and binary.",
-      params_cp, 0, 0, gb_tool_cp },
+      desc_cp, usage_cp, NP(usage_cp),
+      params_cp, 0,
+      inputs_cp, NP(inputs_cp),
+      examples_cp, NP(examples_cp),
+      NULL, 0, 0, gb_tool_cp },
     { "cut",       "Zero a portion of a hypercube.",
-      params_cut, NP(params_cut), 0, gb_tool_cut },
+      desc_cut, usage_cut, NP(usage_cut),
+      params_cut, NP(params_cut),
+      inputs_cut, NP(inputs_cut),
+      examples_cut, NP(examples_cut),
+      NULL, 0, 0, gb_tool_cut },
     { "dd",        "Convert between element types and forms.",
-      params_dd, NP(params_dd), 0, gb_tool_dd },
+      desc_dd, usage_dd, NP(usage_dd),
+      params_dd, NP(params_dd),
+      inputs_dd, NP(inputs_dd),
+      examples_dd, NP(examples_dd),
+      NULL, 0, 0, gb_tool_dd },
     { "disfil",    "Print element values with their indices.",
-      params_disfil, NP(params_disfil), 0, gb_tool_disfil },
+      desc_disfil, usage_disfil, NP(usage_disfil),
+      params_disfil, NP(params_disfil),
+      inputs_disfil, NP(inputs_disfil),
+      examples_disfil, NP(examples_disfil),
+      NULL, 0, 0, gb_tool_disfil },
     { "headermath","Evaluate an expression over a table of trace headers.",
-      params_headermath, NP(params_headermath), 0, gb_tool_headermath },
+      desc_headermath, usage_headermath, NP(usage_headermath),
+      params_headermath, NP(params_headermath),
+      inputs_headermath, NP(inputs_headermath),
+      examples_headermath, NP(examples_headermath),
+      NULL, 0, 0, gb_tool_headermath },
     { "in",        "Report the shape, format, and size of a file.",
-      params_in, NP(params_in), 0, gb_tool_in },
+      desc_in, usage_in, NP(usage_in),
+      params_in, NP(params_in),
+      inputs_in, NP(inputs_in),
+      examples_in, NP(examples_in),
+      NULL, 0, 0, gb_tool_in },
     { "interleave","Merge files plane by plane along an axis.",
-      params_interleave, NP(params_interleave), 0, gb_tool_interleave },
+      desc_interleave, usage_interleave, NP(usage_interleave),
+      params_interleave, NP(params_interleave),
+      inputs_interleave, NP(inputs_interleave),
+      examples_interleave, NP(examples_interleave),
+      NULL, 0, 0, gb_tool_interleave },
     { "mask",      "One where a value is inside the bounds, zero outside.",
-      params_mask, NP(params_mask), 0, gb_tool_mask },
+      desc_mask, usage_mask, NP(usage_mask),
+      params_mask, NP(params_mask),
+      inputs_mask, NP(inputs_mask),
+      examples_mask, NP(examples_mask),
+      NULL, 0, 0, gb_tool_mask },
     { "math",      "Evaluate an expression over data and coordinates.",
-      params_math, NP(params_math), 1, gb_tool_math },
+      desc_math, usage_math, NP(usage_math),
+      params_math, NP(params_math),
+      inputs_math, NP(inputs_math),
+      examples_math, NP(examples_math),
+      NULL, 0, 1, gb_tool_math },
     { "noise",     "Add random noise, or replace the data with it.",
-      params_noise, NP(params_noise), 0, gb_tool_noise },
+      desc_noise, usage_noise, NP(usage_noise),
+      params_noise, NP(params_noise),
+      inputs_noise, NP(inputs_noise),
+      examples_noise, NP(examples_noise),
+      NULL, 0, 0, gb_tool_noise },
     { "pad",       "Pad a hypercube with zeros.",
-      params_pad, NP(params_pad), 0, gb_tool_pad },
+      desc_pad, usage_pad, NP(usage_pad),
+      params_pad, NP(params_pad),
+      inputs_pad, NP(inputs_pad),
+      examples_pad, NP(examples_pad),
+      NULL, 0, 0, gb_tool_pad },
     { "put",       "Set header keys, leaving the binary alone.",
-      params_put, 0, 1, gb_tool_put },
+      desc_put, usage_put, NP(usage_put),
+      params_put, 0,
+      inputs_put, NP(inputs_put),
+      examples_put, NP(examples_put),
+      NULL, 0, 1, gb_tool_put },
     { "reverse",   "Reverse one or more axes.",
-      params_reverse, NP(params_reverse), 0, gb_tool_reverse },
+      desc_reverse, usage_reverse, NP(usage_reverse),
+      params_reverse, NP(params_reverse),
+      inputs_reverse, NP(inputs_reverse),
+      examples_reverse, NP(examples_reverse),
+      NULL, 0, 0, gb_tool_reverse },
     { "rotate",    "Rotate axes cyclically.",
-      params_rotate, NP(params_rotate), 0, gb_tool_rotate },
+      desc_rotate, usage_rotate, NP(usage_rotate),
+      params_rotate, NP(params_rotate),
+      inputs_rotate, NP(inputs_rotate),
+      examples_rotate, NP(examples_rotate),
+      NULL, 0, 0, gb_tool_rotate },
     { "scale",     "Multiply by a constant, or normalize blockwise.",
-      params_scale, NP(params_scale), 0, gb_tool_scale },
+      desc_scale, usage_scale, NP(usage_scale),
+      params_scale, NP(params_scale),
+      inputs_scale, NP(inputs_scale),
+      examples_scale, NP(examples_scale),
+      NULL, 0, 0, gb_tool_scale },
     { "smooth",    "Triangle smoothing along any set of axes.",
-      params_smooth, NP(params_smooth), 0, gb_tool_smooth },
+      desc_smooth, usage_smooth, NP(usage_smooth),
+      params_smooth, NP(params_smooth),
+      inputs_smooth, NP(inputs_smooth),
+      examples_smooth, NP(examples_smooth),
+      NULL, 0, 0, gb_tool_smooth },
     { "sort",      "Sort the values of a file.",
-      params_sort, NP(params_sort), 0, gb_tool_sort },
+      desc_sort, usage_sort, NP(usage_sort),
+      params_sort, NP(params_sort),
+      inputs_sort, NP(inputs_sort),
+      examples_sort, NP(examples_sort),
+      NULL, 0, 0, gb_tool_sort },
     { "spike",     "Generate a hypercube of spikes on a zero background.",
-      params_spike, NP(params_spike), 0, gb_tool_spike },
+      desc_spike, usage_spike, NP(usage_spike),
+      params_spike, NP(params_spike),
+      inputs_spike, NP(inputs_spike),
+      examples_spike, NP(examples_spike),
+      NULL, 0, 0, gb_tool_spike },
     { "spray",     "Replicate data along a new axis.",
-      params_spray, NP(params_spray), 0, gb_tool_spray },
+      desc_spray, usage_spray, NP(usage_spray),
+      params_spray, NP(params_spray),
+      inputs_spray, NP(inputs_spray),
+      examples_spray, NP(examples_spray),
+      NULL, 0, 0, gb_tool_spray },
     { "stack",     "Collapse an axis to one sample.",
-      params_stack, NP(params_stack), 0, gb_tool_stack },
+      desc_stack, usage_stack, NP(usage_stack),
+      params_stack, NP(params_stack),
+      inputs_stack, NP(inputs_stack),
+      examples_stack, NP(examples_stack),
+      NULL, 0, 0, gb_tool_stack },
     { "transp",    "Swap two axes of a hypercube.",
-      params_transp, NP(params_transp), 0, gb_tool_transp },
+      desc_transp, usage_transp, NP(usage_transp),
+      params_transp, NP(params_transp),
+      inputs_transp, NP(inputs_transp),
+      examples_transp, NP(examples_transp),
+      NULL, 0, 0, gb_tool_transp },
     { "window",    "Keep a portion of a hypercube.",
-      params_window, NP(params_window), 0, gb_tool_window },
+      desc_window, usage_window, NP(usage_window),
+      params_window, NP(params_window),
+      inputs_window, NP(inputs_window),
+      examples_window, NP(examples_window),
+      NULL, 0, 0, gb_tool_window },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

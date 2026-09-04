@@ -12,22 +12,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Zero a portion of a hypercube.";
-
-static void usage(void)
-{
-    gbcli_usage_head("cut", summary);
-    fprintf(stderr,
-            "usage: %scut [n1=...] [f1=...] [j1=...] in.rsf out.rsf\n"
-            "       %scut min1=0.2 max1=0.4 < in.rsf > out.rsf\n"
-            "\n"
-            "The complement of window: the same selection, erased in\n"
-            "place of extracted, the shape and header untouched. An\n"
-            "element is zeroed only where every axis selects it.\n"
-            "Float data only; run dd first for anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_cut(int argc, char **argv)
 {
     gb_args   a;
@@ -58,8 +42,7 @@ int gb_tool_cut(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("cut"));
+        gbcli_usage(gb_tool_find("cut"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

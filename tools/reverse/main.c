@@ -13,20 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Reverse one or more axes.";
-
-static void usage(void)
-{
-    gbcli_usage_head("reverse", summary);
-    fprintf(stderr,
-            "usage: %sreverse [which=1] in.rsf out.rsf\n"
-            "       %sreverse which=3 < in.rsf > out.rsf\n"
-            "\n"
-            "With opt=y a flipped axis keeps its coordinates: d becomes\n"
-            "-d and o moves to the far end. The input is held in memory.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_reverse(int argc, char **argv)
 {
     gb_args        a;
@@ -59,8 +45,7 @@ int gb_tool_reverse(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("reverse"));
+        gbcli_usage(gb_tool_find("reverse"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

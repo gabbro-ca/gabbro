@@ -13,22 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Keep a portion of a hypercube.";
-
-static void usage(void)
-{
-    gbcli_usage_head("window", summary);
-    fprintf(stderr,
-            "usage: %swindow [n1=...] [f1=...] [j1=...] in.rsf out.rsf\n"
-            "       %swindow n1=400 j2=2 < in.rsf > out.rsf\n"
-            "\n"
-            "Each output axis starts at o+f*d and is sampled at j*d.\n"
-            "An explicit f or n wins over min or max. A window that\n"
-            "selects nothing, or reaches outside the input, is refused\n"
-            "before the output exists.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_window(int argc, char **argv)
 {
     gb_args        a;
@@ -62,8 +46,7 @@ int gb_tool_window(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("window"));
+        gbcli_usage(gb_tool_find("window"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

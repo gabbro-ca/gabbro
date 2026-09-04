@@ -5,6 +5,35 @@
 name    = "cat"
 summary = "Concatenate files along an axis."
 
+usage = [
+    "{gb}cat [axis=...] a.rsf b.rsf ... > out.rsf",
+    "... | {gb}cat axis=2 - b.rsf > out.rsf",
+]
+
+description = """
+Every other axis must agree across the inputs, and so must
+the data format; the output takes its header from the first
+input. A created axis gets d=1 and o=0. The standard input
+joins only where a '-' names it. The output is the standard
+output or -o; positionals are all inputs.
+"""
+
+[[input]]
+name   = "a.rsf b.rsf ..."
+count  = "one or more"
+format = "any, all one format"
+doc    = "the files to join; every axis but the one named must agree. stdin joins only where a - names it"
+
+[[example]]
+title   = "Join two traces side by side on a new axis"
+cmd     = "{gb}spike n1=3 > a.rsf; {gb}spike n1=3 mag=2 > b.rsf; {gb}cat axis=2 a.rsf b.rsf | {gb}in"
+expect  = "n2=2"
+
+[[example]]
+title   = "A pipe joins where - names it"
+cmd     = "{gb}spike n1=3 mag=2 > b.rsf; {gb}spike n1=3 | {gb}cat axis=1 - b.rsf | {gb}disfil"
+expect  = "1            1            1            2            2"
+
 [[param]]
 name = "axis"
 type = "int"

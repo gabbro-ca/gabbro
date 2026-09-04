@@ -5,6 +5,22 @@
 
 Replicate data along a new axis.
 
+```sh
+gbspray axis=2 n=10 in.rsf out.rsf
+gbspray n=10 d=0.1 o=0 < in.rsf > out.rsf
+```
+
+Every value is copied n times along the new axis. Works on
+any element type; the binary is moved by raw bytes.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `axis=` | int | 2 | where the new axis goes; the ones above shift up |
@@ -14,4 +30,20 @@ Replicate data along a new axis.
 | `label=` | string | `-` | label of the new axis |
 | `unit=` | string | `-` | unit of the new axis |
 
-Every tool also takes the universal options; `gbspray --help` shows usage and examples, `gbspray --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Copy a trace three times along a new axis**
+
+```sh
+gbspike n1=2 | gbspray axis=2 n=3 | gbin
+```
+
+prints:
+
+```
+n2=3
+```
+
+Every tool also takes the universal options (`gbspray --help` lists them); `gbspray --describe` emits this whole reference as json, `gb doc spray` prints it.

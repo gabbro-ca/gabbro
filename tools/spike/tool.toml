@@ -5,6 +5,34 @@
 name    = "spike"
 summary = "Generate a hypercube of spikes on a zero background."
 
+usage = [
+    "{gb}spike n1=... [n2=...] [out.rsf]",
+    "{gb}spike n1=... > out.rsf",
+]
+
+description = """
+Coincident spikes add. A magnitude or position list shorter
+than nsp repeats its last entry. With every k at 0, which is
+the default, each spike covers the whole cube, so plain
+`{gb}spike n1=100` is one hundred ones.
+"""
+
+[[input]]
+name   = "(none)"
+count  = "none"
+format = "-"
+doc    = "a generator: n1= is required and n2..n9, d, o, label, and unit describe the cube"
+
+[[example]]
+title   = "One spike of height 3 at sample 2"
+cmd     = "{gb}spike n1=5 k1=2 mag=3 | {gb}disfil"
+expect  = "0            3            0            0            0"
+
+[[example]]
+title   = "Plain spike is all ones"
+cmd     = "{gb}spike n1=4 | {gb}attr want=total"
+expect  = "4"
+
 [[param]]
 name = "n1"
 type = "int"

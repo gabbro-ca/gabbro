@@ -5,6 +5,24 @@
 
 Generate a hypercube of spikes on a zero background.
 
+```sh
+gbspike n1=... [n2=...] [out.rsf]
+gbspike n1=... > out.rsf
+```
+
+Coincident spikes add. A magnitude or position list shorter
+than nsp repeats its last entry. With every k at 0, which is
+the default, each spike covers the whole cube, so plain
+`gbspike n1=100` is one hundred ones.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `(none)` | none | - | a generator: n1= is required and n2..n9, d, o, label, and unit describe the cube |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `n1=` | int | `-` | samples on axis 1, required |
@@ -64,4 +82,32 @@ Generate a hypercube of spikes on a zero background.
 | `k8=` | string | 0 | 1-based spike positions on axis 8, comma-separated, one per spike; 0 means every sample |
 | `k9=` | string | 0 | 1-based spike positions on axis 9, comma-separated, one per spike; 0 means every sample |
 
-Every tool also takes the universal options; `gbspike --help` shows usage and examples, `gbspike --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**One spike of height 3 at sample 2**
+
+```sh
+gbspike n1=5 k1=2 mag=3 | gbdisfil
+```
+
+prints:
+
+```
+0            3            0            0            0
+```
+
+**Plain spike is all ones**
+
+```sh
+gbspike n1=4 | gbattr want=total
+```
+
+prints:
+
+```
+4
+```
+
+Every tool also takes the universal options (`gbspike --help` lists them); `gbspike --describe` emits this whole reference as json, `gb doc spike` prints it.

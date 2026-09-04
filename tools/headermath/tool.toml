@@ -5,6 +5,31 @@
 name    = "headermath"
 summary = "Evaluate an expression over a table of trace headers."
 
+usage = [
+    "{gb}headermath expr=\"offset/2\" hdr.rsf out.rsf",
+    "{gb}headermath expr=\"N+1\" < hdr.rsf > out.rsf",
+]
+
+description = """
+Axis 1 holds one header row per trace; a header key
+key3="offset" names row 3, the expression uses those
+names, and N is the 0-based trace index. One value comes
+out per trace, float, with axis 1 collapsed to a single
+sample. int and float tables both work; the operators and
+functions are math's.
+"""
+
+[[input]]
+name   = "hdr.rsf"
+count  = "one"
+format = "int or float"
+doc    = "a table with one header row per trace on axis 1, the rows named by the header keys key1=, key2=, ..."
+
+[[example]]
+title   = "Double a named header row and add the trace index"
+cmd     = "{gb}spike n1=2 n2=3 | {gb}put key1=offset key2=cdp | {gb}headermath expr=\"offset*2+N\" | {gb}disfil"
+expect  = "2            3            4"
+
 [[param]]
 name = "expr"
 type = "string"

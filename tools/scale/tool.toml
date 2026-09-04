@@ -5,6 +5,33 @@
 name    = "scale"
 summary = "Multiply by a constant, or normalize blockwise."
 
+usage = [
+    "{gb}scale dscale=2 in.rsf out.rsf",
+    "{gb}scale axis=2 < in.rsf > out.rsf",
+]
+
+description = """
+One or the other: a constant and a normalization together
+are refused. An all-zero block stays zero. Float data only;
+run dd first for anything else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "Multiply by a constant"
+cmd     = "{gb}spike n1=3 | {gb}scale dscale=2.5 | {gb}disfil"
+expect  = "2.5          2.5          2.5"
+
+[[example]]
+title   = "Normalize each trace by its own peak"
+cmd     = "{gb}spike n1=3 k1=2 mag=4 | {gb}scale axis=1 | {gb}disfil"
+expect  = "0            1            0"
+
 [[param]]
 name = "dscale"
 type = "float"

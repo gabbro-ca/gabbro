@@ -5,6 +5,34 @@
 
 Evaluate an expression over data and coordinates.
 
+```sh
+gbmath output="input*2+1" in.rsf out.rsf
+gbmath n1=100 output="sin(2*pi*x1)" > out.rsf
+gbmath y=other.rsf output="input-y" < in.rsf
+```
+
+Any name in the expression that is not input, x1..x9, or
+pi is a file bound with name=file.rsf, sharing the input's
+shape.
+
+Because output= is the expression, -o and --output do not
+name the destination here: that is out=, a positional, or
+the redirect.
+
+Operators + - * / ^ and the functions sin cos tan asin
+acos atan sinh cosh tanh exp log log10 sqrt abs floor
+ceil. Arithmetic runs in double and writes float. Float
+inputs only; run dd first.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one or none | float | the data the expression calls input; with none, n1= and the d, o, label, unit parameters describe the cube to generate |
+| `name=file.rsf` | any number | float, the shape of the input | a file bound to a name the expression uses; any name that is not input, x1..x9, or pi |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `output=` | string | `-` | the expression; input is the data, x1..x9 the coordinates, pi itself |
@@ -55,6 +83,46 @@ Evaluate an expression over data and coordinates.
 | `unit8=` | string | km | unit of axis 8 when generating |
 | `unit9=` | string | km | unit of axis 9 when generating |
 
-Any other key is accepted; `gbmath --help` says what they mean here.
+Any other key is accepted; the text above says what they mean here.
 
-Every tool also takes the universal options; `gbmath --help` shows usage and examples, `gbmath --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Generate a ramp from the coordinate**
+
+```sh
+gbmath n1=4 d1=1 output="x1*2" | gbdisfil
+```
+
+prints:
+
+```
+0            2            4            6
+```
+
+**Bind a second file to a name**
+
+```sh
+gbspike n1=3 mag=5 > y.rsf; gbspike n1=3 | gbmath y=y.rsf output="input+y" | gbdisfil
+```
+
+prints:
+
+```
+6            6            6
+```
+
+**An unbound name is refused, not read from stdin**
+
+```sh
+gbspike n1=3 | gbmath output="input+z"
+```
+
+refuses with:
+
+```
+'z' in the expression is not the input, a coordinate, or pi
+```
+
+Every tool also takes the universal options (`gbmath --help` lists them); `gbmath --describe` emits this whole reference as json, `gb doc math` prints it.

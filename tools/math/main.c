@@ -13,32 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary =
-    "Evaluate an expression over data and coordinates.";
-
-static void usage(void)
-{
-    gbcli_usage_head("math", summary);
-    fprintf(stderr,
-            "usage: %smath output=\"input*2+1\" in.rsf out.rsf\n"
-            "       %smath n1=100 output=\"sin(2*pi*x1)\" > out.rsf\n"
-            "       %smath y=other.rsf output=\"input-y\" < in.rsf\n"
-            "\n"
-            "Any name in the expression that is not input, x1..x9, or\n"
-            "pi is a file bound with name=file.rsf, sharing the input's\n"
-            "shape.\n"
-            "\n"
-            "Because output= is the expression, -o and --output do not\n"
-            "name the destination here: that is out=, a positional, or\n"
-            "the redirect.\n"
-            "\n"
-            "Operators + - * / ^ and the functions sin cos tan asin\n"
-            "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
-            "ceil. Arithmetic runs in double and writes float. Float\n"
-            "inputs only; run dd first.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 /* what each variable slot of the compiled expression names here:
  * the input data, one coordinate axis, or a bound file. */
 enum { V_INPUT, V_COORD, V_FILE };
@@ -87,8 +61,7 @@ int gb_tool_math(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("math"));
+        gbcli_usage(gb_tool_find("math"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

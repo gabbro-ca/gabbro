@@ -5,6 +5,31 @@
 name    = "noise"
 summary = "Add random noise, or replace the data with it."
 
+usage = [
+    "{gb}noise seed=1 var=0.01 in.rsf out.rsf",
+    "{gb}noise type=uniform range=0.5 rep=y < in.rsf",
+]
+
+description = """
+Deterministic by construction: runs repeat exactly, and
+reproducing an experiment needs only the seed. No seed=
+means seed=0, every time, never the clock: two runs without
+a seed are identical, so give each realisation its own
+(seed=1, seed=2, ...). Float data only; run dd first for
+anything else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "Noise is repeatable: the same seed, the same rms"
+cmd     = "{gb}spike n1=1000 mag=0 | {gb}noise seed=7 var=0.01 | {gb}attr want=rms"
+expect  = "0.09750341"
+
 [[param]]
 name = "seed"
 type = "int"

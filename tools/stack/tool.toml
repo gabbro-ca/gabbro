@@ -5,6 +5,28 @@
 name    = "stack"
 summary = "Collapse an axis to one sample."
 
+usage = [
+    "{gb}stack [axis=2] [op=mean] in.rsf out.rsf",
+    "{gb}stack op=rms < in.rsf > out.rsf",
+]
+
+description = """
+The axis stays in the header with one sample on it.
+Arithmetic runs in double. Float data only; run dd first
+for anything else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "Sum three traces into one"
+cmd     = "{gb}spike n1=2 n2=3 mag=2 | {gb}stack axis=2 op=sum | {gb}disfil"
+expect  = "6            6"
+
 [[param]]
 name = "axis"
 type = "int"

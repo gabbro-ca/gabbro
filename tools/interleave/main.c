@@ -13,23 +13,6 @@
 
 #define MAXIN 64
 
-static const char *summary = "Merge files plane by plane along an axis.";
-
-static void usage(void)
-{
-    gbcli_usage_head("interleave", summary);
-    fprintf(stderr,
-            "usage: %sinterleave [axis=2] a.rsf b.rsf ... > out.rsf\n"
-            "       ... | %sinterleave axis=1 - b.rsf > out.rsf\n"
-            "\n"
-            "Every input must share one shape and one format; the axis\n"
-            "grows by the input count, its planes alternating a1 b1 a2\n"
-            "b2 ... The standard input joins only where a '-' names it.\n"
-            "The output is the standard output or -o; positionals are\n"
-            "all inputs.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_interleave(int argc, char **argv)
 {
     gb_args        a;
@@ -59,8 +42,7 @@ int gb_tool_interleave(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("interleave"));
+        gbcli_usage(gb_tool_find("interleave"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

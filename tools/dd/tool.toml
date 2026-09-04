@@ -5,6 +5,38 @@
 name    = "dd"
 summary = "Convert between element types and forms."
 
+usage = [
+    "{gb}dd type=<t> form=<f> < in.rsf > out.rsf",
+    "{gb}dd data_format=<d> in.rsf out.rsf",
+]
+
+description = """
+type and form default to the input's. Only float has an
+ascii and an xdr form; naming either for another type is an
+error rather than a silent no-op.
+
+Converting complex to a real type keeps the real part.
+Converting a real type to complex sets the imaginary part
+to zero. Narrowing to int truncates toward zero; narrowing
+to uchar also clamps to 0..255.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Convert float data to int"
+cmd     = "{gb}spike n1=3 | {gb}dd type=int | {gb}in"
+expect  = "type=int"
+
+[[example]]
+title   = "Write the values as text"
+cmd     = "{gb}spike n1=3 mag=2.5 | {gb}dd form=ascii | tail -1"
+expect  = "2.5 2.5 2.5"
+
 [[param]]
 name = "type"
 type = "enum"

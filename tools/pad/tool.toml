@@ -5,6 +5,27 @@
 name    = "pad"
 summary = "Pad a hypercube with zeros."
 
+usage = [
+    "{gb}pad [beg1=...] [end1=...] in.rsf out.rsf",
+    "{gb}pad n1out=512 < in.rsf > out.rsf",
+]
+
+description = """
+Padding never removes anything: an n#out smaller than what
+the axis holds is refused, before the output exists.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Pad one zero before and two after"
+cmd     = "{gb}spike n1=3 | {gb}pad beg1=1 end1=2 | {gb}disfil"
+expect  = "0            1            1            1            0"
+
 [[param]]
 name = "beg1"
 type = "int"

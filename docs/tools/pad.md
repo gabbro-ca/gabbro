@@ -5,6 +5,22 @@
 
 Pad a hypercube with zeros.
 
+```sh
+gbpad [beg1=...] [end1=...] in.rsf out.rsf
+gbpad n1out=512 < in.rsf > out.rsf
+```
+
+Padding never removes anything: an n#out smaller than what
+the axis holds is refused, before the output exists.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `beg1=` | int | 0 | zeros before axis 1; the origin moves with them |
@@ -35,4 +51,20 @@ Pad a hypercube with zeros.
 | `n8out=` | int | beg+n+end | total samples on axis 8; sets end8 when that is not given |
 | `n9out=` | int | beg+n+end | total samples on axis 9; sets end9 when that is not given |
 
-Every tool also takes the universal options; `gbpad --help` shows usage and examples, `gbpad --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Pad one zero before and two after**
+
+```sh
+gbspike n1=3 | gbpad beg1=1 end1=2 | gbdisfil
+```
+
+prints:
+
+```
+0            1            1            1            0
+```
+
+Every tool also takes the universal options (`gbpad --help` lists them); `gbpad --describe` emits this whole reference as json, `gb doc pad` prints it.

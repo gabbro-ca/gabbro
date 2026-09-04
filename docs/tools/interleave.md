@@ -5,8 +5,43 @@
 
 Merge files plane by plane along an axis.
 
+```sh
+gbinterleave [axis=2] a.rsf b.rsf ... > out.rsf
+... | gbinterleave axis=1 - b.rsf > out.rsf
+```
+
+Every input must share one shape and one format; the axis
+grows by the input count, its planes alternating a1 b1 a2
+b2 ... The standard input joins only where a '-' names it.
+The output is the standard output or -o; positionals are
+all inputs.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `a.rsf b.rsf ...` | two or more | any, all one shape and one format | the files whose planes alternate; stdin joins only where a - names it |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `axis=` | int | 2 | axis whose planes alternate between the inputs |
 
-Every tool also takes the universal options; `gbinterleave --help` shows usage and examples, `gbinterleave --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Alternate the samples of two traces**
+
+```sh
+gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbinterleave axis=1 - b.rsf | gbdisfil
+```
+
+prints:
+
+```
+1            2            1            2            1
+```
+
+Every tool also takes the universal options (`gbinterleave --help` lists them); `gbinterleave --describe` emits this whole reference as json, `gb doc interleave` prints it.

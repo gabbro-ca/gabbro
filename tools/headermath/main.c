@@ -13,25 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary =
-    "Evaluate an expression over a table of trace headers.";
-
-static void usage(void)
-{
-    gbcli_usage_head("headermath", summary);
-    fprintf(stderr,
-            "usage: %sheadermath expr=\"offset/2\" hdr.rsf out.rsf\n"
-            "       %sheadermath expr=\"N+1\" < hdr.rsf > out.rsf\n"
-            "\n"
-            "Axis 1 holds one header row per trace; a header key\n"
-            "key3=\"offset\" names row 3, the expression uses those\n"
-            "names, and N is the 0-based trace index. One value comes\n"
-            "out per trace, float, with axis 1 collapsed to a single\n"
-            "sample. int and float tables both work; the operators and\n"
-            "functions are math's.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_headermath(int argc, char **argv)
 {
     gb_args     a;
@@ -65,8 +46,7 @@ int gb_tool_headermath(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("headermath"));
+        gbcli_usage(gb_tool_find("headermath"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

@@ -5,9 +5,42 @@
 
 One where a value is inside the bounds, zero outside.
 
+```sh
+gbmask min=0 [max=1] in.rsf out.rsf
+gbmask max=0.5 < in.rsf > out.rsf
+```
+
+The output is int data, one per element inside the bounds
+and zero per element outside; at least one bound must be
+given. Float data only; run dd first for anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `min=` | float | `-` | lowest value inside, inclusive |
 | `max=` | float | `-` | highest value inside, inclusive |
 
-Every tool also takes the universal options; `gbmask --help` shows usage and examples, `gbmask --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**One where a value is at least 1**
+
+```sh
+gbspike n1=5 k1=3 mag=5 | gbmask min=1 | gbdisfil
+```
+
+prints:
+
+```
+0            0            1            0            0
+```
+
+Every tool also takes the universal options (`gbmask --help` lists them); `gbmask --describe` emits this whole reference as json, `gb doc mask` prints it.

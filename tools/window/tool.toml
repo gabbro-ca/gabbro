@@ -5,6 +5,35 @@
 name    = "window"
 summary = "Keep a portion of a hypercube."
 
+usage = [
+    "{gb}window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
+    "{gb}window n1=400 j2=2 < in.rsf > out.rsf",
+]
+
+description = """
+Each output axis starts at o+f*d and is sampled at j*d.
+An explicit f or n wins over min or max. A window that
+selects nothing, or reaches outside the input, is refused
+before the output exists.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Keep three samples starting at the third"
+cmd     = "{gb}spike n1=10 d1=0.1 | {gb}window f1=2 n1=3 | {gb}in"
+expect  = "n1=3           d1=0.1         o1=0.2"
+
+[[example]]
+title   = "A window past the end is refused before anything is written"
+cmd     = "{gb}spike n1=10 | {gb}window f1=8 n1=5"
+expect  = "wants more than the axis holds"
+refuses = true
+
 [[param]]
 name = "n1"
 type = "int"

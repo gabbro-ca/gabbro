@@ -5,10 +5,56 @@
 
 Combine files element by element.
 
+```sh
+gbadd a.rsf b.rsf ... > out.rsf
+... | gbadd mode=mul scale=1,-1 - b.rsf > out.rsf
+```
+
+Each input becomes scale*(value+add) and the results are
+combined in order. Every input must share one shape and a
+float format; run dd first for anything else. The standard
+input joins only where a '-' names it.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `a.rsf b.rsf ...` | one or more | float, all one shape | the files to combine, in order; stdin joins only where a - names it |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `mode=` | enum | add | add, mul, or div |
 | `scale=` | string | 1 | factors, comma-separated, one per input; a short list repeats its last entry |
 | `add=` | string | 0 | constants added to each input before its factor, same list rules |
 
-Every tool also takes the universal options; `gbadd --help` shows usage and examples, `gbadd --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Subtract one file from another**
+
+```sh
+gbspike n1=4 mag=1 > a.rsf; gbspike n1=4 mag=2 > b.rsf; gbadd scale=1,-1 a.rsf b.rsf | gbdisfil
+```
+
+prints:
+
+```
+-1           -1           -1           -1
+```
+
+**Shapes that differ are refused**
+
+```sh
+gbspike n1=4 > a.rsf; gbspike n1=5 > b.rsf; gbadd a.rsf b.rsf
+```
+
+refuses with:
+
+```
+input 2 has n1=5, the first has 4
+```
+
+Every tool also takes the universal options (`gbadd --help` lists them); `gbadd --describe` emits this whole reference as json, `gb doc add` prints it.

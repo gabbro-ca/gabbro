@@ -5,6 +5,33 @@
 name    = "attr"
 summary = "Report statistics over the values in a file."
 
+usage = [
+    "{gb}attr [file]",
+    "{gb}attr < file",
+]
+
+description = """
+For complex data the scalar statistics are taken over
+amplitude, and the extremes are reported separately for the
+real and the imaginary part.
+"""
+
+[[input]]
+name   = "file"
+count  = "one"
+format = "any"
+doc    = "the file to report on; stdin when no file is named"
+
+[[example]]
+title   = "Statistics of a cube with one spike"
+cmd     = "{gb}spike n1=6 k1=3 mag=2 | {gb}attr"
+expect  = "max = 2 at 3"
+
+[[example]]
+title   = "One statistic, bare, for a script"
+cmd     = "{gb}spike n1=6 | {gb}attr want=total"
+expect  = "6"
+
 [[param]]
 name = "want"
 type = "enum"

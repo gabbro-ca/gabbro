@@ -26,19 +26,6 @@
 #define COL_O     34
 #define COL_LABEL 48
 
-static const char *summary = "Report the shape, format, and size of a file.";
-
-static void usage(void)
-{
-    gbcli_usage_head("in", summary);
-    fprintf(stderr,
-            "usage: %sin [file ...]\n"
-            "       %sin < file\n"
-            "\n"
-            "With no file arguments the header is read from stdin.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 /* pad from the current column out to `to`. a field that has already
  * overrun its column still gets one space, so that an unusually long
  * value degrades the alignment instead of running two fields together. */
@@ -349,8 +336,7 @@ int gb_tool_in(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("in"));
+        gbcli_usage(gb_tool_find("in"), a.help);
         gbcli_free(&a);
         return a.help ? 0 : 1;
     }

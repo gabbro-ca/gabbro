@@ -13,21 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Sort the values of a file.";
-
-static void usage(void)
-{
-    gbcli_usage_head("sort", summary);
-    fprintf(stderr,
-            "usage: %ssort [order=desc] in.rsf out.rsf\n"
-            "       %ssort order=asc absolute=n < in.rsf > out.rsf\n"
-            "\n"
-            "The whole file sorts as one sequence and refills the same\n"
-            "shape, which is what picking a threshold or a quantile\n"
-            "wants. Float data only; run dd first for anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 static int cmp_asc(const void *pa, const void *pb)
 {
     float x = *(const float *)pa;
@@ -70,8 +55,7 @@ int gb_tool_sort(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("sort"));
+        gbcli_usage(gb_tool_find("sort"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

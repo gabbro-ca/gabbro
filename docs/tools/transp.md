@@ -5,8 +5,42 @@
 
 Swap two axes of a hypercube.
 
+```sh
+gbtransp [plane=12] in.rsf out.rsf
+gbtransp plane=13 < in.rsf > out.rsf
+```
+
+The axes trade places whole: n, d, o, label, and unit move
+together. Naming an axis past the input's last treats it as
+length one, so plane=13 on a 2-D file makes a 3-D one. The
+input is held in memory.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `plane=` | int | 12 | the two axes to swap, as two digits, e.g. 13 |
 
-Every tool also takes the universal options; `gbtransp --help` shows usage and examples, `gbtransp --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Swap the first two axes**
+
+```sh
+gbspike n1=2 n2=3 | gbtransp plane=12 | gbin
+```
+
+prints:
+
+```
+n1=3
+```
+
+Every tool also takes the universal options (`gbtransp --help` lists them); `gbtransp --describe` emits this whole reference as json, `gb doc transp` prints it.

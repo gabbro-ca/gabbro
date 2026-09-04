@@ -15,22 +15,6 @@
 #define CHUNK 16384
 #define MAXIN 64
 
-static const char *summary = "Combine files element by element.";
-
-static void usage(void)
-{
-    gbcli_usage_head("add", summary);
-    fprintf(stderr,
-            "usage: %sadd a.rsf b.rsf ... > out.rsf\n"
-            "       ... | %sadd mode=mul scale=1,-1 - b.rsf > out.rsf\n"
-            "\n"
-            "Each input becomes scale*(value+add) and the results are\n"
-            "combined in order. Every input must share one shape and a\n"
-            "float format; run dd first for anything else. The standard\n"
-            "input joins only where a '-' names it.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_add(int argc, char **argv)
 {
     gb_args     a;
@@ -62,8 +46,7 @@ int gb_tool_add(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("add"));
+        gbcli_usage(gb_tool_find("add"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

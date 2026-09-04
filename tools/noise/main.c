@@ -17,25 +17,6 @@
 
 #define CHUNK 65536
 
-static const char *summary =
-    "Add random noise, or replace the data with it.";
-
-static void usage(void)
-{
-    gbcli_usage_head("noise", summary);
-    fprintf(stderr,
-            "usage: %snoise seed=1 var=0.01 in.rsf out.rsf\n"
-            "       %snoise type=uniform range=0.5 rep=y < in.rsf\n"
-            "\n"
-            "Deterministic by construction: runs repeat exactly, and\n"
-            "reproducing an experiment needs only the seed. No seed=\n"
-            "means seed=0, every time, never the clock: two runs without\n"
-            "a seed are identical, so give each realisation its own\n"
-            "(seed=1, seed=2, ...). Float data only; run dd first for\n"
-            "anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 /* splitmix64: one 64-bit state, one mix per draw. */
 static uint64_t next64(uint64_t *s)
 {
@@ -107,8 +88,7 @@ int gb_tool_noise(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("noise"));
+        gbcli_usage(gb_tool_find("noise"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

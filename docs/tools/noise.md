@@ -5,6 +5,26 @@
 
 Add random noise, or replace the data with it.
 
+```sh
+gbnoise seed=1 var=0.01 in.rsf out.rsf
+gbnoise type=uniform range=0.5 rep=y < in.rsf
+```
+
+Deterministic by construction: runs repeat exactly, and
+reproducing an experiment needs only the seed. No seed=
+means seed=0, every time, never the clock: two runs without
+a seed are identical, so give each realisation its own
+(seed=1, seed=2, ...). Float data only; run dd first for
+anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `seed=` | int | 0 | random seed; the same seed always makes the same noise, and with no seed= given it is 0 every run: two runs without a seed are identical, so give each realisation its own seed |
@@ -14,4 +34,20 @@ Add random noise, or replace the data with it.
 | `mean=` | float | 0 | mean of the noise |
 | `rep=` | bool | false | replace the data instead of adding to it |
 
-Every tool also takes the universal options; `gbnoise --help` shows usage and examples, `gbnoise --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Noise is repeatable: the same seed, the same rms**
+
+```sh
+gbspike n1=1000 mag=0 | gbnoise seed=7 var=0.01 | gbattr want=rms
+```
+
+prints:
+
+```
+0.09750341
+```
+
+Every tool also takes the universal options (`gbnoise --help` lists them); `gbnoise --describe` emits this whole reference as json, `gb doc noise` prints it.

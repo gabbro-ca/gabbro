@@ -23,16 +23,22 @@ static const gb_param test_params[] = {
     { "label1", "string", NULL,    "a string"        },
 };
 
+static const char *const test_usage[] = { "t in.rsf out.rsf" };
+
 static const gb_tool test_tool = {
-    "t", "a tool that exists only in this test",
-    test_params, (int)(sizeof test_params / sizeof test_params[0]), 0, NULL
+    "t", "a tool that exists only in this test", "a description\n",
+    test_usage, 1,
+    test_params, (int)(sizeof test_params / sizeof test_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL
 };
 
 /* the same tool with its parameters left open, which is how put
  * accepts the keys it exists to set. */
 static const gb_tool open_tool = {
-    "t", "a tool that exists only in this test",
-    test_params, (int)(sizeof test_params / sizeof test_params[0]), 1, NULL
+    "t", "a tool that exists only in this test", "a description\n",
+    test_usage, 1,
+    test_params, (int)(sizeof test_params / sizeof test_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 1, NULL
 };
 
 static void parse(gb_args *a, int argc, char **argv)

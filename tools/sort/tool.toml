@@ -5,6 +5,28 @@
 name    = "sort"
 summary = "Sort the values of a file."
 
+usage = [
+    "{gb}sort [order=desc] in.rsf out.rsf",
+    "{gb}sort order=asc absolute=n < in.rsf > out.rsf",
+]
+
+description = """
+The whole file sorts as one sequence and refills the same
+shape, which is what picking a threshold or a quantile
+wants. Float data only; run dd first for anything else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "Sort a whole file, largest first"
+cmd     = "{gb}spike n1=4 k1=2 mag=3 | {gb}sort | {gb}disfil"
+expect  = "3            0            0            0"
+
 [[param]]
 name = "order"
 type = "enum"

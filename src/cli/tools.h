@@ -27,15 +27,44 @@ typedef struct {
 
 typedef int (*gb_tool_fn)(int argc, char **argv);
 
+/* what a tool reads: how many files, in what format, and what they
+ * must have in common. the answer to "what does this tool expect of
+ * its inputs", stated once in the toml and printed by --help. */
+typedef struct {
+    const char *name;       /* as the usage line spells it: in.rsf   */
+    const char *count;      /* none, one, one or none, one or more.. */
+    const char *format;     /* float, any, int or float, ...         */
+    const char *doc;
+} gb_input;
+
+/* a worked example: a command and what it prints. every one runs in
+ * ci (scripts/test_examples.py), so a manual never shows a command
+ * that no longer works. */
+typedef struct {
+    const char *title;
+    const char *cmd;
+    const char *expect;     /* a line of the output, or of stderr    */
+    int         refuses;    /* the example shows a refusal            */
+} gb_example;
+
 /* tagged, so that gbcli.h can forward-declare it without pulling this
  * header in and without the tag naming a different, incomplete type. */
 typedef struct gb_tool {
-    const char     *name;
-    const char     *summary;
-    const gb_param *params;
-    int             nparams;
-    int             open_params;    /* accepts keys it does not declare */
-    gb_tool_fn      run;
+    const char        *name;
+    const char        *summary;
+    const char        *description;
+    const char *const *usage;
+    int                nusage;
+    const gb_param    *params;
+    int                nparams;
+    const gb_input    *inputs;
+    int                ninputs;
+    const gb_example  *examples;
+    int                nexamples;
+    const char *const *references;
+    int                nreferences;
+    int                open_params;    /* accepts keys it does not declare */
+    gb_tool_fn         run;
 } gb_tool;
 
 extern const gb_tool gb_tools[];

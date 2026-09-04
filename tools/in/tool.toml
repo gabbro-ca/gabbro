@@ -5,6 +5,26 @@
 name    = "in"
 summary = "Report the shape, format, and size of a file."
 
+usage = [
+    "{gb}in [file ...]",
+    "{gb}in < file",
+]
+
+description = """
+With no file arguments the header is read from stdin.
+"""
+
+[[input]]
+name   = "file ..."
+count  = "one or more"
+format = "any"
+doc    = "the headers to describe; stdin when no file is named"
+
+[[example]]
+title   = "Describe a file"
+cmd     = "{gb}spike n1=100 d1=0.004 | {gb}in"
+expect  = "n1=100         d1=0.004"
+
 [[param]]
 name = "json"
 type = "bool"

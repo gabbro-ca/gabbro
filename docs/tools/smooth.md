@@ -5,6 +5,24 @@
 
 Triangle smoothing along any set of axes.
 
+```sh
+gbsmooth rect1=... [rect2=...] in.rsf out.rsf
+gbsmooth rect1=3 < in.rsf > out.rsf
+```
+
+rect=r averages with the weights (r-|lag|)/r^2 over lags
+-(r-1)..r-1, one axis at a time. The edges mirror, so a
+constant stays exactly constant. Float data only; run dd
+first for anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `rect1=` | int | 1 | triangle half-width plus one on axis 1; 1 leaves the axis alone |
@@ -18,4 +36,20 @@ Triangle smoothing along any set of axes.
 | `rect9=` | int | 1 | triangle half-width plus one on axis 9; 1 leaves the axis alone |
 | `repeat=` | int | 1 | apply the whole smoothing this many times |
 
-Every tool also takes the universal options; `gbsmooth --help` shows usage and examples, `gbsmooth --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**A spike becomes a triangle**
+
+```sh
+gbspike n1=5 k1=3 | gbsmooth rect1=2 | gbdisfil
+```
+
+prints:
+
+```
+0         0.25          0.5         0.25            0
+```
+
+Every tool also takes the universal options (`gbsmooth --help` lists them); `gbsmooth --describe` emits this whole reference as json, `gb doc smooth` prints it.

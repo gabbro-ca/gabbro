@@ -5,6 +5,23 @@
 
 Rotate axes cyclically.
 
+```sh
+gbrotate rot1=10 in.rsf out.rsf
+gbrotate rot2=-1 < in.rsf > out.rsf
+```
+
+What falls off one end comes back on the other. The header
+does not change. Works on any element type; the input is
+held in memory.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `rot1=` | int | 0 | samples to rotate axis 1 by; negative rotates the other way |
@@ -17,4 +34,20 @@ Rotate axes cyclically.
 | `rot8=` | int | 0 | samples to rotate axis 8 by; negative rotates the other way |
 | `rot9=` | int | 0 | samples to rotate axis 9 by; negative rotates the other way |
 
-Every tool also takes the universal options; `gbrotate --help` shows usage and examples, `gbrotate --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Rotate axis 1 by one sample**
+
+```sh
+gbspike n1=4 k1=1 | gbrotate rot1=1 | gbdisfil
+```
+
+prints:
+
+```
+0            1            0            0
+```
+
+Every tool also takes the universal options (`gbrotate --help` lists them); `gbrotate --describe` emits this whole reference as json, `gb doc rotate` prints it.

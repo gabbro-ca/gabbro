@@ -5,4 +5,35 @@
 
 Copy a file, header and binary.
 
-Every tool also takes the universal options; `gbcp --help` shows usage and examples, `gbcp --describe` emits this reference as json.
+```sh
+gbcp in.rsf out.rsf
+gbcp < in.rsf > out.rsf
+```
+
+The binary is copied byte for byte and the header is
+rewritten, so the copy states its own binary location
+rather than pointing at the original's.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Copy, and the copy states its own binary**
+
+```sh
+gbspike n1=4 > a.rsf; gbcp a.rsf b.rsf; gbattr want=total b.rsf
+```
+
+prints:
+
+```
+4
+```
+
+Every tool also takes the universal options (`gbcp --help` lists them); `gbcp --describe` emits this whole reference as json, `gb doc cp` prints it.

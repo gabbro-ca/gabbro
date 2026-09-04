@@ -5,6 +5,27 @@
 name    = "reverse"
 summary = "Reverse one or more axes."
 
+usage = [
+    "{gb}reverse [which=1] in.rsf out.rsf",
+    "{gb}reverse which=3 < in.rsf > out.rsf",
+]
+
+description = """
+With opt=y a flipped axis keeps its coordinates: d becomes
+-d and o moves to the far end. The input is held in memory.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Flip axis 1"
+cmd     = "{gb}spike n1=4 k1=1 | {gb}reverse which=1 | {gb}disfil"
+expect  = "0            0            0            1"
+
 [[param]]
 name = "which"
 type = "int"

@@ -5,8 +5,39 @@
 
 Report the shape, format, and size of a file.
 
+```sh
+gbin [file ...]
+gbin < file
+```
+
+With no file arguments the header is read from stdin.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `file ...` | one or more | any | the headers to describe; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `json=` | bool | false | emit one json object per file instead of the text report |
 
-Every tool also takes the universal options; `gbin --help` shows usage and examples, `gbin --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Describe a file**
+
+```sh
+gbspike n1=100 d1=0.004 | gbin
+```
+
+prints:
+
+```
+n1=100         d1=0.004
+```
+
+Every tool also takes the universal options (`gbin --help` lists them); `gbin --describe` emits this whole reference as json, `gb doc in` prints it.

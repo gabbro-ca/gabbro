@@ -12,22 +12,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Swap two axes of a hypercube.";
-
-static void usage(void)
-{
-    gbcli_usage_head("transp", summary);
-    fprintf(stderr,
-            "usage: %stransp [plane=12] in.rsf out.rsf\n"
-            "       %stransp plane=13 < in.rsf > out.rsf\n"
-            "\n"
-            "The axes trade places whole: n, d, o, label, and unit move\n"
-            "together. Naming an axis past the input's last treats it as\n"
-            "length one, so plane=13 on a 2-D file makes a 3-D one. The\n"
-            "input is held in memory.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_transp(int argc, char **argv)
 {
     gb_args        a;
@@ -61,8 +45,7 @@ int gb_tool_transp(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("transp"));
+        gbcli_usage(gb_tool_find("transp"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

@@ -5,6 +5,28 @@
 name    = "rotate"
 summary = "Rotate axes cyclically."
 
+usage = [
+    "{gb}rotate rot1=10 in.rsf out.rsf",
+    "{gb}rotate rot2=-1 < in.rsf > out.rsf",
+]
+
+description = """
+What falls off one end comes back on the other. The header
+does not change. Works on any element type; the input is
+held in memory.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Rotate axis 1 by one sample"
+cmd     = "{gb}spike n1=4 k1=1 | {gb}rotate rot1=1 | {gb}disfil"
+expect  = "0            1            0            0"
+
 [[param]]
 name = "rot1"
 type = "int"

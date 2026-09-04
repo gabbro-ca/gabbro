@@ -596,6 +596,40 @@ void gbcli_describe(const gb_tool *tool)
      * tool rather than rejecting them. */
     printf(",\"open\":%s",
            (tool != NULL && tool->open_params) ? "true" : "false");
+    fputs(",\"description\":", stdout);
+    json_str(tool != NULL ? tool->description : "");
+    fputs(",\"usage\":[", stdout);
+    for (i = 0; tool != NULL && i < tool->nusage; i++) {
+        if (i > 0) fputc(',', stdout);
+        json_str(tool->usage[i]);
+    }
+    fputs("],\"inputs\":[", stdout);
+    for (i = 0; tool != NULL && i < tool->ninputs; i++) {
+        const gb_input *in = &tool->inputs[i];
+
+        if (i > 0) fputc(',', stdout);
+        fputs("{\"name\":", stdout);   json_str(in->name);
+        fputs(",\"count\":", stdout);  json_str(in->count);
+        fputs(",\"format\":", stdout); json_str(in->format);
+        fputs(",\"doc\":", stdout);    json_str(in->doc);
+        fputc('}', stdout);
+    }
+    fputs("],\"examples\":[", stdout);
+    for (i = 0; tool != NULL && i < tool->nexamples; i++) {
+        const gb_example *e = &tool->examples[i];
+
+        if (i > 0) fputc(',', stdout);
+        fputs("{\"title\":", stdout);  json_str(e->title);
+        fputs(",\"cmd\":", stdout);    json_str(e->cmd);
+        fputs(",\"expect\":", stdout); json_str(e->expect);
+        printf(",\"refuses\":%s}", e->refuses ? "true" : "false");
+    }
+    fputs("],\"references\":[", stdout);
+    for (i = 0; tool != NULL && i < tool->nreferences; i++) {
+        if (i > 0) fputc(',', stdout);
+        json_str(tool->references[i]);
+    }
+    fputc(']', stdout);
 
     fputs(",\"params\":[", stdout);
     for (i = 0; tool != NULL && i < tool->nparams; i++) {
@@ -718,6 +752,65 @@ static void usage_rows(const gb_param *params, int nparams)
             else            fputc(*da, stderr);
         }
         fputc('\n', stderr);
+    }
+}
+
+static void usage_body(FILE *fp, const gb_tool *tool)
+{
+    int i, w = 0;
+
+    fprintf(fp, "%s%s: %s\n\n", GB_CLI_PREFIX, tool->name, tool->summary);
+    for (i = 0; i < tool->nusage; i++)
+        fprintf(fp, "%s %s\n", i == 0 ? "usage:" : "      ", tool->usage[i]);
+    fprintf(fp, "\n%s", tool->description);
+    if (tool->ninputs > 0) {
+        fprintf(fp, "\ninputs:\n");
+        for (i = 0; i < tool->ninputs; i++) {
+            int n = (int)strlen(tool->inputs[i].name);
+
+            if (n > w) w = n;
+        }
+        for (i = 0; i < tool->ninputs; i++) {
+            const gb_input *in = &tool->inputs[i];
+
+            fprintf(fp, "  %-*s  %s, %s: %s\n", w, in->name, in->count,
+                    in->format, in->doc);
+        }
+    }
+}
+
+void gbcli_usage(const gb_tool *tool, int full)
+{
+    if (tool == NULL) return;
+    usage_body(stderr, tool);
+    if (full) gbcli_usage_tail(tool);
+}
+
+void gbcli_doc(const gb_tool *tool)
+{
+    int i;
+
+    if (tool == NULL) return;
+    /* the same renderer as --help, on stdout: one text, two doors. */
+    fflush(stdout);
+    usage_body(stdout, tool);
+    fflush(stdout);
+    dup2(fileno(stdout), fileno(stderr));
+    gbcli_usage_tail(tool);
+    fflush(stderr);
+    if (tool->nexamples > 0) {
+        printf("\nexamples (each one runs in ci and prints what it says):\n");
+        for (i = 0; i < tool->nexamples; i++) {
+            const gb_example *e = &tool->examples[i];
+
+            printf("\n  %s\n    $ %s\n    %s %s\n", e->title, e->cmd,
+                   e->refuses ? "refuses:" : "prints:  ", e->expect);
+        }
+    }
+    if (tool->nreferences > 0) {
+        printf("\nreferences:\n");
+        for (i = 0; i < tool->nreferences; i++)
+            printf("  %s\n", tool->references[i]);
     }
 }
 

@@ -5,8 +5,44 @@
 
 Evaluate an expression over a table of trace headers.
 
+```sh
+gbheadermath expr="offset/2" hdr.rsf out.rsf
+gbheadermath expr="N+1" < hdr.rsf > out.rsf
+```
+
+Axis 1 holds one header row per trace; a header key
+key3="offset" names row 3, the expression uses those
+names, and N is the 0-based trace index. One value comes
+out per trace, float, with axis 1 collapsed to a single
+sample. int and float tables both work; the operators and
+functions are math's.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `hdr.rsf` | one | int or float | a table with one header row per trace on axis 1, the rows named by the header keys key1=, key2=, ... |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `expr=` | string | `-` | the expression; rows go by the names key1..keyN give them, and N is the trace index |
 
-Every tool also takes the universal options; `gbheadermath --help` shows usage and examples, `gbheadermath --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Double a named header row and add the trace index**
+
+```sh
+gbspike n1=2 n2=3 | gbput key1=offset key2=cdp | gbheadermath expr="offset*2+N" | gbdisfil
+```
+
+prints:
+
+```
+2            3            4
+```
+
+Every tool also takes the universal options (`gbheadermath --help` lists them); `gbheadermath --describe` emits this whole reference as json, `gb doc headermath` prints it.

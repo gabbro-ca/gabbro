@@ -14,26 +14,6 @@
 
 #define CHUNK 4096
 
-static const char *summary = "Convert between element types and forms.";
-
-static void usage(void)
-{
-    gbcli_usage_head("dd", summary);
-    fprintf(stderr,
-            "usage: %sdd type=<t> form=<f> < in.rsf > out.rsf\n"
-            "       %sdd data_format=<d> in.rsf out.rsf\n"
-            "\n"
-            "type and form default to the input's. Only float has an\n"
-            "ascii and an xdr form; naming either for another type is an\n"
-            "error rather than a silent no-op.\n"
-            "\n"
-            "Converting complex to a real type keeps the real part.\n"
-            "Converting a real type to complex sets the imaginary part\n"
-            "to zero. Narrowing to int truncates toward zero; narrowing\n"
-            "to uchar also clamps to 0..255.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 /* every conversion goes through a complex pair, so that one code path
  * covers the whole matrix instead of one per ordered pair of types. */
 static ssize_t read_block(gb_file *f, gb_complex *buf, size_t n, gb_error *err)
@@ -189,8 +169,7 @@ int gb_tool_dd(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("dd"));
+        gbcli_usage(gb_tool_find("dd"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

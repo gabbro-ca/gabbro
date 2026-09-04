@@ -5,9 +5,42 @@
 
 Sort the values of a file.
 
+```sh
+gbsort [order=desc] in.rsf out.rsf
+gbsort order=asc absolute=n < in.rsf > out.rsf
+```
+
+The whole file sorts as one sequence and refills the same
+shape, which is what picking a threshold or a quantile
+wants. Float data only; run dd first for anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `order=` | enum | desc | desc or asc |
 | `absolute=` | bool | true | sort and write magnitudes; absolute=n keeps the signed values |
 
-Every tool also takes the universal options; `gbsort --help` shows usage and examples, `gbsort --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Sort a whole file, largest first**
+
+```sh
+gbspike n1=4 k1=2 mag=3 | gbsort | gbdisfil
+```
+
+prints:
+
+```
+3            0            0            0
+```
+
+Every tool also takes the universal options (`gbsort --help` lists them); `gbsort --describe` emits this whole reference as json, `gb doc sort` prints it.

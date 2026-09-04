@@ -12,21 +12,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Rotate axes cyclically.";
-
-static void usage(void)
-{
-    gbcli_usage_head("rotate", summary);
-    fprintf(stderr,
-            "usage: %srotate rot1=10 in.rsf out.rsf\n"
-            "       %srotate rot2=-1 < in.rsf > out.rsf\n"
-            "\n"
-            "What falls off one end comes back on the other. The header\n"
-            "does not change. Works on any element type; the input is\n"
-            "held in memory.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_rotate(int argc, char **argv)
 {
     gb_args        a;
@@ -59,8 +44,7 @@ int gb_tool_rotate(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("rotate"));
+        gbcli_usage(gb_tool_find("rotate"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

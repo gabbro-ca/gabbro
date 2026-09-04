@@ -5,6 +5,30 @@
 name    = "interleave"
 summary = "Merge files plane by plane along an axis."
 
+usage = [
+    "{gb}interleave [axis=2] a.rsf b.rsf ... > out.rsf",
+    "... | {gb}interleave axis=1 - b.rsf > out.rsf",
+]
+
+description = """
+Every input must share one shape and one format; the axis
+grows by the input count, its planes alternating a1 b1 a2
+b2 ... The standard input joins only where a '-' names it.
+The output is the standard output or -o; positionals are
+all inputs.
+"""
+
+[[input]]
+name   = "a.rsf b.rsf ..."
+count  = "two or more"
+format = "any, all one shape and one format"
+doc    = "the files whose planes alternate; stdin joins only where a - names it"
+
+[[example]]
+title   = "Alternate the samples of two traces"
+cmd     = "{gb}spike n1=3 mag=2 > b.rsf; {gb}spike n1=3 | {gb}interleave axis=1 - b.rsf | {gb}disfil"
+expect  = "1            2            1            2            1"
+
 [[param]]
 name = "axis"
 type = "int"

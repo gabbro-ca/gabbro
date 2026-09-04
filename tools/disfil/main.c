@@ -12,20 +12,6 @@
 
 #define CHUNK 4096
 
-static const char *summary = "Print element values with their indices.";
-
-static void usage(void)
-{
-    gbcli_usage_head("disfil", summary);
-    fprintf(stderr,
-            "usage: %sdisfil [file]\n"
-            "       %sdisfil < file\n"
-            "\n"
-            "Values are printed in storage order, axis 1 varying fastest,\n"
-            "each line prefixed with the index of its first element.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 typedef struct {
     int64_t pos;
     int     per_line;
@@ -105,8 +91,7 @@ int gb_tool_disfil(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("disfil"));
+        gbcli_usage(gb_tool_find("disfil"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

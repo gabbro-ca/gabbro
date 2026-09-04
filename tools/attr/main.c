@@ -15,21 +15,6 @@
 
 #define CHUNK 4096
 
-static const char *summary = "Report statistics over the values in a file.";
-
-static void usage(void)
-{
-    gbcli_usage_head("attr", summary);
-    fprintf(stderr,
-            "usage: %sattr [file]\n"
-            "       %sattr < file\n"
-            "\n"
-            "For complex data the scalar statistics are taken over\n"
-            "amplitude, and the extremes are reported separately for the\n"
-            "real and the imaginary part.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 typedef struct {
     int64_t n;              /* elements seen                         */
     int64_t nonzero;
@@ -277,8 +262,7 @@ int gb_tool_attr(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("attr"));
+        gbcli_usage(gb_tool_find("attr"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

@@ -5,6 +5,27 @@
 name    = "spray"
 summary = "Replicate data along a new axis."
 
+usage = [
+    "{gb}spray axis=2 n=10 in.rsf out.rsf",
+    "{gb}spray n=10 d=0.1 o=0 < in.rsf > out.rsf",
+]
+
+description = """
+Every value is copied n times along the new axis. Works on
+any element type; the binary is moved by raw bytes.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Copy a trace three times along a new axis"
+cmd     = "{gb}spike n1=2 | {gb}spray axis=2 n=3 | {gb}in"
+expect  = "n2=3"
+
 [[param]]
 name = "axis"
 type = "int"

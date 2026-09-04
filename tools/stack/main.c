@@ -13,21 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Collapse an axis to one sample.";
-
-static void usage(void)
-{
-    gbcli_usage_head("stack", summary);
-    fprintf(stderr,
-            "usage: %sstack [axis=2] [op=mean] in.rsf out.rsf\n"
-            "       %sstack op=rms < in.rsf > out.rsf\n"
-            "\n"
-            "The axis stays in the header with one sample on it.\n"
-            "Arithmetic runs in double. Float data only; run dd first\n"
-            "for anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 enum { ST_MEAN, ST_SUM, ST_RMS, ST_MIN, ST_MAX, ST_PROD };
 
 int gb_tool_stack(int argc, char **argv)
@@ -60,8 +45,7 @@ int gb_tool_stack(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("stack"));
+        gbcli_usage(gb_tool_find("stack"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

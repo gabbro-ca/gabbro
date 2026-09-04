@@ -75,6 +75,77 @@ RESERVED = {'plan', 'why', 'run', 'clean', 'status', 'cancel', 'resources',
             'list', 'doc', 'find'}
 
 
+COUNTS  = {'none', 'one', 'one or none', 'one or more', 'two or more',
+           'any number'}
+
+
+def expand(text):
+    '''the {gb} placeholder in prose, usage, and examples is the cli
+    prefix, so the toml never hardcodes it and the rename stays one
+    constant.'''
+    return text.replace('{gb}', CLI_PREFIX)
+
+
+def load_text(t, key, where, required=True):
+    v = t.get(key)
+    if v is None:
+        if required:
+            fail(f'{where}: missing {key!r}')
+        return None
+    if not isinstance(v, str) or not v.strip():
+        fail(f'{where}: {key!r} must be non-empty text')
+    return v.strip('\n') + '\n' if key == 'description' else v.strip()
+
+
+def load_usage(t, where):
+    u = t.get('usage')
+    if not isinstance(u, list) or not u or not all(isinstance(x, str) and x.strip() for x in u):
+        fail(f'{where}: usage must be a non-empty list of command lines')
+        return []
+    return [x.strip() for x in u]
+
+
+def load_inputs(t, where):
+    out = []
+    for i in t.get('input', []):
+        for key in ('name', 'count', 'format', 'doc'):
+            if key not in i:
+                fail(f'{where}: an input lacks {key!r}')
+        if i.get('count') not in COUNTS:
+            fail(f"{where}: input {i.get('name')!r} has count "
+                 f"{i.get('count')!r} (one of {sorted(COUNTS)})")
+        out.append({'name': i['name'], 'count': i['count'],
+                    'format': i['format'], 'doc': i['doc']})
+    if not out:
+        fail(f'{where}: no [[input]] block; a generator declares one '
+             f"with count = 'none'")
+    return out
+
+
+def load_examples(t, where):
+    out = []
+    for e in t.get('example', []):
+        for key in ('title', 'cmd', 'expect'):
+            if key not in e:
+                fail(f'{where}: an example lacks {key!r}')
+        if not isinstance(e.get('refuses', False), bool):
+            fail(f'{where}: example refuses must be a bool')
+        out.append({'title': e['title'], 'cmd': e['cmd'].strip(),
+                    'expect': e['expect'], 'refuses': bool(e.get('refuses'))})
+    if not out:
+        fail(f'{where}: no [[example]] block; every tool carries at least '
+             f'one, and ci runs it')
+    return out
+
+
+def load_references(t, where):
+    r = t.get('references', [])
+    if not isinstance(r, list) or not all(isinstance(x, str) for x in r):
+        fail(f'{where}: references must be a list of strings')
+        return []
+    return [x.strip() for x in r]
+
+
 def load_tools():
     tools = []
     for toml_path in sorted(repo_root.glob('tools/*/tool.toml')):
@@ -91,8 +162,17 @@ def load_tools():
                  f'name a tool (ADR 0010)')
         if not isinstance(t.get('open_params', False), bool):
             fail(f'{where}: open_params must be a bool')
-        tools.append((t['name'], t['summary'], load_params(t, where),
-                      1 if t.get('open_params') else 0))
+        tools.append({
+            'name':        t['name'],
+            'summary':     t['summary'],
+            'usage':       load_usage(t, where),
+            'description': load_text(t, 'description', where) or '',
+            'inputs':      load_inputs(t, where),
+            'params':      load_params(t, where),
+            'examples':    load_examples(t, where),
+            'references':  load_references(t, where),
+            'open':        1 if t.get('open_params') else 0,
+        })
     if not tools:
         fail('no tool.toml files found under tools/')
     return tools
@@ -106,6 +186,20 @@ def load_universal():
 
 def cstr(s):
     return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+
+
+def cprefixed(s):
+    '''a c literal in which {gb} becomes the GB_CLI_PREFIX macro by
+    literal concatenation, so the binary carries the prefix it was
+    built with and the toml never hardcodes it.'''
+    parts = s.split('{gb}')
+    lits  = []
+    for i, part in enumerate(parts):
+        if i > 0:
+            lits.append('GB_CLI_PREFIX')
+        if part or i == 0 or i == len(parts) - 1:
+            lits.append(cstr(part).replace('\n', '\\n'))
+    return ' '.join(lits)
 
 
 def c_or_null(s):
@@ -164,7 +258,8 @@ def gen_tools_c(tools, universal):
     out.append('    (int)(sizeof gb_universal_params / '
                'sizeof gb_universal_params[0]);')
     out.append('')
-    for name, _summary, params, _open in tools:
+    for t in tools:
+        name, params = t['name'], t['params']
         if not params:
             ## iso c99 forbids an empty array; a null row with a zero
             ## count in the registry stands in for one.
@@ -175,15 +270,50 @@ def gen_tools_c(tools, universal):
             out.append(f'static const gb_param params_{name}[] = {{')
             out += param_rows(params, '    ')
             out.append('};')
+        ## the prose, the usage lines, the inputs, the examples, and
+        ## the references: what --help, gb doc, and --describe print.
+        ## the cli prefix is spliced in as the macro, never as text.
+        out.append(f'static const char desc_{name}[] =')
+        for i, line in enumerate(t['description'].splitlines()):
+            end = ';' if i == len(t['description'].splitlines()) - 1 else ''
+            out.append(f'    {cprefixed(line + chr(10))}{end}')
+        out.append(f'static const char *const usage_{name}[] = {{')
+        for line in t['usage']:
+            out.append(f'    {cprefixed(line)},')
+        out.append('};')
+        out.append(f'static const gb_input inputs_{name}[] = {{')
+        for i in t['inputs']:
+            out.append(f'    {{ {cstr(i["name"])}, {cstr(i["count"])}, '
+                       f'{cstr(i["format"])},')
+            out.append(f'      {cprefixed(i["doc"])} }},')
+        out.append('};')
+        out.append(f'static const gb_example examples_{name}[] = {{')
+        for e in t['examples']:
+            out.append(f'    {{ {cprefixed(e["title"])},')
+            out.append(f'      {cprefixed(e["cmd"])},')
+            out.append(f'      {cprefixed(e["expect"])}, '
+                       f'{1 if e["refuses"] else 0} }},')
+        out.append('};')
+        if t['references']:
+            out.append(f'static const char *const refs_{name}[] = {{')
+            for r in t['references']:
+                out.append(f'    {cstr(r)},')
+            out.append('};')
         out.append('')
     out.append('#define NP(a) (int)(sizeof (a) / sizeof (a)[0])')
     out.append('')
     out.append('const gb_tool gb_tools[] = {')
-    wname = max(len(t[0]) for t in tools) + 3
-    for name, summary, params, open_ in tools:
-        count = f'NP(params_{name})' if params else '0'
-        out.append(f'    {{ {cstr(name) + ",":<{wname}}{cstr(summary)},')
-        out.append(f'      params_{name}, {count}, {open_}, gb_tool_{name} }},')
+    wname = max(len(t['name']) for t in tools) + 3
+    for t in tools:
+        name  = t['name']
+        count = f'NP(params_{name})' if t['params'] else '0'
+        out.append(f'    {{ {cstr(name) + ",":<{wname}}{cstr(t["summary"])},')
+        out.append(f'      desc_{name}, usage_{name}, NP(usage_{name}),')
+        out.append(f'      params_{name}, {count},')
+        out.append(f'      inputs_{name}, NP(inputs_{name}),')
+        out.append(f'      examples_{name}, NP(examples_{name}),')
+        refs = f'refs_{name}, NP(refs_{name})' if t['references'] else 'NULL, 0'
+        out.append(f'      {refs}, {t["open"]}, gb_tool_{name} }},')
     out.append('};')
     out.append('')
     out.append('const int gb_tool_count = '
@@ -235,8 +365,9 @@ def gen_decl_h(tools):
     out.append('#ifndef GB_TOOLS_DECL_H')
     out.append('#define GB_TOOLS_DECL_H')
     out.append('')
-    wname = max(len(t[0]) for t in tools)
-    for name, _summary, _params, _open in tools:
+    wname = max(len(t['name']) for t in tools)
+    for t in tools:
+        name = t['name']
         out.append(f'int gb_tool_{name:<{wname}}(int argc, char **argv);')
     out.append('')
     out.append('#endif /* GB_TOOLS_DECL_H */')
@@ -244,7 +375,7 @@ def gen_decl_h(tools):
 
 
 def gen_mk(tools):
-    names = ' '.join(t[0] for t in tools)
+    names = ' '.join(t['name'] for t in tools)
     return (f'## SPDX-License-Identifier: Apache-2.0\n'
             f'## SPDX-FileCopyrightText: 2026 The gabbro authors\n'
             f'## {NOTICE.replace(chr(10) + " * ", chr(10) + "## ")}\n'
@@ -252,38 +383,80 @@ def gen_mk(tools):
 
 
 def gen_cmake(tools):
-    names = ' '.join(t[0] for t in tools)
+    names = ' '.join(t['name'] for t in tools)
     return (f'## SPDX-License-Identifier: Apache-2.0\n'
             f'## SPDX-FileCopyrightText: 2026 The gabbro authors\n'
             f'## {NOTICE.replace(chr(10) + " * ", chr(10) + "## ")}\n'
             f'set(GB_TOOL_NAMES {names})\n')
 
 
-def gen_doc_md(name, summary, params, open_):
+def gen_doc_md(t):
+    name, params = t['name'], t['params']
     out = []
     out.append(f'<!-- {NOTICE.splitlines()[0]}')
     out.append('     do not edit; change the tool.toml and regenerate. -->')
     out.append('')
     out.append(f'# {CLI_PREFIX}{name}')
     out.append('')
-    out.append(summary)
+    out.append(t['summary'])
+    out.append('')
+    out.append('```sh')
+    for line in t['usage']:
+        out.append(expand(line))
+    out.append('```')
+    out.append('')
+    out.append(expand(t['description']).rstrip('\n'))
+    out.append('')
+    out.append('## Inputs')
+    out.append('')
+    out.append('| input | count | format | meaning |')
+    out.append('|---|---|---|---|')
+    for i in t['inputs']:
+        out.append(f'| `{i["name"]}` | {i["count"]} | {i["format"]} | '
+                   f'{expand(i["doc"])} |')
     out.append('')
     if params:
+        out.append('## Parameters')
+        out.append('')
         out.append('| parameter | type | default | meaning |')
         out.append('|---|---|---|---|')
         for pname, ptype, pdef, pdoc in params:
             dv = pdef if pdef is not None else '`-`'
             out.append(f'| `{pname}=` | {ptype} | {dv} | {pdoc} |')
         out.append('')
-    if open_:
-        out.append('Any other key is accepted; '
-                   f'`{CLI_PREFIX}{name} --help` says what they mean '
-                   'here.')
+    if t['open']:
+        out.append('Any other key is accepted; the text above says what '
+                   'they mean here.')
         out.append('')
-    out.append(f'Every tool also takes the universal options; '
-               f'`{CLI_PREFIX}{name} --help` shows usage and examples, '
-               f'`{CLI_PREFIX}{name} --describe` emits this reference '
-               'as json.')
+    out.append('## Examples')
+    out.append('')
+    out.append('Every example below runs in ci and prints what it says '
+               'it prints (`scripts/test_examples.py`).')
+    out.append('')
+    for e in t['examples']:
+        out.append(f'**{expand(e["title"])}**')
+        out.append('')
+        out.append('```sh')
+        out.append(expand(e['cmd']))
+        out.append('```')
+        out.append('')
+        what = 'refuses with' if e['refuses'] else 'prints'
+        out.append(f'{what}:')
+        out.append('')
+        out.append('```')
+        out.append(expand(e['expect']))
+        out.append('```')
+        out.append('')
+    if t['references']:
+        out.append('## References')
+        out.append('')
+        for r in t['references']:
+            out.append(f'- {r}')
+        out.append('')
+    out.append(f'Every tool also takes the universal options '
+               f'(`{CLI_PREFIX}{name} --help` lists them); '
+               f'`{CLI_PREFIX}{name} --describe` emits this whole '
+               f'reference as json, `{CLI_PREFIX} doc {name}` prints it.')
     return '\n'.join(out) + '\n'
 
 
@@ -296,8 +469,8 @@ def gen_docs_index(tools):
     out.append('')
     out.append('| tool | summary |')
     out.append('|---|---|')
-    for name, summary, _params, _open in tools:
-        out.append(f'| [{CLI_PREFIX}{name}]({name}.md) | {summary} |')
+    for t in tools:
+        out.append(f'| [{CLI_PREFIX}{t["name"]}]({t["name"]}.md) | {t["summary"]} |')
     return '\n'.join(out) + '\n'
 
 
@@ -334,7 +507,8 @@ def gen_python(tools):
     out.append("            val = 'y' if val else 'n'")
     out.append('        params[key] = val')
     out.append('    return name, params')
-    for name, summary, params, open_ in tools:
+    for t in tools:
+        name, summary, params, open_ = t['name'], t['summary'], t['params'], t['open']
         ## a tool named like a python keyword gets the pep8 trailing
         ## underscore: the in tool becomes in_.
         fname = name + '_' if keyword.iskeyword(name) else name
@@ -371,12 +545,13 @@ def gen_bash_completion(tools):
                f'{CLI_PREFIX}<tool> completion in bash; zsh users run')
     out.append('## `autoload -U +X bashcompinit && bashcompinit` first.')
     out.append('')
-    names = ' '.join(t[0] for t in tools)
+    names = ' '.join(t['name'] for t in tools)
     out.append(f'_{CLI_PREFIX}_tools="{names}"')
     out.append('')
     out.append(f'_{CLI_PREFIX}_params() {{')
     out.append('    case "$1" in')
-    for name, _summary, params, _open in tools:
+    for t in tools:
+        name, params = t['name'], t['params']
         keys = ' '.join(f'{p[0]}=' for p in params)
         out.append(f'    {name}) echo "{keys}" ;;')
     out.append('    esac')
@@ -402,7 +577,8 @@ def gen_bash_completion(tools):
     out.append('')
     out.append(f'complete -o nospace -o filenames -F '
                f'_{CLI_PREFIX}_complete {CLI_PREFIX}')
-    for name, _summary, _params, _open in tools:
+    for t in tools:
+        name = t['name']
         out.append(f'complete -o nospace -o filenames -F '
                    f'_{CLI_PREFIX}_complete {CLI_PREFIX}{name}')
     return '\n'.join(out) + '\n'
@@ -426,9 +602,8 @@ def main():
         'completions/gb.bash':  gen_bash_completion(tools),
         'docs/tools/index.md':  gen_docs_index(tools),
     }
-    for name, summary, params, open_ in tools:
-        targets[f'docs/tools/{name}.md'] = gen_doc_md(
-            name, summary, params, open_)
+    for t in tools:
+        targets[f'docs/tools/{t["name"]}.md'] = gen_doc_md(t)
 
     stale = []
     ## a renamed or deleted tool must not leave its page behind.

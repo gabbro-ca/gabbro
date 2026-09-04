@@ -134,10 +134,18 @@ int gbcli_wants_usage(const gb_args *a, int argc);
 
 void gbcli_usage_head(const char *prog, const char *summary);
 
-/* the generated parameter reference, printed to stderr after a
- * tool's curated usage text: --help shows the full reference, per
- * PLAN.md sect. 5.2, without any of it being hand-maintained. */
+/* the tool's whole help, from the registry the toml built: name and
+ * summary, the usage lines, the description, what it expects of its
+ * inputs, and, when full, the parameter reference and the universal
+ * options. nothing here is hand-maintained (PLAN.md sect. 5.2, 7.5).
+ * to stderr, as usage has always been. */
+void gbcli_usage(const struct gb_tool *tool, int full);
+
+/* the generated parameter reference alone, the tail of gbcli_usage. */
 void gbcli_usage_tail(const struct gb_tool *tool);
+
+/* gb doc: the full help plus the examples and references, to stdout. */
+void gbcli_doc(const struct gb_tool *tool);
 int  gbcli_fail      (const char *prog, const gb_error *err);   /* returns 1 */
 
 #endif /* GBCLI_H */

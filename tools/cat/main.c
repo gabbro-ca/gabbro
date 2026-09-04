@@ -12,23 +12,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Concatenate files along an axis.";
-
-static void usage(void)
-{
-    gbcli_usage_head("cat", summary);
-    fprintf(stderr,
-            "usage: %scat [axis=...] a.rsf b.rsf ... > out.rsf\n"
-            "       ... | %scat axis=2 - b.rsf > out.rsf\n"
-            "\n"
-            "Every other axis must agree across the inputs, and so must\n"
-            "the data format; the output takes its header from the first\n"
-            "input. A created axis gets d=1 and o=0. The standard input\n"
-            "joins only where a '-' names it. The output is the standard\n"
-            "output or -o; positionals are all inputs.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_cat(int argc, char **argv)
 {
     gb_args        a;
@@ -60,8 +43,7 @@ int gb_tool_cat(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("cat"));
+        gbcli_usage(gb_tool_find("cat"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

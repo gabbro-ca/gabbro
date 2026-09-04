@@ -5,9 +5,41 @@
 
 Print element values with their indices.
 
+```sh
+gbdisfil [file]
+gbdisfil < file
+```
+
+Values are printed in storage order, axis 1 varying fastest,
+each line prefixed with the index of its first element.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `file` | one | any | the file to print; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `number=` | int | `-` | values per line; 5 for real data, 3 for complex |
 | `count=` | int | 0 | stop after this many elements; 0 means all |
 
-Every tool also takes the universal options; `gbdisfil --help` shows usage and examples, `gbdisfil --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Print a short trace with its indices**
+
+```sh
+gbspike n1=5 k1=3 | gbdisfil
+```
+
+prints:
+
+```
+0:             0            0            1            0            0
+```
+
+Every tool also takes the universal options (`gbdisfil --help` lists them); `gbdisfil --describe` emits this whole reference as json, `gb doc disfil` prints it.

@@ -5,10 +5,60 @@
 
 Convert between element types and forms.
 
+```sh
+gbdd type=<t> form=<f> < in.rsf > out.rsf
+gbdd data_format=<d> in.rsf out.rsf
+```
+
+type and form default to the input's. Only float has an
+ascii and an xdr form; naming either for another type is an
+error rather than a silent no-op.
+
+Converting complex to a real type keeps the real part.
+Converting a real type to complex sets the imaginary part
+to zero. Narrowing to int truncates toward zero; narrowing
+to uchar also clamps to 0..255.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `type=` | enum | `-` | float, complex, int, or uchar |
 | `form=` | enum | `-` | native, ascii, or xdr |
 | `data_format=` | string | `-` | name the type and form together, e.g. xdr_float |
 
-Every tool also takes the universal options; `gbdd --help` shows usage and examples, `gbdd --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Convert float data to int**
+
+```sh
+gbspike n1=3 | gbdd type=int | gbin
+```
+
+prints:
+
+```
+type=int
+```
+
+**Write the values as text**
+
+```sh
+gbspike n1=3 mag=2.5 | gbdd form=ascii | tail -1
+```
+
+prints:
+
+```
+2.5 2.5 2.5
+```
+
+Every tool also takes the universal options (`gbdd --help` lists them); `gbdd --describe` emits this whole reference as json, `gb doc dd` prints it.

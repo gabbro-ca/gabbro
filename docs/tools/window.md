@@ -5,6 +5,24 @@
 
 Keep a portion of a hypercube.
 
+```sh
+gbwindow [n1=...] [f1=...] [j1=...] in.rsf out.rsf
+gbwindow n1=400 j2=2 < in.rsf > out.rsf
+```
+
+Each output axis starts at o+f*d and is sampled at j*d.
+An explicit f or n wins over min or max. A window that
+selects nothing, or reaches outside the input, is refused
+before the output exists.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `n1=` | int | all that remain | samples to keep on axis 1 |
@@ -54,4 +72,32 @@ Keep a portion of a hypercube.
 | `max9=` | float | axis end | highest coordinate to keep on axis 9, inclusive; n9 wins when both are given |
 | `squeeze=` | bool | true | move length-1 axes behind the others |
 
-Every tool also takes the universal options; `gbwindow --help` shows usage and examples, `gbwindow --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Keep three samples starting at the third**
+
+```sh
+gbspike n1=10 d1=0.1 | gbwindow f1=2 n1=3 | gbin
+```
+
+prints:
+
+```
+n1=3           d1=0.1         o1=0.2
+```
+
+**A window past the end is refused before anything is written**
+
+```sh
+gbspike n1=10 | gbwindow f1=8 n1=5
+```
+
+refuses with:
+
+```
+wants more than the axis holds
+```
+
+Every tool also takes the universal options (`gbwindow --help` lists them); `gbwindow --describe` emits this whole reference as json, `gb doc window` prints it.

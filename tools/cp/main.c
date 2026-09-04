@@ -12,21 +12,6 @@
 
 #define CHUNK 65536
 
-static const char *summary = "Copy a file, header and binary.";
-
-static void usage(void)
-{
-    gbcli_usage_head("cp", summary);
-    fprintf(stderr,
-            "usage: %scp in.rsf out.rsf\n"
-            "       %scp < in.rsf > out.rsf\n"
-            "\n"
-            "The binary is copied byte for byte and the header is\n"
-            "rewritten, so the copy states its own binary location\n"
-            "rather than pointing at the original's.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_cp(int argc, char **argv)
 {
     gb_args     a;
@@ -53,8 +38,7 @@ int gb_tool_cp(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("cp"));
+        gbcli_usage(gb_tool_find("cp"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

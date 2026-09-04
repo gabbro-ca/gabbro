@@ -12,22 +12,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Triangle smoothing along any set of axes.";
-
-static void usage(void)
-{
-    gbcli_usage_head("smooth", summary);
-    fprintf(stderr,
-            "usage: %ssmooth rect1=... [rect2=...] in.rsf out.rsf\n"
-            "       %ssmooth rect1=3 < in.rsf > out.rsf\n"
-            "\n"
-            "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
-            "-(r-1)..r-1, one axis at a time. The edges mirror, so a\n"
-            "constant stays exactly constant. Float data only; run dd\n"
-            "first for anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 /* mirror an index into 0..n-1, folding as often as the overhang
  * needs. the fold is about the half-sample outside each end, so
  * -1 maps to 0 and n maps to n-1. */
@@ -89,8 +73,7 @@ int gb_tool_smooth(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("smooth"));
+        gbcli_usage(gb_tool_find("smooth"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

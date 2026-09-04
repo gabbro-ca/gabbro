@@ -5,6 +5,29 @@
 name    = "cut"
 summary = "Zero a portion of a hypercube."
 
+usage = [
+    "{gb}cut [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
+    "{gb}cut min1=0.2 max1=0.4 < in.rsf > out.rsf",
+]
+
+description = """
+The complement of window: the same selection, erased in
+place of extracted, the shape and header untouched. An
+element is zeroed only where every axis selects it.
+Float data only; run dd first for anything else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "Zero the first three samples of six"
+cmd     = "{gb}spike n1=6 | {gb}cut f1=0 n1=3 | {gb}disfil"
+expect  = "0            0            0            1            1"
+
 [[param]]
 name = "n1"
 type = "int"

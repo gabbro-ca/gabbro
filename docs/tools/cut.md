@@ -5,6 +5,24 @@
 
 Zero a portion of a hypercube.
 
+```sh
+gbcut [n1=...] [f1=...] [j1=...] in.rsf out.rsf
+gbcut min1=0.2 max1=0.4 < in.rsf > out.rsf
+```
+
+The complement of window: the same selection, erased in
+place of extracted, the shape and header untouched. An
+element is zeroed only where every axis selects it.
+Float data only; run dd first for anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `n1=` | int | all that remain | samples to zero on axis 1 |
@@ -53,4 +71,20 @@ Zero a portion of a hypercube.
 | `max8=` | float | axis end | highest coordinate to zero on axis 8, inclusive; n8 wins when both are given |
 | `max9=` | float | axis end | highest coordinate to zero on axis 9, inclusive; n9 wins when both are given |
 
-Every tool also takes the universal options; `gbcut --help` shows usage and examples, `gbcut --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Zero the first three samples of six**
+
+```sh
+gbspike n1=6 | gbcut f1=0 n1=3 | gbdisfil
+```
+
+prints:
+
+```
+0            0            0            1            1
+```
+
+Every tool also takes the universal options (`gbcut --help` lists them); `gbcut --describe` emits this whole reference as json, `gb doc cut` prints it.

@@ -5,6 +5,28 @@
 name    = "mask"
 summary = "One where a value is inside the bounds, zero outside."
 
+usage = [
+    "{gb}mask min=0 [max=1] in.rsf out.rsf",
+    "{gb}mask max=0.5 < in.rsf > out.rsf",
+]
+
+description = """
+The output is int data, one per element inside the bounds
+and zero per element outside; at least one bound must be
+given. Float data only; run dd first for anything else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "One where a value is at least 1"
+cmd     = "{gb}spike n1=5 k1=3 mag=5 | {gb}mask min=1 | {gb}disfil"
+expect  = "0            0            1            0            0"
+
 [[param]]
 name = "min"
 type = "float"

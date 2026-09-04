@@ -5,9 +5,42 @@
 
 Collapse an axis to one sample.
 
+```sh
+gbstack [axis=2] [op=mean] in.rsf out.rsf
+gbstack op=rms < in.rsf > out.rsf
+```
+
+The axis stays in the header with one sample on it.
+Arithmetic runs in double. Float data only; run dd first
+for anything else.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | float | the data; stdin when no file is named. run dd first for anything else |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `axis=` | int | 2 | axis to collapse |
 | `op=` | enum | mean | mean, sum, rms, min, max, or prod |
 
-Every tool also takes the universal options; `gbstack --help` shows usage and examples, `gbstack --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Sum three traces into one**
+
+```sh
+gbspike n1=2 n2=3 mag=2 | gbstack axis=2 op=sum | gbdisfil
+```
+
+prints:
+
+```
+6            6
+```
+
+Every tool also takes the universal options (`gbstack --help` lists them); `gbstack --describe` emits this whole reference as json, `gb doc stack` prints it.

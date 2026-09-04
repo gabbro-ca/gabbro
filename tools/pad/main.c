@@ -13,20 +13,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Pad a hypercube with zeros.";
-
-static void usage(void)
-{
-    gbcli_usage_head("pad", summary);
-    fprintf(stderr,
-            "usage: %spad [beg1=...] [end1=...] in.rsf out.rsf\n"
-            "       %spad n1out=512 < in.rsf > out.rsf\n"
-            "\n"
-            "Padding never removes anything: an n#out smaller than what\n"
-            "the axis holds is refused, before the output exists.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_pad(int argc, char **argv)
 {
     gb_args        a;
@@ -59,8 +45,7 @@ int gb_tool_pad(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("pad"));
+        gbcli_usage(gb_tool_find("pad"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

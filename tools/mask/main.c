@@ -13,22 +13,6 @@
 
 #define CHUNK 65536
 
-static const char *summary =
-    "One where a value is inside the bounds, zero outside.";
-
-static void usage(void)
-{
-    gbcli_usage_head("mask", summary);
-    fprintf(stderr,
-            "usage: %smask min=0 [max=1] in.rsf out.rsf\n"
-            "       %smask max=0.5 < in.rsf > out.rsf\n"
-            "\n"
-            "The output is int data, one per element inside the bounds\n"
-            "and zero per element outside; at least one bound must be\n"
-            "given. Float data only; run dd first for anything else.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_mask(int argc, char **argv)
 {
     gb_args   a;
@@ -58,8 +42,7 @@ int gb_tool_mask(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("mask"));
+        gbcli_usage(gb_tool_find("mask"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

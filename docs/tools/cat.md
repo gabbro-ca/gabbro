@@ -5,8 +5,55 @@
 
 Concatenate files along an axis.
 
+```sh
+gbcat [axis=...] a.rsf b.rsf ... > out.rsf
+... | gbcat axis=2 - b.rsf > out.rsf
+```
+
+Every other axis must agree across the inputs, and so must
+the data format; the output takes its header from the first
+input. A created axis gets d=1 and o=0. The standard input
+joins only where a '-' names it. The output is the standard
+output or -o; positionals are all inputs.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `a.rsf b.rsf ...` | one or more | any, all one format | the files to join; every axis but the one named must agree. stdin joins only where a - names it |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `axis=` | int | one past the last axis | axis to concatenate along; a new axis unless the inputs already have it |
 
-Every tool also takes the universal options; `gbcat --help` shows usage and examples, `gbcat --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Join two traces side by side on a new axis**
+
+```sh
+gbspike n1=3 > a.rsf; gbspike n1=3 mag=2 > b.rsf; gbcat axis=2 a.rsf b.rsf | gbin
+```
+
+prints:
+
+```
+n2=2
+```
+
+**A pipe joins where - names it**
+
+```sh
+gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbcat axis=1 - b.rsf | gbdisfil
+```
+
+prints:
+
+```
+1            1            1            2            2
+```
+
+Every tool also takes the universal options (`gbcat --help` lists them); `gbcat --describe` emits this whole reference as json, `gb doc cat` prints it.

@@ -11,20 +11,6 @@
 #include "gbutil.h"
 #include "tools.h"
 
-static const char *summary = "Replicate data along a new axis.";
-
-static void usage(void)
-{
-    gbcli_usage_head("spray", summary);
-    fprintf(stderr,
-            "usage: %sspray axis=2 n=10 in.rsf out.rsf\n"
-            "       %sspray n=10 d=0.1 o=0 < in.rsf > out.rsf\n"
-            "\n"
-            "Every value is copied n times along the new axis. Works on\n"
-            "any element type; the binary is moved by raw bytes.\n",
-            GB_CLI_PREFIX, GB_CLI_PREFIX);
-}
-
 int gb_tool_spray(int argc, char **argv)
 {
     gb_args        a;
@@ -54,8 +40,7 @@ int gb_tool_spray(int argc, char **argv)
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        usage();
-        if (a.help) gbcli_usage_tail(gb_tool_find("spray"));
+        gbcli_usage(gb_tool_find("spray"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;

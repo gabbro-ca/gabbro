@@ -4,3 +4,25 @@
 
 name    = "cp"
 summary = "Copy a file, header and binary."
+
+usage = [
+    "{gb}cp in.rsf out.rsf",
+    "{gb}cp < in.rsf > out.rsf",
+]
+
+description = """
+The binary is copied byte for byte and the header is
+rewritten, so the copy states its own binary location
+rather than pointing at the original's.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Copy, and the copy states its own binary"
+cmd     = "{gb}spike n1=4 > a.rsf; {gb}cp a.rsf b.rsf; {gb}attr want=total b.rsf"
+expect  = "4"

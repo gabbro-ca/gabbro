@@ -36,26 +36,20 @@ static int list_tools(void)
     return 0;
 }
 
-/* doc is the tool's own --help, rendered to stdout: one renderer,
- * two entry points, so the pair cannot drift apart. */
+/* doc is the tool's own --help rendered to stdout, plus the examples
+ * and references: one renderer, two entry points, so the pair cannot
+ * drift apart (gbcli_doc). */
 static int doc_tool(const char *name)
 {
     const gb_tool *tool = gb_tool_find(name);
-    char           prog[64];
-    char          *dargv[3];
 
     if (tool == NULL) {
         fprintf(stderr, "%s: no tool named '%s'. try `%s list`.\n",
                 GB_CLI_PREFIX, name, GB_CLI_PREFIX);
         return 1;
     }
-    snprintf(prog, sizeof prog, "%s%s", GB_CLI_PREFIX, tool->name);
-    dargv[0] = prog;
-    dargv[1] = (char *)"--help";
-    dargv[2] = NULL;
-    fflush(stdout);
-    dup2(fileno(stdout), fileno(stderr));
-    return tool->run(2, dargv);
+    gbcli_doc(tool);
+    return 0;
 }
 
 /* grep-like: matches print, the exit status says whether there were
@@ -78,7 +72,8 @@ static int find_tools(const char *pattern)
     for (i = 0; i < gb_tool_count; i++) {
         const gb_tool *t   = &gb_tools[i];
         int            hit = regexec(&re, t->name, 0, NULL, 0) == 0 ||
-                             regexec(&re, t->summary, 0, NULL, 0) == 0;
+                             regexec(&re, t->summary, 0, NULL, 0) == 0 ||
+                             regexec(&re, t->description, 0, NULL, 0) == 0;
 
         for (j = 0; !hit && j < t->nparams; j++) {
             if (t->params[j].name == NULL) continue;

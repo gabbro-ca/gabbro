@@ -5,9 +5,54 @@
 
 Report statistics over the values in a file.
 
+```sh
+gbattr [file]
+gbattr < file
+```
+
+For complex data the scalar statistics are taken over
+amplitude, and the extremes are reported separately for the
+real and the imaginary part.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `file` | one | any | the file to report on; stdin when no file is named |
+
+## Parameters
+
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `want=` | enum | `-` | print one statistic bare: rms, mean, norm, variance, stddev, min, max, nonzero, or total |
 | `json=` | bool | false | emit a json object instead |
 
-Every tool also takes the universal options; `gbattr --help` shows usage and examples, `gbattr --describe` emits this reference as json.
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Statistics of a cube with one spike**
+
+```sh
+gbspike n1=6 k1=3 mag=2 | gbattr
+```
+
+prints:
+
+```
+max = 2 at 3
+```
+
+**One statistic, bare, for a script**
+
+```sh
+gbspike n1=6 | gbattr want=total
+```
+
+prints:
+
+```
+6
+```
+
+Every tool also takes the universal options (`gbattr --help` lists them); `gbattr --describe` emits this whole reference as json, `gb doc attr` prints it.

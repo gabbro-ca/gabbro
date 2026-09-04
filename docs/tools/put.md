@@ -5,6 +5,54 @@
 
 Set header keys, leaving the binary alone.
 
-Any other key is accepted; `gbput --help` says what they mean here.
+```sh
+gbput key=value ... in.rsf out.rsf
+gbput n1=12 n2=1 d1=0.002 < in.rsf > out.rsf
+```
 
-Every tool also takes the universal options; `gbput --help` shows usage and examples, `gbput --describe` emits this reference as json.
+  key=value     any header key; numbers stay numbers and
+                anything else is written as a string
+
+The binary passes through untouched, so put can reshape
+and relabel but never resize: the n1..n9 that come out
+must multiply to the element count that went in. The keys
+that describe the binary itself (in, esize, data_format)
+are refused; dd changes those.
+
+## Inputs
+
+| input | count | format | meaning |
+|---|---|---|---|
+| `in.rsf` | one | any | the data, any element type; stdin when no file is named |
+
+Any other key is accepted; the text above says what they mean here.
+
+## Examples
+
+Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
+
+**Reshape six samples into three by two, and label the axis**
+
+```sh
+gbspike n1=6 | gbput n1=3 n2=2 label1=Time | gbin
+```
+
+prints:
+
+```
+n1=3
+```
+
+**A reshape that changes the element count is refused**
+
+```sh
+gbspike n1=6 | gbput n1=4
+```
+
+refuses with:
+
+```
+put never resizes
+```
+
+Every tool also takes the universal options (`gbput --help` lists them); `gbput --describe` emits this whole reference as json, `gb doc put` prints it.
