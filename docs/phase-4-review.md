@@ -361,6 +361,26 @@ push since `0d3a8e3`, `9d23932`'s "real slurm end to end" job above
 all, since it has never executed where I could see it. Verify the
 run's own conclusion, not the watcher's exit code.
 
+Verified on the workstation on 2026-09-03 at `ddb2ef2`, after the
+day's number, lock, display, and recovery-kit work (`HISTORY.md`):
+`make test WERROR=1` under clang (310 smoke checks), `make asan`
+(address and undefined, every suite), `make crosscheck` (223),
+`make golden` (9 of 9), `make properties` (both properties hold),
+the cmake build with all seven ctest suites, `make corpus` over the
+54-file corpus, and the parity script: `total: 54  byte-identical:
+53  fields agree: 54`. The one byte difference is `hvsr.rsf`, whose
+header holds `d1=0.026174496644295303`: `sfin` shows `0.0261745`
+and `gbin` shows every digit, which is the amendment to ADR 0006
+doing what it was asked to (phase 1 review §8.6). Four portability
+slips from the 2026-09-02 layout and install work surfaced on that
+first mac run, none of them in the code under review, all fixed the
+same day: make 3.81's `#` inside `$(shell)`, bash 3.2's `case`
+inside `$( )`, unrecorded executable bits on five scripts, and the
+corpus round-trip writing a named output with no `GB_DATAPATH`.
+The playground battery (`~/gabbro_tests/run_all.sh`) ran clean on
+Wendian the same day, zero surprises. Still to run before the
+ruling: `tests/flow/test_slurm_real.py` on geop against `ddb2ef2`.
+
 ## 8. The review
 
 To be written when the review happens.

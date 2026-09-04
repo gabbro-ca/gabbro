@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-03  Workstation battery verified at ddb2ef2: WERROR clang build, asan, crosscheck, golden, properties, cmake+ctest (7/7), corpus (54), parity 54/54 on values (53 byte-identical, the one divergence the intended full-digit display). Four mac portability slips from the 2026-09-02 work fixed the same day.
 - 2026-09-03  Ruled in review of pet-peeves 15 and 16: a second gb run on one flow is refused (a lock file naming the holder), an integer parameter takes digits only, and gabbro never writes exponent notation anywhere (reads it from anyone, converts what a user types, silently); ADR 0006 amended. Pet-peeve 18 opened for sbatch resubmission while queued. gb orphans and gb lineage join the flow battery and ci.
 - 2026-08-25  Phase 1 gate passed after human review; docs/phase-1-review.md sect. 8 records the outcome. Phase 2 (tool framework + Tier 1) entered.
 - 2026-08-25  Phase 1 review packet written (docs/phase-1-review.md): claim, verification commands, and the pushback a reviewer should apply. Awaiting human review before Phase 2.
