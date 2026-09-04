@@ -157,12 +157,21 @@ static void print_at(gb_file *f, int64_t pos)
     for (i = 0; i < nd; i++) printf(" %d", idx[i]);
 }
 
-/* every number this tool prints goes through the header formatter:
- * the fewest digits that name the double exactly, positional, never
- * an exponent (ADR 0006 as amended 2026-09-03). */
-static const char *num(char *buf, double v)
+/* every number this tool prints goes through the header formatter,
+ * positional, never an exponent (ADR 0006 as amended 2026-09-03).
+ * --json carries the full double; the text summary, being for a
+ * human, stops at the nine digits a float32 needs, which is what
+ * the data holds. ruled 2026-09-03 and easy to reverse: swap num()
+ * for num_full() in report_text and report_one. */
+static const char *num_full(char *buf, double v)
 {
     if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_float(buf, GB_NUM_MAX, (float)v) < 0) snprintf(buf, GB_NUM_MAX, "?");
     return buf;
 }
 
@@ -201,18 +210,18 @@ static void report_json(const stats *s)
     char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
     printf("{\"schema\":\"" GB_SCHEMA("attr") "\"");
-    printf(",\"rms\":%s",      num(b1, st_rms(s)));
-    printf(",\"mean\":%s",     num(b1, st_mean(s)));
-    printf(",\"norm\":%s",     num(b1, st_norm(s)));
-    printf(",\"variance\":%s", num(b1, st_var(s)));
-    printf(",\"stddev\":%s",   num(b1, sqrt(st_var(s))));
+    printf(",\"rms\":%s",      num_full(b1, st_rms(s)));
+    printf(",\"mean\":%s",     num_full(b1, st_mean(s)));
+    printf(",\"norm\":%s",     num_full(b1, st_norm(s)));
+    printf(",\"variance\":%s", num_full(b1, st_var(s)));
+    printf(",\"stddev\":%s",   num_full(b1, sqrt(st_var(s))));
     if (s->complex) {
-        printf(",\"max_real\":[%s,%s]", num(b1, s->re_at_max_re), num(b2, s->im_at_max_re));
-        printf(",\"max_imag\":[%s,%s]", num(b1, s->re_at_max_im), num(b2, s->im_at_max_im));
-        printf(",\"min_real\":[%s,%s]", num(b1, s->re_at_min_re), num(b2, s->im_at_min_re));
-        printf(",\"min_imag\":[%s,%s]", num(b1, s->re_at_min_im), num(b2, s->im_at_min_im));
+        printf(",\"max_real\":[%s,%s]", num_full(b1, s->re_at_max_re), num_full(b2, s->im_at_max_re));
+        printf(",\"max_imag\":[%s,%s]", num_full(b1, s->re_at_max_im), num_full(b2, s->im_at_max_im));
+        printf(",\"min_real\":[%s,%s]", num_full(b1, s->re_at_min_re), num_full(b2, s->im_at_min_re));
+        printf(",\"min_imag\":[%s,%s]", num_full(b1, s->re_at_min_im), num_full(b2, s->im_at_min_im));
     } else {
-        printf(",\"max\":%s,\"min\":%s", num(b1, s->vmax), num(b2, s->vmin));
+        printf(",\"max\":%s,\"min\":%s", num_full(b1, s->vmax), num_full(b2, s->vmin));
     }
     printf(",\"nonzero\":%lld,\"total\":%lld}\n",
            (long long)s->nonzero, (long long)s->n);

@@ -139,9 +139,10 @@ The rule is asymmetric on purpose:
 
 The displays follow, decided the same day: `gbin` prints an axis
 value with every digit of the stored token, `gbattr` its statistics
-with every digit of the double, and `gbdisfil` each float with the
-fewest digits that name it, all positional, where each had printed
-six digits with `%g`. This reopened the Phase 1 parity criterion,
+with the nine digits a float32 needs in the text summary and the
+full double in `--json`, and `gbdisfil` each float with the fewest
+digits that name it, all positional, where each had printed six
+digits with `%g`. This reopened the Phase 1 parity criterion,
 which had been scored byte-identical against `sfin`; it is now
 scored on values, to the six digits the reference shows, which is
 what the parity script's `fields agree` level always measured and

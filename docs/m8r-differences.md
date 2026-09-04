@@ -117,8 +117,8 @@ reference binaries show, verified black-box during development.
   `512345.67` and `0.0000001`, every digit present, in headers and
   in `ascii_float` binaries. Reading either form is fine.
 - **The displays show every digit too.** `gbin` prints an axis value
-  as the header holds it, `gbattr` a statistic with every digit of
-  the double, `gbdisfil` a float with the fewest digits that name it,
+  as the header holds it, `gbattr` a statistic to float32 digits (the
+  full double in `--json`), `gbdisfil` a float with the fewest digits that name it,
   all positional; the reference's `sfin`, `sfattr`, and `sfdisfil`
   show six digits and an exponent. A column may stretch for a very
   small or very large value; that is rare and was ruled worth it.

@@ -184,18 +184,18 @@ check "healthy file exits zero" "0" \
 
 # ---- attr ----------------------------------------------------------
 # mean of 1..6 is 3.5; sum of squares is 91, so rms is sqrt(91/6).
-# every digit of the double, positional: the reference's six-digit
-# %g is exactly what ADR 0006 as amended refuses to imitate.
+# the nine digits a float32 needs, positional; --json has the double.
+# the reference's six-digit %g is what ADR 0006 as amended refuses.
 check "attr mean"    "3.5"     "$("$GB"attr want=mean    "$WORK/a.rsf")"
-check "attr rms"     "3.8944404818493075" "$("$GB"attr want=rms     "$WORK/a.rsf")"
-check "attr norm"    "9.539392014169456" "$("$GB"attr want=norm    "$WORK/a.rsf")"
+check "attr rms"     "3.8944404" "$("$GB"attr want=rms     "$WORK/a.rsf")"
+check "attr norm"    "9.539392" "$("$GB"attr want=norm    "$WORK/a.rsf")"
 check "attr max"     "6"       "$("$GB"attr want=max     "$WORK/a.rsf")"
 check "attr min"     "1"       "$("$GB"attr want=min     "$WORK/a.rsf")"
 check "attr total"   "6"       "$("$GB"attr want=total   "$WORK/a.rsf")"
 check "attr nonzero" "6"       "$("$GB"attr want=nonzero "$WORK/a.rsf")"
 # sample variance of 1..6 is 3.5, so the standard deviation is its root.
 check "attr variance" "3.5"     "$("$GB"attr want=variance "$WORK/a.rsf")"
-check "attr stddev"   "1.8708286933869707" "$("$GB"attr want=stddev   "$WORK/a.rsf")"
+check "attr stddev"   "1.8708287" "$("$GB"attr want=stddev   "$WORK/a.rsf")"
 # the extreme is reported at 1-based indices, axis 1 first.
 check "attr max location" \
     "      max = 6 at 3 2" \
@@ -286,7 +286,7 @@ check "spike per-spike magnitudes" \
 check "spike coincident spikes add" "2" \
     "$("$GB"spike n1=5 nsp=2 k1=3,3 | "$GB"attr want=max)"
 # mags 5,7,7: the norm is sqrt(25+49+49) = sqrt(123).
-check "spike short mag list repeats its last entry" "11.090536506409418" \
+check "spike short mag list repeats its last entry" "11.090536" \
     "$("$GB"spike n1=6 nsp=3 k1=2,4,6 mag=5,7 | "$GB"attr want=norm)"
 # k1 with no k2 marks the whole of axis 2: one spike per column.
 check "spike k on one axis spans the others" "3" \
@@ -388,7 +388,7 @@ check "smooth repeat cascades" "0.375" \
 check "smooth smooths two axes" "0.25" \
     "$("$GB"spike n1=3 n2=3 k1=2 k2=2 | "$GB"smooth rect1=2 rect2=2 \
        | "$GB"attr want=max)"
-check "smooth conserves the total" "0.1111111111111111" \
+check "smooth conserves the total" "0.11111111" \
     "$("$GB"spike n1=3 n2=3 k1=2 k2=2 | "$GB"smooth rect1=2 rect2=2 \
        | "$GB"attr want=mean)"
 check "smooth refuses non-float data" "1" \
@@ -470,7 +470,7 @@ check "pad origin follows beg" \
 # zeros change no norm: the padded file keeps sqrt(91).
 check "pad end2 appends a zero block" "9" \
     "$("$GB"pad end2=1 < "$WORK/a.rsf" | "$GB"attr want=total)"
-check "pad zeros carry no energy" "9.539392014169456" \
+check "pad zeros carry no energy" "9.539392" \
     "$("$GB"pad end2=1 < "$WORK/a.rsf" | "$GB"attr want=norm)"
 check "pad n1out sets the total" \
     "5" \
