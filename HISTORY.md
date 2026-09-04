@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-04  Every source file carries the uniform header: purpose, written by Aaron Girard, Center for Wave Phenomena, Colorado School of Mines, month and year written and updated (from git, gated in ci, refreshed by the pre-commit hook), the Apache notice, the SPDX and Provenance lines. Copyright holder stays The gabbro authors until counsel rules on ownership.
 - 2026-09-04  Every tool's manual now lives in its tool.toml (usage, description, inputs, executable examples); --help, gb doc, --describe, and docs/tools/ are generated from it, no prose in C. Two new ci gates: every example runs (scripts/test_examples.py) and every tool is documented (scripts/check_docs.py). The phase 5 rule: a tool without an executable example does not merge.
 - 2026-09-03  Phase 4 gate passed after human review; docs/phase-4-review.md sect. 8 records the ruling on every sect. 5 deviation (--cas to phase 5, Parsl optional and unbuilt, status keeps amending sidecars, srun memory as is, multi-output deferred, docker-free ci, MaxRSS as advice; ADR 0008's line stays soft). Phase 5 (Tier 2 tools + FFT) entered; its handoff is the next document.
 - 2026-09-03  Real-slurm battery on geop passes against ddb2ef2 (20/20, allocation 1384791). Every line of the phase 4 packet's sect. 7 has now run against current main; the packet awaits the human ruling in sect. 8.
@@ -70,7 +71,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
-- `fb28ff2` (2026-09-04) repo: every source file carries the uniform header
+- `bca7807` (2026-09-04) repo: every source file carries the uniform header
 - `286248e` (2026-09-04) docs: how to add a tool, the tool schema, and what a manual must answer
 - `1063a98` (2026-09-04) ci: every documented example runs, and every tool is documented
 - `461c25d` (2026-09-04) tools: the manual lives in tool.toml, and no tool carries prose in C
