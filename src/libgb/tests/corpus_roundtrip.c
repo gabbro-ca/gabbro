@@ -188,6 +188,11 @@ int main(int argc, char **argv)
         return 77;                      /* ctest treats 77 as skipped */
     }
 
+    /* the rewritten copy is scratch: one self-contained file each,
+     * so the test needs no GB_DATAPATH and leaves no mirror behind.
+     * the layout is not what this test measures (ADR 0013). */
+    gb_layout_set(GB_LAYOUT_PACKED);
+
     while ((ent = readdir(dir)) != NULL) {
         int rc;
 
