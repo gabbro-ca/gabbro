@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3099228` (2026-09-04) docs: the ledger and the progress record name the rebased commits
 - `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
 - `d76497c` (2026-09-04) docs: a progress record for phase 5, and what the mac owes
 - `0057d04` (2026-09-04) tools: fft3, the complex transform along one axis, centred, and back
