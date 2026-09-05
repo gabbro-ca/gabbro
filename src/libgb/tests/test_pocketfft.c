@@ -168,8 +168,8 @@ int main(void)
         int       n;
 
         for (n = 0; n < N; n++) {
-            x[2*n]   = cos(2.0 * PI * n / N);
-            x[2*n+1] = sin(2.0 * PI * n / N);
+            x[2*n]   = cos(2.0 * PI * n / (double)N);
+            x[2*n+1] = sin(2.0 * PI * n / (double)N);
         }
         CHECK_INT(cfft_forward(plan, x, 1.0), 0);
         CHECK(fabs(x[2] - (double)N) < 1e-12);      /* bin 1, real part */
