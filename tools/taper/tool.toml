@@ -1,0 +1,132 @@
+# the taper tool: Taper the ends of chosen axes with a raised cosine or a ramp.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "taper"
+summary = "Taper the ends of chosen axes with a raised cosine or a ramp."
+
+usage = [
+    "{gb}taper len1=... [len2=...] [type=hann] [beg=y] [end=y] in.rsf out.rsf",
+    "{gb}taper len1=20 < in.rsf > out.rsf",
+]
+
+description = """
+len<k>=L multiplies the first and last L samples of axis k by
+weights that rise toward one: w(i) = sin^2(pi (i+1) / (2 (L+1)))
+for type=hann, (i+1)/(L+1) for type=linear, with i counting in
+from the end. No sample is multiplied by zero; the weight one
+sample outside each end would be. beg=n or end=n leaves that end
+of every tapered axis alone (both at once taper nothing and are
+refused). A length may reach the axis length, and the two ends
+then overlap by multiplying; a longer one is refused before
+anything is written. Float data only; run dd first for anything
+else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "A ramp of a quarter per sample"
+cmd     = "{gb}spike n1=7 | {gb}taper len1=3 type=linear | {gb}disfil"
+expect  = "0:          0.25          0.5         0.75            1         0.75"
+
+[[example]]
+title   = "A taper longer than the axis is refused"
+cmd     = "{gb}spike n1=4 | {gb}taper len1=5"
+expect  = "len1=5 reaches past the axis, which holds 4 samples"
+refuses = true
+
+[[param]]
+name = "type"
+type = "enum"
+default = "hann"
+doc  = "hann or linear: the shape of the taper"
+
+[[param]]
+name = "beg"
+type = "bool"
+default = "true"
+doc  = "taper the near end of every tapered axis"
+
+[[param]]
+name = "end"
+type = "bool"
+default = "true"
+doc  = "taper the far end of every tapered axis"
+
+[[param]]
+name = "len1"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 1; 0 leaves the axis alone"
+
+[[param]]
+name = "len2"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 2; 0 leaves the axis alone"
+
+[[param]]
+name = "len3"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 3; 0 leaves the axis alone"
+
+[[param]]
+name = "len4"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 4; 0 leaves the axis alone"
+
+[[param]]
+name = "len5"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 5; 0 leaves the axis alone"
+
+[[param]]
+name = "len6"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 6; 0 leaves the axis alone"
+
+[[param]]
+name = "len7"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 7; 0 leaves the axis alone"
+
+[[param]]
+name = "len8"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 8; 0 leaves the axis alone"
+
+[[param]]
+name = "len9"
+type = "int"
+default = "0"
+doc  = "samples tapered at each end of axis 9; 0 leaves the axis alone"

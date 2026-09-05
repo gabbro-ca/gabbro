@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "27" \
+check "list names every tool" "28" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1047,6 +1047,31 @@ check "fft3 refuses to cut" "1" \
     "$("$GB"spike n1=4 n2=4 | "$GB"dd type=complex | "$GB"fft3 n=2 > /dev/null 2>&1; echo $?)"
 check "fft3 refuses n= on the inverse" "1" \
     "$("$GB"spike n1=4 n2=4 | "$GB"dd type=complex | "$GB"fft3 | "$GB"fft3 inv=y n=8 > /dev/null 2>&1; echo $?)"
+
+# ---- taper ---------------------------------------------------------
+# a linear taper of three on a constant of ones is a ramp of
+# quarters: 1/4 2/4 3/4 1 3/4 2/4 1/4.
+check "taper type=linear is a ramp" \
+    "   0:          0.25          0.5         0.75            1         0.75" \
+    "$("$GB"spike n1=7 | "$GB"taper len1=3 type=linear | "$GB"disfil | sed -n 1p)"
+# a hann taper of one weighs the end samples sin^2(pi/4) = 1/2.
+check "taper type=hann of one halves the ends" \
+    "   0:           0.5            1            1          0.5" \
+    "$("$GB"spike n1=4 | "$GB"taper len1=1 | "$GB"disfil)"
+check "taper beg=n leaves the near end alone" \
+    "   0:             1            1            1          0.5" \
+    "$("$GB"spike n1=4 | "$GB"taper len1=1 beg=n | "$GB"disfil)"
+check "taper len2= tapers along axis 2" \
+    "   0:           0.5          0.5            1            1          0.5" \
+    "$("$GB"spike n1=2 n2=3 | "$GB"taper len2=1 type=linear | "$GB"disfil | sed -n 1p)"
+check "taper refuses a length past the axis" "1" \
+    "$("$GB"spike n1=4 | "$GB"taper len1=5 > /dev/null 2>&1; echo $?)"
+check "taper refuses beg=n end=n" "1" \
+    "$("$GB"spike n1=4 | "$GB"taper len1=1 beg=n end=n > /dev/null 2>&1; echo $?)"
+check "taper refuses a run that tapers nothing" "1" \
+    "$("$GB"spike n1=4 | "$GB"taper > /dev/null 2>&1; echo $?)"
+check "taper refuses an axis the input lacks" "1" \
+    "$("$GB"spike n1=4 n2=2 | "$GB"taper len3=1 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

@@ -1112,6 +1112,66 @@ static const gb_example examples_stack[] = {
       "6            6", 0 },
 };
 
+static const gb_param params_taper[] = {
+    { "type", "enum", "hann", "hann or linear: the shape of the taper" },
+    { "beg",  "bool", "true", "taper the near end of every tapered axis" },
+    { "end",  "bool", "true", "taper the far end of every tapered axis" },
+    { "len1", "int",  "0",
+      "samples tapered at each end of axis 1; 0 leaves the axis "
+      "alone" },
+    { "len2", "int",  "0",
+      "samples tapered at each end of axis 2; 0 leaves the axis "
+      "alone" },
+    { "len3", "int",  "0",
+      "samples tapered at each end of axis 3; 0 leaves the axis "
+      "alone" },
+    { "len4", "int",  "0",
+      "samples tapered at each end of axis 4; 0 leaves the axis "
+      "alone" },
+    { "len5", "int",  "0",
+      "samples tapered at each end of axis 5; 0 leaves the axis "
+      "alone" },
+    { "len6", "int",  "0",
+      "samples tapered at each end of axis 6; 0 leaves the axis "
+      "alone" },
+    { "len7", "int",  "0",
+      "samples tapered at each end of axis 7; 0 leaves the axis "
+      "alone" },
+    { "len8", "int",  "0",
+      "samples tapered at each end of axis 8; 0 leaves the axis "
+      "alone" },
+    { "len9", "int",  "0",
+      "samples tapered at each end of axis 9; 0 leaves the axis "
+      "alone" },
+};
+static const char desc_taper[] =
+    "len<k>=L multiplies the first and last L samples of axis k by\n"
+    "weights that rise toward one: w(i) = sin^2(pi (i+1) / (2 (L+1)))\n"
+    "for type=hann, (i+1)/(L+1) for type=linear, with i counting in\n"
+    "from the end. No sample is multiplied by zero; the weight one\n"
+    "sample outside each end would be. beg=n or end=n leaves that end\n"
+    "of every tapered axis alone (both at once taper nothing and are\n"
+    "refused). A length may reach the axis length, and the two ends\n"
+    "then overlap by multiplying; a longer one is refused before\n"
+    "anything is written. Float data only; run dd first for anything\n"
+    "else.\n";
+static const char *const usage_taper[] = {
+    "" GB_CLI_PREFIX "taper len1=... [len2=...] [type=hann] [beg=y] [end=y] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "taper len1=20 < in.rsf > out.rsf",
+};
+static const gb_input inputs_taper[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_taper[] = {
+    { "A ramp of a quarter per sample",
+      "" GB_CLI_PREFIX "spike n1=7 | " GB_CLI_PREFIX "taper len1=3 type=linear | " GB_CLI_PREFIX "disfil",
+      "0:          0.25          0.5         0.75            1         0.75", 0 },
+    { "A taper longer than the axis is refused",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "taper len1=5",
+      "len1=5 reaches past the axis, which holds 4 samples", 1 },
+};
+
 static const gb_param params_transp[] = {
     { "plane", "int", "12", "the two axes to swap, as two digits, e.g. 13" },
 };
@@ -1421,6 +1481,12 @@ const gb_tool gb_tools[] = {
       inputs_stack, NP(inputs_stack),
       examples_stack, NP(examples_stack),
       NULL, 0, 0, gb_tool_stack },
+    { "taper",     "Taper the ends of chosen axes with a raised cosine or a ramp.",
+      desc_taper, usage_taper, NP(usage_taper),
+      params_taper, NP(params_taper),
+      inputs_taper, NP(inputs_taper),
+      examples_taper, NP(examples_taper),
+      NULL, 0, 0, gb_tool_taper },
     { "transp",    "Swap two axes of a hypercube.",
       desc_transp, usage_transp, NP(usage_transp),
       params_transp, NP(params_transp),

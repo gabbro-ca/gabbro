@@ -732,6 +732,38 @@ def stack(
     })
 
 
+def taper(
+    *,
+    type=None,
+    beg=None,
+    end=None,
+    len1=None,
+    len2=None,
+    len3=None,
+    len4=None,
+    len5=None,
+    len6=None,
+    len7=None,
+    len8=None,
+    len9=None,
+):
+    '''Taper the ends of chosen axes with a raised cosine or a ramp. see docs/tools/taper.md.'''
+    return _pack('taper', {
+        'type': type,
+        'beg': beg,
+        'end': end,
+        'len1': len1,
+        'len2': len2,
+        'len3': len3,
+        'len4': len4,
+        'len5': len5,
+        'len6': len6,
+        'len7': len7,
+        'len8': len8,
+        'len9': len9,
+    })
+
+
 def transp(
     *,
     plane=None,

@@ -911,6 +911,55 @@ def test_fft3(build, work):
           f.axes[0].label == 'Frequency' and f.axes[0].unit == 'Hz', repr(f.axes[0]))
 
 
+## ---- taper ---------------------------------------------------------
+## the multiplicative window against its numpy construction, on every
+## type and end combination, including a full-length overlap.
+
+def taper_window(n, L, typ, beg, end):
+    w = np.ones(n, dtype='=f8')
+    if L:
+        u    = np.arange(1, L + 1) / (L + 1)
+        ramp = u if typ == 'linear' else np.sin(np.pi * u / 2.0) ** 2
+        if beg:
+            w[:L] *= ramp
+        if end:
+            w[n - L:] *= ramp[::-1]
+    return w
+
+
+def test_taper(build, work):
+    rng = np.random.default_rng(20260905)
+    arr = rng.standard_normal((4, 9)).astype('=f4')
+    src = work / 'tap_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+
+    for args, l1, l2, typ, beg, end in [
+        (['len1=3'],                3, 0, 'hann',   True,  True),
+        (['len1=4', 'type=linear'], 4, 0, 'linear', True,  True),
+        (['len1=2', 'len2=2'],      2, 2, 'hann',   True,  True),
+        (['len1=9'],                9, 0, 'hann',   True,  True),
+        (['len1=3', 'beg=n'],       3, 0, 'hann',   False, True),
+        (['len1=3', 'end=n'],       3, 0, 'hann',   True,  False),
+    ]:
+        out = work / 'tap_out.rsf'
+        p = run(build, 'taper', *args, src, out=out)
+        check(f'taper {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = arr.astype('=f8') \
+            * taper_window(9, l1, typ, beg, end)[None, :] \
+            * taper_window(4, l2, typ, beg, end)[:, None]
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'taper {" ".join(args)} matches numpy', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -982,6 +1031,7 @@ def main():
         test_headermath(build, work)
         test_fft1(build, work)
         test_fft3(build, work)
+        test_taper(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

@@ -32,6 +32,12 @@ reference binaries show, verified black-box during development.
   (`expr=` says the same). The destination is `out=`, a positional,
   or the redirect; every other tool takes all five forms.
 
+- **`taper` is the end-taper tool** (the counterpart spells it
+  `costaper` with `nw<k>=`): `len<k>=` samples per end, the shape an
+  explicit `type=hann|linear`, and `beg=`/`end=` choose the ends. No
+  sample is multiplied by zero, and a taper longer than the axis is
+  refused rather than folded.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,

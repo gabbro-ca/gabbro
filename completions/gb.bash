@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add attr cat cp cut dd disfil fft1 fft3 headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack transp window"
+_gb_tools="add attr cat cp cut dd disfil fft1 fft3 headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack taper transp window"
 
 _gb_params() {
     case "$1" in
@@ -56,6 +56,7 @@ _gb_params() {
     spike) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9= nsp= mag= k1= k2= k3= k4= k5= k6= k7= k8= k9=" ;;
     spray) echo "axis= n= d= o= label= unit=" ;;
     stack) echo "axis= op=" ;;
+    taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     transp) echo "plane=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= squeeze=" ;;
     esac
@@ -102,5 +103,6 @@ complete -o nospace -o filenames -F _gb_complete gbsort
 complete -o nospace -o filenames -F _gb_complete gbspike
 complete -o nospace -o filenames -F _gb_complete gbspray
 complete -o nospace -o filenames -F _gb_complete gbstack
+complete -o nospace -o filenames -F _gb_complete gbtaper
 complete -o nospace -o filenames -F _gb_complete gbtransp
 complete -o nospace -o filenames -F _gb_complete gbwindow
