@@ -6,6 +6,7 @@
 | tool | summary |
 |---|---|
 | [gbadd](add.md) | Combine files element by element. |
+| [gbagc](agc.md) | Automatic gain control: divide by the rms in a sliding window. |
 | [gbattr](attr.md) | Report statistics over the values in a file. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
 | [gbcp](cp.md) | Copy a file, header and binary. |

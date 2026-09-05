@@ -65,6 +65,34 @@ def add(
     })
 
 
+def agc(
+    *,
+    level=None,
+    rect1=None,
+    rect2=None,
+    rect3=None,
+    rect4=None,
+    rect5=None,
+    rect6=None,
+    rect7=None,
+    rect8=None,
+    rect9=None,
+):
+    '''Automatic gain control: divide by the rms in a sliding window. see docs/tools/agc.md.'''
+    return _pack('agc', {
+        'level': level,
+        'rect1': rect1,
+        'rect2': rect2,
+        'rect3': rect3,
+        'rect4': rect4,
+        'rect5': rect5,
+        'rect6': rect6,
+        'rect7': rect7,
+        'rect8': rect8,
+        'rect9': rect9,
+    })
+
+
 def attr(
     *,
     want=None,

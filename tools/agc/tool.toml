@@ -1,0 +1,123 @@
+# the agc tool: Automatic gain control: divide by the rms in a sliding window.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "agc"
+summary = "Automatic gain control: divide by the rms in a sliding window."
+
+usage = [
+    "{gb}agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
+    "{gb}agc rect1=125 < in.rsf > out.rsf",
+]
+
+description = """
+Each sample is divided by the rms amplitude around it: rect<k>=r
+puts a window of 2r-1 samples on axis k (1 leaves the axis out),
+the windows multiply into one box, and out = level * x / rms over
+that box. At the ends of an axis the box clips to the data, so an
+edge sample is judged by the neighbours it has, never by mirrored
+or repeated ones. Where the window holds only zeros the output is
+zero, not inf. At least one rect must be 2 or more; a window
+wider than its axis is refused. Float data only; run dd first for
+anything else.
+"""
+
+references = [
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (gain types, rms AGC).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the data; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "A lone spike is raised to sqrt(3) by its 3-sample window"
+cmd     = "{gb}spike n1=5 k1=3 | {gb}agc rect1=2 | {gb}disfil"
+expect  = "0:             0            0    1.7320508            0            0"
+
+[[example]]
+title   = "A window needs a width"
+cmd     = "{gb}spike n1=5 | {gb}agc"
+expect  = "no rect= is 2 or more, so the window is one sample"
+refuses = true
+
+[[param]]
+name = "level"
+type = "float"
+default = "1"
+doc  = "the rms the output is scaled to"
+
+[[param]]
+name = "rect1"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 1; 1 leaves the axis out"
+
+[[param]]
+name = "rect2"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 2; 1 leaves the axis out"
+
+[[param]]
+name = "rect3"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 3; 1 leaves the axis out"
+
+[[param]]
+name = "rect4"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 4; 1 leaves the axis out"
+
+[[param]]
+name = "rect5"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 5; 1 leaves the axis out"
+
+[[param]]
+name = "rect6"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 6; 1 leaves the axis out"
+
+[[param]]
+name = "rect7"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 7; 1 leaves the axis out"
+
+[[param]]
+name = "rect8"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 8; 1 leaves the axis out"
+
+[[param]]
+name = "rect9"
+type = "int"
+default = "1"
+doc  = "window half-width plus one on axis 9; 1 leaves the axis out"

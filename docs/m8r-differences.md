@@ -37,6 +37,12 @@ reference binaries show, verified black-box during development.
   explicit `type=hann|linear`, and `beg=`/`end=` choose the ends. No
   sample is multiplied by zero, and a taper longer than the axis is
   refused rather than folded.
+- **`agc` defines its edges and its silences**: the rms window is
+  `smooth`'s `rect<k>=` grammar, all named axes multiplying into one
+  box, the box clips at the ends of each axis (no mirror, no repeat),
+  a silent window gives 0 rather than inf or nan, and `level=` names
+  the rms the output is scaled to. A window of one sample and a
+  window wider than its axis are both refused.
 
 ## Strictness the reference lacks
 

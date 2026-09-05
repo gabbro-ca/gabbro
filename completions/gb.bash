@@ -27,11 +27,12 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add attr cat cp cut dd disfil fft1 fft3 headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack taper transp window"
+_gb_tools="add agc attr cat cp cut dd disfil fft1 fft3 headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack taper transp window"
 
 _gb_params() {
     case "$1" in
     add) echo "mode= scale= add=" ;;
+    agc) echo "level= rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9=" ;;
     attr) echo "want= json=" ;;
     cat) echo "axis=" ;;
     cp) echo "" ;;
@@ -79,6 +80,7 @@ _gb_complete() {
 
 complete -o nospace -o filenames -F _gb_complete gb
 complete -o nospace -o filenames -F _gb_complete gbadd
+complete -o nospace -o filenames -F _gb_complete gbagc
 complete -o nospace -o filenames -F _gb_complete gbattr
 complete -o nospace -o filenames -F _gb_complete gbcat
 complete -o nospace -o filenames -F _gb_complete gbcp

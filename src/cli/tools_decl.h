@@ -28,6 +28,7 @@
 #define GB_TOOLS_DECL_H
 
 int gb_tool_add       (int argc, char **argv);
+int gb_tool_agc       (int argc, char **argv);
 int gb_tool_attr      (int argc, char **argv);
 int gb_tool_cat       (int argc, char **argv);
 int gb_tool_cp        (int argc, char **argv);

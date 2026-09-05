@@ -879,7 +879,7 @@ check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
-check "find reaches parameter names" "1" \
+check "find reaches parameter names" "2" \
     "$("$GB" find 'rect1' | grep -c 'rect1=')"
 check "find with no match exits one" "1" \
     "$("$GB" find zzznevermatches >/dev/null 2>&1; echo $?)"
@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "28" \
+check "list names every tool" "29" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1072,6 +1072,26 @@ check "taper refuses a run that tapers nothing" "1" \
     "$("$GB"spike n1=4 | "$GB"taper > /dev/null 2>&1; echo $?)"
 check "taper refuses an axis the input lacks" "1" \
     "$("$GB"spike n1=4 n2=2 | "$GB"taper len3=1 > /dev/null 2>&1; echo $?)"
+
+# ---- agc -----------------------------------------------------------
+# a lone spike over a 3-sample window: rms = sqrt(1/3), so the spike
+# becomes sqrt(3) and the silence around it stays 0.
+check "agc raises a lone spike to sqrt(3)" \
+    "   0:             0            0    1.7320508            0            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"agc rect1=2 | "$GB"disfil)"
+check "agc level= scales the target rms" \
+    "   0:             0            0    3.4641016            0            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"agc rect1=2 level=2 | "$GB"disfil)"
+# a constant is its own rms everywhere, edge windows included.
+check "agc of a constant is one" \
+    "   0:             1            1            1            1" \
+    "$("$GB"spike n1=4 | "$GB"agc rect1=2 | "$GB"disfil)"
+check "agc refuses a window of one sample" "1" \
+    "$("$GB"spike n1=5 | "$GB"agc > /dev/null 2>&1; echo $?)"
+check "agc refuses a window wider than the axis" "1" \
+    "$("$GB"spike n1=5 | "$GB"agc rect1=4 > /dev/null 2>&1; echo $?)"
+check "agc refuses an axis the input lacks" "1" \
+    "$("$GB"spike n1=5 | "$GB"agc rect2=2 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

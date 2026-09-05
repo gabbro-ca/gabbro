@@ -77,6 +77,57 @@ static const gb_example examples_add[] = {
       "input 2 has n1=5, the first has 4", 1 },
 };
 
+static const gb_param params_agc[] = {
+    { "level", "float", "1", "the rms the output is scaled to" },
+    { "rect1", "int",   "1",
+      "window half-width plus one on axis 1; 1 leaves the axis out" },
+    { "rect2", "int",   "1",
+      "window half-width plus one on axis 2; 1 leaves the axis out" },
+    { "rect3", "int",   "1",
+      "window half-width plus one on axis 3; 1 leaves the axis out" },
+    { "rect4", "int",   "1",
+      "window half-width plus one on axis 4; 1 leaves the axis out" },
+    { "rect5", "int",   "1",
+      "window half-width plus one on axis 5; 1 leaves the axis out" },
+    { "rect6", "int",   "1",
+      "window half-width plus one on axis 6; 1 leaves the axis out" },
+    { "rect7", "int",   "1",
+      "window half-width plus one on axis 7; 1 leaves the axis out" },
+    { "rect8", "int",   "1",
+      "window half-width plus one on axis 8; 1 leaves the axis out" },
+    { "rect9", "int",   "1",
+      "window half-width plus one on axis 9; 1 leaves the axis out" },
+};
+static const char desc_agc[] =
+    "Each sample is divided by the rms amplitude around it: rect<k>=r\n"
+    "puts a window of 2r-1 samples on axis k (1 leaves the axis out),\n"
+    "the windows multiply into one box, and out = level * x / rms over\n"
+    "that box. At the ends of an axis the box clips to the data, so an\n"
+    "edge sample is judged by the neighbours it has, never by mirrored\n"
+    "or repeated ones. Where the window holds only zeros the output is\n"
+    "zero, not inf. At least one rect must be 2 or more; a window\n"
+    "wider than its axis is refused. Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_agc[] = {
+    "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",
+};
+static const gb_input inputs_agc[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_agc[] = {
+    { "A lone spike is raised to sqrt(3) by its 3-sample window",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "agc rect1=2 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0    1.7320508            0            0", 0 },
+    { "A window needs a width",
+      "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "agc",
+      "no rect= is 2 or more, so the window is one sample", 1 },
+};
+static const char *const refs_agc[] = {
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (gain types, rms AGC).",
+};
+
 static const gb_param params_attr[] = {
     { "want", "enum", NULL,
       "print one statistic bare: rms, mean, norm, variance, stddev, "
@@ -1337,6 +1388,12 @@ const gb_tool gb_tools[] = {
       inputs_add, NP(inputs_add),
       examples_add, NP(examples_add),
       NULL, 0, 0, gb_tool_add },
+    { "agc",       "Automatic gain control: divide by the rms in a sliding window.",
+      desc_agc, usage_agc, NP(usage_agc),
+      params_agc, NP(params_agc),
+      inputs_agc, NP(inputs_agc),
+      examples_agc, NP(examples_agc),
+      refs_agc, NP(refs_agc), 0, gb_tool_agc },
     { "attr",      "Report statistics over the values in a file.",
       desc_attr, usage_attr, NP(usage_attr),
       params_attr, NP(params_attr),

@@ -960,6 +960,63 @@ def test_taper(build, work):
         check(f'taper {" ".join(args)} matches numpy', ok, detail)
 
 
+## ---- agc -----------------------------------------------------------
+## the sliding rms against a numpy construction from prefix sums,
+## with the same clipped window at the edges.
+
+def box_sums(v, r, axis):
+    n   = v.shape[axis]
+    v   = np.moveaxis(v, axis, -1)
+    pfx = np.concatenate(
+        [np.zeros(v.shape[:-1] + (1,)), np.cumsum(v, axis=-1)], axis=-1)
+    i   = np.arange(n)
+    lo  = np.maximum(i - r + 1, 0)
+    hi  = np.minimum(i + r - 1, n - 1)
+    out = pfx[..., hi + 1] - pfx[..., lo]
+    return np.moveaxis(out, -1, axis)
+
+
+def agc_ref(arr, rects, level=1.0):
+    ss  = arr.astype('=f8') ** 2
+    cnt = np.ones_like(ss)
+    for axis, r in rects:
+        if r > 1:
+            ss  = box_sums(ss, r, axis)
+            cnt = box_sums(cnt, r, axis)
+    rms = np.sqrt(np.divide(ss, cnt, out=np.ones_like(ss), where=ss > 0))
+    return np.where(ss > 0, arr * level / rms, 0.0)
+
+
+def test_agc(build, work):
+    rng = np.random.default_rng(20260906)
+    arr = rng.standard_normal((5, 40)).astype('=f4')
+    arr[2, 10:20] = 0.0                       # a silent stretch
+    src = work / 'agc_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+
+    for args, rects, level in [
+        (['rect1=5'],                    [(-1, 5)],          1.0),
+        (['rect1=20'],                   [(-1, 20)],         1.0),
+        (['rect1=4', 'rect2=2'],         [(-1, 4), (0, 2)],  1.0),
+        (['rect1=5', 'level=2.5'],       [(-1, 5)],          2.5),
+    ]:
+        out = work / 'agc_out.rsf'
+        p = run(build, 'agc', *args, src, out=out)
+        check(f'agc {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = agc_ref(arr, rects, level)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'agc {" ".join(args)} matches numpy', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1032,6 +1089,7 @@ def main():
         test_fft1(build, work)
         test_fft3(build, work)
         test_taper(build, work)
+        test_agc(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
