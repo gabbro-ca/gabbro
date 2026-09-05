@@ -77,7 +77,6 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `3099228` (2026-09-04) docs: the ledger and the progress record name the rebased commits
-- `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
 - `d76497c` (2026-09-04) docs: a progress record for phase 5, and what the mac owes
 - `0057d04` (2026-09-04) tools: fft3, the complex transform along one axis, centred, and back
 - `2e52637` (2026-09-04) tools: fft1, the real-to-complex transform along axis 1 and its inverse
@@ -85,6 +84,7 @@ Newest entries appear at the top of each section.
 - `3c62a60` (2026-09-04) hooks: the pre-commit banner names no project
 - `195dee8` (2026-09-04) tests: give the path buffers the room gcc 11 can prove they need
 - `554ca5e` (2026-09-04) phase 5: vendor pocketfft, and the gates that keep fftw out
+- `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
 - `bca7807` (2026-09-04) repo: every source file carries the uniform header
 - `286248e` (2026-09-04) docs: how to add a tool, the tool schema, and what a manual must answer
 - `1063a98` (2026-09-04) ci: every documented example runs, and every tool is documented
