@@ -1,0 +1,108 @@
+# Phase 5 progress
+
+The running record of where phase 5 stands, for whoever picks it
+up next on whichever machine. `docs/phase-5-handoff.md` is the
+brief and does not change; this file says which of its items are
+done, what landed with each, what the other machine still owes,
+and what is next. Newest entry first. Update it in the same
+commit series as the work it records.
+
+## 2026-09-04, Wendian: items 1 and 2 done, mac verification owed
+
+Ten commits on `main`, `f55059a` through `0df8e00`, all local
+gates green on Wendian (gcc 11.5, make and cmake under `-Werror`,
+seven C suites, 338 smoke checks, 178 numpy reference checks, 43
+executable examples, wrappers, golden, the flow suites that read
+the registry, every policy gate). Not verified anywhere else yet.
+
+### What landed
+
+- **Item 1, PocketFFT and the gates** (`f55059a`, restored at
+  `f089ce5`). The C branch of upstream at commit `81d171a` lives
+  under `third_party/pocketfft/` byte for byte with a
+  `MANIFEST.toml` of hashes; compiled into libgb with
+  `-Wno-conversion` scoped to that one file; held to a naive DFT in
+  `src/libgb/tests/test_pocketfft.c`. Two self-testing gates:
+  `scripts/check_link_map.py` (`make checklink`; nm and ldd over
+  every built binary, refuses fftw, gsl, readline) and
+  `scripts/check_third_party.py` (`make checkvendor`; hashes,
+  licence, NOTICE). `benchmarks/fft_bench.c` (`make benchfft`) and
+  `docs/design/fft-benchmark.md`: PocketFFT beat the site's scalar
+  FFTW 3.3.8 at every complex length; the risk-register row is
+  retired.
+- **Item 2, `fft1` and `fft3`** (`fb79dcd`, `9b38042`). The
+  conventions they set, which the spectral family of item 4 must
+  keep: forward is the negative exponent; `norm=` is numpy's
+  `backward`, `ortho`, `forward` (never `sym=`); nothing is padded
+  unless `n1=`/`n=` or `opt=y` asks, and padding never cuts; the
+  forward records the axis it replaced (origin, interval, label,
+  unit, and for `fft3` the centring) as `fft1_*` or `fft3_ax<k>_*`
+  header keys, and the inverse restores them as typed and drops
+  them through `gb_copy_meta_skip` in `src/cli/gbutil.c`; a
+  derived origin is computed from the unsnapped interval and then
+  snapped; the inverse keeps the transformed length. `fft1` then
+  `fft3` is the f-k transform. References are `numpy.fft` in
+  `tests/tools/test_reference.py`; `docs/m8r-differences.md` has
+  the two entries.
+- **Two gate fixes** (`d742d45`, `ac28fff`): gcc 11's
+  `-Wformat-truncation` in `test_file.c`, and the pre-commit
+  banner naming the project.
+- **Two header-tool fixes** (`f089ce5`): the pre-commit hook's
+  `--staged` path had stamped the vendored files (it now skips
+  `third_party/`), and `gbheader.py` follows renames at 90 percent
+  similarity so a small new file no longer inherits the written
+  month of an older file it merely resembles.
+
+### What the mac owes before item 3 starts
+
+Run the battery of the handoff's sect. 3, and in particular the
+parts Wendian cannot run (no sanitizer runtime, no valgrind, no
+clang, no `gh`):
+
+```sh
+git pull
+make test WERROR=1                # clang, make 3.81, bash 3.2
+make asan
+cmake -B build && cmake --build build && ctest --test-dir build
+make checklink checkvendor        # the two new gates, on this toolchain
+python3 -B scripts/check_link_map.py --self-test
+python3 -B scripts/check_third_party.py --self-test
+make reference examples wrappers golden checkdocs checkheaders
+make benchfft                     # apple silicon numbers, for the record
+git push && gh run watch          # ci on ubuntu and macos runners
+```
+
+Things a clang or BSD toolchain could trip on, none of them seen
+yet because none has run:
+
+- `scripts/check_link_map.py` on macOS reads `nm -u` (symbols
+  carry a leading underscore, which it strips) and `otool -L`;
+  the executable magic it recognises is Mach-O. Its self-test
+  compiles four stubs with `$CC` or `cc`.
+- The Makefile's `$(FFT_OBJ): override CFLAGS += -Wno-conversion`
+  is a target-specific `override`; make 3.81 supports it, but
+  check that `make asan` shows `-Wno-conversion` on the pocketfft
+  compile line and nowhere else.
+- The new smoke lines use `grep -a` on packed headers and
+  `tr '\n' ' '`; BSD grep has `-a`.
+- `fft_bench.c` uses `clock_gettime(CLOCK_MONOTONIC)`, which
+  macOS has had since 10.12.
+- The two checkers need Python 3.11 for `tomllib`.
+
+If `make benchfft` gives Apple numbers worth recording, add a
+short table to `docs/design/fft-benchmark.md` under a heading for
+the host; do not rerun the FFTW comparison, the tree must not link
+it.
+
+### Next
+
+Item 3 of the handoff's sect. 5, the time-domain family, one
+commit each, each with a numpy reference and a smoke line: `taper`,
+`agc`, `gain`, `clip`, `threshold`, `mutter`, `resamp`, `stretch`,
+`ricker`/`wavelet`, `convolve`, `correlate`, `histogram`,
+`quantile`. Then item 4, the spectral family on `fft1`. Two
+framework facts a tool author hits: the tool count is hardcoded in
+`src/cli/tests/test_cli.c` and in `tools_smoke.sh` ("list names
+every tool") and is bumped per tool; a tool name with a digit
+needed `check_build_lists.py`'s registry regex widened, which is
+done.
