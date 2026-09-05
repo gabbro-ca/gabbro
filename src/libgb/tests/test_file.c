@@ -153,7 +153,7 @@ static void check_float_format(gb_format fmt, const char *name,
 static void check_native_binary_bytes(const float *src)
 {
     const char *path = scratch("bytes.rsf");
-    char        side[640];
+    char        side[648];
     FILE       *fp;
     float       raw[NELEM];
     size_t      got;
@@ -342,7 +342,7 @@ static void check_complex(void)
 static void check_xdr_on_disk(const float *src)
 {
     const char *path = scratch("xdr.rsf");
-    char        side[640];
+    char        side[648];
     FILE       *fp;
     unsigned char raw[NELEM * 4];
     const unsigned char *host = (const unsigned char *)src;
@@ -378,7 +378,7 @@ static void check_xdr_on_disk(const float *src)
 static void check_ascii(const float *src)
 {
     const char *path = scratch("ascii.rsf");
-    char        side[640];
+    char        side[648];
     gb_error    e;
     gb_file    *f;
     float       got[NELEM];
@@ -638,7 +638,7 @@ static void read_expect(const char *path, const char *in_expect,
 
 static void check_layouts(const float *src)
 {
-    char      root[640];
+    char      root[2048];
     char     *want;
     gb_error  e;
     gb_file  *f;
@@ -791,7 +791,7 @@ static void check_layouts(const float *src)
 static void check_open_header(const float *src)
 {
     const char *path = scratch("hdronly.rsf");
-    char        side[640];
+    char        side[648];
     gb_error    e;
     gb_file    *f;
     float       got[NELEM];
@@ -842,7 +842,7 @@ static void check_open_header(const float *src)
 static void check_binary_size_guard(const float *src)
 {
     const char *path = scratch("sized.rsf");
-    char        side[640];
+    char        side[648];
     gb_error    e;
     gb_file    *f;
     FILE       *fp;
