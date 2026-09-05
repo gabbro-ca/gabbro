@@ -69,6 +69,39 @@ prime length is the exception: 1009 runs five times slower than
 complex one. Planning is microseconds everywhere but the largest
 lengths.
 
+## The vendored library on Apple M4 Pro
+
+The same program and method, run 2026-09-05 during the mac
+verification (apple clang 21, `-O2`, single thread):
+
+| n       | complex, us | Mflop/s | real, us | Mflop/s | plan, us (c / r) |
+|---------|------------:|--------:|---------:|--------:|-----------------:|
+| 500     |        1.11 |   20207 |     0.53 |   21285 |     15.0 /  18.0 |
+| 512     |        1.07 |   21552 |     0.55 |   21078 |      5.0 /  13.0 |
+| 1000    |        2.34 |   21306 |     1.29 |   19331 |      6.0 /   8.0 |
+| 1001    |        3.43 |   14527 |     2.42 |   10318 |      3.0 /   8.0 |
+| 1009    |       13.29 |    3788 |    13.71 |    1836 |     25.0 /  29.0 |
+| 1024    |        2.25 |   22713 |     1.13 |   22649 |      2.0 /   2.0 |
+| 1500    |        3.80 |   20815 |     2.01 |   19654 |     11.0 /  19.0 |
+| 2000    |        5.04 |   21753 |     2.63 |   20815 |      3.0 /   8.0 |
+| 2048    |        4.83 |   23313 |     2.45 |   22965 |      5.0 /   3.0 |
+| 3000    |        8.18 |   21174 |     4.28 |   20264 |      4.0 /   9.0 |
+| 4000    |       11.23 |   21314 |     5.69 |   21036 |     10.0 /   4.0 |
+| 4096    |       11.30 |   21742 |     5.38 |   22821 |     20.0 /   6.0 |
+| 5000    |       14.66 |   20954 |     7.65 |   20089 |      6.0 /   4.0 |
+| 8192    |       29.18 |   18249 |    14.85 |   17928 |      7.0 /  21.0 |
+| 10000   |       29.03 |   22884 |    16.80 |   19769 |      7.0 /   6.0 |
+| 16384   |       63.61 |   18030 |    35.92 |   15964 |     12.0 /   8.0 |
+| 100000  |      394.32 |   21061 |   259.62 |   15994 |    134.0 /  50.0 |
+| 1048576 |     7135.02 |   14696 |  3617.23 |   14494 |   2827.0 / 547.0 |
+
+Four times the Xeon at every length, twenty Gflop/s and flat across
+the composite lengths, and the same shape otherwise: the prime 1009
+pays its factor of five through Bluestein, and the million drops as
+the working set leaves cache. No FFTW comparison was run on this
+host; the tree does not link it, by policy. The Wendian verdict
+carries over unchanged.
+
 ## Against FFTW 3.3.8
 
 The same loop, the same host, one run for both libraries. `E` is

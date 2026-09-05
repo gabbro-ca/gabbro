@@ -7,6 +7,34 @@ done, what landed with each, what the other machine still owes,
 and what is next. Newest entry first. Update it in the same
 commit series as the work it records.
 
+## 2026-09-05, mac: the owed verification is done, item 3 is next
+
+The full owed battery ran on the mac (Apple M4 Pro, apple clang
+21, make 3.81, python 3.12): `make test WERROR=1`, `make asan`,
+cmake and ctest (8 of 8), `make checklink checkvendor` and both
+self-tests on the Mach-O path (`nm -u`, `otool -L`), `make
+reference examples wrappers golden checkdocs checkheaders`, and
+`make benchfft`. All green after one portability fix, and the push
+was watched from here (`gh run watch`).
+
+- **One clang trip** in `src/libgb/tests/test_pocketfft.c`: clang
+  21's `-Wenum-float-conversion` refuses `enum { N = 8 }` in
+  floating arithmetic under `-Werror`; a `(double)` cast at the two
+  uses fixes it. gcc 11 has no such warning, which is why Wendian
+  never saw it.
+- **The watch items all held**: `-Wno-conversion` appears on the
+  pocketfft compile line and nowhere else under `make asan`, the
+  smoke suite's `grep -a` runs under BSD grep, and the checkers'
+  `tomllib` is there in python 3.12.
+- **Apple silicon numbers recorded** in
+  `docs/design/fft-benchmark.md` under a heading for the host:
+  about 20 Gflop/s, four times Wendian's Xeon, the same flat shape
+  across composite lengths, the prime 1009 still paying its factor
+  of five. No FFTW comparison was run; the tree must not link it.
+
+Item 3 of the handoff's sect. 5, the time-domain family, can start
+on either machine.
+
 ## 2026-09-04, Wendian: items 1 and 2 done, mac verification owed
 
 Ten commits on `main`, `554ca5e` through `d1c5b08`, all local
