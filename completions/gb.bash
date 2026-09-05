@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add attr cat cp cut dd disfil fft1 headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack transp window"
+_gb_tools="add attr cat cp cut dd disfil fft1 fft3 headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack transp window"
 
 _gb_params() {
     case "$1" in
@@ -39,6 +39,7 @@ _gb_params() {
     dd) echo "type= form= data_format=" ;;
     disfil) echo "number= count=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
+    fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     headermath) echo "expr=" ;;
     in) echo "json=" ;;
     interleave) echo "axis=" ;;
@@ -84,6 +85,7 @@ complete -o nospace -o filenames -F _gb_complete gbcut
 complete -o nospace -o filenames -F _gb_complete gbdd
 complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbfft1
+complete -o nospace -o filenames -F _gb_complete gbfft3
 complete -o nospace -o filenames -F _gb_complete gbheadermath
 complete -o nospace -o filenames -F _gb_complete gbin
 complete -o nospace -o filenames -F _gb_complete gbinterleave

@@ -141,6 +141,13 @@ reference binaries show, verified black-box during development.
   was odd. `sym=y` there is `norm=ortho` here, with `norm=forward`
   as the third choice; the names are numpy's and the reference test
   is `numpy.fft`.
+- **`fft3` likewise transforms the length it is given** (the
+  reference rounds 8 up to 16 by default), centres the axis unless
+  `shift=n`, and records the axis it replaced under `fft3_ax<k>_`
+  keys so `inv=y` restores it as typed; padding asks for `n=` or
+  `opt=y`, and the inverse keeps the transformed length rather than
+  cutting back to the original (run `window`). `axis=` chooses the
+  axis, 2 by default as there.
 
 ## The flow engine replaces SConstruct
 

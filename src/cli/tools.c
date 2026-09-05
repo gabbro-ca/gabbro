@@ -402,6 +402,83 @@ static const char *const refs_fft1[] = {
     "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK real transform PocketFFT descends from).",
 };
 
+static const gb_param params_fft3[] = {
+    { "axis",  "int",  "2",
+      "the axis to transform, 1 to the input's count" },
+    { "inv",   "bool", "false",
+      "inverse: spectrum in, data out, the recorded axis restored" },
+    { "norm",  "enum", "backward",
+      "backward, ortho, or forward: which direction carries the "
+      "1/n, as in numpy" },
+    { "n",     "int",  "the axis's length",
+      "forward: zero-pad the axis to this length before "
+      "transforming" },
+    { "opt",   "bool", "false",
+      "forward: round the transform length up to the next one whose "
+      "prime factors are 2, 3, 5, 7, and 11" },
+    { "shift", "bool", "true",
+      "zero frequency in the middle of the output axis; the inverse "
+      "reads the recorded choice when there is one" },
+};
+static const char desc_fft3[] =
+    "The complex transform along one axis, axis 2 unless told: every\n"
+    "line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),\n"
+    "the negative exponent, as numpy.fft. With shift=y, the default,\n"
+    "the zero frequency sits in the middle of the output axis, so the\n"
+    "axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).\n"
+    "shift=n leaves the bins in transform order with o=0. The axis is\n"
+    "labelled Frequency with unit Hz when it was time (unit \"s\", or a\n"
+    "label starting with Time), Wavenumber with unit 1/<unit>\n"
+    "otherwise. Every other axis is untouched.\n"
+    "\n"
+    "Nothing is padded unless asked. n= zero-pads the axis to that\n"
+    "length first (it never cuts: run window for that), and opt=y\n"
+    "rounds the length up to the next one whose prime factors are\n"
+    "2, 3, 5, 7, and 11. The forward transform records the origin,\n"
+    "interval, label, unit, and shift it replaced as fft3_ax<axis>_\n"
+    "keys in the header.\n"
+    "\n"
+    "inv=y takes the spectrum back, restoring the recorded axis as it\n"
+    "was typed; without a record it derives d=1/(n d) and sets o=0.\n"
+    "The length stays what was transformed, padding included.\n"
+    "\n"
+    "norm= names which direction carries the 1/n: backward (the\n"
+    "default) leaves the forward sum unscaled and divides the\n"
+    "inverse, ortho scales both by 1/sqrt(n), forward divides the\n"
+    "forward sum. The names are numpy's, and a round trip is an\n"
+    "identity under each.\n"
+    "\n"
+    "Complex data only; run dd type=complex first for real data, or\n"
+    "fft1 for a real-to-complex transform along axis 1 (fft1 then\n"
+    "fft3 axis=2 is the f-k transform). One slab of lines along the\n"
+    "axis is held at a time, in double precision.\n";
+static const char *const usage_fft3[] = {
+    "" GB_CLI_PREFIX "fft3 [axis=2] [norm=backward] [n=...] [opt=n] [shift=y] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "fft3 inv=y [axis=2] < spectrum.rsf > data.rsf",
+};
+static const gb_input inputs_fft3[] = {
+    { "in.rsf", "one", "complex",
+      "the data, complex, any number of axes; stdin when no file is named" },
+};
+static const gb_example examples_fft3[] = {
+    { "A wavenumber axis runs from minus Nyquist up",
+      "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "in",
+      "n2=8           d2=0.25        o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0 },
+    { "fft1 then fft3 is the f-k transform",
+      "" GB_CLI_PREFIX "spike n1=8 n2=4 d1=0.1 d2=0.5 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "in",
+      "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" unit2=\"1/km\"", 0 },
+    { "The inverse restores the axis the forward replaced",
+      "" GB_CLI_PREFIX "spike n1=1 n2=8 d2=0.5 o2=3 | " GB_CLI_PREFIX "dd type=complex | " GB_CLI_PREFIX "fft3 | " GB_CLI_PREFIX "fft3 inv=y | " GB_CLI_PREFIX "in",
+      "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\"", 0 },
+    { "Real data is refused, and told where to go",
+      "" GB_CLI_PREFIX "spike n1=4 n2=4 | " GB_CLI_PREFIX "fft3",
+      "complex data only", 1 },
+};
+static const char *const refs_fft3[] = {
+    "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
+    "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK complex transform PocketFFT descends from).",
+};
+
 static const gb_param params_headermath[] = {
     { "expr", "string", NULL,
       "the expression; rows go by the names key1..keyN give them, "
@@ -1242,6 +1319,12 @@ const gb_tool gb_tools[] = {
       inputs_fft1, NP(inputs_fft1),
       examples_fft1, NP(examples_fft1),
       refs_fft1, NP(refs_fft1), 0, gb_tool_fft1 },
+    { "fft3",      "Fourier transform along one axis of complex data, zero frequency in the middle, and back.",
+      desc_fft3, usage_fft3, NP(usage_fft3),
+      params_fft3, NP(params_fft3),
+      inputs_fft3, NP(inputs_fft3),
+      examples_fft3, NP(examples_fft3),
+      refs_fft3, NP(refs_fft3), 0, gb_tool_fft3 },
     { "headermath","Evaluate an expression over a table of trace headers.",
       desc_headermath, usage_headermath, NP(usage_headermath),
       params_headermath, NP(params_headermath),

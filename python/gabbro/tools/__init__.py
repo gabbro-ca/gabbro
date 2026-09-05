@@ -233,6 +233,26 @@ def fft1(
     })
 
 
+def fft3(
+    *,
+    axis=None,
+    inv=None,
+    norm=None,
+    n=None,
+    opt=None,
+    shift=None,
+):
+    '''Fourier transform along one axis of complex data, zero frequency in the middle, and back. see docs/tools/fft3.md.'''
+    return _pack('fft3', {
+        'axis': axis,
+        'inv': inv,
+        'norm': norm,
+        'n': n,
+        'opt': opt,
+        'shift': shift,
+    })
+
+
 def headermath(
     *,
     expr=None,

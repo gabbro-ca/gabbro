@@ -1,0 +1,134 @@
+# the fft3 tool: Fourier transform along one axis of complex data, zero frequency in the middle, and back.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# the fft3 tool: the complex fourier transform along one axis, centred, and its inverse.
+
+name    = "fft3"
+summary = "Fourier transform along one axis of complex data, zero frequency in the middle, and back."
+
+usage = [
+    "{gb}fft3 [axis=2] [norm=backward] [n=...] [opt=n] [shift=y] in.rsf out.rsf",
+    "{gb}fft3 inv=y [axis=2] < spectrum.rsf > data.rsf",
+]
+
+description = """
+The complex transform along one axis, axis 2 unless told: every
+line along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),
+the negative exponent, as numpy.fft. With shift=y, the default,
+the zero frequency sits in the middle of the output axis, so the
+axis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).
+shift=n leaves the bins in transform order with o=0. The axis is
+labelled Frequency with unit Hz when it was time (unit "s", or a
+label starting with Time), Wavenumber with unit 1/<unit>
+otherwise. Every other axis is untouched.
+
+Nothing is padded unless asked. n= zero-pads the axis to that
+length first (it never cuts: run window for that), and opt=y
+rounds the length up to the next one whose prime factors are
+2, 3, 5, 7, and 11. The forward transform records the origin,
+interval, label, unit, and shift it replaced as fft3_ax<axis>_
+keys in the header.
+
+inv=y takes the spectrum back, restoring the recorded axis as it
+was typed; without a record it derives d=1/(n d) and sets o=0.
+The length stays what was transformed, padding included.
+
+norm= names which direction carries the 1/n: backward (the
+default) leaves the forward sum unscaled and divides the
+inverse, ortho scales both by 1/sqrt(n), forward divides the
+forward sum. The names are numpy's, and a round trip is an
+identity under each.
+
+Complex data only; run dd type=complex first for real data, or
+fft1 for a real-to-complex transform along axis 1 (fft1 then
+fft3 axis=2 is the f-k transform). One slab of lines along the
+axis is held at a time, in double precision.
+"""
+
+references = [
+    "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
+    "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK complex transform PocketFFT descends from).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "complex"
+doc    = "the data, complex, any number of axes; stdin when no file is named"
+
+[[example]]
+title   = "A wavenumber axis runs from minus Nyquist up"
+cmd     = "{gb}spike n1=1 n2=8 d2=0.5 | {gb}dd type=complex | {gb}fft3 | {gb}in"
+expect  = "n2=8           d2=0.25        o2=-1         label2=\"Wavenumber\" unit2=\"1/km\""
+
+[[example]]
+title   = "fft1 then fft3 is the f-k transform"
+cmd     = "{gb}spike n1=8 n2=4 d1=0.1 d2=0.5 | {gb}fft1 | {gb}fft3 | {gb}in"
+expect  = "n2=4           d2=0.5         o2=-1         label2=\"Wavenumber\" unit2=\"1/km\""
+
+[[example]]
+title   = "The inverse restores the axis the forward replaced"
+cmd     = "{gb}spike n1=1 n2=8 d2=0.5 o2=3 | {gb}dd type=complex | {gb}fft3 | {gb}fft3 inv=y | {gb}in"
+expect  = "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\""
+
+[[example]]
+title   = "Real data is refused, and told where to go"
+cmd     = "{gb}spike n1=4 n2=4 | {gb}fft3"
+expect  = "complex data only"
+refuses = true
+
+[[param]]
+name = "axis"
+type = "int"
+default = "2"
+doc  = "the axis to transform, 1 to the input's count"
+
+[[param]]
+name = "inv"
+type = "bool"
+default = "false"
+doc  = "inverse: spectrum in, data out, the recorded axis restored"
+
+[[param]]
+name = "norm"
+type = "enum"
+default = "backward"
+doc  = "backward, ortho, or forward: which direction carries the 1/n, as in numpy"
+
+[[param]]
+name = "n"
+type = "int"
+default = "the axis's length"
+doc  = "forward: zero-pad the axis to this length before transforming"
+
+[[param]]
+name = "opt"
+type = "bool"
+default = "false"
+doc  = "forward: round the transform length up to the next one whose prime factors are 2, 3, 5, 7, and 11"
+
+[[param]]
+name = "shift"
+type = "bool"
+default = "true"
+doc  = "zero frequency in the middle of the output axis; the inverse reads the recorded choice when there is one"

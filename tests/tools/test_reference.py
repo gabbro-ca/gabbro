@@ -805,6 +805,112 @@ def test_fft1(build, work):
         check('fft1 odd length equals numpy', close(read_output(o), ref))
 
 
+
+## ---- fft3 ----------------------------------------------------------
+## the complex transform along a chosen axis against numpy.fft.fft
+## with fftshift, on random complex data: the sign, the centring,
+## the three norms, padding, and an axis other than the second.
+
+def test_fft3(build, work):
+    rng = np.random.default_rng(20260905)
+    n1, n2, n3 = 5, 32, 3
+    arr = (rng.standard_normal((n3, n2, n1)) +
+           1j * rng.standard_normal((n3, n2, n1))).astype('=c8')
+    src = work / 'fft3_in.rsf'
+    with rsf.create(src, axes=[
+            rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(n2, 12.5, 100.0, 'Offset', 'm'),
+            rsf.Axis(n3, 1.0, 0.0, None, None)],
+            data_format='native_complex') as w:
+        w.array[:] = arr
+    x = arr.astype('=c16')
+
+    out = work / 'fft3_out.rsf'
+    p = run(build, 'fft3', src, out=out)
+    check('fft3 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f   = rsf.RsfFile(out)
+    got = np.array(f.array)
+    ref = np.fft.fftshift(np.fft.fft(x, axis=1), axes=1)
+    check('fft3 equals numpy fft with fftshift along axis 2',
+          got.dtype == np.dtype('=c8') and got.shape == x.shape and close(got, ref),
+          f'{got.shape} max err {np.max(np.abs(got - ref))}')
+    ax = f.axes[1]
+    check('fft3 wavenumber axis is -n/2 df, 1/(n d), Wavenumber, 1/m',
+          ax.n == n2 and ax.d == 1.0 / (n2 * 12.5) and ax.o == -(n2 // 2) / (n2 * 12.5)
+          and ax.label == 'Wavenumber' and ax.unit == '1/m', repr(ax))
+    check('fft3 leaves axis 1 alone',
+          f.axes[0].n == n1 and f.axes[0].d == 0.004 and f.axes[0].unit == 's',
+          repr(f.axes[0]))
+
+    back = work / 'fft3_back.rsf'
+    p = run(build, 'fft3', 'inv=y', out, out=back)
+    check('fft3 inverse runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        g = rsf.RsfFile(back)
+        check('fft3 round trip returns the data', close(np.array(g.array), x))
+        ax = g.axes[1]
+        check('fft3 round trip returns the axis as typed',
+              ax.n == n2 and ax.d == 12.5 and ax.o == 100.0
+              and ax.label == 'Offset' and ax.unit == 'm', repr(ax))
+        check('fft3 inverse leaves no fft3_ keys',
+              not any(k.startswith('fft3_') for k in g.header))
+
+    o = work / 'fft3_noshift.rsf'
+    p = run(build, 'fft3', 'shift=n', src, out=o)
+    if p.returncode == 0:
+        check('fft3 shift=n is numpy fft unshifted, o=0',
+              close(read_output(o), np.fft.fft(x, axis=1))
+              and rsf.RsfFile(o).axes[1].o == 0.0)
+        b = work / 'fft3_noshift_back.rsf'
+        q = run(build, 'fft3', 'inv=y', o, out=b)
+        check('fft3 shift=n round trips through the recorded choice',
+              q.returncode == 0 and close(read_output(b), x), q.stderr)
+
+    for norm in ('ortho', 'forward'):
+        o = work / f'fft3_{norm}.rsf'
+        p = run(build, 'fft3', f'norm={norm}', src, out=o)
+        if p.returncode == 0:
+            ref = np.fft.fftshift(np.fft.fft(x, axis=1, norm=norm), axes=1)
+            check(f'fft3 norm={norm} equals numpy', close(read_output(o), ref))
+            b = work / f'fft3_{norm}_back.rsf'
+            q = run(build, 'fft3', 'inv=y', f'norm={norm}', o, out=b)
+            check(f'fft3 norm={norm} round trip is the identity',
+                  q.returncode == 0 and close(read_output(b), x), q.stderr)
+
+    o = work / 'fft3_pad.rsf'
+    p = run(build, 'fft3', 'n=45', src, out=o)
+    check('fft3 n=45 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.fft.fftshift(np.fft.fft(x, n=45, axis=1), axes=1)
+        f = rsf.RsfFile(o)
+        check('fft3 n=45 equals numpy fft with n=45, an odd centring',
+              close(np.array(f.array), ref))
+        ## the origin is snapped to 15 digits, so the comparison is too
+        check('fft3 n=45 axis follows the padded length',
+              f.axes[1].n == 45 and abs(f.axes[1].o + 22 / (45 * 12.5)) < 1e-12,
+              repr(f.axes[1]))
+
+    for axis, npax in ((1, 0), (3, 2)):
+        o = work / f'fft3_axis{axis}.rsf'
+        p = run(build, 'fft3', f'axis={axis}', src, out=o)
+        check(f'fft3 axis={axis} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            ## numpy's axis 0 is our axis 3 and its axis 2 our axis 1
+            npaxis = {1: 2, 3: 0}[axis]
+            ref = np.fft.fftshift(np.fft.fft(x, axis=npaxis), axes=npaxis)
+            check(f'fft3 axis={axis} equals numpy along that axis',
+                  close(read_output(o), ref))
+            b = work / f'fft3_axis{axis}_back.rsf'
+            q = run(build, 'fft3', 'inv=y', f'axis={axis}', o, out=b)
+            check(f'fft3 axis={axis} round trips',
+                  q.returncode == 0 and close(read_output(b), x), q.stderr)
+    f = rsf.RsfFile(work / 'fft3_axis1.rsf')
+    check('fft3 on the time axis is Frequency in Hz',
+          f.axes[0].label == 'Frequency' and f.axes[0].unit == 'Hz', repr(f.axes[0]))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -875,6 +981,7 @@ def main():
         test_noise(build, work)
         test_headermath(build, work)
         test_fft1(build, work)
+        test_fft3(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

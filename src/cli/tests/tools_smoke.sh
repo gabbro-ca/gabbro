@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "26" \
+check "list names every tool" "27" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1008,6 +1008,45 @@ check "fft1 refuses a length that does not fit the spectrum" "1" \
     "$("$GB"spike n1=8 | "$GB"fft1 | "$GB"fft1 inv=y n1=12 > /dev/null 2>&1; echo $?)"
 check "fft1 refuses an unknown norm" "1" \
     "$("$GB"spike n1=8 | "$GB"fft1 norm=sym > /dev/null 2>&1; echo $?)"
+
+# ---- fft3 ----------------------------------------------------------
+# a constant of 4 along axis 2 lands in the zero bin, which sits in
+# the middle of a centred axis and first on an uncentred one.
+check "fft3 of a constant, centred" \
+    "   0:                 (0,0)                (0,0)                (4,0)" \
+    "$("$GB"spike n1=1 n2=4 | "$GB"dd type=complex | "$GB"fft3 | "$GB"disfil | sed -n 1p)"
+check "fft3 shift=n puts the zero bin first" \
+    "   0:                 (4,0)                (0,0)                (0,0)" \
+    "$("$GB"spike n1=1 n2=4 | "$GB"dd type=complex | "$GB"fft3 shift=n | "$GB"disfil | sed -n 1p)"
+check "fft3 norm=ortho scales by 1/sqrt(n)" \
+    "   0:                 (0,0)                (0,0)                (2,0)" \
+    "$("$GB"spike n1=1 n2=4 | "$GB"dd type=complex | "$GB"fft3 norm=ortho | "$GB"disfil | sed -n 1p)"
+# an odd length centres on bin (n-1)/2: five samples put the zero
+# frequency third, and the axis starts at -2/(5 d).
+check "fft3 axis=1 on an odd length" \
+    '    n1=5           d1=2           o1=-4         label1="Frequency" unit1="Hz" ' \
+    "$("$GB"spike n1=5 d1=0.1 | "$GB"dd type=complex | "$GB"fft3 axis=1 | "$GB"in | sed -n 4p)"
+check "fft3 wavenumber axis" \
+    '    n2=8           d2=0.25        o2=-1         label2="Wavenumber" unit2="1/km" ' \
+    "$("$GB"spike n1=1 n2=8 d2=0.5 | "$GB"dd type=complex | "$GB"fft3 | "$GB"in | sed -n 5p)"
+check "fft3 inverse returns the spike" \
+    "   9:                 (0,0)                (1,0)                (0,0)" \
+    "$("$GB"spike n1=3 n2=4 k1=2 | "$GB"dd type=complex | "$GB"fft3 | "$GB"fft3 inv=y | "$GB"disfil | sed -n 4p)"
+check "fft3 inverse returns the axis as typed" \
+    '    n2=8           d2=0.5         o2=3          label2="Distance" unit2="km" ' \
+    "$("$GB"spike n1=1 n2=8 d2=0.5 o2=3 | "$GB"dd type=complex | "$GB"fft3 | "$GB"fft3 inv=y | "$GB"in | sed -n 5p)"
+check "fft3 inverse leaves no bookkeeping behind" "0" \
+    "$("$GB"spike n1=1 n2=8 | "$GB"dd type=complex | "$GB"fft3 | "$GB"fft3 inv=y | grep -ac '^fft3_')"
+check "fft3 n= pads and centres on the padded length" "n2=6 d2=0.166666666666667 o2=-0.5" \
+    "$("$GB"spike n1=1 n2=4 d2=1 | "$GB"dd type=complex | "$GB"fft3 n=6 | grep -a '^[ndo]2=' | tr '\n' ' ' | sed 's/ $//')"
+check "fft3 refuses real data" "1" \
+    "$("$GB"spike n1=4 n2=4 | "$GB"fft3 > /dev/null 2>&1; echo $?)"
+check "fft3 refuses an axis the input lacks" "1" \
+    "$("$GB"spike n1=4 | "$GB"dd type=complex | "$GB"fft3 > /dev/null 2>&1; echo $?)"
+check "fft3 refuses to cut" "1" \
+    "$("$GB"spike n1=4 n2=4 | "$GB"dd type=complex | "$GB"fft3 n=2 > /dev/null 2>&1; echo $?)"
+check "fft3 refuses n= on the inverse" "1" \
+    "$("$GB"spike n1=4 n2=4 | "$GB"dd type=complex | "$GB"fft3 | "$GB"fft3 inv=y n=8 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \
