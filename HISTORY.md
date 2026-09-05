@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
+- `9b38042` (2026-09-04) tools: fft3, the complex transform along one axis, centred, and back
 - `fb79dcd` (2026-09-04) tools: fft1, the real-to-complex transform along axis 1 and its inverse
 - `f089ce5` (2026-09-04) third_party: restore pocketfft byte for byte; the hook had stamped it
 - `ac28fff` (2026-09-04) hooks: the pre-commit banner names no project
