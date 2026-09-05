@@ -9,7 +9,7 @@ commit series as the work it records.
 
 ## 2026-09-04, Wendian: items 1 and 2 done, mac verification owed
 
-Ten commits on `main`, `f55059a` through `0df8e00`, all local
+Ten commits on `main`, `554ca5e` through `d1c5b08`, all local
 gates green on Wendian (gcc 11.5, make and cmake under `-Werror`,
 seven C suites, 338 smoke checks, 178 numpy reference checks, 43
 executable examples, wrappers, golden, the flow suites that read
@@ -17,8 +17,8 @@ the registry, every policy gate). Not verified anywhere else yet.
 
 ### What landed
 
-- **Item 1, PocketFFT and the gates** (`f55059a`, restored at
-  `f089ce5`). The C branch of upstream at commit `81d171a` lives
+- **Item 1, PocketFFT and the gates** (`554ca5e`, restored at
+  `9bd6079`). The C branch of upstream at commit `81d171a` lives
   under `third_party/pocketfft/` byte for byte with a
   `MANIFEST.toml` of hashes; compiled into libgb with
   `-Wno-conversion` scoped to that one file; held to a naive DFT in
@@ -30,7 +30,7 @@ the registry, every policy gate). Not verified anywhere else yet.
   `docs/design/fft-benchmark.md`: PocketFFT beat the site's scalar
   FFTW 3.3.8 at every complex length; the risk-register row is
   retired.
-- **Item 2, `fft1` and `fft3`** (`fb79dcd`, `9b38042`). The
+- **Item 2, `fft1` and `fft3`** (`2e52637`, `0057d04`). The
   conventions they set, which the spectral family of item 4 must
   keep: forward is the negative exponent; `norm=` is numpy's
   `backward`, `ortho`, `forward` (never `sym=`); nothing is padded
@@ -44,10 +44,10 @@ the registry, every policy gate). Not verified anywhere else yet.
   `fft3` is the f-k transform. References are `numpy.fft` in
   `tests/tools/test_reference.py`; `docs/m8r-differences.md` has
   the two entries.
-- **Two gate fixes** (`d742d45`, `ac28fff`): gcc 11's
+- **Two gate fixes** (`195dee8`, `3c62a60`): gcc 11's
   `-Wformat-truncation` in `test_file.c`, and the pre-commit
   banner naming the project.
-- **Two header-tool fixes** (`f089ce5`): the pre-commit hook's
+- **Two header-tool fixes** (`9bd6079`): the pre-commit hook's
   `--staged` path had stamped the vendored files (it now skips
   `third_party/`), and `gbheader.py` follows renames at 90 percent
   similarity so a small new file no longer inherits the written
