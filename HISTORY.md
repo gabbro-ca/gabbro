@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f40d091` (2026-09-05) docs: the benchmark and the progress record carry the mac verification
 - `ec93b03` (2026-09-05) tests: the pocketfft sign check casts its enum length for clang
 - `3099228` (2026-09-04) docs: the ledger and the progress record name the rebased commits
 - `d76497c` (2026-09-04) docs: a progress record for phase 5, and what the mac owes

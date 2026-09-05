@@ -680,7 +680,7 @@ static void check_layouts(const float *src)
     /* a header written under the root itself: the same rule, plus the
      * caution. */
     {
-        char     under[700];
+        char     under[2064];
         gb_file *uf;
 
         snprintf(under, sizeof under, "%s/under", root);
