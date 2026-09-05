@@ -94,8 +94,12 @@ def months(path, now=None):
     file's written month is too.'''
     now = now or datetime.date.today().strftime('%B %Y')
     rel = str(Path(path).resolve().relative_to(repo_root))
-    log = _git('log', '--follow', '--format=%ad', '--date=format:%B %Y',
-               '--', rel).split()
+    ## every file opens with the same twenty-line header, so at git's
+    ## default 50% a small new file reads as a copy of some older one
+    ## and inherits its month; at 90% only a rename with light edits
+    ## qualifies, which is the case --follow is here for.
+    log = _git('log', '--follow', '-M90%', '--format=%ad',
+               '--date=format:%B %Y', '--', rel).split()
     log = [' '.join(log[i:i + 2]) for i in range(0, len(log), 2)]
     if not log:
         return now, now

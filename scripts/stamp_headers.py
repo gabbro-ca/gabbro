@@ -71,14 +71,18 @@ def generated_paths():
     return GENERATED | {f'python/{pkg}/tools/__init__.py'}
 
 
+def is_skipped(rel):
+    return any(part in skip_dirs or part.startswith(skip_prefixes)
+               for part in rel.parts[:-1])
+
+
 def source_files():
     out = []
     for p in sorted(repo_root.rglob('*')):
         if not p.is_file():
             continue
         rel = p.relative_to(repo_root)
-        if any(part in skip_dirs or part.startswith(skip_prefixes)
-               for part in rel.parts[:-1]):
+        if is_skipped(rel):
             continue
         if H.style_of(p) is None:
             continue
@@ -182,9 +186,12 @@ def main():
     args = ap.parse_args()
 
     if args.staged:
+        ## the same exclusions as a full run: a vendored file under
+        ## third_party/ is kept byte for byte, and stamping it at
+        ## commit time is exactly the edit the policy forbids.
         files = [f for f in staged_files()
                  if H.style_of(f) and str(f.relative_to(repo_root)) not in generated_paths()
-                 and f.exists()]
+                 and f.exists() and not is_skipped(f.relative_to(repo_root))]
     elif args.files:
         files = [Path(f).resolve() for f in args.files]
     else:
