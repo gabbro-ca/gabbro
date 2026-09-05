@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "25" \
+check "list names every tool" "26" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -965,6 +965,49 @@ check "the stamped value is the header's value" "1" \
 # a piped input is named as -, and the inherited line still rides.
 check "history names a piped input as -" "2" \
     "$("$GB"window n1=2 < "$WORK/h1.rsf" | grep -c '^# ')"
+
+# ---- fft1 ----------------------------------------------------------
+# a constant of 4 has a spectrum of 4 in the zero bin and nothing
+# else; 1/sqrt(4) and 1/4 are the other two scalings.
+check "fft1 of a constant" \
+    "   0:                 (4,0)                (0,0)                (0,0)" \
+    "$("$GB"spike n1=4 | "$GB"fft1 | "$GB"disfil)"
+check "fft1 norm=ortho scales by 1/sqrt(n)" \
+    "   0:                 (2,0)                (0,0)                (0,0)" \
+    "$("$GB"spike n1=4 | "$GB"fft1 norm=ortho | "$GB"disfil)"
+check "fft1 norm=forward scales by 1/n" \
+    "   0:                 (1,0)                (0,0)                (0,0)" \
+    "$("$GB"spike n1=4 | "$GB"fft1 norm=forward | "$GB"disfil)"
+# a spike at the third sample of eight, d=0.1: bins 0..4 at df=1.25.
+check "fft1 frequency axis" \
+    '    n1=5           d1=1.25        o1=0          label1="Frequency" unit1="Hz" ' \
+    "$("$GB"spike n1=8 d1=0.1 k1=3 | "$GB"fft1 | "$GB"in | sed -n 4p)"
+check "fft1 records the axis it replaced" "fft1_n=8 fft1_o1=0.5 fft1_d1=0.1" \
+    "$("$GB"spike n1=8 d1=0.1 o1=0.5 k1=3 | "$GB"fft1 | grep -a '^fft1_[nod]' | tr '\n' ' ' | sed 's/ $//')"
+check "fft1 inverse returns the spike" \
+    "   0:             0            0            1            0            0" \
+    "$("$GB"spike n1=8 d1=0.1 o1=0.5 k1=3 | "$GB"fft1 | "$GB"fft1 inv=y | "$GB"disfil | sed -n 1p)"
+check "fft1 inverse returns the axis as typed" \
+    '    n1=8           d1=0.1         o1=0.5        label1="Time" unit1="s" ' \
+    "$("$GB"spike n1=8 d1=0.1 o1=0.5 k1=3 | "$GB"fft1 | "$GB"fft1 inv=y | "$GB"in | sed -n 4p)"
+check "fft1 inverse leaves no bookkeeping behind" "0" \
+    "$("$GB"spike n1=8 | "$GB"fft1 | "$GB"fft1 inv=y | grep -ac '^fft1_')"
+# thirteen is prime: opt=y rounds it to fourteen, whose spectrum has
+# eight bins; the inverse of the unpadded one knows it was odd.
+check "fft1 opt=y pads a prime length" "fft1_n=14 n1=8" \
+    "$("$GB"spike n1=13 | "$GB"fft1 opt=y | grep -a '^n1=\|^fft1_n=' | tr '\n' ' ' | sed 's/ $//')"
+check "fft1 odd length round trips" "13" \
+    "$("$GB"spike n1=13 | "$GB"fft1 | "$GB"fft1 inv=y | grep -a '^n1=' | sed 's/n1=//')"
+check "fft1 n1= pads, and the axis follows the padded length" "n1=9 d1=0.625" \
+    "$("$GB"spike n1=8 d1=0.1 | "$GB"fft1 n1=16 | grep -a '^n1=\|^d1=' | tr '\n' ' ' | sed 's/ $//')"
+check "fft1 refuses to cut" "1" \
+    "$("$GB"spike n1=8 | "$GB"fft1 n1=4 > /dev/null 2>&1; echo $?)"
+check "fft1 refuses a spectrum without inv=y" "1" \
+    "$("$GB"spike n1=8 | "$GB"fft1 | "$GB"fft1 > /dev/null 2>&1; echo $?)"
+check "fft1 refuses a length that does not fit the spectrum" "1" \
+    "$("$GB"spike n1=8 | "$GB"fft1 | "$GB"fft1 inv=y n1=12 > /dev/null 2>&1; echo $?)"
+check "fft1 refuses an unknown norm" "1" \
+    "$("$GB"spike n1=8 | "$GB"fft1 norm=sym > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

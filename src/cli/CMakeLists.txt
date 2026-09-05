@@ -41,7 +41,8 @@ add_library(gb_cli STATIC gbcli.c gbexpr.c gbutil.c tools.c ${GB_TOOL_SRC})
 ## reimplemented.
 target_include_directories(gb_cli PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_SOURCE_DIR}/src/libgb)
+    ${CMAKE_SOURCE_DIR}/src/libgb
+    ${CMAKE_SOURCE_DIR}/third_party)
 
 target_compile_definitions(gb_cli PUBLIC
     GB_NAME="${GB_NAME}"

@@ -20,6 +20,8 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-04  fft1 lands, the first complex producer: real to complex along axis 1 with the inverse, numpy's sign and three norms, no padding unless asked (n1=, opt=y), the replaced origin, interval, label, and unit recorded as fft1_ keys so the inverse gives back the axis as typed. Held to numpy.fft at 64 and 63 samples and to hand arithmetic in the smoke suite.
+- 2026-09-04  The pre-commit hook had stamped the two vendored pocketfft files at f55059a; restored byte for byte, the hook's --staged path now skips third_party/, and the header tool follows renames at 90% similarity so a new file no longer inherits a month from an older one it merely resembles.
 - 2026-09-04  PocketFFT vendored (the c branch, commit 81d171a, BSD-3) under third_party/pocketfft byte for byte with a MANIFEST.toml, compiled into libgb, held to a naive dft at 25 lengths. Two ci gates land with it, both self-testing: the link map (no fftw, gsl, or readline anywhere in a build, PLAN 7.4 gate 4) and the vendoring manifest (gate 5). Benchmarked on wendian against the site's fftw 3.3.8: not slower at any seismic trace length, faster at most; the risk-register row is retired (docs/design/fft-benchmark.md).
 - 2026-09-04  Every source file carries the uniform header: purpose, written by Aaron Girard, Center for Wave Phenomena, Colorado School of Mines, month and year written and updated (from git, gated in ci, refreshed by the pre-commit hook), the Apache notice, the SPDX and Provenance lines. Copyright holder stays The gabbro authors until counsel rules on ownership.
 - 2026-09-04  Every tool's manual now lives in its tool.toml (usage, description, inputs, executable examples); --help, gb doc, --describe, and docs/tools/ are generated from it, no prose in C. Two new ci gates: every example runs (scripts/test_examples.py) and every tool is documented (scripts/check_docs.py). The phase 5 rule: a tool without an executable example does not merge.
@@ -73,6 +75,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
+- `f089ce5` (2026-09-04) third_party: restore pocketfft byte for byte; the hook had stamped it
 - `ac28fff` (2026-09-04) hooks: the pre-commit banner names no project
 - `d742d45` (2026-09-04) tests: give the path buffers the room gcc 11 can prove they need
 - `f55059a` (2026-09-04) phase 5: vendor pocketfft, and the gates that keep fftw out

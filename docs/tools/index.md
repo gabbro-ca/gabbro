@@ -12,6 +12,7 @@
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
+| [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
 | [gbin](in.md) | Report the shape, format, and size of a file. |
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |

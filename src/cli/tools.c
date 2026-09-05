@@ -327,6 +327,81 @@ static const gb_example examples_disfil[] = {
       "0:             0            0            1            0            0", 0 },
 };
 
+static const gb_param params_fft1[] = {
+    { "inv",  "bool", "false",
+      "inverse: complex half spectrum in, real trace out" },
+    { "norm", "enum", "backward",
+      "backward, ortho, or forward: which direction carries the "
+      "1/n, as in numpy" },
+    { "n1",   "int",  "the input's n1",
+      "forward: zero-pad each trace to this length before "
+      "transforming; inverse: the real length to restore when the "
+      "header does not say" },
+    { "opt",  "bool", "false",
+      "forward: round the transform length up to the next one whose "
+      "prime factors are 2, 3, 5, 7, and 11" },
+};
+static const char desc_fft1[] =
+    "Forward, a real trace of n samples becomes the n/2+1 complex\n"
+    "values of its non-negative frequencies, X[f] = sum over t of\n"
+    "x[t] exp(-2 pi i f t / n): the negative exponent, as numpy.fft\n"
+    "and every textbook since Cooley and Tukey. Axis 1 becomes\n"
+    "frequency: o1=0, d1=1/(n d1), label1=\"Frequency\", and unit1 \"Hz\"\n"
+    "when the input's unit was \"s\" (otherwise \"1/<unit>\", or none).\n"
+    "Every other axis is untouched.\n"
+    "\n"
+    "Nothing is padded unless asked. n1= zero-pads the trace to that\n"
+    "length first (it never cuts: run window for that), and opt=y\n"
+    "rounds the length up to the next one whose prime factors are\n"
+    "2, 3, 5, 7, and 11, which is worth doing for a prime length and\n"
+    "for little else. The forward transform records the length it\n"
+    "used, and the origin, interval, label, and unit it replaced, as\n"
+    "fft1_ keys in the header.\n"
+    "\n"
+    "inv=y takes a half spectrum back to a real trace of the recorded\n"
+    "length (or n1=, or twice the spectrum's length less two when the\n"
+    "file says nothing), restoring the recorded origin, label, unit,\n"
+    "and interval as typed, so a round trip gives back the axis it\n"
+    "started from. The imaginary parts of the zero and Nyquist bins\n"
+    "are ignored, since a real trace has none.\n"
+    "\n"
+    "norm= names which direction carries the 1/n: backward (the\n"
+    "default) leaves the forward sum unscaled and divides the\n"
+    "inverse, ortho scales both by 1/sqrt(n), forward divides the\n"
+    "forward sum. The names are numpy's, and a round trip is an\n"
+    "identity under each.\n"
+    "\n"
+    "Float input only for the forward transform, complex only for the\n"
+    "inverse; run dd first for anything else. The transform is done in\n"
+    "double precision, one block of traces at a time, so memory is a\n"
+    "few traces, not the file.\n";
+static const char *const usage_fft1[] = {
+    "" GB_CLI_PREFIX "fft1 [norm=backward] [n1=...] [opt=n] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "fft1 inv=y [n1=...] < spectrum.rsf > trace.rsf",
+};
+static const gb_input inputs_fft1[] = {
+    { "in.rsf", "one", "float (forward) or complex (inv=y)",
+      "the traces along axis 1; stdin when no file is named" },
+};
+static const gb_example examples_fft1[] = {
+    { "A constant trace has its whole spectrum in the zero bin",
+      "" GB_CLI_PREFIX "spike n1=8 d1=0.1 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "in",
+      "n1=5           d1=1.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
+    { "The inverse restores the axis the forward replaced",
+      "" GB_CLI_PREFIX "spike n1=8 d1=0.1 o1=0.5 k1=3 | " GB_CLI_PREFIX "fft1 | " GB_CLI_PREFIX "fft1 inv=y | " GB_CLI_PREFIX "in",
+      "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\"", 0 },
+    { "A prime length is rounded up to a composite one on request",
+      "" GB_CLI_PREFIX "spike n1=13 | " GB_CLI_PREFIX "fft1 opt=y | " GB_CLI_PREFIX "in",
+      "n1=8           d1=17.8571428571429", 0 },
+    { "The inverse wants a spectrum, and says so",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "fft1 inv=y",
+      "inv=y wants a complex half spectrum", 1 },
+};
+static const char *const refs_fft1[] = {
+    "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
+    "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK real transform PocketFFT descends from).",
+};
+
 static const gb_param params_headermath[] = {
     { "expr", "string", NULL,
       "the expression; rows go by the names key1..keyN give them, "
@@ -1161,6 +1236,12 @@ const gb_tool gb_tools[] = {
       inputs_disfil, NP(inputs_disfil),
       examples_disfil, NP(examples_disfil),
       NULL, 0, 0, gb_tool_disfil },
+    { "fft1",      "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
+      desc_fft1, usage_fft1, NP(usage_fft1),
+      params_fft1, NP(params_fft1),
+      inputs_fft1, NP(inputs_fft1),
+      examples_fft1, NP(examples_fft1),
+      refs_fft1, NP(refs_fft1), 0, gb_tool_fft1 },
     { "headermath","Evaluate an expression over a table of trace headers.",
       desc_headermath, usage_headermath, NP(usage_headermath),
       params_headermath, NP(params_headermath),

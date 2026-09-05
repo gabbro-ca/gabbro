@@ -46,11 +46,13 @@ static int is_own_key(const char *k)
     return 0;
 }
 
-static int copy_shape_and_keys(const gb_file *in, gb_file *out, gb_error *err)
+static int copy_shape_and_keys(const gb_file *in, gb_file *out,
+                               const char *skip, gb_error *err)
 {
-    int nd = gb_ndim(in);
-    int i;
-    int k;
+    int    nd   = gb_ndim(in);
+    size_t slen = skip ? strlen(skip) : 0;
+    int    i;
+    int    k;
 
     for (i = 1; i <= nd; i++) {
         if (gb_axis_set(out, i, gb_axis_get(in, i), err) != 0) return -1;
@@ -63,6 +65,7 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out, gb_error *err)
         const char *val;
 
         if (is_own_key(key))                   continue;
+        if (slen && strncmp(key, skip, slen) == 0) continue;
         if (!gb_get_string(in, key, &val))     continue;
         if (gb_put_string(out, key, val, err) != 0) return -1;
     }
@@ -72,12 +75,18 @@ static int copy_shape_and_keys(const gb_file *in, gb_file *out, gb_error *err)
 int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err)
 {
     if (gb_format_set(out, gb_format_get(in), err) != 0) return -1;
-    return copy_shape_and_keys(in, out, err);
+    return copy_shape_and_keys(in, out, NULL, err);
 }
 
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err)
 {
-    return copy_shape_and_keys(in, out, err);
+    return copy_shape_and_keys(in, out, NULL, err);
+}
+
+int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
+                      gb_error *err)
+{
+    return copy_shape_and_keys(in, out, prefix, err);
 }
 
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)

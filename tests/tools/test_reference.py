@@ -691,6 +691,120 @@ def test_headermath(build, work):
               f'shape {got.shape} vs {ref.shape}')
 
 
+
+## ---- fft1 ----------------------------------------------------------
+## the first complex producer, against numpy.fft: the same sign
+## convention and the same three normalisations, on random traces at
+## a length only a second implementation can check. the tool works in
+## double and stores float32, so rtol 1e-6 of the largest bin.
+
+def close(got, ref, tol=1e-6):
+    scale = float(np.max(np.abs(ref))) or 1.0
+    return float(np.max(np.abs(got - ref))) <= tol * scale
+
+
+def test_fft1(build, work):
+    rng = np.random.default_rng(20260904)
+    n1, n2, n3 = 64, 4, 3
+    arr = rng.standard_normal((n3, n2, n1)).astype('=f4')
+    src = work / 'fft_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(n1, 0.004, 0.5, 'Time', 's'),
+        rsf.Axis(n2, 10.0, 100.0, 'Offset', 'm'),
+        rsf.Axis(n3, 1.0, 0.0, None, None)])
+
+    ## forward, unscaled: numpy's rfft of the float64 promotion.
+    out = work / 'fft_out.rsf'
+    p = run(build, 'fft1', src, out=out)
+    check('fft1 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f   = rsf.RsfFile(out)
+    got = np.array(f.array)
+    ref = np.fft.rfft(arr.astype('=f8'), axis=-1)
+    check('fft1 output is complex64 of shape n1/2+1',
+          got.dtype == np.dtype('=c8') and got.shape == (n3, n2, n1 // 2 + 1),
+          f'{got.dtype} {got.shape}')
+    check('fft1 equals numpy rfft', close(got, ref),
+          f'max err {np.max(np.abs(got - ref))}')
+    ax = f.axes[0]
+    check('fft1 frequency axis is 0, 1/(n d), Frequency, Hz',
+          ax.n == n1 // 2 + 1 and ax.o == 0.0 and ax.d == 1.0 / (n1 * 0.004)
+          and ax.label == 'Frequency' and ax.unit == 'Hz', repr(ax))
+    check('fft1 leaves axis 2 alone',
+          f.axes[1].n == n2 and f.axes[1].d == 10.0 and f.axes[1].o == 100.0
+          and f.axes[1].unit == 'm', repr(f.axes[1]))
+
+    ## the inverse gives back the traces and the axis, bit for bit on
+    ## the axis and to float32 rounding on the samples.
+    back = work / 'fft_back.rsf'
+    p = run(build, 'fft1', 'inv=y', out, out=back)
+    check('fft1 inverse runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        g = rsf.RsfFile(back)
+        check('fft1 round trip returns the traces',
+              close(np.array(g.array), arr.astype('=f8')))
+        ax = g.axes[0]
+        check('fft1 round trip returns the time axis as typed',
+              ax.n == n1 and ax.d == 0.004 and ax.o == 0.5
+              and ax.label == 'Time' and ax.unit == 's', repr(ax))
+        check('fft1 inverse leaves no fft1_ keys',
+              not any(k.startswith('fft1_') for k in g.header),
+              str([k for k in g.header if k.startswith('fft1_')]))
+
+    ## the two other normalisations, and padding, each a numpy call.
+    for norm in ('ortho', 'forward'):
+        o = work / f'fft_{norm}.rsf'
+        p = run(build, 'fft1', f'norm={norm}', src, out=o)
+        check(f'fft1 norm={norm} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            ref = np.fft.rfft(arr.astype('=f8'), axis=-1, norm=norm)
+            check(f'fft1 norm={norm} equals numpy',
+                  close(read_output(o), ref))
+        b = work / f'fft_{norm}_back.rsf'
+        p = run(build, 'fft1', 'inv=y', f'norm={norm}', o, out=b)
+        if p.returncode == 0:
+            check(f'fft1 norm={norm} round trip is the identity',
+                  close(read_output(b), arr.astype('=f8')))
+
+    o = work / 'fft_pad.rsf'
+    p = run(build, 'fft1', 'n1=100', src, out=o)
+    check('fft1 n1=100 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f = rsf.RsfFile(o)
+        ref = np.fft.rfft(arr.astype('=f8'), n=100, axis=-1)
+        check('fft1 n1=100 equals numpy rfft with n=100',
+              close(np.array(f.array), ref))
+        check('fft1 n1=100 derives its axis from the padded length',
+              f.axes[0].n == 51 and f.axes[0].d == 1.0 / (100 * 0.004),
+              repr(f.axes[0]))
+        b = work / 'fft_pad_back.rsf'
+        p = run(build, 'fft1', 'inv=y', o, out=b)
+        if p.returncode == 0:
+            g = np.array(rsf.RsfFile(b).array)
+            check('fft1 padded round trip returns the padded traces',
+                  g.shape[-1] == 100 and close(g[..., :n1], arr.astype('=f8'))
+                  and np.max(np.abs(g[..., n1:])) <= 1e-6 * np.max(np.abs(arr)))
+
+    ## an odd length: the parity rides in the header.
+    odd = work / 'fft_odd.rsf'
+    write_input(odd, arr[..., :63], [
+        rsf.Axis(63, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(n2, 10.0, 100.0, 'Offset', 'm'),
+        rsf.Axis(n3, 1.0, 0.0, None, None)])
+    o = work / 'fft_odd_out.rsf'
+    b = work / 'fft_odd_back.rsf'
+    p = run(build, 'fft1', odd, out=o)
+    q = run(build, 'fft1', 'inv=y', o, out=b)
+    check('fft1 odd length round trips through the recorded length',
+          p.returncode == 0 and q.returncode == 0
+          and close(read_output(b), arr[..., :63].astype('=f8')),
+          p.stderr + q.stderr)
+    if p.returncode == 0:
+        ref = np.fft.rfft(arr[..., :63].astype('=f8'), axis=-1)
+        check('fft1 odd length equals numpy', close(read_output(o), ref))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -760,6 +874,7 @@ def main():
         test_structure2(build, work)
         test_noise(build, work)
         test_headermath(build, work)
+        test_fft1(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

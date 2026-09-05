@@ -36,6 +36,13 @@ int gb_copy_meta(const gb_file *in, gb_file *out, gb_error *err);
  * is deliberately changing the element type. */
 int gb_copy_meta_except_format(const gb_file *in, gb_file *out, gb_error *err);
 
+/* as gb_copy_meta_except_format, but a free key that starts with
+ * prefix is left behind: for a tool undoing another's work, whose
+ * bookkeeping keys would otherwise ride along forever, since a
+ * header key cannot be deleted once copied. */
+int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
+                      gb_error *err);
+
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
 

@@ -129,6 +129,18 @@ reference binaries show, verified black-box during development.
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.
+- **`fft1` pads nothing unless asked, and its inverse gives back the
+  axis it started from.** The reference rounds a trace up to a
+  composite length by default (13 samples become 16, and the
+  spectrum says so only through its `d1`); ours transforms the
+  length it was given, and `opt=y` or `n1=` asks for the padding.
+  The forward transform records the origin, interval, label, and
+  unit it replaced as `fft1_` keys, so `fft1 inv=y` restores
+  `o1=0.5` and `d1=0.004` as typed where the reference returns
+  `o1=0` and `d1=0.00400001`; the inverse also knows an odd length
+  was odd. `sym=y` there is `norm=ortho` here, with `norm=forward`
+  as the third choice; the names are numpy's and the reference test
+  is `numpy.fft`.
 
 ## The flow engine replaces SConstruct
 

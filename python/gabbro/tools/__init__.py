@@ -217,6 +217,22 @@ def disfil(
     })
 
 
+def fft1(
+    *,
+    inv=None,
+    norm=None,
+    n1=None,
+    opt=None,
+):
+    '''Fourier transform along axis 1: real in, complex half spectrum out, and back. see docs/tools/fft1.md.'''
+    return _pack('fft1', {
+        'inv': inv,
+        'norm': norm,
+        'n1': n1,
+        'opt': opt,
+    })
+
+
 def headermath(
     *,
     expr=None,

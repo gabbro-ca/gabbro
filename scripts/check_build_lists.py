@@ -128,7 +128,7 @@ def main():
         fail('src/cli/tools.c: gb_tools[] not found')
         rg_tools = []
     else:
-        rg_tools = re.findall(r'\{\s*"([a-z]+)"', m.group(1))
+        rg_tools = re.findall(r'\{\s*"([a-z0-9]+)"', m.group(1))
     compare('tool list', mk_tools, cm_tools, 'Makefile', 'cmake')
     compare('tool list', mk_tools, rg_tools, 'Makefile', 'src/cli/tools.c')
 

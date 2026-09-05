@@ -1,0 +1,124 @@
+# the fft1 tool: Fourier transform along axis 1: real in, complex half spectrum out, and back.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+# the fft1 tool: the real-to-complex fourier transform along axis 1, and its inverse.
+
+name    = "fft1"
+summary = "Fourier transform along axis 1: real in, complex half spectrum out, and back."
+
+usage = [
+    "{gb}fft1 [norm=backward] [n1=...] [opt=n] in.rsf out.rsf",
+    "{gb}fft1 inv=y [n1=...] < spectrum.rsf > trace.rsf",
+]
+
+description = """
+Forward, a real trace of n samples becomes the n/2+1 complex
+values of its non-negative frequencies, X[f] = sum over t of
+x[t] exp(-2 pi i f t / n): the negative exponent, as numpy.fft
+and every textbook since Cooley and Tukey. Axis 1 becomes
+frequency: o1=0, d1=1/(n d1), label1="Frequency", and unit1 "Hz"
+when the input's unit was "s" (otherwise "1/<unit>", or none).
+Every other axis is untouched.
+
+Nothing is padded unless asked. n1= zero-pads the trace to that
+length first (it never cuts: run window for that), and opt=y
+rounds the length up to the next one whose prime factors are
+2, 3, 5, 7, and 11, which is worth doing for a prime length and
+for little else. The forward transform records the length it
+used, and the origin, interval, label, and unit it replaced, as
+fft1_ keys in the header.
+
+inv=y takes a half spectrum back to a real trace of the recorded
+length (or n1=, or twice the spectrum's length less two when the
+file says nothing), restoring the recorded origin, label, unit,
+and interval as typed, so a round trip gives back the axis it
+started from. The imaginary parts of the zero and Nyquist bins
+are ignored, since a real trace has none.
+
+norm= names which direction carries the 1/n: backward (the
+default) leaves the forward sum unscaled and divides the
+inverse, ortho scales both by 1/sqrt(n), forward divides the
+forward sum. The names are numpy's, and a round trip is an
+identity under each.
+
+Float input only for the forward transform, complex only for the
+inverse; run dd first for anything else. The transform is done in
+double precision, one block of traces at a time, so memory is a
+few traces, not the file.
+"""
+
+references = [
+    "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
+    "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK real transform PocketFFT descends from).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float (forward) or complex (inv=y)"
+doc    = "the traces along axis 1; stdin when no file is named"
+
+[[example]]
+title   = "A constant trace has its whole spectrum in the zero bin"
+cmd     = "{gb}spike n1=8 d1=0.1 | {gb}fft1 | {gb}in"
+expect  = "n1=5           d1=1.25        o1=0          label1=\"Frequency\" unit1=\"Hz\""
+
+[[example]]
+title   = "The inverse restores the axis the forward replaced"
+cmd     = "{gb}spike n1=8 d1=0.1 o1=0.5 k1=3 | {gb}fft1 | {gb}fft1 inv=y | {gb}in"
+expect  = "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\""
+
+[[example]]
+title   = "A prime length is rounded up to a composite one on request"
+cmd     = "{gb}spike n1=13 | {gb}fft1 opt=y | {gb}in"
+expect  = "n1=8           d1=17.8571428571429"
+
+[[example]]
+title   = "The inverse wants a spectrum, and says so"
+cmd     = "{gb}spike n1=8 | {gb}fft1 inv=y"
+expect  = "inv=y wants a complex half spectrum"
+refuses = true
+
+[[param]]
+name = "inv"
+type = "bool"
+default = "false"
+doc  = "inverse: complex half spectrum in, real trace out"
+
+[[param]]
+name = "norm"
+type = "enum"
+default = "backward"
+doc  = "backward, ortho, or forward: which direction carries the 1/n, as in numpy"
+
+[[param]]
+name = "n1"
+type = "int"
+default = "the input's n1"
+doc  = "forward: zero-pad each trace to this length before transforming; inverse: the real length to restore when the header does not say"
+
+[[param]]
+name = "opt"
+type = "bool"
+default = "false"
+doc  = "forward: round the transform length up to the next one whose prime factors are 2, 3, 5, 7, and 11"
