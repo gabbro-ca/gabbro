@@ -71,6 +71,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
 - `bca7807` (2026-09-04) repo: every source file carries the uniform header
 - `286248e` (2026-09-04) docs: how to add a tool, the tool schema, and what a manual must answer
 - `1063a98` (2026-09-04) ci: every documented example runs, and every tool is documented
