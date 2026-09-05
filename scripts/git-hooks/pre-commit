@@ -22,7 +22,7 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 
-## gabbro pre-commit hook: stamp the uniform header (scripts/gbheader.py)
+## the pre-commit hook: stamp the uniform header (scripts/gbheader.py)
 ## onto every staged source file, so its written and updated months are
 ## true to what is about to be committed, and re-stage what changed.
 ## ci refuses a stale header (scripts/stamp_headers.py --check), so this

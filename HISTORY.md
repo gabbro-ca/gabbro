@@ -73,6 +73,7 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `3740fbe` (2026-09-04) docs: the ecosystem interop map covers dascore, obspy, seispy
+- `d742d45` (2026-09-04) tests: give the path buffers the room gcc 11 can prove they need
 - `f55059a` (2026-09-04) phase 5: vendor pocketfft, and the gates that keep fftw out
 - `bca7807` (2026-09-04) repo: every source file carries the uniform header
 - `286248e` (2026-09-04) docs: how to add a tool, the tool schema, and what a manual must answer
