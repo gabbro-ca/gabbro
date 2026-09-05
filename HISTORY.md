@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a5b8924` (2026-09-05) tools: agc, automatic gain control by the rms in a sliding window
 - `95e6328` (2026-09-05) tools: taper, the end taper along any set of axes
 - `e5655bf` (2026-09-05) tests: the under buffer holds the grown root plus its suffixes
 - `f40d091` (2026-09-05) docs: the benchmark and the progress record carry the mac verification

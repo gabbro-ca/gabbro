@@ -1,0 +1,80 @@
+# the gain tool: Programmed gain along axis 1: t-power, exponential, and amplitude power.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "gain"
+summary = "Programmed gain along axis 1: t-power, exponential, and amplitude power."
+
+usage = [
+    "{gb}gain tpow=2 in.rsf out.rsf",
+    "{gb}gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
+]
+
+description = """
+Each sample is multiplied by t^tpow and exp(epow * t), with t the
+axis-1 coordinate o1 + i d1, and the result is then raised to
+gpow with its sign kept: out = sgn(v) |v|^gpow. tpow=2 is the
+usual spherical-divergence correction, gpow=0.5 compresses the
+loud and raises the quiet. Where t is zero or negative, a nonzero
+tpow gains the sample to zero rather than to inf or nan. A call
+with tpow=0 epow=0 gpow=1 changes nothing and is refused. Float
+data only; run dd first for anything else.
+"""
+
+references = [
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the traces along axis 1; stdin when no file is named. run dd first for anything else"
+
+[[example]]
+title   = "tpow=1 writes the time axis itself onto a constant"
+cmd     = "{gb}spike n1=4 d1=1 o1=0 | {gb}gain tpow=1 | {gb}disfil"
+expect  = "0:             0            1            2            3"
+
+[[example]]
+title   = "A gain of nothing is refused"
+cmd     = "{gb}spike n1=4 | {gb}gain"
+expect  = "tpow=0 epow=0 gpow=1 changes nothing"
+refuses = true
+
+[[param]]
+name = "tpow"
+type = "float"
+default = "0"
+doc  = "multiply by t^tpow; samples at t <= 0 go to zero when tpow is nonzero"
+
+[[param]]
+name = "epow"
+type = "float"
+default = "0"
+doc  = "multiply by exp(epow * t)"
+
+[[param]]
+name = "gpow"
+type = "float"
+default = "1"
+doc  = "raise to this power with the sign kept: out = sgn(v) |v|^gpow; 0 stays 0"

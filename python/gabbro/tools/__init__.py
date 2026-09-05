@@ -281,6 +281,20 @@ def fft3(
     })
 
 
+def gain(
+    *,
+    tpow=None,
+    epow=None,
+    gpow=None,
+):
+    '''Programmed gain along axis 1: t-power, exponential, and amplitude power. see docs/tools/gain.md.'''
+    return _pack('gain', {
+        'tpow': tpow,
+        'epow': epow,
+        'gpow': gpow,
+    })
+
+
 def headermath(
     *,
     expr=None,

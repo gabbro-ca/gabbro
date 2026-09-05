@@ -530,6 +530,44 @@ static const char *const refs_fft3[] = {
     "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK complex transform PocketFFT descends from).",
 };
 
+static const gb_param params_gain[] = {
+    { "tpow", "float", "0",
+      "multiply by t^tpow; samples at t <= 0 go to zero when tpow "
+      "is nonzero" },
+    { "epow", "float", "0", "multiply by exp(epow * t)" },
+    { "gpow", "float", "1",
+      "raise to this power with the sign kept: out = sgn(v) "
+      "|v|^gpow; 0 stays 0" },
+};
+static const char desc_gain[] =
+    "Each sample is multiplied by t^tpow and exp(epow * t), with t the\n"
+    "axis-1 coordinate o1 + i d1, and the result is then raised to\n"
+    "gpow with its sign kept: out = sgn(v) |v|^gpow. tpow=2 is the\n"
+    "usual spherical-divergence correction, gpow=0.5 compresses the\n"
+    "loud and raises the quiet. Where t is zero or negative, a nonzero\n"
+    "tpow gains the sample to zero rather than to inf or nan. A call\n"
+    "with tpow=0 epow=0 gpow=1 changes nothing and is refused. Float\n"
+    "data only; run dd first for anything else.\n";
+static const char *const usage_gain[] = {
+    "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
+};
+static const gb_input inputs_gain[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_gain[] = {
+    { "tpow=1 writes the time axis itself onto a constant",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            2            3", 0 },
+    { "A gain of nothing is refused",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "gain",
+      "tpow=0 epow=0 gpow=1 changes nothing", 1 },
+};
+static const char *const refs_gain[] = {
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
+};
+
 static const gb_param params_headermath[] = {
     { "expr", "string", NULL,
       "the expression; rows go by the names key1..keyN give them, "
@@ -1442,6 +1480,12 @@ const gb_tool gb_tools[] = {
       inputs_fft3, NP(inputs_fft3),
       examples_fft3, NP(examples_fft3),
       refs_fft3, NP(refs_fft3), 0, gb_tool_fft3 },
+    { "gain",      "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
+      desc_gain, usage_gain, NP(usage_gain),
+      params_gain, NP(params_gain),
+      inputs_gain, NP(inputs_gain),
+      examples_gain, NP(examples_gain),
+      refs_gain, NP(refs_gain), 0, gb_tool_gain },
     { "headermath","Evaluate an expression over a table of trace headers.",
       desc_headermath, usage_headermath, NP(usage_headermath),
       params_headermath, NP(params_headermath),

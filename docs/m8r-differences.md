@@ -43,6 +43,11 @@ reference binaries show, verified black-box during development.
   a silent window gives 0 rather than inf or nan, and `level=` names
   the rms the output is scaled to. A window of one sample and a
   window wider than its axis are both refused.
+- **`gain` is the t-power family alone**: `tpow=`, `epow=`, `gpow=`
+  along axis 1; clipping, windows, and normalization live in `clip`,
+  `agc`, and `scale`. A nonzero `tpow` gains a sample at t <= 0 to
+  zero, never to inf or nan, and a call that changes nothing is
+  refused.
 
 ## Strictness the reference lacks
 

@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "29" \
+check "list names every tool" "30" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1092,6 +1092,25 @@ check "agc refuses a window wider than the axis" "1" \
     "$("$GB"spike n1=5 | "$GB"agc rect1=4 > /dev/null 2>&1; echo $?)"
 check "agc refuses an axis the input lacks" "1" \
     "$("$GB"spike n1=5 | "$GB"agc rect2=2 > /dev/null 2>&1; echo $?)"
+
+# ---- gain ----------------------------------------------------------
+# t = 0 1 2 3 on a constant of ones: tpow=1 writes the axis itself,
+# gpow=2 squares it, and the sign of a negative input survives gpow.
+check "gain tpow=1 writes the time axis" \
+    "   0:             0            1            2            3" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"disfil)"
+check "gain gpow=2 squares with the sign kept" \
+    "   0:            -4           -4           -4" \
+    "$("$GB"spike n1=3 d1=1 o1=0 mag=-2 | "$GB"gain gpow=2 | "$GB"disfil)"
+check "gain epow=1 is exp(t)" \
+    "   0:             1    2.7182817     7.389056" \
+    "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"gain epow=1 | "$GB"disfil)"
+# t = -1 0 1: a nonzero tpow zeroes t <= 0 rather than writing nan.
+check "gain tpow zeroes nonpositive t" \
+    "   0:             0            0            1" \
+    "$("$GB"spike n1=3 o1=-1 d1=1 | "$GB"gain tpow=2 | "$GB"disfil)"
+check "gain refuses a gain of nothing" "1" \
+    "$("$GB"spike n1=4 | "$GB"gain > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

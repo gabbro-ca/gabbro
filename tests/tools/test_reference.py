@@ -1017,6 +1017,51 @@ def test_agc(build, work):
         check(f'agc {" ".join(args)} matches numpy', ok, detail)
 
 
+## ---- gain ----------------------------------------------------------
+## the programmed gain against its numpy one-liner, including the
+## zeroing of nonpositive t and the sign-kept amplitude power.
+
+def gain_ref(arr, t, tpow=0.0, epow=0.0, gpow=1.0):
+    fac = np.exp(epow * t)
+    if tpow != 0.0:
+        fac = fac * np.where(t > 0, np.power(t, tpow, where=t > 0), 0.0)
+    v = arr.astype('=f8') * fac
+    if gpow != 1.0:
+        v = np.sign(v) * np.abs(v) ** gpow
+    return v
+
+
+def test_gain(build, work):
+    rng = np.random.default_rng(20260907)
+    arr = rng.standard_normal((4, 30)).astype('=f4')
+    src = work / 'gain_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(30, 0.004, -0.02, 'Time', 's'),   # t crosses zero
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    t = -0.02 + 0.004 * np.arange(30)
+
+    for args, kw in [
+        (['tpow=2'],              dict(tpow=2.0)),
+        (['tpow=1.5', 'epow=3'],  dict(tpow=1.5, epow=3.0)),
+        (['gpow=0.5'],            dict(gpow=0.5)),
+        (['tpow=2', 'gpow=2'],    dict(tpow=2.0, gpow=2.0)),
+        (['epow=-4'],             dict(epow=-4.0)),
+    ]:
+        out = work / 'gain_out.rsf'
+        p = run(build, 'gain', *args, src, out=out)
+        check(f'gain {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = gain_ref(arr, t, **kw)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'gain {" ".join(args)} matches numpy', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1090,6 +1135,7 @@ def main():
         test_fft3(build, work)
         test_taper(build, work)
         test_agc(build, work)
+        test_gain(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
