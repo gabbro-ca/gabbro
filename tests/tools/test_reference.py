@@ -1062,6 +1062,36 @@ def test_gain(build, work):
         check(f'gain {" ".join(args)} matches numpy', ok, detail)
 
 
+## ---- clip ----------------------------------------------------------
+## both grammars against numpy.clip, exact: clipping moves values
+## without arithmetic.
+
+def test_clip(build, work):
+    rng = np.random.default_rng(20260908)
+    arr = (3.0 * rng.standard_normal((4, 50))).astype('=f4')
+    src = work / 'clip_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+
+    for args, lo, hi in [
+        (['clip=1.5'],                -1.5,    1.5),
+        (['lower=-0.5', 'upper=2'],   -0.5,    2.0),
+        (['upper=0'],                 None,    0.0),
+        (['lower=1'],                 1.0,     None),
+    ]:
+        out = work / 'clip_out.rsf'
+        p = run(build, 'clip', *args, src, out=out)
+        check(f'clip {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.clip(arr, np.float32(lo) if lo is not None else None,
+                      np.float32(hi) if hi is not None else None)
+        got = read_output(out)
+        check(f'clip {" ".join(args)} equals numpy.clip',
+              got.shape == ref.shape and np.array_equal(got, ref))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1136,6 +1166,7 @@ def main():
         test_taper(build, work)
         test_agc(build, work)
         test_gain(build, work)
+        test_clip(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

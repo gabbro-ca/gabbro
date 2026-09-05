@@ -9,6 +9,7 @@
 | [gbagc](agc.md) | Automatic gain control: divide by the rms in a sliding window. |
 | [gbattr](attr.md) | Report statistics over the values in a file. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
+| [gbclip](clip.md) | Clip amplitudes to a symmetric or one-sided range. |
 | [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |

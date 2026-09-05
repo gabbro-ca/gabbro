@@ -115,6 +115,20 @@ def cat(
     })
 
 
+def clip(
+    *,
+    clip=None,
+    lower=None,
+    upper=None,
+):
+    '''Clip amplitudes to a symmetric or one-sided range. see docs/tools/clip.md.'''
+    return _pack('clip', {
+        'clip': clip,
+        'lower': lower,
+        'upper': upper,
+    })
+
+
 def cp():
     '''Copy a file, header and binary. see docs/tools/cp.md.'''
     return _pack('cp', {

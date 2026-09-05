@@ -48,6 +48,11 @@ reference binaries show, verified black-box during development.
   `agc`, and `scale`. A nonzero `tpow` gains a sample at t <= 0 to
   zero, never to inf or nan, and a call that changes nothing is
   refused.
+- **`clip` is one tool for both ranges**: `clip=c` is the symmetric
+  [-c, c], `lower=`/`upper=` the asymmetric or one-sided cases, and
+  the two grammars do not mix in one call (the counterpart splits
+  these across `clip` and `clip2`). An empty range and a call that
+  names no bound are refused.
 
 ## Strictness the reference lacks
 

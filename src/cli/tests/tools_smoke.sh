@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "30" \
+check "list names every tool" "31" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1111,6 +1111,24 @@ check "gain tpow zeroes nonpositive t" \
     "$("$GB"spike n1=3 o1=-1 d1=1 | "$GB"gain tpow=2 | "$GB"disfil)"
 check "gain refuses a gain of nothing" "1" \
     "$("$GB"spike n1=4 | "$GB"gain > /dev/null 2>&1; echo $?)"
+
+# ---- clip ----------------------------------------------------------
+# the ramp 0 1 2 3 (gain tpow=1 on ones) against each grammar.
+check "clip clip= is symmetric" \
+    "   0:             0            1            2            2" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"clip clip=2 | "$GB"disfil)"
+check "clip upper= alone leaves the floor open" \
+    "   0:             0            1          1.5          1.5" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"clip upper=1.5 | "$GB"disfil)"
+check "clip lower= alone lifts the floor" \
+    "   0:            -1           -1           -1" \
+    "$("$GB"spike n1=3 mag=-2 | "$GB"clip lower=-1 | "$GB"disfil)"
+check "clip refuses both grammars at once" "1" \
+    "$("$GB"spike n1=3 | "$GB"clip clip=1 upper=2 > /dev/null 2>&1; echo $?)"
+check "clip refuses a clip of nothing" "1" \
+    "$("$GB"spike n1=3 | "$GB"clip > /dev/null 2>&1; echo $?)"
+check "clip refuses an empty range" "1" \
+    "$("$GB"spike n1=3 | "$GB"clip lower=2 upper=1 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

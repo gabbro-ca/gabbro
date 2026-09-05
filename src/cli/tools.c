@@ -183,6 +183,38 @@ static const gb_example examples_cat[] = {
       "1            1            1            2            2", 0 },
 };
 
+static const gb_param params_clip[] = {
+    { "clip",  "float", "none",
+      "the symmetric bound: values outside [-clip, clip] are "
+      "replaced by it" },
+    { "lower", "float", "none", "replace every value below this with it" },
+    { "upper", "float", "none", "replace every value above this with it" },
+};
+static const char desc_clip[] =
+    "clip=c replaces every value below -c with -c and above c with c.\n"
+    "lower= and upper= do the same one side at a time, for an\n"
+    "asymmetric range or a one-sided one; either alone leaves the\n"
+    "other side untouched. One grammar per call: clip= with lower= or\n"
+    "upper= is refused, as is a lower above the upper, and a call with\n"
+    "neither says nothing and is refused. Float data only; run dd\n"
+    "first for anything else.\n";
+static const char *const usage_clip[] = {
+    "" GB_CLI_PREFIX "clip clip=... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "clip lower=... [upper=...] < in.rsf > out.rsf",
+};
+static const gb_input inputs_clip[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_clip[] = {
+    { "A ramp of 0 1 2 3 clipped at 2",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "clip clip=2 | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            2            2", 0 },
+    { "The two grammars do not mix",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "clip clip=1 upper=2",
+      "clip= and lower=/upper= are two grammars; use one", 1 },
+};
+
 static const gb_param params_cp[] = {
     { NULL, NULL, NULL, NULL },
 };
@@ -1444,6 +1476,12 @@ const gb_tool gb_tools[] = {
       inputs_cat, NP(inputs_cat),
       examples_cat, NP(examples_cat),
       NULL, 0, 0, gb_tool_cat },
+    { "clip",      "Clip amplitudes to a symmetric or one-sided range.",
+      desc_clip, usage_clip, NP(usage_clip),
+      params_clip, NP(params_clip),
+      inputs_clip, NP(inputs_clip),
+      examples_clip, NP(examples_clip),
+      NULL, 0, 0, gb_tool_clip },
     { "cp",        "Copy a file, header and binary.",
       desc_cp, usage_cp, NP(usage_cp),
       params_cp, 0,
