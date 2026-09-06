@@ -796,6 +796,51 @@ static const gb_example examples_math[] = {
       "'z' in the expression is not the input, a coordinate, or pi", 1 },
 };
 
+static const gb_param params_mutter[] = {
+    { "t0",    "float", "0",     "the mute time at x = x0" },
+    { "slope", "float", "0",
+      "the line's slope in time per offset unit; v0= says the same "
+      "as a velocity" },
+    { "v0",    "float", "none",
+      "the line's slope as a velocity, slope = 1/v0; not with "
+      "slope=" },
+    { "x0",    "float", "0",
+      "the offset the line is centred on; the line uses |x - x0|" },
+    { "tlen",  "float", "0",
+      "linear taper length in time past the line; 0 cuts sharp" },
+    { "inner", "bool",  "false", "zero after the line instead of before it" },
+};
+static const char desc_mutter[] =
+    "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\n"
+    "coordinate and x the axis-2 coordinate; v0= is the same line said\n"
+    "as a velocity, slope = 1/v0, and the two spellings do not mix.\n"
+    "The default zeroes every sample before the line (an outer mute; a\n"
+    "sample exactly on it survives), inner=y zeroes every sample after\n"
+    "it. tlen= widens the cut into a linear taper over that much of\n"
+    "the time axis, from zero on the line to one tlen past it. A call\n"
+    "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
+    "is an input without an axis 2 to carry offsets. Float data only;\n"
+    "run dd first for anything else.\n";
+static const char *const usage_mutter[] = {
+    "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
+};
+static const gb_input inputs_mutter[] = {
+    { "in.rsf", "one", "float",
+      "a gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_mutter[] = {
+    { "The line t = x on a constant gather of ones",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | " GB_CLI_PREFIX "mutter t0=0 slope=1 | " GB_CLI_PREFIX "disfil",
+      "0:             1            1            1            1            0", 0 },
+    { "A mute with no line is refused",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",
+      "no t0=, slope=, or v0= names a mute line", 1 },
+};
+static const char *const refs_mutter[] = {
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (muting).",
+};
+
 static const gb_param params_noise[] = {
     { "seed",  "int",   "0",
       "random seed; the same seed always makes the same noise, and "
@@ -1590,6 +1635,12 @@ const gb_tool gb_tools[] = {
       inputs_math, NP(inputs_math),
       examples_math, NP(examples_math),
       NULL, 0, 1, gb_tool_math },
+    { "mutter",    "Mute above or below a linear time-offset line.",
+      desc_mutter, usage_mutter, NP(usage_mutter),
+      params_mutter, NP(params_mutter),
+      inputs_mutter, NP(inputs_mutter),
+      examples_mutter, NP(examples_mutter),
+      refs_mutter, NP(refs_mutter), 0, gb_tool_mutter },
     { "noise",     "Add random noise, or replace the data with it.",
       desc_noise, usage_noise, NP(usage_noise),
       params_noise, NP(params_noise),

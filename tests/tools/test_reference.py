@@ -1125,6 +1125,56 @@ def test_threshold(build, work):
         check('threshold mode=soft matches numpy', ok)
 
 
+## ---- mutter --------------------------------------------------------
+## the mute weights against their numpy construction on a random
+## 3-D gather, both sides, sharp and tapered, slope and velocity.
+
+def mutter_ref(arr, t, x, t0=0.0, slope=0.0, x0=0.0, tlen=0.0,
+               inner=False):
+    tmute = t0 + slope * np.abs(x - x0)
+    s = (tmute[:, None] - t[None, :]) if inner \
+        else (t[None, :] - tmute[:, None])
+    w = np.clip(s / tlen, 0.0, 1.0) if tlen > 0 \
+        else (s >= 0).astype('=f8')
+    return arr.astype('=f8') * w
+
+
+def test_mutter(build, work):
+    rng = np.random.default_rng(20260910)
+    arr = rng.standard_normal((3, 8, 40)).astype('=f4')
+    src = work / 'mut_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(8, 25.0, -100.0, 'Offset', 'm'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    t = 0.004 * np.arange(40)
+    x = -100.0 + 25.0 * np.arange(8)
+
+    for args, kw in [
+        (['t0=0.02', 'slope=0.0005'],
+         dict(t0=0.02, slope=0.0005)),
+        (['t0=0.02', 'v0=2000', 'tlen=0.03'],
+         dict(t0=0.02, slope=1 / 2000, tlen=0.03)),
+        (['t0=0.1', 'inner=y'],
+         dict(t0=0.1, inner=True)),
+        (['t0=0.02', 'slope=0.0005', 'x0=-50'],
+         dict(t0=0.02, slope=0.0005, x0=-50.0)),
+    ]:
+        out = work / 'mut_out.rsf'
+        p = run(build, 'mutter', *args, src, out=out)
+        check(f'mutter {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([mutter_ref(g, t, x, **kw) for g in arr])
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'mutter {" ".join(args)} matches numpy', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1201,6 +1251,7 @@ def main():
         test_gain(build, work)
         test_clip(build, work)
         test_threshold(build, work)
+        test_mutter(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

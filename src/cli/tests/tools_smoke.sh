@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "32" \
+check "list names every tool" "33" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1146,6 +1146,26 @@ check "threshold refuses value=0" "1" \
     "$("$GB"spike n1=3 | "$GB"threshold value=0 > /dev/null 2>&1; echo $?)"
 check "threshold refuses a missing value=" "1" \
     "$("$GB"spike n1=3 | "$GB"threshold mode=soft > /dev/null 2>&1; echo $?)"
+
+# ---- mutter --------------------------------------------------------
+# t = 0 1 2 3 down, x = 0 1 2 across, all ones: the line t = x kills
+# t < x, and a sample exactly on the line survives.
+check "mutter zeroes before the line t = x" \
+    "   0:             1            1            1            1            0" \
+    "$("$GB"spike n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 | "$GB"mutter t0=0 slope=1 | "$GB"disfil | sed -n 1p)"
+# t0=1 tlen=2 on one trace: w = (t-1)/2 clamped, so 0 0 0.5 1.
+check "mutter tlen= is a linear taper past the line" \
+    "   0:             0            0          0.5            1" \
+    "$("$GB"spike n1=4 d1=1 o1=0 n2=1 | "$GB"mutter t0=1 tlen=2 | "$GB"disfil)"
+check "mutter inner=y zeroes after the line" \
+    "   0:             1            1            0            0" \
+    "$("$GB"spike n1=4 d1=1 o1=0 n2=1 | "$GB"mutter t0=1 inner=y | "$GB"disfil)"
+check "mutter refuses a mute with no line" "1" \
+    "$("$GB"spike n1=4 n2=3 | "$GB"mutter > /dev/null 2>&1; echo $?)"
+check "mutter refuses a 1-D input" "1" \
+    "$("$GB"spike n1=4 | "$GB"mutter t0=1 > /dev/null 2>&1; echo $?)"
+check "mutter refuses slope= with v0=" "1" \
+    "$("$GB"spike n1=4 n2=2 | "$GB"mutter slope=1 v0=2 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

@@ -454,6 +454,26 @@ def math(
     }, extra)
 
 
+def mutter(
+    *,
+    t0=None,
+    slope=None,
+    v0=None,
+    x0=None,
+    tlen=None,
+    inner=None,
+):
+    '''Mute above or below a linear time-offset line. see docs/tools/mutter.md.'''
+    return _pack('mutter', {
+        't0': t0,
+        'slope': slope,
+        'v0': v0,
+        'x0': x0,
+        'tlen': tlen,
+        'inner': inner,
+    })
+
+
 def noise(
     *,
     seed=None,

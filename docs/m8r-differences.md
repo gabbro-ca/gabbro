@@ -57,6 +57,11 @@ reference binaries show, verified black-box during development.
   sample exactly at the threshold, soft is Donoho's shrinkage. A
   missing, negative, or zero `value=` is refused rather than passing
   the data through unchanged.
+- **`mutter` is the linear mute only**: t(x) = t0 + slope |x - x0|,
+  `v0=` the same line as a velocity (one spelling per call),
+  `inner=y` for the late side, `tlen=` a linear taper in time. The
+  hyperbolic option waits for `nmo`. A mute that names no line and
+  an input without an offset axis are refused.
 
 ## Strictness the reference lacks
 

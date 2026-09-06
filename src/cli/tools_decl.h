@@ -44,6 +44,7 @@ int gb_tool_in        (int argc, char **argv);
 int gb_tool_interleave(int argc, char **argv);
 int gb_tool_mask      (int argc, char **argv);
 int gb_tool_math      (int argc, char **argv);
+int gb_tool_mutter    (int argc, char **argv);
 int gb_tool_noise     (int argc, char **argv);
 int gb_tool_pad       (int argc, char **argv);
 int gb_tool_put       (int argc, char **argv);

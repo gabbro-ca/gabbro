@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr cat clip cp cut dd disfil fft1 fft3 gain headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack taper threshold transp window"
+_gb_tools="add agc attr cat clip cp cut dd disfil fft1 fft3 gain headermath in interleave mask math mutter noise pad put reverse rotate scale smooth sort spike spray stack taper threshold transp window"
 
 _gb_params() {
     case "$1" in
@@ -48,6 +48,7 @@ _gb_params() {
     interleave) echo "axis=" ;;
     mask) echo "min= max=" ;;
     math) echo "output= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
+    mutter) echo "t0= slope= v0= x0= tlen= inner=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
     put) echo "" ;;
@@ -99,6 +100,7 @@ complete -o nospace -o filenames -F _gb_complete gbin
 complete -o nospace -o filenames -F _gb_complete gbinterleave
 complete -o nospace -o filenames -F _gb_complete gbmask
 complete -o nospace -o filenames -F _gb_complete gbmath
+complete -o nospace -o filenames -F _gb_complete gbmutter
 complete -o nospace -o filenames -F _gb_complete gbnoise
 complete -o nospace -o filenames -F _gb_complete gbpad
 complete -o nospace -o filenames -F _gb_complete gbput
