@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-06  Worktree-per-session adopted (Aaron's call, after the add -A sweeps and the attribution rewrite): a session works and commits in its own git worktree on its own branch (~/CODE/gabbro-a on work-a, ~/CODE/gabbro-b on work-b, more as needed) and merges to main when a piece is done; ~/CODE/gabbro stays the integration checkout. No session edits another's worktree, and the shared-tree explicit-paths rule still binds anywhere trees are shared.
 - 2026-09-05  The time-domain family lands, item 3 of phase 5: taper, agc, gain, clip, threshold, mutter, resamp, stretch, wavelet (ricker and ormsby), convolve, correlate, histogram, quantile, one commit each, every one held to numpy or a closed form and refusing before writing. The registry stands at 40 tools. Working note: three add -A commits had swept in the other session's in-progress window and segy edits; the range was rewritten so each commit carries only its own work (window rows= whole at 7b14857, the segy spec whole at 4454c34, end tree byte-identical), and commits in the shared tree name explicit paths from now on.
 - 2026-09-04  docs/phase-5-progress.md opened: the running record of phase 5 across the two machines (items 1 and 2 done on wendian, the battery the mac owes, item 3 next). Ten commits pushed for the mac to verify and for ci.
 - 2026-09-04  fft3 lands: the complex transform along a chosen axis (2 by default), zero frequency centred unless shift=n, numpy's sign and norms, no padding unless asked, the replaced axis recorded under fft3_ax<k>_ keys and restored as typed by inv=y; fft1 then fft3 is the f-k transform. Held to numpy.fft with fftshift along every axis of a 3-D cube, under all three norms, padded and not. Item 2 of the phase 5 handoff is complete.
@@ -77,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9ceb522` (2026-09-05) docs: the progress record carries item 4
 - `dea9c31` (2026-09-05) tools: deco, predictive deconvolution along axis 1
 - `fc9fa18` (2026-09-05) tools: envelope, the analytic signal's amplitude or its quadrature
 - `c87adcb` (2026-09-05) tools: filter, the piecewise-linear amplitude response
