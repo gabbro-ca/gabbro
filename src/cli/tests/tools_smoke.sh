@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "46" \
+check "list names every tool" "47" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1406,6 +1406,21 @@ check "inmo refuses two velocities" "1" \
 "$GB"math n1=8 d1=1 o1=0 output='1+10*x1' > "$WORK/inm_v.rsf"
 check "inmo refuses a non-monotone moveout" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
+
+# ---- velan ---------------------------------------------------------
+# the 3-4-5 spike gather scanned at v = 0.5 and 1: semblance is 1
+# at (t0=3, v=1), 0.5 where one of the two traces contributes, and
+# the panel's axis 2 is the velocity axis.
+check "velan scores one at the true velocity" \
+    "   0:             1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"velan v0=0.5 dv=0.5 nv=2 rect=1 | "$GB"window n2=1 f2=1 f1=3 n1=1 | "$GB"disfil)"
+check "velan writes the velocity axis" \
+    '    n2=2           d2=0.5         o2=0.5        label2="Velocity" unit2="km/s" ' \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"velan v0=0.5 dv=0.5 nv=2 rect=1 | "$GB"in | sed -n 5p)"
+check "velan refuses a scan with no velocity axis" "1" \
+    "$("$GB"spike n1=8 n2=2 | "$GB"velan > /dev/null 2>&1; echo $?)"
+check "velan refuses a zero starting velocity" "1" \
+    "$("$GB"spike n1=8 n2=2 | "$GB"velan v0=0 dv=1 nv=2 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

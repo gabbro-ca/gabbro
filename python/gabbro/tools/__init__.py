@@ -1014,6 +1014,22 @@ def transp(
     })
 
 
+def velan(
+    *,
+    v0=None,
+    dv=None,
+    nv=None,
+    rect=None,
+):
+    '''Semblance velocity analysis of a CMP gather. see docs/tools/velan.md.'''
+    return _pack('velan', {
+        'v0': v0,
+        'dv': dv,
+        'nv': nv,
+        'rect': rect,
+    })
+
+
 def wavelet(
     *,
     n1=None,

@@ -1848,6 +1848,82 @@ def test_inmo(build, work):
               f'max diff {np.max(np.abs(got[:, keep] - smooth[:, keep]))}')
 
 
+## ---- velan ---------------------------------------------------------
+## the semblance panel against a numpy rendition of the same scan,
+## and the closed form: a gather built at one velocity peaks at it.
+
+def velan_ref(arr, t, x, vgrid, rect):
+    n1 = t.size
+    out = np.zeros((vgrid.size, n1))
+    for k, v in enumerate(vgrid):
+        stk = np.zeros(n1)
+        nrg = np.zeros(n1)
+        for j, xj in enumerate(x):
+            th = np.sqrt(t ** 2 + (xj / v) ** 2)
+            s = np.interp(th, t, arr[j].astype('=f8'))
+            s = np.where(th > t[-1], 0.0, s)
+            stk += s
+            nrg += s * s
+        pn = np.concatenate([[0.0], np.cumsum(stk ** 2)])
+        pd = np.concatenate([[0.0], np.cumsum(nrg)])
+        i = np.arange(n1)
+        lo = np.maximum(i - rect + 1, 0)
+        hi = np.minimum(i + rect - 1, n1 - 1)
+        num = pn[hi + 1] - pn[lo]
+        den = arr.shape[0] * (pd[hi + 1] - pd[lo])
+        out[k] = np.where(den > 0, num / np.where(den > 0, den, 1.0), 0.0)
+    return out
+
+
+def test_velan(build, work):
+    rng = np.random.default_rng(20260923)
+    n1, n2, d1, d2 = 50, 6, 0.004, 50.0
+    t = d1 * np.arange(n1)
+    x = d2 * np.arange(n2)
+
+    arr = rng.standard_normal((n2, n1)).astype('=f4')
+    src = work / 'vel_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+
+    v0, dv, nv, rect = 1400.0, 200.0, 5, 3
+    out = work / 'vel_out.rsf'
+    p = run(build, 'velan', f'v0={v0}', f'dv={dv}', f'nv={nv}',
+            f'rect={rect}', src, out=out)
+    check('velan runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = velan_ref(arr, t, x, v0 + dv * np.arange(nv), rect)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-4, atol=1e-5)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check('velan matches numpy', ok, detail)
+
+    ## the closed form: a smooth event laid on its own hyperbolas at
+    ## v_true scans to its highest semblance at v_true.
+    v_true, t0e = 1800.0, 0.1
+    ev = np.zeros((n2, n1), dtype='=f4')
+    for j, xj in enumerate(x):
+        th = np.sqrt(t0e ** 2 + (xj / v_true) ** 2)
+        ev[j] = np.exp(-((t - th) / 0.012) ** 2)
+    esrc = work / 'vel_ev.rsf'
+    write_input(esrc, ev, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    p = run(build, 'velan', 'v0=1400', 'dv=100', 'nv=9', 'rect=4',
+            esrc, out=out)
+    check('velan scans the built event', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        i0 = int(round(t0e / d1))
+        row = got[:, i0]
+        check('velan peaks at the velocity the event was built with',
+              int(np.argmax(row)) == 4, f'panel row {row}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1938,6 +2014,7 @@ def main():
         test_deco(build, work)
         test_nmo(build, work)
         test_inmo(build, work)
+        test_velan(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

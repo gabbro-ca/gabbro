@@ -1887,6 +1887,49 @@ static const gb_example examples_transp[] = {
       "n1=3", 0 },
 };
 
+static const gb_param params_velan[] = {
+    { "v0",   "float", "none",
+      "first trial velocity; must be given and positive" },
+    { "dv",   "float", "none",
+      "trial velocity step; must be given and positive" },
+    { "nv",   "int",   "none",
+      "how many trial velocities; must be given and positive" },
+    { "rect", "int",   "5",
+      "semblance window half-width plus one on the time axis" },
+};
+static const char desc_velan[] =
+    "For each trial velocity the gather is moveout-corrected as nmo\n"
+    "would, and axis 2 becomes velocity: the panel holds the semblance\n"
+    "of Neidell and Taner, the squared stack over the energy, summed\n"
+    "across offset and over a window of 2 rect - 1 samples around each\n"
+    "time (clipped at the ends, agc's convention). A flat event scores\n"
+    "one at its own velocity and less elsewhere; a window with no\n"
+    "energy scores zero, not nan. v0=, dv=, and nv= lay out the\n"
+    "velocity axis and must all be given, positive; rect= is 5 unless\n"
+    "said. The gather's grammar is nmo's: time on axis 1 starting at\n"
+    "or after zero, offset on axis 2; a third axis means one panel per\n"
+    "gather. Float data only; run dd first for anything else.\n";
+static const char *const usage_velan[] = {
+    "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
+    "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
+};
+static const gb_input inputs_velan[] = {
+    { "gather.rsf", "one", "float",
+      "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_velan[] = {
+    { "The 3-4-5 spike gather scores semblance one at its own velocity",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "velan v0=0.5 dv=0.5 nv=2 rect=1 | " GB_CLI_PREFIX "window n2=1 f2=1 f1=3 n1=1 | " GB_CLI_PREFIX "disfil",
+      "0:             1", 0 },
+    { "A scan with no velocity axis is refused",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "velan",
+      "v0=, dv=, and nv= lay out the velocity axis", 1 },
+};
+static const char *const refs_velan[] = {
+    "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
+    "Taner, M. T., and Koehler, F., 1969, Velocity spectra: digital computer derivation and applications of velocity functions: Geophysics, 34, 859-881.",
+};
+
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
       "samples in the trace; must be given" },
@@ -2347,6 +2390,12 @@ const gb_tool gb_tools[] = {
       inputs_transp, NP(inputs_transp),
       examples_transp, NP(examples_transp),
       NULL, 0, 0, gb_tool_transp },
+    { "velan",     "Semblance velocity analysis of a CMP gather.",
+      desc_velan, usage_velan, NP(usage_velan),
+      params_velan, NP(params_velan),
+      inputs_velan, NP(inputs_velan),
+      examples_velan, NP(examples_velan),
+      refs_velan, NP(refs_velan), 0, gb_tool_velan },
     { "wavelet",   "Generate a Ricker or Ormsby wavelet trace.",
       desc_wavelet, usage_wavelet, NP(usage_wavelet),
       params_wavelet, NP(params_wavelet),

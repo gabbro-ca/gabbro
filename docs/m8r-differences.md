@@ -138,6 +138,13 @@ reference binaries show, verified black-box during development.
   rather than folded, and nmo then inmo is close, not bit-exact,
   since both directions interpolate.
 
+- **`velan` writes semblance and nothing else**: Neidell and
+  Taner's ratio over a `rect=` window with agc's clipped edges, a
+  window with no energy scoring 0 rather than nan. `v0=`, `dv=`,
+  `nv=` lay out the velocity axis explicitly and all must be given;
+  the panel's axis 2 carries "Velocity" with the unit composed from
+  the offset and time units when both are known.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,
