@@ -48,6 +48,7 @@ int gb_tool_mutter    (int argc, char **argv);
 int gb_tool_noise     (int argc, char **argv);
 int gb_tool_pad       (int argc, char **argv);
 int gb_tool_put       (int argc, char **argv);
+int gb_tool_resamp    (int argc, char **argv);
 int gb_tool_reverse   (int argc, char **argv);
 int gb_tool_rotate    (int argc, char **argv);
 int gb_tool_scale     (int argc, char **argv);

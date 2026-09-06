@@ -564,6 +564,20 @@ def put(
     }, extra)
 
 
+def resamp(
+    *,
+    d1=None,
+    o1=None,
+    n1=None,
+):
+    '''Resample axis 1 onto a new grid by linear interpolation. see docs/tools/resamp.md.'''
+    return _pack('resamp', {
+        'd1': d1,
+        'o1': o1,
+        'n1': n1,
+    })
+
+
 def reverse(
     *,
     which=None,

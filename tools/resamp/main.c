@@ -1,0 +1,212 @@
+/* the resamp tool: Resample axis 1 onto a new grid by linear interpolation.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+int gb_tool_resamp(int argc, char **argv)
+{
+    gb_args   a;
+    gb_error  e;
+    gb_file  *in   = NULL;
+    gb_file  *out  = NULL;
+    float    *data = NULL;
+    float    *res  = NULL;
+    gb_axis   ax1, oax;
+    double    dnew, onew, tend, eps;
+    int64_t   total, ntr, tr;
+    int       nin, nnew, i;
+    ssize_t   got;
+    int       rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("resamp"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("resamp", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("resamp"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("resamp %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("resamp"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    if (!gbcli_has(&a, "d1")) {
+        fprintf(stderr, "resamp: no d1= names the output sampling\n");
+        rc = 1;
+        goto done;
+    }
+    dnew = gbcli_float(&a, "d1", 0.0);
+    if (!(dnew > 0.0)) {
+        fprintf(stderr, "resamp: d1=%g is not a positive interval\n", dnew);
+        rc = 1;
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("resamp", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        fprintf(stderr, "resamp: float data only; run dd first\n");
+        rc = 1;
+        goto done;
+    }
+
+    ax1 = gb_axis_get(in, 1);
+    nin = ax1.n;
+    if (gb_ndim(in) < 1 || nin < 2) {
+        fprintf(stderr, "resamp: axis 1 needs at least two samples to "
+                "interpolate between\n");
+        rc = 1;
+        goto done;
+    }
+    if (!(ax1.d > 0.0)) {
+        fprintf(stderr, "resamp: axis 1 has no positive sampling "
+                "interval (d1); put d1= first\n");
+        rc = 1;
+        goto done;
+    }
+
+    /* the input's last coordinate, with a hair of tolerance so a grid
+     * that lands exactly on the end is inside, not past it. */
+    tend = ax1.o + (double)(nin - 1) * ax1.d;
+    eps  = 1e-9 * ax1.d;
+
+    onew = gbcli_float(&a, "o1", ax1.o);
+    if (onew < ax1.o - eps || onew > tend + eps) {
+        fprintf(stderr, "resamp: o1=%g lies outside the input's axis, "
+                "%g to %g\n", onew, ax1.o, tend);
+        rc = 1;
+        goto done;
+    }
+    if (gbcli_has(&a, "n1")) {
+        nnew = gbcli_int(&a, "n1", 0);
+        if (nnew < 1) {
+            fprintf(stderr, "resamp: n1=%d must be positive\n", nnew);
+            rc = 1;
+            goto done;
+        }
+        if (onew + (double)(nnew - 1) * dnew > tend + eps) {
+            fprintf(stderr, "resamp: n1=%d at d1=%g reaches past the "
+                    "input, whose axis ends at %g: resamp interpolates, "
+                    "it never extrapolates\n", nnew, dnew, tend);
+            rc = 1;
+            goto done;
+        }
+    } else {
+        nnew = (int)floor((tend - onew) / dnew + 1e-9) + 1;
+        if (nnew < 1) nnew = 1;
+    }
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        fprintf(stderr, "resamp: the input holds nothing to resample\n");
+        rc = 1;
+        goto done;
+    }
+    ntr  = total / nin;
+    data = malloc((size_t)total * sizeof *data);
+    res  = malloc((size_t)ntr * (size_t)nnew * sizeof *res);
+    if (data == NULL || res == NULL) {
+        fprintf(stderr, "resamp: out of memory\n");
+        rc = 1;
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("resamp", &e); goto done; }
+    if (got < (ssize_t)total) {
+        fprintf(stderr, "resamp: the input ended early\n");
+        rc = 1;
+        goto done;
+    }
+
+    for (tr = 0; tr < ntr; tr++) {
+        const float *src = data + tr * nin;
+        float       *dst = res  + tr * nnew;
+
+        for (i = 0; i < nnew; i++) {
+            double p = (onew + (double)i * dnew - ax1.o) / ax1.d;
+            int    k;
+            double f;
+
+            if (p < 0.0)                 p = 0.0;
+            if (p > (double)(nin - 1))   p = (double)(nin - 1);
+            k = (int)p;
+            if (k > nin - 2) k = nin - 2;
+            f = p - (double)k;
+            dst[i] = (float)((1.0 - f) * (double)src[k]
+                           + f         * (double)src[k + 1]);
+        }
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("resamp", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("resamp"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("resamp", &e);
+        goto done;
+    }
+    if (gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("resamp", &e);
+        goto done;
+    }
+    oax   = ax1;
+    oax.n = nnew;
+    oax.d = dnew;
+    oax.o = onew;
+    if (gb_axis_set(out, 1, oax, &e) != 0) {
+        rc = gbcli_fail("resamp", &e);
+        goto done;
+    }
+    if (gb_write_floats(out, res, (size_t)ntr * (size_t)nnew, &e) < 0) {
+        rc = gbcli_fail("resamp", &e);
+        goto done;
+    }
+
+done:
+    free(data);
+    free(res);
+    gb_close(in, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("resamp", &e);
+    gbcli_free(&a);
+    return rc;
+}

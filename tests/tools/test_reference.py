@@ -1175,6 +1175,50 @@ def test_mutter(build, work):
         check(f'mutter {" ".join(args)} matches numpy', ok, detail)
 
 
+## ---- resamp --------------------------------------------------------
+## linear interpolation against numpy.interp, up and down, shifted
+## and counted, on the same derived grid.
+
+def test_resamp(build, work):
+    rng = np.random.default_rng(20260911)
+    arr = rng.standard_normal((5, 32)).astype('=f4')
+    src = work / 'rsp_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(32, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    t_in = 0.1 + 0.004 * np.arange(32)
+    tend = t_in[-1]
+
+    for args, dnew, onew, nnew in [
+        (['d1=0.002'],                    0.002, 0.1,   None),
+        (['d1=0.01'],                     0.01,  0.1,   None),
+        (['d1=0.004', 'o1=0.103'],        0.004, 0.103, None),
+        (['d1=0.005', 'n1=20'],           0.005, 0.1,   20),
+    ]:
+        if nnew is None:
+            nnew = int(np.floor((tend - onew) / dnew + 1e-9)) + 1
+        out = work / 'rsp_out.rsf'
+        p = run(build, 'resamp', *args, src, out=out)
+        check(f'resamp {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        t_out = onew + dnew * np.arange(nnew)
+        ref = np.stack([np.interp(t_out, t_in, tr.astype('=f8'))
+                        for tr in arr])
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'resamp {" ".join(args)} matches numpy.interp', ok, detail)
+        f = rsf.RsfFile(out)
+        check(f'resamp {" ".join(args)} writes the grid',
+              f.axes[0].n == nnew and
+              np.isclose(f.axes[0].d, dnew) and
+              np.isclose(f.axes[0].o, onew), repr(f.axes[0]))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1252,6 +1296,7 @@ def main():
         test_clip(build, work)
         test_threshold(build, work)
         test_mutter(build, work)
+        test_resamp(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

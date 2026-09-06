@@ -26,6 +26,7 @@
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
+| [gbresamp](resamp.md) | Resample axis 1 onto a new grid by linear interpolation. |
 | [gbreverse](reverse.md) | Reverse one or more axes. |
 | [gbrotate](rotate.md) | Rotate axes cyclically. |
 | [gbscale](scale.md) | Multiply by a constant, or normalize blockwise. |

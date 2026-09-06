@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "33" \
+check "list names every tool" "34" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1166,6 +1166,25 @@ check "mutter refuses a 1-D input" "1" \
     "$("$GB"spike n1=4 | "$GB"mutter t0=1 > /dev/null 2>&1; echo $?)"
 check "mutter refuses slope= with v0=" "1" \
     "$("$GB"spike n1=4 n2=2 | "$GB"mutter slope=1 v0=2 > /dev/null 2>&1; echo $?)"
+
+# ---- resamp --------------------------------------------------------
+# the ramp 0 1 2 at half the interval: linear interpolation fills
+# the halves, and the axis follows.
+check "resamp halves the interval of a ramp" \
+    "   0:             0          0.5            1          1.5            2" \
+    "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"resamp d1=0.5 | "$GB"disfil)"
+check "resamp writes the grid it sampled" \
+    '    n1=5           d1=0.5         o1=0          label1="Time" unit1="s" ' \
+    "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"resamp d1=0.5 | "$GB"in | sed -n 4p)"
+check "resamp o1= starts between samples" \
+    "   0:           0.5          1.5" \
+    "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"resamp d1=1 o1=0.5 | "$GB"disfil)"
+check "resamp refuses to extrapolate" "1" \
+    "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 n1=4 > /dev/null 2>&1; echo $?)"
+check "resamp refuses a missing d1=" "1" \
+    "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
+check "resamp refuses an origin outside the axis" "1" \
+    "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

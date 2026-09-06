@@ -966,6 +966,45 @@ static const gb_example examples_put[] = {
       "put never resizes", 1 },
 };
 
+static const gb_param params_resamp[] = {
+    { "d1", "float", "none",
+      "the output sampling interval; must be given and positive" },
+    { "o1", "float", "the input's o1",
+      "the output origin; must lie inside the input's span" },
+    { "n1", "int",   "as many as fit",
+      "the output sample count; the last sample must lie inside the "
+      "input's span" },
+};
+static const char desc_resamp[] =
+    "The output grid is o1= (the input's origin unless said), stepped\n"
+    "by d1=, for n1= samples (as many as fit inside the input's span\n"
+    "unless said); each output value is linearly interpolated between\n"
+    "the two input samples around it. The grid must lie inside the\n"
+    "input: resamp interpolates, it never extrapolates, and a grid\n"
+    "that reaches outside is refused before anything is written.\n"
+    "\n"
+    "Interpolation is not protection: sampling coarser than the data's\n"
+    "bandwidth aliases, exactly as it would in the field. Nothing here\n"
+    "filters first; run a lowpass before decimating once the spectral\n"
+    "family provides one. Float data only; run dd first for anything\n"
+    "else.\n";
+static const char *const usage_resamp[] = {
+    "" GB_CLI_PREFIX "resamp d1=... [o1=...] [n1=...] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "resamp d1=0.002 < in.rsf > out.rsf",
+};
+static const gb_input inputs_resamp[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
+};
+static const gb_example examples_resamp[] = {
+    { "The ramp 0 1 2 at twice the sampling",
+      "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "resamp d1=0.5 | " GB_CLI_PREFIX "disfil",
+      "0:             0          0.5            1          1.5            2", 0 },
+    { "A grid past the end of the data is refused",
+      "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "resamp d1=1 n1=4",
+      "reaches past the input", 1 },
+};
+
 static const gb_param params_reverse[] = {
     { "which", "int",  "1",
       "bitmask of axes to reverse: 1 is axis 1, 2 is axis 2, 3 is "
@@ -1659,6 +1698,12 @@ const gb_tool gb_tools[] = {
       inputs_put, NP(inputs_put),
       examples_put, NP(examples_put),
       NULL, 0, 1, gb_tool_put },
+    { "resamp",    "Resample axis 1 onto a new grid by linear interpolation.",
+      desc_resamp, usage_resamp, NP(usage_resamp),
+      params_resamp, NP(params_resamp),
+      inputs_resamp, NP(inputs_resamp),
+      examples_resamp, NP(examples_resamp),
+      NULL, 0, 0, gb_tool_resamp },
     { "reverse",   "Reverse one or more axes.",
       desc_reverse, usage_reverse, NP(usage_reverse),
       params_reverse, NP(params_reverse),

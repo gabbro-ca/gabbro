@@ -1,0 +1,80 @@
+# the resamp tool: Resample axis 1 onto a new grid by linear interpolation.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "resamp"
+summary = "Resample axis 1 onto a new grid by linear interpolation."
+
+usage = [
+    "{gb}resamp d1=... [o1=...] [n1=...] in.rsf out.rsf",
+    "{gb}resamp d1=0.002 < in.rsf > out.rsf",
+]
+
+description = """
+The output grid is o1= (the input's origin unless said), stepped
+by d1=, for n1= samples (as many as fit inside the input's span
+unless said); each output value is linearly interpolated between
+the two input samples around it. The grid must lie inside the
+input: resamp interpolates, it never extrapolates, and a grid
+that reaches outside is refused before anything is written.
+
+Interpolation is not protection: sampling coarser than the data's
+bandwidth aliases, exactly as it would in the field. Nothing here
+filters first; run a lowpass before decimating once the spectral
+family provides one. Float data only; run dd first for anything
+else.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1"
+
+[[example]]
+title   = "The ramp 0 1 2 at twice the sampling"
+cmd     = "{gb}spike n1=3 d1=1 o1=0 | {gb}gain tpow=1 | {gb}resamp d1=0.5 | {gb}disfil"
+expect  = "0:             0          0.5            1          1.5            2"
+
+[[example]]
+title   = "A grid past the end of the data is refused"
+cmd     = "{gb}spike n1=3 d1=1 o1=0 | {gb}resamp d1=1 n1=4"
+expect  = "reaches past the input"
+refuses = true
+
+[[param]]
+name = "d1"
+type = "float"
+default = "none"
+doc  = "the output sampling interval; must be given and positive"
+
+[[param]]
+name = "o1"
+type = "float"
+default = "the input's o1"
+doc  = "the output origin; must lie inside the input's span"
+
+[[param]]
+name = "n1"
+type = "int"
+default = "as many as fit"
+doc  = "the output sample count; the last sample must lie inside the input's span"

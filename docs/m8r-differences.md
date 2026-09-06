@@ -62,6 +62,11 @@ reference binaries show, verified black-box during development.
   `inner=y` for the late side, `tlen=` a linear taper in time. The
   hyperbolic option waits for `nmo`. A mute that names no line and
   an input without an offset axis are refused.
+- **`resamp` is linear interpolation on an explicit grid**: `d1=`
+  (required), `o1=`, `n1=`, all inside the input's span; a grid that
+  reaches outside is refused, never extrapolated. No antialias
+  filter is applied before decimation yet; the manual says so, and
+  the spectral family will provide the lowpass.
 
 ## Strictness the reference lacks
 
