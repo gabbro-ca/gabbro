@@ -1681,6 +1681,95 @@ def test_deco(build, work):
               detail)
 
 
+## ---- nmo -----------------------------------------------------------
+## the moveout against a numpy rendition of the same hyperbola, and
+## the closed form: an event built on sqrt(t0^2 + (x/v)^2) flattens.
+
+def nmo_ref(arr, t, x, vel, str_=0.0):
+    out = np.zeros_like(arr, dtype='=f8')
+    for j, xj in enumerate(x):
+        th = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        v = np.interp(th, t, arr[j].astype('=f8'))
+        v = np.where(th > t[-1], 0.0, v)
+        if str_:
+            v = np.where(th > str_ * t, 0.0, v)
+        out[j] = v
+    return out
+
+
+def test_nmo(build, work):
+    rng = np.random.default_rng(20260921)
+    n1, n2, d1, d2 = 60, 8, 0.004, 50.0
+    arr = rng.standard_normal((n2, n1)).astype('=f4')
+    t = d1 * np.arange(n1)
+    x = d2 * np.arange(n2)
+    src = work / 'nmo_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+
+    ## a t-dependent rms velocity on the same axis, for vel=
+    vprof = (1500.0 + 4000.0 * t).astype('=f4')
+    vsrc = work / 'nmo_vel.rsf'
+    write_input(vsrc, vprof, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+
+    for args, vel, str_ in [
+        (['v=2000'],                np.full(n1, 2000.0),   0.0),
+        (['v=2000', 'str=1.5'],     np.full(n1, 2000.0),   1.5),
+        ([f'vel={vsrc}'],           vprof.astype('=f8'),   0.0),
+    ]:
+        out = work / 'nmo_out.rsf'
+        p = run(build, 'nmo', *args, src, out=out)
+        check(f'nmo {" ".join(args[:1])} runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = nmo_ref(arr, t, x, vel, str_)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'nmo {" ".join(args[:1])} matches numpy', ok, detail)
+
+    ## the closed form: a ramp event starting on each trace's own
+    ## hyperbolic time. nmo flattens the event's time, not its shape
+    ## (the far wavelet is stretched, which is what str= exists to
+    ## mute), so the check reads each corrected trace against the
+    ## analytic value of its moved ramp, clear of the onset kink.
+    v0, t0e = 2000.0, 0.12
+    ramp = np.zeros((n2, n1), dtype='=f4')
+    for j, xj in enumerate(x):
+        th = np.sqrt(t0e ** 2 + (xj / v0) ** 2)
+        ramp[j] = np.clip((t - th) / d1, 0.0, None)   # 0 before th, then linear
+    hsrc = work / 'nmo_hyp.rsf'
+    write_input(hsrc, ramp, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+    out = work / 'nmo_hyp_out.rsf'
+    p = run(build, 'nmo', f'v={v0}', hsrc, out=out)
+    check('nmo runs on the hyperbolic event', p.returncode == 0,
+          p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        ## one sample past the kink the discrete ramp is exactly
+        ## linear, so the corrected value has a closed form: the
+        ## distance from the event's own hyperbola, in samples.
+        ok = True
+        worst = 0.0
+        for j, xj in enumerate(x):
+            c = xj / v0
+            th = np.sqrt(t0e ** 2 + c ** 2)
+            tg = np.sqrt(t ** 2 + c ** 2)
+            m = (tg >= th + d1) & (tg <= t[-1])
+            want = (tg[m] - th) / d1
+            worst = max(worst, float(np.max(np.abs(got[j][m] - want))))
+            ok = ok and np.allclose(got[j][m], want, rtol=1e-5, atol=1e-5)
+        check('nmo reads the hyperbolic event at its closed form', ok,
+              f'max diff {worst}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1769,6 +1858,7 @@ def main():
         test_filter(build, work)
         test_envelope(build, work)
         test_deco(build, work)
+        test_nmo(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

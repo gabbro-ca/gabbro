@@ -558,6 +558,20 @@ def mutter(
     })
 
 
+def nmo(
+    *,
+    v=None,
+    vel=None,
+    str=None,
+):
+    '''Normal moveout correction of a CMP gather. see docs/tools/nmo.md.'''
+    return _pack('nmo', {
+        'v': v,
+        'vel': vel,
+        'str': str,
+    })
+
+
 def noise(
     *,
     seed=None,

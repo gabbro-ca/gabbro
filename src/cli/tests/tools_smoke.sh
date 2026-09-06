@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "44" \
+check "list names every tool" "45" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1367,6 +1367,27 @@ check "deco refuses a missing nf=" "1" \
     "$("$GB"spike n1=4 | "$GB"deco > /dev/null 2>&1; echo $?)"
 check "deco refuses more lags than the trace holds" "1" \
     "$("$GB"spike n1=4 | "$GB"deco nf=8 > /dev/null 2>&1; echo $?)"
+
+# ---- nmo -----------------------------------------------------------
+# the 3-4-5 triangle: with d1=1 and v=1, a spike at t=5 on the x=4
+# trace is the hyperbola of t0=3, so nmo lands it exactly on sample
+# 4, unit amplitude, while the x=0 trace never moves.
+check "nmo flattens the 3-4-5 hyperbola" \
+    "   0:             0            0            0            1            0" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"nmo v=1 | "$GB"disfil | sed -n 1p)"
+check "nmo lands the far spike at t0 exactly" "1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"nmo v=1 | "$GB"window f2=1 | "$GB"disfil | sed -n 1p | awk '{print $5}')"
+# t/t0 = 5/3 on the far trace: str=1.2 mutes it, str=2 keeps it.
+check "nmo str= mutes the stretched corner" "0" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"nmo v=1 str=1.2 | "$GB"window f2=1 | "$GB"disfil | sed -n 1p | awk '{print $5}')"
+check "nmo refuses a gather with no velocity" "1" \
+    "$("$GB"spike n1=8 n2=2 | "$GB"nmo > /dev/null 2>&1; echo $?)"
+check "nmo refuses two velocities" "1" \
+    "$("$GB"spike n1=8 n2=2 | "$GB"nmo v=1 vel=x.rsf > /dev/null 2>&1; echo $?)"
+check "nmo refuses a 1-D input" "1" \
+    "$("$GB"spike n1=8 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
+check "nmo refuses a time axis before zero" "1" \
+    "$("$GB"spike n1=8 n2=2 o1=-1 d1=1 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

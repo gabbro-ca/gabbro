@@ -30,6 +30,7 @@
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
 | [gbmutter](mutter.md) | Mute above or below a linear time-offset line. |
+| [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |

@@ -1,0 +1,261 @@
+/* the nmo tool: Normal moveout correction of a CMP gather.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "nmo: %s\n", msg);
+    return 1;
+}
+
+int gb_tool_nmo(int argc, char **argv)
+{
+    gb_args   a;
+    gb_error  e;
+    gb_file  *in   = NULL;
+    gb_file  *vf   = NULL;
+    gb_file  *out  = NULL;
+    float    *data = NULL;
+    float    *res  = NULL;
+    double   *vel  = NULL;
+    gb_axis   ax1, ax2;
+    double    vconst, str;
+    int       have_v, have_vel, n1, n2, i, j;
+    int64_t   total, nrest, rest;
+    ssize_t   got;
+    int       rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("nmo"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("nmo", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("nmo"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("nmo %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("nmo"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    have_v   = gbcli_has(&a, "v");
+    have_vel = gbcli_has(&a, "vel");
+    if (have_v && have_vel) {
+        rc = fail_msg("v= and vel= say the velocity twice; use one");
+        goto done;
+    }
+    if (!have_v && !have_vel) {
+        rc = fail_msg("no v= or vel= names a velocity");
+        goto done;
+    }
+    vconst = gbcli_float(&a, "v", 0.0);
+    if (have_v && !(vconst > 0.0)) {
+        fprintf(stderr, "nmo: v=%g is not a velocity\n", vconst);
+        rc = 1;
+        goto done;
+    }
+    str = gbcli_float(&a, "str", 0.0);
+    if (str != 0.0 && str <= 1.0) {
+        fprintf(stderr, "nmo: str=%g must be above 1 (0 mutes "
+                "nothing)\n", str);
+        rc = 1;
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+    if (gb_ndim(in) < 2) {
+        rc = fail_msg("the input has no axis 2 to carry offsets");
+        goto done;
+    }
+
+    ax1 = gb_axis_get(in, 1);
+    ax2 = gb_axis_get(in, 2);
+    n1  = ax1.n;
+    n2  = ax2.n;
+    if (n1 < 2) {
+        rc = fail_msg("axis 1 needs at least two samples to "
+                      "interpolate between");
+        goto done;
+    }
+    if (!(ax1.d > 0.0)) {
+        rc = fail_msg("axis 1 has no positive sampling interval (d1); "
+                      "put d1= first");
+        goto done;
+    }
+    if (ax1.o < 0.0) {
+        fprintf(stderr, "nmo: the time axis starts at o1=%g; moveout "
+                "wants zero-offset time, at or after zero\n", ax1.o);
+        rc = 1;
+        goto done;
+    }
+
+    vel = malloc((size_t)n1 * sizeof *vel);
+    if (vel == NULL) { rc = fail_msg("out of memory"); goto done; }
+
+    if (have_vel) {
+        gb_axis vax;
+        float  *vtr = NULL;
+
+        vf = gb_open_read(gbcli_str(&a, "vel", NULL), &e);
+        if (vf == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
+        if (gb_format_get(vf) != GB_NATIVE_FLOAT &&
+            gb_format_get(vf) != GB_XDR_FLOAT &&
+            gb_format_get(vf) != GB_ASCII_FLOAT) {
+            rc = fail_msg("the velocity file must be float");
+            goto done;
+        }
+        vax = gb_axis_get(vf, 1);
+        if (gb_size(vf) != (int64_t)vax.n || vax.n != n1 ||
+            vax.d != ax1.d || vax.o != ax1.o) {
+            rc = fail_msg("vel= must hold a single trace on the "
+                          "input's exact time axis (same n1, d1, o1)");
+            goto done;
+        }
+        vtr = malloc((size_t)n1 * sizeof *vtr);
+        if (vtr == NULL) { rc = fail_msg("out of memory"); goto done; }
+        got = gb_read_floats(vf, vtr, (size_t)n1, &e);
+        if (got < (ssize_t)n1) {
+            free(vtr);
+            rc = got < 0 ? gbcli_fail("nmo", &e)
+                         : fail_msg("the velocity file ended early");
+            goto done;
+        }
+        for (i = 0; i < n1; i++) {
+            if (!(vtr[i] > 0.0f)) {
+                free(vtr);
+                fprintf(stderr, "nmo: vel= holds %g at sample %d, "
+                        "not a velocity\n", (double)vtr[i], i + 1);
+                rc = 1;
+                goto done;
+            }
+            vel[i] = vtr[i];
+        }
+        free(vtr);
+    } else {
+        for (i = 0; i < n1; i++) vel[i] = vconst;
+    }
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to correct");
+        goto done;
+    }
+    nrest = total / ((int64_t)n1 * n2);
+    data  = malloc((size_t)total * sizeof *data);
+    res   = malloc((size_t)total * sizeof *res);
+    if (data == NULL || res == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("nmo", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    for (rest = 0; rest < nrest; rest++) {
+        for (j = 0; j < n2; j++) {
+            const float *src = data + (rest * n2 + j) * n1;
+            float       *dst = res  + (rest * n2 + j) * n1;
+            double       x   = ax2.o + (double)j * ax2.d;
+
+            for (i = 0; i < n1; i++) {
+                double t0 = ax1.o + (double)i * ax1.d;
+                double xv = x / vel[i];
+                double t  = sqrt(t0 * t0 + xv * xv);
+                double p;
+                int    k;
+                double f;
+
+                if (str != 0.0 && t > str * t0) {
+                    dst[i] = 0.0f;
+                    continue;
+                }
+                p = (t - ax1.o) / ax1.d;
+                if (p > (double)(n1 - 1)) {
+                    dst[i] = 0.0f;
+                    continue;
+                }
+                if (p < 0.0) p = 0.0;
+                k = (int)p;
+                if (k > n1 - 2) k = n1 - 2;
+                f = p - (double)k;
+                dst[i] = (float)((1.0 - f) * (double)src[k]
+                               + f         * (double)src[k + 1]);
+            }
+        }
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("nmo"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("nmo", &e);
+        goto done;
+    }
+    if (gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("nmo", &e);
+        goto done;
+    }
+    if (gb_write_floats(out, res, (size_t)total, &e) < 0) {
+        rc = gbcli_fail("nmo", &e);
+        goto done;
+    }
+
+done:
+    free(data);
+    free(res);
+    free(vel);
+    gb_close(in, &e);
+    gb_close(vf, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("nmo", &e);
+    gbcli_free(&a);
+    return rc;
+}

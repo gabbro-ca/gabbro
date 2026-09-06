@@ -1116,6 +1116,58 @@ static const char *const refs_mutter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (muting).",
 };
 
+static const gb_param params_nmo[] = {
+    { "v",   "float",  "none",
+      "one rms velocity for the whole gather, in offset units per "
+      "time unit" },
+    { "vel", "string", "none",
+      "a velocity file: one trace of rms velocity on the input's "
+      "exact time axis" },
+    { "str", "float",  "0",
+      "stretch mute: zero a sample whose input time exceeds str "
+      "times its output time; above 1, or 0 for none" },
+};
+static const char desc_nmo[] =
+    "Each sample of the output is read from its hyperbola: at\n"
+    "zero-offset time t0 and offset x (the axis-2 coordinate), the\n"
+    "input is interpolated linearly at t = sqrt(t0^2 + (x / v)^2), so\n"
+    "an event with that moveout comes out flat at t0. The velocity is\n"
+    "one v= for the whole gather or vel=, a single trace of rms\n"
+    "velocity against the same time axis as the input (same n1, d1,\n"
+    "and o1, exactly); one of the two must be given and both at once\n"
+    "is refused. v is in offset units per time unit.\n"
+    "\n"
+    "Where the hyperbola reaches past the end of the trace the output\n"
+    "is zero. str= adds the stretch mute: a sample whose input time\n"
+    "exceeds str times its output time is zeroed, and the far, shallow\n"
+    "corner that moveout would smear goes with it; str must be above\n"
+    "1, and 0 (the default) mutes nothing. The time axis must start at\n"
+    "or after zero, the offset axis must exist, and every velocity\n"
+    "must be positive. Float data only; run dd first for anything\n"
+    "else.\n";
+static const char *const usage_nmo[] = {
+    "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
+    "" GB_CLI_PREFIX "nmo vel=vrms.rsf < gather.rsf > flat.rsf",
+};
+static const gb_input inputs_nmo[] = {
+    { "gather.rsf", "one", "float",
+      "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+    { "vel=vrms.rsf", "one or none", "float",
+      "rms velocity, one trace on the input's exact time axis; or give one v=" },
+};
+static const gb_example examples_nmo[] = {
+    { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1            0", 0 },
+    { "A gather with no velocity is refused",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "nmo",
+      "no v= or vel= names a velocity", 1 },
+};
+static const char *const refs_nmo[] = {
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
+    "Taner, M. T., and Koehler, F., 1969, Velocity spectra: digital computer derivation and applications of velocity functions: Geophysics, 34, 859-881.",
+};
+
 static const gb_param params_noise[] = {
     { "seed",  "int",   "0",
       "random seed; the same seed always makes the same noise, and "
@@ -2138,6 +2190,12 @@ const gb_tool gb_tools[] = {
       inputs_mutter, NP(inputs_mutter),
       examples_mutter, NP(examples_mutter),
       refs_mutter, NP(refs_mutter), 0, gb_tool_mutter },
+    { "nmo",       "Normal moveout correction of a CMP gather.",
+      desc_nmo, usage_nmo, NP(usage_nmo),
+      params_nmo, NP(params_nmo),
+      inputs_nmo, NP(inputs_nmo),
+      examples_nmo, NP(examples_nmo),
+      refs_nmo, NP(refs_nmo), 0, gb_tool_nmo },
     { "noise",     "Add random noise, or replace the data with it.",
       desc_noise, usage_noise, NP(usage_noise),
       params_noise, NP(params_noise),

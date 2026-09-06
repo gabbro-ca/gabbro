@@ -125,6 +125,13 @@ reference binaries show, verified black-box during development.
   advice to raise `eps=`, and a filter needing more lags than the
   trace holds is refused before anything runs.
 
+- **`nmo` takes its velocity one way per call**: one `v=` for the
+  gather or `vel=`, a single trace on the input's exact time axis
+  (same n1, d1, o1); a mismatched velocity axis is refused rather
+  than resampled. `str=` is the stretch mute as a plain ratio of
+  input to output time, 0 means none, and a time axis starting
+  before zero is refused.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,

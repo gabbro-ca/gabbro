@@ -1,0 +1,96 @@
+# the nmo tool: Normal moveout correction of a CMP gather.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "nmo"
+summary = "Normal moveout correction of a CMP gather."
+
+usage = [
+    "{gb}nmo v=... [str=...] gather.rsf out.rsf",
+    "{gb}nmo vel=vrms.rsf < gather.rsf > flat.rsf",
+]
+
+description = """
+Each sample of the output is read from its hyperbola: at
+zero-offset time t0 and offset x (the axis-2 coordinate), the
+input is interpolated linearly at t = sqrt(t0^2 + (x / v)^2), so
+an event with that moveout comes out flat at t0. The velocity is
+one v= for the whole gather or vel=, a single trace of rms
+velocity against the same time axis as the input (same n1, d1,
+and o1, exactly); one of the two must be given and both at once
+is refused. v is in offset units per time unit.
+
+Where the hyperbola reaches past the end of the trace the output
+is zero. str= adds the stretch mute: a sample whose input time
+exceeds str times its output time is zeroed, and the far, shallow
+corner that moveout would smear goes with it; str must be above
+1, and 0 (the default) mutes nothing. The time axis must start at
+or after zero, the offset axis must exist, and every velocity
+must be positive. Float data only; run dd first for anything
+else.
+"""
+
+references = [
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
+    "Taner, M. T., and Koehler, F., 1969, Velocity spectra: digital computer derivation and applications of velocity functions: Geophysics, 34, 859-881.",
+]
+
+[[input]]
+name   = "gather.rsf"
+count  = "one"
+format = "float"
+doc    = "a CMP gather, time on axis 1 and offset on axis 2; stdin when no file is named"
+
+[[input]]
+name   = "vel=vrms.rsf"
+count  = "one or none"
+format = "float"
+doc    = "rms velocity, one trace on the input's exact time axis; or give one v="
+
+[[example]]
+title   = "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3"
+cmd     = "{gb}spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | {gb}nmo v=1 | {gb}disfil"
+expect  = "0:             0            0            0            1            0"
+
+[[example]]
+title   = "A gather with no velocity is refused"
+cmd     = "{gb}spike n1=8 n2=2 | {gb}nmo"
+expect  = "no v= or vel= names a velocity"
+refuses = true
+
+[[param]]
+name = "v"
+type = "float"
+default = "none"
+doc  = "one rms velocity for the whole gather, in offset units per time unit"
+
+[[param]]
+name = "vel"
+type = "string"
+default = "none"
+doc  = "a velocity file: one trace of rms velocity on the input's exact time axis"
+
+[[param]]
+name = "str"
+type = "float"
+default = "0"
+doc  = "stretch mute: zero a sample whose input time exceeds str times its output time; above 1, or 0 for none"
