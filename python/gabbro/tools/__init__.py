@@ -822,6 +822,22 @@ def stack(
     })
 
 
+def stretch(
+    *,
+    rule=None,
+    power=None,
+    n1=None,
+    inv=None,
+):
+    '''Resample axis 1 onto a stretched coordinate, t^p or log t, and back. see docs/tools/stretch.md.'''
+    return _pack('stretch', {
+        'rule': rule,
+        'power': power,
+        'n1': n1,
+        'inv': inv,
+    })
+
+
 def taper(
     *,
     type=None,

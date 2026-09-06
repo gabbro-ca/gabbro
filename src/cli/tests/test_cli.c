@@ -342,7 +342,7 @@ int main(void)
     CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
 
     /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 34);
+    CHECK_INT(gb_tool_count, 35);
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));

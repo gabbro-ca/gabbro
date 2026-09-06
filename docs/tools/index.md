@@ -35,6 +35,7 @@
 | [gbspike](spike.md) | Generate a hypercube of spikes on a zero background. |
 | [gbspray](spray.md) | Replicate data along a new axis. |
 | [gbstack](stack.md) | Collapse an axis to one sample. |
+| [gbstretch](stretch.md) | Resample axis 1 onto a stretched coordinate, t^p or log t, and back. |
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |

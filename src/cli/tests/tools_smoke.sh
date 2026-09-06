@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "34" \
+check "list names every tool" "35" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1185,6 +1185,25 @@ check "resamp refuses a missing d1=" "1" \
     "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
 check "resamp refuses an origin outside the axis" "1" \
     "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
+
+# ---- stretch -------------------------------------------------------
+# the ramp t on t = 1..4 under t^2: s = 1 6 11 16, so the values are
+# sqrt(1) sqrt(6) sqrt(11) sqrt(16).
+check "stretch t^2 samples the ramp at square roots" \
+    "   0:             1    2.4494898    3.3166249            4" \
+    "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"gain tpow=1 | "$GB"stretch | "$GB"disfil)"
+check "stretch writes the stretched axis and its label" \
+    '    n1=4           d1=5           o1=1          label1="Time^2" ' \
+    "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"gain tpow=1 | "$GB"stretch | "$GB"in | sed -n 4p)"
+check "stretch inverse restores the axis as typed" \
+    '    n1=4           d1=1           o1=1          label1="Time" unit1="s" ' \
+    "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"stretch | "$GB"stretch inv=y | "$GB"in | sed -n 4p)"
+check "stretch inverse leaves no bookkeeping behind" "0" \
+    "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"stretch | "$GB"stretch inv=y | grep -ac '^stretch_')"
+check "stretch rule=log refuses an axis from t=0" "1" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"stretch rule=log > /dev/null 2>&1; echo $?)"
+check "stretch inverse refuses a contradicting rule" "1" \
+    "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"stretch | "$GB"stretch inv=y rule=log > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

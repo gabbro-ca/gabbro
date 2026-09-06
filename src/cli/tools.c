@@ -1317,6 +1317,56 @@ static const gb_example examples_stack[] = {
       "6            6", 0 },
 };
 
+static const gb_param params_stretch[] = {
+    { "rule",  "enum",  "pow",
+      "pow (s = t^power) or log (s = log t)" },
+    { "power", "float", "2",
+      "the exponent of rule=pow; must be positive" },
+    { "n1",    "int",   "the input's n1",
+      "forward: output samples across the stretched axis; inverse: "
+      "the count to restore when the header does not say" },
+    { "inv",   "bool",  "false",
+      "inverse: back from the stretched coordinate to the recorded "
+      "grid" },
+};
+static const char desc_stretch[] =
+    "The axis-1 coordinate t is mapped to s = t^power (rule=pow) or\n"
+    "s = log(t) (rule=log), and each trace is linearly interpolated\n"
+    "onto n1= samples (the input's count unless said) spaced evenly in\n"
+    "s between the mapped ends of the axis. rule=pow power=2 is the\n"
+    "t^2 stretch that makes a constant-velocity hyperbola a parabola\n"
+    "and feeds Stolt migration; rule=log is the stretch under which a\n"
+    "constant-Q sweep becomes stationary. pow wants the axis to start\n"
+    "at or after t=0, log after it; power must be positive.\n"
+    "\n"
+    "The forward records the axis it replaced and the rule as\n"
+    "stretch_ keys; inv=y reads them, restores the recorded grid as\n"
+    "typed, and leaves no stretch_ key behind. A spectrum-less inverse\n"
+    "(no recorded keys) needs rule=, power=, and n1= said again, and\n"
+    "an inverse whose parameters contradict the recorded ones is\n"
+    "refused. Interpolation is linear both ways, so a round trip is\n"
+    "close, not bit-exact. Float data only; run dd first for anything\n"
+    "else.\n";
+static const char *const usage_stretch[] = {
+    "" GB_CLI_PREFIX "stretch [rule=pow] [power=2] [n1=...] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "stretch inv=y < stretched.rsf > trace.rsf",
+};
+static const gb_input inputs_stretch[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
+};
+static const gb_example examples_stretch[] = {
+    { "The ramp t on t = 1..4 under t^2: samples at s = 1 6 11 16",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=1 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "stretch | " GB_CLI_PREFIX "disfil",
+      "0:             1    2.4494898    3.3166249            4", 0 },
+    { "A log stretch needs a positive axis",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "stretch rule=log",
+      "rule=log needs an axis that starts after t=0", 1 },
+};
+static const char *const refs_stretch[] = {
+    "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).",
+};
+
 static const gb_param params_taper[] = {
     { "type", "enum", "hann", "hann or linear: the shape of the taper" },
     { "beg",  "bool", "true", "taper the near end of every tapered axis" },
@@ -1752,6 +1802,12 @@ const gb_tool gb_tools[] = {
       inputs_stack, NP(inputs_stack),
       examples_stack, NP(examples_stack),
       NULL, 0, 0, gb_tool_stack },
+    { "stretch",   "Resample axis 1 onto a stretched coordinate, t^p or log t, and back.",
+      desc_stretch, usage_stretch, NP(usage_stretch),
+      params_stretch, NP(params_stretch),
+      inputs_stretch, NP(inputs_stretch),
+      examples_stretch, NP(examples_stretch),
+      refs_stretch, NP(refs_stretch), 0, gb_tool_stretch },
     { "taper",     "Taper the ends of chosen axes with a raised cosine or a ramp.",
       desc_taper, usage_taper, NP(usage_taper),
       params_taper, NP(params_taper),

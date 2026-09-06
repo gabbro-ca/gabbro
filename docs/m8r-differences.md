@@ -67,6 +67,13 @@ reference binaries show, verified black-box during development.
   reaches outside is refused, never extrapolated. No antialias
   filter is applied before decimation yet; the manual says so, and
   the spectral family will provide the lowpass.
+- **`stretch` is one tool for the coordinate stretches** (the
+  counterpart spreads them over the `*stretch` family): `rule=pow`
+  with `power=` covers t^2 and its relatives, `rule=log` the log
+  stretch, and the forward records the axis and rule as `stretch_`
+  keys so `inv=y` restores the grid as typed, the same bookkeeping
+  contract as `fft1`. An inverse whose parameters contradict the
+  recorded ones is refused.
 
 ## Strictness the reference lacks
 

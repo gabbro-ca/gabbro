@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6fb443e` (2026-09-05) tools: resamp, axis 1 onto a new grid by linear interpolation
 - `03a72c1` (2026-09-05) tools: mutter, the linear mute over a time-offset gather
 - `5deb1e1` (2026-09-05) tools: threshold, zero the small values hard or soft
 - `e55935e` (2026-09-05) tools: clip, amplitudes to a symmetric or one-sided range

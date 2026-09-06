@@ -57,6 +57,7 @@ int gb_tool_sort      (int argc, char **argv);
 int gb_tool_spike     (int argc, char **argv);
 int gb_tool_spray     (int argc, char **argv);
 int gb_tool_stack     (int argc, char **argv);
+int gb_tool_stretch   (int argc, char **argv);
 int gb_tool_taper     (int argc, char **argv);
 int gb_tool_threshold (int argc, char **argv);
 int gb_tool_transp    (int argc, char **argv);

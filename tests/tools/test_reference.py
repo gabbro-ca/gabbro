@@ -1219,6 +1219,71 @@ def test_resamp(build, work):
               np.isclose(f.axes[0].o, onew), repr(f.axes[0]))
 
 
+## ---- stretch -------------------------------------------------------
+## the stretched sampling against numpy.interp on the same derived
+## grid, both rules, and a round trip on linear data, which linear
+## interpolation carries exactly.
+
+def test_stretch(build, work):
+    rng = np.random.default_rng(20260912)
+    arr = rng.standard_normal((3, 48)).astype('=f4')
+    src = work / 'str_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(48, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    t_in = 0.1 + 0.004 * np.arange(48)
+
+    for args, fwd, inv_f in [
+        (['power=2'],    lambda t: t ** 2,      lambda s: np.sqrt(s)),
+        (['power=0.5'],  lambda t: t ** 0.5,    lambda s: s ** 2),
+        (['rule=log'],   np.log,                np.exp),
+    ]:
+        out = work / 'str_out.rsf'
+        p = run(build, 'stretch', *args, src, out=out)
+        check(f'stretch {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        f = rsf.RsfFile(out)
+        s_grid = f.axes[0].o + f.axes[0].d * np.arange(f.axes[0].n)
+        t_of_s = np.clip(inv_f(s_grid), t_in[0], t_in[-1])
+        ref = np.stack([np.interp(t_of_s, t_in, tr.astype('=f8'))
+                        for tr in arr])
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'stretch {" ".join(args)} matches numpy.interp', ok, detail)
+
+    ## the forward carries linear-in-t data exactly, but the inverse
+    ## interpolates on the s grid, where the same data curves like
+    ## sqrt(s); the round trip is close (the manual says so), the
+    ## axis exact.
+    lin = np.outer(np.array([1.0, -2.0, 0.5], dtype='=f4'),
+                   (3.0 * t_in + 1.0)).astype('=f4')
+    lsrc = work / 'str_lin.rsf'
+    write_input(lsrc, lin, [
+        rsf.Axis(48, 0.004, 0.1, 'Time', 's'),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+    mid = work / 'str_mid.rsf'
+    back = work / 'str_back.rsf'
+    p = run(build, 'stretch', lsrc, out=mid)
+    q = run(build, 'stretch', 'inv=y', mid, out=back)
+    check('stretch round trip runs', p.returncode == 0 and
+          q.returncode == 0, p.stderr + q.stderr)
+    if q.returncode == 0:
+        got = read_output(back)
+        f = rsf.RsfFile(back)
+        check('stretch round trip returns linear data closely',
+              np.allclose(got, lin, rtol=1e-3, atol=1e-3),
+              f'max diff {np.max(np.abs(got - lin))}')
+        check('stretch round trip returns the axis as typed',
+              f.axes[0].n == 48 and f.axes[0].d == 0.004 and
+              f.axes[0].o == 0.1 and f.axes[0].label == 'Time',
+              repr(f.axes[0]))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1297,6 +1362,7 @@ def main():
         test_threshold(build, work)
         test_mutter(build, work)
         test_resamp(build, work)
+        test_stretch(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
