@@ -80,6 +80,12 @@ reference binaries show, verified black-box during development.
   or corner frequency at or past the Nyquist of `d1=` is refused
   rather than silently aliased, and each type refuses the other's
   frequency parameter.
+- **`convolve` reads its lags from the filter's own axis**: the
+  second input's `o1` is the first tap's lag (a causal filter starts
+  at 0, a zero-phase one at a negative origin) and must land on the
+  data's grid; the interval must match exactly; the output stays on
+  the input's grid with transient (zero) edges. There is no lag= or
+  mode= parameter to disagree with the file.
 
 ## Strictness the reference lacks
 

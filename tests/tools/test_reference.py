@@ -1323,6 +1323,45 @@ def test_wavelet(build, work):
         check('wavelet ormsby matches its formula', ok)
 
 
+## ---- convolve ------------------------------------------------------
+## the transient convolution against numpy.convolve 'full', sliced
+## by the filter's lag, causal and zero-phase.
+
+def test_convolve(build, work):
+    rng = np.random.default_rng(20260913)
+    arr = rng.standard_normal((4, 40)).astype('=f4')
+    flt = rng.standard_normal(7).astype('=f4')
+    src = work / 'cnv_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(40, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+
+    for name, lag0 in [('causal', 0), ('zerophase', -3)]:
+        fsrc = work / f'cnv_flt_{name}.rsf'
+        write_input(fsrc, flt, [
+            rsf.Axis(7, 0.004, lag0 * 0.004, 'Time', 's')])
+        out = work / 'cnv_out.rsf'
+        p = run(build, 'convolve', src, fsrc, out=out)
+        check(f'convolve {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        n = arr.shape[1]
+        ref = np.zeros_like(arr, dtype='=f8')
+        for r, tr in enumerate(arr):
+            full = np.convolve(tr.astype('=f8'), flt.astype('=f8'))
+            for i in range(n):
+                j = i - lag0
+                if 0 <= j < full.size:
+                    ref[r, i] = full[j]
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'convolve {name} matches numpy.convolve', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1403,6 +1442,7 @@ def main():
         test_resamp(build, work)
         test_stretch(build, work)
         test_wavelet(build, work)
+        test_convolve(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

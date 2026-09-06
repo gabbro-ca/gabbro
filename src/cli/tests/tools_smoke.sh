@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "36" \
+check "list names every tool" "37" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1222,6 +1222,25 @@ check "wavelet refuses a missing n1=" "1" \
     "$("$GB"wavelet d1=0.004 > /dev/null 2>&1; echo $?)"
 check "wavelet refuses freq= under type=ormsby" "1" \
     "$("$GB"wavelet n1=5 type=ormsby f=1,2,3,4 d1=0.004 freq=25 > /dev/null 2>&1; echo $?)"
+
+# ---- convolve ------------------------------------------------------
+# a delta at sample 3 against the two-tap filter (1, 2): the filter
+# comes out at the delta, shifted by its own origin.
+"$GB"spike n1=5 d1=1 k1=3 > "$WORK/cnv_in.rsf"
+check "convolve passes a filter through a delta" \
+    "   0:             0            0            1            2            0" \
+    "$("$GB"spike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+check "convolve honours the filter's origin as a lag" \
+    "   0:             0            1            2            0            0" \
+    "$("$GB"spike n1=2 d1=1 o1=-1 nsp=2 k1=1,2 mag=1,2 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
+check "convolve refuses a filter off the grid" "1" \
+    "$("$GB"spike n1=2 d1=1 o1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
+check "convolve refuses a mismatched interval" "1" \
+    "$("$GB"spike n1=2 d1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
+check "convolve refuses a filter of more than one trace" "1" \
+    "$("$GB"spike n1=2 n2=2 d1=1 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
+check "convolve refuses a single input" "1" \
+    "$("$GB"convolve "$WORK/cnv_in.rsf" > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

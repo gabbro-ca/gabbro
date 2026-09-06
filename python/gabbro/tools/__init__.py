@@ -129,6 +129,12 @@ def clip(
     })
 
 
+def convolve():
+    '''Convolve each trace with a filter along axis 1. see docs/tools/convolve.md.'''
+    return _pack('convolve', {
+    })
+
+
 def cp():
     '''Copy a file, header and binary. see docs/tools/cp.md.'''
     return _pack('cp', {

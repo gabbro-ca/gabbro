@@ -32,6 +32,7 @@ int gb_tool_agc       (int argc, char **argv);
 int gb_tool_attr      (int argc, char **argv);
 int gb_tool_cat       (int argc, char **argv);
 int gb_tool_clip      (int argc, char **argv);
+int gb_tool_convolve  (int argc, char **argv);
 int gb_tool_cp        (int argc, char **argv);
 int gb_tool_cut       (int argc, char **argv);
 int gb_tool_dd        (int argc, char **argv);

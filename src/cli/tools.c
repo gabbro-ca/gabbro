@@ -215,6 +215,39 @@ static const gb_example examples_clip[] = {
       "clip= and lower=/upper= are two grammars; use one", 1 },
 };
 
+static const gb_param params_convolve[] = {
+    { NULL, NULL, NULL, NULL },
+};
+static const char desc_convolve[] =
+    "Each trace of the first input is convolved with the one-trace\n"
+    "second input: out(t) = sum over taps of flt(tau) in(t - tau).\n"
+    "The filter's own axis says where its taps sit: its o1 is the lag\n"
+    "of the first tap and must land on the data's grid (a multiple of\n"
+    "the data's d1), so a filter made with o1=0 is causal and one\n"
+    "centred with a negative o1 is zero phase. The output stays on the\n"
+    "input's grid; what the sum needs outside the input is zero (the\n"
+    "transient convention), and nothing is trimmed. The filter must\n"
+    "share the data's d1 exactly and hold a single trace. Float data\n"
+    "only; run dd first for anything else.\n";
+static const char *const usage_convolve[] = {
+    "" GB_CLI_PREFIX "convolve in.rsf flt.rsf out.rsf",
+    "" GB_CLI_PREFIX "convolve - flt.rsf < in.rsf > out.rsf",
+};
+static const gb_input inputs_convolve[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; - names stdin" },
+    { "flt.rsf", "one", "float",
+      "the filter: one trace whose o1 is the first tap's lag and whose d1 matches the data" },
+};
+static const gb_example examples_convolve[] = {
+    { "A delta passes the filter through at its lag",
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0 nsp=2 k1=1,2 mag=1,2 | " GB_CLI_PREFIX "convolve a.rsf - | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            2            0", 0 },
+    { "A filter off the data's grid is refused",
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 | " GB_CLI_PREFIX "convolve a.rsf -",
+      "does not land on the data's grid", 1 },
+};
+
 static const gb_param params_cp[] = {
     { NULL, NULL, NULL, NULL },
 };
@@ -1698,6 +1731,12 @@ const gb_tool gb_tools[] = {
       inputs_clip, NP(inputs_clip),
       examples_clip, NP(examples_clip),
       NULL, 0, 0, gb_tool_clip },
+    { "convolve",  "Convolve each trace with a filter along axis 1.",
+      desc_convolve, usage_convolve, NP(usage_convolve),
+      params_convolve, 0,
+      inputs_convolve, NP(inputs_convolve),
+      examples_convolve, NP(examples_convolve),
+      NULL, 0, 0, gb_tool_convolve },
     { "cp",        "Copy a file, header and binary.",
       desc_cp, usage_cp, NP(usage_cp),
       params_cp, 0,
