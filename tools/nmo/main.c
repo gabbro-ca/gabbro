@@ -168,9 +168,9 @@ int gb_tool_nmo(int argc, char **argv)
         }
         for (i = 0; i < n1; i++) {
             if (!(vtr[i] > 0.0f)) {
-                free(vtr);
                 fprintf(stderr, "nmo: vel= holds %g at sample %d, "
                         "not a velocity\n", (double)vtr[i], i + 1);
+                free(vtr);
                 rc = 1;
                 goto done;
             }
