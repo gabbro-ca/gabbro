@@ -102,6 +102,11 @@ reference binaries show, verified black-box during development.
   between order statistics; `abs=y` ranks |x| for finding a clip.
   There is no pclip-of-the-output shortcut; pipe the value where it
   is needed.
+- **`bandpass` is zero phase, always**: the Butterworth amplitude
+  response scales the trace's own spectrum, so no event moves;
+  there is no minimum-phase option. `flo=`/`fhi=` are corners at
+  1/sqrt(2), `nlo=`/`nhi=` the orders, and a call with no corner,
+  a corner at or past Nyquist, or an empty band is refused.
 
 ## Strictness the reference lacks
 

@@ -105,6 +105,22 @@ def attr(
     })
 
 
+def bandpass(
+    *,
+    flo=None,
+    fhi=None,
+    nlo=None,
+    nhi=None,
+):
+    '''Zero-phase Butterworth bandpass along axis 1. see docs/tools/bandpass.md.'''
+    return _pack('bandpass', {
+        'flo': flo,
+        'fhi': fhi,
+        'nlo': nlo,
+        'nhi': nhi,
+    })
+
+
 def cat(
     *,
     axis=None,

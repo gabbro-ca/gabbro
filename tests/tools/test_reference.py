@@ -1484,6 +1484,55 @@ def test_quantile(build, work):
               f'{got} vs {ref}')
 
 
+## ---- bandpass ------------------------------------------------------
+## the butterworth response against numpy's rfft/irfft with the same
+## formula: low, high, both, and steeper orders.
+
+def bandpass_ref(arr, d, flo=None, fhi=None, nlo=4, nhi=4):
+    n = arr.shape[-1]
+    f = np.fft.rfftfreq(n, d)
+    h = np.ones_like(f)
+    if flo is not None:
+        with np.errstate(divide='ignore'):
+            h = h * np.where(f > 0,
+                             1.0 / np.sqrt(1.0 + (flo / np.where(
+                                 f > 0, f, 1.0)) ** (2 * nlo)), 0.0)
+    if fhi is not None:
+        h = h * (1.0 / np.sqrt(1.0 + (f / fhi) ** (2 * nhi)))
+    return np.fft.irfft(np.fft.rfft(arr.astype('=f8')) * h, n)
+
+
+def test_bandpass(build, work):
+    rng = np.random.default_rng(20260917)
+    arr = rng.standard_normal((4, 64)).astype('=f4')
+    src = work / 'bp_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(64, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+
+    for args, kw in [
+        (['fhi=40'],                       dict(fhi=40.0)),
+        (['flo=10'],                       dict(flo=10.0)),
+        (['flo=10', 'fhi=60'],             dict(flo=10.0, fhi=60.0)),
+        (['flo=5', 'fhi=50', 'nlo=2', 'nhi=8'],
+         dict(flo=5.0, fhi=50.0, nlo=2, nhi=8)),
+    ]:
+        out = work / 'bp_out.rsf'
+        p = run(build, 'bandpass', *args, src, out=out)
+        check(f'bandpass {" ".join(args)} runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = bandpass_ref(arr, 0.004, **kw)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'bandpass {" ".join(args)} matches numpy', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1568,6 +1617,7 @@ def main():
         test_correlate(build, work)
         test_histogram(build, work)
         test_quantile(build, work)
+        test_bandpass(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

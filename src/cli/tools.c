@@ -155,6 +155,52 @@ static const gb_example examples_attr[] = {
       "6", 0 },
 };
 
+static const gb_param params_bandpass[] = {
+    { "flo", "float", "none",
+      "low corner: cut below it; the response is 1/sqrt(2) there" },
+    { "fhi", "float", "none",
+      "high corner: cut above it; must sit below the Nyquist 1/(2 "
+      "d1)" },
+    { "nlo", "int",   "4",
+      "order of the low cut; steeper is closer to a wall" },
+    { "nhi", "int",   "4",    "order of the high cut" },
+};
+static const char desc_bandpass[] =
+    "Each trace's spectrum is scaled by a Butterworth amplitude\n"
+    "response and transformed back, so the filter is zero phase and\n"
+    "moves no event. flo= cuts below itself, |H| =\n"
+    "1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\n"
+    "above itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\n"
+    "a high-pass or low-pass, both are a bandpass, and a corner sits\n"
+    "where the response is 1/sqrt(2). nlo= and nhi= are the orders,\n"
+    "4 unless said, and steeper is closer to a wall. A call with\n"
+    "neither corner, a corner at or past the Nyquist 1/(2 d1), or\n"
+    "flo at or above fhi is refused.\n"
+    "\n"
+    "The response multiplies the trace's own discrete spectrum, which\n"
+    "is a circular convolution in time: a very sharp filter on a trace\n"
+    "that ends loud can wrap; taper first when that matters. Float\n"
+    "data only; run dd first for anything else.\n";
+static const char *const usage_bandpass[] = {
+    "" GB_CLI_PREFIX "bandpass flo=... fhi=... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
+};
+static const gb_input inputs_bandpass[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
+};
+static const gb_example examples_bandpass[] = {
+    { "A cosine exactly at the high corner drops to 1/sqrt(2)",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "bandpass fhi=0.25 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "0:    0.70710677            0  -0.70710677            0   0.70710677", 0 },
+    { "A filter with no corner is refused",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",
+      "no flo= or fhi= names a corner", 1 },
+};
+static const char *const refs_bandpass[] = {
+    "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
+};
+
 static const gb_param params_cat[] = {
     { "axis", "int", "one past the last axis",
       "axis to concatenate along; a new axis unless the inputs "
@@ -1836,6 +1882,12 @@ const gb_tool gb_tools[] = {
       inputs_attr, NP(inputs_attr),
       examples_attr, NP(examples_attr),
       NULL, 0, 0, gb_tool_attr },
+    { "bandpass",  "Zero-phase Butterworth bandpass along axis 1.",
+      desc_bandpass, usage_bandpass, NP(usage_bandpass),
+      params_bandpass, NP(params_bandpass),
+      inputs_bandpass, NP(inputs_bandpass),
+      examples_bandpass, NP(examples_bandpass),
+      refs_bandpass, NP(refs_bandpass), 0, gb_tool_bandpass },
     { "cat",       "Concatenate files along an axis.",
       desc_cat, usage_cat, NP(usage_cat),
       params_cat, NP(params_cat),

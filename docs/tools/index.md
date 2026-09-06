@@ -8,6 +8,7 @@
 | [gbadd](add.md) | Combine files element by element. |
 | [gbagc](agc.md) | Automatic gain control: divide by the rms in a sliding window. |
 | [gbattr](attr.md) | Report statistics over the values in a file. |
+| [gbbandpass](bandpass.md) | Zero-phase Butterworth bandpass along axis 1. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
 | [gbclip](clip.md) | Clip amplitudes to a symmetric or one-sided range. |
 | [gbconvolve](convolve.md) | Convolve each trace with a filter along axis 1. |
