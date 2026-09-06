@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-05  The time-domain family lands, item 3 of phase 5: taper, agc, gain, clip, threshold, mutter, resamp, stretch, wavelet (ricker and ormsby), convolve, correlate, histogram, quantile, one commit each, every one held to numpy or a closed form and refusing before writing. The registry stands at 40 tools. Working note: three add -A commits swept in the other session's in-progress window and segy edits (all since deliberately committed at 7e32198 and 1e02703); commits in the shared tree name explicit paths from now on.
 - 2026-09-04  docs/phase-5-progress.md opened: the running record of phase 5 across the two machines (items 1 and 2 done on wendian, the battery the mac owes, item 3 next). Ten commits pushed for the mac to verify and for ci.
 - 2026-09-04  fft3 lands: the complex transform along a chosen axis (2 by default), zero frequency centred unless shift=n, numpy's sign and norms, no padding unless asked, the replaced axis recorded under fft3_ax<k>_ keys and restored as typed by inv=y; fft1 then fft3 is the f-k transform. Held to numpy.fft with fftshift along every axis of a 3-D cube, under all three norms, padded and not. Item 2 of the phase 5 handoff is complete.
 - 2026-09-04  fft1 lands, the first complex producer: real to complex along axis 1 with the inverse, numpy's sign and three norms, no padding unless asked (n1=, opt=y), the replaced origin, interval, label, and unit recorded as fft1_ keys so the inverse gives back the axis as typed. Held to numpy.fft at 64 and 63 samples and to hand arithmetic in the smoke suite.
@@ -76,6 +77,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d492acf` (2026-09-05) tools: quantile, percentiles of the whole input
 - `1e02703` (2026-09-05) docs: the segy header convention, written down ahead of phase 6
 - `7e32198` (2026-09-05) tools: window keeps header rows by name
 - `149d07a` (2026-09-05) tools: histogram, every value counted into bins

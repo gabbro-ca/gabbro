@@ -7,6 +7,51 @@ done, what landed with each, what the other machine still owes,
 and what is next. Newest entry first. Update it in the same
 commit series as the work it records.
 
+## 2026-09-05, mac: item 3 done, the time-domain family is in
+
+Thirteen tools, one commit each, in the handoff's order: taper,
+agc, gain, clip, threshold, mutter, resamp, stretch, wavelet (the
+ricker/wavelet item, ricker and ormsby in one generator), convolve,
+correlate, histogram, quantile. The registry stands at 40 tools.
+Every tool carries a numpy or closed-form reference in
+tests/tools/test_reference.py (279 checks), hand-checkable smoke
+lines (413), two executable examples (71 run in ci), and an
+m8r-differences entry for its grammar decisions. The full local
+battery is green: make test WERROR=1 and asan, cmake and ctest,
+golden, checklink and checkvendor, reference, examples, wrappers,
+checkdocs, checkheaders, the flow suites with both mutant
+inversions, and every policy gate.
+
+Conventions the family settled, which item 4 inherits:
+
+- **Refuse a call that changes nothing** (gain with every default,
+  taper with no len=, clip with no bound) and a parameter grammar
+  that mixes two spellings of the same thing (clip= with
+  lower=/upper=, slope= with v0=, freq= with f=).
+- **stretch follows fft1's bookkeeping contract**: the forward
+  records the axis and rule as stretch_ keys, inv=y restores as
+  typed and leaves no key behind, contradictions are refused.
+- **convolve and correlate read lags from the file**, not from a
+  parameter: a filter's o1 is its first tap's lag, a correlation's
+  axis carries oa - ob, and intervals must match exactly.
+- **histogram is the first native_int producer** among the compute
+  tools; disfil and in already display it.
+- Interpolating tools (resamp, stretch) never extrapolate, and
+  resamp's manual says plainly that no antialias filter runs yet;
+  the spectral family owes the lowpass.
+
+Two working notes. gcc's stricter format checks and clang's
+enum-float warning both bit this week; new test code should cast
+enums in floating math and size path buffers to the worst case.
+And three add -A commits (clip, correlate, mutter) swept in the
+other session's in-progress window and segy-spec edits; nothing
+broke and all of it is now deliberately committed (7e32198,
+1e02703), but commits in this shared tree name explicit paths from
+now on.
+
+Next: item 4, the spectral family on fft1 (bandpass, filter,
+envelope/hilbert, pef/deco), then item 5.
+
 ## 2026-09-05, mac: the owed verification is done, item 3 is next
 
 The full owed battery ran on the mac (Apple M4 Pro, apple clang
