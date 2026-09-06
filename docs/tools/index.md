@@ -17,6 +17,7 @@
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
+| [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |

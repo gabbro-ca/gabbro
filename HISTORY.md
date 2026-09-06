@@ -77,6 +77,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c87adcb` (2026-09-05) tools: filter, the piecewise-linear amplitude response
 - `be869d8` (2026-09-05) tools: bandpass, the zero-phase butterworth along axis 1
 - `fb26b9a` (2026-09-05) tools: quantile, percentiles of the whole input
 - `4454c34` (2026-09-05) docs: the segy header convention, written down ahead of phase 6

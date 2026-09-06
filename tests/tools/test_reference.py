@@ -1571,6 +1571,49 @@ def test_filter(build, work):
         check(f'filter {" ".join(args)} matches numpy', ok, detail)
 
 
+## ---- envelope ------------------------------------------------------
+## the analytic signal against its numpy construction (the standard
+## fft weights), both outputs, even and odd lengths.
+
+def analytic(x):
+    n = x.shape[-1]
+    X = np.fft.fft(x.astype('=f8'))
+    h = np.zeros(n)
+    h[0] = 1.0
+    if n % 2 == 0:
+        h[n // 2] = 1.0
+        h[1:n // 2] = 2.0
+    else:
+        h[1:(n + 1) // 2] = 2.0
+    return np.fft.ifft(X * h)
+
+
+def test_envelope(build, work):
+    rng = np.random.default_rng(20260919)
+    for n in (64, 63):
+        arr = rng.standard_normal((4, n)).astype('=f4')
+        src = work / 'env_in.rsf'
+        write_input(src, arr, [
+            rsf.Axis(n, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(4, 0.1, 0.0, None, None)])
+        z = analytic(arr)
+
+        out = work / 'env_out.rsf'
+        p = run(build, 'envelope', src, out=out)
+        check(f'envelope n={n} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            got = read_output(out)
+            check(f'envelope n={n} matches |analytic|',
+                  np.allclose(got, np.abs(z), rtol=1e-5, atol=1e-6))
+
+        p = run(build, 'envelope', 'hilbert=y', src, out=out)
+        check(f'envelope hilbert n={n} runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            got = read_output(out)
+            check(f'envelope hilbert n={n} matches imag(analytic)',
+                  np.allclose(got, z.imag, rtol=1e-5, atol=1e-6))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1657,6 +1700,7 @@ def main():
         test_quantile(build, work)
         test_bandpass(build, work)
         test_filter(build, work)
+        test_envelope(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

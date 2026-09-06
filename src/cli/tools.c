@@ -524,6 +524,42 @@ static const gb_example examples_disfil[] = {
       "0:             0            0            1            0            0", 0 },
 };
 
+static const gb_param params_envelope[] = {
+    { "hilbert", "bool", "false",
+      "write the quadrature trace H(x) instead of the envelope" },
+};
+static const char desc_envelope[] =
+    "The analytic signal of each trace along axis 1 is built in the\n"
+    "frequency domain: the spectrum's positive frequencies are\n"
+    "doubled, the negative ones zeroed, the zero and Nyquist bins kept\n"
+    "as they are, and the inverse transform gives x + i H(x). The\n"
+    "default output is the envelope, |x + i H(x)|, the instantaneous\n"
+    "amplitude of Taner's complex trace analysis; hilbert=y writes the\n"
+    "quadrature trace H(x) instead, the input rotated ninety degrees\n"
+    "in phase with no lag and no filter length to choose. The\n"
+    "construction is the trace's own discrete transform, circular in\n"
+    "time; taper first when edge wrap matters. Float data only; run dd\n"
+    "first for anything else.\n";
+static const char *const usage_envelope[] = {
+    "" GB_CLI_PREFIX "envelope in.rsf out.rsf",
+    "" GB_CLI_PREFIX "envelope hilbert=y < in.rsf > quad.rsf",
+};
+static const gb_input inputs_envelope[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named" },
+};
+static const gb_example examples_envelope[] = {
+    { "The envelope of a cosine is one, everywhere",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope | " GB_CLI_PREFIX "disfil",
+      "0:             1            1            1            1            1", 0 },
+    { "The quadrature of that cosine is the sine",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope hilbert=y | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            0           -1            0", 0 },
+};
+static const char *const refs_envelope[] = {
+    "Taner, M. T., Koehler, F., and Sheriff, R. E., 1979, Complex seismic trace analysis: Geophysics, 44, 1041-1063.",
+};
+
 static const gb_param params_fft1[] = {
     { "inv",  "bool", "false",
       "inverse: complex half spectrum in, real trace out" },
@@ -1975,6 +2011,12 @@ const gb_tool gb_tools[] = {
       inputs_disfil, NP(inputs_disfil),
       examples_disfil, NP(examples_disfil),
       NULL, 0, 0, gb_tool_disfil },
+    { "envelope",  "The envelope of each trace, or its Hilbert quadrature.",
+      desc_envelope, usage_envelope, NP(usage_envelope),
+      params_envelope, NP(params_envelope),
+      inputs_envelope, NP(inputs_envelope),
+      examples_envelope, NP(examples_envelope),
+      refs_envelope, NP(refs_envelope), 0, gb_tool_envelope },
     { "fft1",      "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
       desc_fft1, usage_fft1, NP(usage_fft1),
       params_fft1, NP(params_fft1),

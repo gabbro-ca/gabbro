@@ -291,6 +291,16 @@ def disfil(
     })
 
 
+def envelope(
+    *,
+    hilbert=None,
+):
+    '''The envelope of each trace, or its Hilbert quadrature. see docs/tools/envelope.md.'''
+    return _pack('envelope', {
+        'hilbert': hilbert,
+    })
+
+
 def fft1(
     *,
     inv=None,

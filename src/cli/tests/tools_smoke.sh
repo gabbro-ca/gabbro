@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "42" \
+check "list names every tool" "43" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1333,6 +1333,22 @@ check "filter refuses a constant response" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,0.5 a=1,1 > /dev/null 2>&1; echo $?)"
 check "filter refuses a breakpoint past Nyquist" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,2 a=1,0 > /dev/null 2>&1; echo $?)"
+
+# ---- envelope ------------------------------------------------------
+# the cosine at f = 0.25 again: its envelope is one everywhere, its
+# quadrature is the sine, and a negative constant's envelope is the
+# magnitude.
+check "envelope of a cosine is one" \
+    "   0:             1            1            1            1            1" \
+    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"envelope | "$GB"disfil | sed -n 1p)"
+check "envelope hilbert=y turns the cosine into the sine" \
+    "   0:             0            1            0           -1            0" \
+    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"envelope hilbert=y | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+check "envelope of a negative constant is its magnitude" \
+    "   0:             2            2            2            2" \
+    "$("$GB"spike n1=4 mag=-2 | "$GB"envelope | "$GB"disfil)"
+check "envelope refuses a one-sample axis" "1" \
+    "$("$GB"spike n1=1 n2=3 | "$GB"envelope > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

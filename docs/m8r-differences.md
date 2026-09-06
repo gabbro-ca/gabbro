@@ -112,6 +112,11 @@ reference binaries show, verified black-box during development.
   Mismatched lists, unsorted or past-Nyquist frequencies, negative
   amplitudes, and a response that is one constant everywhere (that
   is `scale`) are refused.
+- **`envelope` and the quadrature share one tool** (`hilbert=y`):
+  the analytic signal is built by the exact FFT weights, zero lag,
+  so there is no filter-length or reference-point parameter to
+  tune, and the quadrature of a cosine is the sine to machine
+  precision.
 
 ## Strictness the reference lacks
 
