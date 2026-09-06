@@ -45,8 +45,8 @@ enum-float warning both bit this week; new test code should cast
 enums in floating math and size path buffers to the worst case.
 And three add -A commits (clip, correlate, mutter) swept in the
 other session's in-progress window and segy-spec edits; nothing
-broke and all of it is now deliberately committed (7e32198,
-1e02703), but commits in this shared tree name explicit paths from
+broke and all of it is now deliberately committed (7b14857,
+4454c34), but commits in this shared tree name explicit paths from
 now on.
 
 Next: item 4, the spectral family on fft1 (bandpass, filter,
