@@ -86,6 +86,12 @@ reference binaries show, verified black-box during development.
   data's grid; the interval must match exactly; the output stays on
   the input's grid with transient (zero) edges. There is no lag= or
   mode= parameter to disagree with the file.
+- **`correlate` writes a true lag axis**: 2 maxlag + 1 samples with
+  o1 = oa - ob - maxlag d, origins included, so the
+  autocorrelation peaks at lag zero and a shifted copy peaks at its
+  shift. The second input is one trace or the first's shape
+  exactly; anything between is refused, as is a maxlag past any
+  overlap.
 
 ## Strictness the reference lacks
 

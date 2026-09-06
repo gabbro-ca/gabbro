@@ -135,6 +135,16 @@ def convolve():
     })
 
 
+def correlate(
+    *,
+    maxlag=None,
+):
+    '''Cross-correlate traces along axis 1 onto a lag axis. see docs/tools/correlate.md.'''
+    return _pack('correlate', {
+        'maxlag': maxlag,
+    })
+
+
 def cp():
     '''Copy a file, header and binary. see docs/tools/cp.md.'''
     return _pack('cp', {

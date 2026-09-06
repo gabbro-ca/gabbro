@@ -248,6 +248,41 @@ static const gb_example examples_convolve[] = {
       "does not land on the data's grid", 1 },
 };
 
+static const gb_param params_correlate[] = {
+    { "maxlag", "int", "the full overlap",
+      "largest lag in samples; the lag axis holds 2 maxlag + 1 of "
+      "them" },
+};
+static const char desc_correlate[] =
+    "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\n"
+    "the second input is either one trace, correlated against every\n"
+    "trace of the first, or the first's shape exactly, correlated\n"
+    "pairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\n"
+    "interval, centred so that o1 = oa - ob - maxlag d: the axis\n"
+    "carries the true time lag, origins included, and the\n"
+    "autocorrelation of a file with itself peaks at lag zero. maxlag=\n"
+    "is in samples and covers the full overlap of the two lengths\n"
+    "unless said; one past any overlap is refused. The intervals must\n"
+    "match exactly. Float data only; run dd first for anything else.\n";
+static const char *const usage_correlate[] = {
+    "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
+    "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
+};
+static const gb_input inputs_correlate[] = {
+    { "a.rsf", "one", "float",
+      "the traces along axis 1; - names stdin" },
+    { "b.rsf", "one", "float",
+      "one trace, or the first input's shape exactly; its d1 must match" },
+};
+static const gb_example examples_correlate[] = {
+    { "Two deltas one sample apart correlate to a spike at lag one",
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=5 d1=1 k1=2 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=2 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1            0", 0 },
+    { "A lag past any overlap is refused",
+      "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf; " GB_CLI_PREFIX "spike n1=3 d1=1 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
+      "past any overlap", 1 },
+};
+
 static const gb_param params_cp[] = {
     { NULL, NULL, NULL, NULL },
 };
@@ -1737,6 +1772,12 @@ const gb_tool gb_tools[] = {
       inputs_convolve, NP(inputs_convolve),
       examples_convolve, NP(examples_convolve),
       NULL, 0, 0, gb_tool_convolve },
+    { "correlate", "Cross-correlate traces along axis 1 onto a lag axis.",
+      desc_correlate, usage_correlate, NP(usage_correlate),
+      params_correlate, NP(params_correlate),
+      inputs_correlate, NP(inputs_correlate),
+      examples_correlate, NP(examples_correlate),
+      NULL, 0, 0, gb_tool_correlate },
     { "cp",        "Copy a file, header and binary.",
       desc_cp, usage_cp, NP(usage_cp),
       params_cp, 0,

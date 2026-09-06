@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "37" \
+check "list names every tool" "38" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1241,6 +1241,25 @@ check "convolve refuses a filter of more than one trace" "1" \
     "$("$GB"spike n1=2 n2=2 d1=1 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
 check "convolve refuses a single input" "1" \
     "$("$GB"convolve "$WORK/cnv_in.rsf" > /dev/null 2>&1; echo $?)"
+
+# ---- correlate -----------------------------------------------------
+# deltas at samples 3 and 2: the correlation is a spike at lag +1,
+# and the autocorrelation of three ones is the triangle 1 2 3 2 1.
+"$GB"spike n1=5 d1=1 k1=3 > "$WORK/cor_a.rsf"
+check "correlate peaks at the deltas' lag" \
+    "   0:             0            0            0            1            0" \
+    "$("$GB"spike n1=5 d1=1 k1=2 | "$GB"correlate "$WORK/cor_a.rsf" - maxlag=2 | "$GB"disfil)"
+"$GB"spike n1=3 d1=1 o1=0 > "$WORK/cor_c.rsf"
+check "correlate of ones with themselves is a triangle" \
+    "   0:             1            2            3            2            1" \
+    "$("$GB"correlate "$WORK/cor_c.rsf" "$WORK/cor_c.rsf" | "$GB"disfil)"
+check "correlate centres the lag axis" \
+    '    n1=5           d1=1           o1=-2         label1="Lag" unit1="s" ' \
+    "$("$GB"correlate "$WORK/cor_c.rsf" "$WORK/cor_c.rsf" | "$GB"in | sed -n 4p)"
+check "correlate refuses a lag past any overlap" "1" \
+    "$("$GB"spike n1=3 d1=1 | "$GB"correlate "$WORK/cor_c.rsf" - maxlag=5 > /dev/null 2>&1; echo $?)"
+check "correlate refuses a shape that is neither one trace nor a match" "1" \
+    "$("$GB"spike n1=3 n2=2 d1=1 | "$GB"correlate "$WORK/cor_a.rsf" - > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

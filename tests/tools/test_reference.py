@@ -1362,6 +1362,58 @@ def test_convolve(build, work):
         check(f'convolve {name} matches numpy.convolve', ok, detail)
 
 
+## ---- correlate -----------------------------------------------------
+## the lag-windowed correlation against numpy.correlate 'full',
+## pairwise and one-against-many, with the origin-aware lag axis.
+
+def test_correlate(build, work):
+    rng = np.random.default_rng(20260914)
+    arr = rng.standard_normal((4, 30)).astype('=f4')
+    brr = rng.standard_normal((4, 30)).astype('=f4')
+    wav = rng.standard_normal(9).astype('=f4')
+    asrc = work / 'cor_a.rsf'
+    bsrc = work / 'cor_b.rsf'
+    wsrc = work / 'cor_w.rsf'
+    axes = [rsf.Axis(30, 0.004, 0.2, 'Time', 's'),
+            rsf.Axis(4, 0.1, 0.0, None, None)]
+    write_input(asrc, arr, axes)
+    write_input(bsrc, brr, axes)
+    write_input(wsrc, wav, [rsf.Axis(9, 0.004, -0.016, 'Time', 's')])
+
+    ## c(l) = sum_i a[i+l] b[i] is numpy.correlate(a, b, 'full')
+    ## indexed at l + nb - 1.
+    def corr(a, b, maxlag):
+        full = np.correlate(a.astype('=f8'), b.astype('=f8'), 'full')
+        nb = b.size
+        return np.array([full[l + nb - 1]
+                         for l in range(-maxlag, maxlag + 1)])
+
+    for name, second, other, maxlag in [
+        ('pairwise', bsrc, brr,               10),
+        ('wavelet',  wsrc, [wav] * arr.shape[0], 8),
+    ]:
+        out = work / 'cor_out.rsf'
+        p = run(build, 'correlate', asrc, second, f'maxlag={maxlag}',
+                out=out)
+        check(f'correlate {name} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = np.stack([corr(a, b, maxlag) for a, b in zip(arr, other)])
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'correlate {name} matches numpy.correlate', ok, detail)
+
+    f = rsf.RsfFile(work / 'cor_out.rsf')
+    check('correlate lag axis carries the origins',
+          f.axes[0].label == 'Lag' and
+          np.isclose(f.axes[0].o, 0.2 - (-0.016) - 8 * 0.004),
+          repr(f.axes[0]))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1443,6 +1495,7 @@ def main():
         test_stretch(build, work)
         test_wavelet(build, work)
         test_convolve(build, work)
+        test_correlate(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

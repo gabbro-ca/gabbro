@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8a99d08` (2026-09-05) tools: convolve, each trace with a filter along axis 1
 - `67fee4b` (2026-09-05) tools: wavelet, the ricker and ormsby generator
 - `efbb215` (2026-09-05) tools: stretch, axis 1 onto a stretched coordinate and back
 - `6fb443e` (2026-09-05) tools: resamp, axis 1 onto a new grid by linear interpolation

@@ -11,6 +11,7 @@
 | [gbcat](cat.md) | Concatenate files along an axis. |
 | [gbclip](clip.md) | Clip amplitudes to a symmetric or one-sided range. |
 | [gbconvolve](convolve.md) | Convolve each trace with a filter along axis 1. |
+| [gbcorrelate](correlate.md) | Cross-correlate traces along axis 1 onto a lag axis. |
 | [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
