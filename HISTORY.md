@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c916f92` (2026-09-05) tools: slant, the tau-p stack and its exact adjoint
 - `b1f9ba2` (2026-09-05) tools: dix, interval velocity from rms and back
 - `96410a0` (2026-09-05) tools: velan, semblance velocity analysis of a CMP gather
 - `bac3628` (2026-09-05) tools: inmo, inverse normal moveout

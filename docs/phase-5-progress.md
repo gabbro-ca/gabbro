@@ -7,6 +7,32 @@ done, what landed with each, what the other machine still owes,
 and what is next. Newest entry first. Update it in the same
 commit series as the work it records.
 
+## 2026-09-06, mac (worktree a): item 5's velocity half is in
+
+Five tools, one commit each, worked and merged from the gabbro-a
+worktree under the new convention: nmo (linear interpolation on
+the hyperbola, v= or a vel= trace on the exact time axis, str=
+the stretch mute), inmo (the same grammar inverted on the trace's
+own grid, refusing a velocity whose moveout is non-monotone),
+velan (Neidell-Taner semblance on an explicit v0=/dv=/nv= axis),
+dix (forward and inv=y built as exact discrete inverses, refusing
+a negative squared interval velocity by name of the sample), and
+slant (the tau-p stack and its exact adjoint under the fft1
+bookkeeping contract). The registry stands at 49 tools.
+
+The references found real physics twice while being written: nmo
+flattens times, not waveforms (the first closed-form draft
+expected flat traces and learned about stretch), and a plausible
+rms gradient of 4000 per second genuinely crosses its own
+hyperbolas at far offset, which is inmo's refusal working. slant
+is held to a dot-product test besides its numpy renditions; the
+3-4-5 triangle is the family's exact smoke fixture.
+
+Still open in item 5, the imaging half: stolt, phaseshift/gazdag,
+and kirchhoff/kirmig, each against a point diffractor or a
+closed-form image, plus radon proper if the parabolic transform
+is wanted beyond slant. Then items 6 and 7.
+
 ## 2026-09-06, mac: item 4 done, the spectral family is in
 
 Four tools on fft1's foundations, one commit each: bandpass (the
