@@ -16,6 +16,7 @@
 | [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
+| [gbdeco](deco.md) | Predictive deconvolution along axis 1. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |

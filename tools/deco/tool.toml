@@ -1,0 +1,94 @@
+# the deco tool: Predictive deconvolution along axis 1.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "deco"
+summary = "Predictive deconvolution along axis 1."
+
+usage = [
+    "{gb}deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
+    "{gb}deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
+]
+
+description = """
+For each trace a prediction filter of nf= taps is designed from
+the trace's own autocorrelation by the Wiener-Levinson recursion,
+predicting the sample gap= ahead, and the output is the
+prediction error: what the trace's past could not foresee. gap=1
+is spiking deconvolution, whitening the spectrum; a longer gap
+(a period, to kill a multiple) is predictive deconvolution
+proper. eps= adds that fraction of the zero lag to itself before
+the solve, the usual prewhitening; eps=0 turns it off, and a
+solve that then goes singular is refused with the advice to
+raise it. ensemble=y designs one filter from the summed
+autocorrelation of every trace and applies it to all, for data
+whose wavelet is shared. A dead trace stays dead. The filter is
+applied causally with zeros before the trace starts, so the
+output sits on the input's own grid. Float data only; run dd
+first for anything else.
+"""
+
+references = [
+    "Peacock, K. L., and Treitel, S., 1969, Predictive deconvolution: theory and practice: Geophysics, 34, 155-169.",
+    "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall, chap. 6-7 (the Toeplitz recursion).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the traces along axis 1; stdin when no file is named"
+
+[[example]]
+title   = "A one-tap filter on the wavelet (1, 0.5): p = r1/r0 = 0.4"
+cmd     = "{gb}spike n1=4 d1=1 nsp=2 k1=1,2 mag=1,0.5 | {gb}deco nf=1 eps=0 | {gb}disfil"
+expect  = "0:             1          0.1         -0.2            0"
+
+[[example]]
+title   = "A deconvolution with no filter length is refused"
+cmd     = "{gb}spike n1=4 | {gb}deco"
+expect  = "no nf= says how many taps"
+refuses = true
+
+[[param]]
+name = "nf"
+type = "int"
+default = "none"
+doc  = "prediction filter taps; must be given and positive"
+
+[[param]]
+name = "gap"
+type = "int"
+default = "1"
+doc  = "prediction distance in samples; 1 is spiking deconvolution"
+
+[[param]]
+name = "eps"
+type = "float"
+default = "0.001"
+doc  = "prewhitening: this fraction of the zero lag is added to it; 0 turns it off"
+
+[[param]]
+name = "ensemble"
+type = "bool"
+default = "false"
+doc  = "design one filter from the summed autocorrelation of every trace"

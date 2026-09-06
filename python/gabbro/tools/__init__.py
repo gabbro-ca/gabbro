@@ -279,6 +279,22 @@ def dd(
     })
 
 
+def deco(
+    *,
+    nf=None,
+    gap=None,
+    eps=None,
+    ensemble=None,
+):
+    '''Predictive deconvolution along axis 1. see docs/tools/deco.md.'''
+    return _pack('deco', {
+        'nf': nf,
+        'gap': gap,
+        'eps': eps,
+        'ensemble': ensemble,
+    })
+
+
 def disfil(
     *,
     number=None,

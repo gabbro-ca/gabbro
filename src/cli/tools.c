@@ -502,6 +502,55 @@ static const gb_example examples_dd[] = {
       "2.5 2.5 2.5", 0 },
 };
 
+static const gb_param params_deco[] = {
+    { "nf",       "int",   "none",
+      "prediction filter taps; must be given and positive" },
+    { "gap",      "int",   "1",
+      "prediction distance in samples; 1 is spiking deconvolution" },
+    { "eps",      "float", "0.001",
+      "prewhitening: this fraction of the zero lag is added to it; "
+      "0 turns it off" },
+    { "ensemble", "bool",  "false",
+      "design one filter from the summed autocorrelation of every "
+      "trace" },
+};
+static const char desc_deco[] =
+    "For each trace a prediction filter of nf= taps is designed from\n"
+    "the trace's own autocorrelation by the Wiener-Levinson recursion,\n"
+    "predicting the sample gap= ahead, and the output is the\n"
+    "prediction error: what the trace's past could not foresee. gap=1\n"
+    "is spiking deconvolution, whitening the spectrum; a longer gap\n"
+    "(a period, to kill a multiple) is predictive deconvolution\n"
+    "proper. eps= adds that fraction of the zero lag to itself before\n"
+    "the solve, the usual prewhitening; eps=0 turns it off, and a\n"
+    "solve that then goes singular is refused with the advice to\n"
+    "raise it. ensemble=y designs one filter from the summed\n"
+    "autocorrelation of every trace and applies it to all, for data\n"
+    "whose wavelet is shared. A dead trace stays dead. The filter is\n"
+    "applied causally with zeros before the trace starts, so the\n"
+    "output sits on the input's own grid. Float data only; run dd\n"
+    "first for anything else.\n";
+static const char *const usage_deco[] = {
+    "" GB_CLI_PREFIX "deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
+};
+static const gb_input inputs_deco[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named" },
+};
+static const gb_example examples_deco[] = {
+    { "A one-tap filter on the wavelet (1, 0.5): p = r1/r0 = 0.4",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 nsp=2 k1=1,2 mag=1,0.5 | " GB_CLI_PREFIX "deco nf=1 eps=0 | " GB_CLI_PREFIX "disfil",
+      "0:             1          0.1         -0.2            0", 0 },
+    { "A deconvolution with no filter length is refused",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "deco",
+      "no nf= says how many taps", 1 },
+};
+static const char *const refs_deco[] = {
+    "Peacock, K. L., and Treitel, S., 1969, Predictive deconvolution: theory and practice: Geophysics, 34, 155-169.",
+    "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall, chap. 6-7 (the Toeplitz recursion).",
+};
+
 static const gb_param params_disfil[] = {
     { "number", "int", NULL,
       "values per line; 5 for real data, 3 for complex" },
@@ -2005,6 +2054,12 @@ const gb_tool gb_tools[] = {
       inputs_dd, NP(inputs_dd),
       examples_dd, NP(examples_dd),
       NULL, 0, 0, gb_tool_dd },
+    { "deco",      "Predictive deconvolution along axis 1.",
+      desc_deco, usage_deco, NP(usage_deco),
+      params_deco, NP(params_deco),
+      inputs_deco, NP(inputs_deco),
+      examples_deco, NP(examples_deco),
+      refs_deco, NP(refs_deco), 0, gb_tool_deco },
     { "disfil",    "Print element values with their indices.",
       desc_disfil, usage_disfil, NP(usage_disfil),
       params_disfil, NP(params_disfil),

@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "43" \
+check "list names every tool" "44" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1349,6 +1349,24 @@ check "envelope of a negative constant is its magnitude" \
     "$("$GB"spike n1=4 mag=-2 | "$GB"envelope | "$GB"disfil)"
 check "envelope refuses a one-sample axis" "1" \
     "$("$GB"spike n1=1 n2=3 | "$GB"envelope > /dev/null 2>&1; echo $?)"
+
+# ---- deco ----------------------------------------------------------
+# the wavelet (1, 0.5) with one tap and no prewhitening: r0 = 1.25,
+# r1 = 0.5, so p = 0.4 and the error is 1, 0.1, -0.2, 0. a gap past
+# the wavelet predicts nothing, and a lone spike is already white.
+check "deco one tap on the wavelet (1, 0.5)" \
+    "   0:             1          0.1         -0.2            0" \
+    "$("$GB"spike n1=4 d1=1 nsp=2 k1=1,2 mag=1,0.5 | "$GB"deco nf=1 eps=0 | "$GB"disfil)"
+check "deco with a gap past the wavelet changes nothing" \
+    "   0:             1          0.5            0            0" \
+    "$("$GB"spike n1=4 d1=1 nsp=2 k1=1,2 mag=1,0.5 | "$GB"deco nf=1 gap=2 eps=0 | "$GB"disfil)"
+check "deco leaves a lone spike alone" \
+    "   0:             0            0            1            0            0" \
+    "$("$GB"spike n1=6 d1=1 k1=3 | "$GB"deco nf=2 eps=0 | "$GB"disfil | sed -n 1p)"
+check "deco refuses a missing nf=" "1" \
+    "$("$GB"spike n1=4 | "$GB"deco > /dev/null 2>&1; echo $?)"
+check "deco refuses more lags than the trace holds" "1" \
+    "$("$GB"spike n1=4 | "$GB"deco nf=8 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

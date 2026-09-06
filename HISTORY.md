@@ -77,6 +77,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fc9fa18` (2026-09-05) tools: envelope, the analytic signal's amplitude or its quadrature
 - `c87adcb` (2026-09-05) tools: filter, the piecewise-linear amplitude response
 - `be869d8` (2026-09-05) tools: bandpass, the zero-phase butterworth along axis 1
 - `fb26b9a` (2026-09-05) tools: quantile, percentiles of the whole input

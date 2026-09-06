@@ -38,6 +38,7 @@ int gb_tool_correlate (int argc, char **argv);
 int gb_tool_cp        (int argc, char **argv);
 int gb_tool_cut       (int argc, char **argv);
 int gb_tool_dd        (int argc, char **argv);
+int gb_tool_deco      (int argc, char **argv);
 int gb_tool_disfil    (int argc, char **argv);
 int gb_tool_envelope  (int argc, char **argv);
 int gb_tool_fft1      (int argc, char **argv);

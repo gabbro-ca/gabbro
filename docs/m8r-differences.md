@@ -117,6 +117,13 @@ reference binaries show, verified black-box during development.
   so there is no filter-length or reference-point parameter to
   tune, and the quadrature of a cosine is the sine to machine
   precision.
+- **`deco` is the pef/deco pair in one tool**: the prediction-error
+  filter is designed and applied in the same run (`nf=`, `gap=`,
+  `eps=`, `ensemble=y`), and the filter itself is not written out;
+  a `pef` that saves its filter can come when a consumer exists.
+  A dead trace stays dead, a singular solve is refused with the
+  advice to raise `eps=`, and a filter needing more lags than the
+  trace holds is refused before anything runs.
 
 ## Strictness the reference lacks
 

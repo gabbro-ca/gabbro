@@ -1614,6 +1614,73 @@ def test_envelope(build, work):
                   np.allclose(got, z.imag, rtol=1e-5, atol=1e-6))
 
 
+## ---- deco ----------------------------------------------------------
+## the levinson recursion against a direct toeplitz solve with
+## numpy.linalg, per trace and ensemble, spiking and gapped.
+
+def deco_ref(arr, nf, gap, eps, ensemble):
+    def acorr(x, nlag):
+        return np.array([np.dot(x[:len(x) - j], x[j:])
+                         for j in range(nlag)])
+
+    def pef(r):
+        r = r.copy()
+        if r[0] <= 0:
+            return np.zeros(nf)
+        r[0] *= 1.0 + eps
+        T = np.array([[r[abs(i - j)] for j in range(nf)]
+                      for i in range(nf)])
+        return np.linalg.solve(T, r[gap:gap + nf])
+
+    def apply(x, p):
+        y = x.copy()
+        for k in range(nf):
+            y[gap + k:] -= p[k] * x[:len(x) - gap - k]
+        return y
+
+    nlag = nf + gap
+    xs = [tr.astype('=f8') for tr in arr]
+    if ensemble:
+        p = pef(sum(acorr(x, nlag) for x in xs))
+        return np.stack([apply(x, p) for x in xs])
+    return np.stack([apply(x, pef(acorr(x, nlag))) for x in xs])
+
+
+def test_deco(build, work):
+    rng = np.random.default_rng(20260920)
+    ## reflectivity through a decaying wavelet, so the filter has
+    ## something real to whiten.
+    refl = rng.standard_normal((5, 80))
+    wav = np.array([1.0, -0.7, 0.35, -0.1])
+    arr = np.stack([np.convolve(r, wav)[:80] for r in refl]) \
+        .astype('=f4')
+    src = work / 'dec_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(80, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+
+    for args, nf, gap, eps, ens in [
+        (['nf=6'],                          6,  1, 0.001, False),
+        (['nf=10', 'gap=3'],                10, 3, 0.001, False),
+        (['nf=6', 'eps=0.05'],              6,  1, 0.05,  False),
+        (['nf=8', 'ensemble=y'],            8,  1, 0.001, True),
+    ]:
+        out = work / 'dec_out.rsf'
+        p = run(build, 'deco', *args, src, out=out)
+        check(f'deco {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = deco_ref(arr, nf, gap, eps, ens)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-4, atol=1e-5)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'deco {" ".join(args)} matches the direct solve', ok,
+              detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1701,6 +1768,7 @@ def main():
         test_bandpass(build, work)
         test_filter(build, work)
         test_envelope(build, work)
+        test_deco(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
