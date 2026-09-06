@@ -7,6 +7,37 @@ done, what landed with each, what the other machine still owes,
 and what is next. Newest entry first. Update it in the same
 commit series as the work it records.
 
+## 2026-09-06, mac: item 4 done, the spectral family is in
+
+Four tools on fft1's foundations, one commit each: bandpass (the
+zero-phase Butterworth), filter (the piecewise-linear amplitude
+response, the classic trapezoid), envelope (the analytic signal's
+amplitude, hilbert=y its quadrature, by the exact fft weights),
+and deco (predictive deconvolution by Wiener-Levinson, the
+handoff's pef/deco item; the filter is designed and applied in one
+run, not written out). The registry stands at 44 tools. All three
+frequency-domain tools share the honest caveat that spectrum
+multiplication is circular in time; resamp's owed antialias
+lowpass now exists (bandpass fhi= before decimating). References:
+numpy rfft/irfft under the same responses, a numpy construction of
+the analytic weights at even and odd lengths, and a direct
+numpy.linalg Toeplitz solve against the C recursion. The smoke
+lines lean on two exact fixtures: a cosine placed on a bin (its
+envelope is one, its quadrature the sine, the corner response
+1/sqrt(2)) and the wavelet (1, 0.5), whitened by hand.
+
+Also this session, before item 4 landed: the add -A attribution
+rewrite (Aaron approved; gabbro-2a drove it) rebuilt
+f64049c..8bb4441 with the sweeps unpicked, the ledger commit
+26a6ab6 records the hash map, and this session's bandpass rode
+over as a cherry-pick. The two-session collision class that caused
+it is settled going forward: worktree-per-session is the proposed
+convention, pending Aaron's word.
+
+Next: item 5, velocity and imaging (nmo, inmo, velan/vscan, dix,
+radon/slant, stolt, phaseshift/gazdag, kirchhoff/kirmig), each
+against a closed form.
+
 ## 2026-09-05, mac: item 3 done, the time-domain family is in
 
 Thirteen tools, one commit each, in the handoff's order: taper,
