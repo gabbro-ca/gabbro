@@ -145,6 +145,11 @@ reference binaries show, verified black-box during development.
   the panel's axis 2 carries "Velocity" with the unit composed from
   the offset and time units when both are known.
 
+- **`dix` refuses instead of clamping**: an rms profile whose Dix
+  difference goes negative is refused by trace and sample, never
+  squashed into a plausible-looking section; `inv=y` is the exact
+  discrete inverse, so `dix inv=y` then `dix` round-trips.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,

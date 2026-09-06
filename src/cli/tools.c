@@ -573,6 +573,42 @@ static const gb_example examples_disfil[] = {
       "0:             0            0            1            0            0", 0 },
 };
 
+static const gb_param params_dix[] = {
+    { "inv", "bool", "false",
+      "inverse: interval velocity in, rms velocity out" },
+};
+static const char desc_dix[] =
+    "Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the\n"
+    "interval velocity over each sample step is vint = sqrt(dw / dt),\n"
+    "and the first sample keeps its rms value. inv=y is the exact\n"
+    "discrete inverse, accumulating w from interval velocities, so\n"
+    "dix inv=y then dix returns the profile it was given. Every input\n"
+    "velocity must be positive, the time axis must start at or after\n"
+    "zero, and an rms profile that falls fast enough to make a squared\n"
+    "interval velocity negative is refused by name of the sample,\n"
+    "never clamped into something that looks plausible. Each trace of\n"
+    "a multi-trace input is treated on its own. Float data only; run\n"
+    "dd first for anything else.\n";
+static const char *const usage_dix[] = {
+    "" GB_CLI_PREFIX "dix vrms.rsf vint.rsf",
+    "" GB_CLI_PREFIX "dix inv=y < vint.rsf > vrms.rsf",
+};
+static const gb_input inputs_dix[] = {
+    { "vrms.rsf", "one", "float",
+      "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named" },
+};
+static const gb_example examples_dix[] = {
+    { "Two layers by hand: vrms 1 and sqrt(5/2) on t = 1, 2 give vint 1 and 2",
+      "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=1,1.5811388 | " GB_CLI_PREFIX "dix | " GB_CLI_PREFIX "disfil",
+      "0:             1            2", 0 },
+    { "An rms profile that falls too fast is refused",
+      "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | " GB_CLI_PREFIX "dix",
+      "negative squared interval velocity", 1 },
+};
+static const char *const refs_dix[] = {
+    "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86.",
+};
+
 static const gb_param params_envelope[] = {
     { "hilbert", "bool", "false",
       "write the quadrature trace H(x) instead of the envelope" },
@@ -2204,6 +2240,12 @@ const gb_tool gb_tools[] = {
       inputs_disfil, NP(inputs_disfil),
       examples_disfil, NP(examples_disfil),
       NULL, 0, 0, gb_tool_disfil },
+    { "dix",       "Interval velocity from rms velocity, and back.",
+      desc_dix, usage_dix, NP(usage_dix),
+      params_dix, NP(params_dix),
+      inputs_dix, NP(inputs_dix),
+      examples_dix, NP(examples_dix),
+      refs_dix, NP(refs_dix), 0, gb_tool_dix },
     { "envelope",  "The envelope of each trace, or its Hilbert quadrature.",
       desc_envelope, usage_envelope, NP(usage_envelope),
       params_envelope, NP(params_envelope),

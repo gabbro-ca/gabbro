@@ -1924,6 +1924,43 @@ def test_velan(build, work):
               int(np.argmax(row)) == 4, f'panel row {row}')
 
 
+## ---- dix -----------------------------------------------------------
+## both directions against their numpy one-liners on a smooth
+## profile, and the exact round trip.
+
+def test_dix(build, work):
+    n1, d1, o1 = 40, 0.05, 0.05
+    t = o1 + d1 * np.arange(n1)
+    vint = (1500.0 + 900.0 * t + 200.0 * np.sin(3 * t)).astype('=f4')
+    vrms_w = np.concatenate([[o1 * float(vint[0]) ** 2],
+                             np.zeros(n1 - 1)])
+    for i in range(1, n1):
+        vrms_w[i] = vrms_w[i - 1] + float(vint[i]) ** 2 * d1
+    vrms = np.sqrt(vrms_w / t)
+    vrms[0] = vint[0]
+
+    vsrc = work / 'dix_vint.rsf'
+    write_input(vsrc, vint, [rsf.Axis(n1, d1, o1, 'Time', 's')])
+    mid = work / 'dix_vrms.rsf'
+    back = work / 'dix_back.rsf'
+
+    p = run(build, 'dix', 'inv=y', vsrc, out=mid)
+    check('dix inv=y runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(mid)
+        check('dix inv=y matches the cumulative rms',
+              np.allclose(got, vrms, rtol=1e-6, atol=1e-3),
+              f'max diff {np.max(np.abs(got - vrms))}')
+
+    q = run(build, 'dix', mid, out=back)
+    check('dix runs on the rms it made', q.returncode == 0, q.stderr)
+    if q.returncode == 0:
+        got = read_output(back)
+        check('dix round-trips the interval profile',
+              np.allclose(got, vint, rtol=1e-4, atol=1e-2),
+              f'max diff {np.max(np.abs(got - vint))}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -2015,6 +2052,7 @@ def main():
         test_nmo(build, work)
         test_inmo(build, work)
         test_velan(build, work)
+        test_dix(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

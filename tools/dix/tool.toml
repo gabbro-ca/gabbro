@@ -1,0 +1,71 @@
+# the dix tool: Interval velocity from rms velocity, and back.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "dix"
+summary = "Interval velocity from rms velocity, and back."
+
+usage = [
+    "{gb}dix vrms.rsf vint.rsf",
+    "{gb}dix inv=y < vint.rsf > vrms.rsf",
+]
+
+description = """
+Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the
+interval velocity over each sample step is vint = sqrt(dw / dt),
+and the first sample keeps its rms value. inv=y is the exact
+discrete inverse, accumulating w from interval velocities, so
+dix inv=y then dix returns the profile it was given. Every input
+velocity must be positive, the time axis must start at or after
+zero, and an rms profile that falls fast enough to make a squared
+interval velocity negative is refused by name of the sample,
+never clamped into something that looks plausible. Each trace of
+a multi-trace input is treated on its own. Float data only; run
+dd first for anything else.
+"""
+
+references = [
+    "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86.",
+]
+
+[[input]]
+name   = "vrms.rsf"
+count  = "one"
+format = "float"
+doc    = "velocity traces along axis 1, rms for the forward, interval for inv=y; stdin when no file is named"
+
+[[example]]
+title   = "Two layers by hand: vrms 1 and sqrt(5/2) on t = 1, 2 give vint 1 and 2"
+cmd     = "{gb}spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=1,1.5811388 | {gb}dix | {gb}disfil"
+expect  = "0:             1            2"
+
+[[example]]
+title   = "An rms profile that falls too fast is refused"
+cmd     = "{gb}spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | {gb}dix"
+expect  = "negative squared interval velocity"
+refuses = true
+
+[[param]]
+name = "inv"
+type = "bool"
+default = "false"
+doc  = "inverse: interval velocity in, rms velocity out"

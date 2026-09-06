@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `96410a0` (2026-09-05) tools: velan, semblance velocity analysis of a CMP gather
 - `bac3628` (2026-09-05) tools: inmo, inverse normal moveout
 - `3f35780` (2026-09-05) tools: nmo, normal moveout correction of a CMP gather
 - `9ceb522` (2026-09-05) docs: the progress record carries item 4

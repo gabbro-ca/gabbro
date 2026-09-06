@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
+_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -44,6 +44,7 @@ _gb_params() {
     dd) echo "type= form= data_format=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
     disfil) echo "number= count=" ;;
+    dix) echo "inv=" ;;
     envelope) echo "hilbert=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
@@ -110,6 +111,7 @@ complete -o nospace -o filenames -F _gb_complete gbcut
 complete -o nospace -o filenames -F _gb_complete gbdd
 complete -o nospace -o filenames -F _gb_complete gbdeco
 complete -o nospace -o filenames -F _gb_complete gbdisfil
+complete -o nospace -o filenames -F _gb_complete gbdix
 complete -o nospace -o filenames -F _gb_complete gbenvelope
 complete -o nospace -o filenames -F _gb_complete gbfft1
 complete -o nospace -o filenames -F _gb_complete gbfft3

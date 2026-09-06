@@ -307,6 +307,16 @@ def disfil(
     })
 
 
+def dix(
+    *,
+    inv=None,
+):
+    '''Interval velocity from rms velocity, and back. see docs/tools/dix.md.'''
+    return _pack('dix', {
+        'inv': inv,
+    })
+
+
 def envelope(
     *,
     hilbert=None,

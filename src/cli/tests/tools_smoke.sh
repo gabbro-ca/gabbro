@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "47" \
+check "list names every tool" "48" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1421,6 +1421,24 @@ check "velan refuses a scan with no velocity axis" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"velan > /dev/null 2>&1; echo $?)"
 check "velan refuses a zero starting velocity" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"velan v0=0 dv=1 nv=2 > /dev/null 2>&1; echo $?)"
+
+# ---- dix -----------------------------------------------------------
+# two layers by hand on t = 1, 2: vrms = 1 and sqrt(5/2) give
+# vint = 1 and 2; a constant is its own interval velocity; the
+# discrete inverse round-trips exactly.
+check "dix reads the two-layer case" \
+    "   0:             1            2" \
+    "$("$GB"spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=1,1.5811388 | "$GB"dix | "$GB"disfil)"
+check "dix of a constant is the constant" \
+    "   0:             2            2            2" \
+    "$("$GB"spike n1=3 d1=1 o1=0 mag=2 | "$GB"dix | "$GB"disfil)"
+check "dix inv=y then dix round-trips" \
+    "   0:             1            2" \
+    "$("$GB"spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=1,2 | "$GB"dix inv=y | "$GB"dix | "$GB"disfil)"
+check "dix refuses a profile that falls too fast" "1" \
+    "$("$GB"spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | "$GB"dix > /dev/null 2>&1; echo $?)"
+check "dix refuses a zero velocity" "1" \
+    "$("$GB"spike n1=2 mag=0 | "$GB"dix > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \
