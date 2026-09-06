@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd disfil fft1 fft3 gain headermath histogram in interleave mask math mutter noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp wavelet window"
+_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd disfil fft1 fft3 filter gain headermath histogram in interleave mask math mutter noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -45,6 +45,7 @@ _gb_params() {
     disfil) echo "number= count=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
+    filter) echo "f= a=" ;;
     gain) echo "tpow= epow= gpow=" ;;
     headermath) echo "expr=" ;;
     histogram) echo "n1= min= max=" ;;
@@ -105,6 +106,7 @@ complete -o nospace -o filenames -F _gb_complete gbdd
 complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbfft1
 complete -o nospace -o filenames -F _gb_complete gbfft3
+complete -o nospace -o filenames -F _gb_complete gbfilter
 complete -o nospace -o filenames -F _gb_complete gbgain
 complete -o nospace -o filenames -F _gb_complete gbheadermath
 complete -o nospace -o filenames -F _gb_complete gbhistogram

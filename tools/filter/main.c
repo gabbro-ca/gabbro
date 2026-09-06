@@ -1,0 +1,265 @@
+/* the filter tool: Shape the spectrum with a piecewise-linear amplitude response.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "pocketfft/pocketfft.h"
+#include "tools.h"
+
+#define MAX_PTS 128
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "filter: %s\n", msg);
+    return 1;
+}
+
+static int count_list(const char *s)
+{
+    int n = 1;
+
+    for (; *s; s++)
+        if (*s == ',') n++;
+    return n;
+}
+
+/* the response at frequency f: the straight line between the
+ * breakpoints around it, flat beyond the ends. */
+static double response(double f, const double *fp, const double *ap,
+                       int np)
+{
+    int k;
+
+    if (f <= fp[0])      return ap[0];
+    if (f >= fp[np - 1]) return ap[np - 1];
+    for (k = 1; k < np; k++)
+        if (f <= fp[k])
+            return ap[k - 1] + (ap[k] - ap[k - 1])
+                 * (f - fp[k - 1]) / (fp[k] - fp[k - 1]);
+    return ap[np - 1];
+}
+
+/* fftpack's half-complex order, r0 r1 i1 r2 i2 ... (r_{n/2}): scale
+ * the bin holding frequency k/(n d) by h[k]. */
+static void scale_half(double *hc, const double *h, int n)
+{
+    int k;
+
+    hc[0] *= h[0];
+    for (k = 1; 2 * k < n; k++) {
+        hc[2 * k - 1] *= h[k];
+        hc[2 * k]     *= h[k];
+    }
+    if (n % 2 == 0) hc[n - 1] *= h[n / 2];
+}
+
+int gb_tool_filter(int argc, char **argv)
+{
+    gb_args   a;
+    gb_error  e;
+    gb_file  *in   = NULL;
+    gb_file  *out  = NULL;
+    float    *data = NULL;
+    double   *hc   = NULL;
+    double   *h    = NULL;
+    rfft_plan plan = NULL;
+    gb_axis   ax1;
+    double    fp[MAX_PTS], ap[MAX_PTS];
+    double    nyq;
+    int       np, na, nin, nc, k, i, constant;
+    int64_t   total, ntr, tr;
+    ssize_t   got;
+    int       rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("filter"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("filter", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("filter"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("filter %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("filter"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    if (!gbcli_has(&a, "f") || !gbcli_has(&a, "a")) {
+        rc = fail_msg("f= and a= name the breakpoints; both are needed");
+        goto done;
+    }
+    np = count_list(gbcli_str(&a, "f", ""));
+    na = count_list(gbcli_str(&a, "a", ""));
+    if (np != na) {
+        fprintf(stderr, "filter: f= holds %d breakpoints and a= holds "
+                "%d; one amplitude per frequency\n", np, na);
+        rc = 1;
+        goto done;
+    }
+    if (np < 2) {
+        rc = fail_msg("one breakpoint is a constant; give at least two");
+        goto done;
+    }
+    if (np > MAX_PTS) {
+        fprintf(stderr, "filter: %d breakpoints; at most %d\n",
+                np, MAX_PTS);
+        rc = 1;
+        goto done;
+    }
+    if (gbcli_list("filter", "f", gbcli_str(&a, "f", ""), np, fp) != 0 ||
+        gbcli_list("filter", "a", gbcli_str(&a, "a", ""), np, ap) != 0) {
+        rc = 1;
+        goto done;
+    }
+    if (fp[0] < 0.0) {
+        rc = fail_msg("a breakpoint frequency must not be negative");
+        goto done;
+    }
+    constant = 1;
+    for (k = 0; k < np; k++) {
+        if (k > 0 && fp[k] <= fp[k - 1]) {
+            rc = fail_msg("f= must ascend strictly");
+            goto done;
+        }
+        if (ap[k] < 0.0) {
+            rc = fail_msg("a breakpoint amplitude must not be negative");
+            goto done;
+        }
+        if (ap[k] != ap[0]) constant = 0;
+    }
+    if (constant) {
+        rc = fail_msg("every amplitude is the same, a plain scale; "
+                      "scale does that without a transform");
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("filter", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+
+    ax1 = gb_axis_get(in, 1);
+    nin = ax1.n;
+    if (gb_ndim(in) < 1 || nin < 2) {
+        rc = fail_msg("axis 1 needs at least two samples to filter");
+        goto done;
+    }
+    if (!(ax1.d > 0.0)) {
+        rc = fail_msg("axis 1 has no positive sampling interval (d1); "
+                      "put d1= first");
+        goto done;
+    }
+    nyq = 1.0 / (2.0 * ax1.d);
+    if (fp[np - 1] > nyq) {
+        fprintf(stderr, "filter: f=%g is past the Nyquist 1/(2 d1) = "
+                "%g, a frequency the data cannot hold\n", fp[np - 1], nyq);
+        rc = 1;
+        goto done;
+    }
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to filter");
+        goto done;
+    }
+    ntr  = total / nin;
+    nc   = nin / 2 + 1;
+    data = malloc((size_t)total * sizeof *data);
+    hc   = malloc((size_t)nin * sizeof *hc);
+    h    = malloc((size_t)nc * sizeof *h);
+    plan = make_rfft_plan((size_t)nin);
+    if (data == NULL || hc == NULL || h == NULL || plan == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    for (k = 0; k < nc; k++)
+        h[k] = response((double)k / ((double)nin * ax1.d), fp, ap, np);
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("filter", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    for (tr = 0; tr < ntr; tr++) {
+        float *trace = data + tr * nin;
+
+        for (i = 0; i < nin; i++) hc[i] = trace[i];
+        if (rfft_forward(plan, hc, 1.0) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        scale_half(hc, h, nin);
+        if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("filter", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("filter"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("filter", &e);
+        goto done;
+    }
+    if (gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("filter", &e);
+        goto done;
+    }
+    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
+        rc = gbcli_fail("filter", &e);
+        goto done;
+    }
+
+done:
+    free(data);
+    free(hc);
+    free(h);
+    if (plan) destroy_rfft_plan(plan);
+    gb_close(in, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("filter", &e);
+    gbcli_free(&a);
+    return rc;
+}

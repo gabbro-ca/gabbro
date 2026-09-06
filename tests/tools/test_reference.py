@@ -1533,6 +1533,44 @@ def test_bandpass(build, work):
         check(f'bandpass {" ".join(args)} matches numpy', ok, detail)
 
 
+## ---- filter --------------------------------------------------------
+## the piecewise-linear response against numpy.interp over rfftfreq,
+## trapezoid and notch, flat beyond the ends.
+
+def test_filter(build, work):
+    rng = np.random.default_rng(20260918)
+    arr = rng.standard_normal((4, 64)).astype('=f4')
+    src = work / 'flt_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(64, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+
+    for args, fpts, apts in [
+        (['f=5,10,40,50', 'a=0,1,1,0'],
+         [5, 10, 40, 50],  [0, 1, 1, 0]),
+        (['f=20,30,40', 'a=1,0,1'],
+         [20, 30, 40],     [1, 0, 1]),
+        (['f=0,100', 'a=1,0'],
+         [0, 100],         [1, 0]),
+    ]:
+        out = work / 'flt_out.rsf'
+        p = run(build, 'filter', *args, src, out=out)
+        check(f'filter {" ".join(args)} runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        f = np.fft.rfftfreq(64, 0.004)
+        h = np.interp(f, fpts, apts)
+        ref = np.fft.irfft(np.fft.rfft(arr.astype('=f8')) * h, 64)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'filter {" ".join(args)} matches numpy', ok, detail)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1618,6 +1656,7 @@ def main():
         test_histogram(build, work)
         test_quantile(build, work)
         test_bandpass(build, work)
+        test_filter(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

@@ -41,6 +41,7 @@ int gb_tool_dd        (int argc, char **argv);
 int gb_tool_disfil    (int argc, char **argv);
 int gb_tool_fft1      (int argc, char **argv);
 int gb_tool_fft3      (int argc, char **argv);
+int gb_tool_filter    (int argc, char **argv);
 int gb_tool_gain      (int argc, char **argv);
 int gb_tool_headermath(int argc, char **argv);
 int gb_tool_histogram (int argc, char **argv);

@@ -107,6 +107,11 @@ reference binaries show, verified black-box during development.
   there is no minimum-phase option. `flo=`/`fhi=` are corners at
   1/sqrt(2), `nlo=`/`nhi=` the orders, and a call with no corner,
   a corner at or past Nyquist, or an empty band is refused.
+- **`filter` is the piecewise-linear amplitude response**: `f=` and
+  `a=` matched breakpoint lists, flat beyond the ends, zero phase.
+  Mismatched lists, unsorted or past-Nyquist frequencies, negative
+  amplitudes, and a response that is one constant everywhere (that
+  is `scale`) are refused.
 
 ## Strictness the reference lacks
 

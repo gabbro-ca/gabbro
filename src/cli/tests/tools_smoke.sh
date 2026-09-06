@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "41" \
+check "list names every tool" "42" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1315,6 +1315,24 @@ check "bandpass refuses a corner past Nyquist" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass fhi=0.6 > /dev/null 2>&1; echo $?)"
 check "bandpass refuses an empty band" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass flo=0.3 fhi=0.2 > /dev/null 2>&1; echo $?)"
+
+# ---- filter --------------------------------------------------------
+# the cosine at f = 0.25: a ramp response through one there leaves
+# it alone, and a descending ramp through a half halves it.
+check "filter through one leaves the cosine alone" \
+    "   0:             1            0           -1            0            1" \
+    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"filter f=0,0.5 a=0,2 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+check "filter through a half halves the cosine" \
+    "   0:           0.5            0         -0.5            0          0.5" \
+    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"filter f=0,0.25,0.5 a=1,0.5,0 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+check "filter refuses mismatched lists" "1" \
+    "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,0.25,0.5 a=1,0 > /dev/null 2>&1; echo $?)"
+check "filter refuses frequencies out of order" "1" \
+    "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,0.25,0.1 a=1,0,1 > /dev/null 2>&1; echo $?)"
+check "filter refuses a constant response" "1" \
+    "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,0.5 a=1,1 > /dev/null 2>&1; echo $?)"
+check "filter refuses a breakpoint past Nyquist" "1" \
+    "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,2 a=1,0 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

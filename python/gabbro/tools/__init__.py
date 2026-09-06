@@ -327,6 +327,18 @@ def fft3(
     })
 
 
+def filter(
+    *,
+    f=None,
+    a=None,
+):
+    '''Shape the spectrum with a piecewise-linear amplitude response. see docs/tools/filter.md.'''
+    return _pack('filter', {
+        'f': f,
+        'a': a,
+    })
+
+
 def gain(
     *,
     tpow=None,

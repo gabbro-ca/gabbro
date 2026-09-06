@@ -676,6 +676,45 @@ static const char *const refs_fft3[] = {
     "Swarztrauber, P. N., 1982, Vectorizing the FFTs, in Rodrigue, G., ed., Parallel Computations: Academic Press, 51-83 (the FFTPACK complex transform PocketFFT descends from).",
 };
 
+static const gb_param params_filter[] = {
+    { "f", "string", "none",
+      "breakpoint frequencies, comma-separated, strictly ascending, "
+      "at or below Nyquist" },
+    { "a", "string", "none",
+      "breakpoint amplitudes, comma-separated, one per frequency, "
+      "none negative" },
+};
+static const char desc_filter[] =
+    "f= and a= are matched lists of breakpoints: at frequency f[k] the\n"
+    "amplitude response is a[k], between breakpoints it is the straight\n"
+    "line, and beyond the ends it stays flat at the first and last\n"
+    "amplitudes. Each trace's spectrum is scaled by that response and\n"
+    "transformed back, zero phase, the same machinery as bandpass; the\n"
+    "classic trapezoid is f=f1,f2,f3,f4 a=0,1,1,0. The frequencies\n"
+    "must ascend strictly and stay at or below the Nyquist 1/(2 d1),\n"
+    "the amplitudes must not be negative, the lists must match in\n"
+    "length with at least two points, and a response that is one\n"
+    "constant everywhere is refused: that is a scale, and scale does\n"
+    "it without a transform. The multiplication is circular in time;\n"
+    "taper first when edge wrap matters. Float data only; run dd first\n"
+    "for anything else.\n";
+static const char *const usage_filter[] = {
+    "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "filter f=... a=... < in.rsf > out.rsf",
+};
+static const gb_input inputs_filter[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named. axis 1 needs a positive d1" },
+};
+static const gb_example examples_filter[] = {
+    { "A ramp response through one leaves a cosine at that frequency alone",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "filter f=0,0.5 a=0,2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "0:             1            0           -1            0            1", 0 },
+    { "Mismatched lists are refused",
+      "" GB_CLI_PREFIX "spike n1=8 d1=1 | " GB_CLI_PREFIX "filter f=0,0.25,0.5 a=1,0",
+      "f= holds 3 breakpoints and a= holds 2", 1 },
+};
+
 static const gb_param params_gain[] = {
     { "tpow", "float", "0",
       "multiply by t^tpow; samples at t <= 0 go to zero when tpow "
@@ -1948,6 +1987,12 @@ const gb_tool gb_tools[] = {
       inputs_fft3, NP(inputs_fft3),
       examples_fft3, NP(examples_fft3),
       refs_fft3, NP(refs_fft3), 0, gb_tool_fft3 },
+    { "filter",    "Shape the spectrum with a piecewise-linear amplitude response.",
+      desc_filter, usage_filter, NP(usage_filter),
+      params_filter, NP(params_filter),
+      inputs_filter, NP(inputs_filter),
+      examples_filter, NP(examples_filter),
+      NULL, 0, 0, gb_tool_filter },
     { "gain",      "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
       desc_gain, usage_gain, NP(usage_gain),
       params_gain, NP(params_gain),
