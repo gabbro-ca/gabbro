@@ -13,7 +13,10 @@ gbwindow n1=400 j2=2 < in.rsf > out.rsf
 Each output axis starts at o+f*d and is sampled at j*d.
 An explicit f or n wins over min or max. A window that
 selects nothing, or reaches outside the input, is refused
-before the output exists.
+before the output exists. On a header table, rows= keeps
+axis-1 rows by the names key1=, key2=, ... give them, in
+the order listed, renamed key1..keym in the output; it
+replaces f1, j1, n1, min1, and max1.
 
 ## Inputs
 
@@ -70,6 +73,7 @@ before the output exists.
 | `max7=` | float | axis end | highest coordinate to keep on axis 7, inclusive; n7 wins when both are given |
 | `max8=` | float | axis end | highest coordinate to keep on axis 8, inclusive; n8 wins when both are given |
 | `max9=` | float | axis end | highest coordinate to keep on axis 9, inclusive; n9 wins when both are given |
+| `rows=` | string | `-` | axis-1 rows to keep by name, comma-separated, in the order given; needs the keyN= row names of a header table; excludes n1, f1, j1, min1, max1 |
 | `squeeze=` | bool | true | move length-1 axes behind the others |
 
 ## Examples
@@ -98,6 +102,30 @@ refuses with:
 
 ```
 wants more than the axis holds
+```
+
+**Header rows by name, kept in the order asked**
+
+```sh
+gbspike n1=4 n2=2 d1=1 | gbmath expr=x1 | gbput key1=year key2=day key3=hour key4=minute | gbwindow rows=hour,minute | gbdisfil
+```
+
+prints:
+
+```
+2            3            2            3
+```
+
+**A name no key holds is refused**
+
+```sh
+gbspike n1=2 | gbput key1=year | gbwindow rows=offset
+```
+
+refuses with:
+
+```
+no key1=..key2= holds it
 ```
 
 Every tool also takes the universal options (`gbwindow --help` lists them); `gbwindow --describe` emits this whole reference as json, `gb doc window` prints it.

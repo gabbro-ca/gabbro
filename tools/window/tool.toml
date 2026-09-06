@@ -34,7 +34,10 @@ description = """
 Each output axis starts at o+f*d and is sampled at j*d.
 An explicit f or n wins over min or max. A window that
 selects nothing, or reaches outside the input, is refused
-before the output exists.
+before the output exists. On a header table, rows= keeps
+axis-1 rows by the names key1=, key2=, ... give them, in
+the order listed, renamed key1..keym in the output; it
+replaces f1, j1, n1, min1, and max1.
 """
 
 [[input]]
@@ -52,6 +55,17 @@ expect  = "n1=3           d1=0.1         o1=0.2"
 title   = "A window past the end is refused before anything is written"
 cmd     = "{gb}spike n1=10 | {gb}window f1=8 n1=5"
 expect  = "wants more than the axis holds"
+refuses = true
+
+[[example]]
+title   = "Header rows by name, kept in the order asked"
+cmd     = "{gb}spike n1=4 n2=2 d1=1 | {gb}math expr=x1 | {gb}put key1=year key2=day key3=hour key4=minute | {gb}window rows=hour,minute | {gb}disfil"
+expect  = "2            3            2            3"
+
+[[example]]
+title   = "A name no key holds is refused"
+cmd     = "{gb}spike n1=2 | {gb}put key1=year | {gb}window rows=offset"
+expect  = "no key1=..key2= holds it"
 refuses = true
 
 [[param]]
@@ -323,6 +337,11 @@ name = "max9"
 type = "float"
 default = "axis end"
 doc  = "highest coordinate to keep on axis 9, inclusive; n9 wins when both are given"
+
+[[param]]
+name = "rows"
+type = "string"
+doc  = "axis-1 rows to keep by name, comma-separated, in the order given; needs the keyN= row names of a header table; excludes n1, f1, j1, min1, max1"
 
 [[param]]
 name = "squeeze"

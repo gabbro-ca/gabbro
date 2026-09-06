@@ -1637,122 +1637,129 @@ static const char *const refs_wavelet[] = {
 };
 
 static const gb_param params_window[] = {
-    { "n1",      "int",   "all that remain", "samples to keep on axis 1" },
-    { "n2",      "int",   "all that remain", "samples to keep on axis 2" },
-    { "n3",      "int",   "all that remain", "samples to keep on axis 3" },
-    { "n4",      "int",   "all that remain", "samples to keep on axis 4" },
-    { "n5",      "int",   "all that remain", "samples to keep on axis 5" },
-    { "n6",      "int",   "all that remain", "samples to keep on axis 6" },
-    { "n7",      "int",   "all that remain", "samples to keep on axis 7" },
-    { "n8",      "int",   "all that remain", "samples to keep on axis 8" },
-    { "n9",      "int",   "all that remain", "samples to keep on axis 9" },
-    { "f1",      "int",   "0",
+    { "n1",      "int",    "all that remain", "samples to keep on axis 1" },
+    { "n2",      "int",    "all that remain", "samples to keep on axis 2" },
+    { "n3",      "int",    "all that remain", "samples to keep on axis 3" },
+    { "n4",      "int",    "all that remain", "samples to keep on axis 4" },
+    { "n5",      "int",    "all that remain", "samples to keep on axis 5" },
+    { "n6",      "int",    "all that remain", "samples to keep on axis 6" },
+    { "n7",      "int",    "all that remain", "samples to keep on axis 7" },
+    { "n8",      "int",    "all that remain", "samples to keep on axis 8" },
+    { "n9",      "int",    "all that remain", "samples to keep on axis 9" },
+    { "f1",      "int",    "0",
       "first sample to keep on axis 1, 0-based; negative counts "
       "from the end" },
-    { "f2",      "int",   "0",
+    { "f2",      "int",    "0",
       "first sample to keep on axis 2, 0-based; negative counts "
       "from the end" },
-    { "f3",      "int",   "0",
+    { "f3",      "int",    "0",
       "first sample to keep on axis 3, 0-based; negative counts "
       "from the end" },
-    { "f4",      "int",   "0",
+    { "f4",      "int",    "0",
       "first sample to keep on axis 4, 0-based; negative counts "
       "from the end" },
-    { "f5",      "int",   "0",
+    { "f5",      "int",    "0",
       "first sample to keep on axis 5, 0-based; negative counts "
       "from the end" },
-    { "f6",      "int",   "0",
+    { "f6",      "int",    "0",
       "first sample to keep on axis 6, 0-based; negative counts "
       "from the end" },
-    { "f7",      "int",   "0",
+    { "f7",      "int",    "0",
       "first sample to keep on axis 7, 0-based; negative counts "
       "from the end" },
-    { "f8",      "int",   "0",
+    { "f8",      "int",    "0",
       "first sample to keep on axis 8, 0-based; negative counts "
       "from the end" },
-    { "f9",      "int",   "0",
+    { "f9",      "int",    "0",
       "first sample to keep on axis 9, 0-based; negative counts "
       "from the end" },
-    { "j1",      "int",   "1",
+    { "j1",      "int",    "1",
       "keep every j-th sample on axis 1" },
-    { "j2",      "int",   "1",
+    { "j2",      "int",    "1",
       "keep every j-th sample on axis 2" },
-    { "j3",      "int",   "1",
+    { "j3",      "int",    "1",
       "keep every j-th sample on axis 3" },
-    { "j4",      "int",   "1",
+    { "j4",      "int",    "1",
       "keep every j-th sample on axis 4" },
-    { "j5",      "int",   "1",
+    { "j5",      "int",    "1",
       "keep every j-th sample on axis 5" },
-    { "j6",      "int",   "1",
+    { "j6",      "int",    "1",
       "keep every j-th sample on axis 6" },
-    { "j7",      "int",   "1",
+    { "j7",      "int",    "1",
       "keep every j-th sample on axis 7" },
-    { "j8",      "int",   "1",
+    { "j8",      "int",    "1",
       "keep every j-th sample on axis 8" },
-    { "j9",      "int",   "1",
+    { "j9",      "int",    "1",
       "keep every j-th sample on axis 9" },
-    { "min1",    "float", "axis start",
+    { "min1",    "float",  "axis start",
       "lowest coordinate to keep on axis 1, inclusive; f1 wins when "
       "both are given" },
-    { "min2",    "float", "axis start",
+    { "min2",    "float",  "axis start",
       "lowest coordinate to keep on axis 2, inclusive; f2 wins when "
       "both are given" },
-    { "min3",    "float", "axis start",
+    { "min3",    "float",  "axis start",
       "lowest coordinate to keep on axis 3, inclusive; f3 wins when "
       "both are given" },
-    { "min4",    "float", "axis start",
+    { "min4",    "float",  "axis start",
       "lowest coordinate to keep on axis 4, inclusive; f4 wins when "
       "both are given" },
-    { "min5",    "float", "axis start",
+    { "min5",    "float",  "axis start",
       "lowest coordinate to keep on axis 5, inclusive; f5 wins when "
       "both are given" },
-    { "min6",    "float", "axis start",
+    { "min6",    "float",  "axis start",
       "lowest coordinate to keep on axis 6, inclusive; f6 wins when "
       "both are given" },
-    { "min7",    "float", "axis start",
+    { "min7",    "float",  "axis start",
       "lowest coordinate to keep on axis 7, inclusive; f7 wins when "
       "both are given" },
-    { "min8",    "float", "axis start",
+    { "min8",    "float",  "axis start",
       "lowest coordinate to keep on axis 8, inclusive; f8 wins when "
       "both are given" },
-    { "min9",    "float", "axis start",
+    { "min9",    "float",  "axis start",
       "lowest coordinate to keep on axis 9, inclusive; f9 wins when "
       "both are given" },
-    { "max1",    "float", "axis end",
+    { "max1",    "float",  "axis end",
       "highest coordinate to keep on axis 1, inclusive; n1 wins "
       "when both are given" },
-    { "max2",    "float", "axis end",
+    { "max2",    "float",  "axis end",
       "highest coordinate to keep on axis 2, inclusive; n2 wins "
       "when both are given" },
-    { "max3",    "float", "axis end",
+    { "max3",    "float",  "axis end",
       "highest coordinate to keep on axis 3, inclusive; n3 wins "
       "when both are given" },
-    { "max4",    "float", "axis end",
+    { "max4",    "float",  "axis end",
       "highest coordinate to keep on axis 4, inclusive; n4 wins "
       "when both are given" },
-    { "max5",    "float", "axis end",
+    { "max5",    "float",  "axis end",
       "highest coordinate to keep on axis 5, inclusive; n5 wins "
       "when both are given" },
-    { "max6",    "float", "axis end",
+    { "max6",    "float",  "axis end",
       "highest coordinate to keep on axis 6, inclusive; n6 wins "
       "when both are given" },
-    { "max7",    "float", "axis end",
+    { "max7",    "float",  "axis end",
       "highest coordinate to keep on axis 7, inclusive; n7 wins "
       "when both are given" },
-    { "max8",    "float", "axis end",
+    { "max8",    "float",  "axis end",
       "highest coordinate to keep on axis 8, inclusive; n8 wins "
       "when both are given" },
-    { "max9",    "float", "axis end",
+    { "max9",    "float",  "axis end",
       "highest coordinate to keep on axis 9, inclusive; n9 wins "
       "when both are given" },
-    { "squeeze", "bool",  "true",
+    { "rows",    "string", NULL,
+      "axis-1 rows to keep by name, comma-separated, in the order "
+      "given; needs the keyN= row names of a header table; excludes "
+      "n1, f1, j1, min1, max1" },
+    { "squeeze", "bool",   "true",
       "move length-1 axes behind the others" },
 };
 static const char desc_window[] =
     "Each output axis starts at o+f*d and is sampled at j*d.\n"
     "An explicit f or n wins over min or max. A window that\n"
     "selects nothing, or reaches outside the input, is refused\n"
-    "before the output exists.\n";
+    "before the output exists. On a header table, rows= keeps\n"
+    "axis-1 rows by the names key1=, key2=, ... give them, in\n"
+    "the order listed, renamed key1..keym in the output; it\n"
+    "replaces f1, j1, n1, min1, and max1.\n";
 static const char *const usage_window[] = {
     "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",
@@ -1768,6 +1775,12 @@ static const gb_example examples_window[] = {
     { "A window past the end is refused before anything is written",
       "" GB_CLI_PREFIX "spike n1=10 | " GB_CLI_PREFIX "window f1=8 n1=5",
       "wants more than the axis holds", 1 },
+    { "Header rows by name, kept in the order asked",
+      "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 | " GB_CLI_PREFIX "math expr=x1 | " GB_CLI_PREFIX "put key1=year key2=day key3=hour key4=minute | " GB_CLI_PREFIX "window rows=hour,minute | " GB_CLI_PREFIX "disfil",
+      "2            3            2            3", 0 },
+    { "A name no key holds is refused",
+      "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "put key1=year | " GB_CLI_PREFIX "window rows=offset",
+      "no key1=..key2= holds it", 1 },
 };
 
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])

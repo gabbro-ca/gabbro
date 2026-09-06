@@ -47,6 +47,11 @@ int gb_tool_window(int argc, char **argv)
     size_t         esize;
     int64_t        ntr, t;
     int            ascii;
+    const char    *rows;
+    char          *rbuf  = NULL;  /* the rows= list, tokenized in place */
+    char         **rname = NULL;  /* selected row names, in given order */
+    int           *ridx  = NULL;  /* their 0-based axis-1 indices       */
+    int            nrows = 0;
     int            rc = 0;
 
     gb_error_clear(&e);
@@ -91,13 +96,75 @@ int gb_tool_window(int argc, char **argv)
         }
     }
 
+    /* rows= trades the f/j/n machinery on axis 1 for a gather of
+     * named rows, resolved against the input's key1=..keyN= names
+     * before the output exists. */
+    rows = gbcli_str(&a, "rows", NULL);
+    if (rows != NULL) {
+        static const char *excl[] = { "n1", "f1", "j1", "min1", "max1" };
+        gb_axis iax1 = gb_axis_get(in, 1);
+        char   *tok;
+
+        for (i = 0; i < 5; i++)
+            if (gbcli_has(&a, excl[i])) {
+                fprintf(stderr,
+                        "window: rows= replaces %s= on axis 1\n", excl[i]);
+                rc = 1;
+                goto done;
+            }
+
+        rbuf  = malloc(strlen(rows) + 1);
+        rname = malloc((strlen(rows) / 2 + 1) * sizeof *rname);
+        ridx  = malloc((strlen(rows) / 2 + 1) * sizeof *ridx);
+        if (rbuf == NULL || rname == NULL || ridx == NULL) {
+            fprintf(stderr, "window: out of memory\n");
+            rc = 1;
+            goto done;
+        }
+        strcpy(rbuf, rows);
+
+        for (tok = strtok(rbuf, ","); tok; tok = strtok(NULL, ",")) {
+            int k, hit = 0;
+
+            for (k = 1; k <= iax1.n; k++) {
+                char        key[32];
+                const char *val;
+
+                snprintf(key, sizeof key, "key%d", k);
+                if (gb_get_string(in, key, &val) && strcmp(val, tok) == 0) {
+                    rname[nrows] = tok;
+                    ridx[nrows]  = k - 1;
+                    nrows++;
+                    hit = 1;
+                    break;
+                }
+            }
+            if (!hit) {
+                fprintf(stderr,
+                        "window: rows= names \"%s\" but no key1=..key%d= "
+                        "holds it\n", tok, iax1.n);
+                rc = 1;
+                goto done;
+            }
+        }
+        if (nrows == 0) {
+            fprintf(stderr, "window: rows= names nothing\n");
+            rc = 1;
+            goto done;
+        }
+    }
+
     /* the whole window is settled and checked before the output
      * exists, so a refusal leaves nothing behind. */
     for (ax = 1; ax <= nd; ax++) {
         gb_axis iax = gb_axis_get(in, ax);
 
         nin[ax] = iax.n;
-        if (gbcli_axis_window(&a, "window", ax, iax, &w[ax]) != 0) {
+        if (ax == 1 && nrows > 0) {
+            w[1].f = ridx[0];
+            w[1].j = 1;
+            w[1].n = nrows;
+        } else if (gbcli_axis_window(&a, "window", ax, iax, &w[ax]) != 0) {
             rc = 1;
             goto done;
         }
@@ -113,7 +180,25 @@ int gb_tool_window(int argc, char **argv)
         rc = gbcli_fail("window", &e);
         goto done;
     }
-    if (gb_copy_meta(in, out, &e) != 0) {
+    /* a gather leaves the stale row names behind and renames the
+     * kept rows key1..keym, so the output is a header table whose
+     * names are true again. */
+    if (nrows > 0) {
+        if (gb_format_set(out, gb_format_get(in), &e) != 0 ||
+            gb_copy_meta_skip(in, out, "key", &e) != 0) {
+            rc = gbcli_fail("window", &e);
+            goto done;
+        }
+        for (i = 0; i < nrows; i++) {
+            char key[32];
+
+            snprintf(key, sizeof key, "key%d", i + 1);
+            if (gb_put_string(out, key, rname[i], &e) != 0) {
+                rc = gbcli_fail("window", &e);
+                goto done;
+            }
+        }
+    } else if (gb_copy_meta(in, out, &e) != 0) {
         rc = gbcli_fail("window", &e);
         goto done;
     }
@@ -196,10 +281,13 @@ int gb_tool_window(int argc, char **argv)
         }
         if (!keep) continue;
 
-        for (i = 0; i < w[1].n; i++)
-            memcpy(row + (size_t)i * esize,
-                   tr + ((size_t)w[1].f + (size_t)i * (size_t)w[1].j) * esize,
-                   esize);
+        for (i = 0; i < w[1].n; i++) {
+            size_t src = nrows > 0
+                       ? (size_t)ridx[i]
+                       : (size_t)w[1].f + (size_t)i * (size_t)w[1].j;
+
+            memcpy(row + (size_t)i * esize, tr + src * esize, esize);
+        }
         if (ascii)
             got = gb_write_floats(out, (const float *)(const void *)row,
                                   (size_t)w[1].n, &e);
@@ -211,6 +299,9 @@ int gb_tool_window(int argc, char **argv)
 done:
     free(tr);
     free(row);
+    free(rbuf);
+    free(rname);
+    free(ridx);
     gb_close(in, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("window", &e);
     gbcli_free(&a);

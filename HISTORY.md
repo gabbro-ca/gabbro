@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `149d07a` (2026-09-05) tools: histogram, every value counted into bins
 - `3e7063e` (2026-09-05) tools: correlate, traces onto a lag axis
 - `8a99d08` (2026-09-05) tools: convolve, each trace with a filter along axis 1
 - `67fee4b` (2026-09-05) tools: wavelet, the ricker and ormsby generator

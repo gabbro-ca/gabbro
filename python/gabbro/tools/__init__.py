@@ -993,6 +993,7 @@ def window(
     max7=None,
     max8=None,
     max9=None,
+    rows=None,
     squeeze=None,
 ):
     '''Keep a portion of a hypercube. see docs/tools/window.md.'''
@@ -1042,6 +1043,7 @@ def window(
         'max7': max7,
         'max8': max8,
         'max9': max9,
+        'rows': rows,
         'squeeze': squeeze,
     })
 
