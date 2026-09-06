@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr cat clip convolve correlate cp cut dd disfil fft1 fft3 gain headermath in interleave mask math mutter noise pad put resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp wavelet window"
+_gb_tools="add agc attr cat clip convolve correlate cp cut dd disfil fft1 fft3 gain headermath histogram in interleave mask math mutter noise pad put resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -46,6 +46,7 @@ _gb_params() {
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     gain) echo "tpow= epow= gpow=" ;;
     headermath) echo "expr=" ;;
+    histogram) echo "n1= min= max=" ;;
     in) echo "json=" ;;
     interleave) echo "axis=" ;;
     mask) echo "min= max=" ;;
@@ -103,6 +104,7 @@ complete -o nospace -o filenames -F _gb_complete gbfft1
 complete -o nospace -o filenames -F _gb_complete gbfft3
 complete -o nospace -o filenames -F _gb_complete gbgain
 complete -o nospace -o filenames -F _gb_complete gbheadermath
+complete -o nospace -o filenames -F _gb_complete gbhistogram
 complete -o nospace -o filenames -F _gb_complete gbin
 complete -o nospace -o filenames -F _gb_complete gbinterleave
 complete -o nospace -o filenames -F _gb_complete gbmask

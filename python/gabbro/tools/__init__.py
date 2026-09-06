@@ -335,6 +335,20 @@ def headermath(
     })
 
 
+def histogram(
+    *,
+    n1=None,
+    min=None,
+    max=None,
+):
+    '''Count every value of the input into bins. see docs/tools/histogram.md.'''
+    return _pack('histogram', {
+        'n1': n1,
+        'min': min,
+        'max': max,
+    })
+
+
 def in_(
     *,
     json=None,

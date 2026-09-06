@@ -92,6 +92,11 @@ reference binaries show, verified black-box during development.
   shift. The second input is one trace or the first's shape
   exactly; anything between is refused, as is a maxlag past any
   overlap.
+- **`histogram` is numpy.histogram on disk**: n1= equal bins over
+  [min=, max=] (the data's extremes unless said), each bin
+  [edge, next) with the top one closed, int counts on a bin-centre
+  axis. Values outside an explicit range are dropped with a tally
+  on stderr; a constant input with no explicit range is refused.
 
 ## Strictness the reference lacks
 

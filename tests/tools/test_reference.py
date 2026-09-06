@@ -1414,6 +1414,43 @@ def test_correlate(build, work):
           repr(f.axes[0]))
 
 
+## ---- histogram -----------------------------------------------------
+## integer counts against numpy.histogram, exact: same edges, same
+## closed top bin, same dropping of out-of-range values.
+
+def test_histogram(build, work):
+    rng = np.random.default_rng(20260915)
+    arr = rng.standard_normal((6, 200)).astype('=f4')
+    src = work / 'hst_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(200, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(6, 0.1, 0.0, None, None)])
+
+    for args, nbin, rng_ in [
+        (['n1=25'],                       25, None),
+        (['n1=50', 'min=-1', 'max=1'],    50, (-1.0, 1.0)),
+        (['n1=7', 'min=0'],               7,  (0.0, None)),
+    ]:
+        out = work / 'hst_out.rsf'
+        p = run(build, 'histogram', *args, src, out=out)
+        check(f'histogram {" ".join(args)} runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        lo = rng_[0] if rng_ and rng_[0] is not None else float(arr.min())
+        hi = rng_[1] if rng_ and rng_[1] is not None else float(arr.max())
+        ref, _ = np.histogram(arr.astype('=f8'), bins=nbin, range=(lo, hi))
+        got = read_output(out)
+        check(f'histogram {" ".join(args)} equals numpy.histogram',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'{got[:5]} vs {ref[:5]}')
+        f = rsf.RsfFile(out)
+        w = (hi - lo) / nbin
+        check(f'histogram {" ".join(args)} axis marks bin centres',
+              np.isclose(f.axes[0].d, w) and
+              np.isclose(f.axes[0].o, lo + w / 2), repr(f.axes[0]))
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1496,6 +1533,7 @@ def main():
         test_wavelet(build, work)
         test_convolve(build, work)
         test_correlate(build, work)
+        test_histogram(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

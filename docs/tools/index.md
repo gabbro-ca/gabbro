@@ -20,6 +20,7 @@
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbgain](gain.md) | Programmed gain along axis 1: t-power, exponential, and amplitude power. |
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
+| [gbhistogram](histogram.md) | Count every value of the input into bins. |
 | [gbin](in.md) | Report the shape, format, and size of a file. |
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |

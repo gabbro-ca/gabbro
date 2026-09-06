@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "38" \
+check "list names every tool" "39" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1260,6 +1260,26 @@ check "correlate refuses a lag past any overlap" "1" \
     "$("$GB"spike n1=3 d1=1 | "$GB"correlate "$WORK/cor_c.rsf" - maxlag=5 > /dev/null 2>&1; echo $?)"
 check "correlate refuses a shape that is neither one trace nor a match" "1" \
     "$("$GB"spike n1=3 n2=2 d1=1 | "$GB"correlate "$WORK/cor_a.rsf" - > /dev/null 2>&1; echo $?)"
+
+# ---- histogram -----------------------------------------------------
+# the ramp 0 1 2 3: two bins of [0,2) and [2,4] hold two each; four
+# unit bins hold one each; an explicit [1,3] drops 0 and 3.
+check "histogram bins the ramp two and two" \
+    "   0:             2            2" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"histogram n1=2 min=0 max=4 | "$GB"disfil)"
+check "histogram closes the top bin" \
+    "   0:             1            1            1            1" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"histogram n1=4 min=0 max=4 | "$GB"disfil)"
+check "histogram drops values outside an explicit range" \
+    "   0:             1            2" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"histogram n1=2 min=1 max=3 2>/dev/null | "$GB"disfil)"
+check "histogram writes int counts on a bin-centre axis" \
+    '    n1=2           d1=2           o1=1          label1="Value" ' \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"histogram n1=2 min=0 max=4 | "$GB"in | sed -n 4p)"
+check "histogram refuses a constant with no range" "1" \
+    "$("$GB"spike n1=4 | "$GB"histogram > /dev/null 2>&1; echo $?)"
+check "histogram refuses an empty range" "1" \
+    "$("$GB"spike n1=4 | "$GB"histogram n1=2 min=3 max=1 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

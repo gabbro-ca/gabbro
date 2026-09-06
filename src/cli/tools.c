@@ -694,6 +694,43 @@ static const gb_example examples_headermath[] = {
       "2            3            4", 0 },
 };
 
+static const gb_param params_histogram[] = {
+    { "n1",  "int",   "101",                "how many bins" },
+    { "min", "float", "the data's minimum",
+      "left edge of the first bin; values below it are dropped" },
+    { "max", "float", "the data's maximum",
+      "right edge of the last bin, which is closed; values above it "
+      "are dropped" },
+};
+static const char desc_histogram[] =
+    "The whole input, every axis flattened, is counted into n1= bins\n"
+    "of equal width across [min=, max=], which default to the data's\n"
+    "own extremes. The bins follow numpy.histogram: each spans\n"
+    "[edge, next edge) and the last is closed, so the maximum lands in\n"
+    "the top bin. With an explicit range, values outside it are\n"
+    "dropped from the count, and the tally printed on stderr says how\n"
+    "many. The output is one axis of n1 int counts whose coordinates\n"
+    "are the bin centres. A range with min at or above max is refused,\n"
+    "and so is a constant input with no explicit range, whose bins\n"
+    "would all be one point. Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_histogram[] = {
+    "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
+};
+static const gb_input inputs_histogram[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. every axis is flattened into the count" },
+};
+static const gb_example examples_histogram[] = {
+    { "The ramp 0 1 2 3 in two bins of two",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "histogram n1=2 min=0 max=4 | " GB_CLI_PREFIX "disfil",
+      "0:             2            2", 0 },
+    { "An empty range is refused",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "histogram n1=2 min=3 max=1",
+      "min=3 is not below max=1", 1 },
+};
+
 static const gb_param params_in[] = {
     { "json", "bool", "false",
       "emit one json object per file instead of the text report" },
@@ -1826,6 +1863,12 @@ const gb_tool gb_tools[] = {
       inputs_headermath, NP(inputs_headermath),
       examples_headermath, NP(examples_headermath),
       NULL, 0, 0, gb_tool_headermath },
+    { "histogram", "Count every value of the input into bins.",
+      desc_histogram, usage_histogram, NP(usage_histogram),
+      params_histogram, NP(params_histogram),
+      inputs_histogram, NP(inputs_histogram),
+      examples_histogram, NP(examples_histogram),
+      NULL, 0, 0, gb_tool_histogram },
     { "in",        "Report the shape, format, and size of a file.",
       desc_in, usage_in, NP(usage_in),
       params_in, NP(params_in),
