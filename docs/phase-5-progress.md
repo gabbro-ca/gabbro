@@ -28,10 +28,13 @@ hyperbolas at far offset, which is inmo's refusal working. slant
 is held to a dot-product test besides its numpy renditions; the
 3-4-5 triangle is the family's exact smoke fixture.
 
-Still open in item 5, the imaging half: stolt, phaseshift/gazdag,
-and kirchhoff/kirmig, each against a point diffractor or a
-closed-form image, plus radon proper if the parabolic transform
-is wanted beyond slant. Then items 6 and 7.
+The imaging half of item 5 (stolt, phaseshift/gazdag,
+kirchhoff/kirmig) is deferred by Aaron's ruling of 2026-09-06:
+lower importance now, and likely to be reshaped or superseded by
+the time imaging is wanted, so nobody should pick it up as "next"
+without a fresh word from him. radon proper (the parabolic
+transform beyond slant) defers with it. The line continues at
+item 6, the dip family (dip, pwd, pwsmooth), then item 7.
 
 ## 2026-09-06, mac: item 4 done, the spectral family is in
 
