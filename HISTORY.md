@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1ebbca8` (2026-09-05) docs: the imaging half of item 5 is deferred by ruling
 - `8c08677` (2026-09-05) docs: the progress record carries item 5's velocity half
 - `c916f92` (2026-09-05) tools: slant, the tau-p stack and its exact adjoint
 - `b1f9ba2` (2026-09-05) tools: dix, interval velocity from rms and back

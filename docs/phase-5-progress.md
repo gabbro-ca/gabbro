@@ -28,13 +28,18 @@ hyperbolas at far offset, which is inmo's refusal working. slant
 is held to a dot-product test besides its numpy renditions; the
 3-4-5 triangle is the family's exact smoke fixture.
 
-The imaging half of item 5 (stolt, phaseshift/gazdag,
-kirchhoff/kirmig) is deferred by Aaron's ruling of 2026-09-06:
-lower importance now, and likely to be reshaped or superseded by
-the time imaging is wanted, so nobody should pick it up as "next"
-without a fresh word from him. radon proper (the parabolic
-transform beyond slant) defers with it. The line continues at
-item 6, the dip family (dip, pwd, pwsmooth), then item 7.
+The imaging half of item 5 is deferred by Aaron's ruling of
+2026-09-06, and he has since given it its eventual shape: when
+imaging is wanted it will basically be RTM and ETRI (his words),
+living where PLAN sect. 7.7 already puts wave-equation imaging
+(the separate gabbro-wave / gabbro-image packages, not the core),
+plus maybe a small kirchhoff in the core for the simplicity of
+other tasks (a quick QC migration to lean on). stolt,
+phaseshift/gazdag, full kirmig, and radon proper stay on PLAN's
+list as options, not commitments, and nobody should pick any of
+them up as "next" without a fresh word from him. The line
+continues at item 6, the dip family (dip, pwd, pwsmooth), then
+item 7.
 
 ## 2026-09-06, mac: item 4 done, the spectral family is in
 
