@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "39" \
+check "list names every tool" "40" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1280,6 +1280,21 @@ check "histogram refuses a constant with no range" "1" \
     "$("$GB"spike n1=4 | "$GB"histogram > /dev/null 2>&1; echo $?)"
 check "histogram refuses an empty range" "1" \
     "$("$GB"spike n1=4 | "$GB"histogram n1=2 min=3 max=1 > /dev/null 2>&1; echo $?)"
+
+# ---- quantile ------------------------------------------------------
+# the ramp 0 1 2 3 4: the ends and the median read straight off the
+# sorted values, the 25th falls on a sample, and abs=y ranks |x|.
+check "quantile reads the ends and the median of a ramp" \
+    "   0:             0            2            4" \
+    "$("$GB"spike n1=5 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"quantile pct=0,50,100 | "$GB"disfil)"
+check "quantile interpolates the quarter" \
+    "   0:             1" \
+    "$("$GB"spike n1=5 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"quantile pct=25 | "$GB"disfil)"
+check "quantile abs=y ranks magnitudes" \
+    "   0:             2" \
+    "$("$GB"spike n1=3 mag=-2 | "$GB"quantile pct=50 abs=y | "$GB"disfil)"
+check "quantile refuses a percentile past 100" "1" \
+    "$("$GB"spike n1=5 | "$GB"quantile pct=150 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

@@ -1451,6 +1451,39 @@ def test_histogram(build, work):
               np.isclose(f.axes[0].o, lo + w / 2), repr(f.axes[0]))
 
 
+## ---- quantile ------------------------------------------------------
+## the sorted reads against numpy.percentile's default linear
+## interpolation, signed and absolute.
+
+def test_quantile(build, work):
+    rng = np.random.default_rng(20260916)
+    arr = rng.standard_normal((5, 300)).astype('=f4')
+    src = work / 'qnt_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(300, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+
+    for args, pcts, use_abs in [
+        (['pct=50'],                       [50.0],              False),
+        (['pct=5,50,95,99.5'],             [5, 50, 95, 99.5],   False),
+        (['pct=99', 'abs=y'],              [99.0],              True),
+        (['pct=0,100'],                    [0.0, 100.0],        False),
+    ]:
+        out = work / 'qnt_out.rsf'
+        p = run(build, 'quantile', *args, src, out=out)
+        check(f'quantile {" ".join(args)} runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        base = np.abs(arr) if use_abs else arr
+        ref = np.percentile(base.astype('=f8'), pcts)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        check(f'quantile {" ".join(args)} matches numpy.percentile', ok,
+              f'{got} vs {ref}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1534,6 +1567,7 @@ def main():
         test_convolve(build, work)
         test_correlate(build, work)
         test_histogram(build, work)
+        test_quantile(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

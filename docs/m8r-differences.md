@@ -97,6 +97,11 @@ reference binaries show, verified black-box during development.
   [edge, next) with the top one closed, int counts on a bin-centre
   axis. Values outside an explicit range are dropped with a tally
   on stderr; a constant input with no explicit range is refused.
+- **`quantile` takes `pct=` as a list** and writes one float per
+  requested percentile, numpy.percentile's linear interpolation
+  between order statistics; `abs=y` ranks |x| for finding a clip.
+  There is no pclip-of-the-output shortcut; pipe the value where it
+  is needed.
 
 ## Strictness the reference lacks
 

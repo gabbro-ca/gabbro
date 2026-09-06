@@ -1071,6 +1071,38 @@ static const gb_example examples_put[] = {
       "put never resizes", 1 },
 };
 
+static const gb_param params_quantile[] = {
+    { "pct", "string", "50",
+      "percentiles to read, comma-separated, each from 0 to 100" },
+    { "abs", "bool",   "false", "take the percentiles of |x| instead of x" },
+};
+static const char desc_quantile[] =
+    "The whole input, every axis flattened, is sorted and read at the\n"
+    "requested percentiles: pct= is a comma list from 0 to 100, and\n"
+    "the value between two order statistics is linearly interpolated,\n"
+    "as numpy.percentile does by default. abs=y takes the percentiles\n"
+    "of |x| instead, which is how a clip for the loudest one percent\n"
+    "is found: quantile pct=99 abs=y, then clip. The output is one\n"
+    "float per requested percentile on a bare index axis. A\n"
+    "percentile outside 0 to 100 is refused. Float data only; run dd\n"
+    "first for anything else.\n";
+static const char *const usage_quantile[] = {
+    "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
+};
+static const gb_input inputs_quantile[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. every axis is flattened" },
+};
+static const gb_example examples_quantile[] = {
+    { "The median and the ends of the ramp 0 1 2 3 4",
+      "" GB_CLI_PREFIX "spike n1=5 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "quantile pct=0,50,100 | " GB_CLI_PREFIX "disfil",
+      "0:             0            2            4", 0 },
+    { "A percentile past 100 is refused",
+      "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "quantile pct=150",
+      "pct=150 is not between 0 and 100", 1 },
+};
+
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
       "the output sampling interval; must be given and positive" },
@@ -1930,6 +1962,12 @@ const gb_tool gb_tools[] = {
       inputs_put, NP(inputs_put),
       examples_put, NP(examples_put),
       NULL, 0, 1, gb_tool_put },
+    { "quantile",  "Percentiles of the whole input, one value per request.",
+      desc_quantile, usage_quantile, NP(usage_quantile),
+      params_quantile, NP(params_quantile),
+      inputs_quantile, NP(inputs_quantile),
+      examples_quantile, NP(examples_quantile),
+      NULL, 0, 0, gb_tool_quantile },
     { "resamp",    "Resample axis 1 onto a new grid by linear interpolation.",
       desc_resamp, usage_resamp, NP(usage_resamp),
       params_resamp, NP(params_resamp),

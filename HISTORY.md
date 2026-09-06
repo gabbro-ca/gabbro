@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1e02703` (2026-09-05) docs: the segy header convention, written down ahead of phase 6
 - `7e32198` (2026-09-05) tools: window keeps header rows by name
 - `149d07a` (2026-09-05) tools: histogram, every value counted into bins
 - `3e7063e` (2026-09-05) tools: correlate, traces onto a lag axis

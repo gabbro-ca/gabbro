@@ -594,6 +594,18 @@ def put(
     }, extra)
 
 
+def quantile(
+    *,
+    pct=None,
+    abs=None,
+):
+    '''Percentiles of the whole input, one value per request. see docs/tools/quantile.md.'''
+    return _pack('quantile', {
+        'pct': pct,
+        'abs': abs,
+    })
+
+
 def resamp(
     *,
     d1=None,
