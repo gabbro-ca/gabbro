@@ -34,5 +34,6 @@
 | [gbspray](spray.md) | Replicate data along a new axis. |
 | [gbstack](stack.md) | Collapse an axis to one sample. |
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
+| [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |

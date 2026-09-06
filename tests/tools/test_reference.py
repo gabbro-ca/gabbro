@@ -1092,6 +1092,39 @@ def test_clip(build, work):
               got.shape == ref.shape and np.array_equal(got, ref))
 
 
+## ---- threshold -----------------------------------------------------
+## both modes against their numpy one-liners; hard moves no value,
+## so its comparison is exact.
+
+def test_threshold(build, work):
+    rng = np.random.default_rng(20260909)
+    arr = rng.standard_normal((4, 50)).astype('=f4')
+    arr[0, 0] = 0.75                          # exactly at the threshold
+    src = work / 'thr_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 0.1, 0.0, None, None)])
+    thr = np.float32(0.75)
+
+    out = work / 'thr_out.rsf'
+    p = run(build, 'threshold', 'value=0.75', src, out=out)
+    check('threshold mode=hard runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.where(np.abs(arr) < thr, np.float32(0), arr)
+        got = read_output(out)
+        check('threshold mode=hard equals numpy',
+              got.shape == ref.shape and np.array_equal(got, ref))
+
+    p = run(build, 'threshold', 'value=0.75', 'mode=soft', src, out=out)
+    check('threshold mode=soft runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = np.sign(arr) * np.maximum(np.abs(arr) - thr, np.float32(0))
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        check('threshold mode=soft matches numpy', ok)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1167,6 +1200,7 @@ def main():
         test_agc(build, work)
         test_gain(build, work)
         test_clip(build, work)
+        test_threshold(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

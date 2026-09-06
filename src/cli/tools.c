@@ -1293,6 +1293,42 @@ static const gb_example examples_taper[] = {
       "len1=5 reaches past the axis, which holds 4 samples", 1 },
 };
 
+static const gb_param params_threshold[] = {
+    { "value", "float", "none",
+      "the threshold; |x| below it goes to zero. must be given and "
+      "positive" },
+    { "mode",  "enum",  "hard",
+      "hard keeps survivors as they are; soft shrinks them by the "
+      "threshold" },
+};
+static const char desc_threshold[] =
+    "mode=hard zeroes every value with |x| below value= and keeps the\n"
+    "rest as they are; a sample exactly at the threshold survives.\n"
+    "mode=soft also shrinks what survives toward zero by the\n"
+    "threshold, out = sgn(x) (|x| - value), which is the estimator of\n"
+    "Donoho's de-noising. value= must be given and must not be\n"
+    "negative; value=0 changes nothing under either mode and is\n"
+    "refused. Float data only; run dd first for anything else.\n";
+static const char *const usage_threshold[] = {
+    "" GB_CLI_PREFIX "threshold value=... [mode=hard] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "threshold value=0.1 mode=soft < in.rsf > out.rsf",
+};
+static const gb_input inputs_threshold[] = {
+    { "in.rsf", "one", "float",
+      "the data; stdin when no file is named. run dd first for anything else" },
+};
+static const gb_example examples_threshold[] = {
+    { "Hard keeps the survivors whole, soft shrinks them",
+      "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "gain tpow=1 | " GB_CLI_PREFIX "threshold value=2 mode=soft | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            1", 0 },
+    { "A threshold of nothing is refused",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "threshold value=0",
+      "value=0 changes nothing", 1 },
+};
+static const char *const refs_threshold[] = {
+    "Donoho, D. L., 1995, De-noising by soft-thresholding: IEEE Transactions on Information Theory, 41, 613-627.",
+};
+
 static const gb_param params_transp[] = {
     { "plane", "int", "12", "the two axes to swap, as two digits, e.g. 13" },
 };
@@ -1626,6 +1662,12 @@ const gb_tool gb_tools[] = {
       inputs_taper, NP(inputs_taper),
       examples_taper, NP(examples_taper),
       NULL, 0, 0, gb_tool_taper },
+    { "threshold", "Zero the small values, hard or soft.",
+      desc_threshold, usage_threshold, NP(usage_threshold),
+      params_threshold, NP(params_threshold),
+      inputs_threshold, NP(inputs_threshold),
+      examples_threshold, NP(examples_threshold),
+      refs_threshold, NP(refs_threshold), 0, gb_tool_threshold },
     { "transp",    "Swap two axes of a hypercube.",
       desc_transp, usage_transp, NP(usage_transp),
       params_transp, NP(params_transp),

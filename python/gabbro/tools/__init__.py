@@ -820,6 +820,18 @@ def taper(
     })
 
 
+def threshold(
+    *,
+    value=None,
+    mode=None,
+):
+    '''Zero the small values, hard or soft. see docs/tools/threshold.md.'''
+    return _pack('threshold', {
+        'value': value,
+        'mode': mode,
+    })
+
+
 def transp(
     *,
     plane=None,

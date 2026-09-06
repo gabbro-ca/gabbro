@@ -53,6 +53,10 @@ reference binaries show, verified black-box during development.
   the two grammars do not mix in one call (the counterpart splits
   these across `clip` and `clip2`). An empty range and a call that
   names no bound are refused.
+- **`threshold` takes `value=` and `mode=hard|soft`**: hard keeps a
+  sample exactly at the threshold, soft is Donoho's shrinkage. A
+  missing, negative, or zero `value=` is refused rather than passing
+  the data through unchanged.
 
 ## Strictness the reference lacks
 

@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr cat clip cp cut dd disfil fft1 fft3 gain headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack taper transp window"
+_gb_tools="add agc attr cat clip cp cut dd disfil fft1 fft3 gain headermath in interleave mask math noise pad put reverse rotate scale smooth sort spike spray stack taper threshold transp window"
 
 _gb_params() {
     case "$1" in
@@ -60,6 +60,7 @@ _gb_params() {
     spray) echo "axis= n= d= o= label= unit=" ;;
     stack) echo "axis= op=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
+    threshold) echo "value= mode=" ;;
     transp) echo "plane=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= squeeze=" ;;
     esac
@@ -110,5 +111,6 @@ complete -o nospace -o filenames -F _gb_complete gbspike
 complete -o nospace -o filenames -F _gb_complete gbspray
 complete -o nospace -o filenames -F _gb_complete gbstack
 complete -o nospace -o filenames -F _gb_complete gbtaper
+complete -o nospace -o filenames -F _gb_complete gbthreshold
 complete -o nospace -o filenames -F _gb_complete gbtransp
 complete -o nospace -o filenames -F _gb_complete gbwindow

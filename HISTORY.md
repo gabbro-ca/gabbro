@@ -76,6 +76,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e55935e` (2026-09-05) tools: clip, amplitudes to a symmetric or one-sided range
 - `3d62e77` (2026-09-05) tools: gain, the programmed t-power gain along axis 1
 - `a5b8924` (2026-09-05) tools: agc, automatic gain control by the rms in a sliding window
 - `95e6328` (2026-09-05) tools: taper, the end taper along any set of axes

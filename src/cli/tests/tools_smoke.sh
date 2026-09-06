@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "31" \
+check "list names every tool" "32" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1129,6 +1129,23 @@ check "clip refuses a clip of nothing" "1" \
     "$("$GB"spike n1=3 | "$GB"clip > /dev/null 2>&1; echo $?)"
 check "clip refuses an empty range" "1" \
     "$("$GB"spike n1=3 | "$GB"clip lower=2 upper=1 > /dev/null 2>&1; echo $?)"
+
+# ---- threshold -----------------------------------------------------
+# the ramp 0 1 2 3 at value=2: hard keeps 2 and 3 whole (a sample at
+# the threshold survives), soft shrinks them to 0 and 1.
+check "threshold mode=hard keeps survivors whole" \
+    "   0:             0            0            2            3" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"threshold value=2 | "$GB"disfil)"
+check "threshold mode=soft shrinks survivors" \
+    "   0:             0            0            0            1" \
+    "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"gain tpow=1 | "$GB"threshold value=2 mode=soft | "$GB"disfil)"
+check "threshold soft keeps the sign" \
+    "   0:            -1           -1           -1" \
+    "$("$GB"spike n1=3 mag=-2 | "$GB"threshold value=1 mode=soft | "$GB"disfil)"
+check "threshold refuses value=0" "1" \
+    "$("$GB"spike n1=3 | "$GB"threshold value=0 > /dev/null 2>&1; echo $?)"
+check "threshold refuses a missing value=" "1" \
+    "$("$GB"spike n1=3 | "$GB"threshold mode=soft > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \
