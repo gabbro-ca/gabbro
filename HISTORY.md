@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3f35780` (2026-09-05) tools: nmo, normal moveout correction of a CMP gather
 - `9ceb522` (2026-09-05) docs: the progress record carries item 4
 - `dea9c31` (2026-09-05) tools: deco, predictive deconvolution along axis 1
 - `fc9fa18` (2026-09-05) tools: envelope, the analytic signal's amplitude or its quadrature

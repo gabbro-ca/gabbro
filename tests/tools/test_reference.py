@@ -1770,6 +1770,84 @@ def test_nmo(build, work):
               f'max diff {worst}')
 
 
+## ---- inmo ----------------------------------------------------------
+## the inverse moveout against a numpy rendition of the same grid
+## inversion, and the physical sanity: nmo then inmo on a smooth
+## gather returns it closely where both maps stay inside the data.
+
+def inmo_ref(arr, t, x, vel):
+    out = np.zeros_like(arr, dtype='=f8')
+    for j, xj in enumerate(x):
+        tmap = np.sqrt(t ** 2 + (xj / vel) ** 2)
+        t0 = np.interp(t, tmap, t)             # invert t(t0) on the grid
+        v = np.interp(t0, t, arr[j].astype('=f8'))
+        v = np.where((t < tmap[0]) | (t > tmap[-1]), 0.0, v)
+        out[j] = v
+    return out
+
+
+def test_inmo(build, work):
+    rng = np.random.default_rng(20260922)
+    n1, n2, d1, d2 = 60, 6, 0.004, 50.0
+    arr = rng.standard_normal((n2, n1)).astype('=f4')
+    t = d1 * np.arange(n1)
+    x = d2 * np.arange(n2)
+    axes = [rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+            rsf.Axis(n2, d2, 0.0, 'Offset', 'm')]
+    src = work / 'inm_in.rsf'
+    write_input(src, arr, axes)
+
+    ## gentle gradient: a steep one makes t(t0) non-monotone at far
+    ## offset and inmo rightly refuses it (that refusal is smoked)
+    vprof = (1500.0 + 100.0 * t).astype('=f4')
+    vsrc = work / 'inm_vel.rsf'
+    write_input(vsrc, vprof, [rsf.Axis(n1, d1, 0.0, 'Time', 's')])
+
+    for args, vel in [
+        (['v=2000'],      np.full(n1, 2000.0)),
+        ([f'vel={vsrc}'], vprof.astype('=f8')),
+    ]:
+        out = work / 'inm_out.rsf'
+        p = run(build, 'inmo', *args, src, out=out)
+        check(f'inmo {args[0].split("=")[0]}= runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = inmo_ref(arr, t, x, vel)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-5, atol=1e-6)
+        detail = ''
+        if not ok and got.shape == ref.shape:
+            detail = f'max diff {np.max(np.abs(got - ref))}'
+        check(f'inmo {args[0].split("=")[0]}= matches numpy', ok, detail)
+
+    ## a wide gaussian bump survives the round trip: smooth data,
+    ## so two linear interpolations cost little, and the window
+    ## stays clear of both maps' out-of-range zeros.
+    bump = np.exp(-((t - 0.12) / 0.03) ** 2).astype('=f4')
+    smooth = np.tile(bump, (n2, 1))
+    ssrc = work / 'inm_smooth.rsf'
+    write_input(ssrc, smooth, axes)
+    mid = work / 'inm_mid.rsf'
+    back = work / 'inm_back.rsf'
+    p = run(build, 'nmo', 'v=2000', ssrc, out=mid)
+    q = run(build, 'inmo', 'v=2000', mid, out=back)
+    check('nmo then inmo runs', p.returncode == 0 and q.returncode == 0,
+          p.stderr + q.stderr)
+    if q.returncode == 0:
+        got = read_output(back)
+        ## compare where the composition is the identity: after the
+        ## far trace's shadow t < x/v (inmo has nothing there) and
+        ## before its moveout runs past the end of the data.
+        tmax_loss = np.sqrt(t[-1] ** 2 + (x[-1] / 2000.0) ** 2) - t[-1]
+        keep = (t > x[-1] / 2000.0 + 0.01) & (t < t[-1] - tmax_loss)
+        check('nmo then inmo returns the smooth gather closely',
+              np.allclose(got[:, keep], smooth[:, keep],
+                          rtol=0.02, atol=0.02),
+              f'max diff {np.max(np.abs(got[:, keep] - smooth[:, keep]))}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1859,6 +1937,7 @@ def main():
         test_envelope(build, work)
         test_deco(build, work)
         test_nmo(build, work)
+        test_inmo(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

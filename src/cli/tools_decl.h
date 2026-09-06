@@ -48,6 +48,7 @@ int gb_tool_gain      (int argc, char **argv);
 int gb_tool_headermath(int argc, char **argv);
 int gb_tool_histogram (int argc, char **argv);
 int gb_tool_in        (int argc, char **argv);
+int gb_tool_inmo      (int argc, char **argv);
 int gb_tool_interleave(int argc, char **argv);
 int gb_tool_mask      (int argc, char **argv);
 int gb_tool_math      (int argc, char **argv);

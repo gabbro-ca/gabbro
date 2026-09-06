@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil envelope fft1 fft3 filter gain headermath histogram in interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp wavelet window"
+_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -52,6 +52,7 @@ _gb_params() {
     headermath) echo "expr=" ;;
     histogram) echo "n1= min= max=" ;;
     in) echo "json=" ;;
+    inmo) echo "v= vel=" ;;
     interleave) echo "axis=" ;;
     mask) echo "min= max=" ;;
     math) echo "output= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
@@ -116,6 +117,7 @@ complete -o nospace -o filenames -F _gb_complete gbgain
 complete -o nospace -o filenames -F _gb_complete gbheadermath
 complete -o nospace -o filenames -F _gb_complete gbhistogram
 complete -o nospace -o filenames -F _gb_complete gbin
+complete -o nospace -o filenames -F _gb_complete gbinmo
 complete -o nospace -o filenames -F _gb_complete gbinterleave
 complete -o nospace -o filenames -F _gb_complete gbmask
 complete -o nospace -o filenames -F _gb_complete gbmath

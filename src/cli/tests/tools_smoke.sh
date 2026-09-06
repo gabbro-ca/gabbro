@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "45" \
+check "list names every tool" "46" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1388,6 +1388,24 @@ check "nmo refuses a 1-D input" "1" \
     "$("$GB"spike n1=8 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
 check "nmo refuses a time axis before zero" "1" \
     "$("$GB"spike n1=8 n2=2 o1=-1 d1=1 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
+
+# ---- inmo ----------------------------------------------------------
+# the 3-4-5 triangle backwards: a flat spike at t0=3 goes out to
+# t=5 on the x=4 trace, exactly on grid, and x=0 never moves.
+check "inmo rebuilds the 3-4-5 hyperbola" \
+    "   5:             1            0            0" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | "$GB"inmo v=1 | "$GB"window f2=1 | "$GB"disfil | sed -n 2p)"
+check "inmo leaves the zero-offset trace alone" \
+    "   0:             0            0            0            1            0" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | "$GB"inmo v=1 | "$GB"window n2=1 | "$GB"disfil | sed -n 1p)"
+check "inmo refuses a gather with no velocity" "1" \
+    "$("$GB"spike n1=8 n2=2 | "$GB"inmo > /dev/null 2>&1; echo $?)"
+check "inmo refuses two velocities" "1" \
+    "$("$GB"spike n1=8 n2=2 | "$GB"inmo v=1 vel=x.rsf > /dev/null 2>&1; echo $?)"
+# v = 1 + 10t rises so fast the far hyperbolas cross: no inverse.
+"$GB"math n1=8 d1=1 o1=0 output='1+10*x1' > "$WORK/inm_v.rsf"
+check "inmo refuses a non-monotone moveout" "1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

@@ -921,6 +921,49 @@ static const gb_example examples_in[] = {
       "n1=100         d1=0.004", 0 },
 };
 
+static const gb_param params_inmo[] = {
+    { "v",   "float",  "none",
+      "one rms velocity for the whole gather, in offset units per "
+      "time unit" },
+    { "vel", "string", "none",
+      "a velocity file: one trace of rms velocity on the input's "
+      "exact time axis" },
+};
+static const char desc_inmo[] =
+    "The inverse of nmo under the same velocity: an event sitting flat\n"
+    "at t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\n"
+    "For each output time the corrected time is found by inverting\n"
+    "that map on the trace's own grid and the input is interpolated\n"
+    "linearly there; before the earliest moveout time and past the end\n"
+    "the output is zero. The velocity grammar is nmo's exactly: one\n"
+    "v= or vel=, a single trace on the input's exact time axis, one of\n"
+    "them and not both. A velocity that makes the moveout non-monotone\n"
+    "at some offset cannot be inverted and is refused. nmo then inmo\n"
+    "is close, not bit-exact: both directions interpolate. The time\n"
+    "axis must start at or after zero. Float data only; run dd first\n"
+    "for anything else.\n";
+static const char *const usage_inmo[] = {
+    "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
+    "" GB_CLI_PREFIX "inmo vel=vrms.rsf < flat.rsf > gather.rsf",
+};
+static const gb_input inputs_inmo[] = {
+    { "flat.rsf", "one", "float",
+      "a moveout-corrected gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+    { "vel=vrms.rsf", "one or none", "float",
+      "rms velocity, one trace on the input's exact time axis; or give one v=" },
+};
+static const gb_example examples_inmo[] = {
+    { "The 3-4-5 hyperbola rebuilt: a flat spike at t0=3 lands at t=5 on the x=4 trace",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 k1=4 | " GB_CLI_PREFIX "inmo v=1 | " GB_CLI_PREFIX "window f2=1 | " GB_CLI_PREFIX "disfil",
+      "5:             1            0            0", 0 },
+    { "A gather with no velocity is refused",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "inmo",
+      "no v= or vel= names a velocity", 1 },
+};
+static const char *const refs_inmo[] = {
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
+};
+
 static const gb_param params_interleave[] = {
     { "axis", "int", "2", "axis whose planes alternate between the inputs" },
 };
@@ -2166,6 +2209,12 @@ const gb_tool gb_tools[] = {
       inputs_in, NP(inputs_in),
       examples_in, NP(examples_in),
       NULL, 0, 0, gb_tool_in },
+    { "inmo",      "Inverse normal moveout: put the hyperbolas back.",
+      desc_inmo, usage_inmo, NP(usage_inmo),
+      params_inmo, NP(params_inmo),
+      inputs_inmo, NP(inputs_inmo),
+      examples_inmo, NP(examples_inmo),
+      refs_inmo, NP(refs_inmo), 0, gb_tool_inmo },
     { "interleave","Merge files plane by plane along an axis.",
       desc_interleave, usage_interleave, NP(usage_interleave),
       params_interleave, NP(params_interleave),

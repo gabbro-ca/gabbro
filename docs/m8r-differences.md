@@ -132,6 +132,12 @@ reference binaries show, verified black-box during development.
   input to output time, 0 means none, and a time axis starting
   before zero is refused.
 
+- **`inmo` shares `nmo`'s velocity grammar exactly** and inverts
+  the moveout map on the trace's own grid; a velocity whose moveout
+  is non-monotone at some offset is refused (no inverse exists)
+  rather than folded, and nmo then inmo is close, not bit-exact,
+  since both directions interpolate.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,

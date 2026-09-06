@@ -413,6 +413,18 @@ def in_(
     })
 
 
+def inmo(
+    *,
+    v=None,
+    vel=None,
+):
+    '''Inverse normal moveout: put the hyperbolas back. see docs/tools/inmo.md.'''
+    return _pack('inmo', {
+        'v': v,
+        'vel': vel,
+    })
+
+
 def interleave(
     *,
     axis=None,

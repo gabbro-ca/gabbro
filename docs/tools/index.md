@@ -26,6 +26,7 @@
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
 | [gbhistogram](histogram.md) | Count every value of the input into bins. |
 | [gbin](in.md) | Report the shape, format, and size of a file. |
+| [gbinmo](inmo.md) | Inverse normal moveout: put the hyperbolas back. |
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
