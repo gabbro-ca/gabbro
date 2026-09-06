@@ -74,6 +74,12 @@ reference binaries show, verified black-box during development.
   keys so `inv=y` restores the grid as typed, the same bookkeeping
   contract as `fft1`. An inverse whose parameters contradict the
   recorded ones is refused.
+- **`wavelet` folds the wavelet generators into one tool**:
+  `type=ricker` with `freq=`, `type=ormsby` with `f=f1,f2,f3,f4`,
+  peak `mag=` at `t0=` (the middle of the axis unless said). A peak
+  or corner frequency at or past the Nyquist of `d1=` is refused
+  rather than silently aliased, and each type refuses the other's
+  frequency parameter.
 
 ## Strictness the reference lacks
 

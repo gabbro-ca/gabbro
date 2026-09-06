@@ -39,4 +39,5 @@
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
+| [gbwavelet](wavelet.md) | Generate a Ricker or Ormsby wavelet trace. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |

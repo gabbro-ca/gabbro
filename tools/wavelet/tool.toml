@@ -1,0 +1,111 @@
+# the wavelet tool: Generate a Ricker or Ormsby wavelet trace.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "wavelet"
+summary = "Generate a Ricker or Ormsby wavelet trace."
+
+usage = [
+    "{gb}wavelet n1=... d1=... freq=25 > wav.rsf",
+    "{gb}wavelet n1=101 d1=0.004 type=ormsby f=5,10,40,50 out.rsf",
+]
+
+description = """
+One float trace of n1= samples at d1= from o1=, holding a wavelet
+whose peak of mag= sits at t0= (the middle of the axis unless
+said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq
+(t-t0))^2 and freq= the peak frequency; type=ormsby is the
+sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,
+scaled so the peak is mag=. The frequencies must fit the trace:
+freq= (or f4) at or past the Nyquist 1/(2 d1) is refused, as is
+an f= list that is not strictly ascending from zero or more.
+"""
+
+references = [
+    "Ricker, N., 1953, The form and laws of propagation of seismic wavelets: Geophysics, 18, 10-40.",
+    "Ryan, H., 1994, Ricker, Ormsby, Klauder, Butterworth: a choice of wavelets: CSEG Recorder, 19, no. 7, 8-9.",
+]
+
+[[input]]
+name   = "none"
+count  = "none"
+format = "none"
+doc    = "a generator: everything comes from the parameters"
+
+[[example]]
+title   = "The peak is mag= at t0, here the middle sample"
+cmd     = "{gb}wavelet n1=3 d1=1 o1=0 freq=0.1 | {gb}disfil"
+expect  = "0:    0.72717726            1   0.72717726"
+
+[[example]]
+title   = "A peak frequency past Nyquist is refused"
+cmd     = "{gb}wavelet n1=101 d1=0.004 freq=200"
+expect  = "at or past the Nyquist"
+refuses = true
+
+[[param]]
+name = "n1"
+type = "int"
+default = "none"
+doc  = "samples in the trace; must be given"
+
+[[param]]
+name = "d1"
+type = "float"
+default = "0.004"
+doc  = "sampling interval in seconds"
+
+[[param]]
+name = "o1"
+type = "float"
+default = "0"
+doc  = "origin of the time axis"
+
+[[param]]
+name = "t0"
+type = "float"
+default = "the middle of the axis"
+doc  = "where the peak sits"
+
+[[param]]
+name = "type"
+type = "enum"
+default = "ricker"
+doc  = "ricker or ormsby"
+
+[[param]]
+name = "freq"
+type = "float"
+default = "25"
+doc  = "ricker peak frequency in Hz; must sit below the Nyquist 1/(2 d1)"
+
+[[param]]
+name = "f"
+type = "string"
+default = "none"
+doc  = "ormsby corner frequencies f1,f2,f3,f4, comma-separated, strictly ascending, f4 below Nyquist"
+
+[[param]]
+name = "mag"
+type = "float"
+default = "1"
+doc  = "the peak amplitude"

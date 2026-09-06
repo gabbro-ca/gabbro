@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "35" \
+check "list names every tool" "36" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1204,6 +1204,24 @@ check "stretch rule=log refuses an axis from t=0" "1" \
     "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"stretch rule=log > /dev/null 2>&1; echo $?)"
 check "stretch inverse refuses a contradicting rule" "1" \
     "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"stretch | "$GB"stretch inv=y rule=log > /dev/null 2>&1; echo $?)"
+
+# ---- wavelet -------------------------------------------------------
+# ricker on three samples, peak at the middle by default: the ends
+# are (1-2a)exp(-a) with a = (pi/10)^2, redoable on a calculator.
+check "wavelet ricker peaks at mag over t0" \
+    "   0:    0.72717726            1   0.72717726" \
+    "$("$GB"wavelet n1=3 d1=1 o1=0 freq=0.1 | "$GB"disfil)"
+check "wavelet ormsby peaks at mag and is symmetric" \
+    "   0:   -0.26091638    0.5639452            1    0.5639452  -0.26091638" \
+    "$("$GB"wavelet n1=5 d1=1 o1=0 type=ormsby f=0.05,0.1,0.2,0.25 | "$GB"disfil)"
+check "wavelet refuses a peak past Nyquist" "1" \
+    "$("$GB"wavelet n1=101 d1=0.004 freq=200 > /dev/null 2>&1; echo $?)"
+check "wavelet refuses corners out of order" "1" \
+    "$("$GB"wavelet n1=5 type=ormsby f=10,5,20,30 > /dev/null 2>&1; echo $?)"
+check "wavelet refuses a missing n1=" "1" \
+    "$("$GB"wavelet d1=0.004 > /dev/null 2>&1; echo $?)"
+check "wavelet refuses freq= under type=ormsby" "1" \
+    "$("$GB"wavelet n1=5 type=ormsby f=1,2,3,4 d1=0.004 freq=25 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

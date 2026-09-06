@@ -61,6 +61,7 @@ int gb_tool_stretch   (int argc, char **argv);
 int gb_tool_taper     (int argc, char **argv);
 int gb_tool_threshold (int argc, char **argv);
 int gb_tool_transp    (int argc, char **argv);
+int gb_tool_wavelet   (int argc, char **argv);
 int gb_tool_window    (int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

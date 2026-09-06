@@ -1284,6 +1284,45 @@ def test_stretch(build, work):
               repr(f.axes[0]))
 
 
+## ---- wavelet -------------------------------------------------------
+## a generator against a generator: numpy builds the ricker and the
+## ormsby from the published formulas, independently of the C code.
+
+def test_wavelet(build, work):
+    n1, d1, o1, t0, freq = 101, 0.004, 0.0, 0.2, 30.0
+    t = o1 + d1 * np.arange(n1) - t0
+
+    out = work / 'wav_out.rsf'
+    p = run(build, 'wavelet', f'n1={n1}', f'd1={d1}', f't0={t0}',
+            f'freq={freq}', 'mag=2.5', out=out)
+    check('wavelet ricker runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        q = (np.pi * freq * t) ** 2
+        ref = 2.5 * (1.0 - 2.0 * q) * np.exp(-q)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        check('wavelet ricker matches its formula', ok)
+
+    f1, f2, f3, f4 = 5.0, 10.0, 40.0, 50.0
+    p = run(build, 'wavelet', f'n1={n1}', f'd1={d1}', f't0={t0}',
+            'type=ormsby', f'f={f1},{f2},{f3},{f4}', out=out)
+    check('wavelet ormsby runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        def sinc2(x):
+            return np.sinc(x / np.pi) ** 2
+        def trap(tt):
+            return (np.pi * f4 ** 2 / (f4 - f3)) * sinc2(np.pi * f4 * tt) \
+                 - (np.pi * f3 ** 2 / (f4 - f3)) * sinc2(np.pi * f3 * tt) \
+                 - (np.pi * f2 ** 2 / (f2 - f1)) * sinc2(np.pi * f2 * tt) \
+                 + (np.pi * f1 ** 2 / (f2 - f1)) * sinc2(np.pi * f1 * tt)
+        ref = trap(t) / trap(np.array(0.0))
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-6)
+        check('wavelet ormsby matches its formula', ok)
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -1363,6 +1402,7 @@ def main():
         test_mutter(build, work)
         test_resamp(build, work)
         test_stretch(build, work)
+        test_wavelet(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

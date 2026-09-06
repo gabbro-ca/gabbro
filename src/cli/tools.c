@@ -1485,6 +1485,52 @@ static const gb_example examples_transp[] = {
       "n1=3", 0 },
 };
 
+static const gb_param params_wavelet[] = {
+    { "n1",   "int",    "none",
+      "samples in the trace; must be given" },
+    { "d1",   "float",  "0.004",
+      "sampling interval in seconds" },
+    { "o1",   "float",  "0",                      "origin of the time axis" },
+    { "t0",   "float",  "the middle of the axis", "where the peak sits" },
+    { "type", "enum",   "ricker",                 "ricker or ormsby" },
+    { "freq", "float",  "25",
+      "ricker peak frequency in Hz; must sit below the Nyquist 1/(2 "
+      "d1)" },
+    { "f",    "string", "none",
+      "ormsby corner frequencies f1,f2,f3,f4, comma-separated, "
+      "strictly ascending, f4 below Nyquist" },
+    { "mag",  "float",  "1",                      "the peak amplitude" },
+};
+static const char desc_wavelet[] =
+    "One float trace of n1= samples at d1= from o1=, holding a wavelet\n"
+    "whose peak of mag= sits at t0= (the middle of the axis unless\n"
+    "said). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq\n"
+    "(t-t0))^2 and freq= the peak frequency; type=ormsby is the\n"
+    "sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,\n"
+    "scaled so the peak is mag=. The frequencies must fit the trace:\n"
+    "freq= (or f4) at or past the Nyquist 1/(2 d1) is refused, as is\n"
+    "an f= list that is not strictly ascending from zero or more.\n";
+static const char *const usage_wavelet[] = {
+    "" GB_CLI_PREFIX "wavelet n1=... d1=... freq=25 > wav.rsf",
+    "" GB_CLI_PREFIX "wavelet n1=101 d1=0.004 type=ormsby f=5,10,40,50 out.rsf",
+};
+static const gb_input inputs_wavelet[] = {
+    { "none", "none", "none",
+      "a generator: everything comes from the parameters" },
+};
+static const gb_example examples_wavelet[] = {
+    { "The peak is mag= at t0, here the middle sample",
+      "" GB_CLI_PREFIX "wavelet n1=3 d1=1 o1=0 freq=0.1 | " GB_CLI_PREFIX "disfil",
+      "0:    0.72717726            1   0.72717726", 0 },
+    { "A peak frequency past Nyquist is refused",
+      "" GB_CLI_PREFIX "wavelet n1=101 d1=0.004 freq=200",
+      "at or past the Nyquist", 1 },
+};
+static const char *const refs_wavelet[] = {
+    "Ricker, N., 1953, The form and laws of propagation of seismic wavelets: Geophysics, 18, 10-40.",
+    "Ryan, H., 1994, Ricker, Ormsby, Klauder, Butterworth: a choice of wavelets: CSEG Recorder, 19, no. 7, 8-9.",
+};
+
 static const gb_param params_window[] = {
     { "n1",      "int",   "all that remain", "samples to keep on axis 1" },
     { "n2",      "int",   "all that remain", "samples to keep on axis 2" },
@@ -1826,6 +1872,12 @@ const gb_tool gb_tools[] = {
       inputs_transp, NP(inputs_transp),
       examples_transp, NP(examples_transp),
       NULL, 0, 0, gb_tool_transp },
+    { "wavelet",   "Generate a Ricker or Ormsby wavelet trace.",
+      desc_wavelet, usage_wavelet, NP(usage_wavelet),
+      params_wavelet, NP(params_wavelet),
+      inputs_wavelet, NP(inputs_wavelet),
+      examples_wavelet, NP(examples_wavelet),
+      refs_wavelet, NP(refs_wavelet), 0, gb_tool_wavelet },
     { "window",    "Keep a portion of a hypercube.",
       desc_window, usage_window, NP(usage_window),
       params_window, NP(params_window),

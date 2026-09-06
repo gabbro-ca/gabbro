@@ -892,6 +892,30 @@ def transp(
     })
 
 
+def wavelet(
+    *,
+    n1=None,
+    d1=None,
+    o1=None,
+    t0=None,
+    type=None,
+    freq=None,
+    f=None,
+    mag=None,
+):
+    '''Generate a Ricker or Ormsby wavelet trace. see docs/tools/wavelet.md.'''
+    return _pack('wavelet', {
+        'n1': n1,
+        'd1': d1,
+        'o1': o1,
+        't0': t0,
+        'type': type,
+        'freq': freq,
+        'f': f,
+        'mag': mag,
+    })
+
+
 def window(
     *,
     n1=None,
