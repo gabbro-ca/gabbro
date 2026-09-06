@@ -41,6 +41,7 @@
 | [gbreverse](reverse.md) | Reverse one or more axes. |
 | [gbrotate](rotate.md) | Rotate axes cyclically. |
 | [gbscale](scale.md) | Multiply by a constant, or normalize blockwise. |
+| [gbslant](slant.md) | Slant stack to the tau-p domain, and its adjoint back. |
 | [gbsmooth](smooth.md) | Triangle smoothing along any set of axes. |
 | [gbsort](sort.md) | Sort the values of a file. |
 | [gbspike](spike.md) | Generate a hypercube of spikes on a zero background. |

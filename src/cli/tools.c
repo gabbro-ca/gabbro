@@ -1534,6 +1534,58 @@ static const gb_example examples_scale[] = {
       "0            1            0", 0 },
 };
 
+static const gb_param params_slant[] = {
+    { "p0",  "float", "none",
+      "first slope, in time per offset unit; forward only" },
+    { "dp",  "float", "none",                  "slope step; forward only" },
+    { "np",  "int",   "none",
+      "how many slopes; forward only" },
+    { "inv", "bool",  "false",
+      "the adjoint: spread the tau-p panel back to offset" },
+    { "x0",  "float", "the recorded slant_o2",
+      "inv=y: offset origin to restore when the header does not say" },
+    { "dx",  "float", "the recorded slant_d2",
+      "inv=y: offset interval to restore when the header does not "
+      "say" },
+    { "nx",  "int",   "the recorded slant_n2",
+      "inv=y: offset count to restore when the header does not say" },
+};
+static const char desc_slant[] =
+    "The forward sums each gather along lines t = tau + p x, offset x\n"
+    "on axis 2, and axis 2 becomes the slope axis p0=, dp=, np= (all\n"
+    "three needed, in time per offset unit): a linear event maps to a\n"
+    "point at its intercept and slope. Values off the grid are shared\n"
+    "between the two neighbouring time samples by linear weights, and\n"
+    "what the sum needs outside the data is zero.\n"
+    "\n"
+    "inv=y is the exact adjoint, spreading each tau-p value back along\n"
+    "its line with the same weights, so the pair passes a dot-product\n"
+    "test; it is not the inverse, whose rho filter lives in the\n"
+    "frequency domain (run slant inv=y, then bandpass, when an\n"
+    "approximate inverse is wanted). The forward records the offset\n"
+    "axis it replaced as slant_ keys and inv=y restores it as typed,\n"
+    "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
+    "refused. Float data only; run dd first for anything else.\n";
+static const char *const usage_slant[] = {
+    "" GB_CLI_PREFIX "slant p0=... dp=... np=... gather.rsf taup.rsf",
+    "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
+};
+static const gb_input inputs_slant[] = {
+    { "gather.rsf", "one", "float",
+      "time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_slant[] = {
+    { "A linear event of three spikes stacks to 3 at its intercept and slope",
+      "" GB_CLI_PREFIX "spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | " GB_CLI_PREFIX "slant p0=0 dp=1 np=2 | " GB_CLI_PREFIX "window f2=1 f1=2 n1=1 | " GB_CLI_PREFIX "disfil",
+      "0:             3", 0 },
+    { "A stack with no slope axis is refused",
+      "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "slant",
+      "p0=, dp=, and np= lay out the slope axis", 1 },
+};
+static const char *const refs_slant[] = {
+    "Stoffa, P. L., Buhl, P., Diebold, J. B., and Wenzel, F., 1981, Direct mapping of seismic data to the domain of intercept time and ray parameter: Geophysics, 46, 255-267.",
+};
+
 static const gb_param params_smooth[] = {
     { "rect1",  "int", "1",
       "triangle half-width plus one on axis 1; 1 leaves the axis "
@@ -2378,6 +2430,12 @@ const gb_tool gb_tools[] = {
       inputs_scale, NP(inputs_scale),
       examples_scale, NP(examples_scale),
       NULL, 0, 0, gb_tool_scale },
+    { "slant",     "Slant stack to the tau-p domain, and its adjoint back.",
+      desc_slant, usage_slant, NP(usage_slant),
+      params_slant, NP(params_slant),
+      inputs_slant, NP(inputs_slant),
+      examples_slant, NP(examples_slant),
+      refs_slant, NP(refs_slant), 0, gb_tool_slant },
     { "smooth",    "Triangle smoothing along any set of axes.",
       desc_smooth, usage_smooth, NP(usage_smooth),
       params_smooth, NP(params_smooth),

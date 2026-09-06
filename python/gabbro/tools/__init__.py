@@ -762,6 +762,28 @@ def scale(
     })
 
 
+def slant(
+    *,
+    p0=None,
+    dp=None,
+    np=None,
+    inv=None,
+    x0=None,
+    dx=None,
+    nx=None,
+):
+    '''Slant stack to the tau-p domain, and its adjoint back. see docs/tools/slant.md.'''
+    return _pack('slant', {
+        'p0': p0,
+        'dp': dp,
+        'np': np,
+        'inv': inv,
+        'x0': x0,
+        'dx': dx,
+        'nx': nx,
+    })
+
+
 def smooth(
     *,
     rect1=None,

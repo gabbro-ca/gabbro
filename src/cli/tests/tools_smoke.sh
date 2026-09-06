@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "48" \
+check "list names every tool" "49" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1439,6 +1439,23 @@ check "dix refuses a profile that falls too fast" "1" \
     "$("$GB"spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | "$GB"dix > /dev/null 2>&1; echo $?)"
 check "dix refuses a zero velocity" "1" \
     "$("$GB"spike n1=2 mag=0 | "$GB"dix > /dev/null 2>&1; echo $?)"
+
+# ---- slant ---------------------------------------------------------
+# three spikes on the line t = 2 + x stack to 3 at (tau=2, p=1)
+# and to singles along p=0; the adjoint restores the offset axis
+# as typed and drops the bookkeeping.
+check "slant stacks a linear event to a point" \
+    "   0:             3" \
+    "$("$GB"spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | "$GB"slant p0=0 dp=1 np=2 | "$GB"window f2=1 f1=2 n1=1 | "$GB"disfil)"
+check "slant adjoint restores the offset axis as typed" \
+    '    n2=3           d2=1           o2=0          label2="Distance" unit2="km" ' \
+    "$("$GB"spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 k1=3 | "$GB"slant p0=0 dp=1 np=2 | "$GB"slant inv=y | "$GB"in | sed -n 5p)"
+check "slant adjoint leaves no bookkeeping behind" "0" \
+    "$("$GB"spike n1=6 n2=3 d1=1 | "$GB"slant p0=0 dp=1 np=2 | "$GB"slant inv=y | grep -ac '^slant_')"
+check "slant refuses a stack with no slope axis" "1" \
+    "$("$GB"spike n1=6 n2=3 | "$GB"slant > /dev/null 2>&1; echo $?)"
+check "slant refuses a contradicted offset count" "1" \
+    "$("$GB"spike n1=6 n2=3 d1=1 | "$GB"slant p0=0 dp=1 np=2 | "$GB"slant inv=y nx=4 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

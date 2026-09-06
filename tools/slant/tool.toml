@@ -1,0 +1,111 @@
+# the slant tool: Slant stack to the tau-p domain, and its adjoint back.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "slant"
+summary = "Slant stack to the tau-p domain, and its adjoint back."
+
+usage = [
+    "{gb}slant p0=... dp=... np=... gather.rsf taup.rsf",
+    "{gb}slant inv=y < taup.rsf > gather.rsf",
+]
+
+description = """
+The forward sums each gather along lines t = tau + p x, offset x
+on axis 2, and axis 2 becomes the slope axis p0=, dp=, np= (all
+three needed, in time per offset unit): a linear event maps to a
+point at its intercept and slope. Values off the grid are shared
+between the two neighbouring time samples by linear weights, and
+what the sum needs outside the data is zero.
+
+inv=y is the exact adjoint, spreading each tau-p value back along
+its line with the same weights, so the pair passes a dot-product
+test; it is not the inverse, whose rho filter lives in the
+frequency domain (run slant inv=y, then bandpass, when an
+approximate inverse is wanted). The forward records the offset
+axis it replaced as slant_ keys and inv=y restores it as typed,
+or takes x0=/dx=/nx= when the keys are absent; a contradiction is
+refused. Float data only; run dd first for anything else.
+"""
+
+references = [
+    "Stoffa, P. L., Buhl, P., Diebold, J. B., and Wenzel, F., 1981, Direct mapping of seismic data to the domain of intercept time and ray parameter: Geophysics, 46, 255-267.",
+]
+
+[[input]]
+name   = "gather.rsf"
+count  = "one"
+format = "float"
+doc    = "time on axis 1, offset (forward) or slope (inv=y) on axis 2; stdin when no file is named"
+
+[[example]]
+title   = "A linear event of three spikes stacks to 3 at its intercept and slope"
+cmd     = "{gb}spike n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 nsp=3 k1=3,4,5 k2=1,2,3 | {gb}slant p0=0 dp=1 np=2 | {gb}window f2=1 f1=2 n1=1 | {gb}disfil"
+expect  = "0:             3"
+
+[[example]]
+title   = "A stack with no slope axis is refused"
+cmd     = "{gb}spike n1=6 n2=3 | {gb}slant"
+expect  = "p0=, dp=, and np= lay out the slope axis"
+refuses = true
+
+[[param]]
+name = "p0"
+type = "float"
+default = "none"
+doc  = "first slope, in time per offset unit; forward only"
+
+[[param]]
+name = "dp"
+type = "float"
+default = "none"
+doc  = "slope step; forward only"
+
+[[param]]
+name = "np"
+type = "int"
+default = "none"
+doc  = "how many slopes; forward only"
+
+[[param]]
+name = "inv"
+type = "bool"
+default = "false"
+doc  = "the adjoint: spread the tau-p panel back to offset"
+
+[[param]]
+name = "x0"
+type = "float"
+default = "the recorded slant_o2"
+doc  = "inv=y: offset origin to restore when the header does not say"
+
+[[param]]
+name = "dx"
+type = "float"
+default = "the recorded slant_d2"
+doc  = "inv=y: offset interval to restore when the header does not say"
+
+[[param]]
+name = "nx"
+type = "int"
+default = "the recorded slant_n2"
+doc  = "inv=y: offset count to restore when the header does not say"

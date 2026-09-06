@@ -1961,6 +1961,94 @@ def test_dix(build, work):
               f'max diff {np.max(np.abs(got - vint))}')
 
 
+## ---- slant ---------------------------------------------------------
+## the stack against a numpy rendition, the closed form of a linear
+## event, and the operator test: <L d, m> = <d, L' m> to near float
+## precision, which no plausible-but-transposed implementation
+## survives.
+
+def slant_fwd(d, t, x, p):
+    n1 = t.size
+    dt = t[1] - t[0]
+    out = np.zeros((p.size, n1))
+    for k, pk in enumerate(p):
+        for j, xj in enumerate(x):
+            q = np.arange(n1) + pk * xj / dt
+            m = np.clip(np.floor(q).astype(int), 0, n1 - 2)
+            f = q - m
+            valid = (q >= 0) & (q <= n1 - 1)
+            tr = d[j].astype('=f8')
+            out[k] += np.where(valid, (1 - f) * tr[m] + f * tr[m + 1], 0.0)
+    return out
+
+
+def slant_adj(mm, t, x, p):
+    n1 = t.size
+    dt = t[1] - t[0]
+    out = np.zeros((x.size, n1))
+    for k, pk in enumerate(p):
+        for j, xj in enumerate(x):
+            q = np.arange(n1) + pk * xj / dt
+            m = np.clip(np.floor(q).astype(int), 0, n1 - 2)
+            f = q - m
+            valid = (q >= 0) & (q <= n1 - 1)
+            src = np.where(valid, mm[k].astype('=f8'), 0.0)
+            np.add.at(out[j], m, (1 - f) * src)
+            np.add.at(out[j], m + 1, f * src)
+    return out
+
+
+def test_slant(build, work):
+    rng = np.random.default_rng(20260924)
+    n1, n2, d1, d2 = 40, 6, 0.004, 100.0
+    t = d1 * np.arange(n1)
+    x = d2 * np.arange(n2)
+    p0, dp, npp = -0.0004, 0.0002, 5
+    pgrid = p0 + dp * np.arange(npp)
+
+    d = rng.standard_normal((n2, n1)).astype('=f4')
+    dsrc = work / 'sl_d.rsf'
+    write_input(dsrc, d, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(n2, d2, 0.0, 'Offset', 'm')])
+
+    out = work / 'sl_m.rsf'
+    p = run(build, 'slant', f'p0={p0}', f'dp={dp}', f'np={npp}',
+            dsrc, out=out)
+    check('slant forward runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got_m = read_output(out)
+    ref_m = slant_fwd(d, t, x, pgrid)
+    check('slant forward matches numpy',
+          np.allclose(got_m, ref_m, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(got_m - ref_m))}')
+
+    ## the adjoint through the tool, on an independent random panel
+    ## written with the keys the forward records.
+    mm = rng.standard_normal((npp, n1)).astype('=f4')
+    msrc = work / 'sl_mm.rsf'
+    write_input(msrc, mm, [
+        rsf.Axis(n1, d1, 0.0, 'Time', 's'),
+        rsf.Axis(npp, dp, p0, 'Slope', 's/m')])
+    back = work / 'sl_back.rsf'
+    q = run(build, 'slant', 'inv=y', 'x0=0', f'dx={d2}', f'nx={n2}',
+            msrc, out=back)
+    check('slant adjoint runs', q.returncode == 0, q.stderr)
+    if q.returncode != 0:
+        return
+    got_d = read_output(back)
+    ref_d = slant_adj(mm, t, x, pgrid)
+    check('slant adjoint matches numpy',
+          np.allclose(got_d, ref_d, rtol=1e-5, atol=1e-5),
+          f'max diff {np.max(np.abs(got_d - ref_d))}')
+
+    lhs = float(np.sum(got_m.astype('=f8') * mm.astype('=f8')))
+    rhs = float(np.sum(d.astype('=f8') * got_d.astype('=f8')))
+    check('slant passes the dot-product test',
+          np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -2053,6 +2141,7 @@ def main():
         test_inmo(build, work)
         test_velan(build, work)
         test_dix(build, work)
+        test_slant(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

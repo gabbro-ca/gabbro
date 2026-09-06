@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
+_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -67,6 +67,7 @@ _gb_params() {
     reverse) echo "which= opt=" ;;
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
     scale) echo "dscale= rscale= axis=" ;;
+    slant) echo "p0= dp= np= inv= x0= dx= nx=" ;;
     smooth) echo "rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9= repeat=" ;;
     sort) echo "order= absolute=" ;;
     spike) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9= nsp= mag= k1= k2= k3= k4= k5= k6= k7= k8= k9=" ;;
@@ -134,6 +135,7 @@ complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse
 complete -o nospace -o filenames -F _gb_complete gbrotate
 complete -o nospace -o filenames -F _gb_complete gbscale
+complete -o nospace -o filenames -F _gb_complete gbslant
 complete -o nospace -o filenames -F _gb_complete gbsmooth
 complete -o nospace -o filenames -F _gb_complete gbsort
 complete -o nospace -o filenames -F _gb_complete gbspike

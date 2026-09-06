@@ -150,6 +150,13 @@ reference binaries show, verified black-box during development.
   squashed into a plausible-looking section; `inv=y` is the exact
   discrete inverse, so `dix inv=y` then `dix` round-trips.
 
+- **`slant` is the stack and its exact adjoint**, never a silent
+  approximate inverse: inv=y spreads with the stack's own weights
+  (the pair passes a dot-product test in the reference suite), the
+  rho filter is left to the frequency tools, and the forward
+  records the offset axis as `slant_` keys under the fft1
+  bookkeeping contract, contradictions refused.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,
