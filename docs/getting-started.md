@@ -194,6 +194,21 @@ never `1e-07`, with every digit that names the value, and `gbin`,
 `gbattr`, and `gbdisfil` show the same digits. Files written by
 Madagascar with `1e-07` in them read fine.
 
+### One binary, two kinds of name
+
+`gb` is one binary wearing every name, and the names come in two
+kinds. A tool answers to two spellings of the same program:
+`gb window n1=400` and `gbwindow n1=400` are identical, the
+prefixed form being a link `make install` lays down per tool so a
+Madagascar pipeline ports with a one-letter change (`sfwindow`
+becomes `gbwindow`). The verbs (`list`, `doc`, `find`, and the
+flow engine's `plan`, `why`, `run`, `clean`, `status`, `cancel`,
+`resources`, `lineage`, `orphans`) belong to the launcher alone:
+`gb list` works, `gblist` does not exist, and codegen refuses a
+tool named after a verb so the dispatch is never ambiguous. The
+rule of thumb: if it takes an `.rsf` in or out, both spellings
+work; if it's about the toolbox or a flow, it's `gb <verb>` only.
+
 ## Finding things
 
 ```sh

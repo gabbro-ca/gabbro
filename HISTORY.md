@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ccb959f` (2026-09-07) docs: the review packet's commands run from the build tree
 - `97065c1` (2026-09-06) docs: the review packet records the verified runs
 - `7552bfa` (2026-09-06) docs: the phase 5 review packet
 - `e739092` (2026-09-06) docs: six pet-peeve rows for the phase 5 refusal audit
