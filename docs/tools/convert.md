@@ -13,10 +13,12 @@ gbconvert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-are segy to rsf and rsf to segy; both ends are named seekable
+pair rsf with segy and with su; both ends are named seekable
 files, never pipes. The conversion rules, the byte-identical
 round trip they guarantee, and every refusal are stated in the
-SEG-Y header convention spec, which this tool implements.
+SEG-Y header convention spec, which this tool implements; SU is
+the same trace layout with no reel header, native endian, floats
+only.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
@@ -39,8 +41,8 @@ a python3 with numpy on PATH.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `from=` | enum | `-` | the input format: rsf or segy |
-| `to=` | enum | `-` | the output format: rsf or segy |
+| `from=` | enum | `-` | the input format: rsf, segy, or su |
+| `to=` | enum | `-` | the output format: rsf, segy, or su |
 | `hdr=` | string | `-` | the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it |
 | `text=` | string | `-` | the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing |
 | `xtext=` | string | `-` | the extended textual records, 40 lines each: a dump destination when reading, a source when writing |
@@ -64,6 +66,18 @@ prints:
 
 ```
 0:           2.5          2.5          2.5          2.5          2.5
+```
+
+**SU is the same traces with no reel header, native endian**
+
+```sh
+gbspike n1=4 n2=3 mag=1.5 pack=y > s.rsf && gbconvert from=rsf to=su s.rsf s.su && gbconvert from=su to=rsf s.su sb.rsf hdr=none pack=y && gbdisfil < sb.rsf | head -1
+```
+
+prints:
+
+```
+0:           1.5          1.5          1.5          1.5          1.5
 ```
 
 **Dropping trace headers is a choice, not an accident**

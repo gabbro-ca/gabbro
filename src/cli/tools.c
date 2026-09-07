@@ -262,8 +262,8 @@ static const gb_example examples_clip[] = {
 };
 
 static const gb_param params_convert[] = {
-    { "from",   "enum",   NULL,   "the input format: rsf or segy" },
-    { "to",     "enum",   NULL,   "the output format: rsf or segy" },
+    { "from",   "enum",   NULL,   "the input format: rsf, segy, or su" },
+    { "to",     "enum",   NULL,   "the output format: rsf, segy, or su" },
     { "hdr",    "string", NULL,
       "the trace header table: a destination when reading segy (or "
       "none to drop, stated), a source when writing it" },
@@ -294,10 +294,12 @@ static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
     "input is and what the output becomes, and a pair nobody wrote is\n"
     "an error, never a guess from a file extension. The pairs today\n"
-    "are segy to rsf and rsf to segy; both ends are named seekable\n"
+    "pair rsf with segy and with su; both ends are named seekable\n"
     "files, never pipes. The conversion rules, the byte-identical\n"
     "round trip they guarantee, and every refusal are stated in the\n"
-    "SEG-Y header convention spec, which this tool implements.\n"
+    "SEG-Y header convention spec, which this tool implements; SU is\n"
+    "the same trace layout with no reel header, native endian, floats\n"
+    "only.\n"
     "\n"
     "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
     "in file order on axis 2) and demands hdr=, a destination for the\n"
@@ -321,6 +323,9 @@ static const gb_example examples_convert[] = {
     { "A cube goes to SEG-Y (IBM floats) and comes back exact",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && " GB_CLI_PREFIX "disfil < back.rsf",
       "0:           2.5          2.5          2.5          2.5          2.5", 0 },
+    { "SU is the same traces with no reel header, native endian",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && " GB_CLI_PREFIX "convert from=rsf to=su s.rsf s.su && " GB_CLI_PREFIX "convert from=su to=rsf s.su sb.rsf hdr=none pack=y && " GB_CLI_PREFIX "disfil < sb.rsf | head -1",
+      "0:           1.5          1.5          1.5          1.5          1.5", 0 },
     { "Dropping trace headers is a choice, not an accident",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
       "name a header table destination with hdr=table.rsf", 1 },

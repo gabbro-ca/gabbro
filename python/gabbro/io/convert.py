@@ -40,7 +40,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import rsf, segy
+from . import rsf, segy, su
 
 PROG = 'convert'
 
@@ -330,13 +330,109 @@ def rsf_to_segy(src, dst, opt):
               f'{g.revision[0]}.{g.revision[1]})', file=sys.stderr)
 
 
+## ---- su, the reel-less trace format ---------------------------------
+
+def _time_axis_from_table(table, opt, src):
+    '''d1 and o1 from the table's dt, delrt, and tscal rows, or the
+    d1= escape (spec, SU files).'''
+    if opt.get('d1') is not None:
+        d1 = float(opt['d1'])
+    else:
+        usec = uniform(table[:, segy.TRACE_NAMES['dt'] - 1]) or 0
+        if usec <= 0:
+            fail(f'{src} states no sample interval anywhere; give '
+                 f'one with d1= (seconds)')
+        d1 = usec * 1e-6
+    o1 = 0.0
+    delrt = uniform(table[:, segy.TRACE_NAMES['delrt'] - 1])
+    tscal = uniform(table[:, segy.TRACE_NAMES['tscal'] - 1])
+    if delrt is not None and tscal is not None:
+        scale = 1.0 if tscal == 0 else \
+            (tscal if tscal > 0 else -1.0 / tscal)
+        o1 = delrt * scale * 1e-3
+    return d1, o1
+
+
+def su_to_rsf(src, dst, opt):
+    hdr_dst = opt.get('hdr')
+    if hdr_dst is None:
+        fail('reading SU drops nothing quietly: name a header table '
+             'destination with hdr=table.rsf, or hdr=none to state '
+             'that the trace headers are dropped')
+    strict = truthy(opt.get('strict', 'y'), 'strict')
+    pack   = truthy(opt.get('pack', 'n'), 'pack') or None
+    beside = opt.get('binary')
+
+    f = su.open(src, strict=strict, endian=opt.get('endian'))
+    table = f.headers
+    d1, o1 = _time_axis_from_table(table, opt, src)
+
+    keys = {'su_endian': 'little' if f.little else 'big'}
+    line = stamp(opt, [src])
+    axes = (rsf.Axis(f.ns, d1, o1, 'Time', 's'),
+            rsf.Axis(f.ntraces, 1.0, 0.0, 'Trace', None))
+    with rsf.create(dst, axes, dtype='float32', keys=keys, pack=pack,
+                    binary=beside, history=line) as g:
+        g.array[:] = f.data
+
+    if hdr_dst != 'none':
+        haxes = (rsf.Axis(len(segy.TRACE_ROWS), 1.0, 0.0,
+                          'Header', None),
+                 rsf.Axis(f.ntraces, 1.0, 0.0, 'Trace', None))
+        hkeys = {f'key{k}': name
+                 for k, (name, _, _) in enumerate(segy.TRACE_ROWS,
+                                                  start=1)}
+        with rsf.create(hdr_dst, haxes, dtype='int32', keys=hkeys,
+                        pack=pack, binary=beside, history=line) as g:
+            g.array[:] = table
+
+    if truthy(opt.get('verbose', 'n'), 'verbose'):
+        print(f'{PROG}: {src}: {f.ntraces} traces of {f.ns} samples, '
+              f'{"little" if f.little else "big"}-endian su '
+              f'-> {dst}', file=sys.stderr)
+
+
+def rsf_to_su(src, dst, opt):
+    f = rsf.open(src)
+    if f.data_format not in ('native_float', 'xdr_float',
+                             'ascii_float'):
+        fail(f'{src} is {f.data_format}; SU holds 4-byte floats only. '
+             f'run dd first')
+    arr = np.asarray(f).astype(np.float32)
+    ns = f.rsf_shape[0]
+    data = arr.reshape(-1, ns)
+    ntraces = data.shape[0]
+
+    hdr_src = opt.get('hdr')
+    dt = int(round(f.axes[0].d * 1e6))
+    if hdr_src in (None, 'none'):
+        delrt = int(round(f.axes[0].o * 1e3))
+        headers = segy._minimal_headers(ntraces, ns,
+                                        dt if 0 <= dt < 0x8000 else 0,
+                                        delrt=delrt)
+    else:
+        headers = _table_from_file(hdr_src)
+
+    stated = f.header.get('su_endian')
+    if stated not in (None, 'big', 'little'):
+        fail(f'{src}: su_endian={stated}; the key takes big or little')
+    little = {None: None, 'big': False, 'little': True}[stated]
+    su.write(dst, data, headers=headers, little=little)
+
+    if truthy(opt.get('verbose', 'n'), 'verbose'):
+        print(f'{PROG}: {src}: {ntraces} traces of {ns} samples '
+              f'-> {dst} (su)', file=sys.stderr)
+
+
 ## ---- the pair table --------------------------------------------------
 
 PAIRS = {
     ('segy', 'rsf'): segy_to_rsf,
     ('rsf', 'segy'): rsf_to_segy,
+    ('su', 'rsf'): su_to_rsf,
+    ('rsf', 'su'): rsf_to_su,
 }
-KNOWN = ('rsf', 'segy')
+KNOWN = ('rsf', 'segy', 'su')
 
 
 def main(argv):

@@ -24,5 +24,6 @@
 '''storage backends. rsf is the interchange format and is canonical.'''
 from . import rsf
 from . import segy
+from . import su
 
-__all__ = ['rsf', 'segy']
+__all__ = ['rsf', 'segy', 'su']

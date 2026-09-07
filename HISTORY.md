@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `09db13c` (2026-09-07) audit: the SU gate's next-steps, done and recorded, nothing vendored
 - `e8eef53` (2026-09-07) convert: one tool, the pair named, backed by the python converter
 - `97f6ce8` (2026-09-07) io: segy from python, exact both ways, with the gate in ci from day one
 - `6c1bca2` (2026-09-07) specs: the segy reel header tail and the conversion rules, from the standards

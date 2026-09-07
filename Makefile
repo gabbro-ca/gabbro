@@ -231,6 +231,7 @@ properties:
 ## them. needs numpy, no build.
 segy:
 	@$(PYTHON) -B tests/io/test_segy.py
+	@$(PYTHON) -B tests/io/test_su.py
 	@$(PYTHON) -B tests/io/test_convert.py
 
 ## gbin's report over the synthetic corpus against its committed

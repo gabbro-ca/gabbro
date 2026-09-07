@@ -33,10 +33,12 @@ description = """
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-are segy to rsf and rsf to segy; both ends are named seekable
+pair rsf with segy and with su; both ends are named seekable
 files, never pipes. The conversion rules, the byte-identical
 round trip they guarantee, and every refusal are stated in the
-SEG-Y header convention spec, which this tool implements.
+SEG-Y header convention spec, which this tool implements; SU is
+the same trace layout with no reel header, native endian, floats
+only.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
@@ -68,6 +70,11 @@ cmd     = "{gb}spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && {gb}convert from=rsf
 expect  = "0:           2.5          2.5          2.5          2.5          2.5"
 
 [[example]]
+title   = "SU is the same traces with no reel header, native endian"
+cmd     = "{gb}spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && {gb}convert from=rsf to=su s.rsf s.su && {gb}convert from=su to=rsf s.su sb.rsf hdr=none pack=y && {gb}disfil < sb.rsf | head -1"
+expect  = "0:           1.5          1.5          1.5          1.5          1.5"
+
+[[example]]
 title   = "Dropping trace headers is a choice, not an accident"
 cmd     = "{gb}spike n1=4 n2=3 pack=y > line2.rsf && {gb}convert from=rsf to=segy line2.rsf line2.sgy && {gb}convert from=segy to=rsf line2.sgy back2.rsf"
 expect  = "name a header table destination with hdr=table.rsf"
@@ -76,12 +83,12 @@ refuses = true
 [[param]]
 name = "from"
 type = "enum"
-doc  = "the input format: rsf or segy"
+doc  = "the input format: rsf, segy, or su"
 
 [[param]]
 name = "to"
 type = "enum"
-doc  = "the output format: rsf or segy"
+doc  = "the output format: rsf, segy, or su"
 
 [[param]]
 name = "hdr"

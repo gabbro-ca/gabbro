@@ -378,7 +378,31 @@ above), NaN and infinity under code 1, a header table whose trace
 count disagrees with the cube, and a table row named outside the
 trace header table.
 
-### Axes
+### SU files
+
+An SU file is the trace layout above with the 3,600-byte reel
+header absent, native endianness, and 4-byte native floats as the
+only sample format (the published SU format description). The
+conversion rules specialize as follows:
+
+- The sample count comes from the `ns` row of the first trace
+  header; every trace must agree (varying lengths refuse, as
+  above). The byte order is settled by which reading of `ns`
+  divides the file into whole trace records; when both do, host
+  order wins, and `endian=` forces the choice. The order read is
+  recorded on the RSF cube as `su_endian=`, and the writer honours
+  it (host order for a fresh cube), so the round trip is
+  byte-identical.
+- The trace header table convention applies unchanged: rows are
+  the table above, including rows 72-88, whose bytes SU tools may
+  use for their own local values; an int32 row carries any such
+  bytes losslessly, and the write-back is byte-exact either way.
+- The sample interval is the uniform `dt` row (microseconds);
+  `delrt` and `tscal` give `o1` as above. A file whose `dt` rows
+  are zero or disagree needs `d1=`.
+- Writing SU takes float data only (`native_float`); run `dd`
+  first for anything else. There is no reel header to carry, so
+  `segy_` keys are ignored and no text dump applies.
 
 Reading produces a 2-D cube: axis 1 the trace samples (`n1 = ns`,
 `d1` the sample interval in seconds, `d1 = hdt * 1e-6` for time
@@ -412,9 +436,11 @@ targets after rev 1. The writer defaults to rev 1.
 - Rev 2 additional trace headers and data trailer stanzas are
   refused, not read (see the refusals above); support is an open
   item awaiting a real file that carries them.
-- SU files are this trace layout with the 3,600-byte reel header
-  absent and native endianness; the trace header table convention
-  applies unchanged.
+- SU conversion is specified in the SU files section of the
+  conversion rules above; the open question of whether any SU tool
+  population uses bytes 181-240 in a way worth naming (beyond the
+  int32 rows that already carry them losslessly) waits on real
+  files.
 
 ## Reference
 
