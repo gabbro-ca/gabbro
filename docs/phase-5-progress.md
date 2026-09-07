@@ -7,6 +7,41 @@ done, what landed with each, what the other machine still owes,
 and what is next. Newest entry first. Update it in the same
 commit series as the work it records.
 
+## 2026-09-06, mac (worktree a): item 6 done, and math's grammar settled
+
+The dip family is in, one commit each: pwd (the destructor, a
+three-point Lagrange shift exact through quadratics with the
+stencil clamped at the axis ends), dip (Gauss-Newton on pwd's
+residual, box-smoothed over rect1=/rect2=, stepped by at most a
+sample per trace, clipped to pmax=), and pwsmooth (the triangle
+along the dip, stepping by the leaving trace's slope, pwd's own
+pairing). All three speak grid slope, time samples per trace. The
+registry stands at 52 tools. The family's closed forms all live
+on one fixture, the ramp t - 0.5 x: pwd annihilates it at its own
+slope and leaves exactly s minus the true dip at a wrong one, dip
+reads 0.5 in a single exact pass, and pwsmooth passes it through
+untouched; the dip reference also states honestly that the
+three-point stencil's phase error grows as k cubed, and tests at
+a wavenumber where the estimate is accurate rather than hiding
+bias in a loose tolerance.
+
+Also this session, by Aaron's ruling: math takes result= for its
+expression (expr= the traditional synonym), and its destination
+takes all five forms like every other tool, -o/--output included.
+Every call site in the tree moved with it.
+
+Two working notes. gcc 13's -Wuse-after-free caught a real bug in
+nmo and inmo's vel= refusal path (message printed after the free);
+clang never flags it, the fourth compiler-specific catch this
+week, and the two-toolchain ci keeps earning its keep. And never
+run codegen while an unfinished tool.toml sits in the tree: a
+half-drafted pwd leaked into a regeneration and left one commit
+short a generated file, caught and repaired before ci said it.
+
+Next: item 7 (--cas and pet-peeve 18) when a flow wants them, or
+whatever Aaron points at; the imaging half stays deferred per the
+entry below.
+
 ## 2026-09-06, mac (worktree a): item 5's velocity half is in
 
 Five tools, one commit each, worked and merged from the gabbro-a
