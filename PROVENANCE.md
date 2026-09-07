@@ -361,6 +361,25 @@ Format per entry:
              with a self-test that proves it can fail.
 - copied?:   no. original work.
 
+### the phase 6 exit run (public data and its published figure)
+- source:    two SEG-Y lines of USGS field activity 2010-012-FA
+             (cmgds.marine.usgs.gov/data/2010_012_FA/, files
+             2010_012_FA-l1f1.segy and -l10f1.segy, public domain
+             US government works), used as black-box test input in
+             a scratch directory, never committed; and the survey's
+             published section image l1f1_stk.png (USGS Open-File
+             Report 2010-1178), viewed for the qualitative plot
+             comparison the phase exit asks for.
+- consulted: 2026-09-07
+- by:        aaronjgirard
+- what:      the byte-identical segy-rsf-zarr-rsf-segy round trip
+             of docs/phase-6-review.md sect. 3.1, and the figure
+             comparison of sect. 3.2. reading the lines also
+             exposed the 88-row table's refusal of bytes 233-240,
+             which drove the 92-row reshaping recorded in the spec.
+- copied?:   no. no data byte and no image is committed; the
+             review packet records commands and hashes only.
+
 ### docs/design/su-license-audit.md (the phase 6 audit pass)
 - source:    the CWP/SU tree at github.com/JohnWStockwellJr/SeisUnix,
              commit 4db4181f654e474507721412bd333708b62f81a1, fetched

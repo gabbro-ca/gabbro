@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `84304d6` (2026-09-07) segy: every trace header byte gets a row, proven on a real public line
 - `9cced9d` (2026-09-07) plot: grey, wiggle, and graph, where a picture file is the product
 - `bb0e8b8` (2026-09-07) io: the chunkstore on zarr v3, and the store interface both backends answer to
 - `8d5fabe` (2026-09-07) io: su, the reel-less trace format, native endian, shared table machinery

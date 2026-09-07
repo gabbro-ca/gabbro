@@ -1,0 +1,202 @@
+# Phase 6 review packet
+
+`PLAN.md` sect. 8 says the agent does not begin phase N+1 until
+phase N's criterion is demonstrably met **and a human has
+reviewed**. This is what there is to review, how to check each
+claim yourself rather than take my word for it, and what I think
+you should push back on.
+
+Written 2026-09-07. The phase 6 work is the commits from `6c1bca2`
+(the spec's conversion rules) through the tip carrying this packet,
+all in one session on worktree d (branch work-d), merged to main
+from the integration checkout. ci was green on both runners at the
+mid-phase push (`bb0e8b8`); the tip's run is the one to watch when
+this packet lands.
+
+## 1. The claim
+
+Phase 6 asked for formats and plotting in four deliverables, with
+an exit in two halves. What stands:
+
+| Exit condition | Claim | Check it with |
+|---|---|---|
+| round-trip a public SEG-Y dataset to RSF, to Zarr, and back, byte-identical trace binaries, no header loss | done on two USGS public-domain lines (77 MB and 27 MB), the whole files byte-identical, not just the trace binaries: text header, reel header, all 92 trace header rows, and samples | sect. 3.1 |
+| plots reproduce a published figure qualitatively | `gbgrey` of the same USGS line against the survey's own published section (OFR 2010-1178): same seafloor, same reflector packages, same character | sect. 3.2 |
+| `gabbro.io.segy` rev 1 + rev 2 | rev 0/1 read and written in full; rev 2 binary header extensions, format codes, endian constant read; additional trace headers and trailers refused by name (open item) | sect. 3.3 |
+| `gabbro.io.su` | built from the spec alone after the audit; both byte orders; shares the segy table machinery | sect. 3.4 |
+| `ChunkStore` on Zarr v3 + `gbconvert` | one Zarr array per cube (`docs/specs/chunkstore-v1.md`), the Store interface, one converter with eight named pairs | sect. 3.5 |
+| `gabbro-plot` | `gabbro.plot` (grey, wiggle, graph) + three registry tools; matplotlib an optional extra, out of the core dependency set | sect. 3.2 |
+
+## 2. Five minutes, if that is all you have
+
+Read the 2026-09-07 entry of `docs/phase-6-progress.md`, then:
+
+```sh
+make test WERROR=1 && make segy plot examples checkdocs
+./build-make/gb list | wc -l        # 56
+./build-make/gb doc convert         # the pair grammar, end to end
+make manual                         # the pdf, with the six new pages
+```
+
+and the real thing, on any public SEG-Y file you have (the packet
+used `cmgds.marine.usgs.gov/data/2010_012_FA/2010_012_FA-l1f1.segy`):
+
+```sh
+gbconvert from=segy to=rsf line.segy line.rsf hdr=hdr.rsf text=t.txt pack=y
+gbconvert from=rsf  to=zarr line.rsf line.zarr
+gbconvert from=zarr to=rsf  line.zarr back.rsf pack=y
+gbconvert from=rsf  to=segy back.rsf end.segy hdr=hdr.rsf text=t.txt
+cmp line.segy end.segy              # byte-identical, or the phase failed
+gbwindow max1=0.05 < line.rsf | gbgrey out=fig.png clip=0.97
+```
+
+## 3. The evidence, condition by condition
+
+### 3.1 The round trip on public data
+
+Two USGS chirp lines from survey 2010-012-FA (public domain,
+published through Open-File Report 2010-1178) ran the four-leg
+chain above; `cmp` found both end files byte-identical to their
+originals, 77 MB in 2.3 seconds. "No header loss" is structural,
+not tested-in: every byte of the 240-byte trace header has a table
+row (sect. 5.1 below), every named reel field rides the cube as a
+`segy_` key and returns to its bytes, and the text header
+round-trips through its dump file. The same chain in miniature
+runs in ci on every push (`tests/io/test_zarr.py`, the four-leg
+check), beside the byte-level suites: `test_segy.py` (95 checks,
+fixtures built by struct.pack and an IBM packer written
+independently from the standard's appendix formula),
+`test_su.py` (28), `test_convert.py` (42), `test_zarr.py` (45).
+
+### 3.2 The published figure
+
+The survey's own published section of line l1f1
+(`pubs.usgs.gov/of/2010/1178/GIS_catalog/Seisimage/2010-012-FA/l1f1_stk.png`)
+against `gbwindow max1=0.05 < line.rsf | gbgrey out=fig.png
+clip=0.97`: the same seafloor topography (the rise near trace
+5500), the same reflector packages at 15-30 ms, the same
+one-signed white-background character. Comparing the two drove a
+real rule: grey now scales zero-to-clip for one-signed data
+(envelopes, chirp stacks) and symmetrically for signed data, and
+the manual says so. The drawing itself is held by
+`tests/plot/test_plot.py` (30 checks: extents, the inverted time
+axis, the drawn array against the cube, a saved png dark at the
+spike, every refusal).
+
+### 3.3 SEG-Y and the spec
+
+`docs/specs/segy-v1.md` is the normative document and was extended
+before each piece of code: the reel rows and conversion rules from
+the rev 1 and rev 2.0 standards (fetched and read; PROVENANCE.md
+records both consultations), then the SU section, then the 92-row
+reshaping of 2026-09-07 (sect. 5.1). The IBM single converts
+through the excess-64 formula of rev 1 Appendix E: reads exact,
+writes normalized round-half-even, round trip bit-identical for
+every word the standard allows, irregular words counted and
+reported. Two of the test suite's own hand-computed expectations
+were wrong on the first run and the module was right.
+
+### 3.4 SU, after the audit
+
+The audit's next-steps are done and recorded in
+`docs/design/su-license-audit.md` (release pinned by commit and
+hash, the pre-R40 tutorial LEGAL_STATEMENT confirmed still in the
+tree, 385 SEP-attributed files enumerated reimplement-only in
+`docs/design/su-sep-files.txt`, scancode deferred with its trigger
+stated), before any SU-shaped code existed. `gabbro.io.su` was
+then written from our spec and the published format description
+alone; the byte order is settled by which reading of `ns` lays the
+file out in whole records, recorded as `su_endian=`, and honoured
+on write.
+
+### 3.5 The chunked store and the converter
+
+`docs/specs/chunkstore-v1.md` (written first) maps one RSF file's
+content onto one Zarr v3 array: axes as positional decimal strings
+(never exponent form, ADR 0006), keys, and history under one
+project-named attribute. `gabbro.io.store.Store` is the interface
+of PLAN sect. 4.4, satisfied by RsfFile and ChunkStore; the
+converter's sinks and sources are backend-neutral through it. The
+eight pairs: rsf-segy, rsf-su, rsf-zarr, segy-zarr, each both
+ways; the SEG-Y formats RSF refuses (8-byte floats, wide
+integers) go to zarr with precision intact, exactly as the
+refusal messages promise. zarr and matplotlib are optional extras
+with dependency-policy entries; the core imports neither.
+
+## 4. The numbers
+
+56 tools in the registry (3 new plot tools, 1 converter); 240
+checks across the five new suites; 105 examples run in ci; the
+manual builds with the six new pages. ci runs the round-trip gate
+from the first reader commit, on both platforms, with zarr and
+matplotlib installed in the job so nothing skips.
+
+## 5. Deliberate deviations, in the order you should care
+
+1. **The public dataset is USGS, not Teapot or Stratton.** Both
+   named mirrors are dead (403 on every s3 path tried); the exit's
+   own wording is "a public SEG-Y dataset (e.g. ...)", and the
+   USGS lines are public domain with a published figure of the
+   very same data, which the plot half of the exit then used. The
+   real lines are format 5 (IEEE); **no real format-1 (IBM) line
+   was round-tripped**, the codec being held instead by the
+   standard's worked words and bit-exact random round trips. If
+   you have a real IBM line, the sect. 2 commands are the
+   spot-check.
+2. **The trace table is 92 rows, not the 88 first specified.**
+   Real data vetoed the 88-row table mid-phase (content in bytes
+   233-240 that rev 2.0 turns out to define), so rows 85-92 now
+   follow rev 2.0's reading: the six-byte energy direction split
+   into three shorts and the name-tag bytes carried verbatim.
+   Every byte of the 240 has a row and nothing can be dropped by
+   construction. A rev 1 writer's single six-byte sedir value
+   reads as three shorts (bytes preserved exactly either way);
+   that reading choice is the thing to overrule if you disagree.
+3. **Rev 2 additional trace headers and data trailers are refused,
+   not read**, by name, and sit on the spec's open items awaiting
+   a real file that carries them.
+4. **`gabbro-plot` is a subpackage, not a separate repository.**
+   PLAN sect. 5.7's repo layout puts `plot/` inside the package as
+   an optional extra, and the handoff's real demand (out of the
+   core dependency set) is met: only `gabbro/plot/` imports
+   matplotlib. Splitting the repo can happen whenever wanted; the
+   seam is clean.
+5. **Prose is dropped by default** (text header, extended textual
+   records), per the standing spec rule of 2026-09-05; the
+   byte-identical round trip therefore needs `text=` passed both
+   ways, as sect. 2 shows. The trace and reel headers, by
+   contrast, are carried without being asked.
+6. **The SU audit's scancode step is deferred**, with its trigger
+   stated (the first vendored file), because nothing was vendored
+   and an unmanifested `third_party/su/SCAN.json` would trip the
+   vendor-integrity gate.
+7. **Item 7 stays armed**: pet-peeve 18 still waits on your slurm
+   findings; `--cas` found no flow that needed it, the zarr work
+   included.
+
+## 6. Known debt, not blocking
+
+Everything the phase 5 review's sect. 6 lists, plus: `convert`
+requires named seekable files (no pipes; stated in the manual);
+`chunk=` applies to the cube, not the header table; `make
+examples` now needs numpy, zarr, and matplotlib for a full local
+pass (each example skips nothing, so a missing extra fails
+loudly); a text-header byte that decodes to a newline inside a
+card would break the dump-then-supply identity (card-image
+headers, the only kind seen, are unaffected); the plot tools spool
+stdin to a scratch file before mapping it; `graph` has no
+symbol/legend controls yet (the Axes return is the escape).
+
+## 7. How to run the whole battery
+
+The phase 5 handoff's sect. 3 list stands, with `make segy` and
+`make plot` added and the registry counts at 56. From either
+machine: the local battery, then push and watch ci from the mac.
+The real-data chain of sect. 2 needs any public SEG-Y file and
+about ten seconds.
+
+## 8. The review
+
+Pending. The dispositions on sect. 5 belong to the reviewer;
+phase 7 (the wave packages) does not start until they are
+recorded here.
