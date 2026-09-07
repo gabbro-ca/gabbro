@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bb0e8b8` (2026-09-07) io: the chunkstore on zarr v3, and the store interface both backends answer to
 - `8d5fabe` (2026-09-07) io: su, the reel-less trace format, native endian, shared table machinery
 - `09db13c` (2026-09-07) audit: the SU gate's next-steps, done and recorded, nothing vendored
 - `e8eef53` (2026-09-07) convert: one tool, the pair named, backed by the python converter

@@ -1,0 +1,98 @@
+# the grey tool: Draw a hypercube as a grey-scale image.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "grey"
+summary = "Draw a hypercube as a grey-scale image."
+
+usage = [
+    "{gb}grey stack.rsf fig.png",
+    "{gb}grey clip=0.98 out=fig.png < stack.rsf",
+]
+
+description = """
+Axis 1 runs down, axis 2 across, and the color scale is symmetric
+about zero, clipped at the clip= quantile of the amplitudes, with
+positive values dark under the default map. The picture file is
+the product, named by out= (or the last positional) and written by
+its extension: .png, .pdf, or .svg. Axis labels and units come
+from the header. Length-1 axes are dropped; a cube with more than
+two live axes is refused (window it down first). Needs a python3
+with numpy and matplotlib on PATH; no tool ever opens a window.
+"""
+
+[[input]]
+name   = "stack.rsf"
+count  = "one"
+format = "int or float"
+doc    = "the cube to draw, two live axes; stdin when no file is named"
+
+[[example]]
+title   = "A spike section becomes a png"
+cmd     = "{gb}spike n1=20 n2=8 | {gb}grey out=g.png && ls g.png"
+expect  = "g.png"
+
+[[example]]
+title   = "The picture is the product and must be named"
+cmd     = "{gb}spike n1=20 n2=8 | {gb}grey"
+expect  = "a picture file is the product"
+refuses = true
+
+[[param]]
+name = "out"
+type = "string"
+doc  = "the picture file; the extension picks the format (.png, .pdf, .svg)"
+
+[[param]]
+name = "clip"
+type = "float"
+default = "0.99"
+doc  = "the amplitude quantile the color scale saturates at, above 0 and at most 1"
+
+[[param]]
+name = "cmap"
+type = "string"
+default = "gray_r"
+doc  = "the matplotlib colormap; the default draws positive values dark"
+
+[[param]]
+name = "title"
+type = "string"
+doc  = "a title over the axes"
+
+[[param]]
+name = "width"
+type = "float"
+default = "6"
+doc  = "figure width in inches"
+
+[[param]]
+name = "height"
+type = "float"
+default = "6"
+doc  = "figure height in inches"
+
+[[param]]
+name = "dpi"
+type = "int"
+default = "150"
+doc  = "raster resolution for .png"

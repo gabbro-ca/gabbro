@@ -172,6 +172,15 @@ jobs:
       - name: the chunkstore carries the cube, keys, and history
         run: python3 -B tests/io/test_zarr.py
 
+      ## the plot package rides matplotlib, an optional extra like
+      ## zarr; installed here so its suite and the picture-writing
+      ## examples run for real rather than skipping.
+      - name: install matplotlib
+        run: python3 -m pip install --quiet matplotlib
+
+      - name: the three drawings hold their geometry and refusals
+        run: python3 -B tests/plot/test_plot.py
+
       ## the parity criterion's proxy: gbin over the synthetic corpus,
       ## held to a baseline that was verified byte for byte against the
       ## reference binary locally before being committed. the real

@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+# the plot suite: the three drawings, their geometry, and every refusal.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the plot suite: the three drawings checked on their geometry (the
+extents, the inverted time axis, the darkness of a known pixel),
+the picture files by their bytes, and every refusal by name.
+skipped out loud when matplotlib is absent, since plotting is an
+optional extra by design.
+
+    python3 -B tests/plot/test_plot.py
+'''
+import contextlib
+import io
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
+                       / 'python'))
+
+os.environ['MPLBACKEND'] = 'Agg'
+
+from gabbro.io import rsf                                     # noqa: E402
+
+CHECKS = 0
+FAILED = 0
+
+
+def check(cond, what):
+    global CHECKS, FAILED
+    CHECKS += 1
+    if not cond:
+        FAILED += 1
+        print(f'FAIL: {what}')
+
+
+def refuses(fn, what, needle=''):
+    try:
+        fn()
+    except rsf.RsfError as exc:
+        check(needle in str(exc),
+              f'{what}: message {str(exc)!r} lacks {needle!r}')
+    else:
+        check(False, f'{what}: no refusal')
+
+
+def main():
+    try:
+        import matplotlib                                     # noqa: F401
+    except ImportError:
+        print('test_plot: SKIPPED (matplotlib not installed; it is an '
+              'optional dependency, pip install matplotlib to run '
+              'this)')
+        return 0
+    import matplotlib.image as mpimg
+    import matplotlib.pyplot as plt
+
+    from gabbro import plot
+    from gabbro.plot import cli
+
+    with tempfile.TemporaryDirectory(prefix='gb-plot-') as td:
+        tmp = Path(td)
+
+        ## an rsf cube with labels: a single positive spike.
+        cube = tmp / 'c.rsf'
+        axes = (rsf.Axis(20, 0.004, 0.0, 'Time', 's'),
+                rsf.Axis(10, 0.1, 1.0, 'Distance', 'km'))
+        vals = np.zeros((10, 20), dtype=np.float32)
+        vals[4, 10] = 1.0
+        with rsf.create(cube, axes, dtype='float32', pack=True) as w:
+            w.array[:] = vals
+        f = rsf.open(cube)
+
+        ## grey: extents from the axes, time down, the spike dark.
+        ax = plot.grey(f)
+        x0, x1 = ax.get_xlim()
+        y0, y1 = ax.get_ylim()
+        check((x0, x1) == (1.0, 2.0), f'grey x extent {x0} {x1}')
+        check((y0, y1) == (0.08, 0.0), f'grey time axis not down: '
+              f'{y0} {y1}')
+        check(ax.get_ylabel() == 'Time (s)'
+              and ax.get_xlabel() == 'Distance (km)',
+              'grey labels wrong')
+        img = ax.images[0].get_array()
+        check(img.shape == (20, 10) and img[10, 4] == 1.0,
+              'grey draws the transpose of the cube')
+        plt.close(ax.figure)
+
+        ## the pixel check: a saved png is dark at the spike and
+        ## light away from it.
+        png = tmp / 'g.png'
+        ax = plot.grey(f)
+        ax.figure.savefig(png, dpi=100)
+        plt.close(ax.figure)
+        pix = mpimg.imread(png)
+        check(pix.ndim == 3 and pix.shape[0] > 50, 'png did not read')
+        ## the spike sits at x=1.4, t=0.04: middle of the drawn box.
+        h, w2 = pix.shape[0], pix.shape[1]
+        center = pix[h // 2 - 5:h // 2 + 5,
+                     w2 // 2 - 5:w2 // 2 + 5, :3].min()
+        corner = pix[h // 2 - 5:h // 2 + 5, 5:15, :3].min()
+        check(center < 0.3, f'spike pixel not dark: {center}')
+        check(corner > 0.9, f'edge column not light: {corner}')
+
+        ## wiggle: time inverted, one line per trace plus fills.
+        ax = plot.wiggle(f, xcur=1.5)
+        y0, y1 = ax.get_ylim()
+        check(y0 > y1, 'wiggle time axis not down')
+        check(len(ax.lines) == 10, f'{len(ax.lines)} wiggle lines')
+        ax2 = plot.wiggle(f, skip=2, fill=False)
+        check(len(ax2.lines) == 5, 'skip=2 drew the wrong count')
+        check(len(ax2.collections) == 0, 'fill=n still filled')
+        plt.close(ax.figure)
+        plt.close(ax2.figure)
+
+        ## graph: coordinate across, one curve per trace; 1-D works.
+        ax = plot.graph(f)
+        check(len(ax.lines) == 10, 'graph curve count wrong')
+        check(ax.get_xlabel() == 'Time (s)', 'graph xlabel wrong')
+        line = ax.lines[0]
+        check(float(line.get_xdata()[-1]) == 0.076,
+              'graph abscissa wrong')
+        plt.close(ax.figure)
+        ax = plot.graph(vals[0])
+        check(len(ax.lines) == 1, 'bare 1-D array did not draw')
+        plt.close(ax.figure)
+
+        ## a bare array draws with default axes.
+        ax = plot.grey(vals)
+        check(ax.get_xlim() == (0.0, 10.0), 'bare array extent wrong')
+        plt.close(ax.figure)
+
+        ## refusals by name.
+        refuses(lambda: plot.grey(np.zeros((3, 4, 5))), '3 live axes',
+                'window')
+        refuses(lambda: plot.grey(f, clip=0.0), 'clip zero', 'clip=')
+        refuses(lambda: plot.grey(f, clip=1.5), 'clip above 1', 'clip=')
+        refuses(lambda: plot.wiggle(f, skip=0), 'skip zero', 'skip=')
+
+        ## the cli: files written by extension, refusals to stderr.
+        def run(*argv):
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rc = cli.main(list(argv))
+            return rc, err.getvalue()
+
+        for suffix in ('png', 'pdf', 'svg'):
+            out = tmp / f'o.{suffix}'
+            rc, err = run('grey', str(cube), f'out={out}')
+            check(rc == 0 and out.stat().st_size > 500,
+                  f'cli {suffix}: rc={rc} {err.strip()!r}')
+        rc, err = run('wiggle', str(cube), f'out={tmp / "w.png"}',
+                      'xcur=2', 'skip=2', 'fill=n', 'title=t')
+        check(rc == 0, f'cli wiggle rc={rc} {err.strip()!r}')
+        rc, err = run('graph', str(cube), str(tmp / 'p.pdf'))
+        check(rc == 0 and (tmp / 'p.pdf').exists(),
+              'positional output did not land')
+
+        rc, err = run('grey', str(cube))
+        check(rc == 1 and 'picture file is the product' in err,
+              f'missing out: {err.strip()!r}')
+        rc, err = run('grey', str(cube), 'out=o.tiff')
+        check(rc == 1 and '.png' in err,
+              f'unknown extension: {err.strip()!r}')
+        rc, err = run('grey', str(tmp / 'no.rsf'), 'out=o.png')
+        check(rc == 1 and 'no such file' in err,
+              f'missing input: {err.strip()!r}')
+
+    print(f'test_plot: {CHECKS} checks, {FAILED} failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

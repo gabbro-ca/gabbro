@@ -1,0 +1,85 @@
+# the graph tool: Draw values against the axis-1 coordinate.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "graph"
+summary = "Draw values against the axis-1 coordinate."
+
+usage = [
+    "{gb}graph trace.rsf fig.png",
+    "{gb}graph title=\"amplitude\" out=fig.svg < curves.rsf",
+]
+
+description = """
+The axis-1 coordinate runs across and the value up, one curve per
+trace of a 2-D cube (a 1-D file is one curve). The picture file
+is the product, named by out= (or the last positional) and
+written by its extension: .png, .pdf, or .svg. Axis labels come
+from the header. Length-1 axes are dropped; a cube with more than
+two live axes is refused (window it down first). Needs a python3
+with numpy and matplotlib on PATH; no tool ever opens a window.
+"""
+
+[[input]]
+name   = "trace.rsf"
+count  = "one"
+format = "int or float"
+doc    = "the curve or curves to draw; stdin when no file is named"
+
+[[example]]
+title   = "A wavelet becomes a curve"
+cmd     = "{gb}wavelet n1=50 freq=25 d1=0.004 | {gb}graph out=r.png && ls r.png"
+expect  = "r.png"
+
+[[example]]
+title   = "The picture is the product and must be named"
+cmd     = "{gb}spike n1=9 | {gb}graph"
+expect  = "a picture file is the product"
+refuses = true
+
+[[param]]
+name = "out"
+type = "string"
+doc  = "the picture file; the extension picks the format (.png, .pdf, .svg)"
+
+[[param]]
+name = "title"
+type = "string"
+doc  = "a title over the axes"
+
+[[param]]
+name = "width"
+type = "float"
+default = "6"
+doc  = "figure width in inches"
+
+[[param]]
+name = "height"
+type = "float"
+default = "6"
+doc  = "figure height in inches"
+
+[[param]]
+name = "dpi"
+type = "int"
+default = "150"
+doc  = "raster resolution for .png"

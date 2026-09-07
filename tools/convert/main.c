@@ -21,10 +21,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md
  */
-#include <stdio.h>
-
 #include "gbcli.h"
-#include "gbutil.h"
 #include "tools.h"
 
 /* the storage backends live in the python package (PLAN sect. 5.6:
@@ -34,33 +31,5 @@
  * then execs the module through the same seam the flow verbs use. */
 int gb_tool_convert(int argc, char **argv)
 {
-    gb_args  a;
-    gb_error e;
-    int      rc;
-
-    gb_error_clear(&e);
-    if (gbcli_parse(&a, gb_tool_find("convert"), argc, argv, &e) != 0) {
-        gbcli_free(&a);
-        return gbcli_fail("convert", &e);
-    }
-    if (a.describe) {
-        gbcli_describe(gb_tool_find("convert"));
-        gbcli_free(&a);
-        return 0;
-    }
-    if (a.version) {
-        printf("convert %s\n", GB_VERSION);
-        gbcli_free(&a);
-        return 0;
-    }
-    if (gbcli_wants_usage(&a, argc)) {
-        gbcli_usage(gb_tool_find("convert"), a.help);
-        rc = a.help ? 0 : 1;
-        gbcli_free(&a);
-        return rc;
-    }
-    gbcli_free(&a);
-
-    /* only returns on failure. */
-    return gbcli_exec_python("io.convert", argc - 1, argv + 1);
+    return gbcli_python_tool("convert", "io.convert", 0, argc, argv);
 }

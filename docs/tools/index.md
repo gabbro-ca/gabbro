@@ -26,6 +26,8 @@
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |
 | [gbgain](gain.md) | Programmed gain along axis 1: t-power, exponential, and amplitude power. |
+| [gbgraph](graph.md) | Draw values against the axis-1 coordinate. |
+| [gbgrey](grey.md) | Draw a hypercube as a grey-scale image. |
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
 | [gbhistogram](histogram.md) | Count every value of the input into bins. |
 | [gbin](in.md) | Report the shape, format, and size of a file. |
@@ -57,4 +59,5 @@
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
 | [gbvelan](velan.md) | Semblance velocity analysis of a CMP gather. |
 | [gbwavelet](wavelet.md) | Generate a Ricker or Ormsby wavelet trace. |
+| [gbwiggle](wiggle.md) | Draw a hypercube as wiggle traces. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |

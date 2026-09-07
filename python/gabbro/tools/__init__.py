@@ -437,6 +437,46 @@ def gain(
     })
 
 
+def graph(
+    *,
+    out=None,
+    title=None,
+    width=None,
+    height=None,
+    dpi=None,
+):
+    '''Draw values against the axis-1 coordinate. see docs/tools/graph.md.'''
+    return _pack('graph', {
+        'out': out,
+        'title': title,
+        'width': width,
+        'height': height,
+        'dpi': dpi,
+    })
+
+
+def grey(
+    *,
+    out=None,
+    clip=None,
+    cmap=None,
+    title=None,
+    width=None,
+    height=None,
+    dpi=None,
+):
+    '''Draw a hypercube as a grey-scale image. see docs/tools/grey.md.'''
+    return _pack('grey', {
+        'out': out,
+        'clip': clip,
+        'cmap': cmap,
+        'title': title,
+        'width': width,
+        'height': height,
+        'dpi': dpi,
+    })
+
+
 def headermath(
     *,
     expr=None,
@@ -1157,6 +1197,32 @@ def wavelet(
         'freq': freq,
         'f': f,
         'mag': mag,
+    })
+
+
+def wiggle(
+    *,
+    out=None,
+    clip=None,
+    xcur=None,
+    skip=None,
+    fill=None,
+    title=None,
+    width=None,
+    height=None,
+    dpi=None,
+):
+    '''Draw a hypercube as wiggle traces. see docs/tools/wiggle.md.'''
+    return _pack('wiggle', {
+        'out': out,
+        'clip': clip,
+        'xcur': xcur,
+        'skip': skip,
+        'fill': fill,
+        'title': title,
+        'width': width,
+        'height': height,
+        'dpi': dpi,
     })
 
 

@@ -48,6 +48,8 @@ int gb_tool_fft1      (int argc, char **argv);
 int gb_tool_fft3      (int argc, char **argv);
 int gb_tool_filter    (int argc, char **argv);
 int gb_tool_gain      (int argc, char **argv);
+int gb_tool_graph     (int argc, char **argv);
+int gb_tool_grey      (int argc, char **argv);
 int gb_tool_headermath(int argc, char **argv);
 int gb_tool_histogram (int argc, char **argv);
 int gb_tool_in        (int argc, char **argv);
@@ -79,6 +81,7 @@ int gb_tool_threshold (int argc, char **argv);
 int gb_tool_transp    (int argc, char **argv);
 int gb_tool_velan     (int argc, char **argv);
 int gb_tool_wavelet   (int argc, char **argv);
+int gb_tool_wiggle    (int argc, char **argv);
 int gb_tool_window    (int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

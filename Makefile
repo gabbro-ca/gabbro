@@ -158,7 +158,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties segy golden realtool reference wrappers examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -235,6 +235,11 @@ segy:
 	@$(PYTHON) -B tests/io/test_su.py
 	@$(PYTHON) -B tests/io/test_convert.py
 	@$(PYTHON) -B tests/io/test_zarr.py
+
+## the three drawings on their geometry and refusals. needs numpy;
+## skips out loud when matplotlib is not installed.
+plot:
+	@$(PYTHON) -B tests/plot/test_plot.py
 
 ## gbin's report over the synthetic corpus against its committed
 ## baseline, which was checked against the reference tool (on values;

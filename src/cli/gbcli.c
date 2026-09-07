@@ -30,6 +30,7 @@
 
 #include "fmt.h"
 #include "gbcli.h"
+#include "gbutil.h"
 
 #define GB_PATH_MAX_CLI 4096
 #include "tools.h"
@@ -854,4 +855,51 @@ int gbcli_fail(const char *prog, const gb_error *err)
 {
     fprintf(stderr, "%s: %s\n", prog, gb_error_msg(err));
     return 1;
+}
+
+int gbcli_python_tool(const char *name, const char *tail, int pass_name,
+                      int argc, char **argv)
+{
+    gb_args  a;
+    gb_error e;
+    char   **v;
+    int      i, rc;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find(name), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail(name, &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find(name));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("%s %s\n", name, GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find(name), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+    gbcli_free(&a);
+
+    if (!pass_name)
+        return gbcli_exec_python(tail, argc - 1, argv + 1);
+
+    v = malloc(((size_t)argc + 1) * sizeof *v);
+    if (v == NULL) {
+        fprintf(stderr, "%s: out of memory\n", name);
+        return 127;
+    }
+    v[0] = (char *)name;
+    for (i = 1; i < argc; i++) v[i] = argv[i];
+    v[argc] = NULL;
+    rc = gbcli_exec_python(tail, argc, v);         /* only on failure */
+    free(v);
+    return rc;
 }

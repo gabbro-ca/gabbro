@@ -167,4 +167,14 @@ void gbcli_usage_tail(const struct gb_tool *tool);
 void gbcli_doc(const struct gb_tool *tool);
 int  gbcli_fail      (const char *prog, const gb_error *err);   /* returns 1 */
 
+/* the whole main() of a python-backed tool (convert, the plot
+ * tools): parse and refuse against the registry, honour describe,
+ * version, and the usage affordance, then exec the python module
+ * `tail` through gbcli_exec_python. when pass_name is set the module
+ * receives the tool name as its first argument, so several tools can
+ * share one python entry point. only returns on failure to exec, or
+ * for the handled flags. */
+int gbcli_python_tool(const char *name, const char *tail, int pass_name,
+                      int argc, char **argv);
+
 #endif /* GBCLI_H */

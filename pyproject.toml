@@ -63,6 +63,8 @@ test = ["hypothesis>=6.100"]
 ## the chunked storage backend (docs/specs/chunkstore-v1.md); only
 ## io/zarr_store.py imports it, so the core works without it.
 zarr = ["zarr>=3.0"]
+## the plot package (PLAN sect. 5.7); only plot/ imports it.
+plot = ["matplotlib>=3.5"]
 
 [tool.setuptools]
 package-dir = { "" = "python" }

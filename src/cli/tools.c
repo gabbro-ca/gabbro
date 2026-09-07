@@ -1006,6 +1006,81 @@ static const char *const refs_gain[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
 };
 
+static const gb_param params_graph[] = {
+    { "out",    "string", NULL,
+      "the picture file; the extension picks the format (.png, "
+      ".pdf, .svg)" },
+    { "title",  "string", NULL,  "a title over the axes" },
+    { "width",  "float",  "6",   "figure width in inches" },
+    { "height", "float",  "6",   "figure height in inches" },
+    { "dpi",    "int",    "150", "raster resolution for .png" },
+};
+static const char desc_graph[] =
+    "The axis-1 coordinate runs across and the value up, one curve per\n"
+    "trace of a 2-D cube (a 1-D file is one curve). The picture file\n"
+    "is the product, named by out= (or the last positional) and\n"
+    "written by its extension: .png, .pdf, or .svg. Axis labels come\n"
+    "from the header. Length-1 axes are dropped; a cube with more than\n"
+    "two live axes is refused (window it down first). Needs a python3\n"
+    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+static const char *const usage_graph[] = {
+    "" GB_CLI_PREFIX "graph trace.rsf fig.png",
+    "" GB_CLI_PREFIX "graph title=\"amplitude\" out=fig.svg < curves.rsf",
+};
+static const gb_input inputs_graph[] = {
+    { "trace.rsf", "one", "int or float",
+      "the curve or curves to draw; stdin when no file is named" },
+};
+static const gb_example examples_graph[] = {
+    { "A wavelet becomes a curve",
+      "" GB_CLI_PREFIX "wavelet n1=50 freq=25 d1=0.004 | " GB_CLI_PREFIX "graph out=r.png && ls r.png",
+      "r.png", 0 },
+    { "The picture is the product and must be named",
+      "" GB_CLI_PREFIX "spike n1=9 | " GB_CLI_PREFIX "graph",
+      "a picture file is the product", 1 },
+};
+
+static const gb_param params_grey[] = {
+    { "out",    "string", NULL,
+      "the picture file; the extension picks the format (.png, "
+      ".pdf, .svg)" },
+    { "clip",   "float",  "0.99",
+      "the amplitude quantile the color scale saturates at, above 0 "
+      "and at most 1" },
+    { "cmap",   "string", "gray_r",
+      "the matplotlib colormap; the default draws positive values "
+      "dark" },
+    { "title",  "string", NULL,     "a title over the axes" },
+    { "width",  "float",  "6",      "figure width in inches" },
+    { "height", "float",  "6",      "figure height in inches" },
+    { "dpi",    "int",    "150",    "raster resolution for .png" },
+};
+static const char desc_grey[] =
+    "Axis 1 runs down, axis 2 across, and the color scale is symmetric\n"
+    "about zero, clipped at the clip= quantile of the amplitudes, with\n"
+    "positive values dark under the default map. The picture file is\n"
+    "the product, named by out= (or the last positional) and written by\n"
+    "its extension: .png, .pdf, or .svg. Axis labels and units come\n"
+    "from the header. Length-1 axes are dropped; a cube with more than\n"
+    "two live axes is refused (window it down first). Needs a python3\n"
+    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+static const char *const usage_grey[] = {
+    "" GB_CLI_PREFIX "grey stack.rsf fig.png",
+    "" GB_CLI_PREFIX "grey clip=0.98 out=fig.png < stack.rsf",
+};
+static const gb_input inputs_grey[] = {
+    { "stack.rsf", "one", "int or float",
+      "the cube to draw, two live axes; stdin when no file is named" },
+};
+static const gb_example examples_grey[] = {
+    { "A spike section becomes a png",
+      "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey out=g.png && ls g.png",
+      "g.png", 0 },
+    { "The picture is the product and must be named",
+      "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey",
+      "a picture file is the product", 1 },
+};
+
 static const gb_param params_headermath[] = {
     { "expr", "string", NULL,
       "the expression; rows go by the names key1..keyN give them, "
@@ -2290,6 +2365,49 @@ static const char *const refs_wavelet[] = {
     "Ryan, H., 1994, Ricker, Ormsby, Klauder, Butterworth: a choice of wavelets: CSEG Recorder, 19, no. 7, 8-9.",
 };
 
+static const gb_param params_wiggle[] = {
+    { "out",    "string", NULL,
+      "the picture file; the extension picks the format (.png, "
+      ".pdf, .svg)" },
+    { "clip",   "float",  "0.99",
+      "the amplitude quantile the excursion saturates at, above 0 "
+      "and at most 1" },
+    { "xcur",   "float",  "1",
+      "the excursion of a clipped amplitude, in trace spacings" },
+    { "skip",   "int",    "1",    "draw every skip-th trace" },
+    { "fill",   "bool",   "true", "fill the positive lobes" },
+    { "title",  "string", NULL,   "a title over the axes" },
+    { "width",  "float",  "6",    "figure width in inches" },
+    { "height", "float",  "6",    "figure height in inches" },
+    { "dpi",    "int",    "150",  "raster resolution for .png" },
+};
+static const char desc_wiggle[] =
+    "Each trace is a curve at its axis-2 coordinate, time running down,\n"
+    "positive lobes filled black. Amplitudes are clipped at the clip=\n"
+    "quantile, and xcur= says how many trace spacings a clipped\n"
+    "amplitude swings; skip= draws every skip-th trace when there are\n"
+    "too many to see. The picture file is the product, named by out=\n"
+    "(or the last positional) and written by its extension: .png,\n"
+    ".pdf, or .svg. Length-1 axes are dropped; a cube with more than\n"
+    "two live axes is refused (window it down first). Needs a python3\n"
+    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+static const char *const usage_wiggle[] = {
+    "" GB_CLI_PREFIX "wiggle gather.rsf fig.png",
+    "" GB_CLI_PREFIX "wiggle xcur=2 skip=2 out=fig.pdf < gather.rsf",
+};
+static const gb_input inputs_wiggle[] = {
+    { "gather.rsf", "one", "int or float",
+      "the cube to draw, two live axes; stdin when no file is named" },
+};
+static const gb_example examples_wiggle[] = {
+    { "A spike gather becomes wiggles",
+      "" GB_CLI_PREFIX "spike n1=30 n2=6 k1=15 | " GB_CLI_PREFIX "wiggle out=w.png && ls w.png",
+      "w.png", 0 },
+    { "Every skip-th trace must still be at least every trace",
+      "" GB_CLI_PREFIX "spike n1=30 n2=6 | " GB_CLI_PREFIX "wiggle skip=0 out=w.png",
+      "skip= draws every skip-th trace", 1 },
+};
+
 static const gb_param params_window[] = {
     { "n1",      "int",    "all that remain", "samples to keep on axis 1" },
     { "n2",      "int",    "all that remain", "samples to keep on axis 2" },
@@ -2566,6 +2684,18 @@ const gb_tool gb_tools[] = {
       inputs_gain, NP(inputs_gain),
       examples_gain, NP(examples_gain),
       refs_gain, NP(refs_gain), 0, gb_tool_gain },
+    { "graph",     "Draw values against the axis-1 coordinate.",
+      desc_graph, usage_graph, NP(usage_graph),
+      params_graph, NP(params_graph),
+      inputs_graph, NP(inputs_graph),
+      examples_graph, NP(examples_graph),
+      NULL, 0, 0, gb_tool_graph },
+    { "grey",      "Draw a hypercube as a grey-scale image.",
+      desc_grey, usage_grey, NP(usage_grey),
+      params_grey, NP(params_grey),
+      inputs_grey, NP(inputs_grey),
+      examples_grey, NP(examples_grey),
+      NULL, 0, 0, gb_tool_grey },
     { "headermath","Evaluate an expression over a table of trace headers.",
       desc_headermath, usage_headermath, NP(usage_headermath),
       params_headermath, NP(params_headermath),
@@ -2752,6 +2882,12 @@ const gb_tool gb_tools[] = {
       inputs_wavelet, NP(inputs_wavelet),
       examples_wavelet, NP(examples_wavelet),
       refs_wavelet, NP(refs_wavelet), 0, gb_tool_wavelet },
+    { "wiggle",    "Draw a hypercube as wiggle traces.",
+      desc_wiggle, usage_wiggle, NP(usage_wiggle),
+      params_wiggle, NP(params_wiggle),
+      inputs_wiggle, NP(inputs_wiggle),
+      examples_wiggle, NP(examples_wiggle),
+      NULL, 0, 0, gb_tool_wiggle },
     { "window",    "Keep a portion of a hypercube.",
       desc_window, usage_window, NP(usage_window),
       params_window, NP(params_window),
