@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6c1bca2` (2026-09-07) specs: the segy reel header tail and the conversion rules, from the standards
 - `adcbaae` (2026-09-07) docs: the phase 6 handoff, and the readme points at it
 - `7d1f05a` (2026-09-07) docs: the manual states the two kinds of name explicitly
 - `ccb959f` (2026-09-07) docs: the review packet's commands run from the build tree

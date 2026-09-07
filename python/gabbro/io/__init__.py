@@ -23,5 +23,6 @@
 # Provenance: original work.
 '''storage backends. rsf is the interchange format and is canonical.'''
 from . import rsf
+from . import segy
 
-__all__ = ['rsf']
+__all__ = ['rsf', 'segy']

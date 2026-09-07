@@ -158,7 +158,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties segy golden realtool reference wrappers examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -225,6 +225,11 @@ crosscheck: tools
 ## which is a test dependency only: pip install -e ".[test]"
 properties:
 	@GB_BUILD=$(BUILD) $(PYTHON) -B tests/io/test_properties.py
+
+## the segy conversion rules of docs/specs/segy-v1.md, both
+## directions, from hand-built fixtures. needs numpy, no build.
+segy:
+	@$(PYTHON) -B tests/io/test_segy.py
 
 ## gbin's report over the synthetic corpus against its committed
 ## baseline, which was checked against the reference tool (on values;

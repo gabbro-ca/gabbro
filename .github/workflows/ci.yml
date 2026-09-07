@@ -150,6 +150,13 @@ jobs:
       - name: the two rsf implementations must agree
         run: python3 -B tests/io/crosscheck.py --build build-make
 
+      ## the segy conversion rules of docs/specs/segy-v1.md, tested in
+      ## both directions against hand-built fixtures and the standard's
+      ## own worked words: the round-trip and header-loss gate of the
+      ## phase 6 exit, in ci from the first reader commit.
+      - name: segy round-trips byte for byte, both directions
+        run: python3 -B tests/io/test_segy.py
+
       ## the parity criterion's proxy: gbin over the synthetic corpus,
       ## held to a baseline that was verified byte for byte against the
       ## reference binary locally before being committed. the real

@@ -1,0 +1,512 @@
+#!/usr/bin/env python3
+# the segy suite: both directions of every conversion rule in the spec.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md
+'''
+the segy suite: both directions of every conversion rule in the spec.
+
+The fixtures here are built by hand with struct.pack and an
+independent IBM packer written from the standard's own formula, never
+by the module under test, so a bug cannot cancel itself out. The
+round-trip checks are the phase 6 exit condition in miniature:
+read(write(x)) is byte-identical for every word the standard allows.
+
+    python3 -B tests/io/test_segy.py
+'''
+import struct
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
+                       / 'python'))
+
+from gabbro.io import segy                                    # noqa: E402
+
+CHECKS = 0
+FAILED = 0
+
+
+def check(cond, what):
+    global CHECKS, FAILED
+    CHECKS += 1
+    if not cond:
+        FAILED += 1
+        print(f'FAIL: {what}')
+
+
+def refuses(fn, what, needle=''):
+    try:
+        fn()
+    except segy.SegyError as exc:
+        check(needle in str(exc),
+              f'{what}: message {str(exc)!r} lacks {needle!r}')
+    else:
+        check(False, f'{what}: no refusal')
+
+
+## ---- an independent IBM packer, from the standard's formula ---------
+
+def pack_ibm(x):
+    '''sign, excess-64 hexadecimal exponent, normalized 24-bit
+    fraction, per rev 1 Appendix E. scalar, slow, and independent of
+    the module under test.'''
+    if x == 0:
+        return 0
+    s = 0
+    if x < 0:
+        s, x = 1, -x
+    e = 0
+    while x >= 1.0:
+        x /= 16.0
+        e += 1
+    while x < 1.0 / 16.0:
+        x *= 16.0
+        e -= 1
+    frac = int(round(x * 0x1000000))
+    if frac == 0x1000000:
+        frac = 0x100000
+        e += 1
+    return (s << 31) | ((e + 64) << 24) | frac
+
+
+def test_ibm_known_words():
+    ## worked examples, each checked by hand from the formula:
+    ## value = sign * fraction * 16^(exponent-64).
+    known = [
+        (0x42640000, 100.0),        # 0x64/2^24 * 16^2 = (100/256)*256
+        (0xC276A000, -118.625),
+        (0x41100000, 1.0),
+        (0x40800000, 0.5),
+        (0x3F100000, 1.0 / 256.0),  # (1/16) * 16^-1
+        (0x461C4000, 1851392.0),    # frac * 16^6 = the raw fraction
+        (0x00000000, 0.0),
+    ]
+    words = np.array([w for w, _ in known], dtype=np.uint32)
+    vals, irregular = segy.ibm_to_ieee(words)
+    for (w, want), got in zip(known, vals):
+        check(got == np.float32(want), f'ibm {w:#010x} -> {got}, '
+              f'want {want}')
+    check(irregular == 0, 'known words counted as irregular')
+
+    back = segy.ieee_to_ibm(vals)
+    check((back == words).all(), 'known words do not round trip')
+
+    ## the independent packer agrees with the module's encoder.
+    for _, want in known:
+        check(segy.ieee_to_ibm(np.float32([want]))[0] == pack_ibm(want),
+              f'encoder disagrees with the appendix formula on {want}')
+
+
+def test_ibm_round_trip_random():
+    rng = np.random.default_rng(0)
+    sign = rng.integers(0, 2, 4096, dtype=np.uint32) << 31
+    expo = rng.integers(44, 84, 4096, dtype=np.uint32) << 24
+    frac = rng.integers(0x100000, 0x1000000, 4096, dtype=np.uint32)
+    words = sign | expo | frac
+    vals, irregular = segy.ibm_to_ieee(words)
+    check(irregular == 0, 'normalized words counted as irregular')
+    back = segy.ieee_to_ibm(vals)
+    check((back == words).all(),
+          'normalized ibm words do not round trip bit for bit')
+
+    ## every float32 converts to ibm and back within 3 low bits of
+    ## the 24-bit significand (the hex alignment loss the spec names).
+    f32 = rng.standard_normal(4096).astype(np.float32) * 1e3
+    again, _ = segy.ibm_to_ieee(segy.ieee_to_ibm(f32))
+    err = np.abs(again.astype(np.float64) - f32.astype(np.float64))
+    tol = np.abs(f32) * 2.0 ** -21
+    check((err <= tol).all(), 'float32 -> ibm -> float32 error '
+          'exceeds 3 low bits')
+
+
+def test_ibm_edges():
+    ## dirty zero and an unnormalized fraction: read, counted, and
+    ## corrected on write, per the spec.
+    words = np.array([0x41000000, 0x40080000], dtype=np.uint32)
+    vals, irregular = segy.ibm_to_ieee(words)
+    check(irregular == 2, f'irregular count {irregular}, want 2')
+    check(vals[0] == 0.0, 'dirty zero did not read as zero')
+    check(vals[1] == np.float32(0.03125),
+          'unnormalized fraction read wrong')
+    back = segy.ieee_to_ibm(vals)
+    check(back[0] == 0 and back[1] == pack_ibm(0.03125),
+          'irregular words were not corrected to normal form')
+
+    ## zero of either sign is the all-zero word.
+    z = segy.ieee_to_ibm(np.array([0.0, -0.0], dtype=np.float32))
+    check((z == 0).all(), 'signed zero did not write as the zero word')
+
+    refuses(lambda: segy.ieee_to_ibm(np.float32([np.nan])),
+            'nan into ibm', 'IBM')
+    refuses(lambda: segy.ibm_to_ieee(
+        np.array([0x7F800001], dtype=np.uint32)),
+        'ibm beyond ieee range', 'range')
+
+
+## ---- a hand-built rev 1 file ----------------------------------------
+
+def build_file(path, ntraces=3, ns=5, fmt=1, little=False, rev=(1, 0),
+               ntext_field=0, xtext_records=(), endian_tag=False,
+               trailer=0, maxtrh=0, junk_trace_bytes=False,
+               junk_reel_bytes=False, ns_override=None,
+               stated_ntraces=0, values=None):
+    '''a SEG-Y file from struct.pack alone.'''
+    bo = '<' if little else '>'
+    cards = [f'C{k:>2d} HAND BUILT TEST LINE'.ljust(80)
+             for k in range(1, 41)]
+    text = ''.join(cards).encode('cp037')
+
+    reel = bytearray(400)
+    reel[12:14] = struct.pack(bo + 'h', ntraces)     # ntrpr
+    reel[16:18] = struct.pack(bo + 'h', 4000)        # hdt
+    reel[20:22] = struct.pack(bo + 'h', ns)          # hns
+    reel[24:26] = struct.pack(bo + 'h', fmt)
+    reel[28:30] = struct.pack(bo + 'h', 2)           # tsort
+    reel[54:56] = struct.pack(bo + 'h', 1)           # mfeet
+    if endian_tag:
+        reel[96:100] = struct.pack(bo + 'I', 16909060)
+    reel[300] = rev[0]
+    reel[301] = rev[1]
+    reel[302:304] = struct.pack(bo + 'h', 1)         # fixlen
+    reel[304:306] = struct.pack(bo + 'h', ntext_field)
+    if maxtrh:
+        reel[306:310] = struct.pack(bo + 'I', maxtrh)
+    if stated_ntraces:
+        reel[312:320] = struct.pack(bo + 'Q', stated_ntraces)
+    if trailer:
+        reel[328:332] = struct.pack(bo + 'i', trailer)
+    if junk_reel_bytes:
+        reel[150] = 7                                # inside 3301-3500
+
+    out = bytearray()
+    out += text
+    out += reel
+    for rec in xtext_records:
+        out += rec
+
+    esize = {1: 4, 2: 4, 3: 2, 5: 4, 8: 1, 16: 1, 11: 2}[fmt]
+    for t in range(ntraces):
+        hdr = bytearray(240)
+        hdr[0:4]     = struct.pack(bo + 'i', t + 1)           # tracl
+        hdr[4:8]     = struct.pack(bo + 'i', t + 1)           # tracr
+        hdr[28:30]   = struct.pack(bo + 'h', 1)               # trid
+        hdr[36:40]   = struct.pack(bo + 'i', 100 * (t + 1))   # offset
+        hdr[70:72]   = struct.pack(bo + 'h', -100)            # scalco
+        hdr[114:116] = struct.pack(bo + 'h',
+                                   ns if ns_override is None
+                                   else ns_override[t])
+        hdr[116:118] = struct.pack(bo + 'h', 4000)            # dt
+        hdr[108:110] = struct.pack(bo + 'h', 120)             # delrt
+        hdr[218:220] = struct.pack(bo + 'h', 1)               # sedir hi
+        hdr[220:224] = struct.pack(bo + 'I', 2)               # sedir lo
+        if junk_trace_bytes:
+            hdr[236] = 9                                      # in 233-240
+        out += hdr
+        for s in range(ns):
+            v = values[t][s] if values is not None \
+                else (t + 1) * 10.0 + s
+            if fmt == 1:
+                out += struct.pack(bo + 'I', pack_ibm(v))
+            elif fmt == 2:
+                out += struct.pack(bo + 'i', int(v))
+            elif fmt == 3:
+                out += struct.pack(bo + 'h', int(v))
+            elif fmt == 5:
+                out += struct.pack(bo + 'f', v)
+            elif fmt == 8:
+                out += struct.pack(bo + 'b', int(v))
+            elif fmt == 11:
+                out += struct.pack(bo + 'H', int(v))
+            elif fmt == 16:
+                out += struct.pack(bo + 'B', int(v))
+    Path(path).write_bytes(bytes(out))
+    return bytes(out)
+
+
+def test_read_hand_built(tmp):
+    path = tmp / 'line.sgy'
+    build_plain(path)
+    f = segy.open(path)
+    check(f.ntraces == 3 and f.ns == 5, f'geometry {f.ntraces}x{f.ns}')
+    check(f.format == 1 and not f.little, 'format or endian wrong')
+    check(f.revision == (1, 0), f'revision {f.revision}')
+    check(f.ebcdic, 'ebcdic header not recognized')
+    check(f.reel['hdt'] == 4000 and f.reel['tsort'] == 2
+          and f.reel['mfeet'] == 1, 'reel fields wrong')
+    check(f.text().startswith('C 1 HAND BUILT TEST LINE'),
+          'text header decode wrong')
+
+    hdr = f.headers
+    check(hdr.shape == (3, 88), f'header table shape {hdr.shape}')
+    check(list(hdr[:, 11]) == [100, 200, 300], 'offset rows wrong')
+    check(hdr[0, 20] == -100, 'scalco row wrong')
+    check((hdr[:, 38] == 5).all() and (hdr[:, 39] == 4000).all(),
+          'ns or dt rows wrong')
+    check((hdr[:, 35] == 120).all(), 'delrt rows wrong')
+
+
+def test_sedir(tmp):
+    ## build_file writes sedir as high half 1, low half 2, which is
+    ## 2^32 + 2: a six-byte value that does not fit the int32 row, so
+    ## reading the table refuses by name.
+    path = tmp / 'sedir.sgy'
+    build_file(path)
+    refuses(lambda: segy.open(path).headers, 'sedir overflow', 'sedir')
+
+
+def build_plain(path, **kw):
+    '''build_file with a sedir that fits, the common case.'''
+    data = build_file(path, **kw)
+    raw = bytearray(data)
+    ## rewrite the sedir bytes of every trace to hi=0, lo=1234.
+    ns = kw.get('ns', 5)
+    fmt = kw.get('fmt', 1)
+    esize = {1: 4, 2: 4, 3: 2, 5: 4, 8: 1, 16: 1, 11: 2}[fmt]
+    little = kw.get('little', False)
+    bo = '<' if little else '>'
+    off = 3600 + 3200 * len(kw.get('xtext_records', ()))
+    block = 240 + ns * esize
+    n = kw.get('ntraces', 3)
+    for t in range(n):
+        base = off + t * block
+        raw[base + 218:base + 220] = struct.pack(bo + 'h', 0)
+        raw[base + 220:base + 224] = struct.pack(bo + 'I', 1234)
+    Path(path).write_bytes(bytes(raw))
+    return bytes(raw)
+
+
+def test_round_trip_ibm(tmp):
+    path = tmp / 'rt.sgy'
+    original = build_plain(path)
+    f = segy.open(path)
+    check((f.headers[:, 84] == 1234).all(), 'sedir rows wrong')
+    vals = f.data
+    want = np.array([[(t + 1) * 10.0 + s for s in range(5)]
+                     for t in range(3)], dtype=np.float32)
+    check((vals == want).all(), 'ibm sample values wrong')
+
+    out = tmp / 'rt_out.sgy'
+    segy.write(out, f.data, headers=f.headers, reel=f.reel,
+               text=f.text_bytes)
+    check(out.read_bytes() == original,
+          'ibm file did not round trip byte for byte')
+
+
+def test_round_trip_formats(tmp):
+    for fmt, dtype in [(2, np.int32), (3, np.int32), (5, np.float32),
+                       (8, np.int32), (11, np.int32), (16, np.uint8)]:
+        path = tmp / f'f{fmt}.sgy'
+        original = build_plain(path, fmt=fmt)
+        f = segy.open(path)
+        check(f.data.dtype == dtype,
+              f'format {fmt} decoded as {f.data.dtype}')
+        check(f.data[2, 4] == 34, f'format {fmt} value wrong')
+        out = tmp / f'f{fmt}_out.sgy'
+        segy.write(out, f.data, headers=f.headers, reel=f.reel,
+                   text=f.text_bytes, fmt=fmt)
+        check(out.read_bytes() == original,
+              f'format {fmt} did not round trip byte for byte')
+
+
+def test_little_endian(tmp):
+    path = tmp / 'little.sgy'
+    build_plain(path, little=True, fmt=5, rev=(2, 0), endian_tag=True)
+    f = segy.open(path)
+    check(f.little, 'endian constant did not settle little')
+    check(f.reel['hdt'] == 4000, 'little-endian reel decode wrong')
+    check(f.data[1, 2] == np.float32(22.0),
+          'little-endian samples wrong')
+    check((f.headers[:, 11] == [100, 200, 300]).all(),
+          'little-endian header rows wrong')
+    ## the writer emits big-endian only; the round trip back is a
+    ## byte-identical read, not byte-identical bytes, so compare reads.
+    out = tmp / 'little_out.sgy'
+    segy.write(out, f.data, headers=f.headers, reel=f.reel,
+               text=f.text_bytes, fmt=5)
+    g = segy.open(out)
+    check(not g.little and (g.data == f.data).all()
+          and (g.headers == f.headers).all(),
+          'little-endian file did not survive the trip to big')
+
+
+def test_no_endian_tag_heuristic(tmp):
+    ## no constant: the format code only reads sensibly one way.
+    path = tmp / 'heur.sgy'
+    build_plain(path, little=True, fmt=5)
+    f = segy.open(path)
+    check(f.little, 'format-code heuristic did not settle little')
+    check(f.data[0, 0] == np.float32(10.0), 'heuristic read wrong')
+
+
+def test_xtext(tmp):
+    rec1 = '((Stanza One))\nkey = value'.ljust(3200)[:3200] \
+        .encode('cp037')
+    endtext = '((SEG: EndText))'.ljust(3200)[:3200].encode('cp037')
+
+    path = tmp / 'xt.sgy'
+    original = build_plain(path, ntext_field=2,
+                           xtext_records=(rec1, endtext))
+    f = segy.open(path)
+    check(len(f.xtext_bytes) == 2, 'counted extended records wrong')
+    check(f.xtext()[0].startswith('((Stanza One))'),
+          'extended record decode wrong')
+    out = tmp / 'xt_out.sgy'
+    segy.write(out, f.data, headers=f.headers, reel=f.reel,
+               text=f.text_bytes, xtext=f.xtext_bytes)
+    check(out.read_bytes() == original,
+          'extended textual records did not round trip')
+
+    path2 = tmp / 'xtvar.sgy'
+    build_plain(path2, ntext_field=-1, xtext_records=(rec1, endtext))
+    g = segy.open(path2)
+    check(len(g.xtext_bytes) == 2,
+          'ntext=-1 EndText scan found the wrong count')
+
+
+def test_refusals(tmp):
+    path = tmp / 'base.sgy'
+    build_plain(path)
+
+    try:
+        segy.open(tmp / 'nothere.sgy')
+        check(False, 'opening a missing file did not raise')
+    except FileNotFoundError:
+        check(True, '')
+
+    ## truncated: cut the last ten bytes.
+    cut = tmp / 'cut.sgy'
+    cut.write_bytes(path.read_bytes()[:-10])
+    refuses(lambda: segy.open(cut), 'truncated file', 'whole number')
+
+    ## varying trace lengths.
+    vary = tmp / 'vary.sgy'
+    build_plain(vary, ns_override=[5, 5, 4])
+    refuses(lambda: segy.open(vary).headers, 'varying ns',
+            'varying trace lengths')
+
+    ## format 4 (obsolete) and format 0.
+    f4 = tmp / 'f4.sgy'
+    build_plain(f4, fmt=1)
+    raw = bytearray(f4.read_bytes())
+    raw[3224:3226] = struct.pack('>h', 4)
+    f4.write_bytes(bytes(raw))
+    refuses(lambda: segy.open(f4), 'format 4', 'format code 4')
+    raw[3224:3226] = struct.pack('>h', 0)
+    f4.write_bytes(bytes(raw))
+    refuses(lambda: segy.open(f4), 'format 0', 'format code 0')
+
+    ## junk in unassigned bytes, both header kinds; strict=n reads.
+    jt = tmp / 'junktrace.sgy'
+    build_plain(jt, junk_trace_bytes=True)
+    refuses(lambda: segy.open(jt).headers, 'junk trace bytes',
+            'unassigned')
+    check(segy.open(jt, strict=False).headers.shape == (3, 88),
+          'strict=n did not read past trace junk')
+    jr = tmp / 'junkreel.sgy'
+    build_plain(jr, junk_reel_bytes=True)
+    refuses(lambda: segy.open(jr), 'junk reel bytes', 'unassigned')
+    check(segy.open(jr, strict=False).ntraces == 3,
+          'strict=n did not read past reel junk')
+
+    ## rev 2 features not yet implemented, refused by name.
+    build_plain(tmp / 'trail.sgy', rev=(2, 0), trailer=1)
+    refuses(lambda: segy.open(tmp / 'trail.sgy'),
+            'data trailer', 'trailer')
+    build_plain(tmp / 'mth.sgy', rev=(2, 0), maxtrh=1)
+    refuses(lambda: segy.open(tmp / 'mth.sgy'),
+            'additional trace headers', 'additional')
+
+    ## a stated trace count that disagrees with the file.
+    sn = tmp / 'stated.sgy'
+    build_plain(sn, rev=(2, 0), stated_ntraces=7)
+    refuses(lambda: segy.open(sn), 'stated ntraces', 'states 7')
+
+    ## writer refusals.
+    f = segy.open(path)
+    refuses(lambda: segy.write(tmp / 'w.sgy', f.data,
+                               headers=f.headers[:2], reel=f.reel),
+            'table trace count', 'traces')
+    refuses(lambda: segy.write(tmp / 'w.sgy',
+                               np.full((2, 3), 40000.0), fmt=3),
+            'int16 overflow', 'outside')
+    refuses(lambda: segy.write(tmp / 'w.sgy',
+                               np.float32([[np.nan, 1, 2]]), fmt=1),
+            'nan into format 1', 'IBM')
+    refuses(lambda: segy.write(tmp / 'w.sgy', f.data,
+                               reel={'nosuch': 1}),
+            'unknown reel field', 'nosuch')
+    refuses(lambda: segy.write(tmp / 'w.sgy',
+                               np.zeros((0, 5), dtype=np.float32)),
+            'no traces', 'no traces')
+
+
+def test_fresh_write(tmp):
+    ## a fresh write with no table and no text: minimal headers, a
+    ## generated textual header, rev 1 stamp, and a clean read-back.
+    data = np.arange(12, dtype=np.float32).reshape(3, 4) / 7.0
+    path = tmp / 'fresh.sgy'
+    segy.write(path, data, reel={'hdt': 2000})
+    f = segy.open(path)
+    check(f.revision == (1, 0), 'fresh write is not stamped rev 1')
+    check(f.format == 1, 'fresh float write is not ibm')
+    check(f.ns == 4 and f.ntraces == 3, 'fresh geometry wrong')
+    check((f.headers[:, 0] == [1, 2, 3]).all(), 'minimal tracl wrong')
+    check((f.headers[:, 38] == 4).all() and
+          (f.headers[:, 39] == 2000).all(), 'minimal ns or dt wrong')
+    err = np.abs(f.data.astype(np.float64) - data.astype(np.float64))
+    check((err <= np.abs(data) * 2.0 ** -21).all(),
+          'fresh ibm write lost more than hex alignment')
+    check('END TEXTUAL HEADER' in f.text(), 'generated text missing')
+
+    ## int data defaults to format 2 and reads back exactly.
+    idata = np.arange(-6, 6, dtype=np.int32).reshape(3, 4)
+    ipath = tmp / 'fresh_int.sgy'
+    segy.write(ipath, idata)
+    g = segy.open(ipath)
+    check(g.format == 2 and (g.data == idata).all(),
+          'fresh int write wrong')
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
+        tmp = Path(td)
+        test_read_hand_built(tmp)
+        test_ibm_known_words()
+        test_ibm_round_trip_random()
+        test_ibm_edges()
+        test_sedir(tmp)
+        test_round_trip_ibm(tmp)
+        test_round_trip_formats(tmp)
+        test_little_endian(tmp)
+        test_no_endian_tag_heuristic(tmp)
+        test_xtext(tmp)
+        test_refusals(tmp)
+        test_fresh_write(tmp)
+    print(f'test_segy: {CHECKS} checks, {FAILED} failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
