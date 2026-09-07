@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "49" \
+check "list names every tool" "50" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1471,6 +1471,22 @@ check "math refuses a call with no expression" "1" \
     "$("$GB"math n1=3 > /dev/null 2>&1; echo $?)"
 check "math refuses result= with expr=" "1" \
     "$("$GB"math n1=3 result='x1' expr='x1' > /dev/null 2>&1; echo $?)"
+
+# ---- pwd -----------------------------------------------------------
+# the dipping ramp t - 0.5 x: destroyed exactly at its own slope,
+# and a wrong slope s leaves the constant residual s - 0.5.
+check "pwd destroys a ramp at its own dip" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwd p=0.5 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+check "pwd at a wrong slope leaves s minus the true dip" \
+    "   0:          -0.3         -0.3         -0.3         -0.3         -0.3" \
+    "$("$GB"math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwd p=0.2 | "$GB"disfil | sed -n 1p)"
+check "pwd refuses a destructor with no slope" "1" \
+    "$("$GB"spike n1=6 n2=3 | "$GB"pwd > /dev/null 2>&1; echo $?)"
+check "pwd refuses two slopes" "1" \
+    "$("$GB"spike n1=6 n2=3 | "$GB"pwd p=1 dip=x.rsf > /dev/null 2>&1; echo $?)"
+check "pwd refuses a 1-D input" "1" \
+    "$("$GB"spike n1=6 | "$GB"pwd p=1 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

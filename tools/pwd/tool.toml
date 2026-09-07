@@ -1,0 +1,86 @@
+# the pwd tool: Plane-wave destruction: the residual a local plane wave cannot leave.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "pwd"
+summary = "Plane-wave destruction: the residual a local plane wave cannot leave."
+
+usage = [
+    "{gb}pwd p=... in.rsf out.rsf",
+    "{gb}pwd dip=dip.rsf < in.rsf > residual.rsf",
+]
+
+description = """
+Each trace is predicted from its left neighbour shifted along the
+local dip, and the output is what the prediction misses: a clean
+local plane wave leaves nothing, and whatever cuts across the
+dips remains. The dip is a grid slope in time samples per trace,
+one p= for the whole panel or dip=, a file of the input's exact
+shape and axes; one of the two must be given and both at once is
+refused. The shift is a three-point Lagrange interpolator, exact
+through quadratics, so a dipping ramp is destroyed exactly; its
+sweet range is about a sample per trace, and a much steeper dip
+aliases rather than erring loudly, as Fomel's construction it
+follows. The last trace of each panel has no right neighbour to
+predict and is written as zero. Axes beyond the second index
+panels. Float data only; run dd first for anything else.
+"""
+
+references = [
+    "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
+    "Claerbout, J. F., 1992, Earth Soundings Analysis: Processing versus Inversion: Blackwell Scientific Publications (the t-x plane-wave destructor).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "time on axis 1, trace on axis 2; stdin when no file is named"
+
+[[input]]
+name   = "dip=dip.rsf"
+count  = "one or none"
+format = "float"
+doc    = "grid slope in samples per trace, the input's exact shape and axes; or give one p="
+
+[[example]]
+title   = "A dipping ramp at its own slope is destroyed exactly"
+cmd     = "{gb}math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | {gb}pwd p=0.5 | {gb}threshold value=1e-6 | {gb}disfil"
+expect  = "0:             0            0            0            0            0"
+
+[[example]]
+title   = "A destructor with no dip is refused"
+cmd     = "{gb}spike n1=6 n2=3 | {gb}pwd"
+expect  = "no p= or dip= names the slope"
+refuses = true
+
+[[param]]
+name = "p"
+type = "float"
+default = "none"
+doc  = "one grid slope for the whole panel, in time samples per trace"
+
+[[param]]
+name = "dip"
+type = "string"
+default = "none"
+doc  = "a dip file: grid slope per sample, the input's exact shape and axes"

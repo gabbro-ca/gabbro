@@ -2049,6 +2049,78 @@ def test_slant(build, work):
           np.isclose(lhs, rhs, rtol=1e-4), f'{lhs} vs {rhs}')
 
 
+## ---- pwd -----------------------------------------------------------
+## the destructor against a numpy rendition of the same clamped
+## three-point stencil, constant and fielded, and the closed form:
+## a linear ramp leaves exactly s minus its own slope.
+
+def pwd_ref(d, slope):
+    n2, n1 = d.shape
+    out = np.zeros_like(d, dtype='=f8')
+    i = np.arange(n1)
+    c = np.clip(i, 1, n1 - 2)
+    for j in range(n2 - 1):
+        s = slope[j] if slope.ndim == 2 else slope
+        u = i - s - c
+        w0 = 0.5 * u * (u - 1.0)
+        w1 = (1.0 - u) * (1.0 + u)
+        w2 = 0.5 * u * (u + 1.0)
+        left = d[j].astype('=f8')
+        out[j] = d[j + 1] - (w0 * left[c - 1] + w1 * left[c]
+                             + w2 * left[c + 1])
+    return out
+
+
+def test_pwd(build, work):
+    rng = np.random.default_rng(20260925)
+    n1, n2 = 30, 8
+    d = rng.standard_normal((n2, n1)).astype('=f4')
+    axes = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(n2, 25.0, 0.0, 'Distance', 'm')]
+    src = work / 'pwd_in.rsf'
+    write_input(src, d, axes)
+
+    out = work / 'pwd_out.rsf'
+    p = run(build, 'pwd', 'p=0.35', src, out=out)
+    check('pwd constant slope runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = pwd_ref(d, np.float64(0.35))
+        got = read_output(out)
+        check('pwd constant slope matches numpy',
+              np.allclose(got, ref, rtol=1e-5, atol=1e-6),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    dip = (0.8 * np.sin(np.linspace(0, 2, n2 * n1))
+           .reshape(n2, n1)).astype('=f4')
+    dsrc = work / 'pwd_dip.rsf'
+    write_input(dsrc, dip, axes)
+    p = run(build, 'pwd', f'dip={dsrc}', src, out=out)
+    check('pwd dip field runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = pwd_ref(d, dip.astype('=f8'))
+        got = read_output(out)
+        check('pwd dip field matches numpy',
+              np.allclose(got, ref, rtol=1e-5, atol=1e-6),
+              f'max diff {np.max(np.abs(got - ref))}')
+
+    ## the closed form: on the ramp t/d1 - p_true x (grid units), the
+    ## residual at estimate s is (s - p_true) everywhere, edges too.
+    p_true = 0.6
+    i = np.arange(n1)
+    ramp = np.stack([(i - p_true * j) for j in range(n2)])         .astype('=f4')
+    rsrc = work / 'pwd_ramp.rsf'
+    write_input(rsrc, ramp, axes)
+    p = run(build, 'pwd', 'p=0.25', rsrc, out=out)
+    check('pwd ramp runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        want = np.full((n2, n1), 0.25 - p_true)
+        want[-1] = 0.0
+        check('pwd ramp residual is s minus the true dip exactly',
+              np.allclose(got, want, rtol=1e-5, atol=1e-5),
+              f'max diff {np.max(np.abs(got - want))}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -2142,6 +2214,7 @@ def main():
         test_velan(build, work)
         test_dix(build, work)
         test_slant(build, work)
+        test_pwd(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

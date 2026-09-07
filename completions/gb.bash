@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
+_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put pwd quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -62,6 +62,7 @@ _gb_params() {
     noise) echo "seed= type= var= range= mean= rep=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
     put) echo "" ;;
+    pwd) echo "p= dip=" ;;
     quantile) echo "pct= abs=" ;;
     resamp) echo "d1= o1= n1=" ;;
     reverse) echo "which= opt=" ;;
@@ -130,6 +131,7 @@ complete -o nospace -o filenames -F _gb_complete gbnmo
 complete -o nospace -o filenames -F _gb_complete gbnoise
 complete -o nospace -o filenames -F _gb_complete gbpad
 complete -o nospace -o filenames -F _gb_complete gbput
+complete -o nospace -o filenames -F _gb_complete gbpwd
 complete -o nospace -o filenames -F _gb_complete gbquantile
 complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse

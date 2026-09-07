@@ -684,6 +684,18 @@ def put(
     }, extra)
 
 
+def pwd(
+    *,
+    p=None,
+    dip=None,
+):
+    '''Plane-wave destruction: the residual a local plane wave cannot leave. see docs/tools/pwd.md.'''
+    return _pack('pwd', {
+        'p': p,
+        'dip': dip,
+    })
+
+
 def quantile(
     *,
     pct=None,

@@ -1372,6 +1372,51 @@ static const gb_example examples_put[] = {
       "put never resizes", 1 },
 };
 
+static const gb_param params_pwd[] = {
+    { "p",   "float",  "none",
+      "one grid slope for the whole panel, in time samples per "
+      "trace" },
+    { "dip", "string", "none",
+      "a dip file: grid slope per sample, the input's exact shape "
+      "and axes" },
+};
+static const char desc_pwd[] =
+    "Each trace is predicted from its left neighbour shifted along the\n"
+    "local dip, and the output is what the prediction misses: a clean\n"
+    "local plane wave leaves nothing, and whatever cuts across the\n"
+    "dips remains. The dip is a grid slope in time samples per trace,\n"
+    "one p= for the whole panel or dip=, a file of the input's exact\n"
+    "shape and axes; one of the two must be given and both at once is\n"
+    "refused. The shift is a three-point Lagrange interpolator, exact\n"
+    "through quadratics, so a dipping ramp is destroyed exactly; its\n"
+    "sweet range is about a sample per trace, and a much steeper dip\n"
+    "aliases rather than erring loudly, as Fomel's construction it\n"
+    "follows. The last trace of each panel has no right neighbour to\n"
+    "predict and is written as zero. Axes beyond the second index\n"
+    "panels. Float data only; run dd first for anything else.\n";
+static const char *const usage_pwd[] = {
+    "" GB_CLI_PREFIX "pwd p=... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "pwd dip=dip.rsf < in.rsf > residual.rsf",
+};
+static const gb_input inputs_pwd[] = {
+    { "in.rsf", "one", "float",
+      "time on axis 1, trace on axis 2; stdin when no file is named" },
+    { "dip=dip.rsf", "one or none", "float",
+      "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
+};
+static const gb_example examples_pwd[] = {
+    { "A dipping ramp at its own slope is destroyed exactly",
+      "" GB_CLI_PREFIX "math n1=6 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "pwd p=0.5 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0 },
+    { "A destructor with no dip is refused",
+      "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "pwd",
+      "no p= or dip= names the slope", 1 },
+};
+static const char *const refs_pwd[] = {
+    "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
+    "Claerbout, J. F., 1992, Earth Soundings Analysis: Processing versus Inversion: Blackwell Scientific Publications (the t-x plane-wave destructor).",
+};
+
 static const gb_param params_quantile[] = {
     { "pct", "string", "50",
       "percentiles to read, comma-separated, each from 0 to 100" },
@@ -2400,6 +2445,12 @@ const gb_tool gb_tools[] = {
       inputs_put, NP(inputs_put),
       examples_put, NP(examples_put),
       NULL, 0, 1, gb_tool_put },
+    { "pwd",       "Plane-wave destruction: the residual a local plane wave cannot leave.",
+      desc_pwd, usage_pwd, NP(usage_pwd),
+      params_pwd, NP(params_pwd),
+      inputs_pwd, NP(inputs_pwd),
+      examples_pwd, NP(examples_pwd),
+      refs_pwd, NP(refs_pwd), 0, gb_tool_pwd },
     { "quantile",  "Percentiles of the whole input, one value per request.",
       desc_quantile, usage_quantile, NP(usage_quantile),
       params_quantile, NP(params_quantile),

@@ -158,6 +158,12 @@ reference binaries show, verified black-box during development.
   records the offset axis as `slant_` keys under the fft1
   bookkeeping contract, contradictions refused.
 
+- **`pwd` speaks grid slope**: the dip is time samples per trace
+  (one `p=` or a `dip=` file of the input's exact shape and axes,
+  one spelling per call), the shift a three-point Lagrange
+  interpolator exact through quadratics, and the last trace of a
+  panel is written as zero rather than wrapped or dropped.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,

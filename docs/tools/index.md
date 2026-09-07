@@ -36,6 +36,7 @@
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
+| [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
 | [gbquantile](quantile.md) | Percentiles of the whole input, one value per request. |
 | [gbresamp](resamp.md) | Resample axis 1 onto a new grid by linear interpolation. |
 | [gbreverse](reverse.md) | Reverse one or more axes. |
