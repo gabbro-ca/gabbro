@@ -459,7 +459,7 @@ def mask(
 
 def math(
     *,
-    output=None,
+    result=None,
     expr=None,
     n1=None,
     n2=None,
@@ -510,7 +510,7 @@ def math(
 ):
     '''Evaluate an expression over data and coordinates. see docs/tools/math.md.'''
     return _pack('math', {
-        'output': output,
+        'result': result,
         'expr': expr,
         'n1': n1,
         'n2': n2,

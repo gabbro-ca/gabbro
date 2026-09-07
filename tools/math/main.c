@@ -57,7 +57,6 @@ int gb_tool_math(int argc, char **argv)
     int         nfiles = 0;
     int         used_input = 0;
     const char *expr;
-    const char *dst;
     gb_axis     oax[GB_MAX_DIM + 1];
     int         n[GB_MAX_DIM + 1];
     int         nd, ax, i, gen;
@@ -86,19 +85,19 @@ int gb_tool_math(int argc, char **argv)
         return rc;
     }
 
-    /* output= names the expression here, as it always has in this
-     * tool family, so math cannot also take -o/--output as the
-     * destination: that is out=, a positional, or the redirect. */
-    expr = gbcli_str(&a, "output", NULL);
+    /* result= names the expression (expr= is the traditional
+     * synonym), so the destination takes every form the other
+     * tools take, -o and --output included. */
+    expr = gbcli_str(&a, "result", NULL);
     if (expr != NULL && gbcli_has(&a, "expr")) {
-        fprintf(stderr, "math: output= and expr= together; they are "
+        fprintf(stderr, "math: result= and expr= together; they are "
                 "the same thing\n");
         gbcli_free(&a);
         return 1;
     }
     if (expr == NULL) expr = gbcli_str(&a, "expr", NULL);
     if (expr == NULL) {
-        fprintf(stderr, "math: output= is required\n");
+        fprintf(stderr, "math: result= names the expression and is required (expr= says the same; output= is the destination here now, as in every other tool)\n");
         gbcli_free(&a);
         return 1;
     }
@@ -243,10 +242,7 @@ int gb_tool_math(int argc, char **argv)
         }
     }
 
-    dst = gbcli_str(&a, "out", NULL);
-    if (dst == NULL) dst = gbcli_pos(&a, in != NULL ? 1 : 0);
-    if (dst != NULL && strcmp(dst, "-") == 0) dst = NULL;
-    out = gb_open_write(dst, &e);
+    out = gb_open_write(gbcli_output(&a, in != NULL ? 1 : 0), &e);
     if (out == NULL) { rc = gbcli_fail("math", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("math"), &a, in != NULL ? 1 : 0, &e) != 0) {
         rc = gbcli_fail("math", &e);

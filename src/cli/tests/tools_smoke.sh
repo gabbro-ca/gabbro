@@ -592,43 +592,43 @@ check "add rejects an unknown mode" "1" \
 # ---- math ----------------------------------------------------------
 check "math arithmetic over the input" \
     "   0:             3            5            7            9           11" \
-    "$("$GB"math output='input*2+1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math result='input*2+1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "math expr= says the same" \
     "   0:             3            5            7            9           11" \
     "$("$GB"math expr='input*2+1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "math refuses both spellings at once" "1" \
-    "$("$GB"math output='input' expr='input' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+    "$("$GB"math result='input' expr='input' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math out= names the destination" \
     "6" \
-    "$("$GB"math output='input' out="$WORK/mo.rsf" < "$WORK/a.rsf" \
+    "$("$GB"math result='input' out="$WORK/mo.rsf" < "$WORK/a.rsf" \
        && "$GB"attr want=total "$WORK/mo.rsf")"
 # x1 is the coordinate o1+i*d1: -1, -0.5, 0 here.
 check "math x1 is the axis 1 coordinate" \
     "   0:            -1         -0.5            0           -1         -0.5" \
-    "$("$GB"math output='x1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math result='x1' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "math x2 is the axis 2 coordinate" \
     "   0:             0            0            0            2            2" \
-    "$("$GB"math output='x2' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math result='x2' < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
 check "math generates from a shape" \
     "   0:             0            1            4            9" \
-    "$("$GB"math n1=4 d1=1 o1=0 output='x1^2' | "$GB"disfil)"
+    "$("$GB"math n1=4 d1=1 o1=0 result='x1^2' | "$GB"disfil)"
 check "math knows pi" "-1" \
-    "$("$GB"math n1=1 output='cos(pi)' | "$GB"disfil | sed 's/ *0: *//')"
+    "$("$GB"math n1=1 result='cos(pi)' | "$GB"disfil | sed 's/ *0: *//')"
 check "math power associates right" "512" \
-    "$("$GB"math n1=1 output='2^3^2' | "$GB"disfil | sed 's/ *0: *//')"
+    "$("$GB"math n1=1 result='2^3^2' | "$GB"disfil | sed 's/ *0: *//')"
 check "math binds a file variable" "0" \
-    "$("$GB"math y="$WORK/a.rsf" output='input-y' < "$WORK/a.rsf" \
+    "$("$GB"math y="$WORK/a.rsf" result='input-y' < "$WORK/a.rsf" \
        | "$GB"attr want=norm)"
 check "math rejects a broken expression" "1" \
-    "$("$GB"math output='input*' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+    "$("$GB"math result='input*' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math rejects an unknown function" "1" \
-    "$("$GB"math output='foo(input)' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+    "$("$GB"math result='foo(input)' < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math rejects a key the expression never uses" "1" \
-    "$("$GB"math output='input' stray=3 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+    "$("$GB"math result='input' stray=3 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math requires the expression" "1" \
     "$("$GB"math < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "math refuses input in generator mode" "1" \
-    "$("$GB"math n1=5 output='input' >/dev/null 2>&1; echo $?)"
+    "$("$GB"math n1=5 result='input' >/dev/null 2>&1; echo $?)"
 
 # ---- stack ---------------------------------------------------------
 # the fixture's two traces are 1,2,3 and 4,5,6: every statistic below
@@ -1308,7 +1308,7 @@ check "bandpass highpass zeroes a constant" \
     "$("$GB"spike n1=8 d1=1 | "$GB"bandpass flo=0.1 | "$GB"disfil | sed -n 1p)"
 check "bandpass corner is 1/sqrt(2)" \
     "   0:    0.70710677            0  -0.70710677            0   0.70710677" \
-    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"bandpass fhi=0.25 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=8 d1=1 result='cos(2*pi*x1/4)' | "$GB"bandpass fhi=0.25 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
 check "bandpass refuses a filter with no corner" "1" \
     "$("$GB"spike n1=8 | "$GB"bandpass > /dev/null 2>&1; echo $?)"
 check "bandpass refuses a corner past Nyquist" "1" \
@@ -1321,10 +1321,10 @@ check "bandpass refuses an empty band" "1" \
 # it alone, and a descending ramp through a half halves it.
 check "filter through one leaves the cosine alone" \
     "   0:             1            0           -1            0            1" \
-    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"filter f=0,0.5 a=0,2 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=8 d1=1 result='cos(2*pi*x1/4)' | "$GB"filter f=0,0.5 a=0,2 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
 check "filter through a half halves the cosine" \
     "   0:           0.5            0         -0.5            0          0.5" \
-    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"filter f=0,0.25,0.5 a=1,0.5,0 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=8 d1=1 result='cos(2*pi*x1/4)' | "$GB"filter f=0,0.25,0.5 a=1,0.5,0 | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
 check "filter refuses mismatched lists" "1" \
     "$("$GB"spike n1=8 d1=1 | "$GB"filter f=0,0.25,0.5 a=1,0 > /dev/null 2>&1; echo $?)"
 check "filter refuses frequencies out of order" "1" \
@@ -1340,10 +1340,10 @@ check "filter refuses a breakpoint past Nyquist" "1" \
 # magnitude.
 check "envelope of a cosine is one" \
     "   0:             1            1            1            1            1" \
-    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"envelope | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=8 d1=1 result='cos(2*pi*x1/4)' | "$GB"envelope | "$GB"disfil | sed -n 1p)"
 check "envelope hilbert=y turns the cosine into the sine" \
     "   0:             0            1            0           -1            0" \
-    "$("$GB"math n1=8 d1=1 output='cos(2*pi*x1/4)' | "$GB"envelope hilbert=y | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=8 d1=1 result='cos(2*pi*x1/4)' | "$GB"envelope hilbert=y | "$GB"threshold value=1e-6 | "$GB"disfil | sed -n 1p)"
 check "envelope of a negative constant is its magnitude" \
     "   0:             2            2            2            2" \
     "$("$GB"spike n1=4 mag=-2 | "$GB"envelope | "$GB"disfil)"
@@ -1403,7 +1403,7 @@ check "inmo refuses a gather with no velocity" "1" \
 check "inmo refuses two velocities" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"inmo v=1 vel=x.rsf > /dev/null 2>&1; echo $?)"
 # v = 1 + 10t rises so fast the far hyperbolas cross: no inverse.
-"$GB"math n1=8 d1=1 o1=0 output='1+10*x1' > "$WORK/inm_v.rsf"
+"$GB"math n1=8 d1=1 o1=0 result='1+10*x1' > "$WORK/inm_v.rsf"
 check "inmo refuses a non-monotone moveout" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
 
@@ -1457,6 +1457,21 @@ check "slant refuses a stack with no slope axis" "1" \
 check "slant refuses a contradicted offset count" "1" \
     "$("$GB"spike n1=6 n2=3 d1=1 | "$GB"slant p0=0 dp=1 np=2 | "$GB"slant inv=y nx=4 > /dev/null 2>&1; echo $?)"
 
+# ---- math grammar: result= is the expression, -o the destination --
+check "math result= computes" \
+    "   0:             0            2            4            6" \
+    "$("$GB"math n1=4 d1=1 result='x1*2' | "$GB"disfil)"
+check "math expr= says the same" \
+    "   0:             0            2            4            6" \
+    "$("$GB"math n1=4 d1=1 expr='x1*2' | "$GB"disfil)"
+check "math -o names the destination like every other tool" \
+    "   0:             1            1            1" \
+    "$(cd "$WORK" && "$GB"math n1=3 result='1' -o mth_o.rsf > /dev/null 2>&1 && "$GB"disfil < mth_o.rsf)"
+check "math refuses the reference's output= spelling" "1" \
+    "$("$GB"math n1=3 output='x1' > /dev/null 2>&1; echo $?)"
+check "math refuses result= with expr=" "1" \
+    "$("$GB"math n1=3 result='x1' expr='x1' > /dev/null 2>&1; echo $?)"
+
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \
     "$("$GB"window n1=10.5 < "$WORK/a.rsf" > /dev/null 2>&1; echo $?)"
@@ -1478,7 +1493,7 @@ check "the input survived untouched" "same" \
 check "output onto input via -o is refused" "1" \
     "$("$GB"scale dscale=2 -i "$WORK/same.rsf" -o "$WORK/same.rsf" > /dev/null 2>&1; echo $?)"
 check "an unbound math name is named" "1" \
-    "$("$GB"math output='input+y' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c "'y'.*y=file.rsf")"
+    "$("$GB"math result='input+y' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c "'y'.*y=file.rsf")"
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \

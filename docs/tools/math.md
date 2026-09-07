@@ -6,18 +6,20 @@
 Evaluate an expression over data and coordinates.
 
 ```sh
-gbmath output="input*2+1" in.rsf out.rsf
-gbmath n1=100 output="sin(2*pi*x1)" > out.rsf
-gbmath y=other.rsf output="input-y" < in.rsf
+gbmath result="input*2+1" in.rsf out.rsf
+gbmath n1=100 result="sin(2*pi*x1)" > out.rsf
+gbmath y=other.rsf result="input-y" < in.rsf
 ```
 
 Any name in the expression that is not input, x1..x9, or
 pi is a file bound with name=file.rsf, sharing the input's
 shape.
 
-Because output= is the expression, -o and --output do not
-name the destination here: that is out=, a positional, or
-the redirect.
+The destination takes every form the other tools take:
+-o/--output, out=, a positional, or the redirect. output=
+is not the expression here as it was in the reference; a
+call still spelling it that way is refused with a message
+naming result=.
 
 Operators + - * / ^ and the functions sin cos tan asin
 acos atan sinh cosh tanh exp log log10 sqrt abs floor
@@ -35,8 +37,8 @@ inputs only; run dd first.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `output=` | string | `-` | the expression; input is the data, x1..x9 the coordinates, pi itself |
-| `expr=` | string | `-` | same as output |
+| `result=` | string | `-` | the expression; input is the data, x1..x9 the coordinates, pi itself |
+| `expr=` | string | `-` | same as result, the traditional spelling |
 | `n1=` | int | `-` | samples on axis 1 when generating without an input |
 | `n2=` | int | 1 | samples on axis 2 when generating without an input |
 | `n3=` | int | 1 | samples on axis 3 when generating without an input |
@@ -92,7 +94,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **Generate a ramp from the coordinate**
 
 ```sh
-gbmath n1=4 d1=1 output="x1*2" | gbdisfil
+gbmath n1=4 d1=1 result="x1*2" | gbdisfil
 ```
 
 prints:
@@ -104,7 +106,7 @@ prints:
 **Bind a second file to a name**
 
 ```sh
-gbspike n1=3 mag=5 > y.rsf; gbspike n1=3 | gbmath y=y.rsf output="input+y" | gbdisfil
+gbspike n1=3 mag=5 > y.rsf; gbspike n1=3 | gbmath y=y.rsf result="input+y" | gbdisfil
 ```
 
 prints:
@@ -116,7 +118,7 @@ prints:
 **An unbound name is refused, not read from stdin**
 
 ```sh
-gbspike n1=3 | gbmath output="input+z"
+gbspike n1=3 | gbmath result="input+z"
 ```
 
 refuses with:

@@ -56,7 +56,7 @@ _gb_params() {
     inmo) echo "v= vel=" ;;
     interleave) echo "axis=" ;;
     mask) echo "min= max=" ;;
-    math) echo "output= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
+    math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
     mutter) echo "t0= slope= v0= x0= tlen= inner=" ;;
     nmo) echo "v= vel= str=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;

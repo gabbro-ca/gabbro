@@ -191,7 +191,7 @@ static const gb_input inputs_bandpass[] = {
 };
 static const gb_example examples_bandpass[] = {
     { "A cosine exactly at the high corner drops to 1/sqrt(2)",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "bandpass fhi=0.25 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "bandpass fhi=0.25 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
       "0:    0.70710677            0  -0.70710677            0   0.70710677", 0 },
     { "A filter with no corner is refused",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",
@@ -635,10 +635,10 @@ static const gb_input inputs_envelope[] = {
 };
 static const gb_example examples_envelope[] = {
     { "The envelope of a cosine is one, everywhere",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope | " GB_CLI_PREFIX "disfil",
       "0:             1            1            1            1            1", 0 },
     { "The quadrature of that cosine is the sine",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope hilbert=y | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "envelope hilbert=y | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
       "0:             0            1            0           -1            0", 0 },
 };
 static const char *const refs_envelope[] = {
@@ -829,7 +829,7 @@ static const gb_input inputs_filter[] = {
 };
 static const gb_example examples_filter[] = {
     { "A ramp response through one leaves a cosine at that frequency alone",
-      "" GB_CLI_PREFIX "math n1=8 d1=1 output=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "filter f=0,0.5 a=0,2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=8 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "filter f=0,0.5 a=0,2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
       "0:             1            0           -1            0            1", 0 },
     { "Mismatched lists are refused",
       "" GB_CLI_PREFIX "spike n1=8 d1=1 | " GB_CLI_PREFIX "filter f=0,0.25,0.5 a=1,0",
@@ -1046,10 +1046,11 @@ static const gb_example examples_mask[] = {
 };
 
 static const gb_param params_math[] = {
-    { "output", "string", NULL,
+    { "result", "string", NULL,
       "the expression; input is the data, x1..x9 the coordinates, "
       "pi itself" },
-    { "expr",   "string", NULL,       "same as output" },
+    { "expr",   "string", NULL,
+      "same as result, the traditional spelling" },
     { "n1",     "int",    NULL,
       "samples on axis 1 when generating without an input" },
     { "n2",     "int",    "1",
@@ -1119,18 +1120,20 @@ static const char desc_math[] =
     "pi is a file bound with name=file.rsf, sharing the input's\n"
     "shape.\n"
     "\n"
-    "Because output= is the expression, -o and --output do not\n"
-    "name the destination here: that is out=, a positional, or\n"
-    "the redirect.\n"
+    "The destination takes every form the other tools take:\n"
+    "-o/--output, out=, a positional, or the redirect. output=\n"
+    "is not the expression here as it was in the reference; a\n"
+    "call still spelling it that way is refused with a message\n"
+    "naming result=.\n"
     "\n"
     "Operators + - * / ^ and the functions sin cos tan asin\n"
     "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
     "ceil. Arithmetic runs in double and writes float. Float\n"
     "inputs only; run dd first.\n";
 static const char *const usage_math[] = {
-    "" GB_CLI_PREFIX "math output=\"input*2+1\" in.rsf out.rsf",
-    "" GB_CLI_PREFIX "math n1=100 output=\"sin(2*pi*x1)\" > out.rsf",
-    "" GB_CLI_PREFIX "math y=other.rsf output=\"input-y\" < in.rsf",
+    "" GB_CLI_PREFIX "math result=\"input*2+1\" in.rsf out.rsf",
+    "" GB_CLI_PREFIX "math n1=100 result=\"sin(2*pi*x1)\" > out.rsf",
+    "" GB_CLI_PREFIX "math y=other.rsf result=\"input-y\" < in.rsf",
 };
 static const gb_input inputs_math[] = {
     { "in.rsf", "one or none", "float",
@@ -1140,13 +1143,13 @@ static const gb_input inputs_math[] = {
 };
 static const gb_example examples_math[] = {
     { "Generate a ramp from the coordinate",
-      "" GB_CLI_PREFIX "math n1=4 d1=1 output=\"x1*2\" | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=4 d1=1 result=\"x1*2\" | " GB_CLI_PREFIX "disfil",
       "0            2            4            6", 0 },
     { "Bind a second file to a name",
-      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math y=y.rsf output=\"input+y\" | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math y=y.rsf result=\"input+y\" | " GB_CLI_PREFIX "disfil",
       "6            6            6", 0 },
     { "An unbound name is refused, not read from stdin",
-      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math output=\"input+z\"",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math result=\"input+z\"",
       "'z' in the expression is not the input, a coordinate, or pi", 1 },
 };
 

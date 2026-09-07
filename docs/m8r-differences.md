@@ -27,10 +27,11 @@ reference binaries show, verified black-box during development.
 - **`spike` and `add` cap their comma lists** at `nsp=` and the
   input count rather than silently ignoring extras; a list shorter
   than that repeats its last entry, as the reference does.
-- **`math` cannot take `-o`/`--output` as its destination**, since
-  `output=` is the expression there, the traditional spelling
-  (`expr=` says the same). The destination is `out=`, a positional,
-  or the redirect; every other tool takes all five forms.
+- **`math` takes `result=` for the expression** (`expr=` is the
+  traditional synonym), so its destination takes all five forms
+  like every other tool, `-o`/`--output` included. The reference's
+  `output=` spelling for the expression is refused with a message
+  naming `result=`; ported `sfmath` calls need the one-word edit.
 
 - **`taper` is the end-taper tool** (the counterpart spells it
   `costaper` with `nw<k>=`): `len<k>=` samples per end, the shape an

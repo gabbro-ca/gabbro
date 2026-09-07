@@ -44,7 +44,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A ramp response through one leaves a cosine at that frequency alone**
 
 ```sh
-gbmath n1=8 d1=1 output="cos(2*pi*x1/4)" | gbfilter f=0,0.5 a=0,2 | gbthreshold value=1e-6 | gbdisfil
+gbmath n1=8 d1=1 result="cos(2*pi*x1/4)" | gbfilter f=0,0.5 a=0,2 | gbthreshold value=1e-6 | gbdisfil
 ```
 
 prints:
