@@ -10,7 +10,10 @@ mnemonics are the published SEG / SU names; names and byte offsets
 are facts (`PLAN.md` sect. 5.6). No segyio or obspy source was
 consulted (`CLEANROOM.md`). Trace header rows 72-88 added 2026-09-06
 from the SEG rev 1 document itself (Norris and Faichney, 2002, Table
-3; see References).
+3; see References). Reel header rows 28-44 and the conversion rules
+added 2026-09-07 from the rev 1 and rev 2.0 documents (Tables 2,
+Appendix E), ahead of the `gabbro.io.segy` implementation they
+govern.
 
 ## The convention
 
@@ -219,7 +222,175 @@ header occupies bytes 1-3200).
 | 25 | 3255-3256 | `mfeet`  | measurement system: 1 = meters, 2 = feet |
 | 26 | 3257-3258 | `polyt`  | impulse signal polarity: 1 = upward is negative, 2 = upward is positive |
 | 27 | 3259-3260 | `vpol`   | vibratory polarity code, seismic signal lag vs pilot in 45 degree sectors |
-|    | 3261-3600 |          | unassigned in this layout (rev 0); rev 1 and rev 2 assignments to be added when `gabbro.io.segy` lands |
+| 28 | 3261-3264 | `xntrpr` | rev 2: extended number of data traces per record; nonzero overrides `ntrpr` |
+| 29 | 3265-3268 | `xnart`  | rev 2: extended number of auxiliary traces per record; nonzero overrides `nart` |
+| 30 | 3269-3272 | `xhns`   | rev 2: extended number of samples per trace; nonzero overrides `hns` |
+| 31 | 3273-3280 | `xhdt`   | rev 2: extended sample interval, IEEE double; nonzero overrides `hdt`, same units |
+| 32 | 3281-3288 | `xdto`   | rev 2: extended original-recording sample interval, IEEE double; nonzero overrides `dto` |
+| 33 | 3289-3292 | `xnso`   | rev 2: extended original-recording samples per trace; nonzero overrides `nso` |
+| 34 | 3293-3296 | `xfold`  | rev 2: extended CDP fold; nonzero overrides `fold` |
+| 35 | 3297-3300 | `endian` | rev 2: the integer constant 16909060 (hex 01020304); reading it byte-reversed (67305985) means every header and sample field of the file is byte-reversed |
+|    | 3301-3500 |          | unassigned (rev 2); rev 1 leaves 3261-3500 unassigned |
+| 36 | 3501      | `rmajor` | major format revision number, one unsigned byte: 0 = rev 0, 1 = rev 1, 2 = rev 2; mandatory for rev 1 on |
+| 37 | 3502      | `rminor` | minor format revision number, one unsigned byte (rev 1.0 writes bytes 3501-3502 as hex 0100) |
+| 38 | 3503-3504 | `fixlen` | fixed-length trace flag: 1 = every trace has the sample count and interval of the reel header; 0 = trace length may vary, read `ns` per trace |
+| 39 | 3505-3506 | `ntext`  | number of 3,200-byte extended textual header records after the binary header: 0 = none, -1 = variable, ended by an EndText stanza |
+| 40 | 3507-3510 | `maxtrh` | rev 2: maximum number of additional 240-byte trace headers per trace; 0 = none |
+| 41 | 3511-3512 | `htimbas`| rev 2: time basis code: 1 = local, 2 = GMT, 3 = other, 4 = UTC, 5 = GPS |
+| 42 | 3513-3520 | `ntraces`| rev 2: number of traces in the file, 8-byte unsigned; 0 = unstated |
+| 43 | 3521-3528 | `traceoff` | rev 2: byte offset of the first trace from the start of the file, 8-byte unsigned; 0 = unstated; nonzero overrides the offset `ntext` implies |
+| 44 | 3529-3532 | `ntrailer` | rev 2: number of 3,200-byte data trailer stanza records after the last trace; -1 = undefined |
+|    | 3533-3600 |          | unassigned (rev 2); rev 1 leaves 3507-3600 unassigned |
+
+Rows 28-44 are the rev 1 (Norris and Faichney, 2002, Table 2) and
+rev 2.0 (Hagelund and Levin, 2017, Table 2) assignments of the
+bytes rev 0 left unassigned; the `rev 2:` prefix marks fields rev 1
+does not define. Names past row 27 are gabbro's own (the standard
+gives these fields no mnemonics; the two revision bytes are one
+16-bit field in rev 1 and two one-byte fields in rev 2, the same
+bytes either way). Every named field of the block is carried on
+conversion; see the conversion rules below.
+
+## Conversion rules
+
+These are the normative decisions `gabbro.io.segy` and the
+converter tool implement. Every rule is tested in both directions
+(`tests/io/test_segy.py`); the exit condition is a byte-identical
+round trip, so a rule that loses information says so here or the
+reader refuses.
+
+### Byte order
+
+SEG-Y is big-endian; rev 1 conformance requires it, and every
+header and sample field gabbro writes is big-endian. On read, the
+rev 2 `endian` constant is honoured when present (16909060 read
+straight; 67305985 means the file is byte-reversed and is read so);
+when the field is absent or zero, a little-endian file is detected
+by an implausible big-endian reading (a `format` outside 1-16 whose
+byte-swap is inside, backed by `hns`/`hdt`), and the reader says
+which order it settled on. `endian=` on the converter forces the
+choice. Pair-swapped files (33620995 in the constant) are refused.
+
+### Sample formats
+
+The reel header's `format` code maps to the RSF `data_format` as
+follows. The original code is recorded on the RSF cube as
+`segy_format=` so a round trip writes the format it read.
+
+| code | SEG-Y meaning | RSF | rule |
+|------|---------------|-----|------|
+| 1  | 4-byte IBM float      | `native_float` | exact both ways; see below |
+| 2  | 4-byte two's complement | `native_int` | exact both ways |
+| 3  | 2-byte two's complement | `native_int` | widened; write-back refuses a value outside int16 |
+| 4  | 4-byte fixed point with gain | refused | obsolete since rev 1; no lossless meaning |
+| 5  | 4-byte IEEE float     | `native_float` | exact both ways |
+| 6  | 8-byte IEEE float     | refused for RSF | RSF has no 8-byte format; convert to Zarr instead |
+| 7  | 3-byte two's complement | `native_int` | widened; write-back refuses a value outside int24 |
+| 8  | 1-byte two's complement | `native_int` | widened; write-back refuses a value outside int8 |
+| 9  | 8-byte two's complement | refused for RSF | does not fit int32; convert to Zarr instead |
+| 10 | 4-byte unsigned       | refused for RSF | does not fit int32; convert to Zarr instead |
+| 11 | 2-byte unsigned       | `native_int` | widened; write-back refuses a value outside uint16 |
+| 12 | 8-byte unsigned       | refused for RSF | does not fit int32; convert to Zarr instead |
+| 15 | 3-byte unsigned       | `native_int` | widened; write-back refuses a value outside uint24 |
+| 16 | 1-byte unsigned       | `native_uchar` | exact both ways |
+
+A fresh SEG-Y write (a cube with no `segy_format=` key) defaults to
+code 1 for float data and code 2 for int data; `format=` overrides.
+The writer stamps rev 1 (`rmajor=1`, `rminor=0`) unless the cube
+carries `segy_rmajor=`/`segy_rminor=` keys from a read.
+
+### IBM floating point
+
+Code 1 is the IBM System/360 single: a sign bit, a 7-bit excess-64
+base-16 exponent, and a 24-bit fraction, value
+sign * fraction * 16^(exponent-64), the fraction left-justified
+(normalized) so its leading hex digit is nonzero, and a zero
+fraction written only as an all-zero word (rev 1, Appendix E).
+
+- **Reading is exact.** A normalized IBM single carries 21 to 24
+  significant bits, so every one inside IEEE single range converts
+  to `native_float` without rounding. A magnitude outside IEEE
+  single range (below 2^-149 or at or above 2^128, possible only
+  for exponents no seismic amplitude reaches) is a refusal naming
+  the trace and sample.
+- **Writing normalizes.** The writer emits the unique normalized
+  IBM form, rounding to nearest (ties to even) when hex alignment
+  needs more than 24 fraction bits, which cannot happen for a value
+  that came from a normalized IBM word. IEEE zero of either sign is
+  written as the all-zero word.
+- **The round trip is byte-identical** for every word the standard
+  allows: normalized values re-normalize to themselves and clean
+  zeros stay clean. A word the standard forbids (a dirty zero, an
+  unnormalized fraction) reads as its arithmetic value and writes
+  back normalized, so its bytes are corrected, not preserved; the
+  reader reports how many such words it saw.
+- IEEE NaN and infinity have no IBM form and are refused on write.
+
+### The three header kinds, on conversion
+
+- **Trace headers** always convert, both ways, through the header
+  table above: reading SEG-Y demands a destination for the table
+  (or an explicit statement that it be dropped), and writing SEG-Y
+  demands the table (or builds the minimal one: trace numbers,
+  `ns`, `dt`, `delrt` from the cube's axes). Rows are written back
+  to their bytes by name; a table row whose name is not in the
+  table above is a refusal.
+- **The binary reel header** always converts: every nonzero named
+  field is carried on the RSF cube as a `segy_<name>=` key
+  (`segy_lino=41`, `segy_mfeet=1`), and the writer places every
+  `segy_<name>=` key back on its bytes. `format`, `hns`, `hdt`,
+  `ntext`, `ntraces`, and `traceoff` are derived on write (from the
+  data, the axes, and what is actually written) and win over stale
+  keys. The full block is additionally dumped, by name, to a text
+  file when the user asks.
+- **The textual header and the extended textual records** are
+  prose, dropped by default (the standing rule above: a converted
+  dataset is complete without them). When the user names a
+  destination they are dumped as ASCII text, decoded from EBCDIC
+  (the IBM 3270 set of rev 1 Appendix F, python codec `cp037`) when
+  the header is EBCDIC; the encoding seen is recorded as
+  `segy_text=` (`ebcdic` or `ascii`). On write, a supplied text
+  file is encoded back the same way, so dump-then-supply
+  round-trips the bytes; with no text file the writer emits a fresh
+  40-card header naming the tool and the cube, and `ntext=0`.
+
+### Refusals
+
+Before any output exists, the reader refuses, by name:
+
+- a `format` code this table refuses, or code 0, or one not in the
+  table;
+- varying trace lengths (`fixlen=0` and a trace whose `ns` differs
+  from the reel header's): RSF is a hypercube; window the file by
+  byte range upstream or fix its headers first;
+- rev 2 additional trace headers (`maxtrh` nonzero) and data
+  trailers (`ntrailer` nonzero): not yet implemented, stated as
+  such rather than skipped;
+- nonzero bytes in any unassigned range (reel 3301-3500 and
+  3533-3600, trace 233-240, and under rev 1 the ranges above):
+  someone stored something there, and reading on would drop it.
+  `strict=n` reads anyway, zeroing those bytes on any later write,
+  and the manual says the round trip is then not byte-identical;
+- a truncated file: a last trace shorter than its header promises.
+
+The writer refuses value overflow on narrow formats (the table
+above), NaN and infinity under code 1, a header table whose trace
+count disagrees with the cube, and a table row named outside the
+trace header table.
+
+### Axes
+
+Reading produces a 2-D cube: axis 1 the trace samples (`n1 = ns`,
+`d1` the sample interval in seconds, `d1 = hdt * 1e-6` for time
+data, `o1 = delrt * 1e-3` when every trace agrees on `delrt`, else
+`o1 = 0` and the delays stay in the header table; `label1="Time"`,
+`unit1="s"`), axis 2 the traces in file order (`n2` = trace count,
+`d2=1`, `o2=0`, `label2="Trace"`). Reshaping into gathers is
+downstream work on the header table, not the converter's. Writing
+accepts any cube and writes its traces in axis order,
+`ns = n1`, `hdt = round(d1 * 1e6)`; a `d1` whose microsecond count
+does not fit `hdt`'s two bytes moves to `xhdt` (a rev 2 field, so
+this promotes the file to rev 2 and the writer says so).
 
 ## Revisions
 
@@ -235,15 +406,12 @@ targets after rev 1. The writer defaults to rev 1.
 
 ## Open items
 
-- The rev 1/rev 2 binary reel header extensions (the revision code,
-  the fixed-length trace flag at bytes 3503-3504, the extended
-  textual header count at bytes 3505-3506) are still absent from
-  the reel table above and must be added, from the SEG documents,
-  when `gabbro.io.segy` is written. The rev 1 trace header rows
-  landed 2026-09-06 as rows 72-88 above.
 - Parameter names for the opt-in text header and binary header dumps
   are not fixed yet; they follow `gabbro.tool/1` once the reader
   exists.
+- Rev 2 additional trace headers and data trailer stanzas are
+  refused, not read (see the refusals above); support is an open
+  item awaiting a real file that carries them.
 - SU files are this trace layout with the 3,600-byte reel header
   absent and native endianness; the trace header table convention
   applies unchanged.
@@ -256,8 +424,17 @@ standards for digital tape formats: Geophysics, v. 40, p. 344-352.
 Norris, M.W., and Faichney, A.K., eds., 2002, SEG Y rev 1 Data
 Exchange format: Society of Exploration Geophysicists, Technical
 Standards Committee, May 2002. Sect. 7.1, Table 3 is the trace
-header; the document is published on the SEG technical standards
-page below.
+header, Table 2 the binary reel header, Appendix E the data word
+formats (the IBM float definition), and Appendix F the EBCDIC and
+ASCII codes; the document is published on the SEG technical
+standards page below.
+
+Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y_r2.0: SEG-Y
+revision 2.0 Data Exchange format: Society of Exploration
+Geophysicists, Technical Standards Committee, January 2017. Table
+2 carries the rev 2 binary reel header extensions read here; the
+additional trace headers and data trailers it defines are refused,
+not read (see Open items).
 
 SEG Technical Standards (rev 1, rev 2, rev 2.1 documents):
 https://seg.org/Publications/SEG-Technical-Standards/

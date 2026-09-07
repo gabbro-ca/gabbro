@@ -361,6 +361,33 @@ Format per entry:
              with a self-test that proves it can fail.
 - copied?:   no. original work.
 
+### docs/specs/segy-v1.md (reel header rows 28-44, conversion rules)
+- source:    the SEG Y rev 1 standard (Norris and Faichney, eds.,
+             2002; the Draft 6 text of 2001-08-30 was the copy
+             read, its Table 2, Appendix E, and Appendix F match
+             the May 2002 final for every byte cited) and the
+             SEG-Y rev 2.0 standard (Hagelund, R., and Levin,
+             S.A., eds., 2017, SEG-Y_r2.0: SEG-Y revision 2.0
+             Data Exchange format, SEG Technical Standards
+             Committee, January 2017), Table 2. Both published
+             standards (CLEANROOM.md sect. 2), fetched from
+             public mirrors of the SEG technical-standards page.
+- consulted: 2026-09-07
+- by:        aaronjgirard
+- what:      the rev 1 assignments of reel bytes 3501-3506 and the
+             unassigned ranges; the rev 1 data sample format code
+             list and the Appendix E word formats (the IBM
+             excess-64 hex-exponent single, its normalization and
+             all-zero-word rules); the Appendix F EBCDIC table
+             (the IBM 3270 set, matching python's cp037); the big
+             endian mandate; the rev 2.0 assignments of reel bytes
+             3261-3300 and 3507-3532, its format codes 6-16, and
+             its 16909060 byte-order constant. Adopted as reel
+             rows 28-44 and the conversion rules section.
+- copied?:   no. rows and rules are written in our own words from
+             the standards; field names past row 27 are gabbro's
+             own coinage since the standard gives none.
+
 ### docs/specs/segy-v1.md (rev 1 trace header pass, rows 72-88)
 - source:    the SEG Y rev 1 standard (Norris, M.W., and Faichney,
              A.K., eds., 2002, SEG Y rev 1 Data Exchange format:
