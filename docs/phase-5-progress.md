@@ -7,6 +7,20 @@ done, what landed with each, what the other machine still owes,
 and what is next. Newest entry first. Update it in the same
 commit series as the work it records.
 
+## 2026-09-07, mac (worktree a): the phase closes at its gate
+
+The refusal audit is in (`docs/design/pet-peeves.md` rows 22 to
+27), the review packet stands at `docs/phase-5-review.md` with
+every ci run it names verified green, the manual carries the
+two-kinds-of-name rule, and the phase 6 handoff is written
+(`docs/phase-6-handoff.md`: formats and plotting; the segy-v1 spec
+and both license audits are its pre-work, already in tree). What
+remains of phase 5 is Aaron's hand alone: the sect. 8 rulings,
+above all on the count against the imaging deferral. Pet-peeve 18
+waits on his slurm findings and can land inside phase 6; --cas
+stays armed. This file's phase 5 duty ends here; phase 6's record
+starts fresh when its first item lands.
+
 ## 2026-09-06, mac (worktree a): item 6 done, and math's grammar settled
 
 The dip family is in, one commit each: pwd (the destructor, a
