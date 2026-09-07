@@ -11,6 +11,7 @@
 | [gbbandpass](bandpass.md) | Zero-phase Butterworth bandpass along axis 1. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
 | [gbclip](clip.md) | Clip amplitudes to a symmetric or one-sided range. |
+| [gbconvert](convert.md) | Convert between storage formats, the pair named explicitly. |
 | [gbconvolve](convolve.md) | Convolve each trace with a filter along axis 1. |
 | [gbcorrelate](correlate.md) | Cross-correlate traces along axis 1 onto a lag axis. |
 | [gbcp](cp.md) | Copy a file, header and binary. |

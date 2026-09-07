@@ -29,6 +29,7 @@
 #include <unistd.h>
 
 #include "gbcli.h"
+#include "gbutil.h"
 #include "tools.h"
 
 static const char *base_of(const char *path)
@@ -133,133 +134,14 @@ static int is_flow_verb(const char *name)
     return 0;
 }
 
-/* the file argv[0] named: itself when it carries a slash, else the
- * first executable match on PATH, which is what execvp resolved. */
-static const char *find_self(const char *argv0, char *buf, size_t n)
+/* the exec itself (interpreter, package path, GB_BIN and friends)
+ * lives in gbutil.c as gbcli_exec_python, shared with the
+ * python-backed tools; argv[0] here is the verb, and the python
+ * module receives it unchanged, so exit codes and streams pass
+ * through untouched. */
+static int run_flow_verb(int argc, char **argv)
 {
-    const char *p    = getenv("PATH");
-    size_t      alen = strlen(argv0);
-
-    if (strchr(argv0, '/') != NULL || p == NULL) return argv0;
-    for (;;) {
-        const char *colon = strchr(p, ':');
-        size_t      len   = (colon != NULL) ? (size_t)(colon - p)
-                                            : strlen(p);
-
-        /* explicit copies rather than snprintf: the length guard is
-         * ours, and gcc's truncation analysis cannot see it. */
-        if (len > 0 && len + alen + 2 <= n) {
-            memcpy(buf, p, len);
-            buf[len] = '/';
-            memcpy(buf + len + 1, argv0, alen + 1);
-            if (access(buf, X_OK) == 0) return buf;
-        }
-        if (colon == NULL) break;
-        p = colon + 1;
-    }
-    return argv0;
-}
-
-/* prepend the package directory to PYTHONPATH so a clean checkout
- * works with nothing installed: $GB_PYTHONPATH wins, else walk up
- * from the binary's real location looking for the package in either
- * layout, <root>/python (a checkout) or <prefix>/lib/<name>/python
- * (make install, cmake --install). quietly does nothing when neither
- * is found; a pip-installed package serves. */
-static void flow_pythonpath(const char *argv0)
-{
-    static char self[4096];
-    static char root[4096];
-    static char probe[4400];
-    static char merged[8800];
-    const char *pkg = getenv("GB_PYTHONPATH");
-    const char *old = getenv("PYTHONPATH");
-    int         depth;
-
-    if (pkg == NULL || pkg[0] == '\0') {
-        pkg = NULL;
-        if (realpath(find_self(argv0, self, sizeof self), root) != NULL) {
-            for (depth = 0; depth < 4; depth++) {
-                char *slash = strrchr(root, '/');
-
-                if (slash == NULL || slash == root) break;
-                *slash = '\0';
-                snprintf(probe, sizeof probe,
-                         "%s/python/%s/flow/cli.py", root, GB_NAME);
-                if (access(probe, R_OK) == 0) {
-                    snprintf(probe, sizeof probe, "%s/python", root);
-                    pkg = probe;
-                    break;
-                }
-                snprintf(probe, sizeof probe,
-                         "%s/lib/%s/python/%s/flow/cli.py",
-                         root, GB_NAME, GB_NAME);
-                if (access(probe, R_OK) == 0) {
-                    snprintf(probe, sizeof probe, "%s/lib/%s/python",
-                             root, GB_NAME);
-                    pkg = probe;
-                    break;
-                }
-            }
-        }
-        if (pkg == NULL) return;
-    }
-    if (old != NULL && old[0] != '\0')
-        snprintf(merged, sizeof merged, "%s:%s", pkg, old);
-    else
-        snprintf(merged, sizeof merged, "%s", pkg);
-    setenv("PYTHONPATH", merged, 1);
-}
-
-static int run_flow_verb(int argc, char **argv, const char *argv0)
-{
-    /* argv[0] is the verb; the python module receives it unchanged,
-     * so exit codes and streams pass through untouched. */
-    const char *py = getenv("GB_PYTHON");
-    char        module[64];
-    char      **pargs;
-    int         i;
-
-    if (py == NULL || py[0] == '\0') py = "python3";
-    snprintf(module, sizeof module, "%s.flow.cli", GB_NAME);
-
-    pargs = malloc(((size_t)argc + 5) * sizeof *pargs);
-    if (pargs == NULL) {
-        fprintf(stderr, "%s %s: out of memory\n", GB_CLI_PREFIX, argv[0]);
-        return 127;
-    }
-    pargs[0] = (char *)py;
-    pargs[1] = (char *)"-B";
-    pargs[2] = (char *)"-m";
-    pargs[3] = module;
-    for (i = 0; i < argc; i++) pargs[4 + i] = argv[i];
-    pargs[4 + argc] = NULL;
-
-    /* the engine resolves pipeline tool names to binaries; the
-     * launcher knows where its own tools live and what they are
-     * called, so it says so. */
-    {
-        static char self[4096];
-        static char bin[4096];
-
-        if (realpath(find_self(argv0, self, sizeof self), bin) != NULL) {
-            char *slash = strrchr(bin, '/');
-
-            if (slash != NULL && slash != bin) {
-                *slash = '\0';
-                setenv("GB_BIN", bin, 1);
-            }
-        }
-        setenv("GB_PREFIX", GB_CLI_PREFIX, 1);
-    }
-
-    flow_pythonpath(argv0);
-    execvp(py, pargs);
-    fprintf(stderr, "%s %s: cannot exec %s: the flow verbs need a "
-            "python3 on PATH (or $GB_PYTHON)\n",
-            GB_CLI_PREFIX, argv[0], py);
-    free(pargs);
-    return 127;
+    return gbcli_exec_python("flow.cli", argc, argv);
 }
 
 /* `in --tree|--boxy|--dot FILE` is the lineage drawing, which lives
@@ -276,7 +158,7 @@ static int wants_lineage(int argc, char **argv)
     return 0;
 }
 
-static int run_lineage(int argc, char **argv, const char *argv0)
+static int run_lineage(int argc, char **argv)
 {
     char **v = malloc(((size_t)argc + 2) * sizeof *v);
     int    i, rc;
@@ -285,7 +167,7 @@ static int run_lineage(int argc, char **argv, const char *argv0)
     v[0] = (char *)"lineage";
     for (i = 0; i < argc; i++) v[i + 1] = argv[i];
     v[argc + 1] = NULL;
-    rc = run_flow_verb(argc + 1, v, argv0);
+    rc = run_flow_verb(argc + 1, v);
     free(v);
     return rc;
 }
@@ -318,12 +200,14 @@ int main(int argc, char **argv)
     const size_t   plen = strlen(GB_CLI_PREFIX);
     const gb_tool *tool;
 
+    gbcli_set_argv0(argv[0]);
+
     /* argv[0] dispatch: <prefix>in resolves to the `in` tool. */
     if (strncmp(base, GB_CLI_PREFIX, plen) == 0 && base[plen] != '\0') {
         tool = gb_tool_find(base + plen);
         if (tool != NULL) {
             if (strcmp(tool->name, "in") == 0 && wants_lineage(argc - 1, argv + 1))
-                return run_lineage(argc - 1, argv + 1, argv[0]);
+                return run_lineage(argc - 1, argv + 1);
             return tool->run(argc, argv);
         }
     }
@@ -355,12 +239,12 @@ int main(int argc, char **argv)
         }
 
         if (is_flow_verb(argv[1]))
-            return run_flow_verb(argc - 1, argv + 1, argv[0]);
+            return run_flow_verb(argc - 1, argv + 1);
 
         tool = gb_tool_find(argv[1]);
         if (tool != NULL) {
             if (strcmp(tool->name, "in") == 0 && wants_lineage(argc - 2, argv + 2))
-                return run_lineage(argc - 2, argv + 2, argv[0]);
+                return run_lineage(argc - 2, argv + 2);
             return tool->run(argc - 1, argv + 1);
         }
 

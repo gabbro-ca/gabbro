@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+# the converter suite: segy to rsf to segy, byte-identical, and every refusal.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md
+'''
+the converter suite: segy to rsf to segy, byte-identical, and every
+refusal by name.
+
+This drives gabbro.io.convert.main the way the convert tool does,
+through argv, so the whole seam below the C shim is under test: the
+pair table, the axis derivation, the segy_ keys on the cube, the
+header table with its key names, the prose dumps, and the round trip
+that is the phase 6 exit condition in miniature.
+
+    python3 -B tests/io/test_convert.py
+'''
+import contextlib
+import io
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
+                       / 'python'))
+
+from gabbro.io import convert, rsf, segy                      # noqa: E402
+
+CHECKS = 0
+FAILED = 0
+
+
+def check(cond, what):
+    global CHECKS, FAILED
+    CHECKS += 1
+    if not cond:
+        FAILED += 1
+        print(f'FAIL: {what}')
+
+
+def run(*argv):
+    '''convert.main under captured stderr; (rc, stderr text).'''
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = convert.main(list(argv))
+    return rc, err.getvalue()
+
+
+def ok(what, *argv):
+    rc, err = run(*argv)
+    check(rc == 0, f'{what}: rc={rc}, stderr={err.strip()!r}')
+    return err
+
+
+def refuses(what, needle, *argv):
+    rc, err = run(*argv)
+    check(rc == 1 and needle in err,
+          f'{what}: rc={rc}, stderr={err.strip()!r} lacks {needle!r}')
+
+
+def make_line(path, ntraces=6, ns=25):
+    '''a small segy line via the writer test_segy already held to
+    hand-built bytes: ibm floats, a real table, reel fields, prose.'''
+    rng = np.random.default_rng(7)
+    data = (rng.standard_normal((ntraces, ns)) * 100).astype(np.float32)
+    table = segy._minimal_headers(ntraces, ns, 2000, delrt=200)
+    table[:, segy.TRACE_NAMES['offset'] - 1] = \
+        100 * np.arange(1, ntraces + 1)
+    table[:, segy.TRACE_NAMES['cdp'] - 1] = 41
+    reel = {'hdt': 2000, 'lino': 12, 'tsort': 2, 'mfeet': 1,
+            'fold': 30}
+    segy.write(path, data, headers=table, reel=reel)
+    return path.read_bytes(), data, table
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='gb-convert-') as td:
+        tmp = Path(td)
+        line = tmp / 'line.sgy'
+        original, data, table = make_line(line)
+
+        ## segy -> rsf: the cube, the table, and the keys.
+        cube, hdr = tmp / 'line.rsf', tmp / 'hdr.rsf'
+        ok('segy to rsf',
+           'from=segy', 'to=rsf', str(line), str(cube),
+           f'hdr={hdr}', 'pack=y')
+        f = rsf.open(cube)
+        check(f.rsf_shape == (25, 6), f'cube shape {f.rsf_shape}')
+        check(f.axes[0].d == 0.002 and f.axes[0].label == 'Time',
+              'time axis wrong')
+        check(f.axes[0].o == 0.2, f'o1 {f.axes[0].o}, want 0.2 from '
+              f'delrt=200')
+        ## the cube holds what the file holds: the ibm-quantized
+        ## values, which are within 3 low bits of the random draw.
+        ondisk = segy.open(line).data
+        check((np.asarray(f) == ondisk).all(), 'cube values differ')
+        err = np.abs(ondisk.astype(np.float64) - data.astype(np.float64))
+        check((err <= np.abs(data) * 2.0 ** -21).all(),
+              'ibm quantization beyond hex alignment')
+        check(f.header.get('segy_lino') == '12'
+              and f.header.get('segy_format') == '1'
+              and f.header.get('segy_text') == 'ebcdic',
+              'segy_ keys missing or wrong')
+        h = rsf.open(hdr)
+        check(h.rsf_shape == (88, 6), f'table shape {h.rsf_shape}')
+        check(h.header.get('key12') == 'offset'
+              and h.header.get('key88') == 'smunit',
+              'table key names wrong')
+        check((np.asarray(h) == table).all(), 'table values differ')
+        check(f.header.get('segy_hdt') == '2000', 'segy_hdt missing')
+
+        ## rsf -> segy: byte-identical to the original line, with the
+        ## generated text supplied back verbatim.
+        text = tmp / 'text.txt'
+        ok('text dump', 'from=segy', 'to=rsf', str(line),
+           str(tmp / 'again.rsf'), 'hdr=none', f'text={text}',
+           'pack=y')
+        back = tmp / 'back.sgy'
+        ok('rsf to segy',
+           'from=rsf', 'to=segy', str(cube), str(back),
+           f'hdr={hdr}', f'text={text}')
+        check(back.read_bytes() == original,
+              'segy -> rsf -> segy is not byte-identical')
+
+        ## the header-loss check: every named field that went in came
+        ## back, none silently dropped.
+        g = segy.open(back)
+        for name in ('hdt', 'lino', 'tsort', 'mfeet', 'fold'):
+            check(g.reel[name] == {'hdt': 2000, 'lino': 12, 'tsort': 2,
+                                   'mfeet': 1, 'fold': 30}[name],
+                  f'reel field {name} lost')
+        check((g.headers == table).all(), 'trace headers lost')
+
+        ## a bin dump is by name, numbers positional.
+        binf = tmp / 'bin.txt'
+        ok('bin dump', 'from=segy', 'to=rsf', str(line),
+           str(tmp / 'b.rsf'), 'hdr=none', f'bin={binf}', 'pack=y')
+        dump = binf.read_text()
+        check('hdt=2000' in dump and 'format=1' in dump
+              and 'rmajor=1' in dump, 'bin dump wrong')
+        check('e+' not in dump and 'e-' not in dump,
+              'bin dump carries exponent notation')
+
+        ## a minimal table is built when hdr= is absent on write.
+        nohdr = tmp / 'nohdr.sgy'
+        ok('write without table',
+           'from=rsf', 'to=segy', str(cube), str(nohdr))
+        m = segy.open(nohdr)
+        check((m.headers[:, 0] == np.arange(1, 7)).all(),
+              'minimal table tracl wrong')
+        check((m.headers[:, 35] == 200).all(),
+              'minimal table delrt not derived from o1')
+
+        ## refusals, each by name.
+        refuses('hdr is not optional', 'hdr=',
+                'from=segy', 'to=rsf', str(line), str(tmp / 'x.rsf'))
+        refuses('identity pair', 'not a conversion',
+                'from=rsf', 'to=rsf', str(cube), str(tmp / 'x.rsf'))
+        refuses('unknown format', 'not a format',
+                'from=segy', 'to=las', str(line), str(tmp / 'x.las'))
+        refuses('unnamed pair', 'from= and to=', str(line),
+                str(tmp / 'x.rsf'))
+        refuses('one file', 'one input file and one output',
+                'from=segy', 'to=rsf', str(line))
+        refuses('output names input', 'names the input',
+                'from=segy', 'to=rsf', str(line), str(line),
+                'hdr=none')
+        refuses('pipes refused', 'seekable named files',
+                'from=segy', 'to=rsf', '-', str(tmp / 'x.rsf'),
+                'hdr=none')
+
+        ## a format rsf cannot hold points at zarr by name.
+        f6 = tmp / 'f6.sgy'
+        segy.write(f6, np.zeros((2, 3)), reel={'hdt': 1000}, fmt=6)
+        refuses('float64 to rsf', 'zarr',
+                'from=segy', 'to=rsf', str(f6), str(tmp / 'x.rsf'),
+                'hdr=none')
+
+        ## a reordered table cannot rebuild a trace header.
+        reord = tmp / 'reord.rsf'
+        haxes = (rsf.Axis(88), rsf.Axis(6))
+        keys = {f'key{k}': name for k, (name, _, _)
+                in enumerate(segy.TRACE_ROWS, start=1)}
+        keys['key1'], keys['key2'] = keys['key2'], keys['key1']
+        with rsf.create(reord, haxes, dtype='int32', keys=keys,
+                        pack=True) as w:
+            w.array[:] = 0
+        refuses('reordered table', 'standard order',
+                'from=rsf', 'to=segy', str(cube), str(tmp / 'x.sgy'),
+                f'hdr={reord}')
+
+        ## no sample interval anywhere: refused, d1= is the escape.
+        nod1 = tmp / 'nod1.sgy'
+        raw = bytearray(original)
+        raw[3216:3218] = b'\x00\x00'                  # hdt
+        blk = 240 + 25 * 4
+        for t in range(6):
+            base = 3600 + t * blk + 116
+            raw[base:base + 2] = b'\x00\x00'          # trace dt
+        nod1.write_bytes(bytes(raw))
+        refuses('no interval', 'd1=',
+                'from=segy', 'to=rsf', str(nod1), str(tmp / 'x.rsf'),
+                'hdr=none')
+        ok('d1 escape', 'from=segy', 'to=rsf', str(nod1),
+           str(tmp / 'd1.rsf'), 'hdr=none', 'd1=0.002', 'pack=y')
+        check(rsf.open(tmp / 'd1.rsf').axes[0].d == 0.002,
+              'd1= escape did not set the axis')
+
+        ## int formats survive the trip with their format code.
+        ints = tmp / 'ints.sgy'
+        idata = np.arange(-6, 6, dtype=np.int32).reshape(4, 3)
+        segy.write(ints, idata, reel={'hdt': 1000}, fmt=3)
+        icube = tmp / 'ints.rsf'
+        ok('int16 segy to rsf', 'from=segy', 'to=rsf', str(ints),
+           str(icube), 'hdr=none', 'pack=y')
+        fi = rsf.open(icube)
+        check(fi.header.get('data_format') == 'native_int'
+              and (np.asarray(fi).reshape(-1, 3) == idata).all(),
+              'int cube wrong')
+        iback = tmp / 'ints_back.sgy'
+        ok('int16 back', 'from=rsf', 'to=segy', str(icube), str(iback))
+        check(iback.read_bytes() == ints.read_bytes(),
+              'int16 line did not round trip byte for byte')
+
+    print(f'test_convert: {CHECKS} checks, {FAILED} failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

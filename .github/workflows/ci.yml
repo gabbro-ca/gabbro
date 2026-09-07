@@ -157,6 +157,9 @@ jobs:
       - name: segy round-trips byte for byte, both directions
         run: python3 -B tests/io/test_segy.py
 
+      - name: the converter carries every header both ways
+        run: python3 -B tests/io/test_convert.py
+
       ## the parity criterion's proxy: gbin over the synthetic corpus,
       ## held to a baseline that was verified byte for byte against the
       ## reference binary locally before being committed. the real

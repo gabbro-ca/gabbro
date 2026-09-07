@@ -339,7 +339,7 @@ def _quote(s):
 
 
 def create(path, axes, dtype='float32', data_format=None, keys=None,
-           pack=None, binary=None):
+           pack=None, binary=None, history=None):
     '''write a header and return a writer whose .array you fill.
 
     where the binary goes is the one rule every writer shares (the
@@ -348,13 +348,20 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     the binary sits in the GB_DATAPATH mirror, and with no GB_DATAPATH
     the call is refused; binary='beside' is the rare escape that puts
     `<path>@` next to the header, and says so.
+
+    history is a prose line (or list of lines) written ahead of the
+    keys, the "# tool version params < inputs" stamp of the C tools;
+    prose parses as nothing, so a reader is unaffected.
     '''
-    return RsfWriter(path, axes, dtype, data_format, keys, pack, binary)
+    return RsfWriter(path, axes, dtype, data_format, keys, pack, binary,
+                     history)
 
 
 class RsfWriter:
     def __init__(self, path, axes, dtype, data_format, keys,
-                 pack=None, binary=None):
+                 pack=None, binary=None, history=None):
+        self.history = ([history] if isinstance(history, str)
+                        else list(history or []))
         self.path = Path(path)
         self.axes = tuple(
             a if isinstance(a, Axis) else Axis(*a) if isinstance(a, tuple)
@@ -440,8 +447,13 @@ class RsfWriter:
 
     def _write_header(self):
         out = []
-        ## free keys first, shape last: later assignments win, so the
-        ## declared shape cannot be shadowed by a stray key.
+        ## history prose first, then free keys, shape last: later
+        ## assignments win, so the declared shape cannot be shadowed
+        ## by a stray key.
+        for line in self.history:
+            if '\n' in line:
+                raise RsfError('a history line is one line')
+            out.append(line)
         for k, v in self.keys.items():
             out.append(f'{k}={_quote(v)}' if isinstance(v, str)
                        else f'{k}={_fmt(v)}')

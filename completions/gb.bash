@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco dip disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
+_gb_tools="add agc attr bandpass cat clip convert convolve correlate cp cut dd deco dip disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -37,6 +37,7 @@ _gb_params() {
     bandpass) echo "flo= fhi= nlo= nhi=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
+    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= strict=" ;;
     convolve) echo "" ;;
     correlate) echo "maxlag=" ;;
     cp) echo "" ;;
@@ -108,6 +109,7 @@ complete -o nospace -o filenames -F _gb_complete gbattr
 complete -o nospace -o filenames -F _gb_complete gbbandpass
 complete -o nospace -o filenames -F _gb_complete gbcat
 complete -o nospace -o filenames -F _gb_complete gbclip
+complete -o nospace -o filenames -F _gb_complete gbconvert
 complete -o nospace -o filenames -F _gb_complete gbconvolve
 complete -o nospace -o filenames -F _gb_complete gbcorrelate
 complete -o nospace -o filenames -F _gb_complete gbcp

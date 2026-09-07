@@ -22,8 +22,12 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
+#include "gbcli.h"
 #include "gbutil.h"
 
 /* keys the destination handle derives for itself. copying them across
@@ -101,4 +105,140 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
         idx[i - 1] = (int)(pos % n) + 1;
         pos       /= n;
     }
+}
+
+/* ---- the python seam ------------------------------------------------ */
+
+static const char *g_argv0 = "";
+
+void gbcli_set_argv0(const char *argv0)
+{
+    g_argv0 = (argv0 != NULL) ? argv0 : "";
+}
+
+/* the file argv[0] named: itself when it carries a slash, else the
+ * first executable match on PATH, which is what execvp resolved. */
+static const char *find_self(const char *argv0, char *buf, size_t n)
+{
+    const char *p    = getenv("PATH");
+    size_t      alen = strlen(argv0);
+
+    if (strchr(argv0, '/') != NULL || p == NULL) return argv0;
+    for (;;) {
+        const char *colon = strchr(p, ':');
+        size_t      len   = (colon != NULL) ? (size_t)(colon - p)
+                                            : strlen(p);
+
+        /* explicit copies rather than snprintf: the length guard is
+         * ours, and gcc's truncation analysis cannot see it. */
+        if (len > 0 && len + alen + 2 <= n) {
+            memcpy(buf, p, len);
+            buf[len] = '/';
+            memcpy(buf + len + 1, argv0, alen + 1);
+            if (access(buf, X_OK) == 0) return buf;
+        }
+        if (colon == NULL) break;
+        p = colon + 1;
+    }
+    return argv0;
+}
+
+/* prepend the package directory to PYTHONPATH so a clean checkout
+ * works with nothing installed: $GB_PYTHONPATH wins, else walk up
+ * from the binary's real location looking for the package in either
+ * layout, <root>/python (a checkout) or <prefix>/lib/<name>/python
+ * (make install, cmake --install). quietly does nothing when neither
+ * is found; a pip-installed package serves. */
+static void pkg_pythonpath(void)
+{
+    static char self[4096];
+    static char root[4096];
+    static char probe[4400];
+    static char merged[8800];
+    const char *pkg = getenv("GB_PYTHONPATH");
+    const char *old = getenv("PYTHONPATH");
+    int         depth;
+
+    if (pkg == NULL || pkg[0] == '\0') {
+        pkg = NULL;
+        if (realpath(find_self(g_argv0, self, sizeof self), root) != NULL) {
+            for (depth = 0; depth < 4; depth++) {
+                char *slash = strrchr(root, '/');
+
+                if (slash == NULL || slash == root) break;
+                *slash = '\0';
+                snprintf(probe, sizeof probe,
+                         "%s/python/%s/flow/cli.py", root, GB_NAME);
+                if (access(probe, R_OK) == 0) {
+                    snprintf(probe, sizeof probe, "%s/python", root);
+                    pkg = probe;
+                    break;
+                }
+                snprintf(probe, sizeof probe,
+                         "%s/lib/%s/python/%s/flow/cli.py",
+                         root, GB_NAME, GB_NAME);
+                if (access(probe, R_OK) == 0) {
+                    snprintf(probe, sizeof probe, "%s/lib/%s/python",
+                             root, GB_NAME);
+                    pkg = probe;
+                    break;
+                }
+            }
+        }
+        if (pkg == NULL) return;
+    }
+    if (old != NULL && old[0] != '\0')
+        snprintf(merged, sizeof merged, "%s:%s", pkg, old);
+    else
+        snprintf(merged, sizeof merged, "%s", pkg);
+    setenv("PYTHONPATH", merged, 1);
+}
+
+int gbcli_exec_python(const char *tail, int argc, char **argv)
+{
+    const char *py = getenv("GB_PYTHON");
+    char        module[128];
+    char      **pargs;
+    int         i;
+
+    if (py == NULL || py[0] == '\0') py = "python3";
+    snprintf(module, sizeof module, "%s.%s", GB_NAME, tail);
+
+    pargs = malloc(((size_t)argc + 5) * sizeof *pargs);
+    if (pargs == NULL) {
+        fprintf(stderr, "%s: out of memory\n", GB_CLI_PREFIX);
+        return 127;
+    }
+    pargs[0] = (char *)py;
+    pargs[1] = (char *)"-B";
+    pargs[2] = (char *)"-m";
+    pargs[3] = module;
+    for (i = 0; i < argc; i++) pargs[4 + i] = argv[i];
+    pargs[4 + argc] = NULL;
+
+    /* the python side resolves tool names to binaries and stamps
+     * histories; the launcher knows where its tools live, what they
+     * are called, and which version it is, so it says so. */
+    {
+        static char self[4096];
+        static char bin[4096];
+
+        if (realpath(find_self(g_argv0, self, sizeof self), bin) != NULL) {
+            char *slash = strrchr(bin, '/');
+
+            if (slash != NULL && slash != bin) {
+                *slash = '\0';
+                setenv("GB_BIN", bin, 1);
+            }
+        }
+        setenv("GB_PREFIX", GB_CLI_PREFIX, 1);
+        setenv("GB_TOOL_VERSION", GB_VERSION, 1);
+    }
+
+    pkg_pythonpath();
+    execvp(py, pargs);
+    fprintf(stderr, "%s: cannot exec %s: this needs a python3 on PATH "
+            "(or $GB_PYTHON)\n", GB_CLI_PREFIX, py);
+    free(pargs);
+    return 127;
 }

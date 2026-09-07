@@ -227,9 +227,11 @@ properties:
 	@GB_BUILD=$(BUILD) $(PYTHON) -B tests/io/test_properties.py
 
 ## the segy conversion rules of docs/specs/segy-v1.md, both
-## directions, from hand-built fixtures. needs numpy, no build.
+## directions, from hand-built fixtures, and the converter on top of
+## them. needs numpy, no build.
 segy:
 	@$(PYTHON) -B tests/io/test_segy.py
+	@$(PYTHON) -B tests/io/test_convert.py
 
 ## gbin's report over the synthetic corpus against its committed
 ## baseline, which was checked against the reference tool (on values;

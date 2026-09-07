@@ -33,6 +33,7 @@ int gb_tool_attr      (int argc, char **argv);
 int gb_tool_bandpass  (int argc, char **argv);
 int gb_tool_cat       (int argc, char **argv);
 int gb_tool_clip      (int argc, char **argv);
+int gb_tool_convert   (int argc, char **argv);
 int gb_tool_convolve  (int argc, char **argv);
 int gb_tool_correlate (int argc, char **argv);
 int gb_tool_cp        (int argc, char **argv);

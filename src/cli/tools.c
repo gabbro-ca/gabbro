@@ -261,6 +261,76 @@ static const gb_example examples_clip[] = {
       "clip= and lower=/upper= are two grammars; use one", 1 },
 };
 
+static const gb_param params_convert[] = {
+    { "from",   "enum",   NULL,   "the input format: rsf or segy" },
+    { "to",     "enum",   NULL,   "the output format: rsf or segy" },
+    { "hdr",    "string", NULL,
+      "the trace header table: a destination when reading segy (or "
+      "none to drop, stated), a source when writing it" },
+    { "text",   "string", NULL,
+      "the 3,200-byte textual header as ascii text: a dump "
+      "destination when reading, a source when writing" },
+    { "xtext",  "string", NULL,
+      "the extended textual records, 40 lines each: a dump "
+      "destination when reading, a source when writing" },
+    { "bin",    "string", NULL,
+      "reading only: dump the binary reel header, by name, to this "
+      "file" },
+    { "format", "int",    NULL,
+      "writing segy: the data sample format code; unset, the "
+      "segy_format key of the cube, else 1 (IBM) for float and 2 "
+      "for int" },
+    { "endian", "enum",   NULL,
+      "reading segy: force big or little; unset, the rev 2 constant "
+      "then the format code settle it" },
+    { "d1",     "float",  NULL,
+      "reading segy: the sample interval in seconds, for a file "
+      "that states none" },
+    { "strict", "bool",   "true",
+      "refuse nonzero bytes in unassigned header ranges; strict=n "
+      "reads anyway and zeroes them on any later write" },
+};
+static const char desc_convert[] =
+    "One converter, every pair named: from= and to= say what the\n"
+    "input is and what the output becomes, and a pair nobody wrote is\n"
+    "an error, never a guess from a file extension. The pairs today\n"
+    "are segy to rsf and rsf to segy; both ends are named seekable\n"
+    "files, never pipes. The conversion rules, the byte-identical\n"
+    "round trip they guarantee, and every refusal are stated in the\n"
+    "SEG-Y header convention spec, which this tool implements.\n"
+    "\n"
+    "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
+    "in file order on axis 2) and demands hdr=, a destination for the\n"
+    "88-row trace header table, or hdr=none to state the headers are\n"
+    "dropped. Named binary reel fields ride the cube as segy_ keys, so\n"
+    "nothing is lost by default; the textual headers are prose,\n"
+    "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
+    "takes the cube, the table (hdr=, or a minimal one is built), and\n"
+    "writes big-endian rev 1 unless the segy_ keys say otherwise. The\n"
+    "implementation lives in the python package, so this command needs\n"
+    "a python3 with numpy on PATH.\n";
+static const char *const usage_convert[] = {
+    "" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
+    "" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
+};
+static const gb_input inputs_convert[] = {
+    { "line.sgy", "one", "any",
+      "the file to convert, in the from= format; a named seekable file, never a pipe" },
+};
+static const gb_example examples_convert[] = {
+    { "A cube goes to SEG-Y (IBM floats) and comes back exact",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && " GB_CLI_PREFIX "disfil < back.rsf",
+      "0:           2.5          2.5          2.5          2.5          2.5", 0 },
+    { "Dropping trace headers is a choice, not an accident",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
+      "name a header table destination with hdr=table.rsf", 1 },
+};
+static const char *const refs_convert[] = {
+    "Barry, K.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended standards for digital tape formats: Geophysics, 40, 344-352.",
+    "Norris, M.W., and Faichney, A.K., eds., 2002, SEG Y rev 1 Data Exchange format: SEG Technical Standards Committee.",
+    "Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y revision 2.0 Data Exchange format: SEG Technical Standards Committee.",
+};
+
 static const gb_param params_convolve[] = {
     { NULL, NULL, NULL, NULL },
 };
@@ -2391,6 +2461,12 @@ const gb_tool gb_tools[] = {
       inputs_clip, NP(inputs_clip),
       examples_clip, NP(examples_clip),
       NULL, 0, 0, gb_tool_clip },
+    { "convert",   "Convert between storage formats, the pair named explicitly.",
+      desc_convert, usage_convert, NP(usage_convert),
+      params_convert, NP(params_convert),
+      inputs_convert, NP(inputs_convert),
+      examples_convert, NP(examples_convert),
+      refs_convert, NP(refs_convert), 0, gb_tool_convert },
     { "convolve",  "Convolve each trace with a filter along axis 1.",
       desc_convolve, usage_convolve, NP(usage_convolve),
       params_convolve, 0,

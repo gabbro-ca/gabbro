@@ -537,14 +537,20 @@ def gen_python(tools):
             if params:
                 out.append('    *,')
             for p in params:
-                out.append(f'    {p[0]}=None,')
+                ## a parameter named like a python keyword gets the
+                ## same pep8 trailing underscore as a tool would:
+                ## convert's from= becomes from_. the cli name is
+                ## what _pack receives, so the tool sees from=.
+                arg = p[0] + '_' if keyword.iskeyword(p[0]) else p[0]
+                out.append(f'    {arg}=None,')
             if open_:
                 out.append('    **extra')
             out.append('):')
         out.append(f"    \'\'\'{summary} see docs/tools/{name}.md.\'\'\'")
         out.append(f"    return _pack('{name}', {{")
         for p in params:
-            out.append(f"        '{p[0]}': {p[0]},")
+            arg = p[0] + '_' if keyword.iskeyword(p[0]) else p[0]
+            out.append(f"        '{p[0]}': {arg},")
         out.append('    }' + (', extra)' if open_ else ')'))
     out.append('')
     return '\n'.join(out) + '\n'

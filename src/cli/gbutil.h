@@ -46,4 +46,17 @@ int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
 
+/* remember the launcher's argv[0]; main() calls this once before any
+ * dispatch, so the python seam below can find the binary and, from
+ * it, the package. */
+void gbcli_set_argv0(const char *argv0);
+
+/* the python seam the flow verbs and the python-backed tools share:
+ * exec `python3 -B -m <project>.<tail> argv...` with PYTHONPATH
+ * pointed at the package (a checkout or an installed prefix, probed
+ * from the binary's real location), GB_BIN at the binary's own
+ * directory, and GB_PREFIX and GB_TOOL_VERSION set. $GB_PYTHON picks
+ * the interpreter. only returns on failure, with 127. */
+int gbcli_exec_python(const char *tail, int argc, char **argv);
+
 #endif /* GBUTIL_H */

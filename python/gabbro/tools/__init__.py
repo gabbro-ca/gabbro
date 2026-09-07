@@ -145,6 +145,34 @@ def clip(
     })
 
 
+def convert(
+    *,
+    from_=None,
+    to=None,
+    hdr=None,
+    text=None,
+    xtext=None,
+    bin=None,
+    format=None,
+    endian=None,
+    d1=None,
+    strict=None,
+):
+    '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md.'''
+    return _pack('convert', {
+        'from': from_,
+        'to': to,
+        'hdr': hdr,
+        'text': text,
+        'xtext': xtext,
+        'bin': bin,
+        'format': format,
+        'endian': endian,
+        'd1': d1,
+        'strict': strict,
+    })
+
+
 def convolve():
     '''Convolve each trace with a filter along axis 1. see docs/tools/convolve.md.'''
     return _pack('convolve', {
