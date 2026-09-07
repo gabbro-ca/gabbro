@@ -16,10 +16,7 @@ pi is a file bound with name=file.rsf, sharing the input's
 shape.
 
 The destination takes every form the other tools take:
--o/--output, out=, a positional, or the redirect. output=
-is not the expression here as it was in the reference; a
-call still spelling it that way is refused with a message
-naming result=.
+-o/--output, out=, a positional, or the redirect.
 
 Operators + - * / ^ and the functions sin cos tan asin
 acos atan sinh cosh tanh exp log log10 sqrt abs floor

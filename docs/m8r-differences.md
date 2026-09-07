@@ -29,9 +29,9 @@ reference binaries show, verified black-box during development.
   than that repeats its last entry, as the reference does.
 - **`math` takes `result=` for the expression** (`expr=` is the
   traditional synonym), so its destination takes all five forms
-  like every other tool, `-o`/`--output` included. The reference's
-  `output=` spelling for the expression is refused with a message
-  naming `result=`; ported `sfmath` calls need the one-word edit.
+  like every other tool, `-o`/`--output` included; `output=` here
+  is the destination, as it is everywhere else. A ported `sfmath`
+  call needs the one-word edit.
 
 - **`taper` is the end-taper tool** (the counterpart spells it
   `costaper` with `nw<k>=`): `len<k>=` samples per end, the shape an

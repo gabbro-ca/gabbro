@@ -97,7 +97,7 @@ int gb_tool_math(int argc, char **argv)
     }
     if (expr == NULL) expr = gbcli_str(&a, "expr", NULL);
     if (expr == NULL) {
-        fprintf(stderr, "math: result= names the expression and is required (expr= says the same; output= is the destination here now, as in every other tool)\n");
+        fprintf(stderr, "math: result= names the expression and is required (expr= says the same)\n");
         gbcli_free(&a);
         return 1;
     }

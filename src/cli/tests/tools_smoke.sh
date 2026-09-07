@@ -1467,8 +1467,8 @@ check "math expr= says the same" \
 check "math -o names the destination like every other tool" \
     "   0:             1            1            1" \
     "$(cd "$WORK" && "$GB"math n1=3 result='1' -o mth_o.rsf > /dev/null 2>&1 && "$GB"disfil < mth_o.rsf)"
-check "math refuses the reference's output= spelling" "1" \
-    "$("$GB"math n1=3 output='x1' > /dev/null 2>&1; echo $?)"
+check "math refuses a call with no expression" "1" \
+    "$("$GB"math n1=3 > /dev/null 2>&1; echo $?)"
 check "math refuses result= with expr=" "1" \
     "$("$GB"math n1=3 result='x1' expr='x1' > /dev/null 2>&1; echo $?)"
 

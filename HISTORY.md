@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5dc3c36` (2026-09-06) tools: math takes result= for the expression, freeing the destination
 - `c7a0859` (2026-09-05) tools: nmo and inmo report a bad velocity before freeing it
 - `a27b52f` (2026-09-05) docs: the deferred imaging gets its eventual shape
 - `1ebbca8` (2026-09-05) docs: the imaging half of item 5 is deferred by ruling
