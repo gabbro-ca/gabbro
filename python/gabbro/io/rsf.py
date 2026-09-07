@@ -156,6 +156,7 @@ class RsfFile:
         text, inline = _split(raw)
 
         self.header = parse_header(text)
+        self._text = text
         self.data_format = self.header.get('data_format', 'native_float')
         if self.data_format not in DTYPES:
             raise RsfError(f'unsupported data_format {self.data_format!r}')
@@ -207,6 +208,14 @@ class RsfFile:
         return self._inline_offset or 0
 
     ## ---- shape ------------------------------------------------------
+
+    @property
+    def history(self):
+        '''the provenance lines of the header: the lines that start
+        with the "# " stamp convention, oldest first. prose to the
+        parser, but the part of the header a conversion carries.'''
+        return [line.rstrip() for line in self._text.splitlines()
+                if line.startswith('# ')]
 
     @property
     def rsf_shape(self):

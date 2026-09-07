@@ -1,0 +1,73 @@
+# ChunkStore v1: the hypercube on Zarr v3
+
+**Status:** normative. Written 2026-09-07, ahead of the
+`gabbro.io.zarr_store` implementation it governs (the
+build-the-gate-first rule of the phase 6 handoff). The chunked
+backend of `PLAN.md` sect. 4.4: RSF stays the canonical
+interchange format, and a ChunkStore is one RSF file's worth of
+content in a form that chunks, compresses, and lives happily on an
+object store.
+
+## The mapping
+
+A ChunkStore is **one Zarr v3 array** (zarr-python 3, MIT; the
+dependency-policy table row), holding exactly what one RSF file
+holds:
+
+- **The samples** are the array itself. The array's shape is in
+  storage order, the last axis fastest, which is the numpy order of
+  the python API: axis 1 of the RSF convention is the *last* zarr
+  axis. Element types map one to one where RSF has a type
+  (`native_float` = float32, `native_int` = int32, `native_uchar` =
+  uint8, `native_complex` = complex64) and the store may also hold
+  what RSF cannot (float64, int64, uint32, uint64), which is where
+  the SEG-Y formats the RSF conversion refuses go.
+- **The metadata** is one attribute named after the project, a
+  mapping with:
+  - `store`: the integer 1, this document's version.
+  - `axes`: a list, axis 1 first (RSF order), one entry per axis:
+    `{"d": "0.004", "o": "0", "label": "Time", "unit": "s"}`.
+    `n` is not repeated; the shape carries it (reversed). The
+    numbers `d` and `o` are **decimal strings** in the positional,
+    shortest-round-trip form of ADR 0006, never exponent notation,
+    exact to read back; `label` and `unit` are strings or absent.
+  - `keys`: a mapping of the free header keys, values as the
+    strings the RSF header grammar binds (`{"segy_lino": "41"}`).
+  - `history`: a list of the provenance lines, each a `# tool
+    version params < inputs` stamp, oldest first.
+- **Chunking and compression** are the store's own business, set at
+  write time (`chunk=` on the converter, in RSF axis order;
+  unstated means the library's automatic chunking) and invisible to
+  the content: two stores with different chunking are the same
+  data.
+
+A Zarr array without the project attribute is readable (its shape
+is a fact); every axis then defaults to `d=1`, `o=0`, no label, as
+an RSF header with bare `n` keys would.
+
+## Round trip
+
+RSF to ChunkStore to RSF preserves everything the RSF file states:
+values bit for bit (same element type), axes exactly (the decimal
+strings are shortest-round-trip), free keys byte for byte, and the
+`# ` history lines, to which each conversion appends its own stamp.
+The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
+is placement, not content, and is not preserved; `pack=` and the
+datapath rules govern the destination as for every writer.
+
+## Refusals
+
+- Writing onto an existing store replaces it whole (stale chunks
+  from a previous shape cannot survive); writing onto a path that
+  exists and is **not** a Zarr array is refused.
+- A store whose element type RSF cannot hold is refused toward RSF
+  with the same message as the SEG-Y formats table, naming the
+  type; it converts to SEG-Y where a format code exists for it.
+- A `chunk=` list that does not match the axis count, or a chunk
+  of zero, is refused before anything is written.
+
+## Reference
+
+Zarr v3 specification: https://zarr-specs.readthedocs.io/ (the
+array metadata and codecs this store rides on; implemented through
+zarr-python 3, never reimplemented here).

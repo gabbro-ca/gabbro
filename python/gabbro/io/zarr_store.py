@@ -1,0 +1,200 @@
+# ChunkStore: the hypercube on Zarr v3, chunked and compressed.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements ChunkStore v1, see docs/specs/chunkstore-v1.md
+'''
+ChunkStore: the hypercube on Zarr v3, chunked and compressed.
+
+One store is one Zarr v3 array holding exactly what one RSF file
+holds: the samples, the axes (numbers as the positional decimal
+strings of ADR 0006), the free keys, and the provenance lines, all
+under a single attribute named after the project. The mapping and
+its round-trip guarantee are docs/specs/chunkstore-v1.md; RSF stays
+the canonical interchange format, and this backend is where chunked
+access, compression, and object stores live (PLAN sect. 4.4).
+
+    import gabbro.io.zarr_store as zs
+
+    f = zs.open('shots.zarr')
+    f.shape                # numpy order, last axis fastest
+    f.axes                 # tuple of Axis, axis 1 first
+    f.array[10:20]         # chunked reads, no full load
+
+    with zs.create('out.zarr', axes=f.axes, dtype='float32') as g:
+        g.array[:] = f.array[:]
+
+zarr (MIT) is an optional dependency: only this module imports it,
+so the core package works without it and the converter names it
+when a zarr pair is asked for without it installed.
+'''
+from pathlib import Path
+
+import numpy as np
+
+from .rsf import Axis, RsfError, _fmt
+
+PKG = __name__.split('.')[0]
+STORE_VERSION = 1
+
+
+def _zarr():
+    try:
+        import zarr
+    except ImportError:
+        raise RsfError(
+            'the zarr pairs need the zarr package (MIT; see '
+            'docs/design/dependency-policy.md): pip install '
+            f'{PKG}[zarr]') from None
+    return zarr
+
+
+def _axes_meta(axes):
+    out = []
+    for a in axes:
+        entry = {'d': _fmt(a.d), 'o': _fmt(a.o)}
+        if a.label is not None:
+            entry['label'] = str(a.label)
+        if a.unit is not None:
+            entry['unit'] = str(a.unit)
+        out.append(entry)
+    return out
+
+
+def _axes_from_meta(shape, meta):
+    '''axes in RSF order from the reversed shape and the attribute
+    entries; a bare array gets the RSF defaults (spec).'''
+    ns = tuple(reversed(shape))
+    entries = (meta or {}).get('axes', [])
+    axes = []
+    for i, n in enumerate(ns):
+        e = entries[i] if i < len(entries) else {}
+        axes.append(Axis(n=int(n),
+                         d=float(e.get('d', 1.0)),
+                         o=float(e.get('o', 0.0)),
+                         label=e.get('label'),
+                         unit=e.get('unit')))
+    return tuple(axes)
+
+
+class ChunkStore:
+    '''one Zarr v3 array with the project attribute; see the spec.'''
+
+    def __init__(self, path):
+        zarr = _zarr()
+        self.path = Path(path)
+        try:
+            self._arr = zarr.open_array(str(self.path), mode='r')
+        except FileNotFoundError:
+            raise RsfError(f'{path}: no store there') from None
+        meta = self._arr.attrs.get(PKG)
+        self.axes = _axes_from_meta(self._arr.shape, meta)
+        self.header = dict((meta or {}).get('keys', {}))
+        self.history = list((meta or {}).get('history', []))
+        self.dtype = np.dtype(self._arr.dtype)
+
+    @property
+    def shape(self):
+        return tuple(self._arr.shape)
+
+    @property
+    def rsf_shape(self):
+        return tuple(reversed(self._arr.shape))
+
+    @property
+    def array(self):
+        return self._arr
+
+    def __repr__(self):
+        return (f'<ChunkStore {self.path.name} shape={self.shape} '
+                f'{self.dtype}>')
+
+
+def open(path):
+    '''open a store for reading; metadata parses now, chunks load as
+    sliced.'''
+    return ChunkStore(path)
+
+
+class ChunkWriter:
+    def __init__(self, path, axes, dtype, keys, history, chunks):
+        zarr = _zarr()
+        self.path = Path(path)
+        self.axes = tuple(
+            a if isinstance(a, Axis) else Axis(*a) if isinstance(a, tuple)
+            else Axis(n=int(a)) for a in axes)
+        for i, a in enumerate(self.axes, start=1):
+            if a.n <= 0:
+                raise RsfError(f'axis {i} has n={a.n}; every axis '
+                               f'needs at least one sample')
+        shape = tuple(a.n for a in reversed(self.axes))
+        if chunks is not None:
+            if len(chunks) != len(shape):
+                raise RsfError(f'chunk= names {len(chunks)} axes, the '
+                               f'data has {len(shape)}')
+            if any(c <= 0 for c in chunks):
+                raise RsfError('a chunk of zero samples is no chunk')
+            ## chunk= arrives in RSF axis order; zarr wants storage
+            ## order, and a chunk larger than the axis is clipped.
+            chunks = tuple(min(c, n) for c, n in
+                           zip(reversed(chunks), shape))
+        ## a fresh store replaces a previous one whole, but a path
+        ## that exists and is not a zarr array is somebody's data.
+        if self.path.exists() and not (self.path / 'zarr.json').exists():
+            raise RsfError(f'{path} exists and is not a zarr array; '
+                           f'refusing to replace it')
+        self._arr = zarr.create_array(
+            store=str(self.path), shape=shape, dtype=np.dtype(dtype),
+            chunks=chunks if chunks is not None else 'auto',
+            overwrite=True)
+        self._arr.attrs[PKG] = {
+            'store': STORE_VERSION,
+            'axes': _axes_meta(self.axes),
+            'keys': {str(k): str(v) for k, v in (keys or {}).items()},
+            'history': ([history] if isinstance(history, str)
+                        else list(history or [])),
+        }
+
+    @property
+    def shape(self):
+        return tuple(self._arr.shape)
+
+    @property
+    def array(self):
+        return self._arr
+
+    def __setitem__(self, key, value):
+        self._arr[key] = value
+
+    def close(self):
+        self._arr = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+        return False
+
+
+def create(path, axes, dtype='float32', keys=None, history=None,
+           chunks=None):
+    '''create a store and return a writer whose .array you fill.'''
+    return ChunkWriter(path, axes, dtype, keys, history, chunks)

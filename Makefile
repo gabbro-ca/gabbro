@@ -226,13 +226,15 @@ crosscheck: tools
 properties:
 	@GB_BUILD=$(BUILD) $(PYTHON) -B tests/io/test_properties.py
 
-## the segy conversion rules of docs/specs/segy-v1.md, both
-## directions, from hand-built fixtures, and the converter on top of
-## them. needs numpy, no build.
+## the segy and su conversion rules of docs/specs/segy-v1.md and the
+## chunkstore of docs/specs/chunkstore-v1.md, both directions, from
+## hand-built fixtures, and the converter on top of them. needs
+## numpy; the zarr suite skips out loud when zarr is not installed.
 segy:
 	@$(PYTHON) -B tests/io/test_segy.py
 	@$(PYTHON) -B tests/io/test_su.py
 	@$(PYTHON) -B tests/io/test_convert.py
+	@$(PYTHON) -B tests/io/test_zarr.py
 
 ## gbin's report over the synthetic corpus against its committed
 ## baseline, which was checked against the reference tool (on values;

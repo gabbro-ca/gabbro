@@ -262,8 +262,9 @@ static const gb_example examples_clip[] = {
 };
 
 static const gb_param params_convert[] = {
-    { "from",   "enum",   NULL,   "the input format: rsf, segy, or su" },
-    { "to",     "enum",   NULL,   "the output format: rsf, segy, or su" },
+    { "from",   "enum",   NULL,   "the input format: rsf, segy, su, or zarr" },
+    { "to",     "enum",   NULL,
+      "the output format: rsf, segy, su, or zarr" },
     { "hdr",    "string", NULL,
       "the trace header table: a destination when reading segy (or "
       "none to drop, stated), a source when writing it" },
@@ -286,6 +287,9 @@ static const gb_param params_convert[] = {
     { "d1",     "float",  NULL,
       "reading segy: the sample interval in seconds, for a file "
       "that states none" },
+    { "chunk",  "string", NULL,
+      "writing zarr: samples per chunk, a comma list in RSF axis "
+      "order; unset means automatic chunking" },
     { "strict", "bool",   "true",
       "refuse nonzero bytes in unassigned header ranges; strict=n "
       "reads anyway and zeroes them on any later write" },
@@ -294,12 +298,15 @@ static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"
     "input is and what the output becomes, and a pair nobody wrote is\n"
     "an error, never a guess from a file extension. The pairs today\n"
-    "pair rsf with segy and with su; both ends are named seekable\n"
-    "files, never pipes. The conversion rules, the byte-identical\n"
-    "round trip they guarantee, and every refusal are stated in the\n"
-    "SEG-Y header convention spec, which this tool implements; SU is\n"
-    "the same trace layout with no reel header, native endian, floats\n"
-    "only.\n"
+    "join rsf with segy, with su, and with zarr, and segy with zarr;\n"
+    "both ends are named seekable files (a zarr store is a\n"
+    "directory), never pipes. The conversion rules, the byte-identical\n"
+    "round trips they guarantee, and every refusal are stated in the\n"
+    "SEG-Y header convention and ChunkStore specs, which this tool\n"
+    "implements; SU is the same trace layout with no reel header,\n"
+    "native endian, floats only, and a zarr store carries one cube\n"
+    "with its axes, keys, and history, chunked (chunk=, RSF axis\n"
+    "order) and compressed.\n"
     "\n"
     "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
     "in file order on axis 2) and demands hdr=, a destination for the\n"
@@ -326,6 +333,9 @@ static const gb_example examples_convert[] = {
     { "SU is the same traces with no reel header, native endian",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && " GB_CLI_PREFIX "convert from=rsf to=su s.rsf s.su && " GB_CLI_PREFIX "convert from=su to=rsf s.su sb.rsf hdr=none pack=y && " GB_CLI_PREFIX "disfil < sb.rsf | head -1",
       "0:           1.5          1.5          1.5          1.5          1.5", 0 },
+    { "A zarr store carries the cube, its keys, and its history",
+      "" GB_CLI_PREFIX "spike n1=6 n2=2 mag=3 pack=y > z.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && " GB_CLI_PREFIX "convert from=zarr to=rsf z.zarr zb.rsf pack=y && " GB_CLI_PREFIX "disfil < zb.rsf | head -1",
+      "0:             3            3            3            3            3", 0 },
     { "Dropping trace headers is a choice, not an accident",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
       "name a header table destination with hdr=table.rsf", 1 },

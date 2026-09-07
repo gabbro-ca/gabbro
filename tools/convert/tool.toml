@@ -33,12 +33,15 @@ description = """
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-pair rsf with segy and with su; both ends are named seekable
-files, never pipes. The conversion rules, the byte-identical
-round trip they guarantee, and every refusal are stated in the
-SEG-Y header convention spec, which this tool implements; SU is
-the same trace layout with no reel header, native endian, floats
-only.
+join rsf with segy, with su, and with zarr, and segy with zarr;
+both ends are named seekable files (a zarr store is a
+directory), never pipes. The conversion rules, the byte-identical
+round trips they guarantee, and every refusal are stated in the
+SEG-Y header convention and ChunkStore specs, which this tool
+implements; SU is the same trace layout with no reel header,
+native endian, floats only, and a zarr store carries one cube
+with its axes, keys, and history, chunked (chunk=, RSF axis
+order) and compressed.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
@@ -75,6 +78,11 @@ cmd     = "{gb}spike n1=4 n2=3 mag=1.5 pack=y > s.rsf && {gb}convert from=rsf to
 expect  = "0:           1.5          1.5          1.5          1.5          1.5"
 
 [[example]]
+title   = "A zarr store carries the cube, its keys, and its history"
+cmd     = "{gb}spike n1=6 n2=2 mag=3 pack=y > z.rsf && {gb}convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && {gb}convert from=zarr to=rsf z.zarr zb.rsf pack=y && {gb}disfil < zb.rsf | head -1"
+expect  = "0:             3            3            3            3            3"
+
+[[example]]
 title   = "Dropping trace headers is a choice, not an accident"
 cmd     = "{gb}spike n1=4 n2=3 pack=y > line2.rsf && {gb}convert from=rsf to=segy line2.rsf line2.sgy && {gb}convert from=segy to=rsf line2.sgy back2.rsf"
 expect  = "name a header table destination with hdr=table.rsf"
@@ -83,12 +91,12 @@ refuses = true
 [[param]]
 name = "from"
 type = "enum"
-doc  = "the input format: rsf, segy, or su"
+doc  = "the input format: rsf, segy, su, or zarr"
 
 [[param]]
 name = "to"
 type = "enum"
-doc  = "the output format: rsf, segy, or su"
+doc  = "the output format: rsf, segy, su, or zarr"
 
 [[param]]
 name = "hdr"
@@ -124,6 +132,11 @@ doc  = "reading segy: force big or little; unset, the rev 2 constant then the fo
 name = "d1"
 type = "float"
 doc  = "reading segy: the sample interval in seconds, for a file that states none"
+
+[[param]]
+name = "chunk"
+type = "string"
+doc  = "writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking"
 
 [[param]]
 name = "strict"

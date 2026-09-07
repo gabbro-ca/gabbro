@@ -448,6 +448,10 @@ class SegyFile:
         self.ebcdic = _looks_ebcdic(self.text_bytes)
 
         fmt = self.reel['format']
+        if fmt == 4:
+            raise SegyError(f'{path}: data sample format code 4 '
+                            f'(fixed point with gain) is obsolete '
+                            f'since rev 1 and has no lossless meaning')
         if fmt not in FORMATS:
             swapped = int.from_bytes(
                 block[24:26], 'big' if self.little else 'little')
@@ -761,8 +765,10 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
         raise SegyError('refusing to write a SEG-Y file with no traces')
 
     if fmt is None:
-        if data.dtype == np.uint8:
-            fmt = 16
+        named = {'uint8': 16, 'float64': 6, 'int64': 9, 'uint32': 10,
+                 'uint64': 12, 'uint16': 11, 'int16': 3, 'int8': 8}
+        if data.dtype.name in named:
+            fmt = named[data.dtype.name]
         elif np.issubdtype(data.dtype, np.integer):
             fmt = 2
         else:

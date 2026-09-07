@@ -47,7 +47,7 @@ self-test that compiles one stub per family and expects each caught.
 | BLAKE3                 | CC0 / Apache-2.0| cryptographic hashing, if wanted  |
 | CuPy                   | MIT             | GPU array prototyping             |
 | Numba                  | BSD-2           | JIT prototyping                   |
-| Zarr v3                | MIT             | chunked storage backend           |
+| Zarr v3 (zarr-python 3)| MIT             | chunked storage backend: the ChunkStore of docs/specs/chunkstore-v1.md; an optional extra, imported only by io/zarr_store.py, landed phase 6 |
 | Blosc                  | BSD-3           | compression codecs                |
 | Parsl                  | Apache-2.0      | optional HPC executor             |
 

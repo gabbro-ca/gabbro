@@ -163,6 +163,15 @@ jobs:
       - name: su round-trips in both byte orders
         run: python3 -B tests/io/test_su.py
 
+      ## the chunked backend is an optional dependency (MIT; the
+      ## dependency-policy row), installed here so its suite and the
+      ## zarr example run for real rather than skipping.
+      - name: install zarr
+        run: python3 -m pip install --quiet zarr
+
+      - name: the chunkstore carries the cube, keys, and history
+        run: python3 -B tests/io/test_zarr.py
+
       ## the parity criterion's proxy: gbin over the synthetic corpus,
       ## held to a baseline that was verified byte for byte against the
       ## reference binary locally before being committed. the real

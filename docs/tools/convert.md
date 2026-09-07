@@ -13,12 +13,15 @@ gbconvert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf
 One converter, every pair named: from= and to= say what the
 input is and what the output becomes, and a pair nobody wrote is
 an error, never a guess from a file extension. The pairs today
-pair rsf with segy and with su; both ends are named seekable
-files, never pipes. The conversion rules, the byte-identical
-round trip they guarantee, and every refusal are stated in the
-SEG-Y header convention spec, which this tool implements; SU is
-the same trace layout with no reel header, native endian, floats
-only.
+join rsf with segy, with su, and with zarr, and segy with zarr;
+both ends are named seekable files (a zarr store is a
+directory), never pipes. The conversion rules, the byte-identical
+round trips they guarantee, and every refusal are stated in the
+SEG-Y header convention and ChunkStore specs, which this tool
+implements; SU is the same trace layout with no reel header,
+native endian, floats only, and a zarr store carries one cube
+with its axes, keys, and history, chunked (chunk=, RSF axis
+order) and compressed.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
@@ -41,8 +44,8 @@ a python3 with numpy on PATH.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `from=` | enum | `-` | the input format: rsf, segy, or su |
-| `to=` | enum | `-` | the output format: rsf, segy, or su |
+| `from=` | enum | `-` | the input format: rsf, segy, su, or zarr |
+| `to=` | enum | `-` | the output format: rsf, segy, su, or zarr |
 | `hdr=` | string | `-` | the trace header table: a destination when reading segy (or none to drop, stated), a source when writing it |
 | `text=` | string | `-` | the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing |
 | `xtext=` | string | `-` | the extended textual records, 40 lines each: a dump destination when reading, a source when writing |
@@ -50,6 +53,7 @@ a python3 with numpy on PATH.
 | `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key of the cube, else 1 (IBM) for float and 2 for int |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |
+| `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking |
 | `strict=` | bool | true | refuse nonzero bytes in unassigned header ranges; strict=n reads anyway and zeroes them on any later write |
 
 ## Examples
@@ -78,6 +82,18 @@ prints:
 
 ```
 0:           1.5          1.5          1.5          1.5          1.5
+```
+
+**A zarr store carries the cube, its keys, and its history**
+
+```sh
+gbspike n1=6 n2=2 mag=3 pack=y > z.rsf && gbconvert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && gbconvert from=zarr to=rsf z.zarr zb.rsf pack=y && gbdisfil < zb.rsf | head -1
+```
+
+prints:
+
+```
+0:             3            3            3            3            3
 ```
 
 **Dropping trace headers is a choice, not an accident**

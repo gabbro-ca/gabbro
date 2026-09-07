@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+# the chunkstore suite: rsf to zarr to rsf, nothing lost, and the segy legs.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: implements ChunkStore v1, see docs/specs/chunkstore-v1.md
+'''
+the chunkstore suite: rsf to zarr to rsf preserving values, axes,
+keys, and history; the segy legs including the formats RSF refuses;
+and every refusal by name. skipped out loud when zarr is absent,
+since zarr is an optional dependency by design.
+
+    python3 -B tests/io/test_zarr.py
+'''
+import contextlib
+import io
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
+                       / 'python'))
+
+from gabbro.io import convert, rsf, segy, store, zarr_store   # noqa: E402
+
+CHECKS = 0
+FAILED = 0
+
+
+def check(cond, what):
+    global CHECKS, FAILED
+    CHECKS += 1
+    if not cond:
+        FAILED += 1
+        print(f'FAIL: {what}')
+
+
+def run(*argv):
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = convert.main(list(argv))
+    return rc, err.getvalue()
+
+
+def ok(what, *argv):
+    rc, err = run(*argv)
+    check(rc == 0, f'{what}: rc={rc}, stderr={err.strip()!r}')
+
+
+def refuses(what, needle, *argv):
+    rc, err = run(*argv)
+    check(rc == 1 and needle in err,
+          f'{what}: rc={rc}, stderr={err.strip()!r} lacks {needle!r}')
+
+
+def main():
+    try:
+        import zarr                                           # noqa: F401
+    except ImportError:
+        print('test_zarr: SKIPPED (zarr not installed; it is an '
+              'optional dependency, pip install zarr to run this)')
+        return 0
+
+    with tempfile.TemporaryDirectory(prefix='gb-zarr-') as td:
+        tmp = Path(td)
+
+        ## an rsf cube with keys, labels, an awkward interval, and a
+        ## history line of its own.
+        cube = tmp / 'c.rsf'
+        axes = (rsf.Axis(5, 0.0000001, -0.25, 'Time', 's'),
+                rsf.Axis(4, 12.5, 100.0, 'Offset', 'm'),
+                rsf.Axis(3, 1.0, 0.0, None, None))
+        vals = np.arange(60, dtype=np.float32).reshape(3, 4, 5) / 7
+        with rsf.create(cube, axes, dtype='float32',
+                        keys={'flag': 'on', 'segy_lino': '9'},
+                        pack=True, history='# spike 1.2 n1:5') as w:
+            w.array[:] = vals
+
+        ## rsf -> zarr: everything carried, history appended to.
+        z = tmp / 'c.zarr'
+        ok('rsf to zarr', 'from=rsf', 'to=zarr', str(cube), str(z))
+        f = zarr_store.open(z)
+        check(isinstance(f, store.Store), 'ChunkStore is not a Store')
+        check(f.rsf_shape == (5, 4, 3), f'shape {f.rsf_shape}')
+        check(f.axes[0].d == 0.0000001 and f.axes[0].o == -0.25,
+              f'axis 1 {f.axes[0]}')
+        check(f.axes[1].label == 'Offset' and f.axes[1].unit == 'm',
+              'axis 2 label lost')
+        check(f.axes[2].label is None, 'axis 3 grew a label')
+        check(f.header.get('flag') == 'on'
+              and f.header.get('segy_lino') == '9', 'keys lost')
+        check(f.header.get('in') is None
+              and f.header.get('n1') is None, 'own keys leaked')
+        check(f.history[0] == '# spike 1.2 n1:5'
+              and f.history[1].startswith('# convert'),
+              f'history wrong: {f.history}')
+        check((np.asarray(f.array[:]) == vals).all(), 'values differ')
+
+        ## the attribute numbers are positional decimal strings.
+        meta = Path(z / 'zarr.json').read_text()
+        check('e-07' not in meta and '"0.0000001"' in meta,
+              'axis numbers are not positional decimal strings')
+
+        ## zarr -> rsf: back with nothing lost.
+        back = tmp / 'back.rsf'
+        ok('zarr to rsf', 'from=zarr', 'to=rsf', str(z), str(back),
+           'pack=y')
+        g = rsf.open(back)
+        check(g.axes[0].d == 0.0000001 and g.axes[0].o == -0.25
+              and g.axes[1].label == 'Offset',
+              'axes lost on the way back')
+        check(g.header.get('flag') == 'on', 'keys lost on the way back')
+        check((np.asarray(g) == vals).all(), 'values lost')
+        check(g.history[0] == '# spike 1.2 n1:5'
+              and len(g.history) == 3,
+              f'history lost on the way back: {g.history}')
+
+        ## chunk= in rsf axis order; oversize chunks clip.
+        zc = tmp / 'chunked.zarr'
+        ok('chunked write', 'from=rsf', 'to=zarr', str(cube), str(zc),
+           'chunk=5,2,999')
+        fc = zarr_store.open(zc)
+        check(tuple(fc.array.chunks) == (3, 2, 5),
+              f'chunks {fc.array.chunks}, want (3, 2, 5)')
+        refuses('chunk count', 'axes', 'from=rsf', 'to=zarr',
+                str(cube), str(tmp / 'x.zarr'), 'chunk=5,2')
+        refuses('chunk of zero', 'no chunk', 'from=rsf', 'to=zarr',
+                str(cube), str(tmp / 'x.zarr'), 'chunk=0,1,1')
+
+        ## complex and int cubes ride along exactly.
+        for dtype, dfmt in [('complex64', 'native_complex'),
+                            ('int32', 'native_int'),
+                            ('uint8', 'native_uchar')]:
+            c2 = tmp / f'{dtype}.rsf'
+            with rsf.create(c2, (rsf.Axis(4), rsf.Axis(2)),
+                            dtype=dtype, pack=True) as w:
+                w.array[:] = np.ones((2, 4), dtype=dtype)
+            z2 = tmp / f'{dtype}.zarr'
+            ok(f'{dtype} to zarr', 'from=rsf', 'to=zarr', str(c2),
+               str(z2))
+            b2 = tmp / f'{dtype}_back.rsf'
+            ok(f'{dtype} back', 'from=zarr', 'to=rsf', str(z2),
+               str(b2), 'pack=y')
+            r2 = rsf.open(b2)
+            check(r2.data_format == dfmt
+                  and (np.asarray(r2) == 1).all(),
+                  f'{dtype} did not survive the round trip')
+
+        ## segy -> zarr keeps what rsf refuses: an 8-byte float line.
+        f6 = tmp / 'f6.sgy'
+        d64 = np.arange(6, dtype=np.float64).reshape(2, 3) / 3
+        segy.write(f6, d64, reel={'hdt': 1000}, fmt=6)
+        z6, h6 = tmp / 'f6.zarr', tmp / 'f6h.zarr'
+        ok('float64 segy to zarr', 'from=segy', 'to=zarr', str(f6),
+           str(z6), f'hdr={h6}')
+        s6 = zarr_store.open(z6)
+        check(s6.dtype == np.float64
+              and (np.asarray(s6.array[:]) == d64).all(),
+              'float64 line lost precision')
+        check(s6.header.get('segy_format') == '6', 'segy_format lost')
+        t6 = zarr_store.open(h6)
+        check(t6.rsf_shape == (88, 2)
+              and t6.header.get('key12') == 'offset',
+              'zarr header table wrong')
+
+        ## and back to segy, byte for byte.
+        b6 = tmp / 'f6_back.sgy'
+        ok('zarr to segy', 'from=zarr', 'to=segy', str(z6), str(b6),
+           f'hdr={h6}')
+        check(b6.read_bytes() == f6.read_bytes(),
+              'segy -> zarr -> segy is not byte-identical')
+
+        ## the refusals: float64 toward rsf names segy; a plain file
+        ## in the way of a store is not overwritten.
+        refuses('float64 to rsf', 'SEG-Y', 'from=zarr', 'to=rsf',
+                str(z6), str(tmp / 'x.rsf'), 'pack=y')
+        plain = tmp / 'plain.dir'
+        plain.mkdir()
+        (plain / 'keep.txt').write_text('mine\n')
+        refuses('not a zarr array', 'refusing to replace',
+                'from=rsf', 'to=zarr', str(cube), str(plain))
+        check((plain / 'keep.txt').read_text() == 'mine\n',
+              'the refusal did not leave the directory alone')
+
+        ## the full exit chain in miniature: segy -> rsf -> zarr ->
+        ## rsf -> segy, byte-identical at the end.
+        line = tmp / 'line.sgy'
+        table = segy._minimal_headers(4, 6, 2000, delrt=0)
+        segy.write(line, np.linspace(-1, 1, 24,
+                                     dtype=np.float32).reshape(4, 6),
+                   headers=table, reel={'hdt': 2000, 'lino': 3})
+        r1, h1 = tmp / 's1.rsf', tmp / 's1h.rsf'
+        ok('leg 1', 'from=segy', 'to=rsf', str(line), str(r1),
+           f'hdr={h1}', 'pack=y', f'text={tmp / "t.txt"}')
+        z1, zh1 = tmp / 's1.zarr', tmp / 's1h.zarr'
+        ok('leg 2', 'from=rsf', 'to=zarr', str(r1), str(z1))
+        ok('leg 2h', 'from=rsf', 'to=zarr', str(h1), str(zh1))
+        r2b, h2b = tmp / 's2.rsf', tmp / 's2h.rsf'
+        ok('leg 3', 'from=zarr', 'to=rsf', str(z1), str(r2b), 'pack=y')
+        ok('leg 3h', 'from=zarr', 'to=rsf', str(zh1), str(h2b),
+           'pack=y')
+        end = tmp / 'end.sgy'
+        ok('leg 4', 'from=rsf', 'to=segy', str(r2b), str(end),
+           f'hdr={h2b}', f'text={tmp / "t.txt"}')
+        check(end.read_bytes() == line.read_bytes(),
+              'the four-leg chain is not byte-identical')
+
+    print(f'test_zarr: {CHECKS} checks, {FAILED} failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

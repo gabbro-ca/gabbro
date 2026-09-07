@@ -35,12 +35,13 @@ this module only routes bytes between gabbro.io.segy and
 gabbro.io.rsf and derives the axes the spec states.
 '''
 import os
+import re
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from . import rsf, segy, su
+from . import rsf, segy, su, zarr_store
 
 PROG = 'convert'
 
@@ -72,7 +73,8 @@ def fail(msg):
 
 BOOL_PARAMS = {'strict', 'pack', 'verbose'}
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'binary', 'input', 'output', 'out'}
+                'endian', 'd1', 'chunk', 'binary', 'input', 'output',
+                'out'}
 
 
 def parse_args(argv):
@@ -134,28 +136,53 @@ def stamp(opt, inputs):
     return ' '.join(parts)
 
 
-## ---- segy to rsf -----------------------------------------------------
+## ---- the backend-neutral sinks and sources --------------------------
+
+def _chunks(opt):
+    raw = opt.get('chunk')
+    if raw is None:
+        return None
+    try:
+        return [int(x) for x in raw.split(',')]
+    except ValueError:
+        fail(f'chunk= takes a comma list of samples per axis, in RSF '
+             f'axis order, not {raw!r}')
+
+
+def _cube_sink(kind, dst, axes, dtype, keys, history, opt):
+    '''a writer whose .array the caller fills: rsf or zarr, the
+    datapath rules or the chunking rules per the destination.'''
+    if kind == 'zarr':
+        return zarr_store.create(dst, axes, dtype=dtype, keys=keys,
+                                 history=history, chunks=_chunks(opt))
+    pack = truthy(opt.get('pack', 'n'), 'pack') or None
+    return rsf.create(dst, axes, dtype=dtype, keys=keys, pack=pack,
+                      binary=opt.get('binary'), history=history)
+
+
+def _cube_source(kind, src):
+    return zarr_store.open(src) if kind == 'zarr' else rsf.open(src)
+
+
+## ---- segy to a store -------------------------------------------------
 
 def uniform(col):
     '''the single value of a column, or None when it varies.'''
     return int(col[0]) if (col == col[0]).all() else None
 
 
-def segy_to_rsf(src, dst, opt):
+def _segy_to_store(src, dst, opt, kind):
     hdr_dst = opt.get('hdr')
     if hdr_dst is None:
-        fail('reading SEG-Y drops nothing quietly: name a header '
-             'table destination with hdr=table.rsf, or hdr=none to '
-             'state that the trace headers are dropped')
+        fail(f'reading SEG-Y drops nothing quietly: name a header '
+             f'table destination with hdr=table.{kind}, or hdr=none '
+             f'to state that the trace headers are dropped')
     endian = opt.get('endian')
     strict = truthy(opt.get('strict', 'y'), 'strict')
-    pack   = truthy(opt.get('pack', 'n'), 'pack') or None
-    beside = opt.get('binary')
 
     f = segy.open(src, strict=strict, endian=endian)
-    if f.format in FORMAT_REFUSED:
+    if kind == 'rsf' and f.format in FORMAT_REFUSED:
         fail(f'format code {f.format}: {FORMAT_REFUSED[f.format]}')
-    data_format = FORMAT_TO_RSF[f.format]
     table = f.headers
     data = f.data
     if f.ibm_irregular:
@@ -195,22 +222,11 @@ def segy_to_rsf(src, dst, opt):
     line = stamp(opt, [src])
     axes = (rsf.Axis(f.ns, d1, o1, 'Time', 's'),
             rsf.Axis(f.ntraces, 1.0, 0.0, 'Trace', None))
-    dtype = {'native_float': 'float32', 'native_int': 'int32',
-             'native_uchar': 'uint8'}[data_format]
-    with rsf.create(dst, axes, dtype=dtype, keys=keys, pack=pack,
-                    binary=beside, history=line) as g:
+    with _cube_sink(kind, dst, axes, data.dtype, keys, line, opt) as g:
         g.array[:] = data
 
     if hdr_dst != 'none':
-        haxes = (rsf.Axis(len(segy.TRACE_ROWS), 1.0, 0.0,
-                          'Header', None),
-                 rsf.Axis(f.ntraces, 1.0, 0.0, 'Trace', None))
-        hkeys = {f'key{k}': name
-                 for k, (name, _, _) in enumerate(segy.TRACE_ROWS,
-                                                  start=1)}
-        with rsf.create(hdr_dst, haxes, dtype='int32', keys=hkeys,
-                        pack=pack, binary=beside, history=line) as g:
-            g.array[:] = table
+        _write_table(kind, hdr_dst, table, line, opt)
 
     ## the prose, dumped only when the user asks (spec).
     if opt.get('text') is not None:
@@ -230,10 +246,32 @@ def segy_to_rsf(src, dst, opt):
               f'format {f.format}, rev '
               f'{f.revision[0]}.{f.revision[1]}, '
               f'{"little" if f.little else "big"}-endian '
-              f'-> {dst} ({data_format})', file=sys.stderr)
+              f'-> {dst} ({data.dtype})', file=sys.stderr)
 
 
-## ---- rsf to segy -----------------------------------------------------
+def segy_to_rsf(src, dst, opt):
+    _segy_to_store(src, dst, opt, 'rsf')
+
+
+def segy_to_zarr(src, dst, opt):
+    _segy_to_store(src, dst, opt, 'zarr')
+
+
+def _write_table(kind, dst, table, line, opt):
+    '''the 88-row header table, rows named by key1..key88, to either
+    backend.'''
+    haxes = (rsf.Axis(len(segy.TRACE_ROWS), 1.0, 0.0, 'Header', None),
+             rsf.Axis(table.shape[0], 1.0, 0.0, 'Trace', None))
+    hkeys = {f'key{k}': name
+             for k, (name, _, _) in enumerate(segy.TRACE_ROWS,
+                                              start=1)}
+    hopt = dict(opt)
+    hopt.pop('chunk', None)         # chunking is the cube's business
+    with _cube_sink(kind, dst, haxes, 'int32', hkeys, line, hopt) as g:
+        g.array[:] = table
+
+
+## ---- a store to segy -------------------------------------------------
 
 def _reel_from_keys(header):
     reel = {}
@@ -251,8 +289,8 @@ def _reel_from_keys(header):
     return reel
 
 
-def _table_from_file(path):
-    h = rsf.open(path)
+def _table_from_file(path, kind='rsf'):
+    h = _cube_source(kind, path)
     if h.rsf_shape[0] != len(segy.TRACE_ROWS):
         fail(f'{path}: a full header table has '
              f'{len(segy.TRACE_ROWS)} rows on axis 1, not '
@@ -264,15 +302,15 @@ def _table_from_file(path):
             fail(f'{path}: row {k} is named {stated}, the trace '
                  f'header table calls it {name}; reorder the table '
                  f'to the standard order before writing')
-    table = np.asarray(h)
+    table = np.asarray(h.array[:])
     if table.ndim == 1:
         table = table.reshape(1, -1)
     return table.reshape(-1, len(segy.TRACE_ROWS))
 
 
-def rsf_to_segy(src, dst, opt):
-    f = rsf.open(src)
-    arr = np.asarray(f)
+def _store_to_segy(src, dst, opt, kind):
+    f = _cube_source(kind, src)
+    arr = np.asarray(f.array[:])
     ns = f.rsf_shape[0]
     data = arr.reshape(-1, ns)
     ntraces = data.shape[0]
@@ -308,7 +346,7 @@ def rsf_to_segy(src, dst, opt):
         headers = segy._minimal_headers(ntraces, ns, reel.get('hdt', 0),
                                         delrt=delrt)
     else:
-        headers = _table_from_file(hdr_src)
+        headers = _table_from_file(hdr_src, kind)
 
     text = None
     if opt.get('text') is not None:
@@ -328,6 +366,54 @@ def rsf_to_segy(src, dst, opt):
         print(f'{PROG}: {src}: {ntraces} traces of {ns} samples '
               f'-> {dst} (format {g.format}, rev '
               f'{g.revision[0]}.{g.revision[1]})', file=sys.stderr)
+
+
+def rsf_to_segy(src, dst, opt):
+    _store_to_segy(src, dst, opt, 'rsf')
+
+
+def zarr_to_segy(src, dst, opt):
+    _store_to_segy(src, dst, opt, 'zarr')
+
+
+## ---- rsf and zarr, store to store -----------------------------------
+
+## what a zarr element type becomes in an rsf file; anything absent
+## is a refusal naming the type (chunkstore spec, refusals).
+DTYPE_TO_RSF = {'float32', 'int32', 'uint8', 'complex64'}
+
+## keys the destination derives for itself; carrying them across
+## would point a header at the wrong shape or the wrong binary.
+_OWN_KEY = re.compile(r'^(in|esize|data_format|(n|d|o|label|unit)[1-9])$')
+
+
+def _free_keys(header):
+    return {k: v for k, v in header.items() if not _OWN_KEY.match(k)}
+
+
+def _store_to_store(src, dst, opt, skind, dkind):
+    f = _cube_source(skind, src)
+    arr = f.array
+    dtype = np.dtype(f.dtype).newbyteorder('=')
+    if dkind == 'rsf' and dtype.name not in DTYPE_TO_RSF:
+        fail(f'{src} holds {dtype.name}, which RSF has no format for; '
+             f'it converts to SEG-Y where a format code exists')
+    line = stamp(opt, [src])
+    history = list(f.history) + [line]
+    keys = _free_keys(f.header)
+    with _cube_sink(dkind, dst, f.axes, dtype, keys, history, opt) as g:
+        g.array[:] = arr[:]
+    if truthy(opt.get('verbose', 'n'), 'verbose'):
+        print(f'{PROG}: {src}: shape {f.rsf_shape} {dtype.name} '
+              f'-> {dst}', file=sys.stderr)
+
+
+def rsf_to_zarr(src, dst, opt):
+    _store_to_store(src, dst, opt, 'rsf', 'zarr')
+
+
+def zarr_to_rsf(src, dst, opt):
+    _store_to_store(src, dst, opt, 'zarr', 'rsf')
 
 
 ## ---- su, the reel-less trace format ---------------------------------
@@ -431,8 +517,12 @@ PAIRS = {
     ('rsf', 'segy'): rsf_to_segy,
     ('su', 'rsf'): su_to_rsf,
     ('rsf', 'su'): rsf_to_su,
+    ('rsf', 'zarr'): rsf_to_zarr,
+    ('zarr', 'rsf'): zarr_to_rsf,
+    ('segy', 'zarr'): segy_to_zarr,
+    ('zarr', 'segy'): zarr_to_segy,
 }
-KNOWN = ('rsf', 'segy', 'su')
+KNOWN = ('rsf', 'segy', 'su', 'zarr')
 
 
 def main(argv):

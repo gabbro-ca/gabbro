@@ -60,6 +60,9 @@ Source   = "https://github.com/gabbro-ca/gabbro"
 [project.optional-dependencies]
 ## test-only. never a runtime dependency.
 test = ["hypothesis>=6.100"]
+## the chunked storage backend (docs/specs/chunkstore-v1.md); only
+## io/zarr_store.py imports it, so the core works without it.
+zarr = ["zarr>=3.0"]
 
 [tool.setuptools]
 package-dir = { "" = "python" }
