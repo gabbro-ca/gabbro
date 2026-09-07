@@ -1,0 +1,277 @@
+/* the dip tool: Estimate the local slope field by plane-wave destruction.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "dip: %s\n", msg);
+    return 1;
+}
+
+/* one line of clipped box sums via a prefix sum, as agc does. */
+static void box_line(double *v, int64_t base, int64_t stride, int n,
+                     int r, double *pfx)
+{
+    int i;
+
+    pfx[0] = 0.0;
+    for (i = 0; i < n; i++)
+        pfx[i + 1] = pfx[i] + v[base + (int64_t)i * stride];
+    for (i = 0; i < n; i++) {
+        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
+        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+
+        v[base + (int64_t)i * stride] = pfx[hi + 1] - pfx[lo];
+    }
+}
+
+/* box-smooth an n1 x w panel in place over rect1 x rect2. */
+static void box2(double *v, int n1, int w, int r1, int r2, double *pfx)
+{
+    int64_t line;
+
+    if (r1 > 1)
+        for (line = 0; line < w; line++)
+            box_line(v, line * n1, 1, n1, r1, pfx);
+    if (r2 > 1)
+        for (line = 0; line < n1; line++)
+            box_line(v, line, n1, w, r2, pfx);
+}
+
+int gb_tool_dip(int argc, char **argv)
+{
+    gb_args   a;
+    gb_error  e;
+    gb_file  *in   = NULL;
+    gb_file  *out  = NULL;
+    float    *data = NULL;
+    float    *sfld = NULL;
+    double   *num  = NULL;
+    double   *den  = NULL;
+    double   *pfx  = NULL;
+    gb_axis   ax1, ax2;
+    double    p0, pmax;
+    int       rect1, rect2, niter, n1, n2, w, i, j, it;
+    int64_t   total, nrest, rest;
+    ssize_t   got;
+    int       rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("dip"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("dip", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("dip"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("dip %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("dip"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    rect1 = gbcli_int(&a, "rect1", 5);
+    rect2 = gbcli_int(&a, "rect2", 1);
+    niter = gbcli_int(&a, "niter", 5);
+    p0    = gbcli_float(&a, "p0", 0.0);
+    pmax  = gbcli_float(&a, "pmax", 2.0);
+    if (rect1 < 1 || rect2 < 1) {
+        rc = fail_msg("rect1= and rect2= must be positive");
+        goto done;
+    }
+    if (niter < 1) {
+        rc = fail_msg("niter= must be at least 1");
+        goto done;
+    }
+    if (!(pmax > 0.0)) {
+        rc = fail_msg("pmax= must be positive");
+        goto done;
+    }
+    if (fabs(p0) > pmax) {
+        fprintf(stderr, "dip: p0=%g starts outside |p| <= pmax=%g\n",
+                p0, pmax);
+        rc = 1;
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("dip", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+    if (gb_ndim(in) < 2) {
+        rc = fail_msg("the input has no axis 2 to estimate across");
+        goto done;
+    }
+
+    ax1 = gb_axis_get(in, 1);
+    ax2 = gb_axis_get(in, 2);
+    n1  = ax1.n;
+    n2  = ax2.n;
+    if (n1 < 3) {
+        rc = fail_msg("axis 1 needs at least three samples for the "
+                      "three-point shift");
+        goto done;
+    }
+    if (n2 < 2) {
+        rc = fail_msg("axis 2 needs at least two traces to predict "
+                      "between");
+        goto done;
+    }
+    w = n2 - 1;
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(double)) {
+        rc = fail_msg("the input holds nothing to estimate from");
+        goto done;
+    }
+    nrest = total / ((int64_t)n1 * n2);
+    data  = malloc((size_t)total * sizeof *data);
+    sfld  = malloc((size_t)total * sizeof *sfld);
+    num   = malloc((size_t)n1 * (size_t)w * sizeof *num);
+    den   = malloc((size_t)n1 * (size_t)w * sizeof *den);
+    pfx   = malloc(((size_t)(n1 > n2 ? n1 : n2) + 1) * sizeof *pfx);
+    if (data == NULL || sfld == NULL || num == NULL || den == NULL ||
+        pfx == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("dip", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    for (rest = 0; rest < nrest; rest++) {
+        float *panel = data + rest * n1 * n2;
+        float *sp    = sfld + rest * n1 * n2;
+
+        for (j = 0; j < n2; j++)
+            for (i = 0; i < n1; i++)
+                sp[j * n1 + i] = (float)p0;
+
+        for (it = 0; it < niter; it++) {
+            /* the residual and its slope derivative per sample: the
+             * update is the smoothed gauss-newton step. */
+            for (j = 0; j < w; j++) {
+                const float *left  = panel + j * n1;
+                const float *right = left + n1;
+
+                for (i = 0; i < n1; i++) {
+                    double s = sp[j * n1 + i];
+                    int    c = i;
+                    double u, r, g;
+                    double w0, w1, w2, g0, g1, g2;
+
+                    if (c < 1)      c = 1;
+                    if (c > n1 - 2) c = n1 - 2;
+                    u  = (double)i - s - (double)c;
+                    w0 = 0.5 * u * (u - 1.0);
+                    w1 = (1.0 - u) * (1.0 + u);
+                    w2 = 0.5 * u * (u + 1.0);
+                    /* d/ds of the weights: du/ds = -1. */
+                    g0 = -(u - 0.5);
+                    g1 = 2.0 * u;
+                    g2 = -(u + 0.5);
+                    r = (double)right[i]
+                      - (w0 * (double)left[c - 1]
+                       + w1 * (double)left[c]
+                       + w2 * (double)left[c + 1]);
+                    g = -(g0 * (double)left[c - 1]
+                        + g1 * (double)left[c]
+                        + g2 * (double)left[c + 1]);
+                    num[j * n1 + i] = -r * g;
+                    den[j * n1 + i] = g * g;
+                }
+            }
+            box2(num, n1, w, rect1, rect2, pfx);
+            box2(den, n1, w, rect1, rect2, pfx);
+            for (j = 0; j < w; j++) {
+                for (i = 0; i < n1; i++) {
+                    double d  = den[j * n1 + i];
+                    double ds = d > 0.0 ? num[j * n1 + i] / d : 0.0;
+                    double s;
+
+                    if (ds >  1.0) ds =  1.0;
+                    if (ds < -1.0) ds = -1.0;
+                    s = (double)sp[j * n1 + i] + ds;
+                    if (s >  pmax) s =  pmax;
+                    if (s < -pmax) s = -pmax;
+                    sp[j * n1 + i] = (float)s;
+                }
+            }
+        }
+        /* the last trace has no residual of its own. */
+        for (i = 0; i < n1; i++)
+            sp[(n2 - 1) * n1 + i] = sp[(n2 - 2) * n1 + i];
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("dip", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("dip"), &a, 1, &e) != 0) {
+        rc = gbcli_fail("dip", &e);
+        goto done;
+    }
+    if (gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("dip", &e);
+        goto done;
+    }
+    if (gb_write_floats(out, sfld, (size_t)total, &e) < 0) {
+        rc = gbcli_fail("dip", &e);
+        goto done;
+    }
+
+done:
+    free(data);
+    free(sfld);
+    free(num);
+    free(den);
+    free(pfx);
+    gb_close(in, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("dip", &e);
+    gbcli_free(&a);
+    return rc;
+}

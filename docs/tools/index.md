@@ -17,6 +17,7 @@
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
 | [gbdeco](deco.md) | Predictive deconvolution along axis 1. |
+| [gbdip](dip.md) | Estimate the local slope field by plane-wave destruction. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
 | [gbdix](dix.md) | Interval velocity from rms velocity, and back. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |

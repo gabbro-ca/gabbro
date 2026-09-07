@@ -2121,6 +2121,93 @@ def test_pwd(build, work):
               f'max diff {np.max(np.abs(got - want))}')
 
 
+## ---- dip -----------------------------------------------------------
+## the estimator against a numpy rendition of the same smoothed
+## gauss-newton iteration, and the closed form: a sheared smooth
+## field reads back its own constant slope.
+
+def dip_ref(d, rect1, rect2, niter, p0, pmax):
+    n2, n1 = d.shape
+    w = n2 - 1
+    s = np.full((n2, n1), p0)
+    i = np.arange(n1)
+    c = np.clip(i, 1, n1 - 2)
+
+    def box(v, r, axis):
+        return box_sums(v, r, axis) if r > 1 else v
+
+    for _ in range(niter):
+        num = np.zeros((w, n1))
+        den = np.zeros((w, n1))
+        for j in range(w):
+            u = i - s[j] - c
+            w0 = 0.5 * u * (u - 1.0)
+            w1 = (1.0 - u) * (1.0 + u)
+            w2 = 0.5 * u * (u + 1.0)
+            g0, g1, g2 = -(u - 0.5), 2.0 * u, -(u + 0.5)
+            left = d[j].astype('=f8')
+            r = d[j + 1] - (w0 * left[c - 1] + w1 * left[c]
+                            + w2 * left[c + 1])
+            g = -(g0 * left[c - 1] + g1 * left[c] + g2 * left[c + 1])
+            num[j] = -r * g
+            den[j] = g * g
+        num = box(box(num, rect1, 1), rect2, 0)
+        den = box(box(den, rect1, 1), rect2, 0)
+        ds = np.clip(np.where(den > 0, num / np.where(den > 0, den, 1),
+                              0.0), -1.0, 1.0)
+        s[:w] = np.clip(s[:w] + ds, -pmax, pmax)
+    s[-1] = s[-2]
+    return s
+
+
+def test_dip(build, work):
+    rng = np.random.default_rng(20260926)
+    n1, n2 = 40, 10
+    d = rng.standard_normal((n2, n1)).astype('=f4')
+    axes = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(n2, 25.0, 0.0, 'Distance', 'm')]
+    src = work / 'dip_in2.rsf'
+    write_input(src, d, axes)
+
+    for args, kw in [
+        (['rect1=4'],
+         dict(rect1=4, rect2=1, niter=5, p0=0.0, pmax=2.0)),
+        (['rect1=6', 'rect2=3', 'niter=3', 'p0=0.2', 'pmax=1.5'],
+         dict(rect1=6, rect2=3, niter=3, p0=0.2, pmax=1.5)),
+    ]:
+        out = work / 'dip_out2.rsf'
+        p = run(build, 'dip', *args, src, out=out)
+        check(f'dip {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = dip_ref(d, **kw)
+        got = read_output(out)
+        ok = np.allclose(got, ref, rtol=1e-4, atol=1e-4)
+        detail = '' if ok else f'max diff {np.max(np.abs(got - ref))}'
+        check(f'dip {" ".join(args)} matches numpy', ok, detail)
+
+    ## the closed form: a smooth field sheared to a constant slope of
+    ## 0.7 samples per trace reads back 0.7 in the interior. the
+    ## wavenumber is gentle (0.1 rad per sample) because the
+    ## three-point stencil's phase error grows as k^3; at 0.35 the
+    ## bias is already several hundredths, honestly.
+    p_true = 0.7
+    t = np.arange(n1)
+    sheared = np.stack([np.sin(0.1 * (t - p_true * j))
+                        for j in range(n2)]).astype('=f4')
+    ssrc = work / 'dip_sheared.rsf'
+    write_input(ssrc, sheared, axes)
+    out = work / 'dip_sh_out.rsf'
+    p = run(build, 'dip', 'rect1=6', 'niter=8', ssrc, out=out)
+    check('dip runs on the sheared field', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        core = got[1:-1, 4:-4]
+        check('dip reads the shear slope in the interior',
+              np.allclose(core, p_true, atol=0.02),
+              f'range {core.min()} to {core.max()}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -2215,6 +2302,7 @@ def main():
         test_dix(build, work)
         test_slant(build, work)
         test_pwd(build, work)
+        test_dip(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

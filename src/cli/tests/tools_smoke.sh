@@ -879,7 +879,7 @@ check "doc mentions the universal options" "1" \
     "$("$GB" doc cp | grep -c 'universal options:')"
 check "find matches a summary" "0" \
     "$("$GB" find triangle >/dev/null; echo $?)"
-check "find reaches parameter names" "2" \
+check "find reaches parameter names" "3" \
     "$("$GB" find 'rect1' | grep -c 'rect1=')"
 check "find with no match exits one" "1" \
     "$("$GB" find zzznevermatches >/dev/null 2>&1; echo $?)"
@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "50" \
+check "list names every tool" "51" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1487,6 +1487,20 @@ check "pwd refuses two slopes" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"pwd p=1 dip=x.rsf > /dev/null 2>&1; echo $?)"
 check "pwd refuses a 1-D input" "1" \
     "$("$GB"spike n1=6 | "$GB"pwd p=1 > /dev/null 2>&1; echo $?)"
+
+# ---- dip -----------------------------------------------------------
+# on the ramp t - 0.5 x the gauss-newton step is exact: one pass
+# reads 0.5 everywhere, and a flat event reads zero dip.
+check "dip reads the ramp's slope exactly" \
+    "   0:           0.5          0.5          0.5          0.5          0.5" \
+    "$("$GB"math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"dip | "$GB"disfil | sed -n 1p)"
+check "dip of a flat event is zero" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"math n1=4 n2=3 d1=1 result='x1' | "$GB"dip niter=2 | "$GB"disfil | sed -n 1p)"
+check "dip refuses a start outside the cap" "1" \
+    "$("$GB"spike n1=4 n2=3 | "$GB"dip p0=3 pmax=2 > /dev/null 2>&1; echo $?)"
+check "dip refuses a 1-D input" "1" \
+    "$("$GB"spike n1=4 | "$GB"dip > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

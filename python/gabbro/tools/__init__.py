@@ -295,6 +295,24 @@ def deco(
     })
 
 
+def dip(
+    *,
+    rect1=None,
+    rect2=None,
+    niter=None,
+    p0=None,
+    pmax=None,
+):
+    '''Estimate the local slope field by plane-wave destruction. see docs/tools/dip.md.'''
+    return _pack('dip', {
+        'rect1': rect1,
+        'rect2': rect2,
+        'niter': niter,
+        'p0': p0,
+        'pmax': pmax,
+    })
+
+
 def disfil(
     *,
     number=None,

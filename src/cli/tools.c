@@ -551,6 +551,53 @@ static const char *const refs_deco[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall, chap. 6-7 (the Toeplitz recursion).",
 };
 
+static const gb_param params_dip[] = {
+    { "rect1", "int",   "5",
+      "update-smoothing half-width plus one on the time axis" },
+    { "rect2", "int",   "1",
+      "update-smoothing half-width plus one across traces" },
+    { "niter", "int",   "5", "Gauss-Newton passes" },
+    { "p0",    "float", "0", "starting slope, in time samples per trace" },
+    { "pmax",  "float", "2",
+      "the estimate is clipped to |p| <= pmax; must be positive" },
+};
+static const char desc_dip[] =
+    "The slope that pwd would need to destroy the data, estimated per\n"
+    "sample: starting from p0=, each Gauss-Newton pass linearizes the\n"
+    "destruction residual in the slope, averages the update over a\n"
+    "rect1= by rect2= box (clipped at the edges, agc's convention),\n"
+    "steps by at most one sample per trace per pass, and repeats\n"
+    "niter= times; the result is clipped to |p| <= pmax=. The output\n"
+    "is the input's shape, in grid slope, time samples per trace,\n"
+    "which is what pwd and pwsmooth read; on a clean constant-dip\n"
+    "ramp one pass lands the exact answer. The last trace of a panel\n"
+    "has no residual of its own and carries its neighbour's slope.\n"
+    "The start must lie within about a sample per trace of the truth\n"
+    "for the linearization to pull the right way, as with any local\n"
+    "method; p0= is where to say what you know. Axes beyond the\n"
+    "second index panels. Float data only; run dd first for anything\n"
+    "else.\n";
+static const char *const usage_dip[] = {
+    "" GB_CLI_PREFIX "dip [rect1=5] [rect2=1] [niter=5] in.rsf dip.rsf",
+    "" GB_CLI_PREFIX "dip rect1=10 rect2=3 < in.rsf > dip.rsf",
+};
+static const gb_input inputs_dip[] = {
+    { "in.rsf", "one", "float",
+      "time on axis 1, trace on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_dip[] = {
+    { "A ramp dipping half a sample per trace reads 0.5 everywhere",
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip | " GB_CLI_PREFIX "disfil",
+      "0:           0.5          0.5          0.5          0.5          0.5", 0 },
+    { "A slope cap below the start is refused",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "dip p0=3 pmax=2",
+      "p0=3 starts outside |p| <= pmax=2", 1 },
+};
+static const char *const refs_dip[] = {
+    "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
+    "Claerbout, J. F., 1992, Earth Soundings Analysis: Processing versus Inversion: Blackwell Scientific Publications (the t-x plane-wave destructor).",
+};
+
 static const gb_param params_disfil[] = {
     { "number", "int", NULL,
       "values per line; 5 for real data, 3 for complex" },
@@ -2331,6 +2378,12 @@ const gb_tool gb_tools[] = {
       inputs_deco, NP(inputs_deco),
       examples_deco, NP(examples_deco),
       refs_deco, NP(refs_deco), 0, gb_tool_deco },
+    { "dip",       "Estimate the local slope field by plane-wave destruction.",
+      desc_dip, usage_dip, NP(usage_dip),
+      params_dip, NP(params_dip),
+      inputs_dip, NP(inputs_dip),
+      examples_dip, NP(examples_dip),
+      refs_dip, NP(refs_dip), 0, gb_tool_dip },
     { "disfil",    "Print element values with their indices.",
       desc_disfil, usage_disfil, NP(usage_disfil),
       params_disfil, NP(params_disfil),

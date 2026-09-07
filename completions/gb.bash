@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put pwd quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
+_gb_tools="add agc attr bandpass cat clip convolve correlate cp cut dd deco dip disfil dix envelope fft1 fft3 filter gain headermath histogram in inmo interleave mask math mutter nmo noise pad put pwd quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet window"
 
 _gb_params() {
     case "$1" in
@@ -43,6 +43,7 @@ _gb_params() {
     cut) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9=" ;;
     dd) echo "type= form= data_format=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
+    dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
     dix) echo "inv=" ;;
     envelope) echo "hilbert=" ;;
@@ -112,6 +113,7 @@ complete -o nospace -o filenames -F _gb_complete gbcp
 complete -o nospace -o filenames -F _gb_complete gbcut
 complete -o nospace -o filenames -F _gb_complete gbdd
 complete -o nospace -o filenames -F _gb_complete gbdeco
+complete -o nospace -o filenames -F _gb_complete gbdip
 complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbdix
 complete -o nospace -o filenames -F _gb_complete gbenvelope

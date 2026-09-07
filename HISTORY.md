@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `81bf7a2` (2026-09-06) tools: pwd, plane-wave destruction
 - `3c8dc69` (2026-09-06) tools: the registry carries math's settled manual
 - `95d2b92` (2026-09-06) tools: math's grammar stands on its own
 - `5dc3c36` (2026-09-06) tools: math takes result= for the expression, freeing the destination

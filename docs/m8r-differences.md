@@ -164,6 +164,14 @@ reference binaries show, verified black-box during development.
   interpolator exact through quadratics, and the last trace of a
   panel is written as zero rather than wrapped or dropped.
 
+- **`dip` is one Gauss-Newton loop, stated plainly**: the update
+  is smoothed over `rect1=`/`rect2=` boxes with agc's clipped
+  edges, stepped by at most one sample per trace per pass, clipped
+  to `pmax=`, and started at `p0=`, which must sit inside the cap;
+  the output is grid slope, samples per trace, exactly what `pwd`
+  and `pwsmooth` read. The iteration is deterministic and an
+  independent numpy rendition reproduces it.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,
