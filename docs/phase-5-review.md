@@ -160,4 +160,24 @@ verified green as of this writing.
 
 ## 8. The review
 
-Written after the review, as in `docs/phase-4-review.md`.
+Aaron Girard reviewed and approved the gate on 2026-09-07. The
+dispositions on sect. 5, in its order:
+
+1. **The count**: the exit condition is read against the imaging
+   deferral of 2026-09-06, which was the reviewer's own ruling
+   (imaging arrives later as RTM and ETRI in the phase 7 wave
+   packages, maybe a small core kirchhoff; stolt, phaseshift/
+   gazdag, full kirmig, and radon proper stay options). 27 new
+   tools and a registry of 52 satisfy the condition as amended.
+2. **Folded names**: accepted as recorded in
+   `docs/m8r-differences.md`.
+3. **Item 7 stays armed**: `--cas` on its trigger; pet-peeve 18
+   lands when the reviewer's own slurm findings do, inside
+   phase 6.
+4. **slant's exact adjoint**: accepted; the rho filter stays with
+   the frequency tools.
+5. **Grid slope for the dip family**: accepted.
+
+Phase 6 (formats and plotting) is entered;
+`docs/phase-6-handoff.md` is its prompt, and the next agent takes
+it from there.

@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-07  Phase 5 gate passed after human review; docs/phase-5-review.md sect. 8 records the ruling on every sect. 5 deviation (the count amended to the imaging deferral, the folded names, item 7 armed, slant's adjoint, the dip family's grid slope). Phase 6 (formats and plotting) entered; docs/phase-6-handoff.md is the next agent's prompt.
 - 2026-09-06  Worktree-per-session adopted (Aaron's call, after the add -A sweeps and the attribution rewrite): a session works and commits in its own git worktree on its own branch (~/CODE/gabbro-a on work-a, ~/CODE/gabbro-b on work-b, more as needed) and merges to main when a piece is done; ~/CODE/gabbro stays the integration checkout. No session edits another's worktree, and the shared-tree explicit-paths rule still binds anywhere trees are shared.
 - 2026-09-05  The time-domain family lands, item 3 of phase 5: taper, agc, gain, clip, threshold, mutter, resamp, stretch, wavelet (ricker and ormsby), convolve, correlate, histogram, quantile, one commit each, every one held to numpy or a closed form and refusing before writing. The registry stands at 40 tools. Working note: three add -A commits had swept in the other session's in-progress window and segy edits; the range was rewritten so each commit carries only its own work (window rows= whole at 7b14857, the segy spec whole at 4454c34, end tree byte-identical), and commits in the shared tree name explicit paths from now on.
 - 2026-09-04  docs/phase-5-progress.md opened: the running record of phase 5 across the two machines (items 1 and 2 done on wendian, the battery the mac owes, item 3 next). Ten commits pushed for the mac to verify and for ci.
@@ -78,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `adcbaae` (2026-09-07) docs: the phase 6 handoff, and the readme points at it
 - `7d1f05a` (2026-09-07) docs: the manual states the two kinds of name explicitly
 - `ccb959f` (2026-09-07) docs: the review packet's commands run from the build tree
 - `97065c1` (2026-09-06) docs: the review packet records the verified runs
