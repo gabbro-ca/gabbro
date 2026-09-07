@@ -78,6 +78,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `834393b` (2026-09-06) docs: segy-v1 gains the rev 1 trace header rows
+- `475a75a` (2026-09-06) docs: the manual builds as one searchable pdf
 - `e527b6c` (2026-09-06) tools: pwsmooth, triangle smoothing along the local dip
 - `b1871d8` (2026-09-06) tools: dip, the local slope field by plane-wave destruction
 - `81bf7a2` (2026-09-06) tools: pwd, plane-wave destruction

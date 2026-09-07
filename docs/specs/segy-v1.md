@@ -8,7 +8,9 @@ Open-File Report 03-402
 (https://pubs.usgs.gov/of/2003/of03-402/html/segy.htm). Header
 mnemonics are the published SEG / SU names; names and byte offsets
 are facts (`PLAN.md` sect. 5.6). No segyio or obspy source was
-consulted (`CLEANROOM.md`).
+consulted (`CLEANROOM.md`). Trace header rows 72-88 added 2026-09-06
+from the SEG rev 1 document itself (Norris and Faichney, 2002, Table
+3; see References).
 
 ## The convention
 
@@ -142,7 +144,46 @@ the standard.
 | 69 | 175-176 | `grnlof` | geophone group number of last trace within original field record |
 | 70 | 177-178 | `gaps`   | gap size, total number of groups dropped |
 | 71 | 179-180 | `otrav`  | overtravel associated with taper: 1 = down or behind, 2 = up or ahead |
-|    | 181-240 |          | unassigned in this layout (rev 0); rev 1 and rev 2 assignments to be added when `gabbro.io.segy` lands |
+| 72 | 181-184 | `cdpx`   | X coordinate of ensemble (CDP) position; `scalco` (bytes 71-72) applies |
+| 73 | 185-188 | `cdpy`   | Y coordinate of ensemble (CDP) position; `scalco` applies |
+| 74 | 189-192 | `iline`  | in-line number, 3-D poststack |
+| 75 | 193-196 | `xline`  | cross-line number, 3-D poststack |
+| 76 | 197-200 | `spnum`  | shotpoint number |
+| 77 | 201-202 | `spscal` | scalar for the shotpoint number: positive multiplies, negative divides, zero means unscaled |
+| 78 | 203-204 | `tvunit` | trace value measurement unit code: -1 = other, 0 = unknown, 1 = Pa, 2 = V, 3 = mV, 4 = A, 5 = m, 6 = m/s, 7 = m/s^2, 8 = N, 9 = W |
+| 79 | 205-208 | `tcmant` | transduction constant, mantissa |
+| 80 | 209-210 | `tcexp`  | transduction constant, power-of-ten exponent: the constant is tcmant * 10^tcexp |
+| 81 | 211-212 | `tcunit` | transduction units code, same code list as `tvunit` |
+| 82 | 213-214 | `device` | device/trace identifier |
+| 83 | 215-216 | `tscal`  | scalar for the times in bytes 95-114: positive multiplies, negative divides, zero means 1 |
+| 84 | 217-218 | `stype`  | source type/orientation code: 0 = unknown, 1-3 = vibratory, 4-6 = impulsive, 7-9 = distributed impulsive, each vertical / cross-line / in-line, negative = other |
+| 85 | 219-224 | `sedir`  | source energy direction with respect to the source orientation, tenths of degrees |
+| 86 | 225-228 | `smmant` | source measurement, mantissa |
+| 87 | 229-230 | `smexp`  | source measurement, power-of-ten exponent: the measurement is smmant * 10^smexp |
+| 88 | 231-232 | `smunit` | source measurement unit code: -1 = other, 0 = unknown, 1 = J, 2 = kW, 3 = Pa, 4 = bar, 5 = N, 6 = kg |
+|    | 233-240 |          | unassigned in rev 1; written as zeros, no header row |
+
+### Rows 72-88, the rev 1 tail
+
+Bytes 181-240 were unassigned in rev 0 and are the historical area
+of vendor conflict; rev 1 (Norris and Faichney, 2002, sect. 7.1,
+Table 3) assigned bytes 181-232, and this table adopts those
+assignments as rows 72-88. Rows follow the standard's own integer
+encoding, one row per defined two's-complement integer: the two
+six-byte quantities are each defined by the standard as a four-byte
+mantissa and a two-byte power-of-ten exponent, so each takes two
+rows (`tcmant`/`tcexp`, `smmant`/`smexp`), while `sedir` is a
+single six-byte value (tenths of degrees, so it fits an int row).
+Unassigned bytes get no row and are written as zeros.
+
+A passing note for Madagascar users: `sfsegyread tfile=` emits a
+91-row table where this one has 88. Rows 1-71 line up one for one;
+past row 71 the two tables differ in row count (m8r carries filler
+rows for unassigned bytes) and in some names, so a header table
+crossing between the systems must have its tail carried by name,
+never by row number. Rows are picked by name in gabbro
+(`gbwindow rows=...`, `gbheadermath` expressions), so name-based
+pipelines port cleanly.
 
 ## The binary reel header, 400 bytes
 
@@ -194,11 +235,12 @@ targets after rev 1. The writer defaults to rev 1.
 
 ## Open items
 
-- Rev 1 trace header assignments in bytes 181-240 (`cdpx`, `cdpy`,
-  inline, crossline, shotpoint) and the rev 1/rev 2 binary header
-  extensions (revision code, fixed-length flag, extended text
-  headers) are deliberately absent above and must be added, from the
-  SEG rev 1 and rev 2 documents, when `gabbro.io.segy` is written.
+- The rev 1/rev 2 binary reel header extensions (the revision code,
+  the fixed-length trace flag at bytes 3503-3504, the extended
+  textual header count at bytes 3505-3506) are still absent from
+  the reel table above and must be added, from the SEG documents,
+  when `gabbro.io.segy` is written. The rev 1 trace header rows
+  landed 2026-09-06 as rows 72-88 above.
 - Parameter names for the opt-in text header and binary header dumps
   are not fixed yet; they follow `gabbro.tool/1` once the reader
   exists.
@@ -210,6 +252,12 @@ targets after rev 1. The writer defaults to rev 1.
 
 Barry, R.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended
 standards for digital tape formats: Geophysics, v. 40, p. 344-352.
+
+Norris, M.W., and Faichney, A.K., eds., 2002, SEG Y rev 1 Data
+Exchange format: Society of Exploration Geophysicists, Technical
+Standards Committee, May 2002. Sect. 7.1, Table 3 is the trace
+header; the document is published on the SEG technical standards
+page below.
 
 SEG Technical Standards (rev 1, rev 2, rev 2.1 documents):
 https://seg.org/Publications/SEG-Technical-Standards/

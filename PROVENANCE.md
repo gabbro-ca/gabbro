@@ -361,6 +361,32 @@ Format per entry:
              with a self-test that proves it can fail.
 - copied?:   no. original work.
 
+### docs/specs/segy-v1.md (rev 1 trace header pass, rows 72-88)
+- source:    the SEG Y rev 1 standard (Norris, M.W., and Faichney,
+             A.K., eds., 2002, SEG Y rev 1 Data Exchange format:
+             Society of Exploration Geophysicists, Technical
+             Standards Committee, May 2002), a published standard
+             (CLEANROOM.md sect. 2), sect. 7.1 Table 3. Also
+             installed m8r binaries (sfsegyheader, sfsegywrite,
+             sfsegyread) run as a black box on a generated spike
+             file in a scratch directory, for one compatibility
+             fact. No m8r source was read.
+- consulted: 2026-09-06
+- by:        aaronjgirard
+- what:      the rev 1 byte assignments for trace header bytes
+             181-232 (ensemble coordinates, in-line and cross-line,
+             shotpoint number and scalar, measurement unit and
+             transduction codes, device, time scalar, source type,
+             direction, and measurement), adopted as rows 72-88;
+             the mantissa/exponent integer encoding of the two
+             six-byte fields; that bytes 233-240 stay unassigned.
+             From the black-box run: sfsegyread tfile= and
+             sfsegyheader both emit a 91-row table (sfin reports
+             n1=91), the fact behind the spec's compatibility note.
+- copied?:   no. rows are written in our own words from the
+             standard; the observed m8r output is a row count only.
+             generated files live in a scratch dir, not committed.
+
 ### docs/design/fft-benchmark.md
 - source:    measurements on wendian node g001 (xeon gold 5118, gcc
              11.5, -O2): the vendored pocketfft, the site's fftw
