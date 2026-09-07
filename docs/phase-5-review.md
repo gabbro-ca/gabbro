@@ -37,10 +37,15 @@ Read the three progress entries of 2026-09-05 and 2026-09-06 in
 
 ```sh
 make test WERROR=1 && make reference examples checkdocs
-gb list | wc -l                    # 52
-gb doc nmo                         # one manual, end to end
+./build-make/gb list | wc -l       # 52
+./build-make/gb doc nmo            # one manual, end to end
 make manual                        # the pdf, pet-peeve 21
 ```
+
+Nothing puts `gb` on the PATH by itself: run it from the build
+tree as above, or `make install PREFIX=$HOME/.local` once (the
+launcher, the `gb<tool>` links, the python package, and the bash
+completion land under that prefix).
 
 and skim `tests/tools/test_reference.py` for the tools you care
 about; every reference is a numpy rendition or a closed form beside

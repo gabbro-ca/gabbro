@@ -78,6 +78,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `97065c1` (2026-09-06) docs: the review packet records the verified runs
 - `7552bfa` (2026-09-06) docs: the phase 5 review packet
 - `e739092` (2026-09-06) docs: six pet-peeve rows for the phase 5 refusal audit
 - `fd3c872` (2026-09-06) Merge work-c: the pdf manual and the segy rev 1 rows
