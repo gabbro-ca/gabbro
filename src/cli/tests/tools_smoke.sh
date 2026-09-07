@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "51" \
+check "list names every tool" "52" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1501,6 +1501,21 @@ check "dip refuses a start outside the cap" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"dip p0=3 pmax=2 > /dev/null 2>&1; echo $?)"
 check "dip refuses a 1-D input" "1" \
     "$("$GB"spike n1=4 | "$GB"dip > /dev/null 2>&1; echo $?)"
+
+# ---- pwsmooth ------------------------------------------------------
+# the ramp t - 0.5 x at its own dip is invariant (the walk lands on
+# the event and lagrange carries a line exactly), and a constant
+# stays a constant through the renormalized edges.
+check "pwsmooth leaves a ramp at its own dip alone" \
+    "   0:             0            1            2            3         -0.5" \
+    "$("$GB"math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"pwsmooth p=0.5 rect=2 | "$GB"disfil | sed -n 1p)"
+check "pwsmooth keeps a constant constant" \
+    "   0:             2            2            2            2            2" \
+    "$("$GB"spike n1=4 n2=3 mag=2 | "$GB"pwsmooth p=0 rect=2 | "$GB"disfil | sed -n 1p)"
+check "pwsmooth refuses a smoother with no slope" "1" \
+    "$("$GB"spike n1=4 n2=3 | "$GB"pwsmooth > /dev/null 2>&1; echo $?)"
+check "pwsmooth refuses rect=1" "1" \
+    "$("$GB"spike n1=4 n2=3 | "$GB"pwsmooth p=0 rect=1 > /dev/null 2>&1; echo $?)"
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

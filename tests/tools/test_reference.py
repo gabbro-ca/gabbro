@@ -2208,6 +2208,119 @@ def test_dip(build, work):
               f'range {core.min()} to {core.max()}')
 
 
+## ---- pwsmooth ------------------------------------------------------
+## the dip-following triangle against a numpy rendition of the same
+## walk, the ramp identity, and the p=0 reduction to a plain
+## cross-trace triangle.
+
+def pwsmooth_ref(d, slope, rect):
+    n2, n1 = d.shape
+    i = np.arange(n1)
+
+    def read3(tr, qq):
+        c = np.clip(np.floor(qq + 0.5).astype(int), 1, n1 - 2)
+        u = qq - c
+        return (0.5 * u * (u - 1) * tr[c - 1]
+                + (1 - u) * (1 + u) * tr[c]
+                + 0.5 * u * (u + 1) * tr[c + 1])
+
+    def slope_at(j, qq):
+        if slope.ndim == 0:
+            return np.full(n1, float(slope))
+        qc = np.clip(qq, 0, n1 - 1)
+        k = np.clip(qc.astype(int), 0, n1 - 2)
+        f = qc - k
+        return (1 - f) * slope[j, k] + f * slope[j, k + 1]
+
+    out = np.zeros_like(d, dtype='=f8')
+    for j in range(n2):
+        w0 = rect / (rect * rect)
+        acc = w0 * d[j].astype('=f8')
+        ws = np.full(n1, w0)
+        q = i.astype('=f8')
+        for m in range(1, rect):
+            if j + m >= n2:
+                break
+            wm = (rect - m) / (rect * rect)
+            q = q + slope_at(j + m - 1, q)
+            acc += wm * read3(d[j + m].astype('=f8'), q)
+            ws += wm
+        q = i.astype('=f8')
+        for m in range(1, rect):
+            if j - m < 0:
+                break
+            wm = (rect - m) / (rect * rect)
+            q = q - slope_at(j - m, q)
+            acc += wm * read3(d[j - m].astype('=f8'), q)
+            ws += wm
+        out[j] = acc / ws
+    return out
+
+
+def test_pwsmooth(build, work):
+    rng = np.random.default_rng(20260927)
+    n1, n2 = 30, 8
+    d = rng.standard_normal((n2, n1)).astype('=f4')
+    axes = [rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(n2, 25.0, 0.0, 'Distance', 'm')]
+    src = work / 'pws_in.rsf'
+    write_input(src, d, axes)
+
+    dipf = (0.6 * np.cos(np.linspace(0, 3, n2 * n1))
+            .reshape(n2, n1)).astype('=f4')
+    dsrc = work / 'pws_dip.rsf'
+    write_input(dsrc, dipf, axes)
+
+    out = work / 'pws_out.rsf'
+    for args, slope in [
+        (['p=0.4', 'rect=3'],        np.float64(0.4)),
+        ([f'dip={dsrc}', 'rect=4'],  dipf.astype('=f8')),
+    ]:
+        p = run(build, 'pwsmooth', *args, src, out=out)
+        check(f'pwsmooth {args[0].split("=")[0]}= runs',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        rect = int(args[1].split('=')[1])
+        ref = pwsmooth_ref(d, slope, rect)
+        got = read_output(out)
+        ok = np.allclose(got, ref, rtol=1e-5, atol=1e-6)
+        detail = '' if ok else f'max diff {np.max(np.abs(got - ref))}'
+        check(f'pwsmooth {args[0].split("=")[0]}= matches numpy', ok,
+              detail)
+
+    ## p=0 reduces to a plain triangle across traces.
+    p = run(build, 'pwsmooth', 'p=0', 'rect=3', src, out=out)
+    check('pwsmooth p=0 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        ref = np.zeros_like(d, dtype='=f8')
+        for j in range(n2):
+            acc = (3 / 9) * d[j].astype('=f8')
+            ws = 3 / 9
+            for m in (1, 2):
+                wm = (3 - m) / 9
+                for jj in (j - m, j + m):
+                    if 0 <= jj < n2:
+                        acc = acc + wm * d[jj].astype('=f8')
+                        ws += wm
+            ref[j] = acc / ws
+        check('pwsmooth p=0 is the cross-trace triangle',
+              np.allclose(got, ref, rtol=1e-5, atol=1e-6))
+
+    ## the ramp at its own dip is invariant, edges included.
+    ramp = np.stack([np.arange(n1) - 0.5 * j for j in range(n2)])         .astype('=f4')
+    rsrc = work / 'pws_ramp.rsf'
+    write_input(rsrc, ramp, axes)
+    p = run(build, 'pwsmooth', 'p=0.5', 'rect=4', rsrc, out=out)
+    check('pwsmooth ramp runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        check('pwsmooth leaves the ramp at its own dip unchanged',
+              np.allclose(got, ramp, rtol=1e-5, atol=1e-5),
+              f'max diff {np.max(np.abs(got - ramp))}')
+
+
 ## ---- the phase 2 exit pipeline -------------------------------------
 ## PLAN sect. 8: spike | window | smooth | attr at real sizes, held
 ## to closed forms. one spike of 2 per trace survives the window at
@@ -2303,6 +2416,7 @@ def main():
         test_slant(build, work)
         test_pwd(build, work)
         test_dip(build, work)
+        test_pwsmooth(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',

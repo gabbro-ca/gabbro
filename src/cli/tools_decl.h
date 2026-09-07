@@ -60,6 +60,7 @@ int gb_tool_noise     (int argc, char **argv);
 int gb_tool_pad       (int argc, char **argv);
 int gb_tool_put       (int argc, char **argv);
 int gb_tool_pwd       (int argc, char **argv);
+int gb_tool_pwsmooth  (int argc, char **argv);
 int gb_tool_quantile  (int argc, char **argv);
 int gb_tool_resamp    (int argc, char **argv);
 int gb_tool_reverse   (int argc, char **argv);

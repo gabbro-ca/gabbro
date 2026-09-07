@@ -714,6 +714,20 @@ def pwd(
     })
 
 
+def pwsmooth(
+    *,
+    rect=None,
+    p=None,
+    dip=None,
+):
+    '''Triangle smoothing along the local dip. see docs/tools/pwsmooth.md.'''
+    return _pack('pwsmooth', {
+        'rect': rect,
+        'p': p,
+        'dip': dip,
+    })
+
+
 def quantile(
     *,
     pct=None,

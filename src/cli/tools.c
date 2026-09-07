@@ -1464,6 +1464,55 @@ static const char *const refs_pwd[] = {
     "Claerbout, J. F., 1992, Earth Soundings Analysis: Processing versus Inversion: Blackwell Scientific Publications (the t-x plane-wave destructor).",
 };
 
+static const gb_param params_pwsmooth[] = {
+    { "rect", "int",    "3",
+      "triangle half-width plus one across traces; 1 changes "
+      "nothing and is refused" },
+    { "p",    "float",  "none",
+      "one grid slope for the whole panel, in time samples per "
+      "trace" },
+    { "dip",  "string", "none",
+      "a dip file: grid slope per sample, the input's exact shape "
+      "and axes" },
+};
+static const char desc_pwsmooth[] =
+    "Each sample is replaced by a triangle-weighted average of its\n"
+    "neighbours along the local plane: the walk follows the slope\n"
+    "field trace by trace, rect=r reaching r-1 traces to each side,\n"
+    "reading each visited trace at the walked position with the\n"
+    "three-point shift pwd uses. Structure survives and what cuts\n"
+    "across it blurs. The slope grammar is pwd's: grid slope in time\n"
+    "samples per trace, one p= or a dip= file of the input's exact\n"
+    "shape and axes (dip as the tool of that name writes). At the\n"
+    "panel's sides the window clips and the weights renormalize, so a\n"
+    "constant stays constant; a plane wave at the given dip passes\n"
+    "through unchanged wherever the data is linear along the walk.\n"
+    "Each step from trace j to j+1 adds the slope of trace j at the\n"
+    "walked position, and the step back subtracts it, the same pairing\n"
+    "pwd destroys. Axes beyond the second index panels. Float data\n"
+    "only; run dd first for anything else.\n";
+static const char *const usage_pwsmooth[] = {
+    "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",
+};
+static const gb_input inputs_pwsmooth[] = {
+    { "in.rsf", "one", "float",
+      "time on axis 1, trace on axis 2; stdin when no file is named" },
+    { "dip=dip.rsf", "one or none", "float",
+      "grid slope in samples per trace, the input's exact shape and axes; or give one p=" },
+};
+static const gb_example examples_pwsmooth[] = {
+    { "A ramp at its own dip passes through unchanged",
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "pwsmooth p=0.5 rect=2 | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            2            3         -0.5", 0 },
+    { "A smoother with no slope is refused",
+      "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "pwsmooth",
+      "no p= or dip= names the slope", 1 },
+};
+static const char *const refs_pwsmooth[] = {
+    "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
+};
+
 static const gb_param params_quantile[] = {
     { "pct", "string", "50",
       "percentiles to read, comma-separated, each from 0 to 100" },
@@ -2504,6 +2553,12 @@ const gb_tool gb_tools[] = {
       inputs_pwd, NP(inputs_pwd),
       examples_pwd, NP(examples_pwd),
       refs_pwd, NP(refs_pwd), 0, gb_tool_pwd },
+    { "pwsmooth",  "Triangle smoothing along the local dip.",
+      desc_pwsmooth, usage_pwsmooth, NP(usage_pwsmooth),
+      params_pwsmooth, NP(params_pwsmooth),
+      inputs_pwsmooth, NP(inputs_pwsmooth),
+      examples_pwsmooth, NP(examples_pwsmooth),
+      refs_pwsmooth, NP(refs_pwsmooth), 0, gb_tool_pwsmooth },
     { "quantile",  "Percentiles of the whole input, one value per request.",
       desc_quantile, usage_quantile, NP(usage_quantile),
       params_quantile, NP(params_quantile),

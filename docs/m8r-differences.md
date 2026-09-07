@@ -172,6 +172,14 @@ reference binaries show, verified black-box during development.
   and `pwsmooth` read. The iteration is deterministic and an
   independent numpy rendition reproduces it.
 
+- **`pwsmooth` walks the dip pwd's way**: a step from trace j to
+  j+1 adds trace j's slope at the walked position, the step back
+  subtracts it, the visited traces are read with the same
+  three-point shift, and the triangle renormalizes where the panel
+  edge clips it, so a constant stays constant and a plane wave at
+  its own dip passes through unchanged. The slope grammar is
+  `pwd`'s exactly.
+
 ## Strictness the reference lacks
 
 - **A value must parse as its declared type.** `n1=10.5`, `n1=abc`,
