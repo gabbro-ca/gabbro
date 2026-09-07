@@ -13,10 +13,10 @@ inside the range was rewritten once (attribution of the add -A
 sweeps; ledger commit `26a6ab6` holds the old-to-new map, per the
 `3099228` precedent) and the rewritten range was verified
 byte-identical before the force push. ci has been green on both
-runners at every tool-bearing tip through `7a73815`; the pdf-manual
-push (`ff704e4`) and everything after it should be watched by the
-reviewer (sect. 7), as should the reds inside the range, each of
-which has a fix commit naming it.
+runners at every push through the pdf-manual tip (`ff704e4`, run
+34080072971) and this packet's own (`7552bfa`, run 34080338660),
+all watched from this machine; the reds inside the range each
+have a fix commit naming the run that caught them.
 
 ## 1. The claim
 
@@ -150,8 +150,8 @@ against installed binaries, which this agent could not run.
 The handoff's sect. 3 list stands, with `make manual` added and
 the registry-count checks now expecting 52. From either machine:
 local battery as in the handoff; from the mac additionally
-`gh run watch` on the tip, and the runs after `7a73815` are the
-unverified ones as of this writing.
+`gh run watch` on the tip. Every push through `7552bfa` is
+verified green as of this writing.
 
 ## 8. The review
 
