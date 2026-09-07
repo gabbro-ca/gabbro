@@ -154,6 +154,20 @@ def main():
         check(ax.get_xlim() == (0.0, 10.0), 'bare array extent wrong')
         plt.close(ax.figure)
 
+        ## the color scale: symmetric for signed data, zero-based for
+        ## one-signed data (an envelope), per the manual.
+        signed = vals - 0.5 * vals.max()
+        ax = plot.grey(signed)
+        lo, hi = ax.images[0].get_clim()
+        check(lo == -hi and hi > 0, f'signed scale not symmetric: '
+              f'{lo} {hi}')
+        plt.close(ax.figure)
+        ax = plot.grey(vals)
+        lo, hi = ax.images[0].get_clim()
+        check(lo == 0.0 and hi > 0, f'one-signed scale not zero '
+              f'based: {lo} {hi}')
+        plt.close(ax.figure)
+
         ## refusals by name.
         refuses(lambda: plot.grey(np.zeros((3, 4, 5))), '3 live axes',
                 'window')

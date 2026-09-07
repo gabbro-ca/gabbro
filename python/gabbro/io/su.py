@@ -46,7 +46,7 @@ from pathlib import Path
 import numpy as np
 
 from . import segy
-from .segy import SegyError, TRACE_HDR, TRACE_NAMES, UNASSIGNED_TRACE
+from .segy import SegyError, TRACE_HDR, TRACE_NAMES
 
 ESIZE = 4                       # su samples are 4-byte floats, always
 
@@ -64,9 +64,11 @@ def _candidate_ns(first_hdr):
 
 
 class SuFile:
-    '''one SU file, parsed on open, samples decoded lazily.'''
+    '''one SU file, parsed on open, samples decoded lazily. there is
+    no strict= here: SU has no reel header, and every trace header
+    byte has a table row, so there is nothing a read could drop.'''
 
-    def __init__(self, path, strict=True, endian=None):
+    def __init__(self, path, endian=None):
         self.path = Path(path)
         size = self.path.stat().st_size
         if size < TRACE_HDR + ESIZE:
@@ -105,7 +107,6 @@ class SuFile:
             ns = fits[self.little]
         self.ns = ns
         self.ntraces = size // (TRACE_HDR + ns * ESIZE)
-        self.strict = strict
         self._data = None
         self._headers = None
 
@@ -118,16 +119,6 @@ class SuFile:
     def headers(self):
         if self._headers is None:
             raw = np.ascontiguousarray(self._raw()[:, :TRACE_HDR])
-            if self.strict:
-                first, last = UNASSIGNED_TRACE
-                if raw[:, first - 1:last].any():
-                    t = int(np.flatnonzero(
-                        raw[:, first - 1:last].any(axis=1))[0])
-                    raise SegyError(
-                        f'{self.path}: trace {t + 1} holds data in '
-                        f'unassigned header bytes {first}-{last}; '
-                        f'reading on would drop it (strict=n reads '
-                        f'anyway and zeroes them on any later write)')
             self._headers = segy._decode_trace_headers(raw, self.little)
             ns_col = self._headers[:, TRACE_NAMES['ns'] - 1]
             varying = ns_col != self.ns
@@ -154,9 +145,9 @@ class SuFile:
                 f'{"little" if self.little else "big"}-endian>')
 
 
-def open(path, strict=True, endian=None):
+def open(path, endian=None):
     '''open an SU file; geometry parses now, samples decode lazily.'''
-    return SuFile(path, strict=strict, endian=endian)
+    return SuFile(path, endian=endian)
 
 
 def write(path, data, headers=None, little=None, dt=0, delrt=0):
@@ -201,11 +192,5 @@ def _swap_headers(hdr):
     out = hdr.copy()
     for name, first, width in segy.TRACE_ROWS:
         off = first - 1
-        if width == 6:
-            ## the split encoding: a 2-byte half then a 4-byte half,
-            ## each reversed in place.
-            out[:, off:off + 2] = hdr[:, off:off + 2][:, ::-1]
-            out[:, off + 2:off + 6] = hdr[:, off + 2:off + 6][:, ::-1]
-            continue
         out[:, off:off + width] = hdr[:, off:off + width][:, ::-1]
     return out

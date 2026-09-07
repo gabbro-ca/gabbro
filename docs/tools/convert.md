@@ -25,7 +25,7 @@ order) and compressed.
 
 Reading SEG-Y produces the data cube (samples on axis 1, traces
 in file order on axis 2) and demands hdr=, a destination for the
-88-row trace header table, or hdr=none to state the headers are
+92-row trace header table, or hdr=none to state the headers are
 dropped. Named binary reel fields ride the cube as segy_ keys, so
 nothing is lost by default; the textual headers are prose,
 dropped unless text= or xtext= names a dump file. Writing SEG-Y

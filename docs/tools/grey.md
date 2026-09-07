@@ -10,14 +10,17 @@ gbgrey stack.rsf fig.png
 gbgrey clip=0.98 out=fig.png < stack.rsf
 ```
 
-Axis 1 runs down, axis 2 across, and the color scale is symmetric
-about zero, clipped at the clip= quantile of the amplitudes, with
-positive values dark under the default map. The picture file is
-the product, named by out= (or the last positional) and written by
-its extension: .png, .pdf, or .svg. Axis labels and units come
-from the header. Length-1 axes are dropped; a cube with more than
-two live axes is refused (window it down first). Needs a python3
-with numpy and matplotlib on PATH; no tool ever opens a window.
+Axis 1 runs down, axis 2 across, and the color scale is clipped
+at the clip= quantile of the amplitudes: symmetric about zero
+when the data carries both signs (zero is the middle grey), zero
+to the clip when it is one-signed (an envelope or a chirp stack,
+so zero is the background). Positive values are dark under the
+default map. The picture file is the product, named by out= (or
+the last positional) and written by its extension: .png, .pdf, or
+.svg. Axis labels and units come from the header. Length-1 axes
+are dropped; a cube with more than two live axes is refused
+(window it down first). Needs a python3 with numpy and matplotlib
+on PATH; no tool ever opens a window.
 
 ## Inputs
 

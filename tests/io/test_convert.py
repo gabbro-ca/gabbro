@@ -122,9 +122,10 @@ def main():
               and f.header.get('segy_text') == 'ebcdic',
               'segy_ keys missing or wrong')
         h = rsf.open(hdr)
-        check(h.rsf_shape == (88, 6), f'table shape {h.rsf_shape}')
+        check(h.rsf_shape == (92, 6), f'table shape {h.rsf_shape}')
         check(h.header.get('key12') == 'offset'
-              and h.header.get('key88') == 'smunit',
+              and h.header.get('key90') == 'smunit'
+              and h.header.get('key92') == 'thn2',
               'table key names wrong')
         check((np.asarray(h) == table).all(), 'table values differ')
         check(f.header.get('segy_hdt') == '2000', 'segy_hdt missing')
@@ -198,7 +199,7 @@ def main():
 
         ## a reordered table cannot rebuild a trace header.
         reord = tmp / 'reord.rsf'
-        haxes = (rsf.Axis(88), rsf.Axis(6))
+        haxes = (rsf.Axis(92), rsf.Axis(6))
         keys = {f'key{k}': name for k, (name, _, _)
                 in enumerate(segy.TRACE_ROWS, start=1)}
         keys['key1'], keys['key2'] = keys['key2'], keys['key1']

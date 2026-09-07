@@ -129,7 +129,8 @@ def main():
         refuses(lambda: su.open(path, endian='little'),
                 'wrong endian forced', 'whole trace records')
 
-        ## refusals: truncation, varying ns, junk in unassigned bytes.
+        ## refusals: truncation and varying ns; vendor bytes in
+        ## 233-240 are carried, not refused (every byte has a row).
         cut = tmp / 'cut.su'
         cut.write_bytes(path.read_bytes()[:-3])
         refuses(lambda: su.open(cut), 'truncated', 'whole trace')
@@ -137,11 +138,14 @@ def main():
         build_su(vary, ns_override=[5, 4, 5])
         refuses(lambda: su.open(vary).headers, 'varying ns', 'varying')
         junk = tmp / 'junk.su'
-        build_su(junk, junk=True)
-        refuses(lambda: su.open(junk).headers, 'junk bytes',
-                'unassigned')
-        check(su.open(junk, strict=False).headers.shape == (3, 88),
-              'strict=n did not read past junk')
+        jbytes = build_su(junk, junk=True)
+        fj = su.open(junk)
+        check((fj.headers[:, 90] == 5 << 8).all(),
+              'su bytes 233-240 not carried in the thn rows')
+        jout = tmp / 'junk_out.su'
+        su.write(jout, fj.data, headers=fj.headers, little=fj.little)
+        check(jout.read_bytes() == jbytes,
+              'su thn bytes did not round trip')
 
         ## writer refusals.
         refuses(lambda: su.write(tmp / 'w.su',

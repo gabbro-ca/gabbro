@@ -259,7 +259,7 @@ def test_read_hand_built(tmp):
           'text header decode wrong')
 
     hdr = f.headers
-    check(hdr.shape == (3, 88), f'header table shape {hdr.shape}')
+    check(hdr.shape == (3, 92), f'header table shape {hdr.shape}')
     check(list(hdr[:, 11]) == [100, 200, 300], 'offset rows wrong')
     check(hdr[0, 20] == -100, 'scalco row wrong')
     check((hdr[:, 38] == 5).all() and (hdr[:, 39] == 4000).all(),
@@ -268,12 +268,14 @@ def test_read_hand_built(tmp):
 
 
 def test_sedir(tmp):
-    ## build_file writes sedir as high half 1, low half 2, which is
-    ## 2^32 + 2: a six-byte value that does not fit the int32 row, so
-    ## reading the table refuses by name.
+    ## build_file writes bytes 219-220 as 1 and 221-224 as a 4-byte 2,
+    ## which the three-way rev 2 reading of the field decodes as
+    ## inclinations (1, 0, 2); the bytes ride the rows verbatim.
     path = tmp / 'sedir.sgy'
     build_file(path)
-    refuses(lambda: segy.open(path).headers, 'sedir overflow', 'sedir')
+    hdr = segy.open(path).headers
+    check((hdr[:, 84] == 1).all() and (hdr[:, 85] == 0).all()
+          and (hdr[:, 86] == 2).all(), 'sedir rows decode wrong')
 
 
 def build_plain(path, **kw):
@@ -301,7 +303,7 @@ def test_round_trip_ibm(tmp):
     path = tmp / 'rt.sgy'
     original = build_plain(path)
     f = segy.open(path)
-    check((f.headers[:, 84] == 1234).all(), 'sedir rows wrong')
+    check((f.headers[:, 86] == 1234).all(), 'sediri rows wrong')
     vals = f.data
     want = np.array([[(t + 1) * 10.0 + s for s in range(5)]
                      for t in range(3)], dtype=np.float32)
@@ -417,13 +419,20 @@ def test_refusals(tmp):
     f4.write_bytes(bytes(raw))
     refuses(lambda: segy.open(f4), 'format 0', 'format code 0')
 
-    ## junk in unassigned bytes, both header kinds; strict=n reads.
+    ## vendor content in trace bytes 233-240 rides the thn rows
+    ## verbatim and round-trips: every byte of the 240 has a row.
     jt = tmp / 'junktrace.sgy'
-    build_plain(jt, junk_trace_bytes=True)
-    refuses(lambda: segy.open(jt).headers, 'junk trace bytes',
-            'unassigned')
-    check(segy.open(jt, strict=False).headers.shape == (3, 88),
-          'strict=n did not read past trace junk')
+    jt_bytes = build_plain(jt, junk_trace_bytes=True)
+    fj = segy.open(jt)
+    check((fj.headers[:, 91] == 9 << 24).all(),
+          'trace bytes 233-240 not carried in the thn rows')
+    jt_out = tmp / 'junktrace_out.sgy'
+    segy.write(jt_out, fj.data, headers=fj.headers, reel=fj.reel,
+               text=fj.text_bytes)
+    check(jt_out.read_bytes() == jt_bytes,
+          'thn bytes did not round trip')
+
+    ## junk in unassigned reel bytes; strict=n reads.
     jr = tmp / 'junkreel.sgy'
     build_plain(jr, junk_reel_bytes=True)
     refuses(lambda: segy.open(jr), 'junk reel bytes', 'unassigned')

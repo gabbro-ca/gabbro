@@ -310,7 +310,7 @@ static const char desc_convert[] =
     "\n"
     "Reading SEG-Y produces the data cube (samples on axis 1, traces\n"
     "in file order on axis 2) and demands hdr=, a destination for the\n"
-    "88-row trace header table, or hdr=none to state the headers are\n"
+    "92-row trace header table, or hdr=none to state the headers are\n"
     "dropped. Named binary reel fields ride the cube as segy_ keys, so\n"
     "nothing is lost by default; the textual headers are prose,\n"
     "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
@@ -1056,14 +1056,17 @@ static const gb_param params_grey[] = {
     { "dpi",    "int",    "150",    "raster resolution for .png" },
 };
 static const char desc_grey[] =
-    "Axis 1 runs down, axis 2 across, and the color scale is symmetric\n"
-    "about zero, clipped at the clip= quantile of the amplitudes, with\n"
-    "positive values dark under the default map. The picture file is\n"
-    "the product, named by out= (or the last positional) and written by\n"
-    "its extension: .png, .pdf, or .svg. Axis labels and units come\n"
-    "from the header. Length-1 axes are dropped; a cube with more than\n"
-    "two live axes is refused (window it down first). Needs a python3\n"
-    "with numpy and matplotlib on PATH; no tool ever opens a window.\n";
+    "Axis 1 runs down, axis 2 across, and the color scale is clipped\n"
+    "at the clip= quantile of the amplitudes: symmetric about zero\n"
+    "when the data carries both signs (zero is the middle grey), zero\n"
+    "to the clip when it is one-signed (an envelope or a chirp stack,\n"
+    "so zero is the background). Positive values are dark under the\n"
+    "default map. The picture file is the product, named by out= (or\n"
+    "the last positional) and written by its extension: .png, .pdf, or\n"
+    ".svg. Axis labels and units come from the header. Length-1 axes\n"
+    "are dropped; a cube with more than two live axes is refused\n"
+    "(window it down first). Needs a python3 with numpy and matplotlib\n"
+    "on PATH; no tool ever opens a window.\n";
 static const char *const usage_grey[] = {
     "" GB_CLI_PREFIX "grey stack.rsf fig.png",
     "" GB_CLI_PREFIX "grey clip=0.98 out=fig.png < stack.rsf",

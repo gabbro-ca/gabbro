@@ -59,8 +59,9 @@ ENDIAN_PAIR = (33620995, 50594050)   # pair-swapped forms; refused
 
 ## the trace header table of the spec, one row per defined field:
 ## (name, first byte inside the 240-byte header, 1-based, width).
-## every value is a two's complement integer except sedir, a six-byte
-## integer split 2+4 on read. row k of a header table is TRACE_ROWS[k-1].
+## every value is a two's complement integer, and every byte of the
+## 240 has a row, so no trace header content can be dropped by
+## construction. row k of a header table is TRACE_ROWS[k-1].
 TRACE_ROWS = [
     ('tracl',   1, 4), ('tracr',   5, 4), ('fldr',    9, 4),
     ('tracf',  13, 4), ('ep',     17, 4), ('cdp',    21, 4),
@@ -90,8 +91,9 @@ TRACE_ROWS = [
     ('spnum', 197, 4), ('spscal', 201, 2), ('tvunit', 203, 2),
     ('tcmant', 205, 4), ('tcexp', 209, 2), ('tcunit', 211, 2),
     ('device', 213, 2), ('tscal', 215, 2), ('stype', 217, 2),
-    ('sedir', 219, 6), ('smmant', 225, 4), ('smexp', 229, 2),
-    ('smunit', 231, 2),
+    ('sedirv', 219, 2), ('sedirc', 221, 2), ('sediri', 223, 2),
+    ('smmant', 225, 4), ('smexp', 229, 2), ('smunit', 231, 2),
+    ('thn1', 233, 4), ('thn2', 237, 4),
 ]
 TRACE_NAMES = {name: k for k, (name, _, _) in enumerate(TRACE_ROWS, start=1)}
 
@@ -124,12 +126,12 @@ REEL_ROWS = [
 ]
 REEL_NAMES = {name for name, _, _, _ in REEL_ROWS}
 
-## byte ranges no revision assigns, absolute, inclusive: nonzero
-## content there is a strict-mode refusal (see the spec's refusals).
-## ranges rev 1 leaves unassigned but rev 2 assigns are checked per
-## file in _check_unassigned, not here.
-UNASSIGNED_REEL  = [(3301, 3500), (3533, 3600)]
-UNASSIGNED_TRACE = (233, 240)
+## reel byte ranges no revision assigns, absolute, inclusive:
+## nonzero content there is a strict-mode refusal (see the spec's
+## refusals). ranges rev 1 leaves unassigned but rev 2 assigns are
+## checked per file in _check_unassigned, not here. trace headers
+## have no unassigned range: every byte has a row.
+UNASSIGNED_REEL = [(3301, 3500), (3533, 3600)]
 
 ## format code -> (bytes per sample, decode kind). the RSF fate of
 ## each code is the converter's table, not this module's.
@@ -306,24 +308,10 @@ def _row_view(raw, off, width, little, signed=True):
 def _decode_trace_headers(raw, little):
     '''(ntraces, 240) raw bytes to the (ntraces, 88) int32 table.'''
     n = raw.shape[0]
-    out = np.zeros((n, len(TRACE_ROWS)), dtype=np.int64)
+    out = np.zeros((n, len(TRACE_ROWS)), dtype=np.int32)
     for k, (name, first, width) in enumerate(TRACE_ROWS):
-        off = first - 1
-        if width == 6:
-            ## sedir: a six-byte integer, split high 2 signed, low 4
-            ## unsigned, per the spec's integer encoding note.
-            hi = _row_view(raw, off, 2, little, signed=True)
-            lo = _row_view(raw, off + 2, 4, little, signed=False)
-            out[:, k] = hi * 0x100000000 + lo
-        else:
-            out[:, k] = _row_view(raw, off, width, little)
-    bad = (out > 0x7fffffff) | (out < -0x80000000)
-    if bad.any():
-        t, k = np.argwhere(bad)[0]
-        raise SegyError(f'trace {t + 1}: header {TRACE_ROWS[k][0]} holds '
-                        f'{out[t, k]}, outside the int32 a header table '
-                        f'row carries')
-    return out.astype(np.int32)
+        out[:, k] = _row_view(raw, first - 1, width, little)
+    return out
 
 
 def _encode_trace_headers(table, ntraces):
@@ -340,12 +328,6 @@ def _encode_trace_headers(table, ntraces):
     for k, (name, first, width) in enumerate(TRACE_ROWS):
         col = table[:, k].astype(np.int64)
         off = first - 1
-        if width == 6:
-            hi = (col >> 32).astype('>i2')
-            lo = (col & 0xffffffff).astype('>u4')
-            raw[:, off:off + 2] = hi.view(np.uint8).reshape(ntraces, 2)
-            raw[:, off + 2:off + 6] = lo.view(np.uint8).reshape(ntraces, 4)
-            continue
         lim = 1 << (8 * width - 1)
         bad = (col >= lim) | (col < -lim)
         if bad.any():
@@ -624,16 +606,6 @@ class SegyFile:
     def headers(self):
         if self._headers is None:
             raw = self._raw()[:, :TRACE_HDR]
-            if self.strict:
-                first, last = UNASSIGNED_TRACE
-                if raw[:, first - 1:last].any():
-                    t = int(np.flatnonzero(
-                        raw[:, first - 1:last].any(axis=1))[0])
-                    raise SegyError(
-                        f'{self.path}: trace {t + 1} holds data in '
-                        f'unassigned header bytes {first}-{last}; '
-                        f'reading on would drop it (strict=n reads '
-                        f'anyway and zeroes them on any later write)')
             self._headers = _decode_trace_headers(
                 np.ascontiguousarray(raw), self.little)
             ns_col = self._headers[:, TRACE_NAMES['ns'] - 1]

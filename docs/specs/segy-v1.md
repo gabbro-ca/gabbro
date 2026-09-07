@@ -13,7 +13,11 @@ from the SEG rev 1 document itself (Norris and Faichney, 2002, Table
 3; see References). Reel header rows 28-44 and the conversion rules
 added 2026-09-07 from the rev 1 and rev 2.0 documents (Tables 2,
 Appendix E), ahead of the `gabbro.io.segy` implementation they
-govern.
+govern. Trace rows 85-92 reshaped the same day from the rev 2.0
+document (Table 3: the three-way energy direction and the 233-240
+name tag), after the first real public file carried content in
+bytes 233-240 that the 88-row table would have refused; every byte
+of the 240 now has a row.
 
 ## The convention
 
@@ -160,33 +164,41 @@ the standard.
 | 82 | 213-214 | `device` | device/trace identifier |
 | 83 | 215-216 | `tscal`  | scalar for the times in bytes 95-114: positive multiplies, negative divides, zero means 1 |
 | 84 | 217-218 | `stype`  | source type/orientation code: 0 = unknown, 1-3 = vibratory, 4-6 = impulsive, 7-9 = distributed impulsive, each vertical / cross-line / in-line, negative = other |
-| 85 | 219-224 | `sedir`  | source energy direction with respect to the source orientation, tenths of degrees |
-| 86 | 225-228 | `smmant` | source measurement, mantissa |
-| 87 | 229-230 | `smexp`  | source measurement, power-of-ten exponent: the measurement is smmant * 10^smexp |
-| 88 | 231-232 | `smunit` | source measurement unit code: -1 = other, 0 = unknown, 1 = J, 2 = kW, 3 = Pa, 4 = bar, 5 = N, 6 = kg |
-|    | 233-240 |          | unassigned in rev 1; written as zeros, no header row |
+| 85 | 219-220 | `sedirv` | source energy direction, vertical inclination, tenths of degrees (the rev 2 reading of the field; see the note below) |
+| 86 | 221-222 | `sedirc` | source energy direction, cross-line inclination, tenths of degrees |
+| 87 | 223-224 | `sediri` | source energy direction, in-line inclination, tenths of degrees |
+| 88 | 225-228 | `smmant` | source measurement, mantissa |
+| 89 | 229-230 | `smexp`  | source measurement, power-of-ten exponent: the measurement is smmant * 10^smexp |
+| 90 | 231-232 | `smunit` | source measurement unit code: -1 = other, 0 = unknown, 1 = J, 2 = kW, 3 = Pa, 4 = bar, 5 = N, 6 = kg |
+| 91 | 233-236 | `thn1`   | rev 2: the first half of the eight-character trace header name tag ("SEG00000", ASCII or EBCDIC) or zeros; carried verbatim either way |
+| 92 | 237-240 | `thn2`   | rev 2: the second half of the tag; carried verbatim |
 
-### Rows 72-88, the rev 1 tail
+### Rows 72-92, the rev 1 and rev 2 tail
 
 Bytes 181-240 were unassigned in rev 0 and are the historical area
 of vendor conflict; rev 1 (Norris and Faichney, 2002, sect. 7.1,
-Table 3) assigned bytes 181-232, and this table adopts those
-assignments as rows 72-88. Rows follow the standard's own integer
-encoding, one row per defined two's-complement integer: the two
-six-byte quantities are each defined by the standard as a four-byte
-mantissa and a two-byte power-of-ten exponent, so each takes two
-rows (`tcmant`/`tcexp`, `smmant`/`smexp`), while `sedir` is a
-single six-byte value (tenths of degrees, so it fits an int row).
-Unassigned bytes get no row and are written as zeros.
+Table 3) assigned bytes 181-232, rev 2.0 (Hagelund and Levin,
+2017, Table 3) clarified 219-224 and assigned 233-240, and this
+table adopts those assignments as rows 72-92. Rows follow the
+standards' own integer encoding, one row per defined
+two's-complement integer: the six-byte source measurement is
+defined as a four-byte mantissa and a two-byte power-of-ten
+exponent (`smmant`/`smexp`, as `tcmant`/`tcexp` before it), and
+the source energy direction takes rev 2's reading, three two-byte
+inclinations (rev 1 described the same six bytes as one number;
+the three rows carry any such bytes verbatim, so nothing is lost
+whichever writer produced them). Rows 91 and 92 carry the rev 2
+name tag, or whatever a vendor stored in those historically
+contested bytes, verbatim: every byte of the 240 has a row, so no
+trace header content can be dropped by construction.
 
 A passing note for Madagascar users: `sfsegyread tfile=` emits a
-91-row table where this one has 88. Rows 1-71 line up one for one;
-past row 71 the two tables differ in row count (m8r carries filler
-rows for unassigned bytes) and in some names, so a header table
-crossing between the systems must have its tail carried by name,
-never by row number. Rows are picked by name in gabbro
-(`gbwindow rows=...`, `gbheadermath` expressions), so name-based
-pipelines port cleanly.
+91-row table where this one has 92. Rows 1-71 line up one for one;
+past row 71 the two tables differ in row count and in some names,
+so a header table crossing between the systems must have its tail
+carried by name, never by row number. Rows are picked by name in
+gabbro (`gbwindow rows=...`, `gbheadermath` expressions), so
+name-based pipelines port cleanly.
 
 ## The binary reel header, 400 bytes
 
@@ -366,11 +378,13 @@ Before any output exists, the reader refuses, by name:
 - rev 2 additional trace headers (`maxtrh` nonzero) and data
   trailers (`ntrailer` nonzero): not yet implemented, stated as
   such rather than skipped;
-- nonzero bytes in any unassigned range (reel 3301-3500 and
-  3533-3600, trace 233-240, and under rev 1 the ranges above):
-  someone stored something there, and reading on would drop it.
-  `strict=n` reads anyway, zeroing those bytes on any later write,
-  and the manual says the round trip is then not byte-identical;
+- nonzero bytes in any unassigned reel range (3301-3500 and
+  3533-3600, and under rev 1 the rev-2-only fields above): someone
+  stored something there, and reading on would drop it. `strict=n`
+  reads anyway, zeroing those bytes on any later write, and the
+  manual says the round trip is then not byte-identical. Trace
+  headers have no such range: every byte of the 240 has a row, so
+  the table drops nothing by construction;
 - a truncated file: a last trace shorter than its header promises.
 
 The writer refuses value overflow on narrow formats (the table
@@ -394,7 +408,7 @@ conversion rules specialize as follows:
   it (host order for a fresh cube), so the round trip is
   byte-identical.
 - The trace header table convention applies unchanged: rows are
-  the table above, including rows 72-88, whose bytes SU tools may
+  the table above, including rows 72-92, whose bytes SU tools may
   use for their own local values; an int32 row carries any such
   bytes losslessly, and the write-back is byte-exact either way.
 - The sample interval is the uniform `dt` row (microseconds);

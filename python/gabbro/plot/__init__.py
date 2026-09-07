@@ -108,17 +108,20 @@ def _clip_value(arr, clip):
 
 def grey(f, ax=None, clip=0.99, cmap='gray_r', title=None):
     '''a 2-D cube as an image: axis 1 down, axis 2 across, the color
-    scale symmetric about zero and clipped at the clip= quantile of
-    the amplitudes, positive values dark under the default map.
-    returns the matplotlib Axes.'''
+    scale clipped at the clip= quantile of the amplitudes and
+    symmetric about zero when the data carries both signs (zero is
+    the middle grey); one-signed data (an envelope, a chirp stack)
+    runs zero to the clip instead, so zero is the background. dark
+    is positive under the default map. returns the matplotlib Axes.'''
     plt = _import_pyplot()
     arr, axes = _data_axes(f)
     arr, axes = _squeeze(arr, axes, 2, 'grey')
     a1, a2 = axes[0], axes[1]
     c = _clip_value(arr, clip)
+    lo = -c if (arr.size and arr.min() < 0 and arr.max() > 0) else 0.0
     if ax is None:
         ax = plt.figure().add_subplot()
-    ax.imshow(arr.T, cmap=cmap, vmin=-c, vmax=c, aspect='auto',
+    ax.imshow(arr.T, cmap=cmap, vmin=lo, vmax=c, aspect='auto',
               origin='upper', interpolation='nearest',
               extent=(a2.o, a2.o + a2.n * a2.d,
                       a1.o + a1.n * a1.d, a1.o))

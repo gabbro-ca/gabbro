@@ -178,7 +178,7 @@ def main():
               'float64 line lost precision')
         check(s6.header.get('segy_format') == '6', 'segy_format lost')
         t6 = zarr_store.open(h6)
-        check(t6.rsf_shape == (88, 2)
+        check(t6.rsf_shape == (92, 2)
               and t6.header.get('key12') == 'offset',
               'zarr header table wrong')
 

@@ -258,7 +258,8 @@ def segy_to_zarr(src, dst, opt):
 
 
 def _write_table(kind, dst, table, line, opt):
-    '''the 88-row header table, rows named by key1..key88, to either
+    '''the header table, one row per byte-assigned field, named by
+    key1..key92, to either
     backend.'''
     haxes = (rsf.Axis(len(segy.TRACE_ROWS), 1.0, 0.0, 'Header', None),
              rsf.Axis(table.shape[0], 1.0, 0.0, 'Trace', None))
@@ -445,11 +446,10 @@ def su_to_rsf(src, dst, opt):
         fail('reading SU drops nothing quietly: name a header table '
              'destination with hdr=table.rsf, or hdr=none to state '
              'that the trace headers are dropped')
-    strict = truthy(opt.get('strict', 'y'), 'strict')
     pack   = truthy(opt.get('pack', 'n'), 'pack') or None
     beside = opt.get('binary')
 
-    f = su.open(src, strict=strict, endian=opt.get('endian'))
+    f = su.open(src, endian=opt.get('endian'))
     table = f.headers
     d1, o1 = _time_axis_from_table(table, opt, src)
 

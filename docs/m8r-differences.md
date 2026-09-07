@@ -297,6 +297,45 @@ reference binaries show, verified black-box during development.
   cutting back to the original (run `window`). `axis=` chooses the
   axis, 2 by default as there.
 
+## Formats and plotting (phase 6)
+
+- **One `convert` tool, the pair named**, in place of the
+  `segyread`/`segywrite`/`suread`/`suwrite` family:
+  `gbconvert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf`. There
+  is no guessing from extensions and no reading a format the call
+  did not name; the pairs join rsf with segy, su, and zarr, and
+  segy with zarr. The conversion rules are normative in
+  `docs/specs/segy-v1.md` and `docs/specs/chunkstore-v1.md`.
+- **`hdr=` is demanded when reading traces**: the counterpart's
+  `tfile=` is optional and the headers quietly vanish without it;
+  here dropping them is spelled `hdr=none`. The table is 92 rows to
+  the counterpart's 91 (the spec's compatibility note: rows 1-71
+  line up, the tail is carried by name, never by row number).
+- **The binary reel header rides the cube as `segy_<name>=` keys**
+  and is placed back on its bytes on write, so a round trip loses
+  no named field by default; the 3,200-byte textual header is
+  prose, dropped unless `text=` names a dump file (the standing
+  spec rule), where the counterpart re-emits its own.
+- **The endianness ladder is stated**: the rev 2 constant, then a
+  format code that only reads sensibly one way, then big, with
+  `endian=` to force; the counterpart's `endian=` guessing is
+  version-dependent folklore.
+- **IBM floats round trip byte for byte** for every word the
+  standard allows, and the reader counts and reports the words it
+  had to correct (dirty zeros, unnormalized fractions) instead of
+  fixing them silently.
+- **`grey`, `wiggle`, and `graph` write picture files directly**
+  (`out=fig.png`, `.pdf`, `.svg`); there is no vplot, no `sfpen`,
+  and no window, ever (PLAN sect. 5.7). A call with no named
+  picture is refused: the picture is the product. The library side
+  (`gabbro.plot`) returns matplotlib Axes for everything beyond
+  the three defaults.
+- **The chunked store has no counterpart**: `to=zarr` carries one
+  cube with its axes, keys, and history into a Zarr v3 array
+  (chunked, compressed, object-store-ready), and the SEG-Y sample
+  formats RSF cannot hold (8-byte floats, wide integers) convert
+  there losslessly instead of being refused outright.
+
 ## The flow engine replaces SConstruct
 
 `rsf.proj` is GPL and was rewritten from scratch regardless of
