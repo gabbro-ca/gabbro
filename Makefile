@@ -158,7 +158,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties golden realtool reference wrappers examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -253,6 +253,12 @@ examples: tools
 ## description, usage, inputs, examples, and a doc on every param.
 checkdocs:
 	@$(PYTHON) -B scripts/check_docs.py
+
+## the manual as one searchable pdf, toc and index included, from the
+## guides, the generated tool pages, and the specs (pet-peeves 21).
+## needs pandoc and a latex; nothing else in the build does.
+manual:
+	@$(PYTHON) -B scripts/build_manual.py
 
 ## every source file carries the uniform header (scripts/gbheader.py)
 ## with its written and updated months true to git; `make headers`
