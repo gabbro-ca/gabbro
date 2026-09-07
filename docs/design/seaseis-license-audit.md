@@ -1,7 +1,12 @@
 # openSeaSeis license audit
 
-**Status:** stub. Complete before any file from openSeaSeis or
-Seaseis is vendored.
+**Status:** stub, deliberately. Complete before any file from
+openSeaSeis or Seaseis is vendored. The audit's main driver
+evaporated in phase 6: the SEG-Y rev 1/rev 2 reader and writer
+(item 1 below) were reimplemented from the SEG standard documents
+(`docs/specs/segy-v1.md`, `gabbro.io.segy`) with no Seaseis source
+consulted, so nothing remains that would plausibly be vendored
+from here. The gate stands for whoever reopens the question.
 
 ## The situation
 

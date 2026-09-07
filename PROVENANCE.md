@@ -361,6 +361,25 @@ Format per entry:
              with a self-test that proves it can fail.
 - copied?:   no. original work.
 
+### docs/design/su-license-audit.md (the phase 6 audit pass)
+- source:    the CWP/SU tree at github.com/JohnWStockwellJr/SeisUnix,
+             commit 4db4181f654e474507721412bd333708b62f81a1, fetched
+             as the GitHub archive tarball (sha256 3b190f60a1d9...
+             recorded in the audit) into a scratch directory that is
+             not committed. Consulted under CLEANROOM.md sect. 2
+             (SU source, subject to sect. 4).
+- consulted: 2026-09-07
+- by:        aaronjgirard
+- what:      license and attribution text only: the root LICENSE,
+             the seven LEGAL_STATEMENT files, the version
+             statements, and grep scans for Stanford/SEP
+             attribution and for an export-control notice. No
+             algorithm code, no .c function body, and no header
+             struct was read; the scan enumerates which files
+             mention what, not what they do.
+- copied?:   no. counts, classifications, and a file list
+             (docs/design/su-sep-files.txt) only.
+
 ### docs/specs/segy-v1.md (reel header rows 28-44, conversion rules)
 - source:    the SEG Y rev 1 standard (Norris and Faichney, eds.,
              2002; the Draft 6 text of 2001-08-30 was the copy
