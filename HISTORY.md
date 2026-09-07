@@ -81,6 +81,7 @@ Newest entries appear at the top of each section.
 - `fd3c872` (2026-09-06) Merge work-c: the pdf manual and the segy rev 1 rows
 - `834393b` (2026-09-06) docs: segy-v1 gains the rev 1 trace header rows
 - `475a75a` (2026-09-06) docs: the manual builds as one searchable pdf
+- `7a73815` (2026-09-06) docs: the progress record carries item 6 and math's settled grammar
 - `e527b6c` (2026-09-06) tools: pwsmooth, triangle smoothing along the local dip
 - `b1871d8` (2026-09-06) tools: dip, the local slope field by plane-wave destruction
 - `81bf7a2` (2026-09-06) tools: pwd, plane-wave destruction
