@@ -237,9 +237,58 @@ honest-axis escape, and overriding it loudly promotes the derived
 interval to rev 2, as specified. Nothing from the file is
 committed; the sect. 2 commands reproduce the run.
 
+## 7c. Addendum, 2026-09-08: gbin answers for a store
+
+Found by the reviewer while reviewing ("gbin works on a rsf but
+not a zarr"): the chunkstore was visible only from python or by
+reading `zarr.json` by hand. `gbin` now detects a store directory
+and renders it through the launcher's python seam as a child, the
+same report in the same columns plus the chunk grid, codecs, and
+stored bytes; `--json` carries the keys and the history; mixed
+listings of rsf files and stores work in argument order. Folded
+into this gate by the reviewer's instruction.
+
 ## 8. The review
 
-Pending. The dispositions on sect. 5 belong to the reviewer;
-phase 7 (the wave packages) does not start until they are
-recorded here. Sect. 7b's three changes are part of the same
-review.
+Aaron Girard reviewed and approved the gate on 2026-09-08, with
+the sect. 7b and 7c addenda folded in ("fold it into phase6gate
+and lets close up phase6"). The dispositions on sect. 5, in its
+order:
+
+1. **The USGS substitution**: accepted; the exit's own wording
+   allows any public SEG-Y dataset, and the reviewer's direction
+   going forward is stronger than the old names: test on his own
+   open datasets, with a focus on continuous and ambient/passive
+   data (the sect. 7b file was the first of these and improved
+   the spec three times). **The real-IBM spot-check stays an open
+   follow-up**, carried into the phase 7 handoff: the codec is
+   held by the standard's worked words and bit-exact synthetic
+   round trips; the sect. 2 commands are the check when a real
+   format-1 line is at hand.
+2. **The 92-row table** and rev 2.0's three-way reading of the
+   energy direction: accepted (bytes are preserved verbatim under
+   either reading).
+3. **Rev 2 additional trace headers and data trailers refused**:
+   accepted; they stay on the spec's open items awaiting a real
+   file, now gated to files that actually declare rev 2
+   (sect. 7b).
+4. **`gabbro-plot` as a subpackage**: accepted; matplotlib stays
+   an optional extra out of the core dependency set, and the
+   repo split can happen whenever wanted. 3D via PyVista is
+   deferred to around phase 7 (the reviewer has opened a line to
+   the PyVista author; his read is that PyVista already has what
+   is needed).
+5. **Prose dropped by default**: accepted as the standing rule.
+6. **scancode deferred** to the first vendored file: accepted.
+7. **Item 7 stays armed**: pet-peeve 18 on the reviewer's slurm
+   findings, `--cas` on a flow that needs it.
+
+Also recorded at the gate: the Wendian battery run is a follow-up
+for when the cluster returns from maintenance (ci's gcc/ubuntu job
+covers the second toolchain; nothing in this phase's exit needs
+SLURM), and the chunking-advisor ruling of 2026-09-08 stands
+(advice printed to a human, never a default applied to data).
+
+Phase 6 is gated. Phase 7 (the wave packages) is entered;
+`docs/phase-7-handoff.md` is its prompt, and the next agent takes
+it from there.

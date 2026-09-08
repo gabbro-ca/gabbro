@@ -6,6 +6,20 @@ brief and does not change; this file says which of its items are
 done, what landed with each, and what is next. Newest entry
 first. Update it in the same commit series as the work it records.
 
+## 2026-09-08, mac (worktree d): the phase closes at its gate
+
+Aaron reviewed and approved the gate, with the two addenda folded
+in: the continuous vendor file's three rulings (sect. 7b of the
+packet) and gbin answering for a chunkstore (sect. 7c, found by
+him while reviewing). `docs/phase-6-review.md` sect. 8 records the
+seven dispositions; the follow-ups carried into phase 7 are the
+real-IBM spot-check, the Wendian battery when the cluster returns
+from maintenance, pet-peeve 18 on his slurm findings, `--cas` on
+its trigger, the rev 2 extras on a real file, and `plot3d` when
+the PyVista material arrives. Phase 7 (the wave packages) is
+entered; `docs/phase-7-handoff.md` is its prompt. This file's
+phase 6 duty ends here.
+
 ## 2026-09-08, mac (worktree d): a continuous vendor file rules three times
 
 Aaron supplied a real 1.9 GB continuous-recording line, and it

@@ -14,11 +14,13 @@ cancel / resources suggest`), the binary layout rule with
 `gb orphans` and `gb lineage`, and a searchable pdf manual
 (`make manual`), and the phase 6 formats and plotting: SEG-Y rev
 0/1/2 and SU readers and writers built to the published standards,
-the Zarr v3 chunked store, one `gbconvert` with every pair named,
-and `gbgrey`/`gbwiggle`/`gbgraph`, with a byte-identical
-segy-rsf-zarr-segy round trip on public USGS lines. **Phase 6
-awaits its gate**: `docs/phase-6-review.md` is the packet. See
-`PLAN.md` for the full design and roadmap, and the
+the Zarr v3 chunked store (`gbin` reads it too), one `gbconvert`
+with every pair named, and `gbgrey`/`gbwiggle`/`gbgraph`, with
+byte-identical round trips proven on public USGS lines and a real
+continuous vendor file. `docs/phase-6-review.md` is phase 6's gate
+packet. **Phase 7 (the wave packages: FD modeling, RTM) is
+next**; `docs/phase-7-handoff.md` is its prompt. See `PLAN.md`
+for the full design and roadmap, and the
 `docs/phase-*-review.md` files for what each gate measured.
 
 The project name is provisional and lives in a single constant
