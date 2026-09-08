@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7977a94` (2026-09-08) docs: the phase 6 gate is passed and recorded, and phase 7 has its prompt
 - `216fd6e` (2026-09-08) in: a chunkstore answers the same question in the same shape
 - `2703a3c` (2026-09-08) segy: a continuous vendor file rules three times, and finds a real bug
 - `b787f74` (2026-09-08) docs: how to choose chunks, and the advisor that stays advice
