@@ -71,7 +71,7 @@ def fail(msg):
 
 ## ---- the little argument grammar ------------------------------------
 
-BOOL_PARAMS = {'strict', 'pack', 'verbose'}
+BOOL_PARAMS = {'pack', 'verbose'}
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
                 'endian', 'd1', 'chunk', 'binary', 'input', 'output',
                 'out'}
@@ -177,10 +177,7 @@ def _segy_to_store(src, dst, opt, kind):
         fail(f'reading SEG-Y drops nothing quietly: name a header '
              f'table destination with hdr=table.{kind}, or hdr=none '
              f'to state that the trace headers are dropped')
-    endian = opt.get('endian')
-    strict = truthy(opt.get('strict', 'y'), 'strict')
-
-    f = segy.open(src, strict=strict, endian=endian)
+    f = segy.open(src, endian=opt.get('endian'))
     if kind == 'rsf' and f.format in FORMAT_REFUSED:
         fail(f'format code {f.format}: {FORMAT_REFUSED[f.format]}')
     table = f.headers
@@ -198,7 +195,7 @@ def _segy_to_store(src, dst, opt, kind):
     if opt.get('d1') is not None:
         d1 = float(opt['d1'])
     else:
-        usec = f.reel['xhdt'] or f.reel['hdt'] \
+        usec = (f.reel['xhdt'] if f.rev2 else 0) or f.reel['hdt'] \
             or uniform(table[:, segy.TRACE_NAMES['dt'] - 1]) or 0
         if usec <= 0:
             fail(f'{src} states no sample interval anywhere; give '
@@ -216,6 +213,13 @@ def _segy_to_store(src, dst, opt, kind):
     for name, _, _, _ in segy.REEL_ROWS:
         if f.reel[name]:
             keys[f'segy_{name}'] = f.reel[name]
+    ## the revision rides always, zero or not, so a rev 0 file comes
+    ## back rev 0; and vendor content in the rowless reel ranges
+    ## rides as the raw block, so nothing can be dropped (spec).
+    keys['segy_rmajor'] = f.reel['rmajor']
+    keys['segy_rminor'] = f.reel['rminor']
+    if f.binhdr_needed:
+        keys['segy_binhdr'] = f.binhdr.hex()
     keys['segy_format'] = f.format
     keys['segy_text'] = 'ebcdic' if f.ebcdic else 'ascii'
 
@@ -275,19 +279,27 @@ def _write_table(kind, dst, table, line, opt):
 ## ---- a store to segy -------------------------------------------------
 
 def _reel_from_keys(header):
-    reel = {}
+    '''(reel field dict, carried raw block or None) from segy_ keys.'''
+    reel, binhdr = {}, None
     for key, raw in header.items():
         if not key.startswith('segy_'):
             continue
         name = key[5:]
         if name in ('format', 'text'):
             continue
+        if name == 'binhdr':
+            try:
+                binhdr = bytes.fromhex(raw)
+            except ValueError:
+                fail(f'segy_binhdr= is the raw reel block in hex and '
+                     f'this one does not parse')
+            continue
         if name not in segy.REEL_NAMES:
             fail(f'{key}= names no binary reel header field the '
                  f'spec knows')
         reel[name] = float(raw) if name in ('xhdt', 'xdto') \
             else int(raw)
-    return reel
+    return reel, binhdr
 
 
 def _table_from_file(path, kind='rsf'):
@@ -316,7 +328,7 @@ def _store_to_segy(src, dst, opt, kind):
     data = arr.reshape(-1, ns)
     ntraces = data.shape[0]
 
-    reel = _reel_from_keys(f.header)
+    reel, binhdr = _reel_from_keys(f.header)
     fmt = opt.get('format')
     if fmt is not None:
         fmt = int(fmt)
@@ -325,13 +337,16 @@ def _store_to_segy(src, dst, opt, kind):
         fmt = int(stated) if stated is not None else None
 
     ## the sample interval moves to hdt, or to the rev 2 field when
-    ## its microsecond count does not fit two bytes (spec, axes).
+    ## its microsecond count does not fit two bytes (spec, axes). a
+    ## stale extended interval is cleared only under rev 2; below
+    ## that, xhdt is vendor content and rides untouched.
     d1 = f.axes[0].d
     usec = d1 * 1e6
     h = int(round(usec))
     if 0 < h < 0x8000 and abs(usec - h) < 1e-6 * max(1.0, usec):
         reel['hdt'] = h
-        reel.pop('xhdt', None)
+        if reel.get('rmajor', 1) >= 2:
+            reel.pop('xhdt', None)
     else:
         reel['hdt'] = 0
         reel['xhdt'] = usec
@@ -360,10 +375,10 @@ def _store_to_segy(src, dst, opt, kind):
     ebcdic = f.header.get('segy_text', 'ebcdic') == 'ebcdic'
 
     segy.write(dst, data, headers=headers, reel=reel, text=text,
-               xtext=xtext, fmt=fmt, ebcdic=ebcdic)
+               xtext=xtext, fmt=fmt, ebcdic=ebcdic, binhdr=binhdr)
 
     if truthy(opt.get('verbose', 'n'), 'verbose'):
-        g = segy.open(dst, strict=False)
+        g = segy.open(dst)
         print(f'{PROG}: {src}: {ntraces} traces of {ns} samples '
               f'-> {dst} (format {g.format}, rev '
               f'{g.revision[0]}.{g.revision[1]})', file=sys.stderr)

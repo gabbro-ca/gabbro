@@ -45,6 +45,7 @@ allows; the spec's conversion-rules section says exactly which
 nonconforming words are corrected instead of preserved.
 '''
 import builtins
+import struct
 from pathlib import Path
 
 import numpy as np
@@ -126,11 +127,11 @@ REEL_ROWS = [
 ]
 REEL_NAMES = {name for name, _, _, _ in REEL_ROWS}
 
-## reel byte ranges no revision assigns, absolute, inclusive:
-## nonzero content there is a strict-mode refusal (see the spec's
-## refusals). ranges rev 1 leaves unassigned but rev 2 assigns are
-## checked per file in _check_unassigned, not here. trace headers
-## have no unassigned range: every byte has a row.
+## reel byte ranges no revision assigns, absolute, inclusive: real
+## files store vendor content there (epoch times, private
+## bookkeeping), so nonzero content makes the reader carry the whole
+## raw block (SegyFile.binhdr_needed) and nothing is ever dropped.
+## trace headers have no such range: every byte has a row.
 UNASSIGNED_REEL = [(3301, 3500), (3533, 3600)]
 
 ## format code -> (bytes per sample, decode kind). the RSF fate of
@@ -413,7 +414,7 @@ class SegyFile:
     xtext_bytes hold the raw prose records; text() decodes.
     '''
 
-    def __init__(self, path, strict=True, endian=None):
+    def __init__(self, path, endian=None):
         self.path = Path(path)
         size = self.path.stat().st_size
         if size < REEL_LEN:
@@ -423,10 +424,21 @@ class SegyFile:
             head = fh.read(REEL_LEN)
         self.text_bytes = head[:TEXT_LEN]
         block = head[TEXT_LEN:]
+        self.binhdr = block
 
         self._settle_endian(block, endian)
         self.reel = _decode_reel(block, self.little)
         self._settle_revision()
+        ## a rev 2 field is interpreted only when the file declares
+        ## rev 2; real rev 0 files store vendor values in those bytes
+        ## (spec, the reel table note). the bytes still ride the reel
+        ## dict and the binhdr either way.
+        self.rev2 = self.revision >= (2, 0)
+        ## vendor content in the rowless ranges: carry the raw block
+        ## so nothing can be dropped (spec, the three header kinds).
+        self.binhdr_needed = any(
+            any(block[first - 3201:last - 3200])
+            for first, last in UNASSIGNED_REEL)
         self.ebcdic = _looks_ebcdic(self.text_bytes)
 
         fmt = self.reel['format']
@@ -445,11 +457,11 @@ class SegyFile:
         self.format = fmt
         self.esize = FORMATS[fmt][0]
 
-        if self.reel['maxtrh'] != 0:
+        if self.rev2 and self.reel['maxtrh'] != 0:
             raise SegyError(f'{path}: {self.reel["maxtrh"]} additional '
                             f'trace headers per trace (rev 2); not yet '
                             f'implemented')
-        if self.reel['ntrailer'] != 0:
+        if self.rev2 and self.reel['ntrailer'] != 0:
             raise SegyError(f'{path}: {self.reel["ntrailer"]} data '
                             f'trailer records (rev 2); not yet '
                             f'implemented')
@@ -457,9 +469,6 @@ class SegyFile:
         self._read_xtext()
         self._settle_geometry(size)
 
-        if strict:
-            self._check_unassigned(block)
-        self.strict = strict
         self.ibm_irregular = 0
         self._data = None
         self._headers = None
@@ -537,9 +546,9 @@ class SegyFile:
                     return
 
     def _settle_geometry(self, size):
-        ns = self.reel['xhns'] or self.reel['hns']
+        ns = (self.reel['xhns'] if self.rev2 else 0) or self.reel['hns']
         offset = REEL_LEN + TEXT_LEN * len(self.xtext_bytes)
-        if self.reel['traceoff']:
+        if self.rev2 and self.reel['traceoff']:
             if self.reel['traceoff'] < offset:
                 raise SegyError(f'{self.path}: traceoff='
                                 f'{self.reel["traceoff"]} points inside '
@@ -570,28 +579,13 @@ class SegyFile:
                 f'{self.esize} bytes each); the file is truncated, or '
                 f'its traces vary in length, which RSF cannot hold')
         self.ntraces = body // block
-        stated = self.reel['ntraces']
+        stated = self.reel['ntraces'] if self.rev2 else 0
         if stated and stated != self.ntraces:
             raise SegyError(f'{self.path}: the reel header states '
                             f'{stated} traces, the file holds '
                             f'{self.ntraces}')
         if self.ntraces == 0:
             raise SegyError(f'{self.path}: no traces')
-
-    def _check_unassigned(self, block):
-        ranges = list(UNASSIGNED_REEL)
-        if self.revision < (2, 0):
-            ## the rev 2 fields are unassigned bytes under rev 0/1
-            ## (spec, refusals); a nonzero one is content, not noise.
-            ranges += [(3261, 3300), (3507, 3532)]
-        for first, last in ranges:
-            piece = block[first - 3201:last - 3200]
-            if any(piece):
-                raise SegyError(
-                    f'{self.path}: reel bytes {first}-{last} are '
-                    f'unassigned under rev {self.revision[0]} but hold '
-                    f'data; reading on would drop it (strict=n reads '
-                    f'anyway and zeroes them on any later write)')
 
     ## ---- the payload --------------------------------------------------
 
@@ -640,9 +634,9 @@ class SegyFile:
                 f'{"little" if self.little else "big"}-endian>')
 
 
-def open(path, strict=True, endian=None):
+def open(path, endian=None):
     '''open a SEG-Y file; the headers parse now, samples decode lazily.'''
-    return SegyFile(path, strict=strict, endian=endian)
+    return SegyFile(path, endian=endian)
 
 
 ## ---- writing ---------------------------------------------------------
@@ -661,36 +655,56 @@ def _default_text(ntraces, ns, hdt, fmt):
     return '\n'.join(cards)
 
 
-def _encode_reel(reel, fmt, ns, ntraces, nxtext):
-    '''the 400-byte binary reel header, big-endian, from the named
-    fields; the structural fields are derived, not copied (spec).'''
-    block = bytearray(BIN_LEN)
+def _encode_reel(reel, fmt, ns, ntraces, nxtext, binhdr=None):
+    '''the 400-byte binary reel header, big-endian: the carried raw
+    block when there is one (its rowless vendor bytes survive), then
+    every named field placed on its bytes, the structural fields
+    derived, not copied (spec, the three header kinds).'''
     fields = dict(reel or {})
     for name in fields:
         if name not in REEL_NAMES:
             raise SegyError(f'{name} is not a binary reel header field '
                             f'the spec names')
+    if binhdr is not None and len(binhdr) != BIN_LEN:
+        raise SegyError(f'a carried binary reel block is exactly '
+                        f'{BIN_LEN} bytes; got {len(binhdr)}')
+    block = bytearray(binhdr) if binhdr is not None \
+        else bytearray(BIN_LEN)
     fields['format'] = fmt
-    ## the sample count: whatever the given fields already state
-    ## correctly is kept byte for byte; otherwise it is derived, into
-    ## hns when it fits and into the rev 2 field when it does not.
-    if (fields.get('xhns') or fields.get('hns')) != ns:
-        fields['hns'] = ns if ns < 0x8000 else 0
-        fields['xhns'] = 0 if ns < 0x8000 else ns
-    fields['ntext'] = nxtext
+    ## the revision is written as read (a rev 0 file stays rev 0);
+    ## a cube with no revision keys is a fresh write and gets rev 1.
     fields.setdefault('rmajor', 1)
     fields.setdefault('rminor', 0)
-    if fields.get('xhns') and fields['rmajor'] < 2:
-        fields['rmajor'], fields['rminor'] = 2, 0
-    if fields.get('ntraces'):
-        fields['ntraces'] = ntraces
-    if fields.get('ntraces') or fields.get('traceoff'):
-        fields['traceoff'] = REEL_LEN + TEXT_LEN * nxtext
+    rev2 = fields['rmajor'] >= 2
+    ## the sample count: whatever the given fields already state
+    ## correctly is kept byte for byte; otherwise it is derived, into
+    ## hns when it fits and into the rev 2 field when it does not
+    ## (which promotes the file to rev 2). under rev 0/1 the xhns
+    ## bytes are vendor content and are never touched by derivation.
+    stated = (fields.get('xhns') if rev2 else 0) or fields.get('hns')
+    if stated != ns:
+        fields['hns'] = ns if ns < 0x8000 else 0
+        if ns >= 0x8000:
+            fields['xhns'] = ns
+            if fields['rmajor'] < 2:
+                fields['rmajor'], fields['rminor'] = 2, 0
+        elif rev2:
+            fields['xhns'] = 0
+    fields['ntext'] = nxtext
+    if fields['rmajor'] >= 2:
+        if fields.get('ntraces'):
+            fields['ntraces'] = ntraces
+        if fields.get('ntraces') or fields.get('traceoff'):
+            fields['traceoff'] = REEL_LEN + TEXT_LEN * nxtext
     for name, first, width, kind in REEL_ROWS:
         val = fields.get(name, 0)
         off = first - 3201
         if kind == 'f':
-            block[off:off + 8] = np.float64(val).astype('>f8').tobytes()
+            ## struct, not a numpy scalar astype: a scalar carries no
+            ## byte order, so .astype('>f8') is a silent no-op and
+            ## wrote these two fields native-endian until a real
+            ## vendor file put nonzero bytes here.
+            block[off:off + 8] = struct.pack('>d', float(val))
             continue
         try:
             block[off:off + width] = int(val).to_bytes(
@@ -716,17 +730,19 @@ def _minimal_headers(ntraces, ns, hdt, delrt=0):
 
 
 def write(path, data, headers=None, reel=None, text=None, xtext=None,
-          fmt=None, ebcdic=True):
+          fmt=None, ebcdic=True, binhdr=None):
     '''write one SEG-Y file, big-endian, rev 1 unless the reel fields
     say otherwise.
 
     data is (ntraces, ns), samples on the fast axis. headers is the
-    (ntraces, 88) int32 table, or None for the minimal table. reel
+    (ntraces, 92) int32 table, or None for the minimal table. reel
     holds named binary header fields to carry (structural ones are
-    derived and win). text is the 3,200-byte record as bytes, or a
-    string to encode, or None for a fresh header. xtext is a list of
-    3,200-byte records or strings. fmt is the format code; None
-    means 1 for float data, 2 for signed ints, 16 for uint8.
+    derived and win); binhdr is a carried 400-byte raw block whose
+    rowless vendor bytes survive underneath the named fields. text
+    is the 3,200-byte record as bytes, or a string to encode, or
+    None for a fresh header. xtext is a list of 3,200-byte records
+    or strings. fmt is the format code; None means 1 for float
+    data, 2 for signed ints, 16 for uint8.
     '''
     data = np.asarray(data)
     if data.ndim != 2:
@@ -774,7 +790,7 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
         raise SegyError(f'the textual header is exactly {TEXT_LEN} '
                         f'bytes; got {len(text)}')
 
-    block = _encode_reel(reel, fmt, ns, ntraces, len(xrecs))
+    block = _encode_reel(reel, fmt, ns, ntraces, len(xrecs), binhdr)
     samples = _encode_samples(data, fmt)
     esize = FORMATS[fmt][0]
 

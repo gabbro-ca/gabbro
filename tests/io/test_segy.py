@@ -432,20 +432,68 @@ def test_refusals(tmp):
     check(jt_out.read_bytes() == jt_bytes,
           'thn bytes did not round trip')
 
-    ## junk in unassigned reel bytes; strict=n reads.
+    ## vendor content in the rowless reel ranges: the raw block is
+    ## carried and, supplied back, round-trips byte for byte; left
+    ## out, the vendor bytes are zeroed (the named fields still
+    ## rebuild the rest).
     jr = tmp / 'junkreel.sgy'
-    build_plain(jr, junk_reel_bytes=True)
-    refuses(lambda: segy.open(jr), 'junk reel bytes', 'unassigned')
-    check(segy.open(jr, strict=False).ntraces == 3,
-          'strict=n did not read past reel junk')
+    jr_bytes = build_plain(jr, junk_reel_bytes=True)
+    fr = segy.open(jr)
+    check(fr.ntraces == 3, 'vendor reel bytes stopped the read')
+    check(fr.binhdr_needed and fr.binhdr[150] == 7,
+          'vendor reel bytes not flagged for carrying')
+    jr_out = tmp / 'junkreel_out.sgy'
+    segy.write(jr_out, fr.data, headers=fr.headers, reel=fr.reel,
+               text=fr.text_bytes, binhdr=fr.binhdr)
+    check(jr_out.read_bytes() == jr_bytes,
+          'carried reel block did not round trip')
+    jr_out2 = tmp / 'junkreel_out2.sgy'
+    segy.write(jr_out2, fr.data, headers=fr.headers, reel=fr.reel,
+               text=fr.text_bytes)
+    check(jr_out2.read_bytes() != jr_bytes
+          and jr_out2.read_bytes()[3350] == 0,
+          'without the block the vendor bytes should be zeros')
 
-    ## rev 2 features not yet implemented, refused by name.
+    ## rev 2 features not yet implemented, refused by name; the same
+    ## bytes under a rev 0 declaration are vendor content and refuse
+    ## nothing, and rev 2 interpretations never apply (the planted
+    ## xhns is carried, not believed).
     build_plain(tmp / 'trail.sgy', rev=(2, 0), trailer=1)
     refuses(lambda: segy.open(tmp / 'trail.sgy'),
             'data trailer', 'trailer')
     build_plain(tmp / 'mth.sgy', rev=(2, 0), maxtrh=1)
     refuses(lambda: segy.open(tmp / 'mth.sgy'),
             'additional trace headers', 'additional')
+    r0_bytes = build_plain(tmp / 'rev0.sgy', rev=(0, 0), maxtrh=9,
+                           stated_ntraces=777)
+    raw = bytearray(r0_bytes)
+    raw[3268:3272] = (362927).to_bytes(4, 'big')     # vendor "xhns"
+    ## vendor bytes where rev 2 put a float64: reads as a subnormal
+    ## double and must come back byte for byte (the scalar-astype
+    ## byte-order regression a real vendor file exposed).
+    raw[3272:3280] = bytes.fromhex('0000059000e60aa2')
+    (tmp / 'rev0.sgy').write_bytes(bytes(raw))
+    f0 = segy.open(tmp / 'rev0.sgy')
+    check(f0.ntraces == 3 and f0.ns == 5 and not f0.rev2,
+          'rev 0 file did not gate the rev 2 fields')
+    check(f0.reel['xhns'] == 362927 and f0.reel['rmajor'] == 0,
+          'vendor xhns bytes not carried in the reel dict')
+    out0 = tmp / 'rev0_out.sgy'
+    segy.write(out0, f0.data, headers=f0.headers, reel=f0.reel,
+               text=f0.text_bytes)
+    check(out0.read_bytes() == bytes(raw),
+          'rev 0 file did not round trip byte for byte (revision '
+          'stamp or vendor xhns drifted)')
+
+    ## a real rev 2 extended sample count is honoured.
+    big = tmp / 'rev2ns.sgy'
+    b2 = bytearray(build_plain(big, rev=(2, 0)))
+    b2[3220:3222] = (0).to_bytes(2, 'big')           # hns = 0
+    b2[3268:3272] = (5).to_bytes(4, 'big')           # xhns = 5
+    big.write_bytes(bytes(b2))
+    f2 = segy.open(big)
+    check(f2.ns == 5 and f2.ntraces == 3,
+          'rev 2 xhns not honoured when declared')
 
     ## a stated trace count that disagrees with the file.
     sn = tmp / 'stated.sgy'

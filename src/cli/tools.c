@@ -262,9 +262,8 @@ static const gb_example examples_clip[] = {
 };
 
 static const gb_param params_convert[] = {
-    { "from",   "enum",   NULL,   "the input format: rsf, segy, su, or zarr" },
-    { "to",     "enum",   NULL,
-      "the output format: rsf, segy, su, or zarr" },
+    { "from",   "enum",   NULL, "the input format: rsf, segy, su, or zarr" },
+    { "to",     "enum",   NULL, "the output format: rsf, segy, su, or zarr" },
     { "hdr",    "string", NULL,
       "the trace header table: a destination when reading segy (or "
       "none to drop, stated), a source when writing it" },
@@ -292,9 +291,6 @@ static const gb_param params_convert[] = {
       "order; unset means automatic chunking, chosen by size alone. "
       "the ChunkStore spec's Choosing chunks paragraph says how to "
       "pick" },
-    { "strict", "bool",   "true",
-      "refuse nonzero bytes in unassigned header ranges; strict=n "
-      "reads anyway and zeroes them on any later write" },
 };
 static const char desc_convert[] =
     "One converter, every pair named: from= and to= say what the\n"

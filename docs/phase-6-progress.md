@@ -6,6 +6,24 @@ brief and does not change; this file says which of its items are
 done, what landed with each, and what is next. Newest entry
 first. Update it in the same commit series as the work it records.
 
+## 2026-09-08, mac (worktree d): a continuous vendor file rules three times
+
+Aaron supplied a real 1.9 GB continuous-recording line, and it
+vetoed the spec harder than the USGS file had: revision gating of
+the rev 2 fields, the reel block carried whole as `segy_binhdr=`
+(which made reel loss impossible by construction and deleted
+`strict=`), and a genuine byte-order bug in the float64 reel
+fields that only nonzero vendor bytes could expose (a numpy
+scalar's `astype('>f8')` is a silent no-op). The review packet's
+sect. 7b records the run and the changes; the equivalence
+criterion for a little-endian source is stated there too (the
+writer emits the conforming big-endian rendition by spec). The
+chunk-sizing guidance and the chunking-advisor ruling (advice to
+a human, never a default to data) landed in the ChunkStore spec
+the same day. The pattern of the phase holds: every real file so
+far has improved the spec, which is the argument for testing on
+Aaron's own open datasets going forward.
+
 ## 2026-09-07, mac (worktree d): the six items land, and real data rules on the spec
 
 The whole handoff order landed in one session, one worktree

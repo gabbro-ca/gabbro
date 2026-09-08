@@ -351,9 +351,9 @@ fit; what replaces it is a python API, not an SCons dialect
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
 | nothing stops two `scons` runs in one directory | a second `gb run` on one flow is refused, naming the one that holds it (`.gabbro/run.lock`) |
-| MD5 of every file, every run | stat-tiered content digests in `.gabbro/cache.db`; `--verify hash` rehashes |
-| `Fetch(...)` | not built yet; scheduled with `f.map()` later in phase 4 |
-| `Result(...)` / vplot | not built; plots are your plotting library's job (PLAN sect. 5.7) |
+| MD5 of every file, every run (the SCons signature model) | stat-tiered BLAKE2 content digests in `.gabbro/cache.db`, computed only when the stat fingerprint misses; `--verify hash` rehashes everything |
+| `Fetch(...)` | `f.fetch(...)`: raw data ingested trusted, hashed once and never rehashed (built in phase 4 with `f.map`) |
+| `Result(...)` / vplot | `f.result(...)` collects targets (phase 4); pictures come from `gbgrey`/`gbwiggle`/`gbgraph` writing png, pdf, or svg (phase 6). vplot stays dead |
 
 A pipeline string there is a `pipeline=[...]` list here, still one
 DAG node, still one shell pipe, intermediates still never on disk.

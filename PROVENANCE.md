@@ -361,6 +361,24 @@ Format per entry:
              with a self-test that proves it can fail.
 - copied?:   no. original work.
 
+### the continuous vendor file run (phase 6 addendum)
+- source:    one SEG-Y line of continuous receiver-gather data
+             (TGS, supplied by Aaron from his own share for
+             testing) and the vendor's format note beside it, both
+             used as black-box inputs in scratch directories,
+             never committed and deleted after the run. The note
+             was read only to check the file's own layout claims
+             against its bytes.
+- consulted: 2026-09-08
+- by:        aaronjgirard
+- what:      the equivalence run and the three findings of
+             docs/phase-6-review.md sect. 7b: revision gating of
+             the rev 2 fields, the carried reel block, and the
+             float64 byte-order bug the vendor bytes exposed.
+- copied?:   no. no data byte, no note text, and no vendor field
+             semantics are committed; the fixtures that pin the
+             findings are synthetic bytes.
+
 ### the phase 6 exit run (public data and its published figure)
 - source:    two SEG-Y lines of USGS field activity 2010-012-FA
              (cmgds.marine.usgs.gov/data/2010_012_FA/, files

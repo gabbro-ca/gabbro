@@ -195,8 +195,51 @@ machine: the local battery, then push and watch ci from the mac.
 The real-data chain of sect. 2 needs any public SEG-Y file and
 about ten seconds.
 
+## 7b. Addendum, 2026-09-08: a continuous vendor file rules three times
+
+Before the gate closed, Aaron supplied a real continuous-recording
+line (TGS, 1.9 GB, 16080 receiver traces of 30000 samples at 60 ms,
+little-endian, declared rev 0, private vendor fields throughout the
+reel header). Reading it forced three changes, each now in the spec
+and the suites:
+
+1. **Revision gating.** The file stores vendor bookkeeping exactly
+   where rev 2 put its extended fields; a rev 2 field is now
+   interpreted only when the file declares rev 2 (the endian magic
+   excepted), and under rev 0/1 those bytes are carried, never
+   believed. Before this, the reader computed geometry from vendor
+   garbage and refused a perfectly regular file.
+2. **The reel block is carried whole.** Vendor epochs live in the
+   rowless reel ranges, so when those ranges hold content the raw
+   400-byte block rides the cube as `segy_binhdr=` and the writer
+   starts from it; reel loss became impossible by construction,
+   the same rule the 92-row table set, and `strict=` was deleted
+   because nothing is left for it to guard. The revision is also
+   carried always (`segy_rmajor=`/`segy_rminor=`, zero included),
+   so a rev 0 file no longer comes back stamped rev 1.
+3. **A real byte-order bug.** The two float64 reel fields were
+   written native-endian on every platform: a numpy scalar's
+   `astype('>f8')` is a silent no-op, and every fixture had zeros
+   there, which byte order cannot corrupt. The vendor's nonzero
+   bytes exposed it; the write goes through `struct.pack('>d')`
+   now and a subnormal-double fixture pins it.
+
+The full chain (segy to rsf to zarr, `chunk=30000,64`, to rsf to
+segy) then ran on the line: samples, all 92 rows, every named reel
+field, the vendor reel bytes, the text header, and the rev 0 stamp
+all identical on re-read. Byte-for-byte file identity is the wrong
+test for this input and is not claimed: the source is
+little-endian and the writer emits the conforming big-endian
+rendition by spec. The file's `hdt=60` holds milliseconds in the
+microsecond field (their format note versus their own arithmetic);
+the conversion carries the lie faithfully by default, `d1=` is the
+honest-axis escape, and overriding it loudly promotes the derived
+interval to rev 2, as specified. Nothing from the file is
+committed; the sect. 2 commands reproduce the run.
+
 ## 8. The review
 
 Pending. The dispositions on sect. 5 belong to the reviewer;
 phase 7 (the wave packages) does not start until they are
-recorded here.
+recorded here. Sect. 7b's three changes are part of the same
+review.

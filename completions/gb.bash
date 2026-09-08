@@ -37,7 +37,7 @@ _gb_params() {
     bandpass) echo "flo= fhi= nlo= nhi=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
-    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= chunk= strict=" ;;
+    convert) echo "from= to= hdr= text= xtext= bin= format= endian= d1= chunk=" ;;
     convolve) echo "" ;;
     correlate) echo "maxlag=" ;;
     cp) echo "" ;;

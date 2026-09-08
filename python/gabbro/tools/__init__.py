@@ -157,7 +157,6 @@ def convert(
     endian=None,
     d1=None,
     chunk=None,
-    strict=None,
 ):
     '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md.'''
     return _pack('convert', {
@@ -171,7 +170,6 @@ def convert(
         'endian': endian,
         'd1': d1,
         'chunk': chunk,
-        'strict': strict,
     })
 
 

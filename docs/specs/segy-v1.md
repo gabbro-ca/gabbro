@@ -263,6 +263,18 @@ gives these fields no mnemonics; the two revision bytes are one
 bytes either way). Every named field of the block is carried on
 conversion; see the conversion rules below.
 
+**A rev 2 field is interpreted only when the file declares rev 2**
+(`rmajor` of 2 or more): real rev 0 files demonstrably store their
+own values in these bytes (a continuous-recording vendor file was
+found carrying private bookkeeping exactly where rev 2 put `xhns`,
+and epoch times in the rowless ranges), so under rev 0 and rev 1
+the rev 2 fields' bytes are carried verbatim but never override
+`hns`, `hdt`, or the trace layout, and `maxtrh`/`ntrailer` refuse
+nothing. The exception is the `endian` constant, which is honoured
+under any revision because only its two exact magic values mean
+anything. The one field always honoured regardless of the declared
+revision is the revision itself.
+
 ## Conversion rules
 
 These are the normative decisions `gabbro.io.segy` and the
@@ -347,14 +359,25 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   `ns`, `dt`, `delrt` from the cube's axes). Rows are written back
   to their bytes by name; a table row whose name is not in the
   table above is a refusal.
-- **The binary reel header** always converts: every nonzero named
-  field is carried on the RSF cube as a `segy_<name>=` key
-  (`segy_lino=41`, `segy_mfeet=1`), and the writer places every
-  `segy_<name>=` key back on its bytes. `format`, `hns`, `hdt`,
-  `ntext`, `ntraces`, and `traceoff` are derived on write (from the
-  data, the axes, and what is actually written) and win over stale
-  keys. The full block is additionally dumped, by name, to a text
-  file when the user asks.
+- **The binary reel header** always converts, in two layers.
+  Every nonzero named field is carried on the RSF cube as a
+  `segy_<name>=` key (`segy_lino=41`, `segy_mfeet=1`), plus
+  `segy_rmajor=` and `segy_rminor=` always, zero or not, so a rev 0
+  file comes back rev 0 (a fresh cube with no revision keys writes
+  rev 1). And when the rowless ranges (3301-3500, 3533-3600) hold
+  content, the whole 400-byte block additionally rides the cube as
+  `segy_binhdr=`, the raw bytes in hex: vendors demonstrably store
+  epoch times and private bookkeeping there, and carrying the block
+  makes reel loss impossible by construction, the same rule the
+  trace table follows. The writer starts from `segy_binhdr=` when
+  present (zeros otherwise), then places every named field on its
+  bytes, so an edited key wins over the carried block; `format`,
+  `hns`, `hdt`, `ntext`, `ntraces`, and `traceoff` are derived on
+  write (from the data, the axes, and what is actually written) and
+  win over stale keys. The full block is additionally dumped, by
+  name, to a text file when the user asks. There is no strict mode:
+  with every trace byte in a row and the reel block carried
+  verbatim, there is nothing left a read could drop.
 - **The textual header and the extended textual records** are
   prose, dropped by default (the standing rule above: a converted
   dataset is complete without them). When the user names a
@@ -376,15 +399,10 @@ Before any output exists, the reader refuses, by name:
   from the reel header's): RSF is a hypercube; window the file by
   byte range upstream or fix its headers first;
 - rev 2 additional trace headers (`maxtrh` nonzero) and data
-  trailers (`ntrailer` nonzero): not yet implemented, stated as
-  such rather than skipped;
-- nonzero bytes in any unassigned reel range (3301-3500 and
-  3533-3600, and under rev 1 the rev-2-only fields above): someone
-  stored something there, and reading on would drop it. `strict=n`
-  reads anyway, zeroing those bytes on any later write, and the
-  manual says the round trip is then not byte-identical. Trace
-  headers have no such range: every byte of the 240 has a row, so
-  the table drops nothing by construction;
+  trailers (`ntrailer` nonzero), in a file that declares rev 2:
+  not yet implemented, stated as such rather than skipped (under
+  rev 0 and rev 1 those bytes are vendor content, carried, and
+  refuse nothing);
 - a truncated file: a last trace shorter than its header promises.
 
 The writer refuses value overflow on narrow formats (the table

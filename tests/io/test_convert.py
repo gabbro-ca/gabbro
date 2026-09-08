@@ -227,6 +227,30 @@ def main():
         check(rsf.open(tmp / 'd1.rsf').axes[0].d == 0.002,
               'd1= escape did not set the axis')
 
+        ## a rev 0 vendor file: content in the rowless reel ranges
+        ## rides the cube as segy_binhdr, vendor bytes in the rev 2
+        ## float64 slot ride as a subnormal key, the revision stays
+        ## 0, and the trip is byte-identical.
+        vend = tmp / 'vendor.sgy'
+        raw = bytearray(original)
+        raw[3354:3362] = (1461137056).to_bytes(8, 'big')  # an "epoch"
+        raw[3272:3280] = bytes.fromhex('80b2c3bb9a900500')  # "xhdt"
+        raw[3500] = 0                                     # rev 0
+        vend.write_bytes(bytes(raw))
+        vcube = tmp / 'vendor.rsf'
+        ok('vendor segy to rsf', 'from=segy', 'to=rsf', str(vend),
+           str(vcube), f'hdr={hdr}', 'pack=y')
+        fv = rsf.open(vcube)
+        check('segy_binhdr' in fv.header
+              and fv.header.get('segy_rmajor') == '0'
+              and 'segy_xhdt' in fv.header,
+              'binhdr, revision, or vendor xhdt keys missing')
+        vback = tmp / 'vendor_back.sgy'
+        ok('vendor rsf to segy', 'from=rsf', 'to=segy', str(vcube),
+           str(vback), f'hdr={hdr}', f'text={text}')
+        check(vback.read_bytes() == bytes(raw),
+              'vendor reel bytes did not round trip through rsf')
+
         ## int formats survive the trip with their format code.
         ints = tmp / 'ints.sgy'
         idata = np.arange(-6, 6, dtype=np.int32).reshape(4, 3)
