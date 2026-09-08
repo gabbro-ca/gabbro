@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2703a3c` (2026-09-08) segy: a continuous vendor file rules three times, and finds a real bug
 - `b787f74` (2026-09-08) docs: how to choose chunks, and the advisor that stays advice
 - `25c3edf` (2026-09-07) docs: the phase 6 record, and the packet for its gate
 - `84304d6` (2026-09-07) segy: every trace header byte gets a row, proven on a real public line
