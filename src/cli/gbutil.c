@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "gbcli.h"
@@ -240,5 +241,20 @@ int gbcli_exec_python(const char *tail, int argc, char **argv)
     fprintf(stderr, "%s: cannot exec %s: this needs a python3 on PATH "
             "(or $GB_PYTHON)\n", GB_CLI_PREFIX, py);
     free(pargs);
+    return 127;
+}
+
+int gbcli_run_python(const char *tail, int argc, char **argv)
+{
+    pid_t pid = fork();
+    int   status;
+
+    if (pid < 0) {
+        fprintf(stderr, "%s: fork failed\n", GB_CLI_PREFIX);
+        return 127;
+    }
+    if (pid == 0) _exit(gbcli_exec_python(tail, argc, argv));
+    if (waitpid(pid, &status, 0) < 0) return 127;
+    if (WIFEXITED(status)) return WEXITSTATUS(status);
     return 127;
 }

@@ -25,10 +25,13 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
+#include "gbutil.h"
 #include "tools.h"
 
 /* the default report is laid out to line up with the reference tool's,
@@ -330,6 +333,18 @@ static int report(const char *path, int as_json)
     return rc;
 }
 
+/* a zarr chunkstore: a directory with the v3 metadata document at
+ * its root (docs/specs/chunkstore-v1.md). */
+static int is_zarr_store(const char *path)
+{
+    struct stat st;
+    char        probe[4096];
+
+    if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
+    snprintf(probe, sizeof probe, "%s/zarr.json", path);
+    return access(probe, R_OK) == 0;
+}
+
 int gb_tool_in(int argc, char **argv)
 {
     gb_args  a;
@@ -363,7 +378,24 @@ int gb_tool_in(int argc, char **argv)
     as_json = gbcli_bool(&a, "json", 0);
     n       = gbcli_ninput(&a);
     for (i = 0; i < n; i++) {
-        if (report(gbcli_input(&a, i), as_json) != 0) rc = 1;
+        const char *in = gbcli_input(&a, i);
+
+        /* a chunkstore is a directory, and the same question gets
+         * the same shape of answer: the python side renders it
+         * (io.info) as a child, so a mixed list keeps going. */
+        if (in != NULL && is_zarr_store(in)) {
+            char *v[3];
+            int   m = 0;
+
+            if (as_json) v[m++] = (char *)"--json";
+            v[m++] = (char *)in;
+            /* the child writes the same stream; flush so a mixed
+             * listing comes out in argument order. */
+            fflush(stdout);
+            if (gbcli_run_python("io.info", m, v) != 0) rc = 1;
+            continue;
+        }
+        if (report(in, as_json) != 0) rc = 1;
     }
 
     gbcli_free(&a);

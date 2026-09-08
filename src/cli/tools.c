@@ -1150,19 +1150,28 @@ static const gb_param params_in[] = {
       "emit one json object per file instead of the text report" },
 };
 static const char desc_in[] =
-    "With no file arguments the header is read from stdin.\n";
+    "With no file arguments the header is read from stdin. A named\n"
+    "input may also be a zarr chunkstore (a directory holding one\n"
+    "converted cube; docs/specs/chunkstore-v1.md): the report then\n"
+    "adds the chunk grid, the codecs, and the bytes actually stored,\n"
+    "in the same layout, and --json carries the keys and the history.\n"
+    "Describing a store needs a python3 with numpy and zarr on PATH;\n"
+    "rsf files need nothing.\n";
 static const char *const usage_in[] = {
     "" GB_CLI_PREFIX "in [file ...]",
     "" GB_CLI_PREFIX "in < file",
 };
 static const gb_input inputs_in[] = {
     { "file ...", "one or more", "any",
-      "the headers to describe; stdin when no file is named" },
+      "the headers to describe, rsf files or zarr stores in any mix; stdin when no file is named" },
 };
 static const gb_example examples_in[] = {
     { "Describe a file",
       "" GB_CLI_PREFIX "spike n1=100 d1=0.004 | " GB_CLI_PREFIX "in",
       "n1=100         d1=0.004", 0 },
+    { "A chunkstore answers the same question in the same shape",
+      "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && " GB_CLI_PREFIX "in c.zarr",
+      "zarr v3 array, chunks of 3x2", 0 },
 };
 
 static const gb_param params_inmo[] = {

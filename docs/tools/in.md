@@ -10,13 +10,19 @@ gbin [file ...]
 gbin < file
 ```
 
-With no file arguments the header is read from stdin.
+With no file arguments the header is read from stdin. A named
+input may also be a zarr chunkstore (a directory holding one
+converted cube; docs/specs/chunkstore-v1.md): the report then
+adds the chunk grid, the codecs, and the bytes actually stored,
+in the same layout, and --json carries the keys and the history.
+Describing a store needs a python3 with numpy and zarr on PATH;
+rsf files need nothing.
 
 ## Inputs
 
 | input | count | format | meaning |
 |---|---|---|---|
-| `file ...` | one or more | any | the headers to describe; stdin when no file is named |
+| `file ...` | one or more | any | the headers to describe, rsf files or zarr stores in any mix; stdin when no file is named |
 
 ## Parameters
 
@@ -38,6 +44,18 @@ prints:
 
 ```
 n1=100         d1=0.004
+```
+
+**A chunkstore answers the same question in the same shape**
+
+```sh
+gbspike n1=6 n2=4 pack=y > c.rsf && gbconvert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && gbin c.zarr
+```
+
+prints:
+
+```
+zarr v3 array, chunks of 3x2
 ```
 
 Every tool also takes the universal options (`gbin --help` lists them); `gbin --describe` emits this whole reference as json, `gb doc in` prints it.

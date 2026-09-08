@@ -31,19 +31,30 @@ usage = [
 ]
 
 description = """
-With no file arguments the header is read from stdin.
+With no file arguments the header is read from stdin. A named
+input may also be a zarr chunkstore (a directory holding one
+converted cube; docs/specs/chunkstore-v1.md): the report then
+adds the chunk grid, the codecs, and the bytes actually stored,
+in the same layout, and --json carries the keys and the history.
+Describing a store needs a python3 with numpy and zarr on PATH;
+rsf files need nothing.
 """
 
 [[input]]
 name   = "file ..."
 count  = "one or more"
 format = "any"
-doc    = "the headers to describe; stdin when no file is named"
+doc    = "the headers to describe, rsf files or zarr stores in any mix; stdin when no file is named"
 
 [[example]]
 title   = "Describe a file"
 cmd     = "{gb}spike n1=100 d1=0.004 | {gb}in"
 expect  = "n1=100         d1=0.004"
+
+[[example]]
+title   = "A chunkstore answers the same question in the same shape"
+cmd     = "{gb}spike n1=6 n2=4 pack=y > c.rsf && {gb}convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && {gb}in c.zarr"
+expect  = "zarr v3 array, chunks of 3x2"
 
 [[param]]
 name = "json"

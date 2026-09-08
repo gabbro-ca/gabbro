@@ -40,7 +40,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
                        / 'python'))
 
-from gabbro.io import convert, rsf, segy, store, zarr_store   # noqa: E402
+from gabbro.io import convert, info, rsf, segy, store, zarr_store  # noqa: E402
 
 CHECKS = 0
 FAILED = 0
@@ -133,6 +133,36 @@ def main():
         check(g.history[0] == '# spike 1.2 n1:5'
               and len(g.history) == 3,
               f'history lost on the way back: {g.history}')
+
+        ## gbin's store report (the io.info module the C tool runs):
+        ## the axes in the C report's columns, the chunk grid, and
+        ## --json carrying keys and history.
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = info.main([str(z)])
+        text = out.getvalue()
+        check(rc == 0 and 'zarr v3 array' in text
+              and 'n1=5' in text and 'd1=0.0000001' in text
+              and 'esize=4 type=float' in text
+              and '60 elements 240 bytes' in text,
+              f'info text report wrong: {text!r}')
+        check('e-07' not in text, 'info report carries exponent form')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = info.main(['--json', str(z)])
+        import json as _json
+        doc = _json.loads(out.getvalue())
+        check(rc == 0 and doc['keys'].get('flag') == 'on'
+              and doc['history'][0].startswith('# spike')
+              and doc['chunks'] and doc['dtype'] == 'float32',
+              f'info json report wrong: {doc}')
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            rc = info.main([str(tmp / 'nothere.zarr')])
+        check(rc == 1 and 'no store there' in err.getvalue(),
+              'missing store did not fail by name')
 
         ## chunk= in rsf axis order; oversize chunks clip.
         zc = tmp / 'chunked.zarr'

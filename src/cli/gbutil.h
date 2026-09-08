@@ -59,4 +59,9 @@ void gbcli_set_argv0(const char *argv0);
  * the interpreter. only returns on failure, with 127. */
 int gbcli_exec_python(const char *tail, int argc, char **argv);
 
+/* the same seam as a child process: fork, exec the module, wait, and
+ * return its exit status, so a tool that handles several inputs can
+ * hand one of them to python and keep going (gbin on a zarr store). */
+int gbcli_run_python(const char *tail, int argc, char **argv);
+
 #endif /* GBUTIL_H */
