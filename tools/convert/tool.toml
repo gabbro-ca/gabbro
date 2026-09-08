@@ -136,7 +136,7 @@ doc  = "reading segy: the sample interval in seconds, for a file that states non
 [[param]]
 name = "chunk"
 type = "string"
-doc  = "writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking"
+doc  = "writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick"
 
 [[param]]
 name = "strict"

@@ -55,6 +55,27 @@ The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
 
+## Choosing chunks
+
+Chunking is a function of the questions the data will answer, not
+of the data: pick chunk extents so each typical read touches its
+data with small amplification (squarish across axes whose queries
+conflict, since a chunk is the smallest unit a read can fetch);
+scale them so a compressed chunk lands in roughly 1 to 64 MB
+(per-chunk request overhead sets the floor, read amplification and
+worker memory the ceiling); snap the extent of a fan-out axis to
+the parallel task size, because a chunk is also the atomicity unit
+two writers must never share; and keep a growing axis's extent
+finite so a continuous archive can append chunk by chunk. Unstated
+(`chunk=` absent), the library's automatic chunking chooses by
+size alone and knows nothing of access patterns, which is fine for
+small files and wrong for archives; rechunking later is a full
+read and rewrite, so the decision is worth making at write time. A
+chunking advisor (a `gb resources suggest` analog that reads a
+flow's declared access pattern and proposes a `chunk=`) is
+buildable future work; it would print advice to a human, never
+apply a default to data.
+
 ## Refusals
 
 - Writing onto an existing store replaces it whole (stale chunks

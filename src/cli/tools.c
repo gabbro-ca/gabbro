@@ -289,7 +289,9 @@ static const gb_param params_convert[] = {
       "that states none" },
     { "chunk",  "string", NULL,
       "writing zarr: samples per chunk, a comma list in RSF axis "
-      "order; unset means automatic chunking" },
+      "order; unset means automatic chunking, chosen by size alone. "
+      "the ChunkStore spec's Choosing chunks paragraph says how to "
+      "pick" },
     { "strict", "bool",   "true",
       "refuse nonzero bytes in unassigned header ranges; strict=n "
       "reads anyway and zeroes them on any later write" },

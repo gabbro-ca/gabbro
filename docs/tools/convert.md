@@ -53,7 +53,7 @@ a python3 with numpy on PATH.
 | `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key of the cube, else 1 (IBM) for float and 2 for int |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |
-| `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking |
+| `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick |
 | `strict=` | bool | true | refuse nonzero bytes in unassigned header ranges; strict=n reads anyway and zeroes them on any later write |
 
 ## Examples
