@@ -19,14 +19,14 @@ separate deliverable; nothing in this document waives it.
   his center's unpublished code, largely his own authorship, and
   gabbro may pull from it without the m8r-taint concern that bars
   Madagascar's own source.
-- The ruling holds for his files but **not uniformly for the
-  tree**: a spot check found at least two files carrying
-  University of Texas at Austin copyright headers (Madagascar's
-  copyright line, GPL), `agirard/Mbeamsteer_cpu.c` (2008) and
-  `agirard/Mdeburst_omp.c` (2004). Those cannot cross; their
-  algorithms get reimplemented from the literature instead. This
-  is exactly what the per-file audit exists to catch, so the
-  audit stays first.
+- A spot check found two files carrying University of Texas at
+  Austin copyright headers (Madagascar's copyright line, GPL),
+  `agirard/Mbeamsteer_cpu.c` (2008) and `agirard/Mdeburst_omp.c`
+  (2004). The maintainer's attestation of 2026-09-11 reads those
+  as pasted header boilerplate on code he wrote from scratch
+  (sect. 1), so the expected outcome is corrected headers, not
+  barred files; the per-file walkthrough at audit time confirms
+  each one. The audit stays first either way.
 - Recommended landing: single-purpose CPU programs become core
   registry tools through `tool.toml` and codegen, the pattern the
   56 existing tools set; the GPU kernels ride phase 7's CUDA
@@ -41,23 +41,48 @@ about m8r. Read as: his own unpublished authorship is his to
 relicense under Apache-2.0, and reading it does not breach the
 clean room the way reading Madagascar source would.
 
+The maintainer's attestation of 2026-09-11, which sets the
+audit's expectations without replacing it (his words: "we will
+need to go through each one when it is time"): he wrote these
+programs from scratch during his PhD at the University of
+Western Australia, while learning C, CUDA, and python; the UT
+Austin copyright headers (dated 2004 and 2008, predating that
+work) were copied in as boilerplate with the standard header
+block, not inherited from copied source. So the default reading
+per file is case B: the notice is wrong, the code is his, the
+audit corrects the header and records the attestation. He
+expects the same holds for the `jshragge/`, `yidan/`, and
+`MadeleineP/` directories. One algorithm-level note: the deburst
+method almost surely derives from Claerbout's Geophysical
+Estimation by Example (GEE), as applied to ambient data in
+Girard and Shragge (2020). A published textbook is a permitted
+source (CLEANROOM.md sect. 2), so that derivation is clean with
+a citation; the provenance line for the deburst tool cites GEE
+and the paper, with full citations pinned at audit time.
+
 Four limits, all discovered in the first hour of looking, all
 resolved by the audit the handoff already requires:
 
-1. **Some files are m8r-derived.** The UT Austin copyright header
-   is Madagascar's; files carrying it are GPL-encumbered
-   regardless of what tree they sit in. Found so far:
+1. **Some files carry m8r headers.** The UT Austin copyright
+   header is Madagascar's. Found so far:
    `agirard/Mbeamsteer_cpu.c`, `agirard/Mdeburst_omp.c` (and
    likely their siblings `Mdeburst_parallel.c`, `Mdeburst2.c`,
-   etc.). The audit greps the whole tree for such headers; those
-   files do not cross. Their capabilities (beam steering, IRLS
-   burst removal) come in as clean-room reimplementations from
-   the literature, per the standing rule.
+   etc.). Per the attestation above, the expected resolution is
+   a corrected header, but the walkthrough decides file by
+   file: a notice does not create ownership, and provenance is
+   what actually happened. Any file the walkthrough shows did
+   start life as a copy of m8r source stays out, and its
+   capability (beam steering, IRLS burst removal) comes in as a
+   clean-room reimplementation from the literature, per the
+   standing rule. The audit greps the whole tree for such
+   headers either way.
 2. **Not every directory is the maintainer's.** The tree has
    per-author directories (`jshragge/`, `yidan/`, `hsethi/`,
    `MadeleineP/`, `coren/`, and others). Unpublished does not
    mean unowned; anything pulled from another author's directory
-   needs that author's consent on record. Phase 7's interest is
+   needs that author's consent on record, and the case B
+   attestation for those files is each author's to give, not
+   the maintainer's to give for them. Phase 7's interest is
    almost entirely in `agirard/`, `utils/`, `claude/`, and
    `hvsr/`, which keeps this small.
 3. **`hvsr/` has an upstream.** It is a C/CUDA port of the IDL
@@ -85,8 +110,9 @@ are the m8r program names in the tree; gabbro names drop the
 **QC and preprocessing** (continuous data hygiene before
 correlation):
 
-- burst-noise removal (the `deburst` family; IRLS, the
-  m8r-derived variants reimplemented per sect. 1)
+- burst-noise removal (the `deburst` family; IRLS, algorithm
+  from Claerbout's GEE via Girard and Shragge 2020, headers
+  resolved per sect. 1)
 - window statistics and masking: `Mmeanmask`, `Mmedianmask`,
   `Mpercmask`, `Mrmsmute3`
 - window selection and compaction: `Mselectdata` (1/2/3),
@@ -118,7 +144,7 @@ correlation):
   (Bessel-function phase velocity, the SPAC route)
 
 **Array methods**: beam steering (`Mbeamsteer_cpu`,
-`Mbeamsteer_uwa`; reimplement per sect. 1).
+`Mbeamsteer_uwa`; headers resolved per sect. 1).
 
 **HVSR** (`hvsr/`): multitaper H/V spectral ratio with per-window
 STA/LTA rejection and log-mean stacking; OpenMP CPU and CUDA

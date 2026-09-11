@@ -46,9 +46,11 @@ Standing rulings that shape this phase:
   `docs/design/passive-suite.md` is the scope map, the ruling's
   limits, and the verification anchors. His ruling: the tree is
   unpublished and his own, so pulling from it is not an m8r
-  concern; the audit below still runs per file because a spot
-  check already found UT Austin (m8r) headers on at least two
-  files, which do not cross.
+  concern. A spot check found UT Austin (m8r) headers on at
+  least two files; his attestation of 2026-09-11 reads those as
+  pasted boilerplate on from-scratch code from his UWA PhD, so
+  the expected fix is corrected headers, confirmed file by file
+  when the audit below runs.
 
 ## 2. The shape of the work
 
