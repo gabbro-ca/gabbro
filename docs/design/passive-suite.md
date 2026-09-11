@@ -101,6 +101,21 @@ gabbro author, so his relicensed code is original work of the
 authors), `derived from <upstream>, <license>` with a
 `third_party` manifest for the O'Connell-derived HVSR core.
 
+One more record the audit keeps: authorship offers for the
+Seismica software report (drafted in `~/gabbro_pub`, outside
+this repo). The maintainer's rule of 2026-09-11: an authorship
+offer follows every provenance header that names an external
+upstream author; offers are opt-in, and a declined offer
+becomes an acknowledgment. Author ordering: direct committers
+first, by lines added; ported-from authors after, ordered among
+themselves by the line count of the gabbro tools whose
+provenance names them. Relicensing consent (limit 2 above) and
+the authorship offer are separate questions asked in the same
+conversation, so the audit records both per upstream author:
+consent given, offer made, offer's answer. This covers the
+`hvsr/` O'Connell derivation and any port credited to another
+center author.
+
 ## 2. Inventory
 
 By workflow stage, which is also the ANT chain in order. Names
