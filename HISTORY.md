@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1dc29c0` (2026-09-10) docs: the passive suite (interferometry, dispersion, hvsr, ant) is committed phase 7 scope
 - `cdb671f` (2026-09-08) docs: the pyvista assessment, filed under design
 - `7977a94` (2026-09-08) docs: the phase 6 gate is passed and recorded, and phase 7 has its prompt
 - `216fd6e` (2026-09-08) in: a chunkstore answers the same question in the same shape
