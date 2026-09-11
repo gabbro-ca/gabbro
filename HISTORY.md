@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8568105` (2026-09-11) docs: authorship offers follow provenance headers; record the ordering rule
 - `4e7fa04` (2026-09-11) docs: record the cwp_cteam authorship attestation and the gee deburst provenance
 - `1dc29c0` (2026-09-10) docs: the passive suite (interferometry, dispersion, hvsr, ant) is committed phase 7 scope
 - `cdb671f` (2026-09-08) docs: the pyvista assessment, filed under design
