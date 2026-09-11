@@ -39,6 +39,16 @@ Standing rulings that shape this phase:
   open to the PyVista author (his read: PyVista already has what
   is needed) and will supply material. The no-window rule applies
   to 3D too.
+- **The passive suite is committed scope** (the maintainer's
+  directive of 2026-09-10): the interferometry, dispersion,
+  HVSR, and ANT programs in `~/CWP_CTEAM` come into this phase,
+  with the chain as a phase 8 example.
+  `docs/design/passive-suite.md` is the scope map, the ruling's
+  limits, and the verification anchors. His ruling: the tree is
+  unpublished and his own, so pulling from it is not an m8r
+  concern; the audit below still runs per file because a spot
+  check already found UT Austin (m8r) headers on at least two
+  files, which do not cross.
 
 ## 2. The shape of the work
 
@@ -64,7 +74,11 @@ after:
   su-license-audit analog: do it first, record it in
   `docs/design/`, and nothing crosses until it is written down
   (`CLEANROOM.md` sect. 3 forms apply; his own authorship
-  simplifies but does not waive the provenance record).
+  simplifies but does not waive the provenance record). The
+  scope of what comes across, and the known audit landmines
+  (m8r-headered files, other authors' directories, the HVSR
+  upstream, vendored blobs), are in
+  `docs/design/passive-suite.md`.
 - **Where Marmousi comes from**: public mirrors rot (phase 6
   spent a day on dead Teapot/Stratton buckets); pin a source and
   a hash in the review packet the day it is first fetched.
@@ -118,11 +132,18 @@ own, to respect from day one:
    measurement, then **3D acoustic**, then **elastic**.
 4. **RTM** in `gabbro-image` on Marmousi, the published-image
    exit.
-5. **CUDA backends** (after the audit; the roofline exit), CPU/GPU
+5. **The passive CPU tools** (after the audit; they need no GPU
+   and no new repo): the QC chain, cross-correlation, dispersion
+   transforms and pickers, HVSR, straight-ray tomography, each
+   through `tool.toml` with the verification anchors of
+   `docs/design/passive-suite.md` sect. 4. This line of work is
+   independent of the FD kernels; interleave freely.
+6. **CUDA backends** (after the audit; the roofline exit), CPU/GPU
    agreement gated in ci wherever a GPU runner exists, locally
-   otherwise.
-6. **ETRI** per the imaging ruling, shaped with the maintainer.
-7. Carried follow-ups, whenever their triggers fire: the real-IBM
+   otherwise. The GPU correlators and HVSR port land here, in
+   whatever repo the layout decision picked.
+7. **ETRI** per the imaging ruling, shaped with the maintainer.
+8. Carried follow-ups, whenever their triggers fire: the real-IBM
    spot-check (phase 6 review sect. 8.1) on the first format-1
    line at hand; the Wendian battery when the cluster returns;
    pet-peeve 18 when the slurm findings land; `--cas` on a flow
