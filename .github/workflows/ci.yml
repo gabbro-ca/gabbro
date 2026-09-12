@@ -8,15 +8,26 @@
 
 name: ci
 
+## docs-only pushes skip ci entirely: the executed-example and
+## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
+## touching only markdown exercises nothing those runs would catch.
+## the macos leg of c-core runs on the nightly schedule alone
+## (macos minutes bill at 10x); every other job skips the schedule.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 9 * * *'
 
 jobs:
   policy-gates:
     name: policy gates
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       ## full history: the header gate reads each file's written and
@@ -93,13 +104,15 @@ jobs:
   ## the corpus round-trip is deliberately absent: the corpus is real
   ## user data and is never committed (PLAN.md sect. 5.5). it runs
   ## locally via `make corpus CORPUS=<dir>` or -DGB_CORPUS_DIR=<dir>.
+  ## on push and pull_request this job runs on ubuntu alone; the
+  ## nightly schedule runs the macos leg, whose minutes bill at 10x.
   c-core:
     name: c core (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ github.event_name == 'schedule' && fromJSON('["macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v5
 
@@ -251,6 +264,7 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -344,6 +358,7 @@ jobs:
   ## docker-free 2026-09-01.
   slurm:
     name: real slurm end to end
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -395,6 +410,7 @@ jobs:
 
   sanitizers:
     name: asan + ubsan
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
