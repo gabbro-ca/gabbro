@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `540e548` (2026-09-11) adr 0007: amend with the staged path, notebook first, native windows later
 - `00943c9` (2026-09-11) ci: skip docs-only pushes, run the macos leg nightly
 - `8568105` (2026-09-11) docs: authorship offers follow provenance headers; record the ordering rule
 - `4e7fa04` (2026-09-11) docs: record the cwp_cteam authorship attestation and the gee deburst provenance
