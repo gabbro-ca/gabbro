@@ -61,7 +61,45 @@ This supersedes the "Windows is best-effort" line in `PLAN.md` sect.
 - Reopening trigger: a named user with a funded need, or a contributor
   who brings both the shim and a commitment to maintain the CI job.
 
+## Amendment, 2026-09-11: notebook first, native Windows later
+
+Colleague questions about Windows prompted a re-examination. Two
+findings shape the answer without reopening the decision above.
+
+First, the Python surface already runs in a notebook, verified
+2026-09-11 against the working tree: `gabbro.open` returns the
+memmap-backed store, `gabbro.plot.grey` draws onto whatever
+matplotlib backend the notebook has active (the library never
+chooses one; only the CLI plot tools force Agg), and `flow.run()`
+with no target is the programmatic execution entry, so a flow
+declares and runs from a cell without the `gb` CLI. The C tools
+still do the work as subprocesses, so a notebook session needs the
+built binaries on `PATH` and `GB_DATAPATH` set, same as a terminal.
+
+Second, the Windows cost is not uniform across the codebase. The
+pipes are portable (`proc.py` chains `subprocess.Popen` directly,
+no shell), and the blockers are CLI-adjacent: the `argv[0]`
+multicall dispatch, binary stream modes on stdin/stdout, a
+`fork()`, and the `fd_path` redirect resolution. The Python slice
+(`gabbro.io`, `gabbro.plot`, `gabbro.flow`) has no such blocker;
+`mmap` and `Popen` are portable as written.
+
+**The ruling: staged.** Notebook use is promoted from "happens to
+work" to a supported path: a documented recipe (natural phase 8
+home, alongside the tutorials), a CI smoke test that opens a file,
+plots to Agg, and runs a flow from Python, and packaging such that
+`pip install` plus the built binaries is a working notebook
+session. Native Windows stays deferred exactly as decided above,
+but when the reopening trigger fires, the port proceeds Python
+slice first (Windows wheels for io, plot, and flow) and the CLI
+shim work last. The notebook work adds no Windows-conditional
+code paths; this amendment records the ordering so effort lands on
+the cheap, high-value slice first.
+
 ## References
 
 - `PLAN.md` sect. 5.3 (multicall binary), sect. 7.2 (build), sect. 8
   (Phase 1 exit), sect. 11 item 6.
+- `python/gabbro/plot/__init__.py` (backend-neutral import),
+  `python/gabbro/flow/graph.py` (`flow.run()` execution entry),
+  `python/gabbro/flow/proc.py` (shell-free pipeline spawn).
