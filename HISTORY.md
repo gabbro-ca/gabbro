@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e86d6d7` (2026-09-13) handoff: local gpu execution is a phase 7 requirement, cpu fallback speaks
 - `8d20f08` (2026-09-13) adr 0014: three sibling repos, a core pin, core keeps the tooling
 - `d7fb997` (2026-09-12) ci: a newer push cancels the previous run in flight
 - `803d8f0` (2026-09-12) ci: sanitizers return to the github runner; wendian lacks the asan rpms
