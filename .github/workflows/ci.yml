@@ -11,11 +11,11 @@ name: ci
 ## docs-only pushes skip ci entirely: the executed-example and
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
-## the macos leg of c-core runs on the project's self-hosted arm64
-## mac, which bills no minutes, so it runs on every push and the
-## old nightly schedule for it is gone. the linux jobs stay on
-## github-hosted ubuntu (1x minutes, inside the free allowance)
-## until a self-hosted linux runner is registered and idle.
+## every job but slurm runs on the project's self-hosted runners
+## (the arm64 mac and the wendian rocky 9 box), which bill no
+## minutes; both c-core legs run on every push and the old nightly
+## schedule for the macos leg is gone. slurm needs root and apt,
+## so it alone stays github-hosted.
 on:
   push:
     branches: [main]
@@ -28,7 +28,7 @@ on:
 jobs:
   policy-gates:
     name: policy gates
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
@@ -104,8 +104,8 @@ jobs:
   ## the corpus round-trip is deliberately absent: the corpus is real
   ## user data and is never committed (PLAN.md sect. 5.5). it runs
   ## locally via `make corpus CORPUS=<dir>` or -DGB_CORPUS_DIR=<dir>.
-  ## both legs run on every push and pull_request; the macos leg is
-  ## pinned to the self-hosted mac by label.
+  ## both legs run on every push and pull_request, each pinned to
+  ## its self-hosted runner by label.
   c-core:
     name: c core (${{ matrix.leg }})
     runs-on: ${{ matrix.labels }}
@@ -114,7 +114,7 @@ jobs:
       matrix:
         include:
           - leg:    linux
-            labels: ubuntu-latest
+            labels: [self-hosted, Linux]
           - leg:    macos
             labels: [self-hosted, macOS]
     steps:
@@ -136,7 +136,11 @@ jobs:
       ## the python package implements the format a second time, so the
       ## two implementations are held against each other. ADR 0009 makes
       ## this a condition of that decision, not a follow-up to it.
+      ## setup-python's macos builds hardcode the hosted tool cache
+      ## under /Users/runner, which a self-hosted mac denies; the mac
+      ## leg uses the runner machine's own python 3.12 instead.
       - uses: actions/setup-python@v6
+        if: matrix.leg == 'linux'
         with:
           python-version: '3.12'
 
@@ -268,7 +272,7 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - uses: actions/checkout@v5
 
@@ -359,8 +363,8 @@ jobs:
   ## real workers, and a resume that finds nothing to do. this is
   ## the phase 4 criterion's "containerized-Slurm ci test", ruled
   ## docker-free 2026-09-01. it needs root and apt, so it stays
-  ## github-hosted even once the other linux jobs move to a
-  ## self-hosted runner.
+  ## github-hosted; the self-hosted linux runner is an hpc login
+  ## node with neither.
   slurm:
     name: real slurm end to end
     runs-on: ubuntu-latest
@@ -414,7 +418,7 @@ jobs:
 
   sanitizers:
     name: asan + ubsan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     steps:
       - uses: actions/checkout@v5
 
@@ -433,7 +437,7 @@ jobs:
 
   dco:
     name: DCO sign-off check
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux]
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v5
