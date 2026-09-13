@@ -8,6 +8,12 @@
 
 name: ci
 
+## a new push to the same branch cancels the still-running ci of
+## the previous push instead of letting both finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 ## docs-only pushes skip ci entirely: the executed-example and
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
