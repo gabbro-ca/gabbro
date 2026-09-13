@@ -11,8 +11,11 @@ name: ci
 ## docs-only pushes skip ci entirely: the executed-example and
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
-## the macos leg of c-core runs on the nightly schedule alone
-## (macos minutes bill at 10x); every other job skips the schedule.
+## the macos leg of c-core runs on the project's self-hosted arm64
+## mac, which bills no minutes, so it runs on every push and the
+## old nightly schedule for it is gone. the linux jobs stay on
+## github-hosted ubuntu (1x minutes, inside the free allowance)
+## until a self-hosted linux runner is registered and idle.
 on:
   push:
     branches: [main]
@@ -21,13 +24,10 @@ on:
       - '*.md'
   pull_request:
     branches: [main]
-  schedule:
-    - cron: '17 9 * * *'
 
 jobs:
   policy-gates:
     name: policy gates
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       ## full history: the header gate reads each file's written and
@@ -104,15 +104,19 @@ jobs:
   ## the corpus round-trip is deliberately absent: the corpus is real
   ## user data and is never committed (PLAN.md sect. 5.5). it runs
   ## locally via `make corpus CORPUS=<dir>` or -DGB_CORPUS_DIR=<dir>.
-  ## on push and pull_request this job runs on ubuntu alone; the
-  ## nightly schedule runs the macos leg, whose minutes bill at 10x.
+  ## both legs run on every push and pull_request; the macos leg is
+  ## pinned to the self-hosted mac by label.
   c-core:
-    name: c core (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: c core (${{ matrix.leg }})
+    runs-on: ${{ matrix.labels }}
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ github.event_name == 'schedule' && fromJSON('["macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
+        include:
+          - leg:    linux
+            labels: ubuntu-latest
+          - leg:    macos
+            labels: [self-hosted, macOS]
     steps:
       - uses: actions/checkout@v5
 
@@ -264,7 +268,6 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -355,10 +358,11 @@ jobs:
   ## same test a real site runs drives a real array, real afterok,
   ## real workers, and a resume that finds nothing to do. this is
   ## the phase 4 criterion's "containerized-Slurm ci test", ruled
-  ## docker-free 2026-09-01.
+  ## docker-free 2026-09-01. it needs root and apt, so it stays
+  ## github-hosted even once the other linux jobs move to a
+  ## self-hosted runner.
   slurm:
     name: real slurm end to end
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -410,7 +414,6 @@ jobs:
 
   sanitizers:
     name: asan + ubsan
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
