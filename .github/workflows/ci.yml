@@ -11,11 +11,12 @@ name: ci
 ## docs-only pushes skip ci entirely: the executed-example and
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
-## every job but slurm runs on the project's self-hosted runners
-## (the arm64 mac and the wendian rocky 9 box), which bill no
-## minutes; both c-core legs run on every push and the old nightly
-## schedule for the macos leg is gone. slurm needs root and apt,
-## so it alone stays github-hosted.
+## every job but slurm and sanitizers runs on the project's
+## self-hosted runners (the arm64 mac and the wendian rocky 9
+## box), which bill no minutes; both c-core legs run on every push
+## and the old nightly schedule for the macos leg is gone. slurm
+## needs root and apt, and wendian lacks the sanitizer runtime
+## rpms (root to install), so those two stay github-hosted.
 on:
   push:
     branches: [main]
@@ -422,9 +423,12 @@ jobs:
           scontrol show node || true
           sudo tail -n 50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
 
+  ## github-hosted: the self-hosted rocky 9 box has neither the
+  ## libasan/libubsan rpms nor a toolset module that bundles them,
+  ## and installing needs root.
   sanitizers:
     name: asan + ubsan
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
 
