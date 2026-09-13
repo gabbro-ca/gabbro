@@ -51,6 +51,22 @@ Standing rulings that shape this phase:
   pasted boilerplate on from-scratch code from his UWA PhD, so
   the expected fix is corrected headers, confirmed file by file
   when the audit below runs.
+- **Local GPU execution is a requirement, not an option** (the
+  maintainer's directive of 2026-09-13): the kernels are
+  gpu-bound, not scheduler-bound. A GPU tool runs on any machine
+  with a card through the local pool (a linux workstation;
+  windows via WSL2 CUDA passthrough) and never assumes SLURM.
+  Design consequences: a device story at the `tool.toml` level
+  (auto-detect with cpu fallback), a gpu-weighted resource in
+  the pool's admission alongside the cpu-weighted one (PLAN
+  sect. 6.5), and the cpu/gpu agreement gate runnable on any
+  gpu workstation, not only the cluster. A GPU tool that falls
+  back to cpu says so on stderr, once per run, with the reason
+  (no device found, not a cuda build); a silent fallback is a
+  bug. Macs have no CUDA path and run the cpu twin the
+  agreement gate already mandates; metal kernels are a
+  cherry-on-top option if ever wanted, never promised and
+  never blocking.
 
 ## 2. The shape of the work
 
