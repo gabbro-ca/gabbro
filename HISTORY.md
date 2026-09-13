@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d7fb997` (2026-09-12) ci: a newer push cancels the previous run in flight
 - `803d8f0` (2026-09-12) ci: sanitizers return to the github runner; wendian lacks the asan rpms
 - `35e98df` (2026-09-12) ci: setup-python only on github-hosted runners; self-hosted use their own
 - `9eaf1f4` (2026-09-12) ci: the linux jobs move to the wendian runner; setup-python skips the mac
