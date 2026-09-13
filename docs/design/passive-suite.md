@@ -116,6 +116,14 @@ consent given, offer made, offer's answer. This covers the
 `hvsr/` O'Connell derivation and any port credited to another
 center author.
 
+The walkthrough's format, settled 2026-09-13 alongside the
+repo-layout decision (ADR 0014): fully live, the maintainer
+attesting file by file in the session. The order of operations
+protects the clean room: the header grep over the whole tree runs
+first, and a file it flags stays unread by the agent until the
+maintainer's attestation for that file is on record; only then is
+the file opened and its row of the audit table written.
+
 ## 2. Inventory
 
 By workflow stage, which is also the ANT chain in order. Names
