@@ -36,8 +36,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      ## setup-python has prebuilt pythons for github's ubuntu and
+      ## macos images only; the self-hosted runners (rocky 9, the
+      ## mac) use their machine's own python 3.12 instead.
       - name: set up python
         uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
 
@@ -136,11 +140,12 @@ jobs:
       ## the python package implements the format a second time, so the
       ## two implementations are held against each other. ADR 0009 makes
       ## this a condition of that decision, not a follow-up to it.
-      ## setup-python's macos builds hardcode the hosted tool cache
-      ## under /Users/runner, which a self-hosted mac denies; the mac
-      ## leg uses the runner machine's own python 3.12 instead.
+      ## setup-python cannot serve a self-hosted runner here: its
+      ## macos builds hardcode the hosted tool cache under
+      ## /Users/runner, and it prebuilds no python for rocky 9. both
+      ## legs use their machine's own python 3.12 instead.
       - uses: actions/setup-python@v6
-        if: matrix.leg == 'linux'
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
 
@@ -277,6 +282,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
 
