@@ -100,12 +100,14 @@ Newest entries appear at the top of each section.
 - `e8eef53` (2026-09-07) convert: one tool, the pair named, backed by the python converter
 - `97f6ce8` (2026-09-07) io: segy from python, exact both ways, with the gate in ci from day one
 - `6c1bca2` (2026-09-07) specs: the segy reel header tail and the conversion rules, from the standards
+- `8484183` (2026-09-07) docs: the phase 5 gate is passed and recorded
 - `adcbaae` (2026-09-07) docs: the phase 6 handoff, and the readme points at it
 - `7d1f05a` (2026-09-07) docs: the manual states the two kinds of name explicitly
 - `ccb959f` (2026-09-07) docs: the review packet's commands run from the build tree
 - `97065c1` (2026-09-06) docs: the review packet records the verified runs
 - `7552bfa` (2026-09-06) docs: the phase 5 review packet
 - `e739092` (2026-09-06) docs: six pet-peeve rows for the phase 5 refusal audit
+- `ff704e4` (2026-09-06) docs: make manual builds the pdf, pet-peeve 21 retired
 - `fd3c872` (2026-09-06) Merge work-c: the pdf manual and the segy rev 1 rows
 - `834393b` (2026-09-06) docs: segy-v1 gains the rev 1 trace header rows
 - `475a75a` (2026-09-06) docs: the manual builds as one searchable pdf
