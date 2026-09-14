@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0af09da` (2026-09-14) reserve_pypi_names: skip names pypi already holds
 - `7ca5e43` (2026-09-13) plan: implement adr 0015, wave and imaging become phase 11
 - `67e5265` (2026-09-13) adr 0016: the package family gains gabbro-passive and gabbro-inversion
 - `ce26188` (2026-09-13) adr 0015: phase 7 leads with the passive and gpu work
