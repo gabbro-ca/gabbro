@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ca5e43` (2026-09-13) plan: implement adr 0015, wave and imaging become phase 11
 - `67e5265` (2026-09-13) adr 0016: the package family gains gabbro-passive and gabbro-inversion
 - `ce26188` (2026-09-13) adr 0015: phase 7 leads with the passive and gpu work
 - `9d03b96` (2026-09-13) docs: pin the seg/eage overthrust model, retire marmousi as the gate
