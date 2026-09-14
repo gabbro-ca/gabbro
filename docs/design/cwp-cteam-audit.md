@@ -109,11 +109,16 @@ citation hygiene plus one licensing constraint on the ANT work
 
 **The remaining audit streams, both phase 7 critical path:**
 
-8a. **Three unscanned directories**: `cameron/`, `jihyun/`,
-    `tugrul/`, never named anywhere in this audit before
-    2026-09-14. Not known to be on a phase 7 path, but the audit
-    cannot claim whole-tree coverage until the header grep has
-    run over them. Filenames only until it has.
+8a. ~~Three unscanned directories.~~ **SCANNED 2026-09-14**,
+    header grep only. `tugrul/` is empty. `jihyun/` is three tiny
+    headerless `M*.c` files, flagged by the new rule, and its
+    capability is already in gabbro's registry, so nothing is
+    wanted. `cameron/` is Cameron Powell's viscoelastic and
+    elastic FD work, flagged and held because it contains
+    `Mewefd2d_cam.f90`, and it is phase 11. **Whole-tree
+    directory coverage is now complete.** One new ask: Powell's
+    thesis citation, for the phase 11 viscoelastic anchor, and
+    Powell joins the offer list.
 8b. **`ifdgfield/` needs its own rows.** Davis's I-FDG
     implementation, ~13 C programs and cores plus three python
     pickers, literature route available via Davis and others
@@ -159,6 +164,77 @@ grant; per-file attestation on the UWA notices; the `MexCorr`
 mis-inventory; Mines ownership of `cullenyoung/`; and, as a
 consequence of all of them, the Mines and UWA code grants are on
 nobody's critical path today.
+
+## The last three directories, scanned 2026-09-14
+
+Header grep only, per sect. 1. No file body in any of the three has
+been read.
+
+### `tugrul/`: empty
+
+One file, `tugrul/README`, whose entire contents are the word
+"hello". The maintainer's account is confirmed: nothing was ever
+pushed. **Closed, nothing to audit.**
+
+### `jihyun/`: flagged and held, and nothing is wanted from it
+
+Three small C programs plus a README and an m8r `SConstruct`:
+`Mdelta.c` (63 lines), `MtempSum.c` (98), `Matan2.c` (98). The
+header grep finds **no copyright, no GPL text, no author line and
+no derivation claim**. The only marker in any of them is
+`#include <rsf.h>`.
+
+**That is the cullenyoung shape exactly, so the rule tightened
+earlier today fires on its first real case: headerless `M*.c`
+including `rsf.h` is flagged and stays unread.** The rule was
+written hours before this directory was looked at, and it caught
+it. Bodies unread pending attestation.
+
+The practical point is that it does not matter. A delta generator,
+a temporal sum and an `atan2` are covered by gabbro's existing
+registry, which already ships `spike`, `stack` and `math`.
+**Recommended verdict: nothing wanted, do not read.** The
+maintainer's expectation that `jihyun/` holds nothing new is
+consistent with the filenames and the line counts, and confirming
+it further would cost a clean-room read for no gain.
+
+### `cameron/`: flagged and held, phase 11, and one loose end closed
+
+Twenty-two files, Cameron Powell: 18 Fortran 90, two C, one header,
+one `SConstruct`. Viscoelastic and elastic finite-difference
+modelling with damping absorbing boundaries, in 2-D and 3-D, in
+both standard and fully staggered grid (`fsg`) variants at second
+and fourth order (`O2`, `O4`).
+
+Every `.f90` carries `! AUTHOR : CAMERON POWELL` and **nothing
+else**: no copyright line, no GPL block, no declared derivation.
+`Mviscoe2d_dabc_C.c` mentions the RSF library as its I/O, which
+describes use of the API, not a derivation.
+
+**Flagged and held, on the filenames alone.** The directory
+contains `Mewefd2d_cam.f90` and `ewefd2d_utils.f90`, and `ewefd*`
+is one of the five program families the first-pass scan identified
+as declaring Madagascar derivation elsewhere in the tree. The
+`_cam` suffix follows the same pattern as the `_cullen` suffix on
+the two `cwp_gpu` files. A filename matching an m8r module, with an
+author line and no provenance statement, is a stronger hazard
+signal than `cullenyoung/` gave, not a weaker one. Bodies unread.
+
+This is phase 11 regardless: elastic and viscoelastic FD modelling
+is `gabbro-wave`, after 1.0. So nothing here is on the phase 7
+path and the hold costs nothing now.
+
+**One loose end closes.** The audit records that
+`claude/VISCOE2D_DEV_NOTES_PHASEB.md` and
+`claude/viscoe2d_gpu_mfd_dabc.cu` refer to "thesis Fig 4.7" and a
+"thesis-optimal ndab=3" for the damping and absorbing boundary
+work, noted at the time as "a different thesis and a different
+person". **That person is Cameron Powell and `ndab` is the damping
+absorbing boundary parameter of this directory.** The `claude/`
+viscoelastic GPU work is downstream of `cameron/`, which means the
+phase 11 viscoelastic line needs Powell's thesis as its literature
+anchor and Powell on the authorship offer list. Ask the maintainer
+for the thesis citation.
 
 ## Cleaning up the tree: do it after, not before
 
@@ -221,7 +297,8 @@ Per-directory GPL-text counts: `cwp_gpu` 198, `jshragge` 67,
 `yikang` 1, `daniel` 1. `cullenyoung` does not appear: it has no
 license text of any kind (see below).
 
-**Coverage gap, found 2026-09-14 and it is the same gap twice.**
+**Coverage gap, found 2026-09-14, and closed the same day; see
+"The last three directories" below.**
 That table lists only directories that carry license text, so a
 directory with no headers at all is invisible in it. `cullenyoung`
 was the first case. A directory listing at the pinned commit shows
