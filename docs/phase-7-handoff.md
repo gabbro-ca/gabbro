@@ -1,5 +1,29 @@
 # Phase 7 handoff
 
+> **Status, 2026-09-13: partly superseded by ADR 0015.** This
+> document was written at the close of phase 6, when phase 7 was
+> the heavy-kernel phase. Phase 7 is now the passive suite and its
+> GPU kernels; the wave, RTM, and ETRI work moved to phase 11,
+> after 1.0.
+>
+> What still binds: sect. 1's standing rulings, sect. 3's
+> verification battery, and sect. 4's rules, all unchanged.
+> Sect. 2's repo-layout question is settled by ADR 0014, and its
+> test-model question by `docs/design/overthrust-model-pin.md`.
+> The CWP_CTEAM audit requirement is not merely still live, it is
+> now the critical path.
+>
+> What has moved to phase 11: sect. 2's FD/RTM framing and exit,
+> and steps 2, 3, 4, 6, and 7 of sect. 5's suggested order. Step
+> 1 (the audit) and step 5 (the passive CPU tools) are phase 7,
+> and the GPU correlators join them. A replacement handoff is
+> written when phase 7 opens.
+>
+> One consequence sect. 1's imaging ruling does not anticipate:
+> the `CWP_CTEAM` ETRI code declares itself a derivative of
+> Madagascar's `efdtri3d`, so it cannot be imported and must be
+> reimplemented from the literature.
+
 The prompt for whoever runs phase 7, human or agent: paste or read
 this first. Written 2026-09-08 at the close of phase 6
 (`docs/phase-6-review.md` is that gate's packet; its sect. 8 is the

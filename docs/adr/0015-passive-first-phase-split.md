@@ -38,8 +38,16 @@ goes.
 ## Decision
 
 **Phase 7 becomes the passive and GPU phase. The wave and imaging
-work becomes phase 9**, after the existing phase 8 (narrative
-documentation and reproducible examples), which is unaffected.
+work becomes phase 11, after 1.0.** Phases 8, 9, and 10 (narrative
+documentation, the website, and the 1.0 release) are untouched and
+keep their numbers.
+
+The placement follows from what gabbro is. If the centre of mass is
+passive and continuous data, then 1.0 ships that framework, and FD
+modeling, RTM, and ETRI are 1.x capability work. Putting them before
+1.0 would hold the release behind kernels the codebase does not need
+in order to be useful, and would renumber three finishing phases to
+do it.
 
 ### Phase 7, restated
 
@@ -58,7 +66,7 @@ CPU and GPU cross-correlation agree to a tolerance stated in the
 spec; and the GPU correlator meets a roofline target stated per
 kernel class (see Consequences).
 
-### Phase 9, carried forward unchanged in substance
+### Phase 11, carried forward unchanged in substance
 
 2D/3D acoustic and elastic FD modeling with absorbing boundaries
 in `gabbro-wave`; RTM and ETRI in `gabbro-image`; CUDA backends;
@@ -69,7 +77,7 @@ criterion of `docs/design/overthrust-model-pin.md`; the GPU
 kernel reaches 60 percent of roofline on an A100/H100; CPU and
 GPU agree to rtol 1e-4.
 
-`gabbro-wave` and `gabbro-image` are not scaffolded until phase 9
+`gabbro-wave` and `gabbro-image` are not scaffolded until phase 11
 opens. Their PyPI names stay reserved meanwhile.
 
 ## Consequences
@@ -97,7 +105,7 @@ opens. Their PyPI names stay reserved meanwhile.
   station pairs is high arithmetic intensity and behaves closer
   to a batched GEMM; the FFT route is bound differently again.
   Phase 7 states its own target against a measured roofline for
-  the correlator as built, and does not inherit phase 9's number.
+  the correlator as built, and does not inherit phase 11's number.
 - **The Overthrust pin holds and gains value.** The canonical AWS
   bucket is already dead; deferring imaging lengthens the gap
   before first use, which is an argument for having pinned early,
@@ -109,5 +117,11 @@ opens. Their PyPI names stay reserved meanwhile.
   models the data and `gabbro-image` migrates it with the same
   scheme. It is not in any exit criterion and never runs in ci.
   Overthrust remains the gate.
-- Phase 8 is untouched. Its ANT-chain example now follows the
-  phase that produces it, which is the more natural order.
+- Phase 8 is untouched, and its ANT-chain example now follows the
+  phase that produces it, which is the more natural order. Its
+  "ADRs backfilled for every decision made in Phases 0 through 7"
+  requirement is unaffected, since phase 7 still precedes it.
+- **1.0 no longer implies a modeling or imaging capability.** That
+  is the substantive half of this decision and should be stated
+  plainly in any release messaging: gabbro 1.0 is a passive and
+  continuous processing framework.

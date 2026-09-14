@@ -442,9 +442,13 @@ One executable, `gb`, plus argv[0] dispatch. `gbwindow` is a symlink (or a 40-by
 
 `fft1` `fft3` `bandpass` `filter` `deconvolution` (`pef`, `deco`) `envelope` `hilbert` `agc` `gain` `taper` `resamp` `stretch` `radon` `slant` `dip` `pwd` (plane-wave destruction) `pwsmooth` `mutter` `nmo` `inmo` `velan` `vscan` `dix` `stolt` `kirchhoff`/`kirmig` `phaseshift` `gazdag` `wavelet` `ricker` `convolve` `correlate` `threshold` `soft`/`hard` `clip` `histogram` `quantile`
 
-**Tier 3 (Phase 7).** Heavy kernels, GPU.
+**Tier 3 (Phases 7 and 11).** Heavy kernels, GPU. Split by ADR 0015.
 
-FD acoustic/elastic modeling (2D/3D), RTM, one-way migration, LSRTM, FWI gradient. These are separate packages (`gabbro-wave`, `gabbro-fwi`) that depend on the core. Do not put them in the core repo.
+*Phase 7, the passive kernels.* GPU cross-correlation and HVSR, in `gabbro-passive`. The CPU passive programs are not Tier 3 at all: they are single-purpose registry tools and land in the core, per `docs/design/passive-suite.md` sect. 3.
+
+*Phase 11, the wave and imaging kernels.* FD acoustic/elastic modeling (2D/3D), RTM, ETRI, one-way migration, LSRTM, FWI gradient, in `gabbro-wave`, `gabbro-image`, and `gabbro-inversion` (ADR 0016).
+
+All of these are separate packages that depend on the core. Do not put them in the core repo.
 
 **Explicitly out of scope forever:** anything Vplot, anything X11, anything that opens a window.
 
@@ -961,13 +965,13 @@ PocketFFT integration, `fft1`/`fft3`, filtering, deconvolution, NMO/velocity ana
 
 **Exit:** round-trip a public SEG-Y dataset (e.g. a Teapot Dome or Stratton line) to RSF, to Zarr, and back, with byte-identical trace binaries and no header loss. Plots reproduce a published figure qualitatively.
 
-### Phase 7: Heavy kernels
+### Phase 7: The passive suite and its GPU kernels
 
-Separate repos. `gabbro-wave` (2D/3D acoustic and elastic FD modeling, absorbing boundaries), `gabbro-image` (Kirchhoff, phase-shift, Stolt, RTM). CUDA backends. MPI domain decomposition where warranted.
+The QC and preprocessing chain, CPU and GPU cross-correlation, correlation post-processing, dispersion transforms and pickers, HVSR, and straight-ray ambient-noise tomography. Ported from the maintainer's `CWP_CTEAM` tree after its per-file provenance audit, which is this phase's blocking prerequisite; scope, limits, and landing map in `docs/design/passive-suite.md`.
 
-Also the passive suite (ambient-noise interferometric cross-correlation, dispersion extraction and picking, HVSR, straight-ray ambient-noise tomography), ported from the maintainer's `CWP_CTEAM` tree after its per-file provenance audit; scope, limits, and landing map in `docs/design/passive-suite.md`. CPU tools land in the core registry; the GPU correlators ride the CUDA-backend work.
+CPU programs land as core registry tools through `tool.toml` and codegen. The GPU cross-correlation and HVSR kernels land in `gabbro-passive` (ADR 0014), the first sibling repo scaffolded.
 
-**Exit:** RTM on the SEG/EAGE Overthrust model meets the imaging criterion recorded in `docs/design/overthrust-model-pin.md`. GPU kernel achieves ≥ 60% of roofline on an A100/H100. CPU/GPU agree to `rtol=1e-4`. The ambient-noise chain (QC, correlation, stacking, dispersion, picking, tomography) runs end to end under the flow engine on an open continuous dataset and produces a velocity map.
+**Exit:** the ambient-noise chain (QC, correlation, stacking, dispersion, picking, tomography) runs end to end under the flow engine on an open continuous dataset and produces a velocity map. CPU and GPU cross-correlation agree to a tolerance stated in the spec. The GPU correlator meets a roofline target stated against a measured roofline for the correlator as built; it does not inherit Phase 11's number, because correlation and FD stencils sit at opposite ends of the arithmetic-intensity scale.
 
 ### Phase 8: Narrative documentation and reproducible examples
 
@@ -989,7 +993,17 @@ Everything on the site already exists as a file in the repo before this phase be
 
 Semantic versioning commitment, stable C ABI, PyPI + conda-forge, governance doc, a security policy, a trademark policy, an SBOM (CycloneDX) per release.
 
+gabbro 1.0 is a passive and continuous processing framework. It does not promise a modeling or imaging capability; that is Phase 11 (ADR 0015).
+
 **Exit:** it ships.
+
+### Phase 11: Wave modeling and imaging
+
+Deferred past 1.0 by ADR 0015. Separate repos. `gabbro-wave` (2D/3D acoustic and elastic FD modeling, absorbing boundaries), `gabbro-image` (Kirchhoff, phase-shift, Stolt, RTM, ETRI). CUDA backends. MPI domain decomposition where warranted.
+
+Neither repo is scaffolded until this phase opens; their PyPI names stay reserved meanwhile. The `CWP_CTEAM` wave and imaging kernels are **not** importable: 62 files there declare themselves derivatives of Madagascar modules, and every one is an FD or migration kernel. They are reimplemented from the literature like everything else, per §9 rule 1.
+
+**Exit:** RTM on the SEG/EAGE Overthrust model meets the imaging criterion recorded in `docs/design/overthrust-model-pin.md`. GPU kernel achieves ≥ 60% of roofline on an A100/H100. CPU/GPU agree to `rtol=1e-4`.
 
 ---
 
