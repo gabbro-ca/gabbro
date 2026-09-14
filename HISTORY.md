@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f3b93c9` (2026-09-13) phase 7 handoff charfix
 - `9e4045d` (2026-09-13) ci: the last two jobs leave the github runners
 - `e86d6d7` (2026-09-13) handoff: local gpu execution is a phase 7 requirement, cpu fallback speaks
 - `8d20f08` (2026-09-13) adr 0014: three sibling repos, a core pin, core keeps the tooling
