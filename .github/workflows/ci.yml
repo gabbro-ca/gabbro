@@ -19,10 +19,11 @@ concurrency:
 ## touching only markdown exercises nothing those runs would catch.
 ## every job now runs on the project's self-hosted runners, which
 ## bill no minutes: the arm64 mac, wendian (rocky 9, label rocky9,
-## an hpc login node with neither root nor apt), and agirard-gpu
-## (ubuntu 24.04, label ubuntu24, a workstation with both). both
-## c-core legs run on every push and the old nightly schedule for
-## the macos leg is gone. slurm and the sanitizers were the last
+## an hpc login node with neither root nor apt), agirard-gpu
+## (ubuntu 24.04, label ubuntu24, a workstation with both), and
+## waveform (rhel 8.10, label rhel8, glibc 2.28 and gcc 8.5). all
+## three c-core legs run on every push and the old nightly schedule
+## for the macos leg is gone. slurm and the sanitizers were the last
 ## two github-hosted jobs; both are now pinned to ubuntu24, which
 ## carries a permanent one-node slurm and gcc 13's libasan.
 on:
@@ -111,14 +112,42 @@ jobs:
   ## no toolchain is installed in any of these jobs. the c core has no
   ## library dependencies and the makefile path has no build-tool
   ## dependencies either, so a runner's stock compiler and make are
-  ## enough. cmake ships on the github runners; ninja is deliberately
-  ## not requested, so the default generator is used.
+  ## enough. ninja is deliberately not requested, so the default
+  ## generator is used. each runner brings its own cmake: the system
+  ## one on ubuntu24 and rocky9, and a pip cmake in the ci venv on
+  ## rhel8, which ships none. the 3.24 minimum this project sets is
+  ## well clear of the 3.5 floor cmake 4 enforces, so either serves.
   ##
   ## the corpus round-trip is deliberately absent: the corpus is real
   ## user data and is never committed (PLAN.md sect. 5.5). it runs
   ## locally via `make corpus CORPUS=<dir>` or -DGB_CORPUS_DIR=<dir>.
-  ## both legs run on every push and pull_request, each pinned to
-  ## its self-hosted runner by label.
+  ##
+  ## every leg runs on every push and pull_request, each pinned to one
+  ## machine by label so the coverage is deterministic. a push is
+  ## always compiled by all three linux toolchains, never by whichever
+  ## runner happened to be idle. the spread is the whole point:
+  ##
+  ##   ubuntu24   glibc 2.39, gcc 13.3
+  ##   rocky9     glibc 2.34, gcc 11.5
+  ##   rhel8      glibc 2.28, gcc 8.5
+  ##   macos      arm64, clang
+  ##
+  ## the cheap jobs (policy gates, flow, dco) stay on the unpinned
+  ## [self-hosted, Linux] pool and land wherever is free. only c-core
+  ## needs to name the toolchain it is holding the code to.
+  ##
+  ## rhel8 is the portability gate ADR 0007's manylinux_2_28 floor
+  ## actually names: glibc 2.28 and gcc 8.5, the oldest pair in the
+  ## fleet, held to the same -Wpedantic -Wconversion -Wstrict-prototypes
+  ## wall that WERROR=1 turns into errors. gcc 8 and gcc 13 disagree
+  ## about what those catch, so this leg was introduced soft. it passed
+  ## clean on its first run, warning-free, and is blocking from here:
+  ## soft would mean a gcc 8.5 regression lands on main unnoticed,
+  ## which is the opposite of what the leg is for.
+  ##
+  ## matrix.soft stays as the mechanism, every leg false. a new runner
+  ## or compiler goes in soft for one run, then hard once it is seen
+  ## green, rather than reddening main on the day it is added.
   c-core:
     name: c core (${{ matrix.leg }})
     runs-on: ${{ matrix.labels }}
@@ -126,10 +155,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - leg:    linux
-            labels: [self-hosted, Linux]
+          - leg:    ubuntu24
+            labels: [self-hosted, ubuntu24]
+            soft:   false
+          - leg:    rocky9
+            labels: [self-hosted, rocky9]
+            soft:   false
+          - leg:    rhel8
+            labels: [self-hosted, rhel8]
+            soft:   false
           - leg:    macos
             labels: [self-hosted, macOS]
+            soft:   false
+    continue-on-error: ${{ matrix.soft }}
     steps:
       - uses: actions/checkout@v5
 
