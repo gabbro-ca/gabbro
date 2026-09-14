@@ -17,12 +17,14 @@ concurrency:
 ## docs-only pushes skip ci entirely: the executed-example and
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
-## every job but slurm and sanitizers runs on the project's
-## self-hosted runners (the arm64 mac and the wendian rocky 9
-## box), which bill no minutes; both c-core legs run on every push
-## and the old nightly schedule for the macos leg is gone. slurm
-## needs root and apt, and wendian lacks the sanitizer runtime
-## rpms (root to install), so those two stay github-hosted.
+## every job now runs on the project's self-hosted runners, which
+## bill no minutes: the arm64 mac, wendian (rocky 9, label rocky9,
+## an hpc login node with neither root nor apt), and agirard-gpu
+## (ubuntu 24.04, label ubuntu24, a workstation with both). both
+## c-core legs run on every push and the old nightly schedule for
+## the macos leg is gone. slurm and the sanitizers were the last
+## two github-hosted jobs; both are now pinned to ubuntu24, which
+## carries a permanent one-node slurm and gcc 13's libasan.
 on:
   push:
     branches: [main]
@@ -375,19 +377,32 @@ jobs:
   ## same test a real site runs drives a real array, real afterok,
   ## real workers, and a resume that finds nothing to do. this is
   ## the phase 4 criterion's "containerized-Slurm ci test", ruled
-  ## docker-free 2026-09-01. it needs root and apt, so it stays
-  ## github-hosted; the self-hosted linux runner is an hpc login
-  ## node with neither.
+  ## docker-free 2026-09-01.
+  ##
+  ## pinned to ubuntu24, which carries a permanent one-node slurm-wlm
+  ## install enabled at boot, so this job needs no root at run time.
+  ## it is pinned rather than left to the linux pool because wendian,
+  ## the other linux runner, is an hpc login node with neither root
+  ## nor apt. wendian does have a real multi-node cluster, and the
+  ## same test runs there by hand against it when a change warrants
+  ## the higher fidelity: set GB_SLURM_PARTITION and GB_SLURM_ACCOUNT
+  ## and point --workdir at a shared filesystem.
   slurm:
     name: real slurm end to end
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, ubuntu24]
     steps:
       - uses: actions/checkout@v5
 
       - name: build the tools
         run: make
 
+      ## only a github-hosted fallback rebuilds the cluster: that vm is
+      ## discarded after the run, so it has to, and its runner user has
+      ## passwordless sudo. the self-hosted box has the install already
+      ## and no passwordless sudo, so it skips this. same
+      ## runner.environment guard the setup-python steps use.
       - name: turn the runner into a one-node slurm cluster
+        if: runner.environment == 'github-hosted'
         run: |
           sudo apt-get -qq update
           sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq \
@@ -427,14 +442,25 @@ jobs:
         run: |
           sinfo -R || true
           scontrol show node || true
-          sudo tail -n 50 /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log || true
+          ## the logs are 0600 slurm:slurm on a persistent install, so a
+          ## plain read works only where an acl grants it; fall back to
+          ## sudo where it is passwordless (the github-hosted vm).
+          for f in /var/log/slurm/slurmctld.log /var/log/slurm/slurmd.log; do
+            echo "--- $f ---"
+            tail -n 50 "$f" 2>/dev/null \
+              || sudo -n tail -n 50 "$f" 2>/dev/null \
+              || echo "(unreadable without root on this runner)"
+          done
 
-  ## github-hosted: the self-hosted rocky 9 box has neither the
-  ## libasan/libubsan rpms nor a toolset module that bundles them,
-  ## and installing needs root.
+  ## pinned to ubuntu24 rather than left to the linux pool: wendian,
+  ## the rocky 9 box, has neither the libasan/libubsan rpms nor a
+  ## toolset module that bundles them, and installing needs root.
+  ## ubuntu24 ships them with gcc 13, whose sanitizers also catch more
+  ## than the gcc 11 wendian would offer. leak detection stays
+  ## linux-only, so this job never moves to the mac.
   sanitizers:
     name: asan + ubsan
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, ubuntu24]
     steps:
       - uses: actions/checkout@v5
 
