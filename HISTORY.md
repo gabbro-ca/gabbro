@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1126699` (2026-09-14) audit: every CWP_CTEAM stream now has a literature route
 - `8dfce27` (2026-09-14) adr 0017: cc-by-4.0 joins the permitted sources, without a patent grant
 - `8bac9c6` (2026-09-14) docs: pin the cuda toolchain to the 12.x line
 - `0af09da` (2026-09-14) reserve_pypi_names: skip names pypi already holds
