@@ -75,9 +75,11 @@ PLAN's phase 7 is the heavy kernels, in **separate repositories**
 ADR 0002 is the naming rule): 2D/3D acoustic and elastic FD
 modeling with absorbing boundaries, then RTM (and ETRI per the
 ruling above), CUDA backends, MPI domain decomposition where
-warranted. **Exit (PLAN):** RTM on the Marmousi model reproduces
-the published image; the GPU kernel reaches 60 percent of
-roofline on an A100/H100; CPU and GPU agree to rtol 1e-4.
+warranted. **Exit (PLAN):** RTM on the SEG/EAGE Overthrust
+model meets the imaging criterion of
+`docs/design/overthrust-model-pin.md`; the GPU kernel reaches 60
+percent of roofline on an A100/H100; CPU and GPU agree to rtol
+1e-4.
 
 Decisions to settle WITH the maintainer before scaffolding, not
 after:
@@ -97,9 +99,14 @@ after:
   (m8r-headered files, other authors' directories, the HVSR
   upstream, vendored blobs), are in
   `docs/design/passive-suite.md`.
-- **Where Marmousi comes from**: public mirrors rot (phase 6
-  spent a day on dead Teapot/Stratton buckets); pin a source and
-  a hash in the review packet the day it is first fetched.
+- **Where the test model comes from**: SETTLED 2026-09-13. The
+  maintainer replaced Marmousi with the SEG/EAGE Overthrust
+  model, and its source and hashes are pinned in
+  `docs/design/overthrust-model-pin.md`. Public mirrors rot: the
+  canonical AWS bucket the SEG wiki names now 403s on every key,
+  exactly as the dead Teapot/Stratton buckets did in phase 6.
+  The one open item is the exit criterion, which no longer reads
+  against a model that has no canonical published image.
 
 ## 3. The verification battery
 
@@ -148,8 +155,8 @@ own, to respect from day one:
    Green's function, with the ci gate landing alongside.
 3. **Absorbing boundaries**, held to a reflection-coefficient
    measurement, then **3D acoustic**, then **elastic**.
-4. **RTM** in `gabbro-image` on Marmousi, the published-image
-   exit.
+4. **RTM** in `gabbro-image` on Overthrust, the imaging exit of
+   `docs/design/overthrust-model-pin.md`.
 5. **The passive CPU tools** (after the audit; they need no GPU
    and no new repo): the QC chain, cross-correlation, dispersion
    transforms and pickers, HVSR, straight-ray tomography, each

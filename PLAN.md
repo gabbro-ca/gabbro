@@ -967,7 +967,7 @@ Separate repos. `gabbro-wave` (2D/3D acoustic and elastic FD modeling, absorbing
 
 Also the passive suite (ambient-noise interferometric cross-correlation, dispersion extraction and picking, HVSR, straight-ray ambient-noise tomography), ported from the maintainer's `CWP_CTEAM` tree after its per-file provenance audit; scope, limits, and landing map in `docs/design/passive-suite.md`. CPU tools land in the core registry; the GPU correlators ride the CUDA-backend work.
 
-**Exit:** RTM on the Marmousi model reproduces the published image. GPU kernel achieves ≥ 60% of roofline on an A100/H100. CPU/GPU agree to `rtol=1e-4`. The ambient-noise chain (QC, correlation, stacking, dispersion, picking, tomography) runs end to end under the flow engine on an open continuous dataset and produces a velocity map.
+**Exit:** RTM on the SEG/EAGE Overthrust model meets the imaging criterion recorded in `docs/design/overthrust-model-pin.md`. GPU kernel achieves ≥ 60% of roofline on an A100/H100. CPU/GPU agree to `rtol=1e-4`. The ambient-noise chain (QC, correlation, stacking, dispersion, picking, tomography) runs end to end under the flow engine on an open continuous dataset and produces a velocity map.
 
 ### Phase 8: Narrative documentation and reproducible examples
 

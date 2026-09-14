@@ -208,8 +208,8 @@ Ordering inside phase 7: the audit first (unchanged from the
 handoff), then the CPU tools can start immediately (they need no
 GPU and no new repo), and the GPU ports slot in when the CUDA
 backend work starts for the wave kernels. Nothing here blocks
-the FD-kernel line of work and nothing in it is blocked by
-Marmousi.
+the FD-kernel line of work and nothing in it is blocked by the
+imaging test model.
 
 ## 4. Verification
 
