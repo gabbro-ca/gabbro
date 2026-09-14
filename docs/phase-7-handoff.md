@@ -1,4 +1,4 @@
-# Phase 7 handoff
+# Phase 7 handoff ()
 
 The prompt for whoever runs phase 7, human or agent: paste or read
 this first. Written 2026-09-08 at the close of phase 6
