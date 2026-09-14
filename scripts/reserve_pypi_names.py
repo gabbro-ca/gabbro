@@ -40,11 +40,13 @@ from pathlib import Path
 
 ## packages to hold. keep in sync with docs/adr/0002-package-naming.md.
 names = [
-    ('gabbro',       'the core package'),
-    ('gabbro-plot',  'plotting extra'),
-    ('gabbro-wave',  'wave-equation modeling (tier 3)'),
-    ('gabbro-image', 'imaging and migration (tier 3)'),
-    ('gabbro-fwi',   'full-waveform inversion (tier 3)'),
+    ('gabbro',           'the core package'),
+    ('gabbro-plot',      'plotting extra'),
+    ('gabbro-wave',      'wave-equation modeling (tier 3)'),
+    ('gabbro-image',     'imaging and migration (tier 3)'),
+    ('gabbro-fwi',       'full-waveform inversion (tier 3)'),
+    ('gabbro-passive',   'passive-seismic gpu kernels (tier 3)'),
+    ('gabbro-inversion', 'inversion: bayesian and deterministic (tier 3)'),
 ]
 
 project_url = 'https://github.com/gabbro-ca/gabbro'
