@@ -1,0 +1,1424 @@
+# CWP_CTEAM license and provenance audit
+
+**Status:** open, started 2026-09-14. This is the audit the phase 7
+handoff (sect. 2, "The CWP_CTEAM question") and
+`docs/design/passive-suite.md` sect. 1 require. Nothing from
+`~/CWP_CTEAM` crosses into gabbro until its row below is filled in
+with a verdict. The tree is the maintainer's center's unpublished
+code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
+files.
+
+Two rules govern the order of work, both from `passive-suite.md`
+sect. 1:
+
+1. The header grep over the whole tree runs first. A file it flags
+   as a declared Madagascar derivative stays **unread** by any
+   agent until an attestation for that file is on record. Reading
+   a declared m8r derivative is reading m8r, and breaches
+   `CLEANROOM.md` sect. 1.
+2. **Amended 2026-09-14, after `cullenyoung/`: a file carrying no
+   license text at all is flagged too**, on the same footing as a
+   declared derivative, whenever it is an `M*.c` program that
+   includes `rsf.h`. That is the exact shape of a Madagascar user
+   program, and the original rule let it through because it keyed
+   on what a header says rather than on what a file looks like.
+   Absence of a header is absence of evidence, not a clean bill.
+3. Consent and the authorship offer are separate questions asked
+   in the same conversation, recorded per upstream author.
+
+## Open items, consolidated
+
+Maintained as the single ledger so the state survives a lost
+conversation. Last reconciled 2026-09-14.
+
+**Every one of the seven work streams now has a route.** Settled:
+`cullenyoung/` (phase 11), `hvsr/`, the xcorr line, the QC and
+preprocessing chain, and the array methods. Anchored but with
+per-file work remaining: dispersion. No longer an audit item at
+all: ANT, which the maintainer is building new.
+
+Every route is a literature route. **No code grant is required
+from any institution, and no file carrying a Madagascar header
+needs to be opened.** The institutional questions that dominated
+this audit on 2026-09-13 are all closed, and what remains is
+citation hygiene plus one licensing constraint on the ANT work
+(obspy is LGPL and barred).
+
+**The maintainer's calls, one sitting:**
+
+1. ~~The authorship rule, two gaps.~~ **RULED 2026-09-14**, see
+   the Authorship section. (a) The offer trigger is access to
+   unpublished work, not the header field: a `Provenance:` line
+   always, an `Algorithm:` line only where we held that author's
+   unpublished code. So Young is owed an offer, Issa and others
+   are a citation. (b) The paper-timing conflict is settled
+   **provisionally** in favour of offering on committed intent,
+   and is expected to be reshaped by what the upstream authors
+   say when they are asked.
+2. **ADR 0017**, accept or reject. Admits CC-BY-4.0 to
+   `CLEANROOM.md` sect. 2 and unblocks `hvsr/`, which is phase 7
+   critical path. `CLEANROOM.md` stays unedited until accepted.
+3. ~~The `cullenyoung/` clean-room exposure call.~~ **RULED
+   2026-09-14: no incident.** The sect. 1 order-of-work rule is
+   tightened instead, so a headerless `M*.c` including `rsf.h` is
+   now flagged like a declared derivative.
+4. **The authorship offers, now a list rather than a question.**
+   Owed, on the adopted test: Daniel O'Connell (and whether the
+   Garvey and others TLE authors join him), Cullen Young, Adesh
+   Pandey, Madeleine Pels, Daniel Davis, Can Oren. Citation only,
+   confirmed 2026-09-14: Sjoerd de Ridder, Richard Krahenbuhl,
+   Issa and others. No consent is owed to any of them; the offers
+   are. Sending them is the maintainer's to do.
+5. ~~The Pels and others (2026) citation.~~ **SUPPLIED and
+   CLASSIFIED 2026-09-14.** Pels is time-reverse imaging, filed
+   to phase 11; its dispersion content is modal separation
+   feeding ETRI, and is a watch item because it may be
+   unpublished active development. Davis and others (2026) is the
+   real dispersion anchor. Both give phase 11 its literature
+   route for rebuilding the barred ETRI capability.
+6. ~~Did the modified ANT picker start from seislib's code or
+   from Magrini's papers?~~ **RULED 2026-09-14: the papers, with
+   seislib as a reference implementation.** Header is `original
+   work.` with an `Algorithm:` line naming Magrini and others
+   (2022) and Kastle and others (2016). No third-party manifest.
+7. **Is any of the Lalor Lake, Manitoba ambient dataset open?**
+   227 hours, >700 Gb, over a producing VMS mine, validated
+   against a coincident active-source 3-D PSTM volume. Bears on
+   the standing test-data ruling of 2026-09-08, though the shape
+   of it says expect no, and phase 8's reproducible example
+   should plan for a different data set.
+8. **The `_cullen` suffix** and its 2014 UWA base. Phase 11, not
+   urgent, needs Shragge as much as the maintainer.
+
+**Waiting on the outside world, no action available:**
+
+7. The bracketed placeholder citation in the HVSR source, resolved
+   when Garvey and others (TLE, in press) appears.
+8. ~~Volume and DOI for Girard, Shragge and Olofsson (2023).~~
+   **PINNED 2026-09-14:** *Geophysics* 88(1), B21-B32,
+   doi:10.1190/geo2021-0732.1.
+
+**The remaining audit streams, both phase 7 critical path:**
+
+9. ~~QC and preprocessing.~~ **CLOSED 2026-09-14** by the
+   thesis chapter map below. All four workflow steps and all four
+   QC outputs reimplement from Girard (2019) ch. 3, Girard and
+   Shragge (2020), and Claerbout (2014). The UT Austin header
+   hazard on `agirard/Mdeburst_omp.c` is bypassed rather than
+   resolved: the file is never opened, so no attestation is
+   needed.
+10. **Dispersion extraction and picking.** Outside the thesis,
+    but **anchored 2026-09-14** by Girard, Shragge and Olofsson
+    (2023), Girard and others (2024) at Amendment, the Pandey
+    thesis and its two 2025 GJI papers, and Davis and others
+    (2026) for frequency-domain gradiometry. See the dispersion
+    section. Remaining work is per-file rather than
+    institutional, and neither `adesh/` nor `MadeleineP/` is ever
+    opened. One thing to settle: I-FDG looks like a **new
+    capability**, not a port anchor.
+11. ~~Array methods.~~ **CLOSED 2026-09-14.** Beamsteering is
+    QC output 4 of the thesis workflow, plane-wave dip spectrum
+    after Cole (1995). `agirard/Mbeamsteer_cpu.c` and its UT
+    Austin 2008 notice are bypassed the same way.
+12. ~~Tomography.~~ **No longer an audit item, 2026-09-14.**
+    The maintainer is building the ANT now at `~/Dropbox/ANT/`,
+    so `Msraytomofd` is not what gets ported. seislib, the
+    upstream, is MIT and therefore already permitted with no
+    amendment. What replaces this item is design scope: the
+    prototype depends on **obspy, which is LGPL-3.0 and barred**,
+    so every obspy call has to be replaced before anything
+    crosses. See the ANT section.
+13. ~~Read Girard (2019) and map its chapters onto the
+    `passive-suite.md` sect. 2 inventory.~~ **DONE 2026-09-14**,
+    see the chapter map below. It closed items 9 and 11 outright
+    and confirmed that 10 and 12 are outside its scope.
+
+**Closed 2026-09-14**, detail in the sections below: the papers
+behind the CC+S panel and the RMS convergence curve; the UWA
+grant; per-file attestation on the UWA notices; the `MexCorr`
+mis-inventory; Mines ownership of `cullenyoung/`; and, as a
+consequence of all of them, the Mines and UWA code grants are on
+nobody's critical path today.
+
+## The first-pass scan
+
+Run 2026-09-13/14, headers and license text only, no algorithm
+bodies. It is the head start, not the audit.
+
+- **403 files carry GPL text.** Not decisive on its own: these are
+  `M*.c` Madagascar programs and the GPL block is the pasted
+  program boilerplate.
+- **62 files explicitly declare themselves derivatives of
+  Madagascar modules** (`efdtri*`, `ewefd*`, `wem*`, `pwem*`,
+  ETRI). This is decisive. By directory: `cwp_gpu` 30, `coren` 17,
+  `adesh` 11, `claude` 4. Every one is an FD or migration kernel.
+- **Zero xcorr files and zero HVSR files declare a derivation.**
+  The contamination sits entirely in the wave and imaging half,
+  which ADR 0015 moved to phase 11. The passive half, which phase
+  7 needs, is the cleanest part of the tree.
+
+Per-directory GPL-text counts: `cwp_gpu` 198, `jshragge` 67,
+`claude` 39, `agirard` 26, `coren` 17, `utils` 16, `adesh` 12,
+`yidan` 7, `kalmuteri` 7, `ifdgfield` 7, `bwitten` 3, `hsethi` 2,
+`yikang` 1, `daniel` 1. `cullenyoung` does not appear: it has no
+license text of any kind (see below).
+
+### Clean-room hazard, do not read
+
+`adesh/ETRI/` and the other ETRI files declare themselves "a
+GPU-enabled version of the `efdtri3d` module from the Madagascar
+software package", authors Can Oren, Robin M. Weiss, and Jeffrey
+Shragge, copyright CSM 2019, GPL v2+. ETRI cannot be imported at
+any price. Its capability is reimplemented from the literature in
+phase 11. The imaging ruling of 2026-09-06 did not anticipate
+this.
+
+## Row format
+
+One row per file, settled 2026-09-14:
+
+| column | meaning |
+|---|---|
+| file | path relative to `~/CWP_CTEAM` |
+| lines | source lines, excluding build files and binaries |
+| header | what license or copyright text the file actually carries |
+| derivation | any declared derivation from another program |
+| attested author | who wrote it, on whose word, with the date |
+| verdict | A cross as-is / B corrected header, code is ours / C barred, reimplement |
+| provenance | the `CLEANROOM.md` sect. 3 line the ported file will carry |
+| consent | relicensing consent and authorship offer, per upstream author |
+
+Verdict C is not a judgment about the author. It means the file's
+other parent is GPL, so no consent available to us can make it
+importable.
+
+## `cullenyoung/`
+
+Scanned 2026-09-14. Five C programs, 1007 lines, one SConstruct,
+four tracked m8r-linked binaries. Plane-wave (delayed-shot) source
+and receiver encoding, with a source-grid injector: `MS2P.c` and
+`MR2P.c` map 2-D shot and receiver gathers to single plane waves in
+the frequency domain, `MS2P3D.c` and `MR2P3D.c` are the 3-D twins,
+`Msourcegrid.c` injects source data onto an $(n_x, n_y, n_t, n_p)$
+grid. The axes are a slowness axis $(o_p, d_p, n_p)$, an angle axis
+$(o_\theta, d_\theta)$, and a reference velocity $v_0$.
+
+**VERDICT, the maintainer's ruling of 2026-09-14: reimplement from
+CWP-990.** No file in this directory is ported and no Mines code
+grant is sought. The rows below record the capability each program
+provides, so the phase 11 spec has an inventory to work from.
+
+**Scope: phase 11, not phase 7.** Plane-wave encoding is migration
+preprocessing. Nothing here feeds the passive suite: no
+correlation, no dispersion, no HVSR, no tomography. If it is
+ported it lands in `gabbro-image` or `gabbro-wave`, after 1.0.
+
+**The scan found no license text at all.** No copyright line, no
+GPL block, no author line, no derivation claim, in any of the five
+files. This is not a clean bill of health. Every other directory
+in the tree gave the scan something to work with; absence of a
+header is absence of evidence, and these are `M<name>.c` files
+calling `rsf.h`, the exact shape an m8r user program takes. The
+git record does not help either: the only commits touching the
+directory are the maintainer's bulk upload of 2026-02-11 and the
+.gitignore pass of 2026-04-23. Cullen Young has never committed to
+the repository.
+
+The `SConstruct` is the old m8r user-directory boilerplate; its
+comment still reads `cwd is RSFSRC/build/user/jeff`. It never
+crosses regardless, since gabbro does not build tools with scons.
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `cullenyoung/MS2P.c` | 182 | none | none declared | Cullen Young, written as CWP work; verbally to the maintainer 2026-09-14 | **B/C, reimplement** | `original work.` + `Algorithm: Young (2022), CWP-990` | not needed on this route |
+| `cullenyoung/MR2P.c` | 206 | none | none declared | as above | **B/C, reimplement** | `original work.` + `Algorithm: Young (2022), CWP-990` | not needed on this route |
+| `cullenyoung/MS2P3D.c` | 195 | none | none declared | as above | **B/C, reimplement** | `original work.` + `Algorithm: Young (2022), CWP-990` | not needed on this route |
+| `cullenyoung/MR2P3D.c` | 222 | none | none declared | as above | **B/C, reimplement** | `original work.` + `Algorithm: Young (2022), CWP-990` | not needed on this route |
+| `cullenyoung/Msourcegrid.c` | 164 | none | none declared | as above | **B/C, reimplement** | `original work.` + `Algorithm: Young (2022), CWP-990` | not needed on this route |
+| `cullenyoung/SConstruct` | 38 | none | m8r user-directory build boilerplate | n/a | does not cross | n/a | n/a |
+| `cullenyoung/sf{S2P,R2P,S2P3D,R2P3D}` | n/a | n/a | compiled m8r-linked binaries | n/a | does not cross | n/a | n/a |
+
+### Capability inventory, read 2026-09-14
+
+All five read in full. They are original work against the m8r API,
+not copied m8r programs: no self-doc block, no GPL header, and the
+commented-out experiments and debug `sf_warning` calls throughout
+are the texture of working code. The chain they implement is the
+front end of a plane-wave RTM: encode the data over shots into
+plane waves, build the matching encoded source on the FD grid, then
+migrate.
+
+**One operation, four programs.** `S2P` and `R2P` are not the
+source and receiver sides. Both sum over the last (source) axis
+under the same linear phase ramp; the only difference is whether
+the receiver side carries one axis or two. The `3D` suffix means
+the source positions arrive as explicit `soux/souy/souz` vectors
+instead of a regular $\Delta s$ grid. So the four collapse to one
+tool with two parameters: receiver rank, and delay model.
+
+$$p = \frac{\sin\theta}{v_0}, \qquad \text{out}(\omega, r) =
+\sum_s \text{in}(\omega, r, s)\, e^{\,i 2\pi\omega t_s}$$
+
+| program | delay model | receiver rank | notes |
+|---|---|---|---|
+| `MS2P.c` | constant $v_0$ | 1 | velocity path present but commented out |
+| `MR2P.c` | constant $v_0$ | 2 | same, the 2-axis receiver twin |
+| `MS2P3D.c` | **velocity-corrected, live** | 1 | explicit source vectors; carries the output-buffer bug below |
+| `MR2P3D.c` | **velocity-corrected, live** | 2 | the clean template for the 3-D delay |
+| `Msourcegrid.c` | n/a | n/a | scatters the encoded source onto the FD grid, one slab per $p$ |
+
+Only the `3D` pair runs the velocity-corrected delay
+(`tx += xdt*vel[ref]/vel[local]`), which scales each shot's delay
+by the ratio of a reference source velocity to the local one. The
+2-D pair has that line commented out, so `vel=` there is a required
+argument that does nothing and `rsx` is dead with it.
+
+### Defects, not to be reproduced
+
+Found by reading, recorded so the phase 11 spec starts clean. The
+velocity-corrected delay in particular should be taken from CWP-990
+rather than inferred from the code, since the code's version of it
+carries three separate index errors.
+
+1. **`MS2P3D.c` output buffer is sized wrong.** Allocated
+   `sf_complexalloc2(nw,ns)` at line 103, then zeroed, filled, and
+   written with `nr` (lines 122, 168, 129). A heap overflow
+   whenever $n_r > n_s$. Its output axis 2 is also declared as the
+   source axis `as` (line 92) rather than `ar`, so the header
+   disagrees with the bytes unless $n_r = n_s$. `MR2P3D.c` gets
+   both right and is the template.
+2. **Velocity grid indices are transposed.** `vel` is
+   `sf_floatalloc3(nz,nx,ny)`, so it subscripts `[iy][ix][iz]`, but
+   both 3-D programs write `vel[isx][isy][isz]`. Silently harmless
+   only when $n_x = n_y$.
+3. **Source coordinates are converted with the wrong spacing.**
+   `isx = soux[is]/ds` divides a physical coordinate by the *shot*
+   spacing to index the *velocity grid*, and ignores the grid
+   origin. Correct only when $\Delta s = \Delta x$ and $o_x = 0$.
+4. **Off-by-one delay, and the source origin never enters.**
+   `tx += xdt` fires before first use, so shot 0 receives
+   $\Delta s\,p$ rather than 0, and `os` is read and then unused.
+   The encoded gather is referenced to an origin one shot spacing
+   from the survey's.
+5. **$v_0$ is unrecoverable from the output.** Axis 3 is written in
+   degrees; the quantity that acted on the data is $p$; $v_0$
+   appears in no header.
+6. **`Msourcegrid.c` injects without bounds checks or rounding.**
+   `sxx = (sx-ox)/dx` truncates toward zero, which both mis-rounds
+   and misplaces negative coordinates, and nothing clamps the
+   result, so a source outside the model writes out of bounds.
+   Nearest-cell injection also costs up to $\Delta x/2$ of geometry
+   error; the port should interpolate.
+7. **The chain disagrees with itself about the velocity file.**
+   `Msourcegrid.c` reads `Fvel` axes as $(x,y,z)$; the 3-D encoders
+   read the same file as $(z,x,y)$. At least one is wrong, and the
+   spec has to pick.
+8. Minor: `vel`, `soux/souy/souz`, and `Msourcegrid`'s buffers are
+   never freed; `vx` is named in every OpenMP `shared` clause and
+   never assigned; `or` as a variable name blocks any C++ or CUDA
+   compilation.
+
+### What phase 11 builds
+
+Two tools, not five programs, roughly 960 lines of C becoming a
+fraction of that:
+
+- **an encode tool**: sum over the source axis under the phase
+  ramp, with receiver rank and delay model as parameters. Gate:
+  exact tolerance against the numpy reference
+  `out[p,r,w] = sum_s in[s,r,w]*exp(2j*pi*w*p*x_s)`, plus a
+  synthetic with a known ray parameter peaking at the right angle.
+- **an inject tool**: scatter the encoded source onto the model
+  grid. Gate: a delta at a known coordinate lands in the right
+  cell, including negative and off-grid coordinates, and an
+  out-of-grid source is an error rather than a memory write.
+
+Spec decisions to settle first, per the spec-before-code rule:
+register the output to the survey origin, write $p$ on the axis and
+carry $v_0$, pin the Fourier sign convention against gabbro's own
+FFT, and take the velocity-corrected delay from CWP-990.
+
+### The literature route, found 2026-09-14
+
+Cullen Young's CWP work is **published and publicly hosted**, which
+opens a path that needs no code grant from Mines at all:
+
+- **CWP-990**, C. Young, MSc thesis, Spring 2022, "Reverse-time
+  migration of a methane gas hydrate distributed acoustic sensing
+  three-dimensional vertical seismic profile dataset". Public PDF
+  at `wpfiles.mines.edu`.
+- **CWP-1036**, C. Young, "Least-Squares Reverse Time Migration of
+  Vertical Seismic Profile ...". Public PDF, same host.
+- The peer-reviewed companion, "Advanced distributed acoustic
+  sensing vertical seismic profile imaging of an Alaska North Slope
+  gas hydrate field", *Energy & Fuels* (2022), also carried in the
+  USGS publications record.
+
+3-D VSP RTM on a DAS dataset is exactly the application these five
+programs serve: `S2P`/`R2P` encode the plane-wave source and
+receiver sides, `sourcegrid` injects the encoded sources into the
+FD grid. The directory is, to all appearances, the codebase behind
+CWP-990.
+
+`CLEANROOM.md` sect. 2 permits published papers and theses as
+sources. So the route for every file here is **reimplement from
+CWP-990 and cite it**: `Provenance: original work.` with
+`Algorithm: Young (2022), CWP-990`. No Mines code grant is needed,
+the Apache-2.0 question does not arise, and the citation is durable
+attribution in the source header itself.
+
+One limit when the thesis is read: if it reproduces m8r-derived
+code listings in an appendix, those listings are not a permitted
+source and stay unread. The prose and the equations are.
+
+**Consequence for the authorship rule.** The maintainer's rule of
+2026-09-11 triggers an offer from a `Provenance:` line that names an
+external upstream author. An `Algorithm:` citation names him but is
+not that line, so on the rule as written the literature route drops
+him from the offer. This is the second gap found in the same rule
+in one session, alongside the phase-11 timing conflict below. Both
+want one decision.
+
+### Related files, same person, different directory
+
+`cwp_gpu/Mwfld3dGPU_cullen.cu` and `cwp_gpu/wfld3dGPU_cullen.c`
+carry his name in the filename and a **University of Western
+Australia 2014** copyright, with no declared m8r derivation in the
+header. 2014 predates his time at Mines, so the likely reading is
+a UWA-era base (the maintainer and Shragge were both at UWA then)
+that he later modified, which would put a third institution's
+copyright on the base. These are FD wavefield kernels, phase 11,
+and they sit in `cwp_gpu`, the directory holding 30 of the tree's
+62 declared derivatives. Not scanned beyond the copyright line.
+
+### Open, blocking a verdict
+
+**Items 2 and 3 are moot as of 2026-09-14**: the verdict is
+reimplement from CWP-990, so no file crosses and no Mines grant is
+sought for this directory. Item 1 changed shape rather than
+closing. Item 4 stands.
+
+1. ~~Did he start from an existing m8r program?~~ **RULED
+   2026-09-14: no incident, rule tightened.** All five files were
+   read in full before this question had an answer, because they
+   carry no header and the flag-and-hold rule keyed on headers.
+   The maintainer's call is that this is not written up as a
+   clean-room breach: nothing was ported, and the reading of the
+   files (no self-doc block, no GPL header, live debug calls and
+   commented-out experiments throughout) is that they are original
+   work against the m8r API. What changes is the rule, not the
+   record: sect. 1 above now flags a headerless `M*.c` that
+   includes `rsf.h` exactly as it flags a declared derivative, so
+   the gap cannot recur.
+
+   *One note kept as a precaution, not a finding, and strike it if
+   it is more caution than it is worth:* whoever writes the phase
+   11 port from CWP-990 is best chosen from people who have not
+   read these five files. It costs nothing while the port is
+   years out, and it means the literature route is clean on its
+   face rather than on an argument.
+2. ~~Does Mines own it?~~ **ANSWERED 2026-09-14: yes**, the
+   maintainer's word with Cullen present, he wrote it as CWP
+   work. **Now moot for the port**: the literature route needs no
+   grant. Recorded because it establishes that CWP work in this
+   tree belongs to the Center, which is the standing answer for
+   any directory that ever does take the grant route.
+3. ~~A written record, and it is now an institutional one.~~
+   **MOOT on the literature route.** Cullen's own written
+   statement is still worth having, not for copyright but for
+   attribution and the paper offer, which are his to speak to
+   either way.
+4. **What does the `_cullen` suffix mean** on
+   `cwp_gpu/Mwfld3dGPU_cullen.cu` and `cwp_gpu/wfld3dGPU_cullen.c`,
+   and whose 2014 UWA base is underneath. Phase 11, and the
+   maintainer and Shragge are the ones who know. Not urgent; the
+   files sit in `cwp_gpu`, which holds 30 of the tree's 62
+   declared m8r derivatives and is barred territory until audited.
+
+### The Mines grant is not currently on anyone's critical path
+
+Worth stating plainly, because two separate sections arrived at it
+independently. `cullenyoung/` goes to CWP-990. The xcorr line goes
+to Girard (2019) and Girard and Shragge (2020). `hvsr/` is the
+maintainer's own repo under a CC-BY upstream. **So no directory
+audited so far requires a code grant from Colorado School of Mines
+or from the University of Western Australia.** The CCLA being
+DRAFT and unactivated therefore blocks nothing today.
+
+That holds only as long as every route stays a literature route.
+The moment a directory is worth porting directly rather than
+reimplementing, the Mines conversation starts, and it has lead
+time: CWP is a sponsored consortium, so the sponsor agreement and
+Mines technology transfer sit in the path. Knowing the grant is
+not needed is a result, not a reason to stop tracking it.
+
+## Authorship
+
+Three different questions, often collapsed into one. Recorded here
+so the answer is the same every time it is asked.
+
+1. **Copyright authorship of the original CWP code** is his (or
+   his institution's) and nothing gabbro does changes it. The
+   ported file names him in its `Provenance:` line whether or not
+   he ever touches this repository.
+2. **gabbro code authorship** follows commits. A port rewrites the
+   m8r API layer against `libgb` line for line, so what crosses is
+   the algorithm plus its provenance header, never a compilable
+   copy. If someone else writes the port, he is a ported-from
+   author, credited in the provenance line, not a committer. If he
+   writes it himself, he is a direct committer and signs off each
+   commit under the DCO.
+3. **Paper authorship** on the Seismica software report follows
+   the maintainer's rule of 2026-09-11: an authorship offer
+   follows every provenance header naming an external upstream
+   author, offers are opt-in, and a declined offer becomes an
+   acknowledgment. Ordering is direct committers first by lines
+   added, then ported-from authors by the line count of the gabbro
+   tools whose provenance names them.
+
+### RULING 2026-09-14: what triggers an offer
+
+The gap was that the literature route emits an `Algorithm:` line
+rather than a `Provenance:` line, so it named people and triggered
+nothing. **The maintainer's ruling: the trigger is access to
+unpublished work, not the name of the header field.**
+
+| situation | offer |
+|---|---|
+| `Provenance:` line names an external author | yes |
+| `Algorithm:` line, and we held that author's unpublished code | yes |
+| `Algorithm:` line, published literature at arm's length | no, citation only |
+
+The principle: the offer exists because someone's unpublished work
+was available to us and shaped what we built. Citing published
+literature is ordinary scholarship and carries no authorship
+claim, however central the paper.
+
+Applied to the live cases:
+
+- **Cullen Young: offer.** The route is CWP-990, an `Algorithm:`
+  line, but his code sits in the tree and was read. Middle row.
+- **Issa, Lumley and Pevzner (2017): citation only.** Published
+  GJI paper, no privileged access, and gabbro would otherwise owe
+  an offer to Claerbout, Thomson, Konno and Ohmachi, and everyone
+  else it cites.
+- **Daniel O'Connell: offer**, unchanged. `hvsr/` carries a real
+  `Provenance:` line. Top row.
+- **The maintainer's own work** triggers nothing, being his.
+
+The test for the middle row is factual: **is that author's
+unpublished code in the tree gabbro's maintainers hold?** If yes,
+an offer is owed even when nothing was copied and even when the
+files are never opened.
+
+The "never opened" clause was added 2026-09-14 when Pandey and
+Pels made it bite. Measuring by whether anyone actually read the
+files would deny an offer to exactly those authors whose
+directories are too m8r-contaminated to open, which is backwards.
+See the dispersion section.
+
+### RULING 2026-09-14, provisional: the paper-timing conflict
+
+This code is phase 11, after 1.0, and the Seismica report is
+being drafted now. On the rule as written, an offer is triggered
+by a provenance header that exists, so if no ported file names an
+upstream author at submission time the report does not carry them.
+
+**Provisional: the offer follows committed intent, not merged
+code.** A tool with an accepted spec naming an upstream author
+counts at submission, even where the port itself is unwritten.
+The reason to prefer this is that the alternative defers people to
+a second paper that may never be written.
+
+Marked provisional on the maintainer's own qualification: this
+will be reshaped by what the upstream authors themselves say when
+asked, so it is not worth hardening now. Revisit when the first
+offer comes back.
+
+## `hvsr/`
+
+Scanned and read 2026-09-14. Phase 7 critical path. Three source
+files, 1624 lines, plus a README, two build files, and two
+documents. **Zero GPL text, zero Madagascar derivation claims**,
+confirming the first-pass scan. It is the best-documented directory
+in the tree and the only one that states its own upstream.
+
+**It is not really part of this tree.** `hvsr/` is a git submodule
+pointing at `github.com/aaronjgirard/hvsr_DRHO`, a separate and
+already public repository called `hvsr_DRHO`. Seven commits, the
+maintainer the sole committer, first commit 2026-05-07. So the
+consent question that shapes every other directory does not arise
+here: the code is his, in his own repo.
+
+### The upstream and its license
+
+The README declares the derivation: a C/Madagascar port of Stage 1
+of the IDL workflow released as O'Connell (2026), Zenodo,
+doi:10.5281/zenodo.19929263, companion to O'Connell and Girard
+(2026, submitted to Seismica), on which the maintainer is a
+coauthor.
+
+**The Zenodo record is CC-BY-4.0** (verified at the record,
+2026-09-14; record title "HVSR code for 2023 Kilauea
+Horizontal-Component Signal/Noise Assessment of a Large
+Three-Component Nodal Array", author Daniel O'Connell, published
+2026-04-30, v1). Attribution only, no copyleft, no share-alike.
+The `.gitignore` excludes the downloaded `hvsr_code/` archive with
+the note "cite, don't redistribute", and the archive is not on
+disk, so nothing of O'Connell's is carried in the tree.
+
+**Policy gap, needs a ruling.** `CLEANROOM.md` sect. 2 enumerates
+the permitted permissive licenses as Apache-2.0, BSD, MIT, ISC,
+Zlib, BSL, Unlicense, and CC0. **CC-BY-4.0 is not on that list.**
+It is permissive and poses no copyleft problem, and CC-BY 4.0
+permits licensing an adaptation under different terms so long as
+attribution survives, so an Apache-2.0 gabbro tool derived from it
+is sound. Two caveats belong in the ruling: Creative Commons
+itself advises against CC licenses for software, and CC-BY 4.0
+sect. 2(b)(2) states that patent and trademark rights are **not**
+licensed. So the Apache-2.0 patent grant covering this code comes
+from the gabbro contributor alone, never from the upstream author.
+Recommend adding CC-BY-4.0 to sect. 2 with that caveat attached.
+
+### The derivation is thinner than the README says
+
+The submodule's history shows the distinctive parts of O'Connell's
+scheme were replaced after the initial port:
+
+- `f167044` 2026-05-07, initial commit, the port.
+- `7877a16` 2026-05-20, "Replace CC-AR weighting with STA/LTA +
+  log-mean stack; add KO smoothing". This removes the
+  cross-correlation amplitude-ratio weighting that the paper
+  presents as its preferred method.
+- `e28798d` 2026-05-20, adds the `combine=` switch.
+- `fc8b012` 2026-05-07, adds `sfhvsr_env`, which has no O'Connell
+  lineage at all.
+
+What remains shared with the IDL workflow is the published method:
+Thomson multitaper spectra, the Nakamura H/V ratio, log-mean
+stacking. Because the lineage still passes through a port written
+with the IDL in hand, the honest form is `derived from`, and CC-BY
+costs nothing to comply with.
+
+### Findings
+
+1. **CC-BY attribution does not travel with the code.** O'Connell
+   is named in `README.md` and `doc/`, and in **no source file**.
+   If a `.c` file is distributed on its own, the attribution the
+   license requires is absent. Fix at port time: the provenance
+   header carries it.
+2. **The algorithm citations in the source are incomplete.** The
+   code implements DPSS/Slepian multitaper spectra, Konno-Ohmachi
+   log-frequency smoothing, STA/LTA rejection, and the Nakamura
+   ratio; the source header cites only Nakamura (1989) and a
+   bracketed placeholder for Garvey, Girard, Shragge and Yuan
+   (2026, in press, The Leading Edge). Thomson (1982) is cited in
+   the README but not the source, and Konno and Ohmachi (1998) is
+   cited nowhere. Gabbro requires an `Algorithm:` line, so these
+   get filled in and the placeholder resolved.
+3. **A third companion paper appears**, the Garvey and others TLE
+   paper above, in press. If its content is used, its authors join
+   the authorship-offer list alongside O'Connell.
+4. **CPU and GPU are copy-paste twins.** `Mhvsr.c` (683 lines) and
+   `Mhvsr_gpu.c` (682) differ by a 196-line diff, all of it in the
+   main loop and the includes. Everything above it, the tridiagonal
+   eigensolver, the DPSS generation, the median, the STA/LTA, the
+   Konno-Ohmachi smoother, the combine formulas, is duplicated
+   verbatim. The port collapses them into one core with two
+   backends, which is also exactly the structure the phase 7
+   cpu/gpu agreement gate needs.
+5. `Mhvsr_gpu.c` is real CUDA (`cuda_runtime.h`, `cufft.h`,
+   `cudaMalloc`, `cufftPlanMany`) carried in a `.c` file and
+   compiled with nvcc. Irrelevant to gabbro, which does not build
+   with scons, but it is why the tree's SConstruct template warns
+   about the `[a-z]*.c` glob.
+
+### Rows
+
+| file | lines | header | derivation | verdict | provenance | consent |
+|---|---|---|---|---|---|---|
+| `hvsr/Mhvsr.c` | 683 | own header, refs, no license text | O'Connell (2026) IDL, CC-BY-4.0, via README | **A, crosses** | `derived from O'Connell (2026), CC-BY-4.0, see third_party/hvsr/MANIFEST.toml` | CC-BY satisfied by attribution; offer to O'Connell |
+| `hvsr/Mhvsr_gpu.c` | 682 | as above | as above | **A, merges into the above** | as above | as above |
+| `hvsr/Mhvsr_env.c` | 259 | own header, no license text | none; maintainer's own addition | **A, crosses** | `original work.` | n/a |
+| `hvsr/doc/*.md`, `README.md` | n/a | n/a | describes the IDL pipeline | reference only | n/a | n/a |
+| `hvsr/SConstruct*` | n/a | n/a | m8r build boilerplate | does not cross | n/a | n/a |
+
+### Open
+
+1. ~~The CC-BY-4.0 ruling above.~~ **DRAFTED 2026-09-14 as ADR
+   0017**, status proposed, awaiting the maintainer. It admits
+   CC-BY-4.0 to `CLEANROOM.md` sect. 2 with three qualifications:
+   no patent grant travels with it, so the Apache-2.0 patent
+   grant comes from the gabbro contributor alone; attribution
+   lives in the source header, not the README; and no other CC
+   license is admitted. `CLEANROOM.md` is not edited until the
+   ADR is accepted.
+2. The authorship offer to Daniel O'Connell (Harvard, MIT, LANL per
+   the Zenodo record), and whether the Garvey and others authors
+   join it. Relicensing consent is not needed, CC-BY already
+   grants it; the offer is still owed.
+3. Resolve the bracketed placeholder citation once the TLE paper is
+   out.
+4. The verification anchor of `passive-suite.md` sect. 4 stands:
+   cpu/gpu agreement, plus reproduction of a figure from the
+   O'Connell and Girard workflow, with the maintainer supplying the
+   data as a coauthor.
+
+## The xcorr line
+
+Scanned 2026-09-14, headers and purpose lines across all 65 files
+that match `*xcorr*` or `*excorr*`, spanning `agirard/`, `claude/`,
+`cwp_gpu/`, `jshragge/`, `utils/`, and `yidan/`. Phase 7 critical
+path.
+
+**No file in the line declares a Madagascar derivation.** The
+keyword hits are all either internal (one variant derived from
+another in the same ladder) or prose about the m8r API
+("`sf_seek()` is void in Madagascar"). The first-pass finding
+holds.
+
+### CORRECTION, the maintainer's attestation of 2026-09-14
+
+The two-institution reading below was **wrong on the facts**, and
+the way it was wrong is the important part. His attestation:
+
+- `jshragge/Mxcorr_rms_dev.c` (notice: UWA 2012) was written by
+  Shragge **after** `agirard/Mxcorr_rms_dev.c` (notice: CSM 2019),
+  at Mines. The notice inverts the actual order.
+- `utils/MexCorr.c` and `MexCorr3D.c` (notice: UWA 2014) are not
+  UWA work; they are old copies.
+- The first cross-correlation program in the line is his, written
+  **2018**.
+
+**Standing consequence, and it generalizes past this line: the
+copyright notices in this tree do not establish dates, ownership,
+or order.** They are template boilerplate carried forward from
+whatever file was copied to start the next one, exactly as the UT
+Austin headers were. No row in this audit may cite a notice as
+evidence of provenance. Dates and ownership come from attestation
+only; the notice is recorded as an artifact to be corrected, never
+as a finding. The per-directory GPL and copyright counts in the
+first-pass scan above retain only descriptive value.
+
+### One declaration that is not boilerplate
+
+Three files, `cwp_gpu/Mxcorr_rms_gpu.cu`, its `_old` sibling, and
+`cwp_gpu/xcorr_rms_gpu.c`, carry a deliberately typed line beneath
+the copyright:
+
+> Copyright (C) 2019 Colorado School of Mines
+> **Adapted from Aaron Girard, University of Western Australia, 2016**
+
+**Attested 2026-09-14:** this one is real, and it refers to **the
+original CPU C code, not the GPU code**. So a genuine UWA-era
+ancestor does sit at the head of the correlator lineage, and the
+2019 Mines GPU files are adaptations of it. The 2018 date attested
+for "the first cross-correlation program" and this 2016 date are
+not in conflict once the CPU and GPU lines are kept apart.
+
+This is the one place in the line where chain of title genuinely
+runs through UWA. The literature route makes it moot for the port,
+since nothing is copied, but it is recorded because it is the only
+provenance statement in the line that was written deliberately
+rather than inherited.
+
+### The original two-institution reading, retained for the record
+
+This is the headline, and it was not in the first-pass scan. The
+line has **two copyright holders**:
+
+| holder | years | files |
+|---|---|---|
+| **The University of Western Australia** | 2012, 2014 | `agirard/Mxcorr_dev.c`, `agirard/Mxcorr_rms_3d.c`, `jshragge/Mxcorr_rms_dev.c`, `utils/MexCorr.c`, `utils/MexCorr3D.c` |
+| **Colorado School of Mines** | 2019, 2020, 2021, 2025, 2026 | the remaining ~58 files |
+
+The UWA files are the **ancestors**. `jshragge/Mxcorr_rms_dev.c`
+(UWA 2012) and `agirard/Mxcorr_rms_dev.c` (CSM 2019) carry the same
+program description and differ by a 131-line diff, so the Mines
+file is an evolution of the UWA one. A derivative needs the
+permission of both parents, so **relicensing the Mines code
+requires UWA's grant as well as Mines'.** The audit's open question
+2 assumed one institution; it is two, in two countries, and the
+harder one is upstream.
+
+The mitigating reading, same as `passive-suite.md` limit 1: a
+notice does not create ownership. A UWA notice on UWA-era work is
+more plausible as a real claim than the UT Austin boilerplate was,
+but the maintainer's attestation of 2026-09-11 is that he wrote
+these from scratch during his PhD. That question is his and
+Shragge's to answer per file.
+
+**Recommended route, the same one that closed `cullenyoung/`:
+reimplement from the literature.** Ambient-noise cross-correlation
+is among the most thoroughly published methods in seismology, and
+the maintainer and Shragge have published their own work on this
+exact processing. Citing their own papers avoids both the UWA
+grant and the Mines grant, and it is almost certainly faster than
+either conversation. The open item is which of their papers
+documents the CC+S panel and the RMS convergence curve; the
+maintainer knows his own bibliography and should name them.
+
+### The inventory in `passive-suite.md` sect. 2 is wrong in one place
+
+`utils/MexCorr.c` and `utils/MexCorr3D.c` are listed there under
+"Interferometry core, CPU cross-correlation". They are not. Both
+declare "Correlate PS and wavefields with lags", take P and S
+wavefield inputs, and correlate over lags in $x$, $z$, and $t$
+around selected points. That is an **extended imaging condition**
+for elastic imaging, not ambient-noise interferometry. They are
+phase 11 work, and both are UWA 2014. Correct the scope map.
+
+The real CPU ambient correlators are in `agirard/`:
+
+| file | holder | lines | what it is |
+|---|---|---|---|
+| `agirard/Mxcorr_dev.c` | UWA 2012 | 98 | all-pairs trace correlation of a 2-D volume, FFT input required; the earliest ancestor |
+| `agirard/Mxcorr_rms_3d.c` | UWA 2012 | 185 | CC+S panel and RMS convergence curve, ambient |
+| `jshragge/Mxcorr_rms_dev.c` | UWA 2012 | - | same program, Shragge's copy |
+| `agirard/Mxcorr_rms_dev.c` | CSM 2019 | 198 | the Mines-era evolution of the above |
+
+Input is a complex cube on (frequency, receiver, window); output is
+a CC+S panel on (lag-frequency, receiver, cross-receiver) plus a
+1-D normalised RMS convergence vector against window count.
+
+### The GPU ladder collapses to one tool
+
+The version ladders are development history, as `passive-suite.md`
+predicted. The family tree, from the files' own derivation notes:
+
+- **`MxcorrRT_gpu_v7`** (claude, 1148 lines) is the **superset**:
+  radial/transverse rotation, multi-GPU broadcast with masters
+  partitioned across devices, double-buffered H2D, per-GPU IFFT,
+  power-of-2 pad auto-rounding, and `pread` with
+  `POSIX_FADV_DONTNEED` to keep a 150 GB input from saturating the
+  page cache.
+- **`Mxcorr3_gpu_v8`** is `MxcorrRT_gpu_v5` with the rotation and
+  coordinate machinery stripped.
+- **`Mxcorr3_gpu_auto`** is `Mxcorr3_gpu_v8` with the second input
+  removed, so it self-correlates and can exploit Hermitian
+  symmetry for roughly 2x.
+
+So three programs are one algorithm with two switches: rotate or
+not, and one input or two. `Mxcorr3_gpu_opt` is an older parallel
+optimization branch, superseded. The component family
+(`multicomp` 2020, `allcomp` 2026, `all4obncomp` 2026,
+`allcomp_rms` 2026, `ellipticity` 2026) and the VRT family
+(`MxcorrVRT_gpu` 2021, `_aaron` 2025) are variations on the same
+core and should be surveyed the same way before any port.
+
+### Post-processing, all CSM 2026
+
+- `utils/Mxcorr_exclude.c` (176 lines), drop stations from a
+  correlation cube and its coordinate file, keeping the two
+  consistent. Header: **"Author: Jeffrey Shragge (with Claude)"**.
+- `utils/Mxcorr_offset_gather.c` (535), master-indexed to
+  common-offset reorganization of `Mxcorr_multicomp_gpu` output.
+- `utils/Mxcorr_spatial_interp.c` (956), scattered receivers to a
+  regular Easting/Northing grid for 3-D visualisation of
+  `Mxcorr_allcomp_gpu` output.
+
+### Findings
+
+1. **Open question 3 is answered.** `claude/` is AI-assisted
+   development work, confirmed by `utils/Mxcorr_exclude.c`'s
+   "(with Claude)" byline and by the directory's commit history,
+   which also carries viscoelastic and RTM work. It is not an
+   xcorr directory and it is not a person. Machine-generated
+   output is not copyrightable on its own and human-directed work
+   is; the practical point for gabbro is disclosure, and it is
+   already disclosed, which is the right habit.
+2. **`yidan/`'s two xcorr files are byte-identical copies** of the
+   `cwp_gpu` originals and carry the original authors' headers.
+   Nothing of that author's is present, so no consent is owed to
+   them for this line. One name off the list.
+3. **`agirard/old/` is broken.** Its entries are absolute symlinks
+   into `/u/st/by/agirard/code/CWP_CTEAM/...`, a cluster path that
+   does not exist here, so `kernelxcorr.cu` and `Mxcorr_rms_gpu.cu`
+   are dangling. Nothing to audit and nothing to port; they are
+   tracked in git as symlinks.
+4. **GPL boilerplate is inconsistent and therefore uninformative.**
+   The older files carry the full six-line block; the newer
+   `claude/` files carry one line; `claude/Mxcorr_ellipticity.cu`
+   carries none at all while its copyright line reads
+   "GPLv2+". None of this is decisive either way: the copyright
+   holder may relicense its own work regardless of the notice it
+   shipped under.
+
+### Rows
+
+Verdicts are held pending the maintainer's ruling on the
+reimplement-versus-grant question, which now involves two
+institutions.
+
+| group | files | holder | verdict | note |
+|---|---|---|---|---|
+| CPU ambient correlators | 4 | UWA 2012, CSM 2019 | pending | two-institution lineage; reimplement recommended |
+| `MexCorr`, `MexCorr3D` | 2 | UWA 2014 | **phase 11** | extended imaging condition, mis-inventoried as passive |
+| GPU ladder, `RT`/`3`/`auto` | ~20 | CSM 2020-2026 | pending, **collapse to one tool** | `MxcorrRT_gpu_v7` is the superset |
+| GPU component and VRT families | ~10 | CSM 2019-2026 | pending, survey before porting | |
+| post-processing trio | 3 | CSM 2026 | pending | one AI-assisted, disclosed |
+| `yidan/` copies | 2 | CSM, originals' headers | duplicates, ignore | byte-identical to `cwp_gpu` |
+| `agirard/old/` | 2 | n/a | broken symlinks, ignore | dangling cluster paths |
+
+### Open
+
+**All four closed 2026-09-14.** Kept for the record.
+
+1. ~~Which published papers document the CC+S panel and the RMS
+   convergence curve?~~ **ANSWERED.** Girard and Shragge (2020),
+   *Geophysical Prospecting* 68(1):293-312, for the RMS
+   convergence curve, with Girard (2019), the UWA thesis, as the
+   fuller source. Pinned in the section below.
+2. ~~The UWA grant.~~ **MOOT.** The literature route is taken, so
+   nothing is copied and no grant is sought from either
+   institution. The thesis is UWA-era and openly published, which
+   is what retires this rather than any consent.
+3. ~~Per-file attestation on the UWA notices.~~ **MOOT**, and
+   superseded in general by the standing ruling above: no notice
+   in this tree is evidence of anything. The one deliberate
+   declaration (the 2016 CPU ancestor) is attested and recorded,
+   and is not load-bearing for a port that copies nothing.
+4. ~~Correct `passive-suite.md` sect. 2.~~ **DONE 2026-09-14.**
+   `MexCorr` and `MexCorr3D` now sit outside the interferometry
+   core with the reason attached.
+
+## The xcorr line, continued: the literature route and the target design
+
+### The papers, pinned 2026-09-14
+
+The maintainer named Girard and Shragge 2020a,b and Girard,
+Shragge and Olofsson 2023. Checked against the tree and the
+literature:
+
+- **Girard, A.J. and Shragge, J. (2020). Automated processing
+  strategies for ambient seismic data. *Geophysical Prospecting*
+  68(1), 293-312. doi:10.1111/1365-2478.12794.** This is the RMS
+  convergence curve. `agirard/Mxcorr_allcomp_rms_gpu.cu` cites it
+  in-source with equation numbers ("eqs 8-9") and reproduces the
+  formula, so the derivation is already anchored:
+  $$C(c, N_W) = \frac{1}{N_W}\sqrt{\sum_{i,j,f}\Big|\sum_{n \le N_W} x_{i,n}\,\overline{x_{j,n}}\Big|^2}$$
+- **Girard, A.J. (2020). Direct migration of ambient seismic data.
+  *Geophysical Prospecting* 68. doi:10.1111/1365-2478.12792.**
+  Same volume, adjacent DOI.
+- **Girard, Shragge and Olofsson (2023), *Geophysics*.** Taken on
+  his word; pin the volume and DOI when the header is written.
+- **Issa, N., Lumley, D. and Pevzner, R. (2017). *GJI* 209:1622**,
+  credited in-source as the source of the noise-variance
+  $\sim 1/\tau$ result the convergence curve rests on. An external
+  upstream: it carries an `Algorithm:` citation and, per the
+  2026-09-11 rule as extended, an authorship offer question.
+
+**Resolved 2026-09-14:** *Geophysical Prospecting*, confirmed by
+the maintainer. The 2019-versus-2020 wobble is only online-first
+versus issue date, not a second paper.
+
+**This closes the institutional question.** With the method
+published in his own papers, the route for the whole xcorr line is
+reimplement and cite: `original work.` with `Algorithm:` naming
+Girard and Shragge (2020) and Issa and others (2017). Neither the
+Mines grant nor the UWA grant is needed. The 2016 UWA declaration
+above still wants his word, but it stops being load-bearing.
+
+### Target design, the maintainer's directive of 2026-09-14
+
+He specified what the ladder should collapse to. Mapped against
+what already exists:
+
+| requirement | nearest existing | lines |
+|---|---|---|
+| 1. one component (ZZ), single data input plus locations | `Mxcorr3_gpu_auto` (single input, Hermitian); coordinate handling from `Mxcorr_ellipticity` (`recs=` `[2,nr]`) | 661 |
+| 2. three inputs, nine correlations, with rotation | `claude/Mxcorr_allcomp_gpu.cu`, exactly this: `in=N in2=E in3=Z`, outputs RR TT ZZ RT TR RZ ZR TZ ZT | 1357 |
+| 3. four inputs, sixteen correlations (P,x,y,z) | `claude/Mxcorr_all4obncomp_gpu.cu`, exactly this: `in=N in2=E in3=Z in4=P`, sixteen outputs | 1498 |
+| 4. multi-GPU throughout | the `MxcorrRT_gpu_v5+` architecture: masters partitioned across devices, each window read once and broadcast async, per-GPU IFFT, RMS summed on host | 1148 |
+| 5. exploit Hermitian symmetry | `Mxcorr3_gpu_auto`'s `want_sym` | - |
+
+So all five capabilities exist; none of them exist together. The
+port is a consolidation, not new science.
+
+**Requirements 4 and 5 currently contradict each other.**
+`Mxcorr3_gpu_auto`'s own header states `want_sym=y` "requires
+ngpu=1". The reason is structural: masters are partitioned across
+GPUs, but symmetry pairs (master A, receiver B) with (master B,
+receiver A), which can land on different devices. Two ways out,
+and the choice belongs in the spec: partition by pair-block rather
+than by master, or compute the upper triangle per GPU and fill the
+lower by transpose-conjugate on the host after the reduction.
+Making these two work together is the single most valuable thing
+the reimplementation can do that the existing code does not.
+
+**CORRECTION 2026-09-14, on the maintainer's challenge.** The
+claim previously written here, that the nine blocks reduce to six
+and the sixteen to ten, was **wrong arithmetic**, and his
+observation that RT and TR differ in real data is correct and
+expected. The accurate statement:
+
+The relation $C_{ij}(A,B) = \overline{C_{ji}(B,A)}$ is exact for
+the raw correlation, but **the station roles swap**. It does not
+say $C_{RT} = C_{TR}$ at the same index. Comparing the RT volume
+against the TR volume at a fixed (receiver, master) pair compares
+two different physical quantities; in a layered isotropic medium
+both are near zero, and in real data they differ through
+Rayleigh-Love coupling, anisotropy, scattering, and anisotropy of
+the noise field itself. That difference is signal, not a bug, and
+any port that "fixes" it by symmetrizing destroys the measurement.
+
+As a redundancy the relation is an **involution** pairing
+$(i,j,A,B)$ with $(j,i,B,A)$, whose only fixed points are $i=j$
+together with $A=B$. So the saving is a **factor of two overall**,
+the same factor already available in the single-component case.
+There is no additional multicomponent gain. The six and ten counts
+would follow from $C_{ij}(A,B) = \overline{C_{ji}(A,B)}$, without
+the station swap, which is not the relation.
+
+**The existing code already has this right.**
+`claude/Mxcorr_allcomp_gpu.cu` line 254 declares
+
+    bool want_sym[NCOMP_MAX];    /* RR=0, TT=1, ZZ=2 are symmetric */
+
+enabling symmetry on the diagonal blocks only. That is exactly the
+set the involution maps to itself. The off-diagonal blocks are
+related across blocks, RT to TR with the stations transposed,
+which cannot be exploited inside one block and is therefore left
+alone. The port should keep this behaviour, not extend it.
+
+**Sign rule, if the cross-block relation is ever exploited.** The
+rotation is per-pair: the file states
+`theta = atan2(cy1-cy2, cx1-cx2) + dtheta for the pair (ir1, ir2)`,
+so swapping receiver and master turns the azimuth by $180°$, giving
+$R \to -R$ and $T \to -T$ while $Z$ and $P$ are unchanged. Hence
+
+$$C_{ij}(A,B) = (-1)^{h}\,\overline{C_{ji}(B,A)}, \qquad h = \#\{\text{horizontal components in } (i,j)\}$$
+
+So RR, TT, RT, TR, ZZ, PP, PZ, ZP carry $+$, and the mixed
+horizontal-scalar blocks RZ, ZR, TZ, ZT, RP, PR, TP, PT carry
+$-$. This is consistent with `want_sym` being set on RR, TT and ZZ,
+all of which have even $h$.
+
+**Deconvolution breaks the symmetry outright.** `want_decon` with a
+water level `eps` divides by a magnitude that depends on which
+trace plays the master role, and the file dispatches separate
+`xcorr_hh_decon_batch`, `xcorr_zz_decon_batch`, `xcorr_hz_decon_batch`
+and `xcorr_zh_decon_batch` kernels for exactly that reason.
+Correlation is symmetric; deconvolution is not. So requirement 5 is
+available only when `want_decon=n` **and** the two input sets are
+the same file, which is narrower than the directive implies. The
+spec must say so, and the cpu/gpu agreement gate must cover the
+decon-on case where no symmetry shortcut exists.
+
+**Recommended shape: one tool.** Component count $n \in \{1,3,4\}$
+inferred from the number of inputs, $n^2$ outputs, rotation
+optional for $n \ge 3$, multi-GPU unconditional, Hermitian symmetry
+used whenever the two input sets are the same file. That replaces
+`auto`, `allcomp`, `all4obncomp`, `multicomp` and the whole v2-v8
+ladder. The seven largest files in the line alone are about 8400
+lines today, nearly all of it duplicated.
+
+### Two capabilities outside the five
+
+- `agirard/Mxcorr_allcomp_rms_gpu.cu` (1541 lines) is `allcomp`
+  plus the RMS convergence diagnostic, and is the file carrying the
+  paper citation. The diagnostic should be an option on the one
+  tool, not a separate program.
+- `claude/Mxcorr_ellipticity.cu` (543 lines) computes Rayleigh-wave
+  ellipticity from ambient noise,
+  $\alpha(f) = (-i\,C_{ZR} + i\,C_{RZ})/C_{ZZ}$, water-level
+  regularized, entirely in the frequency domain with no inverse
+  FFT, radial defined by per-pair azimuth. It consumes the
+  nine-component output rather than competing with it. **In phase 7
+  scope, ruled 2026-09-14.** It becomes a sixth requirement
+  alongside the directive's five, and it is the one consumer that
+  fixes the rotation convention, since its radial is defined by the
+  per-pair azimuth in the general sense.
+
+## Dispersion and ANT: the anchors, given 2026-09-14
+
+The maintainer named the sources for the two streams the thesis
+does not cover. Both change character as a result, and the ANT one
+changes more than its ledger entry suggested.
+
+### Dispersion, ledger item 10
+
+Four anchors, three of them verified against the literature on
+2026-09-14 and one not yet.
+
+- **Girard, A.J., Shragge, J. and Olofsson, B. (2023). Low-frequency
+  ambient ocean-bottom node surface-wave seismology: A Gulf of
+  Mexico case history. *Geophysics* 88(1), B21-B32.
+  doi:10.1190/geo2021-0732.1.** This also closes ledger item 8;
+  the volume and DOI were the thing outstanding.
+- **Girard, A.J., Shragge, J., Danilouchkine, M., Udengaard, C. and
+  Gerritsen, S. (2024). Observations from the seafloor:
+  ultra-low-frequency ambient ocean-bottom nodal seismology at the
+  Amendment field. *Geophysical Journal International* 239(1),
+  17-36. doi:10.1093/gji/ggae249.** The Amendment data set the
+  maintainer referred to. Its dispersion methodology is
+  phase-velocity-frequency (PVF) analysis, generated from
+  processed virtual shot gathers to separate low-frequency surface
+  waves from dispersive guided P-wave modes. That is the method
+  behind the `Mdispersion` panel transforms.
+- **Adesh Pandey**, PhD thesis at CWP, Colorado School of Mines,
+  "Ocean Bottom Ambient Seismology for Low Frequency Elastic Model
+  Building for Full Waveform Inversion Applications", plus
+  Pandey and others (2025), "Ocean-bottom seismic interferometry
+  in coupled acoustic-elastic media", *GJI* 242(3), ggaf271, and
+  "First-order control factors for ocean-bottom ambient seismology
+  interferometric observations", *GJI* 243(2), ggaf351. Pin the
+  thesis number and the exact page ranges before the headers are
+  written.
+- **Davis, D., Shragge, J., de Ridder, S., Girard, A.J. and
+  Pandey, A. (2026). Interferometric frequency-domain gradiometry.
+  *Geophysical Journal International* 245(3), ggag146.
+  doi:10.1093/gji/ggag146.** Supplied 2026-09-14 and verified.
+  This is a dispersion anchor, and a different one from the rest:
+  I-FDG takes spatial and temporal wavefield derivatives of a
+  correlated ambient VSG volume to get surface-wave slowness
+  ("sloth"), then inverts that to local frequency-dependent
+  phase velocity. It is an alternative to two-station picking
+  rather than a variant of it, and **nothing in the tree's
+  `Mdispersion` family appears to implement it**, so this reads as
+  a new capability for the passive suite rather than a provenance
+  anchor for an existing program. Worth confirming before it is
+  specced.
+
+### Pels (2026) is time-reverse imaging, not dispersion
+
+Named by the maintainer alongside the dispersion anchors, but the
+paper is an imaging paper and the distinction matters for which
+phase it lands in.
+
+- **Pels, M., Shragge, J. and Girard, A.J. (2026). 3-D Elastic
+  Time-Reverse Imaging of a Linear Void Anomaly. *Geophysics*
+  91(4), July-August 2026, KS99-KS115.** Volume, issue and pages
+  on the maintainer's word; the journal version is too recent for
+  Crossref, which carries only the EarthArXiv preprint,
+  doi:10.31223/x56r17. Pin the journal DOI when it appears.
+- Its direct predecessor, found while verifying: **Shragge, J.,
+  Girard, A.J., Oren, C. and Krahenbuhl, R. (2024). Elastic
+  time-reverse imaging of backscattered surface-wave data.
+  *Geophysics* 89(4), KS119-KS128. doi:10.1190/geo2023-0569.1.**
+
+Time-reverse imaging is imaging, so under ADR 0015 both are phase
+11, not phase 7. They do not anchor the `Mdispersion` family.
+
+**CONFIRMED 2026-09-14.** The classification holds, and the
+maintainer gave the reason the two subjects sat together in his
+head: the Pels work uses dispersion in order to do **ETRI with
+different modes**, so modal separation of surface waves is feeding
+an imaging method. Dispersion in service of imaging, not
+dispersion extraction as phase 7 means it.
+
+**Watch item, not an anchor.** He notes that if the mode work is
+not in the 2026 paper then it is active development, which means
+unpublished, which means it is not a permitted source under
+`CLEANROOM.md` sect. 2 and cannot anchor anything yet. Two
+consequences: do not reach for it when the `Mdispersion` family is
+specced, and revisit when it publishes, because modal separation
+would be a genuine addition to the passive suite. It also settles
+that Madeleine Pels is owed an authorship offer on any route.
+
+**These two papers matter a great deal elsewhere, though.** The
+audit's opening section records ETRI as barred at any price, with
+its capability to be "reimplemented from the literature in phase
+11". Can Oren is an ETRI author and a co-author of the 2024 paper;
+Shragge and the maintainer are on both. **So the literature that
+phase 11 needs in order to rebuild the barred ETRI capability now
+has names and DOIs.** That is the most useful thing these two
+citations do for the audit, and it closes the loop on the one
+verdict C in the whole tree.
+
+**Both Pandey and Pels have directories in the tree** (`adesh/`
+and `MadeleineP/`), and `adesh/` holds 11 of the 62 declared
+Madagascar derivatives including the barred ETRI code. So the
+literature route is not merely preferable for them, it is the only
+route: their directories cannot be opened at all. The published
+work makes that costless.
+
+The 2026 citations add three names to work through on the same
+test. **Daniel Davis** has `daniel/` in the tree, so an offer is
+owed. **Can Oren** has code in `adesh/ETRI/` and `cwp_gpu`, so an
+offer is owed, and his is the one whose code gabbro is barred from
+ever reading. **Sjoerd de Ridder** (Leeds) is **citation only, confirmed
+2026-09-14 by the maintainer: no code of his is in the tree.**
+**Richard Krahenbuhl** is likewise citation only if the 2024 paper
+is cited at all. Both confirmations are the maintainer's word on
+2026-09-14, and both are the adopted test returning the expected
+answer rather than an exception to it.
+
+### The offer rule meets its first hard case
+
+The ruling of 2026-09-14 gives an offer where an `Algorithm:` line
+stands in for an author's unpublished code. Pandey and Pels expose
+an ambiguity in how that is measured, and it matters immediately:
+
+- Read as **"we opened their files"**, neither gets an offer,
+  because their directories are barred and never will be opened.
+- Read as **"we had access to their code"**, both get an offer,
+  because their code sits in the tree gabbro's maintainers hold.
+
+The first reading produces the perverse result that the more
+m8r-contaminated an author's directory is, the less likely they
+are to be offered authorship, while Cullen Young is offered one
+only because his files happened to be readable. **This document
+takes the second reading**, which matches the wording the
+maintainer selected ("code we had access to") and gives the
+sensible answer. Flagged rather than buried, because it is a
+change in the operative test.
+
+### ANT, ledger item 12, and it is not an audit item any more
+
+The maintainer is building the ANT now, outside `CWP_CTEAM`, at
+`~/Dropbox/ANT/`. So `Msraytomofd` in the tree is not the thing to
+port, and item 12 stops being a provenance question about center
+code and becomes a design question about new work by a gabbro
+author.
+
+What the prototype is, from `~/Dropbox/ANT/Aaron/ANTExample.ipynb`
+on 2026-09-14: a working two-station ANT chain whose picking
+methodology is modelled on Magrini's, by way of **seislib**, then
+modified by the maintainer.
+
+- **seislib is MIT** (verified in the installed 1.1.4 metadata and
+  at `github.com/fmagrini/seislib`). MIT is already on
+  `CLEANROOM.md` sect. 2's permitted list, so reading it and
+  deriving from it is permitted today, with no ADR and no
+  amendment. This is the one upstream in the whole audit that
+  required nothing.
+- **Citations**: Magrini, F., Lauro, S., Kästle, E. and Boschi, L.
+  (2022). Surface-wave tomography using SeisLib: a Python package
+  for multiscale seismic imaging. *GJI* 231(2), 1011-1030.
+  doi:10.1093/gji/ggac236. The two-station phase-velocity
+  measurement underneath it is Kästle, E., Soomro, R., Weemstra,
+  C., Boschi, L. and Meier, T. (2016), *GJI*; pin its volume and
+  pages when the header is written.
+
+**The obspy wall, and it is the real finding here.** The prototype
+imports `seislib` and `obspy`. **obspy is LGPL-3.0** (verified in
+the installed metadata) and is already barred as a gabbro
+dependency. seislib itself declares obspy as a hard requirement.
+So:
+
+- The *method* ports cleanly. The *prototype* does not, and
+  neither does seislib as a dependency.
+- Every obspy call has to be replaced before any of this crosses:
+  miniSEED and StationXML reading, and the `Stream`/`Trace`
+  handling the notebook is built on. gabbro's own IO layer covers
+  part of that, and the DASCore interop is the other candidate.
+- This is real scope on the ANT work and it belongs in the spec
+  before code is written, not after. It is also an argument for
+  writing the gabbro ANT against gabbro's IO from the start rather
+  than porting the notebook.
+
+**RULED 2026-09-14: from Magrini's papers, with seislib as a
+reference implementation.** So the header is the lighter of the
+two:
+
+    Provenance: original work.
+    Algorithm:  Magrini, Lauro, Kastle and Boschi (2022),
+                Geophysical Journal International 231(2):1011-1030,
+                doi:10.1093/gji/ggac236;
+                after Kastle, Soomro, Weemstra, Boschi and Meier
+                (2016), Geophysical Journal International.
+
+No `derived from` line, no `third_party/seislib/MANIFEST.toml`, no
+attribution obligation to discharge. MIT would have permitted the
+heavier route too; the papers route simply costs less.
+
+The audit records the fact that seislib was read as a reference
+implementation, even though MIT asks nothing in return and the
+provenance header does not mention it. That is for completeness of
+the record, not compliance: someone reading this later should not
+have to rediscover that an MIT package sat open on the desk while
+the picker was written.
+
+### The open-data consequence
+
+The prototype's example runs on **II.COCO and II.KAPI**, two
+Global Seismographic Network stations, with miniSEED and
+StationXML on disk. That is openly available data, which makes it
+a far better candidate for the phase 8 reproducible ANT example
+than Lalor Lake, and it partly retires the worry recorded under
+ledger item 5. The standing test-data ruling asked for the
+maintainer's own open datasets; this is one, already working.
+
+## The keystone source: Girard (2019), UWA doctoral thesis
+
+Found 2026-09-14 on the maintainer's pointer, and it is the most
+useful single finding of the session.
+
+> **Girard, A.J. (2019). *Automated processing and direct migration
+> of ambient seismic data.* Doctoral thesis (PhD), The University of
+> Western Australia, School of Earth and Oceans.
+> doi:10.26182/5d1ad35f77f01.**
+> Supervisors: Jeffrey Shragge, Mike Dentith, David Lumley.
+> **Full text openly available.**
+
+Why it matters, in order:
+
+1. **It is openly published**, so it is a permitted source under
+   `CLEANROOM.md` sect. 2 without qualification.
+2. **It is the maintainer's own work**, so no relicensing consent
+   and no authorship offer arise from citing it.
+3. **It is UWA-era and covers exactly the period of the genuine UWA
+   chain of title**, the 2016 CPU correlator that
+   `cwp_gpu/Mxcorr_rms_gpu.cu` declares itself adapted from. The
+   thesis therefore **moots the UWA institutional question
+   entirely**: the method is published, so the port reimplements
+   from the publication and nothing needs UWA's grant.
+4. **It has a resolvable DOI**, so the `Algorithm:` line points
+   somewhere real.
+5. Its two substantive chapters became the Geophysical Prospecting
+   2020 pair, and a thesis carries the full method detail that the
+   papers cut. For a reimplementation that is the better source.
+
+One pleasing confirmation of the citation chain: David Lumley
+supervised the thesis, and the in-source citation in
+`agirard/Mxcorr_allcomp_rms_gpu.cu` credits Issa, Lumley and
+Pevzner (2017) for the noise-variance result the RMS convergence
+curve rests on.
+
+### The provenance line for the xcorr tools
+
+    Provenance: original work.
+    Algorithm:  Girard (2019), UWA PhD thesis,
+                doi:10.26182/5d1ad35f77f01;
+                Girard and Shragge (2020), Geophysical Prospecting
+                68(1):293-312, doi:10.1111/1365-2478.12794;
+                Girard (2020), Geophysical Prospecting 68,
+                doi:10.1111/1365-2478.12792;
+                after Issa, Lumley and Pevzner (2017), GJI 209:1622.
+
+Add Girard, Shragge and Olofsson (2023), *Geophysics*, once its
+volume and DOI are pinned.
+
+### It probably covers more of phase 7 than the correlator
+
+The thesis abstract names "a data processing workflow, quality
+control measures, and an ambient direct migration approach". The
+quality-control measures are very likely the same QC chain
+`passive-suite.md` sect. 2 lists as phase 7's first work stream:
+the window statistics and masking family (`Mmeanmask`,
+`Mmedianmask`, `Mpercmask`, `Mrmsmute3`), the window selection and
+compaction family (`Mselectdata`, `Mstripzeros`, `Mpsdsqueeze`),
+and plausibly the `deburst` family, whose IRLS method already
+traces to Claerbout's GEE by way of Girard and Shragge.
+
+**Action before the QC tools are specified: read the thesis and map
+its chapters onto the `passive-suite.md` sect. 2 inventory.** If it
+covers the QC chain as well as the correlator, then one openly
+published document, authored by the maintainer, is the literature
+anchor for most of phase 7's CPU half, and the provenance question
+for those tools closes in a single stroke rather than file by file.
+
+Two incidental notes. The thesis's dataset is a 3-D ambient survey
+near Lalor Lake, Manitoba, validated against a coincident
+active-source 3-D survey; whether any of it is open bears on the
+standing test-data ruling, and is worth asking. And the "direct
+migration" half is imaging, so it belongs to phase 11 rather than
+here.
+
+### Chapter map, read 2026-09-14, and what it closes
+
+The thesis is on disk at
+`~/Dropbox/NEW_Dropbox/Thesis/Thesis_FINALdec21_2018.pdf`, 137
+pages, submitted 21 December 2018 and awarded 2019. Two citation
+notes: the PDF title page reads "Direction Migration", a typo, so
+cite the UWA record's "Direct migration"; and the supervisor list
+is Shragge (principal), Dentith (coordinating), Lumley.
+
+Five chapters. Chapter 2 is Study 1 (direct migration, synthetic),
+chapter 3 is Study 2 (automated processing), chapter 4 is Study 3
+(Lalor Lake 3-D field test). **Chapter 3 is phase 7's QC chain and
+it specifies the whole of it.** Chapters 2 and 4 are direct
+migration, so phase 11.
+
+Chapter 3 gives a four-step workflow with four QC outputs
+(its Figure 3.2). Mapped onto `passive-suite.md` sect. 2:
+
+| thesis | gabbro tools | method and source |
+|---|---|---|
+| Step 1, masking (3.5.1) | `Mmeanmask`, `Mmedianmask`, `Mpercmask` | stack the per-trace envelopes, take RMS of the stack, subtract, cosine-taper 150 samples at each end, build a clip function from the 20th and 30th percentiles; top 20% of energy to zero, bottom 70% untouched, 10% cosine ramp between. Applied multiplicatively per trace. |
+| Step 2, window selection (3.5.1) | `Mrmsmute3`, `Mselectdata`, `Mstripzeros` | short- versus long-term average to rank windows, then a **global** RMS threshold (60% retained at Lalor Lake), deliberately not a per-hour threshold, so quiet hours may keep every window and noisy hours none. |
+| Step 3, time debursting (3.5.2) | the `deburst` family | L1 IRLS debursting, Claerbout (2014). Envelope per trace, preservation threshold at 70% of window RMS; above it amplitudes are reduced to the threshold without clipping, below it untouched. |
+| Step 4, frequency debursting (3.5.3) | the `deburst` family, frequency variant | eqs 3.10-3.12: split the trace FFT into magnitude and phase, run the same L1 IRLS deburst on the **magnitude only**, reconstruct with the original phase and inverse transform. Explicitly not notch filtering, and the reason is given. |
+| QC 1, PSD plots (3.4.2) | `Mpsdsqueeze` and a PSD tool | 30 s tapered windows, zero overlap, 4096 samples at 8 ms. Used as the primary reconnaissance tool, after Draganov and others (2013). |
+| QC 2, CC+S panels (3.4.2) | the xcorr line | already anchored above. |
+| QC 3, RMS convergence (3.4.2) | the xcorr line's diagnostic | eq 3.9, stacking the correlation variance over $x_i$, $x_j$ and $\tau$. Already anchored via Girard and Shragge (2020). |
+| QC 4, beamsteering (3.4.2) | `Mbeamsteer_cpu`, `Mbeamsteer_uwa` | plane-wave dip spectrum, stacked over slowness $p = [p_x, p_y]$ relative to a centre reference trace, converted to apparent velocity and backazimuth. Method credited to **Cole (1995)**, PhD thesis, Stanford. |
+
+**This closes ledger items 9 and 11 on the literature route**, and
+closes them better than an attestation would have. The QC chain
+and the beamsteering both reimplement from published sources, so
+`agirard/Mdeburst_omp.c` and `agirard/Mbeamsteer_cpu.c`, the two
+files carrying UT Austin Madagascar copyright headers, **never
+need to be opened at all.** The hazard that `passive-suite.md`
+sect. 1 limit 1 has been carrying since 2026-09-10 is not resolved
+so much as bypassed. No attestation is needed for files nobody
+reads.
+
+**Correction to `passive-suite.md` sect. 1.** It cites the deburst
+source as "Claerbout's Geophysical Estimation by Example (GEE)".
+The thesis cites **Claerbout, J.F. (2014), *Geophysical Image
+Estimation by Example*, LULU Press**, which is a different and
+later book than GEE. Corrected there.
+
+### The provenance line for the QC tools
+
+    Provenance: original work.
+    Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+                doi:10.26182/5d1ad35f77f01;
+                Girard and Shragge (2020), Geophysical Prospecting
+                68(1):293-312, doi:10.1111/1365-2478.12794;
+                after Claerbout (2014), Geophysical Image
+                Estimation by Example, LULU Press.
+
+The beamsteering tools carry Cole (1995), PhD thesis, Stanford
+University, in place of the Claerbout line. The PSD tool carries
+Draganov, Campman, Thorbecke and Verdel (2013), *JGR Solid Earth*
+118:4345-4360, for the QC usage.
+
+### What the thesis does not cover
+
+The negative result matters as much as the positive one. The
+thesis is ambient processing plus direct migration. It contains
+**no surface-wave dispersion extraction, no dispersion picking, no
+HVSR, and no tomography.** So:
+
+- **Ledger item 10 (dispersion) is not closed by this.** The
+  `Mdispersion` family and the six pickers need their own audit or
+  their own literature anchors, and the SPAC/Bessel route
+  especially is somebody else's published method.
+- **Ledger item 12 (tomography) is not closed by this.**
+  `Msraytomofd` is straight-ray traveltime tomography with
+  Laplacian-smoothed CGLS, standard and well published, but not
+  from this thesis.
+- `hvsr/` was already handled on its own CC-BY route.
+
+`passive-suite.md` presents the ANT chain as one pipeline. Half of
+it now has a single-document provenance anchor and half of it has
+none. Those are the next two streams.
+
+### Lalor Lake, and the standing test-data question
+
+Chapters 3 and 4 use a 227-hour, >700 Gb ambient survey over the
+Lalor Lake volcanogenic massive sulphide mine in Manitoba,
+validated against a coincident active-source 3-D PSTM volume. The
+noise sources are named in the thesis as mine blasts, mine
+traffic, and on-site electrical generators, which is what makes it
+the natural test case for the QC chain: every step in chapter 3
+exists because of something in this data set.
+
+That is also why it is probably not open. A producing mine site
+survey with an active-source companion volume is the shape of
+proprietary data. Ledger item 5 stands as a question to ask, but
+expect the answer to be no, and expect the reproducible example in
+phase 8 to need a different data set.
+
+### A separate thesis, unrelated, noted in passing
+
+`claude/VISCOE2D_DEV_NOTES_PHASEB.md` and
+`claude/viscoe2d_gpu_mfd_dabc.cu` refer to "thesis Fig 4.7" and a
+"thesis-optimal ndab=3" for the damping/absorbing boundary work.
+That is a different thesis and a different person, and it belongs
+to the viscoelastic code, which is phase 11. It needs its own
+provenance row when that code is audited; it is recorded here only
+so the reference is not lost.
