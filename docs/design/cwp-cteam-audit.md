@@ -8,6 +8,15 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
+**The tree this audit describes is pinned at commit
+`49992cfdbd7a664f8b51a5a06d72100c421990dd`, branch `main`, dated
+2026-08-27.** Every path, line count and header quotation below is
+as of that commit. Recorded 2026-09-14 because the maintainer is
+considering a cleanup pass over the tree, and a cleanup would
+otherwise silently invalidate the rows. With the SHA pinned the
+cleanup can happen whenever he likes and the audit stays
+checkable.
+
 Two rules govern the order of work, both from `passive-suite.md`
 sect. 1:
 
@@ -100,6 +109,17 @@ citation hygiene plus one licensing constraint on the ANT work
 
 **The remaining audit streams, both phase 7 critical path:**
 
+8a. **Three unscanned directories**: `cameron/`, `jihyun/`,
+    `tugrul/`, never named anywhere in this audit before
+    2026-09-14. Not known to be on a phase 7 path, but the audit
+    cannot claim whole-tree coverage until the header grep has
+    run over them. Filenames only until it has.
+8b. **`ifdgfield/` needs its own rows.** Davis's I-FDG
+    implementation, ~13 C programs and cores plus three python
+    pickers, literature route available via Davis and others
+    (2026). This is the one genuinely unstarted piece of stream
+    10.
+
 9. ~~QC and preprocessing.~~ **CLOSED 2026-09-14** by the
    thesis chapter map below. All four workflow steps and all four
    QC outputs reimplement from Girard (2019) ch. 3, Girard and
@@ -140,6 +160,44 @@ mis-inventory; Mines ownership of `cullenyoung/`; and, as a
 consequence of all of them, the Mines and UWA code grants are on
 nobody's critical path today.
 
+## Cleaning up the tree: do it after, not before
+
+The maintainer raised on 2026-09-14 that `CWP_CTEAM` needs a
+cleanup pass, and asked whether it should come before the porting
+work. **Recommendation: no, and the ordering is not close.**
+
+1. **Nothing in phase 7 is gated on it.** Every settled stream
+   takes the literature route, so gabbro reimplements from papers
+   and theses; it does not port files. The state of the tree does
+   not affect a single phase 7 deliverable.
+2. **Cleanup means reading, and some of the tree is barred.** A
+   tidy-up pass naturally opens `cwp_gpu/`, `adesh/` and the other
+   directories holding the 62 declared Madagascar derivatives. For
+   anyone who also writes gabbro code, that is the clean room's
+   central risk, and it is a risk taken for no gabbro benefit.
+   ETRI in particular must stay unread by whoever reimplements its
+   capability in phase 11.
+3. **The audit already extracted what gabbro needs.** The
+   capability inventories, the defect lists, and the consolidation
+   targets (the xcorr ladder collapsing to one tool, HVSR's two
+   copy-paste twins collapsing to one core with two backends) are
+   recorded here. For the settled streams the tree has served its
+   purpose.
+4. **The SHA is pinned**, so a cleanup can no longer invalidate
+   this document. That was the only real argument for sequencing
+   them, and it is now handled.
+
+The honest counter-argument: streams 10 (dispersion, including the
+newly identified `ifdgfield/`) and the three unscanned directories
+still want the tree in a legible state. That is inventory work,
+not porting, and it wants the tree exactly as the audit describes
+it rather than freshly reorganised. Which again says: audit first,
+clean up after.
+
+If the cleanup does happen first, the one thing that must survive
+it is the ability to resolve the paths in this document. Re-pin the
+SHA here afterwards and note the mapping.
+
 ## The first-pass scan
 
 Run 2026-09-13/14, headers and license text only, no algorithm
@@ -162,6 +220,23 @@ Per-directory GPL-text counts: `cwp_gpu` 198, `jshragge` 67,
 `yidan` 7, `kalmuteri` 7, `ifdgfield` 7, `bwitten` 3, `hsethi` 2,
 `yikang` 1, `daniel` 1. `cullenyoung` does not appear: it has no
 license text of any kind (see below).
+
+**Coverage gap, found 2026-09-14 and it is the same gap twice.**
+That table lists only directories that carry license text, so a
+directory with no headers at all is invisible in it. `cullenyoung`
+was the first case. A directory listing at the pinned commit shows
+the tree actually holds 24 directories, and **three person
+directories have never been named anywhere in this audit:
+`cameron/`, `jihyun/`, and `tugrul/`.** Four more are
+infrastructure rather than authorship (`cluster/`, `computing/`,
+`deploy/`, `docs/`) and probably hold no portable code, but that is
+an assumption, not a finding.
+
+This is exactly the failure mode the sect. 1 rule was tightened
+for. None of the three is known to be on a phase 7 path, so this
+does not reopen any settled stream, but the audit cannot claim
+whole-tree coverage until they are scanned. Filenames only until
+the header grep has run over them.
 
 ### Clean-room hazard, do not read
 
@@ -1074,11 +1149,33 @@ Four anchors, three of them verified against the literature on
   correlated ambient VSG volume to get surface-wave slowness
   ("sloth"), then inverts that to local frequency-dependent
   phase velocity. It is an alternative to two-station picking
-  rather than a variant of it, and **nothing in the tree's
-  `Mdispersion` family appears to implement it**, so this reads as
-  a new capability for the passive suite rather than a provenance
-  anchor for an existing program. Worth confirming before it is
-  specced.
+  rather than a variant of it.
+
+  **CORRECTED 2026-09-14 on the maintainer's pointer: it is
+  implemented in the tree, in `ifdgfield/`**, which the earlier
+  pass had not connected to the paper. The directory name decodes
+  as I-FDG. It was previously invisible to this audit because the
+  xcorr sweep matched on `*xcorr*` and the first-pass table listed
+  it only as a GPL-text count of 7.
+
+  What is there, filenames only, no contents read: `Mifdg.c`,
+  `Mifdg_pseudospectral.c`, `Mlapcot.c` with `lapcot_core.{c,h}`,
+  `Mvsgstack.c` with `vsgstack_core.c`, `Mgp_sloth_interp_poststack.c`
+  with `gp_core.c` (the "sloth" of the paper),
+  `Mpolydipfilter3d_{uniform,nonuniform}.c` with `polydip_core.{c,h}`,
+  `gridded_nufft_core.c`, `ifdg_ratio.c`, three python pickers
+  (`pick_boundary.py`, `picks_to_corridor.py`, `qc_corridor.py`),
+  and a tracked static library `liblapcot_core.a` which does not
+  cross, same as `cullenyoung/`'s tracked binaries.
+
+  So the standing was wrong in a useful direction: I-FDG is **both**
+  a capability absent from the `passive-suite.md` sect. 2 inventory
+  **and** a directory with a reference implementation and a
+  published paper. The literature route is available (Davis and
+  others 2026), Davis is owed an offer either way, and
+  `ifdgfield/` declares no Madagascar derivation in the first-pass
+  scan, so it is not barred territory. It needs its own row set,
+  which is the one genuinely unstarted piece of stream 10.
 
 ### Pels (2026) is time-reverse imaging, not dispersion
 
