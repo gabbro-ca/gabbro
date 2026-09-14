@@ -27,16 +27,29 @@ reserve_pypi_names: build placeholder source distributions for each
 package name we want to hold on pypi, then print the twine upload
 commands to run.
 
+only names not already on pypi are built and printed. uploading a
+version that already exists is refused with a bare `400 Bad Request`
+and no explanation, so printing an upload line for a held name is a
+guaranteed failure that looks like a real one.
+
 usage:
-    scripts/reserve_pypi_names.py [--out DIR]
+    scripts/reserve_pypi_names.py [--out DIR] [--no-check]
 
 does not upload. run the printed twine commands manually with a scoped
-api token. see PLAN.md sect. 11.2 and docs/adr/0001-name.md.
+api token. note that a NEW project cannot be created with a
+project-scoped token; the first upload of a name needs an
+account-scoped one. see PLAN.md sect. 11.2, docs/adr/0001-name.md, and
+docs/adr/0016-package-family-update.md.
 '''
 import argparse
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
+
+pypi_json = 'https://pypi.org/pypi/{name}/json'
+http_timeout = 15       # [s] per-name check; the whole list should not hang a build
 
 ## packages to hold. keep in sync with docs/adr/0002-package-naming.md.
 names = [
@@ -92,6 +105,26 @@ def write_pkg(out: Path, name: str, desc: str) -> Path:
         name=name, desc=desc, url=project_url))
     return d
 
+def on_pypi(name: str) -> bool | None:
+    '''
+    Ask pypi whether a project name is already registered.
+
+    Args:
+        name    (str): the pypi project name to look up
+
+    Returns:
+        bool | None: True if held, False if free, None if the check
+        could not be made (offline, timeout, pypi unreachable).
+    '''
+    try:
+        with urllib.request.urlopen(pypi_json.format(name=name),
+                                    timeout=http_timeout) as r:
+            return r.status == 200
+    except urllib.error.HTTPError as e:
+        return False if e.code == 404 else None
+    except Exception:
+        return None
+
 def build_sdist(pkg_dir: Path) -> int:
     print(f'building {pkg_dir.name} ...')
     r = subprocess.run(
@@ -103,12 +136,34 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     p.add_argument('--out', type=Path, default=Path('/tmp/gabbro-reserve'),
                    help='where to stage the placeholder packages')
+    p.add_argument('--no-check', action='store_true',
+                   help='skip the pypi lookup and stage every name')
     args = p.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
 
-    built = []
+    ## partition the list before building anything. a held name is
+    ## skipped; an unknown one (offline, pypi down) is built and
+    ## flagged, so a network failure never blocks the work.
+    todo, held, unknown = [], [], []
     for name, desc in names:
+        state = None if args.no_check else on_pypi(name)
+        if   state is True:  held.append(name)
+        elif state is False: todo.append((name, desc))
+        else:                todo.append((name, desc)); unknown.append(name)
+
+    if held:
+        print(f'already on pypi, skipping {len(held)}: ' + ', '.join(held))
+    if unknown:
+        print(f'could not check {len(unknown)}: ' + ', '.join(unknown))
+        print('  staged anyway; an upload that 400s means the name is held.')
+    if not todo:
+        print()
+        print('every name is already held. nothing to build or upload.')
+        return 0
+
+    built = []
+    for name, desc in todo:
         d = write_pkg(args.out, name, desc)
         if build_sdist(d) != 0:
             print(f'build failed for {name}', file=sys.stderr)
@@ -116,19 +171,21 @@ def main() -> int:
         built.append(d)
 
     print()
-    print('all placeholders built. next steps:')
+    print(f'{len(built)} placeholder(s) built. next steps:')
     print()
     print('  1. generate a pypi api token at:')
     print('     https://pypi.org/manage/account/token/')
-    print('     scope: entire account (narrow later, per project)')
+    print('     scope: entire account. a project-scoped token CANNOT')
+    print('     create a name that does not exist yet; it 403s.')
     print()
     print('  2. run these uploads (one at a time is fine):')
     for d in built:
         print(f'     python3 -m twine upload {d}/dist/*')
     print()
-    print('  3. at the prompt, use username `__token__` and paste the token.')
+    print('  3. at the prompt, use username `__token__` and paste the')
+    print('     token. do not stage it in a file.')
     print()
-    print('  4. once uploaded, re-scope the token to per-project tokens.')
+    print('  4. once uploaded, delete the token or re-scope it per project.')
     return 0
 
 if __name__ == '__main__':
