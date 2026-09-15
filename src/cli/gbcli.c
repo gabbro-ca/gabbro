@@ -282,6 +282,54 @@ int gbcli_bool(const gb_args *a, const char *key, int def)
     return def;
 }
 
+/* the default probe says what this build can say. a cuda build
+ * installs its own at startup (a wrapper over cudaGetDeviceCount);
+ * reaching this default from one is a build wiring bug and reads as
+ * a fallback, never as a card. the tests install fakes. */
+static int gbcli_probe_default(const char **reason)
+{
+#ifdef GB_WITH_CUDA
+    *reason = "cuda build without a probe";
+#else
+    *reason = "not a cuda build";
+#endif
+    return 0;
+}
+
+gb_device_probe gbcli_device_probe = gbcli_probe_default;
+
+int gbcli_device_select(const gb_args *a, gb_device *dev)
+{
+    const char *want   = gbcli_str(a, "device", "auto");
+    const char *reason = NULL;
+
+    if (strcmp(want, "cpu") == 0) {
+        /* forcing the fallback on purpose is not a fallback: silent. */
+        *dev = GB_DEVICE_CPU;
+        return 0;
+    }
+    if (strcmp(want, "auto") != 0 && strcmp(want, "cuda") != 0) {
+        fprintf(stderr, "%s: device=%s is not one of auto, cpu, cuda\n",
+                a->prog, want);
+        return -1;
+    }
+    if (gbcli_device_probe(&reason) > 0) {
+        *dev = GB_DEVICE_CUDA;
+        return 0;
+    }
+    if (reason == NULL) reason = "no cuda device found";
+    if (strcmp(want, "cuda") == 0) {
+        /* a hard requirement refuses before any output exists. */
+        fprintf(stderr, "%s: device=cuda but %s\n", a->prog, reason);
+        return -1;
+    }
+    /* the one notice the local-gpu directive requires: once per run,
+     * on stderr, with the reason. a silent fallback is a bug. */
+    fprintf(stderr, "%s: device=cpu (%s)\n", a->prog, reason);
+    *dev = GB_DEVICE_CPU;
+    return 0;
+}
+
 /* tolerance for turning a coordinate into an index: a coordinate that
  * misses a sample by less than this fraction of a sampling interval
  * still selects it. */
@@ -616,6 +664,30 @@ void gbcli_describe(const gb_tool *tool)
      * tool rather than rejecting them. */
     printf(",\"open\":%s",
            (tool != NULL && tool->open_params) ? "true" : "false");
+    /* the device story: kinds is what the tool could do, cuda_built
+     * what this build can do, so a flow can refuse device=cuda on a
+     * cpu-only install at plan time. absent means cpu-only; see
+     * docs/design/gpu-device-story.md. */
+    if (tool != NULL && tool->device != NULL) {
+        const char *k = tool->device;
+
+        fputs(",\"device\":{\"kinds\":[", stdout);
+        while (*k != '\0') {
+            const char *c = strchr(k, ',');
+            size_t      n = (c != NULL) ? (size_t)(c - k) : strlen(k);
+
+            if (k != tool->device) fputc(',', stdout);
+            fputc('"', stdout);
+            fwrite(k, 1, n, stdout);
+            fputc('"', stdout);
+            k += n + ((c != NULL) ? 1 : 0);
+        }
+#ifdef GB_WITH_CUDA
+        fputs("],\"cuda_built\":true}", stdout);
+#else
+        fputs("],\"cuda_built\":false}", stdout);
+#endif
+    }
     fputs(",\"description\":", stdout);
     json_str(tool != NULL ? tool->description : "");
     fputs(",\"usage\":[", stdout);

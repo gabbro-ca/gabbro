@@ -158,7 +158,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -257,6 +257,11 @@ reference: tools
 ## the generated python wrappers against the registry, stdlib only.
 wrappers: tools
 	@$(PYTHON) -B tests/tools/test_wrappers.py --build $(BUILD)
+
+## the device story's codegen gate: the [device] refusals fire and
+## the shipped registry stays cpu-only in --describe. stdlib only.
+device: tools
+	@$(PYTHON) -B tests/tools/test_device.py --build $(BUILD)
 
 ## every [[example]] in every tool.toml runs and prints what it says
 ## it prints (PLAN sect. 7.5.2); the manuals never show a command

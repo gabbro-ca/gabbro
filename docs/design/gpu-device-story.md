@@ -2,7 +2,16 @@
 
 **Status:** spec, written 2026-09-14 at phase 7 open, before any
 kernel code exists, per the spec-before-code rule and the phase 7
-handoff's step 1. It implements the maintainer's local-GPU
+handoff's step 1. **Implemented 2026-09-14, same day**: the
+`[device]` table and its refusals in `scripts/codegen.py`, the
+registry field and `--describe` object, `gbcli_device_select` with
+its probe seam in `src/cli/gbcli.c`, the pool's gpu budget and
+leases in `gabbro.flow` (`detect_gpus`, `LocalExecutor` and
+`DispatchExecutor` capacity, `gb run --gpus`), and the gates
+(`make device`, the select and describe checks in `test_cli`, the
+budget, lease, and plan-time checks in `tests/flow/
+test_resources.py`), all in ci. Gate 3, the cpu/gpu agreement run,
+lands with the first device-capable tool, as sect. 3 says. It implements the maintainer's local-GPU
 directive of 2026-09-13 (recorded in the handoff's standing
 rulings): a GPU tool runs on any machine with a card through the
 local pool, never assumes SLURM, and never falls back silently.

@@ -104,6 +104,38 @@ RESERVED = {'plan', 'why', 'run', 'clean', 'status', 'cancel', 'resources',
 COUNTS  = {'none', 'one', 'one or none', 'one or more', 'two or more',
            'any number'}
 
+## the device story (docs/design/gpu-device-story.md): a tool with a
+## cuda backend declares [device] kinds = ["cpu", "cuda"], and this
+## parameter is generated onto it. cpu is never optional: it is the
+## reference the agreement gate holds the kernel to.
+DEVICE_KINDS = {'cpu', 'cuda'}
+DEVICE_DOC   = ('backend: auto runs the gpu when one is usable, else '
+                'the cpu with a stderr notice; cuda requires the gpu '
+                'or refuses; cpu forces the cpu path')
+
+
+def load_device(t, where):
+    d = t.get('device')
+    if d is None:
+        return None
+    kinds = d.get('kinds')
+    if (not isinstance(kinds, list) or not kinds
+            or not all(isinstance(k, str) for k in kinds)):
+        fail(f'{where}: [device] needs kinds, a non-empty list of strings')
+    for k in kinds:
+        if k not in DEVICE_KINDS:
+            fail(f'{where}: device kind {k!r} is not one of '
+                 f'{sorted(DEVICE_KINDS)}')
+    if len(kinds) != len(set(kinds)):
+        fail(f'{where}: device kinds repeat')
+    if 'cpu' not in kinds:
+        fail(f'{where}: device kinds must include cpu; the cpu backend '
+             f'is the reference the agreement gate holds the kernel to')
+    if set(kinds) == {'cpu'}:
+        fail(f'{where}: a [device] table declaring only cpu is the '
+             f'default; remove the table')
+    return ','.join(kinds)
+
 
 def expand(text):
     '''the {gb} placeholder in prose, usage, and examples is the cli
@@ -188,16 +220,28 @@ def load_tools():
                  f'name a tool (ADR 0010)')
         if not isinstance(t.get('open_params', False), bool):
             fail(f'{where}: open_params must be a bool')
+        params = load_params(t, where)
+        device = load_device(t, where)
+        ## device= belongs to the [device] table alone: generated with
+        ## it, reserved without it, so a cpu-only tool refuses the key
+        ## instead of accepting and ignoring it.
+        if any(p[0] == 'device' for p in params):
+            fail(f"{where}: 'device' is generated from the [device] "
+                 f'table (docs/design/gpu-device-story.md); do not '
+                 f'declare it by hand')
+        if device is not None:
+            params = params + [('device', 'string', 'auto', DEVICE_DOC)]
         tools.append({
             'name':        t['name'],
             'summary':     t['summary'],
             'usage':       load_usage(t, where),
             'description': load_text(t, 'description', where) or '',
             'inputs':      load_inputs(t, where),
-            'params':      load_params(t, where),
+            'params':      params,
             'examples':    load_examples(t, where),
             'references':  load_references(t, where),
             'open':        1 if t.get('open_params') else 0,
+            'device':      device,
         })
     if not tools:
         fail('no tool.toml files found under tools/')
@@ -336,7 +380,8 @@ def gen_tools_c(tools, universal):
         out.append(f'      inputs_{name}, NP(inputs_{name}),')
         out.append(f'      examples_{name}, NP(examples_{name}),')
         refs = f'refs_{name}, NP(refs_{name})' if t['references'] else 'NULL, 0'
-        out.append(f'      {refs}, {t["open"]}, gb_tool_{name} }},')
+        out.append(f'      {refs}, {t["open"]}, gb_tool_{name}, '
+                   f'{c_or_null(t["device"])} }},')
     out.append('};')
     out.append('')
     out.append('const int gb_tool_count = '

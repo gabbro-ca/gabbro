@@ -181,6 +181,159 @@ def body(work):
     check('serial execution is untouched', done == 2 and peak == 1,
           f'done {done} peak {peak}')
 
+    ## ---- the gpu budget (docs/design/gpu-device-story.md) ----------
+
+    ## a second budget beside cpus: four gpus=1 tasks against two
+    ## cards run two at a time, though the cpu budget would admit all.
+    g = gauge()
+    flow = pool_flow(work / 'g', 4, Resources(gpus=1), g)
+    done = flow.run(jobs=4, gpus=2)
+    check('gpus=1 tasks pair up on two cards',
+          done == 4 and g.peak == 2, f'done {done} peak {g.peak}')
+
+    ## no gpu budget stated, no executor tokens: gpus are not weighed.
+    g = gauge()
+    flow = pool_flow(work / 'h', 3, Resources(gpus=1), g)
+    done = flow.run(jobs=3)
+    check('without a budget the gpu ask is not weighed',
+          done == 3 and g.peak == 3, f'done {done} peak {g.peak}')
+
+    ## a task asking for more cards than the pool has is refused at
+    ## plan time, never queued forever: cpus oversubscribe, cards do
+    ## not.
+    flow = pool_flow(work / 'i', 1, Resources(gpus=4), gauge())
+    try:
+        flow.run(jobs=2, gpus=2)
+        check('gpus over capacity refused at plan time', False,
+              'no error')
+    except FlowError as exc:
+        check('gpus over capacity refused at plan time',
+              'gpus=4' in str(exc) and 'has 2' in str(exc), str(exc))
+
+    ## and the serial path refuses it identically.
+    flow = pool_flow(work / 'j', 1, Resources(gpus=1), gauge())
+    try:
+        flow.run(jobs=1, gpus=0)
+        check('the serial path refuses too', False, 'no error')
+    except FlowError:
+        check('the serial path refuses too', True)
+
+    ## leases: concurrent gpu tasks hold disjoint device tokens, and
+    ## a task gets exactly Resources.gpus of them.
+    class lease_exec:
+        '''an executor that records the leases it is handed.'''
+
+        def __init__(self, tokens, jobs=4):
+            self.gpu_tokens = tokens
+            self.jobs       = jobs
+            self.seen       = []
+            self.active     = set()
+            self.overlap    = False
+            self.lock       = threading.Lock()
+
+        def run(self, task, gpus=None):
+            held = set(gpus or ())
+            with self.lock:
+                if held & self.active:
+                    self.overlap = True
+                self.active |= held
+                self.seen.append(tuple(gpus) if gpus else None)
+            time.sleep(0.2)
+            with self.lock:
+                self.active -= held
+            Path(task.output).write_text('x')
+
+    def lease_flow(sub, n, res, ex):
+        flow = Flow(workdir=work / sub / '.gabbro')
+        for i in range(n):
+            flow.add(Task(name=f't{i}', tool='x', inputs=[],
+                          output=str(work / sub / f't{i}.rsf'),
+                          resources=res))
+        return flow
+
+    ex   = lease_exec(['0', '1', '2'])
+    flow = lease_flow('k', 3, Resources(gpus=1), ex)
+    done = flow.run(executor=ex)
+    held = [s for s in ex.seen if s is not None]
+    check('every gpu task ran under a one-card lease',
+          done == 3 and len(held) == 3 and
+          all(len(s) == 1 for s in held), repr(ex.seen))
+    check('concurrent leases never share a card', not ex.overlap)
+
+    ## a two-card ask leases two tokens; the serial path leases from
+    ## the front of the free list.
+    ex   = lease_exec(['0', '1'], jobs=1)
+    flow = lease_flow('l', 1, Resources(gpus=2), ex)
+    done = flow.run(executor=ex, jobs=1)
+    check('the serial path leases the whole ask',
+          done == 1 and ex.seen == [('0', '1')], repr(ex.seen))
+
+    ## a cpu task under the same executor carries no lease.
+    ex   = lease_exec(['0'])
+    flow = lease_flow('m', 2, None, ex)
+    done = flow.run(executor=ex)
+    check('cpu tasks carry no lease',
+          done == 2 and ex.seen == [None, None], repr(ex.seen))
+
+    ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES, and
+    ## its absence leaves the environment alone.
+    from gabbro.flow.proc import ProcExecutor, detect_gpus
+    pe  = ProcExecutor(Flow(workdir=work / '.gabbro-env'))
+    env = pe._env_for(['1', '3'])
+    check('a lease exports CUDA_VISIBLE_DEVICES',
+          env.get('CUDA_VISIBLE_DEVICES') == '1,3')
+    check('no lease, no export',
+          pe._env_for(None) is pe.env)
+
+    ## detection: a preset CUDA_VISIBLE_DEVICES is the outer lease
+    ## and wins over any probe.
+    import os
+    prior = os.environ.get('CUDA_VISIBLE_DEVICES')
+    os.environ['CUDA_VISIBLE_DEVICES'] = '2,3'
+    try:
+        check('a preset visible-devices list is the capacity',
+              detect_gpus() == ['2', '3'], repr(detect_gpus()))
+        os.environ['CUDA_VISIBLE_DEVICES'] = ''
+        check('an empty preset means zero cards',
+              detect_gpus() == [], repr(detect_gpus()))
+    finally:
+        if prior is None:
+            del os.environ['CUDA_VISIBLE_DEVICES']
+        else:
+            os.environ['CUDA_VISIBLE_DEVICES'] = prior
+
+    ## plan time: device=cuda against a build without cuda fails in
+    ## _check_params, not at hour six.
+    flow = Flow(workdir=work / '.gabbro-dev')
+    flow.tool(ToolInfo(name='devt', tool_id='devt@0',
+                       param_names=('device',),
+                       device={'kinds': ['cpu', 'cuda'],
+                               'cuda_built': False}))
+    try:
+        flow.run(str(work / 'n.rsf'),
+                 pipeline=[('devt', {'device': 'cuda'})])
+        check('device=cuda on a cpu-only build fails at plan time',
+              False, 'no error')
+    except FlowError as exc:
+        check('device=cuda on a cpu-only build fails at plan time',
+              'without cuda' in str(exc), str(exc))
+    flow2 = Flow(workdir=work / '.gabbro-dev2')
+    flow2.tool(ToolInfo(name='devt', tool_id='devt@0',
+                        param_names=('device',),
+                        device={'kinds': ['cpu', 'cuda'],
+                                'cuda_built': True}))
+    task = flow2.run(str(work / 'o.rsf'),
+                     pipeline=[('devt', {'device': 'cuda'})])
+    check('device=cuda on a cuda build plans fine', task is not None)
+
+    ## gpus= is an executing-call argument, like executor= and jobs=.
+    try:
+        flow2.run(str(work / 'p.rsf'),
+                  pipeline=[('devt', {})], gpus=1)
+        check('gpus= is refused on a declaration', False, 'no error')
+    except FlowError:
+        check('gpus= is refused on a declaration', True)
+
     print(f'resources: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
 

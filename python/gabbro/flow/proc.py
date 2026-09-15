@@ -97,7 +97,34 @@ def describe(binary):
                     binary=str(binary),
                     defaults=defaults,
                     param_names=names,
-                    layout=layout)
+                    layout=layout,
+                    device=d.get('device'))
+
+
+def detect_gpus():
+    '''the visible cuda devices, as the tokens CUDA_VISIBLE_DEVICES
+    would name them (docs/design/gpu-device-story.md sect. 2).
+
+    a preset CUDA_VISIBLE_DEVICES is the outer lease and wins;
+    otherwise `nvidia-smi -L` counts the cards. the engine links no
+    cuda: no nvidia-smi and no cards are both an empty list, never an
+    error, because a machine without a gpu is a configuration, not a
+    failure.'''
+    preset = os.environ.get('CUDA_VISIBLE_DEVICES')
+    if preset is not None:
+        return [t.strip() for t in preset.split(',') if t.strip()]
+    smi = shutil.which('nvidia-smi')
+    if smi is None:
+        return []
+    try:
+        p = subprocess.run([smi, '-L'], capture_output=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if p.returncode != 0:
+        return []
+    lines = p.stdout.decode(errors='replace').splitlines()
+    return [str(i) for i, ln in enumerate(lines)
+            if ln.strip().startswith('GPU ')]
 
 
 def find_tool(tool):
@@ -164,6 +191,16 @@ class ProcExecutor:
         self.flow = flow
         self.env  = {**os.environ, **(env or {})}
 
+    def _env_for(self, gpus):
+        '''the task environment, with the pool's gpu lease exported as
+        CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share a
+        card by accident. the lease never enters the task key: it
+        moves work, it cannot change bytes (the same exclusion as
+        GB_DATAPATH).'''
+        if not gpus:
+            return self.env
+        return {**self.env, 'CUDA_VISIBLE_DEVICES': ','.join(gpus)}
+
     def _pack_arg(self, task, info):
         '''the layout argument for a tool that declares pack=; nothing
         for one that does not.'''
@@ -183,11 +220,12 @@ class ProcExecutor:
                 [str(p) for p in task.inputs] + [str(task.output)] +
                 self._pack_arg(task, info))
 
-    def run(self, task):
+    def run(self, task, gpus=None):
         if task.pipeline:
-            return self._run_pipe(task)
+            return self._run_pipe(task, gpus=gpus)
         argv = self.argv(task)
-        p = subprocess.run(argv, capture_output=True, env=self.env)
+        p = subprocess.run(argv, capture_output=True,
+                           env=self._env_for(gpus))
         if p.returncode != 0:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: {" ".join(argv)} '
@@ -197,7 +235,7 @@ class ProcExecutor:
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
 
-    def _run_pipe(self, task):
+    def _run_pipe(self, task, gpus=None):
         '''the whole point of a pipeline task: one shell pipe, the
         intermediates never on disk. the first stage gets the task's
         inputs as positionals, the last writes stdout into the output
@@ -235,7 +273,7 @@ class ProcExecutor:
                     p = subprocess.Popen(
                         argv, stdin=prev,
                         stdout=out if last else subprocess.PIPE,
-                        stderr=ef, env=self.env)
+                        stderr=ef, env=self._env_for(gpus))
                     if prev is not subprocess.DEVNULL:
                         prev.close()
                     prev = p.stdout
@@ -296,8 +334,19 @@ class LocalExecutor(ProcExecutor):
     tasks declaring nothing count 1 each. the parallelism is the tool
     subprocesses themselves, the threads that tend them are
     bookkeeping.
+
+    `gpus` is the second budget (docs/design/gpu-device-story.md): a
+    task takes Resources.gpus of it and runs holding a lease of
+    concrete device tokens, exported to its subprocess as
+    CUDA_VISIBLE_DEVICES. None probes the machine; an integer
+    overrides the count.
     '''
 
-    def __init__(self, flow, jobs=1, env=None):
+    def __init__(self, flow, jobs=1, gpus=None, env=None):
         super().__init__(flow, env=env)
         self.jobs = max(1, int(jobs))
+        if gpus is None:
+            self.gpu_tokens = detect_gpus()
+        else:
+            self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
+        self.gpus = len(self.gpu_tokens)

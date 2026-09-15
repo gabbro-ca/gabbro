@@ -23,6 +23,7 @@
  * Provenance: original work.
  */
 #include <string.h>
+#include <unistd.h>
 
 #include "gbcli.h"
 #include "gbtest.h"
@@ -63,6 +64,73 @@ static const gb_tool open_tool = {
 static void parse(gb_args *a, int argc, char **argv)
 {
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
+}
+
+/* a device-capable stand-in: the [device] table would generate this
+ * parameter and this registry field (docs/design/gpu-device-story.md). */
+static const gb_param dev_params[] = {
+    { "device", "string", "auto", "backend" },
+};
+
+static const gb_tool dev_tool = {
+    "t", "a device-capable tool that exists only in this test",
+    "a description\n", test_usage, 1,
+    dev_params, (int)(sizeof dev_params / sizeof dev_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, "cpu,cuda"
+};
+
+static int probe_none(const char **reason)
+{
+    *reason = "no cuda device found";
+    return 0;
+}
+
+static int probe_two(const char **reason)
+{
+    (void)reason;
+    return 2;
+}
+
+/* run gbcli_device_select under a given probe with stderr captured,
+ * so the fallback notice (and its absence) is testable. no checks
+ * happen inside the redirect window: a failing check logs to stderr
+ * and would be swallowed. */
+static int select_with(const char *kv, gb_device_probe probe,
+                       gb_device *dev, char *msg, size_t cap)
+{
+    gb_args  a;
+    gb_error err;
+    char    *argv[2];
+    int      argc = 1, rc, saved;
+    size_t   n;
+    FILE    *tmp  = tmpfile();
+    gb_device_probe prev = gbcli_device_probe;
+
+    argv[0] = (char *)"t";
+    if (kv != NULL) {
+        argv[argc++] = (char *)kv;
+    }
+    msg[0] = '\0';
+    if (tmp == NULL) return -99;
+    if (gbcli_parse(&a, &dev_tool, argc, argv, &err) != 0) {
+        fclose(tmp);
+        return -98;
+    }
+    gbcli_device_probe = probe;
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    dup2(fileno(tmp), fileno(stderr));
+    rc = gbcli_device_select(&a, dev);
+    fflush(stderr);
+    dup2(saved, fileno(stderr));
+    close(saved);
+    gbcli_device_probe = prev;
+    fseek(tmp, 0, SEEK_SET);
+    n = fread(msg, 1, cap - 1, tmp);
+    msg[n] = '\0';
+    fclose(tmp);
+    gbcli_free(&a);
+    return rc;
 }
 
 int main(void)
@@ -340,6 +408,98 @@ int main(void)
     CHECK_STR(gb_param_find(&test_tool, "json")->type, "bool");
     CHECK_NOT_NULL(gb_param_find(&test_tool, "input"));    /* universal */
     CHECK_NULL(gb_param_find(&test_tool, "nosuchoption"));
+
+    /* the device story: selection, refusal, and the one notice
+     * (docs/design/gpu-device-story.md sect. 3, gate 1). */
+    {
+        gb_device dev;
+        char      msg[256];
+
+        /* auto with no card falls back, and says so, once, with the
+         * reason. */
+        dev = GB_DEVICE_CUDA;
+        CHECK_INT(select_with(NULL, probe_none, &dev, msg, sizeof msg), 0);
+        CHECK_INT(dev, GB_DEVICE_CPU);
+        CHECK_STR(msg, "t: device=cpu (no cuda device found)\n");
+
+        /* auto with a card takes it, silently. */
+        dev = GB_DEVICE_CPU;
+        CHECK_INT(select_with(NULL, probe_two, &dev, msg, sizeof msg), 0);
+        CHECK_INT(dev, GB_DEVICE_CUDA);
+        CHECK_STR(msg, "");
+
+        /* forcing the cpu path is not a fallback: silent, even with
+         * a card present. */
+        dev = GB_DEVICE_CUDA;
+        CHECK_INT(select_with("device=cpu", probe_two, &dev,
+                              msg, sizeof msg), 0);
+        CHECK_INT(dev, GB_DEVICE_CPU);
+        CHECK_STR(msg, "");
+
+        /* a hard requirement refuses before any output exists. */
+        CHECK_INT(select_with("device=cuda", probe_none, &dev,
+                              msg, sizeof msg), -1);
+        CHECK_STR(msg, "t: device=cuda but no cuda device found\n");
+
+        /* and is satisfied when a card is there. */
+        dev = GB_DEVICE_CPU;
+        CHECK_INT(select_with("device=cuda", probe_two, &dev,
+                              msg, sizeof msg), 0);
+        CHECK_INT(dev, GB_DEVICE_CUDA);
+        CHECK_STR(msg, "");
+
+        /* an unknown value is refused, naming the choices. */
+        CHECK_INT(select_with("device=metal", probe_two, &dev,
+                              msg, sizeof msg), -1);
+        CHECK(strstr(msg, "not one of auto, cpu, cuda") != NULL);
+
+        /* the shipped default probe reports this build's truth. */
+        dev = GB_DEVICE_CUDA;
+        CHECK_INT(select_with(NULL, gbcli_device_probe, &dev,
+                              msg, sizeof msg), 0);
+        CHECK_INT(dev, GB_DEVICE_CPU);
+        CHECK_STR(msg, "t: device=cpu (not a cuda build)\n");
+    }
+
+    /* a cpu-only tool carries no device declaration; the whole
+     * registry is cpu-only until the first device-capable tool. */
+    CHECK_NULL(gb_tool_find("window")->device);
+    CHECK_STR(dev_tool.device, "cpu,cuda");
+
+    /* --describe reports the declaration and the build: kinds split
+     * from the registry's comma list, cuda_built this build's truth
+     * (this binary is not a cuda build). a cpu-only tool emits no
+     * device key at all. */
+    {
+        char  out[8192];
+        int   saved;
+        size_t n;
+        FILE *tmp = tmpfile();
+
+        CHECK_NOT_NULL(tmp);
+        fflush(stdout);
+        saved = dup(fileno(stdout));
+        dup2(fileno(tmp), fileno(stdout));
+        gbcli_describe(&dev_tool);
+        gbcli_describe(gb_tool_find("window"));
+        fflush(stdout);
+        dup2(saved, fileno(stdout));
+        close(saved);
+        fseek(tmp, 0, SEEK_SET);
+        n = fread(out, 1, sizeof out - 1, tmp);
+        out[n] = '\0';
+        fclose(tmp);
+        CHECK_NOT_NULL(strstr(out,
+            "\"device\":{\"kinds\":[\"cpu\",\"cuda\"],"
+            "\"cuda_built\":false}"));
+        /* exactly one describe carries the key: window's does not. */
+        {
+            const char *w = strstr(out, "\"name\":\"window\"");
+
+            CHECK_NOT_NULL(w);
+            if (w != NULL) CHECK_NULL(strstr(w, "\"device\""));
+        }
+    }
 
     /* every registered tool resolves, and nothing else does. */
     CHECK_INT(gb_tool_count, 56);

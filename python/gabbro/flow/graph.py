@@ -75,6 +75,8 @@ class ToolInfo:
     defaults:    dict = field(default_factory=dict)
     param_names: tuple = None   # declared params; None or () skips checks
     layout:      bool  = False  # declares pack=; the engine may pass it
+    device:      dict  = None   # --describe's device object: kinds and
+                                # cuda_built; None means cpu-only
 
     def identity_hash(self, cache, verify='stat'):
         if self.binary_hash is not None:
@@ -321,6 +323,15 @@ class Flow:
                 close = difflib.get_close_matches(k, known, n=1)
                 hint  = f'; did you mean {close[0]!r}' if close else ''
                 raise FlowError(f'{tool} has no parameter {k!r}{hint}')
+        ## device=cuda against a build without cuda fails here, at
+        ## plan time, not at hour six on the cluster
+        ## (docs/design/gpu-device-story.md).
+        if (params.get('device') == 'cuda' and info.device is not None
+                and not info.device.get('cuda_built')):
+            raise FlowError(f'{tool} was built without cuda; '
+                            f'device=cuda cannot be satisfied by this '
+                            f'install (device=auto falls back, '
+                            f'device=cpu drops the requirement)')
 
     ## ---- keys ------------------------------------------------------
 
@@ -508,7 +519,7 @@ class Flow:
 
     def run(self, target=None, *, inputs=(), pipeline=None, name=None,
             resources=None, pack=None, verify='stat', executor=None,
-            jobs=None):
+            jobs=None, gpus=None):
         '''two meanings, split by the first argument (PLAN sect. 6.3).
 
         **inside build(f), with a target: declare a pipeline task.**
@@ -535,18 +546,18 @@ class Flow:
             if resources is not None or pack is not None:
                 raise FlowError('resources= and pack= belong to a task '
                                 'declaration, not to the executing call')
-            return self._bring_up_to_date(verify, executor, jobs)
+            return self._bring_up_to_date(verify, executor, jobs, gpus)
         if target is None or not pipeline:
             raise FlowError('f.run(target, pipeline=[...]) declares a '
                             'task; flow.run() with no arguments '
                             'executes the flow')
-        if executor is not None or jobs is not None:
-            raise FlowError('executor= and jobs= belong to the '
+        if executor is not None or jobs is not None or gpus is not None:
+            raise FlowError('executor=, jobs=, and gpus= belong to the '
                             'executing call, not to a task declaration')
         return self._declare(target, inputs, pipeline, name, resources,
                              pack=pack)
 
-    def _bring_up_to_date(self, verify, executor, jobs):
+    def _bring_up_to_date(self, verify, executor, jobs, gpus=None):
         '''one pass in dependency order. by the time a task is reached
         its inputs are final, so its own state is the whole question
         and no upstream propagation is needed here. recomputing the
@@ -557,13 +568,29 @@ class Flow:
         jobs defaults to the executor's own `jobs` attribute; an
         explicit argument overrides it. jobs above 1 runs the wavefront
         of _run_pool, which makes the same per-task decision this loop
-        does.
+        does. gpus works the same way for the second budget
+        (docs/design/gpu-device-story.md): explicit argument, else the
+        executor's own `gpus`; None on both means no gpu budgeting,
+        which is the cluster executors' case (slurm allocates cards
+        itself) and the pure-action flows'.
         '''
         self.cache.absorb_pending()
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
+        tokens = self._gpu_tokens(executor, gpus)
+        ## refused at plan time, not queued forever: a card the pool
+        ## does not have never materializes.
+        if tokens is not None:
+            for t in self._toposort():
+                g = max(0, self.resources_of(t).gpus)
+                if g > len(tokens):
+                    raise FlowError(
+                        f'task {t.name} needs gpus={g} but the pool '
+                        f'has {len(tokens)}; run where the cards are, '
+                        f'or drop the requirement (a device=cpu tool '
+                        f'needs no gpu)')
         if jobs > 1:
-            return self._run_pool(verify, executor, int(jobs))
+            return self._run_pool(verify, executor, int(jobs), tokens)
 
         done = 0
         for task in self._toposort():
@@ -574,19 +601,42 @@ class Flow:
                 continue
 
             Path(task.output).parent.mkdir(parents=True, exist_ok=True)
+            ## serial: the whole gpu budget is free, so a gpu task
+            ## leases from the front of it.
+            g     = max(0, self.resources_of(task).gpus)
+            lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
-            extra = self._execute(task, executor)
+            extra = self._execute(task, executor, lease)
             wall_ms = int((time.time() - t0) * 1000)
             self._record(task, verify, t0, wall_ms, extra)
             done += 1
         return done
 
-    def _execute(self, task, executor):
+    @staticmethod
+    def _gpu_tokens(executor, gpus):
+        '''the pool's leasable device tokens, or None when no gpu
+        budget applies. an explicit gpus= wins; otherwise an executor
+        that owns tokens (the local pool) supplies them; a bare count
+        becomes indices.'''
+        if gpus is not None:
+            return [str(i) for i in range(max(0, int(gpus)))]
+        tokens = getattr(executor, 'gpu_tokens', None)
+        if tokens is not None:
+            return list(tokens)
+        return None
+
+    def _execute(self, task, executor, gpu_lease=None):
         '''run one task. an executor may return a dict of provenance
         facts only it knows (where the task ran, under which slurm
-        step); they ride into the sidecar and nowhere else.'''
+        step); they ride into the sidecar and nowhere else. a gpu
+        lease goes to executors that take one (the ProcExecutor
+        family); an action-backed task runs in-process and gets no
+        lease.'''
         if executor is not None:
-            extra = executor.run(task)
+            if gpu_lease:
+                extra = executor.run(task, gpus=gpu_lease)
+            else:
+                extra = executor.run(task)
             return extra if isinstance(extra, dict) else None
         task.action(task.inputs, task.output, task.params)
         return None
@@ -601,7 +651,7 @@ class Flow:
             json.dumps(parts, sort_keys=True, default=str), wall_ms)
         self._write_prov(task, parts, out_hash, t0, wall_ms, extra)
 
-    def _run_pool(self, verify, executor, jobs):
+    def _run_pool(self, verify, executor, jobs, gpu_tokens=None):
         '''the wavefront: admit any task whose producers are settled,
         within a budget of `jobs` cpus.
 
@@ -610,6 +660,14 @@ class Flow:
         tasks declaring nothing (cpus=1) behave as a plain task count.
         a task wider than the whole budget is admitted only when it
         can run alone, never starved out.
+
+        gpus are the second budget (docs/design/gpu-device-story.md):
+        a task takes Resources.gpus concrete device tokens as a lease,
+        exported to its subprocess as CUDA_VISIBLE_DEVICES, and admits
+        only when both budgets fit. unlike cpus, a gpu ask over the
+        whole capacity was already refused before this ran: cpus
+        oversubscribe, cards do not. gpu_tokens None means no gpu
+        budgeting (the cluster case, and pure-action flows).
 
         every cache decision and every record happens on this thread;
         the workers only execute tasks, so the sqlite connection is
@@ -625,10 +683,11 @@ class Flow:
                      for t in order}
         pending      = list(order)
         done, failed = set(), set()
-        running      = {}                  # future -> (task, t0, cpus)
+        running      = {}            # future -> (task, t0, cpus, lease)
         first_err    = None
         ran          = 0
         used         = 0                   # cpus in flight
+        free_gpu     = list(gpu_tokens or ())
 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             while pending or running:
@@ -638,18 +697,25 @@ class Flow:
                     for t in pending:
                         ups  = producers[t.name]
                         cpus = max(1, self.resources_of(t).cpus)
+                        g    = (max(0, self.resources_of(t).gpus)
+                                if gpu_tokens is not None else 0)
                         if ups & failed:
                             failed.add(t.name)
-                        elif ups <= done and (not running
-                                              or used + cpus <= jobs):
+                        elif (ups <= done
+                              and (not running or used + cpus <= jobs)
+                              and g <= len(free_gpu)):
                             self.cache.forget()
                             if self._reason(t, set(), verify) is None:
                                 done.add(t.name)
                             else:
                                 Path(t.output).parent.mkdir(
                                     parents=True, exist_ok=True)
-                                fut = pool.submit(self._execute, t, executor)
-                                running[fut] = (t, time.time(), cpus)
+                                lease           = free_gpu[:g] or None
+                                free_gpu        = free_gpu[g:]
+                                fut = pool.submit(self._execute, t,
+                                                  executor, lease)
+                                running[fut] = (t, time.time(), cpus,
+                                                lease)
                                 used += cpus
                         else:
                             left.append(t)
@@ -658,8 +724,10 @@ class Flow:
                 if running:
                     finished, _ = wait(running, return_when=FIRST_COMPLETED)
                     for fut in finished:
-                        t, t0, cpus = running.pop(fut)
+                        t, t0, cpus, lease = running.pop(fut)
                         used -= cpus
+                        if lease:
+                            free_gpu.extend(lease)
                         wall_ms = int((time.time() - t0) * 1000)
                         try:
                             extra = fut.result()
