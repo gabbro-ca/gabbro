@@ -195,10 +195,17 @@ optional, byte-order conversions never through numpy scalar
    PyVista material arrives.
 
 Open items that are the maintainer's, not blockers: the
-authorship offers; the I-FDG scope call (new capability, joins
-the dispersion stream or waits); the Lalor Lake question; the
-Garvey TLE citation when it appears; Pandey thesis number and
-Kastle (2016) volume/pages pinned when those headers are written.
+authorship offers (`docs/design/authorship-offers.md` is the
+running list, keep its status column current); the Garvey TLE
+citation when it appears; Pandey thesis number and Kastle (2016)
+volume/pages pinned when those headers are written. Ruled
+2026-09-14: **I-FDG is deferred to a later phase** while in
+active development, and Davis and others (2026) leaves phase 7's
+anchor set with it; do not spec against it. **Lalor Lake is
+reported open** under the Targeted Geoscience Initiative via
+GEOSCAN (multi-terabyte, request-based transfer); confirm the
+record holds the continuous ambient volume and its license terms
+before any gate leans on it, per the audit's ledger item 7.
 
 Known debt, do not fix unprompted: everything the phase 6
 review's sect. 6 lists.

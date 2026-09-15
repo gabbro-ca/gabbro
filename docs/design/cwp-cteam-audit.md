@@ -71,13 +71,18 @@ citation hygiene plus one licensing constraint on the ANT work
    2026-09-14: no incident.** The sect. 1 order-of-work rule is
    tightened instead, so a headerless `M*.c` including `rsf.h` is
    now flagged like a declared derivative.
-4. **The authorship offers, now a list rather than a question.**
-   Owed, on the adopted test: Daniel O'Connell (and whether the
-   Garvey and others TLE authors join him), Cullen Young, Adesh
-   Pandey, Madeleine Pels, Daniel Davis, Can Oren. Citation only,
-   confirmed 2026-09-14: Sjoerd de Ridder, Richard Krahenbuhl,
-   Issa and others. No consent is owed to any of them; the offers
-   are. Sending them is the maintainer's to do.
+4. **The authorship offers, now a list rather than a question,
+   and the list has its own document:
+   `docs/design/authorship-offers.md`**, the running record of
+   who is owed what, on what it hinges, and where each offer
+   stands. Owed, on the adopted test: Daniel O'Connell (and
+   whether the Garvey and others TLE authors join him), Cullen
+   Young, Adesh Pandey, Madeleine Pels, Daniel Davis, Can Oren,
+   Cameron Powell. Citation only, confirmed 2026-09-14: Sjoerd
+   de Ridder, Richard Krahenbuhl, Issa and others. No consent is
+   owed to any of them; the offers are. Sending them is the
+   maintainer's to do; the state lives in that document from now
+   on.
 5. ~~The Pels and others (2026) citation.~~ **SUPPLIED and
    CLASSIFIED 2026-09-14.** Pels is time-reverse imaging, filed
    to phase 11; its dispersion content is modal separation
@@ -90,12 +95,30 @@ citation hygiene plus one licensing constraint on the ANT work
    seislib as a reference implementation.** Header is `original
    work.` with an `Algorithm:` line naming Magrini and others
    (2022) and Kastle and others (2016). No third-party manifest.
-7. **Is any of the Lalor Lake, Manitoba ambient dataset open?**
-   227 hours, >700 Gb, over a producing VMS mine, validated
-   against a coincident active-source 3-D PSTM volume. Bears on
-   the standing test-data ruling of 2026-09-08, though the shape
-   of it says expect no, and phase 8's reproducible example
-   should plan for a different data set.
+7. ~~Is any of the Lalor Lake, Manitoba ambient dataset open?~~
+   **ANSWERED 2026-09-14, and the expected no was wrong: the raw
+   traces are reported open.** The maintainer's finding: the
+   data is public property generated under Canada's federally
+   funded Targeted Geoscience Initiative, held by Natural
+   Resources Canada under GEOSCAN (record
+   NRCAN-GEOSCAN-1-293613). Two access routes: the full raw
+   volumes by request through the GEOSCAN landing page (the
+   continuous multi-channel data is multi-terabyte, so custodians
+   arrange an SFTP/GridFTP transfer rather than a download link),
+   and a cleaned, indexed HDF5 subset of Lalor profiles hosted by
+   the Mila-IQIA Hardpicks repository on GitHub with AWS-hosted
+   trace blocks. Two things to confirm on first contact, before
+   any phase leans on it: that the GEOSCAN record's holdings
+   include the 227-hour **continuous ambient** volume and not
+   only the active-source 3-D survey (the Hardpicks subset looks
+   active-source-shaped), and the record's exact license terms.
+   If the ambient volume is there, the chapter 3 QC chain can be
+   verified against the very data it was designed on, which is
+   the strongest possible anchor. The standing test-data ruling
+   applies unchanged: black-box in scratch, commit nothing. The
+   small GSN pair remains the working candidate for the phase 8
+   chain example regardless; nobody reproduces a multi-terabyte
+   fetch as a tutorial.
 8. **The `_cullen` suffix** and its 2014 UWA base. Phase 11, not
    urgent, needs Shragge as much as the maintainer.
 
@@ -125,8 +148,9 @@ citation hygiene plus one licensing constraint on the ANT work
     amended rule and bypassed; verdict for the whole directory is
     reimplement from Davis and others (2026). **Stream 10's
     per-file work is done, and with it the audit's whole-tree row
-    coverage for phase 7.** What remains of item 10 is one scope
-    call, recorded in that section's Open list.
+    coverage for phase 7.** The scope call is ruled: I-FDG is in
+    active development and waits for a later phase, see that
+    section's Open list.
 
 9. ~~QC and preprocessing.~~ **CLOSED 2026-09-14** by the
    thesis chapter map below. All four workflow steps and all four
@@ -142,8 +166,10 @@ citation hygiene plus one licensing constraint on the ANT work
     (2026) for frequency-domain gradiometry. See the dispersion
     section. Remaining work is per-file rather than
     institutional, and neither `adesh/` nor `MadeleineP/` is ever
-    opened. One thing to settle: I-FDG looks like a **new
-    capability**, not a port anchor.
+    opened. The I-FDG question is **RULED 2026-09-14: it is a new
+    capability still in active development, deferred to a later
+    phase**; Davis and others (2026) leaves phase 7's anchor set
+    with it. See the `ifdgfield/` section's Open list.
 11. ~~Array methods.~~ **CLOSED 2026-09-14.** Beamsteering is
     QC output 4 of the thesis workflow, plane-wave dip spectrum
     after Cole (1995). `agirard/Mbeamsteer_cpu.c` and its UT
@@ -158,10 +184,12 @@ citation hygiene plus one licensing constraint on the ANT work
     crosses. See the ANT section.
 
     **Phase 7 audit standing as of 2026-09-14 close: every stream
-    is settled or rowed.** The open ledger items that remain
-    (ADR 0017 is accepted; the offers are the maintainer's to
-    send; Lalor Lake and the Garvey TLE citation wait on the
-    outside world; the I-FDG scope call) block no phase 7 code.
+    is settled or rowed, and every ruling asked of the maintainer
+    is given** (ADR 0017 accepted; I-FDG deferred; Lalor Lake
+    answered). What remains open is the maintainer's outbound
+    work (the offers, `docs/design/authorship-offers.md`) and
+    items waiting on the outside world (the Garvey TLE citation;
+    the GEOSCAN confirmation). None of it blocks phase 7 code.
     The audit's gate, "nothing crosses until its row is filled
     in", is satisfied for everything phase 7 names.
 13. ~~Read Girard (2019) and map its chapters onto the
@@ -1544,14 +1572,24 @@ the ledger's offer list.
 
 ### Open
 
-1. **The scope call, ledger item 10's note, now concrete.** I-FDG
-   is a capability the `passive-suite.md` sect. 2 inventory does
-   not contain: an alternative to two-station picking that maps
-   correlated ambient data to local phase velocity without picking
-   at all. Whether it joins phase 7's dispersion stream or waits
-   is the maintainer's call; the audit route is ready either way.
+1. ~~The scope call, ledger item 10's note, now concrete.~~
+   **RULED 2026-09-14: I-FDG waits.** The maintainer's word: the
+   I-FDG line is still in active development, so it goes to a
+   later phase, not phase 7. That is the same posture as the Pels
+   modal-separation watch item, and for the same reason: a method
+   still moving is a poor thing to freeze a spec against, and its
+   unpublished end may not even be a permitted source yet. The
+   audit route (reimplement from Davis and others 2026) is
+   recorded above and keeps; slot the work when the line
+   stabilizes, at the earliest alongside phase 11. Consequence
+   for stream 10: Davis and others (2026) drops out of phase 7's
+   working anchor set with it; the phase 7 dispersion tools rest
+   on Girard, Shragge and Olofsson (2023), Girard and others
+   (2024), and the Pandey line.
 2. Consent is not owed on the literature route; Davis's offer is,
-   and is already listed.
+   and its timing now rides this deferral under the
+   committed-intent rule. See
+   `docs/design/authorship-offers.md`.
 
 ## The keystone source: Girard (2019), UWA doctoral thesis
 
@@ -1720,11 +1758,15 @@ traffic, and on-site electrical generators, which is what makes it
 the natural test case for the QC chain: every step in chapter 3
 exists because of something in this data set.
 
-That is also why it is probably not open. A producing mine site
-survey with an active-source companion volume is the shape of
-proprietary data. Ledger item 5 stands as a question to ask, but
-expect the answer to be no, and expect the reproducible example in
-phase 8 to need a different data set.
+That is also why it looked unlikely to be open. **The expectation
+was wrong: see ledger item 7**, updated 2026-09-14. The raw
+traces are reported open under Canada's Targeted Geoscience
+Initiative through GEOSCAN, multi-terabyte and request-based,
+with the continuous-versus-active-source scope of the record
+still to confirm on first contact. The phase 8 reproducible
+example still plans on a small open dataset (the GSN pair);
+Lalor Lake's role, if the ambient volume is confirmed, is
+verification of the QC chain against the data that shaped it.
 
 ### A separate thesis, unrelated, noted in passing
 

@@ -1,0 +1,70 @@
+# Authorship offers: the running list
+
+**Status: live document.** Created 2026-09-14 at the maintainer's
+direction. This is the record of every authorship offer the
+Seismica software report owes, what each offer hinges on, and
+where it stands. Update the status column here as offers are
+sent and answered; the audit
+(`docs/design/cwp-cteam-audit.md`, Authorship section) holds the
+rules and their history, this document holds the state. Sending
+the offers is the maintainer's to do.
+
+## The rules, in brief
+
+Full reasoning in the audit; the operative points:
+
+1. **The trigger is access to unpublished work, not the header
+   field** (ruling 2026-09-14). A `Provenance:` line naming an
+   external author always triggers an offer; an `Algorithm:`
+   line triggers one only where that author's unpublished code
+   sits in the tree gabbro's maintainers hold, measured as "is
+   their code in the tree", deliberately not "did anyone open
+   it". Published literature at arm's length is citation only.
+2. **Offers are opt-in; a declined offer becomes an
+   acknowledgment.**
+3. **Ordering:** direct committers first by lines added, then
+   ported-from authors by the line count of the gabbro tools
+   whose provenance names them.
+4. **Timing (provisional, 2026-09-14):** an offer follows
+   committed intent, so a tool with an accepted spec naming an
+   upstream author counts at submission even if the port is
+   unwritten. Expected to be reshaped by what the upstream
+   authors say; revisit when the first offer comes back.
+
+## Offers owed
+
+| person | what we hold | hinges on (tools) | hinges on (publications) | phase | status |
+|---|---|---|---|---|---|
+| Daniel O'Connell (Harvard, MIT, LANL per the Zenodo record) | the `hvsr/` port was written with his IDL workflow in hand; the only real `Provenance: derived from` in the tree | the HVSR tool (one core, two backends), `third_party/hvsr/MANIFEST.toml` | O'Connell (2026), Zenodo, doi:10.5281/zenodo.19929263, CC-BY-4.0; O'Connell and Girard (2026, submitted to Seismica) | 7 | **owed, not sent** |
+| Cullen Young | `cullenyoung/`, five plane-wave encoding programs, read 2026-09-14 | the phase 11 encode and inject pair (plane-wave source/receiver encoding) | CWP-990 (MSc thesis, 2022); CWP-1036; *Energy & Fuels* (2022) | 11 | **owed, not sent** |
+| Adesh Pandey | `adesh/`, his directory in the tree (barred, never opened) | the phase 7 dispersion transforms and pickers on the OBN routes | CWP PhD thesis (number to pin); Pandey and others (2025), *GJI* 242(3) ggaf271; Pandey and others (2025), *GJI* 243(2) ggaf351 | 7 | **owed, not sent** |
+| Madeleine Pels | `MadeleineP/`, her directory in the tree (barred, never opened) | phase 11 ETRI and modal separation | Pels, Shragge and Girard (2026), *Geophysics* 91(4), KS99-KS115 | 11 | **owed, not sent** |
+| Daniel Davis | `daniel/` and `ifdgfield/`, his I-FDG implementation in the tree | the I-FDG suite, deferred while in active development (ruling 2026-09-14) | Davis, Shragge, de Ridder, Girard and Pandey (2026), *GJI* 245(3), ggag146 | later (was 7) | **owed; timing rides the I-FDG deferral** under rule 4 |
+| Can Oren | ETRI code in `adesh/ETRI/` and `cwp_gpu/` (barred at any price, the tree's one verdict C) | the phase 11 ETRI reimplementation from the literature | Shragge, Girard, Oren and Krahenbuhl (2024), *Geophysics* 89(4), KS119-KS128, doi:10.1190/geo2023-0569.1 | 11 | **owed, not sent** |
+| Cameron Powell | `cameron/`, viscoelastic and elastic FD work (flagged, unread) | phase 11 viscoelastic modeling and its damping absorbing boundaries | his thesis, citation to obtain from him (ledger item 8a) | 11 | **owed, not sent; thesis citation needed first** |
+
+## Conditional
+
+| person(s) | condition | hinges on | status |
+|---|---|---|---|
+| The Garvey and others TLE authors (Garvey, Girard, Shragge, Yuan) | join O'Connell's offer only if the TLE paper's content is used in the HVSR tool | the bracketed placeholder citation in the `hvsr/` source, resolved when the paper (in press, *The Leading Edge*) appears | **waiting on the paper** |
+
+## Citation only, confirmed
+
+No offer is owed; ordinary scholarship. Confirmed 2026-09-14
+against the adopted test (no unpublished code of theirs in the
+tree): Sjoerd de Ridder (Leeds), Richard Krahenbuhl, Issa,
+Lumley and Pevzner (2017). The same applies to every
+arm's-length published source the provenance headers cite
+(Claerbout, Cole, Draganov, Thomson, Konno and Ohmachi,
+Nakamura, Magrini, Kastle, Greengard and Lee, Pinkall and
+Polthier, Meyer, and so on).
+
+The maintainer's own work (Girard 2019; Girard and Shragge
+2020a,b; Girard, Shragge and Olofsson 2023; Girard and others
+2024) triggers nothing, being his.
+
+## Log
+
+- 2026-09-14: document created; seven offers owed, one
+  conditional, none sent.
