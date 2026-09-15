@@ -48,7 +48,8 @@ from . import lineage, viz
 from .. import datapath
 from .graph import Flow, FlowError
 from .lock import LockHeld, RunLock
-from .proc import ProcError, ProcExecutor, output_files, resolve
+from .proc import (ProcError, ProcExecutor, detect_gpus, output_files,
+                   resolve)
 
 ## what a task key is allowed to notice by default; a flow file can
 ## append to f.allowlist inside build(). PLAN sect. 6.4.
@@ -87,20 +88,29 @@ def load_flow(file, workdir):
 class DispatchExecutor:
     '''per task: the tool's command line when a binary is registered,
     the python action otherwise. jobs is the concurrency budget the
-    engine reads (PLAN sect. 6.5).'''
+    engine reads (PLAN sect. 6.5); gpus is the second budget and its
+    leasable tokens (docs/design/gpu-device-story.md), probed from
+    the machine when not stated.'''
 
-    def __init__(self, flow, jobs=1):
+    def __init__(self, flow, jobs=1, gpus=None):
         self.flow = flow
         self.proc = ProcExecutor(flow)
         self.jobs = max(1, jobs)
+        if gpus is None:
+            self.gpu_tokens = detect_gpus()
+        else:
+            self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
+        self.gpus = len(self.gpu_tokens)
 
-    def run(self, task):
+    def run(self, task, gpus=None):
         if task.pipeline:
-            return self.proc.run(task)
+            return self.proc.run(task, gpus=gpus)
         info = self.flow.tools.get(task.tool)
         if info is not None and info.binary is not None:
-            self.proc.run(task)
+            self.proc.run(task, gpus=gpus)
         elif task.action is not None:
+            ## an action runs in-process; the lease has nowhere to
+            ## go, and an action that drives a gpu manages its own.
             task.action(task.inputs, task.output, task.params)
         else:
             raise ProcError(f'task {task.name}: tool {task.tool!r} has '
@@ -171,8 +181,10 @@ def _run(flow, args):
         return _run_srun(flow, args)
     try:
         done = flow.run(verify=args.verify,
-                        executor=DispatchExecutor(flow, jobs=args.jobs or 1))
-    except ProcError as exc:
+                        executor=DispatchExecutor(flow,
+                                                  jobs=args.jobs or 1,
+                                                  gpus=args.gpus))
+    except (FlowError, ProcError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
@@ -182,6 +194,10 @@ def _run(flow, args):
 def _run_srun(flow, args):
     '''the driver inside an allocation, one srun step per task, the
     same wavefront as the local pool against the allocation's cpus.'''
+    if args.gpus is not None:
+        print('error: --gpus belongs to the local pool; the cluster '
+              'allocates cards from Resources.gpus', file=sys.stderr)
+        return 2
     from .slurm import SlurmError, SrunExecutor
     try:
         ex   = SrunExecutor(flow, args.file, jobs=args.jobs)
@@ -203,6 +219,10 @@ def _run_slurm(flow, args):
     if args.jobs is not None:
         print('error: --jobs belongs to the local and srun executors; '
               'sbatch concurrency comes from the queue', file=sys.stderr)
+        return 2
+    if args.gpus is not None:
+        print('error: --gpus belongs to the local pool; the cluster '
+              'allocates cards from Resources.gpus', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
     try:
@@ -610,6 +630,11 @@ def main(argv=None):
                    help='a budget of N cpus; a task takes its '
                         'Resources.cpus of it (default: 1 locally, '
                         'the allocation under srun)')
+    p.add_argument('--gpus', type=int, default=None, metavar='G',
+                   help='local only: a budget of G cuda devices; a '
+                        'task takes Resources.gpus of it and runs '
+                        'with its lease as CUDA_VISIBLE_DEVICES '
+                        '(default: probe the machine)')
     p.add_argument('--executor', default='local',
                    choices=['local', 'slurm', 'srun'],
                    help='local pool; submit to SLURM and exit (mapped '
