@@ -79,10 +79,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
-- `5e6daf5` (2026-09-14) audit: scan the last three directories, and the new rule earns itself
-- `31c00a2` (2026-09-14) audit: pin the tree, and correct the gradiometry finding
-- `1126699` (2026-09-14) audit: every CWP_CTEAM stream now has a literature route
-- `8dfce27` (2026-09-14) adr 0017: cc-by-4.0 joins the permitted sources, without a patent grant
+- `46c13ca` (2026-09-14) audit: scan the last three directories, and the new rule earns itself
+- `1fbc605` (2026-09-14) audit: pin the tree, and correct the gradiometry finding
+- `02cb110` (2026-09-14) audit: every CWP_CTEAM stream now has a literature route
+- `9c3f72b` (2026-09-14) adr 0017: cc-by-4.0 joins the permitted sources, without a patent grant
 - `8bac9c6` (2026-09-14) docs: pin the cuda toolchain to the 12.x line
 - `0af09da` (2026-09-14) reserve_pypi_names: skip names pypi already holds
 - `7ca5e43` (2026-09-13) plan: implement adr 0015, wave and imaging become phase 11
