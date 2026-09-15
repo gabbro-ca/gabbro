@@ -41,7 +41,7 @@ Full reasoning in the audit; the operative points:
 | Madeleine Pels | `MadeleineP/`, her directory in the tree (barred, never opened) | phase 11 ETRI and modal separation | Pels, Shragge and Girard (2026), *Geophysics* 91(4), KS99-KS115 | 11 | **owed, not sent** |
 | Daniel Davis | `daniel/` and `ifdgfield/`, his I-FDG implementation in the tree | the I-FDG suite, deferred while in active development (ruling 2026-09-14) | Davis, Shragge, de Ridder, Girard and Pandey (2026), *GJI* 245(3), ggag146 | later (was 7) | **owed; timing rides the I-FDG deferral** under rule 4 |
 | Can Oren | ETRI code in `adesh/ETRI/` and `cwp_gpu/` (barred at any price, the tree's one verdict C) | the phase 11 ETRI reimplementation from the literature | Shragge, Girard, Oren and Krahenbuhl (2024), *Geophysics* 89(4), KS119-KS128, doi:10.1190/geo2023-0569.1 | 11 | **owed, not sent** |
-| Cameron Powell | `cameron/`, viscoelastic and elastic FD work (flagged, unread) | phase 11 viscoelastic modeling and its damping absorbing boundaries | his thesis, citation to obtain from him (ledger item 8a) | 11 | **owed, not sent; thesis citation needed first** |
+| Cameron Powell | `cameron/`, viscoelastic and elastic FD work (flagged, unread) | phase 11 viscoelastic modeling and its Double Absorbing Boundary (DAB) | Powell (2017), M.Phil. thesis (Master of Physics), School of Physics, The University of Western Australia, 82 pp., supervised by Shragge | 11 | **owed, not sent** (citation pinned 2026-09-15; Shragge supervised, so the offer can route through him) |
 
 ## Conditional
 

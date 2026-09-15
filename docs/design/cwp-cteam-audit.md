@@ -139,9 +139,14 @@ citation hygiene plus one licensing constraint on the ANT work
     wanted. `cameron/` is Cameron Powell's viscoelastic and
     elastic FD work, flagged and held because it contains
     `Mewefd2d_cam.f90`, and it is phase 11. **Whole-tree
-    directory coverage is now complete.** One new ask: Powell's
-    thesis citation, for the phase 11 viscoelastic anchor, and
-    Powell joins the offer list.
+    directory coverage is now complete.** ~~One new ask:
+    Powell's thesis citation, for the phase 11 viscoelastic
+    anchor, and Powell joins the offer list.~~ **PINNED
+    2026-09-15** on the maintainer's pointer: Powell (2017),
+    the UWA M.Phil. thesis, supervised by Shragge. Full
+    citation and the three confirmations in the `cameron/`
+    section. Powell stays on the offer list; nothing in this
+    stream is outstanding.
 8b. ~~**`ifdgfield/` needs its own rows.**~~ **SCANNED and ROWED
     2026-09-14**, see the `ifdgfield/` section. No declared m8r
     derivation anywhere; three headerless `M*.c` flagged under the
@@ -266,14 +271,47 @@ path and the hold costs nothing now.
 **One loose end closes.** The audit records that
 `claude/VISCOE2D_DEV_NOTES_PHASEB.md` and
 `claude/viscoe2d_gpu_mfd_dabc.cu` refer to "thesis Fig 4.7" and a
-"thesis-optimal ndab=3" for the damping and absorbing boundary
-work, noted at the time as "a different thesis and a different
-person". **That person is Cameron Powell and `ndab` is the damping
-absorbing boundary parameter of this directory.** The `claude/`
-viscoelastic GPU work is downstream of `cameron/`, which means the
-phase 11 viscoelastic line needs Powell's thesis as its literature
-anchor and Powell on the authorship offer list. Ask the maintainer
-for the thesis citation.
+"thesis-optimal ndab=3" for the absorbing boundary work, noted at
+the time as "a different thesis and a different person". **That
+person is Cameron Powell, and the thesis is now in hand.**
+
+> **Powell, C.B. (2017). *Modelling viscoelastic seismic wave
+> propagation on high performance computing systems.* M.Phil.
+> thesis (Master of Physics), School of Physics, The University
+> of Western Australia, 82 pp.**
+> Supervisor: Jeffrey Shragge. Supplied by the maintainer
+> 2026-09-15, held at `~/CameronPowellThesis.pdf`.
+
+Three confirmations that it is the right thesis, each against
+something the audit had already recorded:
+
+1. **Fig. 4.7 matches.** It is the four-panel order-and-width
+   performance test of the boundary on the 2-D FSG, which is the
+   figure the `claude/` notes cite.
+2. **`ndab=3` matches, and is the thesis' headline result.** The
+   abstract: an effective boundary "requires only a first-order
+   approach, with a boundary layer three grid points in width",
+   and increasing either order or width does not improve it. The
+   same conclusion is restated for the 2-D and 3-D FSG.
+3. **The NSG/FSG split matches the filenames.** The thesis
+   formulates on both non-staggered and fully-staggered grids,
+   which is the `fsg` variant pattern in this directory.
+
+**Correction to this audit's earlier gloss.** `ndab` is *not* a
+damping coefficient. It is the width, in grid points, of the
+**Double Absorbing Boundary** (DAB), a boundary condition that
+combines the ABC and the PML and avoids both the ABC's corner
+problem and the PML's ad-hoc tuning. The thesis contributes a new
+DAB formulation for viscoelastic wavefields on the NSG and the
+FSG, plus an on-the-fly DFT for the frequency-domain response.
+**The phase 11 spec must be written from that, not from the
+"damping absorbing boundary" reading.**
+
+So the phase 11 viscoelastic line has its literature anchor, and
+`cameron/` stays flagged, held and unread: the route is
+reimplementation from Powell (2017), not a port. Powell remains on
+the authorship offer list, and Shragge supervised the thesis, so
+the offer has an obvious route through gabbro's co-maintainer.
 
 ## Cleaning up the tree: do it after, not before
 
