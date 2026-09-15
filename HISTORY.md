@@ -79,6 +79,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f6b34fb` (2026-09-14) docs: rewrite the phase 7 handoff for the passive-first phase
+- `83fd6c8` (2026-09-14) audit: ifdgfield rows close stream 10, and the phase 7 gate is met
+- `3e5bad5` (2026-09-14) adr 0017: accepted, and cleanroom sect. 2 gains cc-by-4.0
 - `9be32dd` (2026-09-14) hooks: the commit message carries its dco sign-off unasked
 - `46c13ca` (2026-09-14) audit: scan the last three directories, and the new rule earns itself
 - `1fbc605` (2026-09-14) audit: pin the tree, and correct the gradiometry finding

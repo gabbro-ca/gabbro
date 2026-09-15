@@ -1,7 +1,7 @@
 # ADR 0017: CC-BY-4.0 joins the permitted sources, without a patent grant
 
-**Status:** proposed
-**Date:** 2026-09-14
+**Status:** accepted
+**Date:** 2026-09-14 (proposed and accepted)
 **Deciders:** aaronjgirard
 **Related:** `CLEANROOM.md` sect. 2 and sect. 3,
 `docs/design/cwp-cteam-audit.md` (`hvsr/`),

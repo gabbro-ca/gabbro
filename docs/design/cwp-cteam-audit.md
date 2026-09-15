@@ -64,9 +64,9 @@ citation hygiene plus one licensing constraint on the ANT work
    **provisionally** in favour of offering on committed intent,
    and is expected to be reshaped by what the upstream authors
    say when they are asked.
-2. **ADR 0017**, accept or reject. Admits CC-BY-4.0 to
-   `CLEANROOM.md` sect. 2 and unblocks `hvsr/`, which is phase 7
-   critical path. `CLEANROOM.md` stays unedited until accepted.
+2. ~~**ADR 0017**, accept or reject.~~ **ACCEPTED 2026-09-14.**
+   CC-BY-4.0 is in `CLEANROOM.md` sect. 2 with its three
+   qualifications, and `hvsr/` is unblocked: verdicts A stand.
 3. ~~The `cullenyoung/` clean-room exposure call.~~ **RULED
    2026-09-14: no incident.** The sect. 1 order-of-work rule is
    tightened instead, so a headerless `M*.c` including `rsf.h` is
@@ -119,11 +119,14 @@ citation hygiene plus one licensing constraint on the ANT work
     directory coverage is now complete.** One new ask: Powell's
     thesis citation, for the phase 11 viscoelastic anchor, and
     Powell joins the offer list.
-8b. **`ifdgfield/` needs its own rows.** Davis's I-FDG
-    implementation, ~13 C programs and cores plus three python
-    pickers, literature route available via Davis and others
-    (2026). This is the one genuinely unstarted piece of stream
-    10.
+8b. ~~**`ifdgfield/` needs its own rows.**~~ **SCANNED and ROWED
+    2026-09-14**, see the `ifdgfield/` section. No declared m8r
+    derivation anywhere; three headerless `M*.c` flagged under the
+    amended rule and bypassed; verdict for the whole directory is
+    reimplement from Davis and others (2026). **Stream 10's
+    per-file work is done, and with it the audit's whole-tree row
+    coverage for phase 7.** What remains of item 10 is one scope
+    call, recorded in that section's Open list.
 
 9. ~~QC and preprocessing.~~ **CLOSED 2026-09-14** by the
    thesis chapter map below. All four workflow steps and all four
@@ -153,6 +156,14 @@ citation hygiene plus one licensing constraint on the ANT work
     prototype depends on **obspy, which is LGPL-3.0 and barred**,
     so every obspy call has to be replaced before anything
     crosses. See the ANT section.
+
+    **Phase 7 audit standing as of 2026-09-14 close: every stream
+    is settled or rowed.** The open ledger items that remain
+    (ADR 0017 is accepted; the offers are the maintainer's to
+    send; Lalor Lake and the Garvey TLE citation wait on the
+    outside world; the I-FDG scope call) block no phase 7 code.
+    The audit's gate, "nothing crosses until its row is filled
+    in", is satisfied for everything phase 7 names.
 13. ~~Read Girard (2019) and map its chapters onto the
     `passive-suite.md` sect. 2 inventory.~~ **DONE 2026-09-14**,
     see the chapter map below. It closed items 9 and 11 outright
@@ -797,14 +808,12 @@ costs nothing to comply with.
 
 ### Open
 
-1. ~~The CC-BY-4.0 ruling above.~~ **DRAFTED 2026-09-14 as ADR
-   0017**, status proposed, awaiting the maintainer. It admits
-   CC-BY-4.0 to `CLEANROOM.md` sect. 2 with three qualifications:
-   no patent grant travels with it, so the Apache-2.0 patent
-   grant comes from the gabbro contributor alone; attribution
-   lives in the source header, not the README; and no other CC
-   license is admitted. `CLEANROOM.md` is not edited until the
-   ADR is accepted.
+1. ~~The CC-BY-4.0 ruling above.~~ **ACCEPTED 2026-09-14 as ADR
+   0017.** CC-BY-4.0 is admitted to `CLEANROOM.md` sect. 2 with
+   three qualifications: no patent grant travels with it, so the
+   Apache-2.0 patent grant comes from the gabbro contributor
+   alone; attribution lives in the source header, not the README;
+   and no other CC license is admitted.
 2. The authorship offer to Daniel O'Connell (Harvard, MIT, LANL per
    the Zenodo record), and whether the Garvey and others authors
    join it. Relicensing consent is not needed, CC-BY already
@@ -1413,6 +1422,136 @@ a far better candidate for the phase 8 reproducible ANT example
 than Lalor Lake, and it partly retires the worry recorded under
 ledger item 5. The standing test-data ruling asked for the
 maintainer's own open datasets; this is one, already working.
+
+## `ifdgfield/`
+
+Scanned 2026-09-14 at the pinned commit, header grep only per
+sect. 1: the first 60 to 130 lines of each file, comment blocks and
+includes, no algorithm bodies. This closes ledger item 8b, the last
+unstarted piece of stream 10. Twenty tracked source and build files
+plus the static library `liblapcot_core.a`, about 8500 source
+lines. It is Daniel Davis's I-FDG implementation, the reference
+code behind Davis and others (2026), *GJI* 245(3), ggag146.
+
+**No file declares a Madagascar derivation.** No `efdtri`, `ewefd`,
+or `wem` lineage, no "adapted from", nothing. The recurring phrase
+"Madagascar program:" describes use of the m8r API for I/O, the
+same reading already applied to `Mviscoe2d_dabc_C.c`. The first-pass
+finding holds: this directory is not barred territory.
+
+**Three programs are flagged under the amended sect. 1 rule.**
+`Mifdg.c` (485 lines), `Mifdg_pseudospectral.c` (453), and
+`Mlapcot.c` (221) carry long descriptive headers but **no copyright
+line and no license text**, and each is an `M*.c` including
+`rsf.h`. Flagged and held: headers read, bodies unread. On the
+literature route below they never need to be opened, the same
+bypass that covered `Mdeburst_omp.c`.
+
+What the headers describe, recorded because it is the capability
+inventory the phase spec needs. The pipeline is five stages over a
+correlated ambient ZZ virtual-shot-gather volume:
+
+1. **Mode isolation** (`Mpolydipfilter3d_uniform.c` 603,
+   `Mpolydipfilter3d_nonuniform.c` 807, `polydip_core.c` 590):
+   annular passband $|k| \in [\omega/v_{max}, \omega/v_{min}]$ with
+   raised-cosine tapers, per frequency; the nonuniform variant runs
+   a Gaussian-gridding NUFFT (`gridded_nufft_core.c` 416, citing
+   Greengard and Lee 2004) for scattered receivers, the uniform
+   variant a plain 2-D FFT. The corridor $[v_{min}(f), v_{max}(f)]$
+   comes from the pickers below.
+2. **Cotangent Laplacian** (`Mlapcot.c`, `lapcot_core.c` 655):
+   discrete Laplace-Beltrami on a Delaunay triangulation of node
+   positions lifted by bathymetry, citing Pinkall and Polthier
+   (1993) and Meyer and others (2003), with embedded and intrinsic
+   metric variants.
+3. **Sloth ratio** (`ifdg_ratio.c` 114):
+   $s^2 = V^*\,\nabla^2 V / [(i\omega)^2(|V|^2 + \epsilon|V|^2_{ref})]$
+   with a median-scaled confidence mask. `Mifdg.c` fuses stages 2
+   and 3; `Mifdg_pseudospectral.c` is a regular-grid reference twin
+   that swaps the cotangent stencil for the exact spectral symbol
+   $-|k|^2$, existing to isolate the stencil's truncation error.
+4. **Virtual-shot stacking** (`Mvsgstack.c` 558, `vsgstack_core.c`
+   353): masked, exclusion-radius-weighted mean over masters.
+5. **GP interpolation** (`Mgp_sloth_interp_poststack.c` 889,
+   `gp_core.c` 836): Matern 5/2 Gaussian-process regression of
+   $\log|s^2|$ onto a regular grid, LAPACK Cholesky underneath,
+   posterior variance carried through by the delta method.
+
+Plus three python pickers: `pick_boundary.py` (686, interactive
+dispersion boundary picking over panel grids),
+`picks_to_corridor.py` (444, picked curves to vmin/vmax corridor
+splines and master-region mapping), `qc_corridor.py` (145, corridor
+overlay QC).
+
+### Findings
+
+1. **The notices are the familiar boilerplate.** Six core files
+   plus `Mvsgstack.c` carry "Copyright (C) 2026 Colorado School of
+   Mines" with the GPL v2+ block; `Mgp_sloth_interp_poststack.c`
+   and the two polydip programs carry the copyright line without
+   the GPL text; `pick_boundary.py` reads "Copyright (C) 2025.
+   Released under GNU GPL v2+" with no holder named. Under the
+   standing ruling of 2026-09-14 none of this establishes dates,
+   ownership, or order; it is recorded as artifact.
+2. **`lapcot_core.h` carries `Author: Jeffrey Shragge`.** So the
+   directory is not single-author: at least the Laplacian core
+   attributes to Shragge, consistent with his authorship on the
+   paper. Attested authorship per file is not needed on the
+   literature route; the paper's author list covers the offer
+   question.
+3. **Three programs include `fftw3.h`** (`Mifdg_pseudospectral.c`
+   and both polydip programs). FFTW is banned in gabbro; the
+   reimplementation uses gabbro's own FFT. The NUFFT core is
+   self-contained Gaussian gridding over a standard FFT, so
+   nothing else is needed.
+4. `polydip_core.h` is marked "automatically generated. DO NOT
+   EDIT!", and two headers the programs include (`ifdg_ratio.h`,
+   `vsgstack_core.h`) are not in the tracked tree at the pinned
+   commit. The build regenerates or supplies them; nothing to
+   audit, noted so nobody goes looking.
+5. `SConstruct` and `SConstruct_OLD` are m8r user-directory build
+   files (`$RSFSRC/user/ifdgfield/`) and do not cross.
+   `liblapcot_core.a` is a tracked build artifact and does not
+   cross, same as `cullenyoung/`'s binaries.
+
+### Rows
+
+**Verdict for the whole directory: reimplement from the
+literature**, Davis and others (2026) as the anchor, with the
+operator citations (Pinkall and Polthier 1993; Meyer and others
+2003; Greengard and Lee 2004) joining the `Algorithm:` line of
+whichever tool carries each piece. Nothing crosses, so the GPL
+boilerplate never has to be adjudicated and the three flagged
+files stay unread. Davis's authorship offer stands on the adopted
+test, his unpublished code being in the tree, and is already on
+the ledger's offer list.
+
+| file | lines | header | derivation | verdict | provenance |
+|---|---|---|---|---|---|
+| `Mifdg.c` | 485 | none, **flagged** | none declared | reimplement | `original work.` + `Algorithm: Davis and others (2026)` |
+| `Mifdg_pseudospectral.c` | 453 | none, **flagged** | none declared | reimplement | as above |
+| `Mlapcot.c` | 221 | none, **flagged** | none declared | reimplement | as above, + Pinkall and Polthier (1993), Meyer and others (2003) |
+| `lapcot_core.c`, `.h` | 745 | CSM 2026, GPL block; `.h` names Shragge | none declared | reimplement | as above |
+| `ifdg_ratio.c` | 114 | CSM 2026, GPL block | none declared | reimplement | `Algorithm: Davis and others (2026)` |
+| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | as above |
+| `Mpolydipfilter3d_nonuniform.c` | 807 | CSM 2026, no GPL text | none declared | reimplement | as above |
+| `polydip_core.c`, `.h` | 720 | CSM 2026, GPL block; `.h` generated | none declared | reimplement | as above |
+| `gridded_nufft_core.c` | 416 | CSM 2026, GPL block | none declared | reimplement | as above, + Greengard and Lee (2004) |
+| `Mvsgstack.c`, `vsgstack_core.c` | 911 | CSM 2026, GPL block | none declared | reimplement | `Algorithm: Davis and others (2026)` |
+| `Mgp_sloth_interp_poststack.c`, `gp_core.c` | 1725 | CSM 2026, no GPL text / GPL block | none declared | reimplement | as above; GP regression is textbook (Rasmussen and Williams 2006), cite it |
+| `pick_boundary.py`, `picks_to_corridor.py`, `qc_corridor.py` | 1275 | GPL v2+ note on the first, none on the others | none declared | reimplement | picker design feeds the phase 7 picker spec |
+| `SConstruct`, `SConstruct_OLD`, `liblapcot_core.a` | n/a | m8r build boilerplate, artifact | n/a | do not cross | n/a |
+
+### Open
+
+1. **The scope call, ledger item 10's note, now concrete.** I-FDG
+   is a capability the `passive-suite.md` sect. 2 inventory does
+   not contain: an alternative to two-station picking that maps
+   correlated ambient data to local phase velocity without picking
+   at all. Whether it joins phase 7's dispersion stream or waits
+   is the maintainer's call; the audit route is ready either way.
+2. Consent is not owed on the literature route; Davis's offer is,
+   and is already listed.
 
 ## The keystone source: Girard (2019), UWA doctoral thesis
 
