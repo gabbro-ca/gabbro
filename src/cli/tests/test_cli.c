@@ -49,7 +49,7 @@ static const gb_tool test_tool = {
     "t", "a tool that exists only in this test", "a description\n",
     test_usage, 1,
     test_params, (int)(sizeof test_params / sizeof test_params[0]),
-    NULL, 0, NULL, 0, NULL, 0, 0, NULL
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
 };
 
 /* the same tool with its parameters left open, which is how put
@@ -58,7 +58,7 @@ static const gb_tool open_tool = {
     "t", "a tool that exists only in this test", "a description\n",
     test_usage, 1,
     test_params, (int)(sizeof test_params / sizeof test_params[0]),
-    NULL, 0, NULL, 0, NULL, 0, 1, NULL
+    NULL, 0, NULL, 0, NULL, 0, 1, NULL, NULL
 };
 
 static void parse(gb_args *a, int argc, char **argv)

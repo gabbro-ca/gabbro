@@ -87,8 +87,9 @@ typedef struct gb_tool {
     /* comma list of backends from the [device] table ("cpu,cuda"), or
      * null for the cpu-only default. --describe reports it alongside
      * what this build can actually do (cuda_built); see
-     * docs/design/gpu-device-story.md. last on purpose: hand-built
-     * literals in tests zero-fill it. */
+     * docs/design/gpu-device-story.md. hand-built literals in tests
+     * initialize it explicitly: the ci builds carry
+     * -Wmissing-field-initializers as an error. */
     const char        *device;
 } gb_tool;
 
