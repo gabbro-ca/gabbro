@@ -30,6 +30,13 @@ You MUST NOT:
 - Real `.rsf` files.
 - Seismic Un*x source, subject to sect. 4 below.
 - Any Apache-2.0, BSD, MIT, ISC, Zlib, BSL, Unlicense, or CC0 project.
+- Any CC-BY-4.0 work (ADR 0017), with three qualifications. No patent
+  grant travels with it: the Apache-2.0 patent grant on a gabbro tool
+  derived from a CC-BY work comes from the gabbro contributor alone,
+  never from the upstream author. Attribution must travel in the source
+  file's provenance header, not in a README. And no other CC license is
+  admitted by this line: CC-BY-SA, CC-BY-NC, and CC-BY-ND stay out
+  (CC0 is already listed above).
 
 ## 3. Provenance headers
 
