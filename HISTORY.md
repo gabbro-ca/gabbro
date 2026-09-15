@@ -79,6 +79,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `90e1431` (2026-09-14) audit: the sign rule gains its fixed-point exception, found by anchor a4
+- `c53db0f` (2026-09-14) codegen: a sibling tree generates with --root, and examples follow
 - `7bca7b1` (2026-09-14) docs: the handoff carries the correlator-home ruling
 - `7757b22` (2026-09-14) fix: the test literals initialize device, the -Wextra wall demands it
 - `70fdfcb` (2026-09-14) gates: check_provenance and check_no_m8r take a sibling root
