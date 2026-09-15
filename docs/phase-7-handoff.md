@@ -86,9 +86,14 @@ Two landing zones, per ADR 0014 and `passive-suite.md` sect. 3:
 
 - **CPU single-purpose programs are core registry tools** through
   `tool.toml` and codegen, like the 56 before them: the QC chain
-  (deburst, masks, window selection, PSD), CPU cross-correlation,
-  correlation post-processing, dispersion transforms and pickers,
-  HVSR CPU, beam steering, and straight-ray tomography.
+  (deburst, masks, window selection, PSD), correlation
+  post-processing, dispersion transforms and pickers, HVSR CPU,
+  beam steering, and straight-ray tomography. **One exception,
+  ruled 2026-09-14: the ambient correlator lives wholly in
+  `gabbro-passive`, cpu backend included** (one tool, two
+  backends, per its spec `docs/specs/xcorr-v1.md` there); its
+  cpu path is the agreement reference, never a separate core
+  tool.
 - **GPU kernels land in `gabbro-passive`**, the first sibling
   repo, scaffolded now (PyPI name already reserved and held).
   Core pinned at a tagged commit; ci checks out the core at the
