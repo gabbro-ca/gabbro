@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d32b645` (2026-09-14) audit: ifdg waits, lalor lake opens, and the offers get a ledger of their own
 - `389204c` (2026-09-14) spec: the device story, tool.toml kinds and the pool's gpu budget
 - `f6b34fb` (2026-09-14) docs: rewrite the phase 7 handoff for the passive-first phase
 - `83fd6c8` (2026-09-14) audit: ifdgfield rows close stream 10, and the phase 7 gate is met
