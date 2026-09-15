@@ -52,13 +52,16 @@ block, not inherited from copied source. So the default reading
 per file is case B: the notice is wrong, the code is his, the
 audit corrects the header and records the attestation. He
 expects the same holds for the `jshragge/`, `yidan/`, and
-`MadeleineP/` directories. One algorithm-level note: the deburst
-method almost surely derives from Claerbout's Geophysical
-Estimation by Example (GEE), as applied to ambient data in
-Girard and Shragge (2020). A published textbook is a permitted
-source (CLEANROOM.md sect. 2), so that derivation is clean with
-a citation; the provenance line for the deburst tool cites GEE
-and the paper, with full citations pinned at audit time.
+`MadeleineP/` directories. One algorithm-level note, **pinned
+2026-09-14 from the thesis rather than guessed**: the deburst
+method is L1 IRLS debursting after Claerbout, J.F. (2014),
+*Geophysical Image Estimation by Example*, LULU Press, as applied
+to ambient data in Girard (2019) ch. 3 and Girard and Shragge
+(2020). Note the title: it is not the earlier GEE, which this
+document previously named. A published textbook is a permitted
+source (CLEANROOM.md sect. 2), so that derivation is clean with a
+citation, and the full provenance line is in
+`docs/design/cwp-cteam-audit.md` under the chapter map.
 
 Four limits, all discovered in the first hour of looking, all
 resolved by the audit the handoff already requires:
@@ -103,9 +106,12 @@ authors), `derived from <upstream>, <license>` with a
 
 One more record the audit keeps: authorship offers for the
 Seismica software report (drafted in `~/gabbro_pub`, outside
-this repo). The maintainer's rule of 2026-09-11: an authorship
-offer follows every provenance header that names an external
-upstream author; offers are opt-in, and a declined offer
+this repo). The maintainer's rule of 2026-09-11, **amended
+2026-09-14, see `docs/design/cwp-cteam-audit.md` under
+Authorship**: an authorship offer follows every provenance header
+that names an external upstream author, and an `Algorithm:`
+citation only where that author's unpublished code was available
+to us; offers are opt-in, and a declined offer
 becomes an acknowledgment. Author ordering: direct committers
 first, by lines added; ported-from authors after, ordered among
 themselves by the line count of the gabbro tools whose
@@ -143,8 +149,14 @@ correlation):
 
 **Interferometry core** (the compute-heavy center):
 
-- CPU cross-correlation: `MexCorr`, `MexCorr3D`,
-  `Mxcorr_rms_3d`, `Mxcorr_rms_dev`, `Mxcorr_dev`
+- CPU cross-correlation: `Mxcorr_dev`, `Mxcorr_rms_3d`,
+  `Mxcorr_rms_dev`. **Corrected 2026-09-14:** `MexCorr` and
+  `MexCorr3D` were listed here and do not belong. Both declare
+  "Correlate PS and wavefields with lags" and correlate P and S
+  wavefields over lags in $x$, $z$, and $t$ around selected
+  points, which is an extended imaging condition for elastic
+  imaging, not ambient-noise interferometry. They are phase 11
+  work. See `docs/design/cwp-cteam-audit.md`, the xcorr line.
 - GPU cross-correlation (`claude/`, `agirard/`): the
   `Mxcorr3_gpu` line (v3 through v8 plus `_opt` and `_auto`),
   `MxcorrRT_gpu` (v2 through v7), `Mxcorr_multicomp_gpu`,
@@ -208,8 +220,8 @@ Ordering inside phase 7: the audit first (unchanged from the
 handoff), then the CPU tools can start immediately (they need no
 GPU and no new repo), and the GPU ports slot in when the CUDA
 backend work starts for the wave kernels. Nothing here blocks
-the FD-kernel line of work and nothing in it is blocked by
-Marmousi.
+the FD-kernel line of work and nothing in it is blocked by the
+imaging test model.
 
 ## 4. Verification
 

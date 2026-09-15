@@ -1,5 +1,29 @@
 # Phase 7 handoff
 
+> **Status, 2026-09-13: partly superseded by ADR 0015.** This
+> document was written at the close of phase 6, when phase 7 was
+> the heavy-kernel phase. Phase 7 is now the passive suite and its
+> GPU kernels; the wave, RTM, and ETRI work moved to phase 11,
+> after 1.0.
+>
+> What still binds: sect. 1's standing rulings, sect. 3's
+> verification battery, and sect. 4's rules, all unchanged.
+> Sect. 2's repo-layout question is settled by ADR 0014, and its
+> test-model question by `docs/design/overthrust-model-pin.md`.
+> The CWP_CTEAM audit requirement is not merely still live, it is
+> now the critical path.
+>
+> What has moved to phase 11: sect. 2's FD/RTM framing and exit,
+> and steps 2, 3, 4, 6, and 7 of sect. 5's suggested order. Step
+> 1 (the audit) and step 5 (the passive CPU tools) are phase 7,
+> and the GPU correlators join them. A replacement handoff is
+> written when phase 7 opens.
+>
+> One consequence sect. 1's imaging ruling does not anticipate:
+> the `CWP_CTEAM` ETRI code declares itself a derivative of
+> Madagascar's `efdtri3d`, so it cannot be imported and must be
+> reimplemented from the literature.
+
 The prompt for whoever runs phase 7, human or agent: paste or read
 this first. Written 2026-09-08 at the close of phase 6
 (`docs/phase-6-review.md` is that gate's packet; its sect. 8 is the
@@ -75,9 +99,11 @@ PLAN's phase 7 is the heavy kernels, in **separate repositories**
 ADR 0002 is the naming rule): 2D/3D acoustic and elastic FD
 modeling with absorbing boundaries, then RTM (and ETRI per the
 ruling above), CUDA backends, MPI domain decomposition where
-warranted. **Exit (PLAN):** RTM on the Marmousi model reproduces
-the published image; the GPU kernel reaches 60 percent of
-roofline on an A100/H100; CPU and GPU agree to rtol 1e-4.
+warranted. **Exit (PLAN):** RTM on the SEG/EAGE Overthrust
+model meets the imaging criterion of
+`docs/design/overthrust-model-pin.md`; the GPU kernel reaches 60
+percent of roofline on an A100/H100; CPU and GPU agree to rtol
+1e-4.
 
 Decisions to settle WITH the maintainer before scaffolding, not
 after:
@@ -97,9 +123,14 @@ after:
   (m8r-headered files, other authors' directories, the HVSR
   upstream, vendored blobs), are in
   `docs/design/passive-suite.md`.
-- **Where Marmousi comes from**: public mirrors rot (phase 6
-  spent a day on dead Teapot/Stratton buckets); pin a source and
-  a hash in the review packet the day it is first fetched.
+- **Where the test model comes from**: SETTLED 2026-09-13. The
+  maintainer replaced Marmousi with the SEG/EAGE Overthrust
+  model, and its source and hashes are pinned in
+  `docs/design/overthrust-model-pin.md`. Public mirrors rot: the
+  canonical AWS bucket the SEG wiki names now 403s on every key,
+  exactly as the dead Teapot/Stratton buckets did in phase 6.
+  The one open item is the exit criterion, which no longer reads
+  against a model that has no canonical published image.
 
 ## 3. The verification battery
 
@@ -148,8 +179,8 @@ own, to respect from day one:
    Green's function, with the ci gate landing alongside.
 3. **Absorbing boundaries**, held to a reflection-coefficient
    measurement, then **3D acoustic**, then **elastic**.
-4. **RTM** in `gabbro-image` on Marmousi, the published-image
-   exit.
+4. **RTM** in `gabbro-image` on Overthrust, the imaging exit of
+   `docs/design/overthrust-model-pin.md`.
 5. **The passive CPU tools** (after the audit; they need no GPU
    and no new repo): the QC chain, cross-correlation, dispersion
    transforms and pickers, HVSR, straight-ray tomography, each

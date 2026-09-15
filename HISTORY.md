@@ -79,6 +79,17 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9be32dd` (2026-09-14) hooks: the commit message carries its dco sign-off unasked
+- `46c13ca` (2026-09-14) audit: scan the last three directories, and the new rule earns itself
+- `1fbc605` (2026-09-14) audit: pin the tree, and correct the gradiometry finding
+- `02cb110` (2026-09-14) audit: every CWP_CTEAM stream now has a literature route
+- `9c3f72b` (2026-09-14) adr 0017: cc-by-4.0 joins the permitted sources, without a patent grant
+- `8bac9c6` (2026-09-14) docs: pin the cuda toolchain to the 12.x line
+- `0af09da` (2026-09-14) reserve_pypi_names: skip names pypi already holds
+- `7ca5e43` (2026-09-13) plan: implement adr 0015, wave and imaging become phase 11
+- `67e5265` (2026-09-13) adr 0016: the package family gains gabbro-passive and gabbro-inversion
+- `ce26188` (2026-09-13) adr 0015: phase 7 leads with the passive and gpu work
+- `9d03b96` (2026-09-13) docs: pin the seg/eage overthrust model, retire marmousi as the gate
 - `983e542` (2026-09-13) ci: pin every c-core leg to a toolchain, and add rhel 8
 - `9e4045d` (2026-09-13) ci: the last two jobs leave the github runners
 - `e86d6d7` (2026-09-13) handoff: local gpu execution is a phase 7 requirement, cpu fallback speaks
