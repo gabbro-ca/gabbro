@@ -1183,6 +1183,15 @@ horizontal-scalar blocks RZ, ZR, TZ, ZT, RP, PR, TP, PT carry
 $-$. This is consistent with `want_sym` being set on RR, TT and ZZ,
 all of which have even $h$.
 
+**Amended 2026-09-14, found by the correlator's anchor A4 when
+the relation was first exploited:** the $(-1)^h$ factor turns
+with the pair azimuth, so it applies only across two distinct
+stations. A station paired with itself has no direction to flip,
+and every self-pair block obeys the plain conjugate relation with
+$+$, mixed components included. The gabbro spec
+(`gabbro-passive`, `docs/specs/xcorr-v1.md` sect. 4) carries the
+exception.
+
 **Deconvolution breaks the symmetry outright.** `want_decon` with a
 water level `eps` divides by a magnitude that depends on which
 trace plays the master role, and the file dispatches separate

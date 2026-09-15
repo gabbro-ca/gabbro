@@ -26,6 +26,7 @@
  */
 #include <string.h>
 
+#include "tools_decl.h"
 #include "tools.h"
 
 const gb_param gb_universal_params[] = {
