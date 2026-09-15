@@ -54,16 +54,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default='build-make')
     ap.add_argument('--tool', default=None, help='only this tool')
+    ap.add_argument('--root', default=None, metavar='DIR',
+                    help='run a sibling tree\'s examples (ADR 0014): '
+                         'its tools/ globbed, --build still the one '
+                         'directory whose binaries are on PATH')
     ap.add_argument('--verbose', action='store_true')
     args = ap.parse_args()
 
+    root  = Path(args.root).resolve() if args.root else repo_root
     build = Path(args.build).resolve()
-    if not (build / CLI_PREFIX).exists():
+    if not args.root and not (build / CLI_PREFIX).exists():
         print(f'no {CLI_PREFIX} in {build}; run make first', file=sys.stderr)
         return 77
 
     total = failed = 0
-    for toml_path in sorted(repo_root.glob('tools/*/tool.toml')):
+    for toml_path in sorted(root.glob('tools/*/tool.toml')):
         with open(toml_path, 'rb') as fp:
             t = tomllib.load(fp)
         if args.tool and t['name'] != args.tool:

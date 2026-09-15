@@ -204,10 +204,11 @@ def load_references(t, where):
     return [x.strip() for x in r]
 
 
-def load_tools():
+def load_tools(root=None):
+    root  = root or repo_root
     tools = []
-    for toml_path in sorted(repo_root.glob('tools/*/tool.toml')):
-        where = toml_path.relative_to(repo_root)
+    for toml_path in sorted(root.glob('tools/*/tool.toml')):
+        where = toml_path.relative_to(root)
         with open(toml_path, 'rb') as fp:
             t = tomllib.load(fp)
         for key in ('name', 'summary'):
@@ -316,6 +317,13 @@ def gen_tools_c(tools, universal):
                     extra=GENERATED_NOTE).rstrip('\n')]
     out.append('#include <string.h>')
     out.append('')
+    ## the prototypes first, named directly, and only then the
+    ## registry types: a quoted include resolves beside the
+    ## including file, so in a sibling tree (ADR 0014) tools.h
+    ## chains to the core\'s prototypes; loading the tree\'s own
+    ## tools_decl.h first claims the include guard, and the chained
+    ## copy becomes the no-op. in the core the two are one file.
+    out.append('#include "tools_decl.h"')
     out.append('#include "tools.h"')
     out.append('')
     out.append('const gb_param gb_universal_params[] = {')
@@ -654,28 +662,46 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--check', action='store_true',
                     help='fail if any committed generated file is stale')
+    ap.add_argument('--root', default=None, metavar='DIR',
+                    help='generate for a sibling tree (ADR 0014): its '
+                         'tools/ in, its src/cli and docs/tools out; '
+                         'the universal params and the cli prefix stay '
+                         "the core's, and python wrappers and "
+                         'completions are not generated there')
     args = ap.parse_args()
 
-    tools     = load_tools()
+    out_root  = Path(args.root).resolve() if args.root else repo_root
+    tools     = load_tools(out_root)
     universal = load_universal()
+
+    ## a sibling tool must not shadow a core tool: the binaries share
+    ## the cli prefix and the user's PATH, so a name collision would
+    ## resolve by install order, silently.
+    if args.root:
+        core_names = {t['name'] for t in load_tools(repo_root)}
+        for t in tools:
+            if t['name'] in core_names:
+                fail(f"sibling tool {t['name']!r} collides with the core "
+                     f'registry tool of the same name')
 
     targets = {
         'src/cli/tools.c':      gen_tools_c(tools, universal),
         'src/cli/tools_decl.h': gen_decl_h(tools),
         'src/cli/tools.mk':     gen_mk(tools),
         'src/cli/tools.cmake':  gen_cmake(tools),
-        f'python/{PKG_NAME}/tools/__init__.py': gen_python(tools),
-        'completions/gb.bash':  gen_bash_completion(tools),
         'docs/tools/index.md':  gen_docs_index(tools),
     }
+    if not args.root:
+        targets[f'python/{PKG_NAME}/tools/__init__.py'] = gen_python(tools)
+        targets['completions/gb.bash'] = gen_bash_completion(tools)
     for t in tools:
         targets[f'docs/tools/{t["name"]}.md'] = gen_doc_md(t)
 
     stale = []
     ## a renamed or deleted tool must not leave its page behind.
-    for md in sorted((repo_root / 'docs/tools').glob('*.md')) \
-            if (repo_root / 'docs/tools').exists() else []:
-        rel = str(md.relative_to(repo_root))
+    for md in sorted((out_root / 'docs/tools').glob('*.md')) \
+            if (out_root / 'docs/tools').exists() else []:
+        rel = str(md.relative_to(out_root))
         if rel not in targets:
             if args.check:
                 stale.append(rel + ' (orphaned)')
@@ -683,7 +709,7 @@ def main():
                 md.unlink()
                 print(f'removed {rel}')
     for rel, want in targets.items():
-        path = repo_root / rel
+        path = out_root / rel
         have = path.read_text() if path.exists() else None
         if have == want:
             continue
