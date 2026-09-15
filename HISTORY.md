@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7757b22` (2026-09-14) fix: the test literals initialize device, the -Wextra wall demands it
 - `70fdfcb` (2026-09-14) gates: check_provenance and check_no_m8r take a sibling root
 - `30509c2` (2026-09-14) flow: the pool gains a gpu budget, and a lease never shares a card
 - `1fcffa7` (2026-09-14) device: the [device] table, the generated param, and the one notice
