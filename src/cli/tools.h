@@ -84,6 +84,12 @@ typedef struct gb_tool {
     int                nreferences;
     int                open_params;    /* accepts keys it does not declare */
     gb_tool_fn         run;
+    /* comma list of backends from the [device] table ("cpu,cuda"), or
+     * null for the cpu-only default. --describe reports it alongside
+     * what this build can actually do (cuda_built); see
+     * docs/design/gpu-device-story.md. last on purpose: hand-built
+     * literals in tests zero-fill it. */
+    const char        *device;
 } gb_tool;
 
 extern const gb_tool gb_tools[];

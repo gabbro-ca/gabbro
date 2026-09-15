@@ -100,6 +100,24 @@ double      gbcli_float(const gb_args *a, const char *key, double      def);
 const char *gbcli_str  (const gb_args *a, const char *key, const char *def);
 int         gbcli_bool (const gb_args *a, const char *key, int         def);
 
+/* the device story (docs/design/gpu-device-story.md). a tool whose
+ * tool.toml declares [device] kinds calls gbcli_device_select once,
+ * after parsing, and dispatches on the answer: device=auto takes the
+ * gpu when one is usable and otherwise falls back to cpu with one
+ * stderr notice naming the reason; device=cuda refuses (returns -1,
+ * message printed) when no gpu is usable; device=cpu forces the cpu
+ * path silently. an unknown value is refused the same way. */
+typedef enum { GB_DEVICE_CPU = 0, GB_DEVICE_CUDA = 1 } gb_device;
+
+/* the probe seam: returns the count of usable cuda devices, and on
+ * zero leaves a static reason string ("no cuda device found", "not a
+ * cuda build"). the default matches the build; a cuda build installs
+ * a real one at startup and the tests install fakes. */
+typedef int (*gb_device_probe)(const char **reason);
+extern gb_device_probe gbcli_device_probe;
+
+int gbcli_device_select(const gb_args *a, gb_device *dev);
+
 /* one axis of a window: first index, stride, and samples kept.
  * settled from the f/j/n/min/max families against an axis, which is
  * how window selects and cut erases; see gbcli_axis_window. */

@@ -271,6 +271,12 @@ jobs:
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
 
+      ## the device story's codegen gate: the [device] refusals fire
+      ## and the shipped registry stays cpu-only in --describe
+      ## (docs/design/gpu-device-story.md).
+      - name: the device table is policed and the registry is cpu-only
+        run: python3 -B tests/tools/test_device.py --build build-make
+
       ## the manuals' examples, executed: each prints what it says it
       ## prints, or the build fails (PLAN sect. 7.5.2).
       - name: every documented example runs and prints what it says
