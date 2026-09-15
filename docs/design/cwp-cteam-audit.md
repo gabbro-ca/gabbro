@@ -246,7 +246,7 @@ it further would cost a clean-room read for no gain.
 
 Twenty-two files, Cameron Powell: 18 Fortran 90, two C, one header,
 one `SConstruct`. Viscoelastic and elastic finite-difference
-modelling with damping absorbing boundaries, in 2-D and 3-D, in
+modelling with Double Absorbing Boundaries, in 2-D and 3-D, in
 both standard and fully staggered grid (`fsg`) variants at second
 and fourth order (`O2`, `O4`).
 
@@ -1815,12 +1815,15 @@ example still plans on a small open dataset (the GSN pair);
 Lalor Lake's role, if the ambient volume is confirmed, is
 verification of the QC chain against the data that shaped it.
 
-### A separate thesis, unrelated, noted in passing
+### The other thesis, now identified and resolved
 
 `claude/VISCOE2D_DEV_NOTES_PHASEB.md` and
 `claude/viscoe2d_gpu_mfd_dabc.cu` refer to "thesis Fig 4.7" and a
-"thesis-optimal ndab=3" for the damping/absorbing boundary work.
-That is a different thesis and a different person, and it belongs
-to the viscoelastic code, which is phase 11. It needs its own
-provenance row when that code is audited; it is recorded here only
-so the reference is not lost.
+"thesis-optimal ndab=3". This section formerly recorded that as a
+different thesis by a different person, still owed a provenance row
+when the viscoelastic code is audited. **Both halves are settled as
+of 2026-09-15.** The thesis is Powell (2017) and the row is the
+`cameron/` section above, which carries the citation, the three
+confirmations, and the correction that `ndab` is the width in grid
+points of the Double Absorbing Boundary, not a damping parameter.
+It remains phase 11. Nothing further is owed here.
