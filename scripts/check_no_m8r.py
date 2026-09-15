@@ -98,12 +98,22 @@ def is_allowed(rel: str) -> bool:
     return False
 
 def main() -> int:
+    ## --root: sweep a sibling tree with this same gate (ADR 0014:
+    ## the script grows an argument, never a fork in the sibling).
+    root = repo_root
+    argv = sys.argv[1:]
+    if argv and argv[0] == '--root':
+        if len(argv) < 2:
+            print('usage: check_no_m8r.py [--root DIR]', file=sys.stderr)
+            return 2
+        root = Path(argv[1]).resolve()
+
     hits = []
-    for path in repo_root.rglob('*'):
+    for path in root.rglob('*'):
         if not path.is_file():
             continue
-        rel = path.relative_to(repo_root).as_posix()
-        if is_skipped(path.relative_to(repo_root)):
+        rel = path.relative_to(root).as_posix()
+        if is_skipped(path.relative_to(root)):
             continue
         if is_allowed(rel):
             continue

@@ -108,13 +108,25 @@ def check_file(path: Path, rel: str, problems: list) -> None:
                         f'permitted forms (CLEANROOM.md sect. 3)')
 
 def main() -> int:
+    ## --root: check a sibling tree with this same gate (ADR 0014:
+    ## the core is the tooling's single home, and a script that
+    ## assumed the core's paths grows an argument instead of a fork).
+    root = repo_root
+    argv = sys.argv[1:]
+    if argv and argv[0] == '--root':
+        if len(argv) < 2:
+            print('usage: check_provenance.py [--root DIR]',
+                  file=sys.stderr)
+            return 2
+        root = Path(argv[1]).resolve()
+
     problems = []
     checked  = 0
 
-    for path in sorted(repo_root.rglob('*')):
+    for path in sorted(root.rglob('*')):
         if not path.is_file():
             continue
-        rel = path.relative_to(repo_root)
+        rel = path.relative_to(root)
         if is_skipped(rel):
             continue
         if path.suffix not in source_ext and path.name not in build_names:
