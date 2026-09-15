@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9be32dd` (2026-09-14) hooks: the commit message carries its dco sign-off unasked
 - `46c13ca` (2026-09-14) audit: scan the last three directories, and the new rule earns itself
 - `1fbc605` (2026-09-14) audit: pin the tree, and correct the gradiometry finding
 - `02cb110` (2026-09-14) audit: every CWP_CTEAM stream now has a literature route
