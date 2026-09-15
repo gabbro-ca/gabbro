@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+## the prepare-commit-msg hook: add the DCO sign-off trailer to the
+## commit message when it carries none, so every commit satisfies the
+## dco gate without the author remembering -s.
+##
+## ci refuses a pull request whose commits are unsigned (the "DCO
+## sign-off check" job), so this is the convenience, not the
+## enforcement. the trailer names the committer git is about to
+## record, which is what the developer certificate of origin asks.
+##
+## install via: scripts/install_git_hooks.sh
+
+set -eu
+
+msg_file="$1"
+msg_source="${2-}"
+
+## a merge's message is git's own and a squash's is assembled from the
+## commits being folded in, each of which is signed already.
+case "$msg_source" in
+    merge|squash) exit 0 ;;
+esac
+
+## an amend, a rebase replay, or a -s commit arrives signed; adding a
+## second identical trailer would be noise.
+if grep -qE '^Signed-off-by: .+ <.+@.+>' "$msg_file"; then
+    exit 0
+fi
+
+## GIT_COMMITTER_IDENT is "Name <email> 1757... -0600"; the trailer
+## wants everything through the closing angle bracket.
+ident=$(git var GIT_COMMITTER_IDENT)
+sob=${ident%% [0-9]*}
+
+case "$sob" in
+    *"<"*"@"*">") ;;
+    *) exit 0 ;;                # no usable identity, leave the message alone
+esac
+
+git interpret-trailers --in-place --if-exists doNothing \
+    --trailer "Signed-off-by: $sob" "$msg_file"
