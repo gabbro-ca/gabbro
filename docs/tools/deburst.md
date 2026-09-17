@@ -6,19 +6,29 @@
 Bring each trace's envelope, or its spectral magnitude, down to a threshold.
 
 ```sh
-gbdeburst domain=time|freq [pct=70] [thresh=...] [niter=1] [tol=1e-3] in.rsf out.rsf
+gbdeburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf
 gbdeburst domain=freq pct=70 < win.rsf > out.rsf
 ```
 
 Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):
 one operator on a nonnegative amplitude, two domains, every trace
-along axis 1 on its own. The amplitude is gained by min(1, R/a),
-so where it exceeds the threshold R it becomes exactly R and
-elsewhere it is untouched; no sample is ever clipped, since the
-waveform under the amplitude keeps its shape. R is the pct=-th
-percentile of the trace's own amplitude, linearly interpolated as
-quantile does, or thresh= in amplitude units, which overrides
-pct=. domain=time takes the amplitude as the envelope (as envelope
+along axis 1 on its own. clip=hard gains the amplitude by
+min(1, R/a), so where it exceeds the threshold R it becomes
+exactly R and elsewhere it is untouched; clip=soft gains it by
+1/sqrt(1 + (a/R)^2), Claerbout's soft clip, the slope of the
+hyperbolic penalty, which bends smoothly through 0.71 R at a = R
+and approaches R from below, touching amplitudes below R a
+little (4 percent at 0.3 R). Either way no sample is clipped,
+since the waveform under the amplitude keeps its shape. R is the
+pct=-th percentile of the trace's own amplitude, linearly
+interpolated as quantile does, or thresh= in amplitude units,
+which overrides pct=. In domain=freq, back=local replaces that
+one R by a threshold per bin, ratio= times the running median of
+the magnitude over the 2 rect - 1 bins around it (clipped at the
+ends of the spectrum), so a coloured spectrum is judged against
+its own neighbourhood and only peaks that stand above it are
+brought down; pct= and thresh= are then unused, rect= must be
+given, and back=local in domain=time is refused. domain=time takes the amplitude as the envelope (as envelope
 computes it): one pass gains every sample whose envelope exceeds
 R by R over that envelope, and a trace already below R passes
 through unchanged. niter= repeats the pass on its own output with
@@ -46,6 +56,10 @@ anything else.
 | `domain=` | enum | none | time gains the envelope, freq the spectral magnitude; must be given |
 | `pct=` | float | 70 | percentile of each trace's amplitude that sets its threshold |
 | `thresh=` | float | none | the threshold in amplitude units instead of a percentile; overrides pct= |
+| `clip=` | enum | hard | hard brings amplitudes above R to exactly R and leaves the rest; soft is Claerbout's 1/sqrt(1+(a/R)^2) |
+| `back=` | enum | global | domain=freq: global uses one R per trace; local a threshold per bin, ratio= times the running median over rect= bins |
+| `rect=` | int | none | back=local: half-width plus one of the running median, in bins; must be given |
+| `ratio=` | float | 3 | back=local: the threshold is this many times the running median |
 | `niter=` | int | 1 | domain=time: passes; each recomputes the envelope of the last and stops early within tol= of R |
 | `tol=` | float | 1e-3 | domain=time: stop once the envelope's maximum is within this fraction of the threshold |
 
@@ -75,6 +89,30 @@ prints:
 
 ```
 0:           0.5            0            0            0            0
+```
+
+**clip=soft bends the spike through 0.71 of a threshold equal to its envelope**
+
+```sh
+gbspike n1=8 k1=4 | gbdeburst domain=time thresh=1 clip=soft | gbdisfil
+```
+
+prints:
+
+```
+0:             0            0            0   0.70710677            0
+```
+
+**back=local brings a lone tone down to its empty neighbourhood**
+
+```sh
+gbmath n1=16 d1=1 result="cos(2*pi*x1/4)" | gbdeburst domain=freq back=local rect=3 ratio=2 | gbthreshold value=1e-6 | gbdisfil
+```
+
+prints:
+
+```
+0:             0            0            0            0            0
 ```
 
 **The domain must be said**

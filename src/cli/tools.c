@@ -595,6 +595,18 @@ static const gb_param params_deburst[] = {
     { "thresh", "float", "none",
       "the threshold in amplitude units instead of a percentile; "
       "overrides pct=" },
+    { "clip",   "enum",  "hard",
+      "hard brings amplitudes above R to exactly R and leaves the "
+      "rest; soft is Claerbout's 1/sqrt(1+(a/R)^2)" },
+    { "back",   "enum",  "global",
+      "domain=freq: global uses one R per trace; local a threshold "
+      "per bin, ratio= times the running median over rect= bins" },
+    { "rect",   "int",   "none",
+      "back=local: half-width plus one of the running median, in "
+      "bins; must be given" },
+    { "ratio",  "float", "3",
+      "back=local: the threshold is this many times the running "
+      "median" },
     { "niter",  "int",   "1",
       "domain=time: passes; each recomputes the envelope of the "
       "last and stops early within tol= of R" },
@@ -605,13 +617,23 @@ static const gb_param params_deburst[] = {
 static const char desc_deburst[] =
     "Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):\n"
     "one operator on a nonnegative amplitude, two domains, every trace\n"
-    "along axis 1 on its own. The amplitude is gained by min(1, R/a),\n"
-    "so where it exceeds the threshold R it becomes exactly R and\n"
-    "elsewhere it is untouched; no sample is ever clipped, since the\n"
-    "waveform under the amplitude keeps its shape. R is the pct=-th\n"
-    "percentile of the trace's own amplitude, linearly interpolated as\n"
-    "quantile does, or thresh= in amplitude units, which overrides\n"
-    "pct=. domain=time takes the amplitude as the envelope (as envelope\n"
+    "along axis 1 on its own. clip=hard gains the amplitude by\n"
+    "min(1, R/a), so where it exceeds the threshold R it becomes\n"
+    "exactly R and elsewhere it is untouched; clip=soft gains it by\n"
+    "1/sqrt(1 + (a/R)^2), Claerbout's soft clip, the slope of the\n"
+    "hyperbolic penalty, which bends smoothly through 0.71 R at a = R\n"
+    "and approaches R from below, touching amplitudes below R a\n"
+    "little (4 percent at 0.3 R). Either way no sample is clipped,\n"
+    "since the waveform under the amplitude keeps its shape. R is the\n"
+    "pct=-th percentile of the trace's own amplitude, linearly\n"
+    "interpolated as quantile does, or thresh= in amplitude units,\n"
+    "which overrides pct=. In domain=freq, back=local replaces that\n"
+    "one R by a threshold per bin, ratio= times the running median of\n"
+    "the magnitude over the 2 rect - 1 bins around it (clipped at the\n"
+    "ends of the spectrum), so a coloured spectrum is judged against\n"
+    "its own neighbourhood and only peaks that stand above it are\n"
+    "brought down; pct= and thresh= are then unused, rect= must be\n"
+    "given, and back=local in domain=time is refused. domain=time takes the amplitude as the envelope (as envelope\n"
     "computes it): one pass gains every sample whose envelope exceeds\n"
     "R by R over that envelope, and a trace already below R passes\n"
     "through unchanged. niter= repeats the pass on its own output with\n"
@@ -626,7 +648,7 @@ static const char desc_deburst[] =
     "of axis 1 is accepted. Float data only; run dd first for\n"
     "anything else.\n";
 static const char *const usage_deburst[] = {
-    "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [niter=1] [tol=1e-3] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
 };
 static const gb_input inputs_deburst[] = {
@@ -640,6 +662,12 @@ static const gb_example examples_deburst[] = {
     { "A spike at zero has a flat spectrum, so every bin comes down together",
       "" GB_CLI_PREFIX "spike n1=8 k1=1 | " GB_CLI_PREFIX "deburst domain=freq thresh=0.5 | " GB_CLI_PREFIX "disfil",
       "0:           0.5            0            0            0            0", 0 },
+    { "clip=soft bends the spike through 0.71 of a threshold equal to its envelope",
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst domain=time thresh=1 clip=soft | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0   0.70710677            0", 0 },
+    { "back=local brings a lone tone down to its empty neighbourhood",
+      "" GB_CLI_PREFIX "math n1=16 d1=1 result=\"cos(2*pi*x1/4)\" | " GB_CLI_PREFIX "deburst domain=freq back=local rect=3 ratio=2 | " GB_CLI_PREFIX "threshold value=1e-6 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0 },
     { "The domain must be said",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst pct=70",
       "domain= must be time or freq", 1 },
@@ -2746,12 +2774,18 @@ static const gb_param params_winselect[] = {
     { "thresh",  "float",  "none",
       "the level in amplitude units instead of a percentile; "
       "overrides keep=" },
+    { "stat",    "enum",   "rms",
+      "rms ranks windows by their rms; stalta by rms over the mean "
+      "rms of the lta= windows around them" },
+    { "lta",     "int",    "120",
+      "stat=stalta: windows in the long-term average, centred on "
+      "each window and clipped at the ends" },
     { "keepout", "string", NULL,
       "where to write the surviving windows' original indices: int, "
       "n1 = survivors" },
     { "rmsout",  "string", NULL,
-      "where to write every window's rms in input order: float, n1 "
-      "= windows" },
+      "where to write the statistic the selection used, rms or "
+      "ratio, in input order: float, n1 = windows" },
 };
 static const char desc_winselect[] =
     "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
@@ -2767,13 +2801,19 @@ static const char desc_winselect[] =
     "of the windows survive and a tie at the level survives; thresh=T\n"
     "sets the level in amplitude units instead and overrides keep=,\n"
     "which is how a level found on one hour is applied unchanged to\n"
-    "the rest of a survey. rmsout= writes every window's rms in input\n"
-    "order, before any refusal, so the diagnostic outlives a run that\n"
-    "keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
+    "the rest of a survey. stat=stalta ranks each window by its rms\n"
+    "over the long-term average, the mean rms of the lta= windows\n"
+    "centred on it (clipped at the ends of the volume), so a window is\n"
+    "judged against its own hour rather than the whole input: the\n"
+    "level then applies to that ratio, and a quiet hour keeps every\n"
+    "window while a noisy one may keep none. rmsout= writes the\n"
+    "statistic the selection used, rms or ratio, one per window in\n"
+    "input order, before any refusal, so the diagnostic outlives a run\n"
+    "that keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
     "more than one index is refused; put the windows on axis 3 first.\n"
     "Float data only; run dd first for anything else.\n";
 static const char *const usage_winselect[] = {
-    "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
 };
 static const gb_input inputs_winselect[] = {
@@ -2787,6 +2827,9 @@ static const gb_example examples_winselect[] = {
     { "An absolute level keeps only what sits below it",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=1.5 | " GB_CLI_PREFIX "in",
       "n3=1", 0 },
+    { "stat=stalta judges each window against its neighbours",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect stat=stalta lta=3 thresh=1 | " GB_CLI_PREFIX "in",
+      "n3=2", 0 },
     { "Keeping nothing is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=0.5",
       "no window has rms at or below 0.5", 1 },

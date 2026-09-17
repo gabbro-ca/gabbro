@@ -75,9 +75,10 @@ int gb_tool_winselect(int argc, char **argv)
     double     *rms   = NULL;
     double     *srt   = NULL;
     int32_t    *idx   = NULL;
-    const char *kpath, *rpath;
+    const char *kpath, *rpath, *stat;
+    double     *stt   = NULL;
     double      keep, level;
-    int         nd, ax, nwin, kept, w;
+    int         nd, ax, nwin, kept, w, lta, stalta;
     int64_t     total, per, i;
     ssize_t     got;
     int         rc = 0;
@@ -107,6 +108,20 @@ int gb_tool_winselect(int argc, char **argv)
     keep  = gbcli_float(&a, "keep", 60.0);
     kpath = gbcli_str  (&a, "keepout", NULL);
     rpath = gbcli_str  (&a, "rmsout",  NULL);
+    stat  = gbcli_str  (&a, "stat",    "rms");
+    lta   = gbcli_int  (&a, "lta",     120);
+
+    if (strcmp(stat, "rms") != 0 && strcmp(stat, "stalta") != 0) {
+        fprintf(stderr, "winselect: stat=%s is not rms or stalta\n", stat);
+        rc = 1;
+        goto done;
+    }
+    stalta = strcmp(stat, "stalta") == 0;
+    if (stalta && lta < 1) {
+        fprintf(stderr, "winselect: lta=%d must be at least 1\n", lta);
+        rc = 1;
+        goto done;
+    }
 
     if (keep <= 0.0 || keep > 100.0) {
         fprintf(stderr, "winselect: keep=%g must lie in (0, 100]\n", keep);
@@ -152,9 +167,10 @@ int gb_tool_winselect(int argc, char **argv)
     rms  = malloc((size_t)nwin * sizeof *rms);
     srt  = malloc((size_t)nwin * sizeof *srt);
     rmsf = malloc((size_t)nwin * sizeof *rmsf);
+    stt  = malloc((size_t)nwin * sizeof *stt);
     idx  = malloc((size_t)nwin * sizeof *idx);
     if (data == NULL || rms == NULL || srt == NULL || rmsf == NULL ||
-        idx == NULL) {
+        stt == NULL || idx == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -172,7 +188,24 @@ int gb_tool_winselect(int argc, char **argv)
 
         for (i = 0; i < per; i++) ss += (double)win[i] * (double)win[i];
         rms[w]  = sqrt(ss / (double)per);
-        rmsf[w] = (float)rms[w];
+    }
+
+    /* the statistic ranked: the rms itself, or the rms over the mean
+     * rms of the lta windows centred on it, clipped at the ends */
+    for (w = 0; w < nwin; w++) {
+        if (stalta) {
+            int    lo  = w - (lta - 1) / 2 < 0 ? 0 : w - (lta - 1) / 2;
+            int    hi  = w + lta / 2 > nwin - 1 ? nwin - 1 : w + lta / 2;
+            double avg = 0.0;
+            int    k;
+
+            for (k = lo; k <= hi; k++) avg += rms[k];
+            avg   /= (double)(hi - lo + 1);
+            stt[w] = avg > 0.0 ? rms[w] / avg : 0.0;
+        } else {
+            stt[w] = rms[w];
+        }
+        rmsf[w] = (float)stt[w];
     }
 
     /* the diagnostic first, so a run that keeps nothing still leaves it */
@@ -204,20 +237,21 @@ int gb_tool_winselect(int argc, char **argv)
     if (gbcli_has(&a, "thresh")) {
         level = gbcli_float(&a, "thresh", 0.0);
     } else {
-        memcpy(srt, rms, (size_t)nwin * sizeof *srt);
+        memcpy(srt, stt, (size_t)nwin * sizeof *srt);
         qsort(srt, (size_t)nwin, sizeof *srt, cmp_double);
         level = percentile(srt, nwin, keep);
     }
 
     kept = 0;
     for (w = 0; w < nwin; w++)
-        if (rms[w] <= level) idx[kept++] = w;
+        if (stt[w] <= level) idx[kept++] = w;
     if (kept == 0) {
-        double quiet = rms[0];
+        double quiet = stt[0];
 
-        for (w = 1; w < nwin; w++) if (rms[w] < quiet) quiet = rms[w];
-        fprintf(stderr, "winselect: no window has rms at or below %g; "
-                "the quietest is %g\n", level, quiet);
+        for (w = 1; w < nwin; w++) if (stt[w] < quiet) quiet = stt[w];
+        fprintf(stderr, "winselect: no window has %s at or below %g; "
+                "the quietest is %g\n", stalta ? "rms/lta" : "rms",
+                level, quiet);
         rc = 1;
         goto done;
     }
@@ -267,6 +301,7 @@ done:
     free(rms);
     free(srt);
     free(rmsf);
+    free(stt);
     free(idx);
     gb_close(in, &e);
     gb_close(rout, &e);

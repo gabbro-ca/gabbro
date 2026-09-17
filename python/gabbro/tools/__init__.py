@@ -312,6 +312,10 @@ def deburst(
     domain=None,
     pct=None,
     thresh=None,
+    clip=None,
+    back=None,
+    rect=None,
+    ratio=None,
     niter=None,
     tol=None,
 ):
@@ -320,6 +324,10 @@ def deburst(
         'domain': domain,
         'pct': pct,
         'thresh': thresh,
+        'clip': clip,
+        'back': back,
+        'rect': rect,
+        'ratio': ratio,
         'niter': niter,
         'tol': tol,
     })
@@ -1376,6 +1384,8 @@ def winselect(
     *,
     keep=None,
     thresh=None,
+    stat=None,
+    lta=None,
     keepout=None,
     rmsout=None,
 ):
@@ -1383,6 +1393,8 @@ def winselect(
     return _pack('winselect', {
         'keep': keep,
         'thresh': thresh,
+        'stat': stat,
+        'lta': lta,
         'keepout': keepout,
         'rmsout': rmsout,
     })

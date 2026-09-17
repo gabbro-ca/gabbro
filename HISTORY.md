@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0248f0a` (2026-09-16) qc chain: the maintainer's rulings on D2, D3 and D4 become options
 - `91d80a0` (2026-09-16) spec: four corrections from building the qc chain the same day
 - `7cec137` (2026-09-16) tools: the ambient qc chain, four core tools from Girard (2019) ch. 3
 - `c4c20ce` (2026-09-16) tests: Q1 to Q5, the qc chain anchors, before the tools

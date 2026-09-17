@@ -1566,6 +1566,10 @@ check "winselect thresh= keeps only what sits below it" "n3=1" \
     "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect thresh=1.5 | "$GB"in | grep -o 'n3=1')"
 check "winselect refuses keeping nothing" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect thresh=0.5 > /dev/null 2>&1; echo $?)"
+check "winselect stat=stalta judges a window against its neighbours" "n3=2" \
+    "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect stat=stalta lta=3 thresh=1 | "$GB"in | grep -o 'n3=2')"
+check "winselect refuses an unknown stat" "1" \
+    "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect stat=median > /dev/null 2>&1; echo $?)"
 check "winselect refuses keep=0" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect keep=0 > /dev/null 2>&1; echo $?)"
 
@@ -1581,6 +1585,13 @@ check "deburst time brings a spike to the threshold" \
 check "deburst leaves a trace below the threshold alone" \
     "   0:             0            0            1            0            0" \
     "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=time thresh=2 | "$GB"disfil)"
+check "deburst clip=soft bends a unit spike to 1/sqrt(2)" \
+    "   0:             0            0   0.70710677            0            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=time thresh=1 clip=soft | "$GB"disfil)"
+check "deburst back=local needs rect=" "1" \
+    "$("$GB"spike n1=5 k1=1 | "$GB"deburst domain=freq back=local > /dev/null 2>&1; echo $?)"
+check "deburst refuses back=local in the time domain" "1" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=time back=local rect=2 > /dev/null 2>&1; echo $?)"
 check "deburst refuses a missing domain" "1" \
     "$("$GB"spike n1=5 k1=3 | "$GB"deburst > /dev/null 2>&1; echo $?)"
 check "deburst refuses an unknown domain" "1" \

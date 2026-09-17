@@ -2506,6 +2506,30 @@ def test_winselect(build, work):
         check('winselect thresh= at the level keeps the same survivors',
               np.array_equal(read_output(out), arr[idx]))
 
+    ## stat=stalta: each rms over the mean rms of the lta windows around
+    ## it, clipped at the ends, and the level applied to that ratio
+    lta = 3
+    ratio = np.empty_like(rms)
+    for w in range(len(rms)):
+        lo = max(0, w - (lta - 1) // 2)
+        hi = min(len(rms) - 1, w + lta // 2)
+        ratio[w] = rms[w] / rms[lo:hi + 1].mean()
+    lvl2 = float(np.percentile(ratio, 60.0))
+    idx2 = np.nonzero(ratio <= lvl2)[0]
+    rout3 = work / 'ws_ratio.rsf'
+    p = run(build, 'winselect', 'stat=stalta', f'lta={lta}', 'keep=60',
+            f'rmsout={rout3}', src, out=out)
+    check('winselect stat=stalta runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('winselect stat=stalta keeps the windows numpy names',
+              np.array_equal(read_output(out), arr[idx2]),
+              f'{idx2}')
+        check('winselect stat=stalta rmsout= is the ratio',
+              np.allclose(read_output(rout3), ratio, rtol=1e-6),
+              f'{read_output(rout3)} vs {ratio}')
+    p = run(build, 'winselect', 'stat=stalta', 'lta=0', src, out=out)
+    check('winselect refuses lta=0 with stat=stalta', p.returncode != 0)
+
     rout2 = work / 'ws_rms2.rsf'
     p = run(build, 'winselect', 'thresh=0.5', f'rmsout={rout2}', src,
             out=out)
@@ -2616,6 +2640,55 @@ def test_deburst(build, work):
         check(f'deburst freq n={n} leaves bins below the threshold',
               np.allclose(np.abs(Y[keep]), M[keep], rtol=1e-4,
                           atol=1e-5 * M.max()))
+    ## clip=soft: claerbout's 1/sqrt(1 + (a/R)^2) on the envelope, one pass
+    src = work / 'db_in.rsf'
+    R   = float(np.percentile(e0, 70.0))
+    p = run(build, 'deburst', 'domain=time', 'pct=70', 'clip=soft', src,
+            out=out)
+    check('deburst clip=soft runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = x.astype('=f8') / np.sqrt(1.0 + (e0 / R) ** 2)
+        got = read_output(out)[0]
+        check('deburst clip=soft matches its numpy construction',
+              np.allclose(got, ref, rtol=1e-6,
+                          atol=1e-6 * np.abs(ref).max()),
+              f'max diff {np.abs(got - ref).max()}')
+        check('deburst clip=soft touches every sample',
+              np.all(np.abs(got) <= np.abs(x)) and np.any(got != x))
+
+    ## back=local: a threshold per bin, ratio times the running median
+    n = 512
+    src = work / 'db_freq_512.rsf'
+    y = read_output(src)[0]
+    X = np.fft.rfft(y.astype('=f8'))
+    M = np.abs(X)
+    r, ratio = 5, 3.0
+    med = np.array([np.median(M[max(0, k - r + 1):min(len(M) - 1, k + r - 1) + 1])
+                    for k in range(len(M))])
+    thr = ratio * med
+    g   = np.minimum(1.0, thr / np.where(M > 0, M, 1.0))
+    ref = np.fft.irfft(X * g, n)
+    p = run(build, 'deburst', 'domain=freq', 'back=local', f'rect={r}',
+            f'ratio={ratio}', src, out=out)
+    check('deburst back=local runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)[0]
+        check('deburst back=local matches its numpy construction',
+              np.allclose(got, ref, rtol=1e-6,
+                          atol=1e-6 * np.abs(ref).max()),
+              f'max diff {np.abs(got - ref).max()}')
+        Y = np.fft.rfft(got.astype('=f8'))
+        check('deburst back=local brings the tone to its neighbourhood',
+              abs(np.abs(Y[40]) - thr[40]) <= 1e-5 * thr[40],
+              f'{np.abs(Y[40])} vs {thr[40]}')
+        check('deburst back=local leaves the noise bins',
+              np.mean(M <= thr) > 0.9)
+    p = run(build, 'deburst', 'domain=freq', 'back=local', src, out=out)
+    check('deburst back=local refuses a missing rect=', p.returncode != 0)
+    p = run(build, 'deburst', 'domain=time', 'back=local', 'rect=3', src,
+            out=out)
+    check('deburst refuses back=local in the time domain', p.returncode != 0)
+
     p = run(build, 'deburst', 'pct=70', src, out=out)
     check('deburst refuses a missing domain', p.returncode != 0)
 
