@@ -854,7 +854,7 @@ def pad(
     })
 
 
-def pickdisp(
+def pickpanel(
     *,
     f0=None,
     corr=None,
@@ -863,8 +863,8 @@ def pickdisp(
     vmax=None,
     qout=None,
 ):
-    '''A dispersion curve from a panel: the guided maximum per frequency. see docs/tools/pickdisp.md.'''
-    return _pack('pickdisp', {
+    '''A dispersion curve from a panel: the guided maximum per frequency. see docs/tools/pickpanel.md.'''
+    return _pack('pickpanel', {
         'f0': f0,
         'corr': corr,
         'qmin': qmin,

@@ -1,4 +1,4 @@
-/* the pickdisp tool: A dispersion curve from a panel: the guided maximum per frequency.
+/* the pickpanel tool: A dispersion curve from a panel: the guided maximum per frequency.
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
@@ -42,7 +42,7 @@
 
 static int fail_msg(const char *msg)
 {
-    fprintf(stderr, "pickdisp: %s\n", msg);
+    fprintf(stderr, "pickpanel: %s\n", msg);
     return 1;
 }
 
@@ -89,7 +89,7 @@ static void walk(const float *panel, int nk, int nv, double o2, double d2,
     (void)nv;
 }
 
-int gb_tool_pickdisp(int argc, char **argv)
+int gb_tool_pickpanel(int argc, char **argv)
 {
     gb_args     a;
     gb_error    e;
@@ -108,22 +108,22 @@ int gb_tool_pickdisp(int argc, char **argv)
     int         rc = 0;
 
     gb_error_clear(&e);
-    if (gbcli_parse(&a, gb_tool_find("pickdisp"), argc, argv, &e) != 0) {
+    if (gbcli_parse(&a, gb_tool_find("pickpanel"), argc, argv, &e) != 0) {
         gbcli_free(&a);
-        return gbcli_fail("pickdisp", &e);
+        return gbcli_fail("pickpanel", &e);
     }
     if (a.describe) {
-        gbcli_describe(gb_tool_find("pickdisp"));
+        gbcli_describe(gb_tool_find("pickpanel"));
         gbcli_free(&a);
         return 0;
     }
     if (a.version) {
-        printf("pickdisp %s\n", GB_VERSION);
+        printf("pickpanel %s\n", GB_VERSION);
         gbcli_free(&a);
         return 0;
     }
     if (gbcli_wants_usage(&a, argc)) {
-        gbcli_usage(gb_tool_find("pickdisp"), a.help);
+        gbcli_usage(gb_tool_find("pickpanel"), a.help);
         rc = a.help ? 0 : 1;
         gbcli_free(&a);
         return rc;
@@ -133,18 +133,18 @@ int gb_tool_pickdisp(int argc, char **argv)
     qmin  = gbcli_float(&a, "qmin", 0.0);
     qpath = gbcli_str  (&a, "qout", NULL);
     if (corr < 0.0) {
-        fprintf(stderr, "pickdisp: corr=%g must not be negative\n", corr);
+        fprintf(stderr, "pickpanel: corr=%g must not be negative\n", corr);
         rc = 1;
         goto done;
     }
     if (qmin < 0.0) {
-        fprintf(stderr, "pickdisp: qmin=%g must not be negative\n", qmin);
+        fprintf(stderr, "pickpanel: qmin=%g must not be negative\n", qmin);
         rc = 1;
         goto done;
     }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
-    if (in == NULL) { rc = gbcli_fail("pickdisp", &e); goto done; }
+    if (in == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
     if (gb_format_get(in) != GB_NATIVE_FLOAT &&
         gb_format_get(in) != GB_XDR_FLOAT &&
         gb_format_get(in) != GB_ASCII_FLOAT) {
@@ -186,7 +186,7 @@ int gb_tool_pickdisp(int argc, char **argv)
         goto done;
     }
     got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("pickdisp", &e); goto done; }
+    if (got < 0) { rc = gbcli_fail("pickpanel", &e); goto done; }
     if (got < (ssize_t)total) {
         rc = fail_msg("the input ended early");
         goto done;
@@ -226,10 +226,10 @@ int gb_tool_pickdisp(int argc, char **argv)
     }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
-    if (out == NULL) { rc = gbcli_fail("pickdisp", &e); goto done; }
-    if (gbcli_stamp(out, gb_tool_find("pickdisp"), &a, 1, &e) != 0 ||
+    if (out == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
         gb_copy_meta(in, out, &e) != 0) {
-        rc = gbcli_fail("pickdisp", &e);
+        rc = gbcli_fail("pickpanel", &e);
         goto done;
     }
     /* the velocity axis goes; the panel axes beyond it move down one */
@@ -243,21 +243,21 @@ int gb_tool_pickdisp(int argc, char **argv)
             nax.label = NULL; nax.unit = NULL;
         }
         if (gb_axis_set(out, ax, nax, &e) != 0) {
-            rc = gbcli_fail("pickdisp", &e);
+            rc = gbcli_fail("pickpanel", &e);
             goto done;
         }
     }
     if (gb_write_floats(out, pick, (size_t)nk * (size_t)npan, &e) < 0) {
-        rc = gbcli_fail("pickdisp", &e);
+        rc = gbcli_fail("pickpanel", &e);
         goto done;
     }
     if (qpath != NULL) {
         qf = gb_open_write(qpath, &e);
-        if (qf == NULL) { rc = gbcli_fail("pickdisp", &e); goto done; }
-        if (gbcli_stamp(qf, gb_tool_find("pickdisp"), &a, 1, &e) != 0 ||
+        if (qf == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
+        if (gbcli_stamp(qf, gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
             gb_copy_meta(out, qf, &e) != 0 ||
             gb_write_floats(qf, qual, (size_t)nk * (size_t)npan, &e) < 0) {
-            rc = gbcli_fail("pickdisp", &e);
+            rc = gbcli_fail("pickpanel", &e);
             goto done;
         }
     }
@@ -268,7 +268,7 @@ done:
     free(qual);
     gb_close(in, &e);
     gb_close(qf, &e);
-    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("pickdisp", &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("pickpanel", &e);
     gbcli_free(&a);
     return rc;
 }

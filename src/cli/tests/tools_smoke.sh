@@ -1619,15 +1619,15 @@ check "dispersion refuses a missing nv=" "1" \
 check "dispersion refuses two traces at one offset" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=0 | "$GB"dispersion vmin=1 vmax=2 nv=2 > /dev/null 2>&1; echo $?)"
 
-# ---- pickdisp ------------------------------------------------------
-check "pickdisp picks a ridge at 2 on every frequency" \
+# ---- pickpanel ------------------------------------------------------
+check "pickpanel picks a ridge at 2 on every frequency" \
     "   0:             2            2            2" \
-    "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickdisp | "$GB"disfil)"
-check "pickdisp qmin= above the panel picks nothing" \
+    "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickpanel | "$GB"disfil)"
+check "pickpanel qmin= above the panel picks nothing" \
     "   0:             0            0            0" \
-    "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickdisp qmin=2 | "$GB"disfil)"
-check "pickdisp refuses a panel without a velocity axis" "1" \
-    "$("$GB"spike n1=3 | "$GB"pickdisp > /dev/null 2>&1; echo $?)"
+    "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickpanel qmin=2 | "$GB"disfil)"
+check "pickpanel refuses a panel without a velocity axis" "1" \
+    "$("$GB"spike n1=3 | "$GB"pickpanel > /dev/null 2>&1; echo $?)"
 
 # ---- beamsteer -----------------------------------------------------
 # two receivers on the x axis firing together: one along px = 0, half

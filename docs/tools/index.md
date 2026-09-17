@@ -43,7 +43,7 @@
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
-| [gbpickdisp](pickdisp.md) | A dispersion curve from a panel: the guided maximum per frequency. |
+| [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum per frequency. |
 | [gbpsd](psd.md) | The one-sided power spectral density of every trace. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
