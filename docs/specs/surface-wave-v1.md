@@ -1,0 +1,259 @@
+# Dispersion imaging, picking, and beam steering: spec, v1
+
+**Status: spec, written 2026-09-16, before any code**, per the
+spec-before-code rule: this is the verification plan for the three
+core tools of the phase 7 handoff's item 4 that have a published
+anchor today, and real data holds the veto. Sources: the core's
+`docs/design/cwp-cteam-audit.md` ("Dispersion, ledger item 10", the
+chapter map of Girard (2019), the beamsteering row), the handoff
+sect. 6 item 4, and the papers named in sect. 8. HVSR, the fourth
+piece of item 4, has its own landing question (sect. 7) and gets
+its own spec once that is ruled.
+
+Every reading of the published texts that admits more than one
+mechanical form is pinned here and listed in sect. 9 for the
+maintainer.
+
+## 1. Three tools, and where they land
+
+| tool | what it does | anchor |
+|---|---|---|
+| `dispersion` | a shot or virtual-shot gather to a frequency by phase-velocity panel, the phase-shift transform | Park, Miller and Xia (1998); Ólafsdóttir and others (2018), the MASWaves implementation the 2023 paper used; Girard and others (2023, 2024) |
+| `pickdisp` | a dispersion curve from the panel: the guided maximum per frequency | the same, and the thesis's practice |
+| `beamsteer` | the plane-wave dip spectrum of a window: semblance over a slowness grid | Cole (1995), as the thesis's QC 4 (sect. 3.4.2) describes it |
+
+All three are CPU registry tools in the core (ADR 0015), one pass
+over an input that fits in memory, no GPU twin planned: the
+correlator holds the phase's GPU budget and these are its
+consumers. The tree's `Mdispersion`, `Mdispersion_bp`,
+`MdispersionCL`, and the pickers `Mpickdisp`, `Mpairwise_dispersion`,
+`Mheatmap_dispersion`, `Mzcdisp` collapse into the first two; the
+Q-score Viterbi and cosine-kernel heatmap pickers are unpublished
+methods and are not reimplemented (sect. 9, D3). The Bessel/SPAC
+route (`Mbessel_disp`, `Mbesselpick`) is a different method with a
+closed-form anchor and is deferred to its own spec. The two-station
+phase-velocity measurement of the ANT line (Kästle and others 2016,
+Magrini and others 2022) is handoff item 5, not this one.
+
+## 2. `dispersion`, the phase-shift transform
+
+Input: a gather, float, `n1` = time ($\Delta t = d_1$), `n2` =
+traces at offsets $x_j$. Offsets come from axis 2 (`o2`, `d2`) or,
+when `x=` names a float file of `n1` = `n2` values, from that file,
+so an irregular virtual-shot gather from the correlator's
+`offset_gather` line needs no resampling. Offsets are taken as
+$|x_j|$: a wave that left the (virtual) source arrives at $|x|/c$
+whichever side it is on, and the acausal side of a virtual-shot
+gather, once the flow has windowed the lags it wants, is the same
+moveout (sect. 9, D1). A gather with fewer than two traces, or two
+traces at the same offset, is refused.
+
+The transform (Park, Miller and Xia 1998):
+
+$$U_j(\omega) = \sum_t u_j(t)\,e^{-i\omega t}\,\Delta t, \qquad
+A(\omega, c) = \frac{1}{n_2}\left|\sum_j
+\frac{U_j(\omega)}{|U_j(\omega)|}\,e^{+i\omega |x_j| / c}\right|,$$
+
+so a mode travelling at $c$ has its per-trace phase ramps undone
+and sums to one, and everything else sums to less. With the
+forward transform's $e^{-i\omega t}$ sign, a delay of $|x|/c$
+carries $e^{-i\omega |x|/c}$ and the compensating factor is
+$e^{+i\omega|x|/c}$; pinned here so the sign is never rediscovered.
+`norm=y` (default) divides each trace's spectrum by its magnitude,
+Park's whitening, which makes the panel a coherence in $[0, 1]$;
+`norm=n` keeps the amplitudes and the panel is then in the data's
+units. A bin where $|U_j| = 0$ contributes nothing under either.
+`fnorm=y` (default n) divides each frequency row by its maximum,
+the display convention of MASWaves, for a panel to look at rather
+than to pick from (the picker wants the unnormalised one).
+
+Grid: `fmin=`, `fmax=` (default 0 and Nyquist; bins outside are
+dropped, so `n1` of the output is the count of FFT bins in the
+band), `vmin=`, `vmax=`, `nv=` (required, the phase-velocity axis,
+uniform in velocity, `o2 = vmin`, `d2 = (vmax - vmin)/(nv - 1)`,
+label `Velocity`, unit copied from the offset unit per second,
+`km/s` when the offsets are in `km` and axis 1 in `s`). Output:
+float, `n1` = frequency bins in the band (`o1`, `d1` from the FFT,
+label `Frequency`, unit `Hz`), `n2` = phase velocity. The FFT
+length is `n1` of the input; `pad=` zero-pads to a longer length
+for a finer frequency axis. The tool never gains, mutes, or
+band-passes its input; the flow does that first.
+
+## 3. `pickdisp`, the guided maximum
+
+Input: the panel of sect. 2 (frequency by velocity). Per frequency
+bin the pick is the velocity of the panel's maximum, restricted to
+a corridor: starting at `f0=` (default the bin of the panel's
+global maximum), the pick at each neighbouring bin, walked outward
+in both directions, must lie within `corr=` (default 0.2, a
+fraction of the previous pick) of the previous pick, and the first
+bin in each direction at which the maximum within the corridor
+falls below `qmin=` (default 0, a fraction of the panel's global
+maximum) ends the curve on that side. Outside the curve the pick
+is written as zero. `vmin=`/`vmax=` narrow the search band further
+than the panel. Output: float, `n1` = the panel's frequency axis,
+one velocity per bin; `qout=` writes the panel value at the pick,
+the curve's quality, same axis. This is the guided-maximum picker
+of every MASW practice, MASWaves included, made automatic by the
+corridor; it is not a Viterbi path and claims no optimality
+(sect. 9, D3).
+
+## 4. `beamsteer`, the plane-wave dip spectrum
+
+Input: the windowed volume of the QC chain, `n1` = time, `n2` =
+receivers, `n3` = windows, plus `recs=` as the correlator takes it
+(float, `n1 = 2`, x then y in metres, `n2` = receivers). A plane
+wave with horizontal slowness $\vec p = (p_x, p_y)$, in the
+direction it travels, reaches receiver $j$ at
+$t_0 + \vec p\cdot(\vec x_j - \vec x_0)$, with $\vec x_0$ the
+reference: `ref=` a receiver index, default the array's centroid
+(the thesis's "reference trace situated in the middle of the
+recording array"). The beam at $\vec p$ undoes that delay in the
+frequency domain, exactly for fractional delays,
+
+$$B(\omega, \vec p) = \frac{1}{n_2}\sum_j U_j(\omega)\,
+e^{+i\omega\,\vec p\cdot(\vec x_j - \vec x_0)},$$
+
+and the panel is the semblance over the window (Neidell and Taner
+1971, the "stacking semblance" of Cole 1995),
+
+$$S(\vec p) = \frac{\sum_\omega |B(\omega,\vec p)|^2}
+{\frac{1}{n_2}\sum_j\sum_\omega |U_j(\omega)|^2},$$
+
+the beam's energy over the mean trace energy, in $[0, 1]$, equal
+to one for a noise-free plane wave at its own slowness. The sums
+run over the bins in `fmin=`, `fmax=` (default all). Grid: `pmax=`
+(s per m, required) and `np=` (odd, default 51) give a square
+Cartesian slowness grid $p_x, p_y \in [-p_{\max}, p_{\max}]$;
+output `n1` = $p_x$, `n2` = $p_y$ (label `Slowness`, unit `s/m`),
+`n3` = windows, or `stack=y` sums the semblance over the windows
+into one panel (the thesis's cumulative PWDS of an hour). The
+polar picture, apparent velocity $1/|\vec p|$ and backazimuth
+(the direction the wave comes from, $\vec p$ reversed), is the
+plot's, not this tool's; the pinned convention is that $\vec p$
+points along propagation (sect. 9, D4). The window's own circular
+transform is used; the flow tapers first when wrap matters, as the
+QC chain's tools already say.
+
+## 5. Verification, the plan this spec is
+
+Tolerances per PLAN sect. 5.5: `rtol=1e-6` against numpy
+constructions written from sect. 2 to 4 (float32 data, float64
+accumulation), exact where values are moved. Anchors, each in
+`tests/tools/test_reference.py` with smoke lines and executable
+examples, in ci with the first commit:
+
+- **S1, `dispersion` on a single mode**: a synthetic gather of 24
+  traces at 10 m spacing carrying one Rayleigh-like mode with a
+  known linear dispersion $c(f)$ built in the frequency domain
+  (phase $e^{-i\omega x/c(f)}$ on a band-limited spectrum), plus
+  no noise. The panel equals the numpy construction at
+  `rtol=1e-6`; its argmax per frequency recovers $c(f)$ within one
+  velocity bin across the band; the peak value is one to
+  `rtol=1e-6` under `norm=y`; `x=` with the same offsets equals
+  the axis-2 route exactly; `norm=n` scales with the data;
+  negative offsets give the same panel as their magnitudes.
+- **S2, `pickdisp`**: on S1's panel the curve equals $c(f)$ within
+  one bin; with a second, weaker mode added the corridor keeps the
+  first; `qmin=` ends the curve where the panel dies; the zero
+  outside the curve and `qout=` are checked.
+- **S3, `beamsteer` on a plane wave**: 16 receivers on a 4 by 4
+  grid at 50 m, a band-limited plane wave at known $\vec p$
+  synthesised by the same frequency-domain delay, zero-padded so
+  the circular shift is exact. The panel equals the numpy
+  construction at `rtol=1e-6`; the maximum sits at the grid point
+  nearest $\vec p$ with semblance one to `rtol=1e-6`; a second
+  window with the wave reversed peaks at $-\vec p$; `stack=y`
+  equals the sum; `ref=` changes nothing in the panel (a common
+  delay drops out of the semblance).
+- **S4, the figures**: the thesis's Figure 3.7 beamsteering panels
+  and a dispersion panel of Girard and others (2023) reproduced on
+  the maintainer's open data, black-box in scratch, committed
+  nowhere. Waits on the dataset, with Q6 and A8.
+
+## 6. Out of scope, on purpose
+
+- The Bessel/SPAC route and the two-station measurement: their
+  own specs (ANT is item 5).
+- Higher-mode separation and the Q-score, Viterbi, and heatmap
+  pickers: unpublished or someone else's; D3.
+- I-FDG: deferred by the ruling of 2026-09-14.
+- Polar plots, apparent-velocity axes, decibel scaling: the plot
+  extra's.
+
+## 7. HVSR: the landing question, flagged before its spec
+
+The port is `hvsr_DRHO`, the maintainer's own repository and the
+audit's one `derived from` (O'Connell 2026, CC-BY-4.0, ADR 0017):
+DPSS multitaper spectra, the geometric mean of per-taper H/V,
+STA/LTA window rejection, log-mean stacking, Konno-Ohmachi
+smoothing, four `combine=` modes, four output components. The
+audit's finding 4 requires one core with two backends. The
+correlator's ruling of 2026-09-14 put a two-backend tool wholly in
+`gabbro-passive`, cpu backend included, because two repositories
+would recreate the copy-paste twins with a version skew added;
+the handoff's sect. 2 still lists "HVSR CPU" as a core tool.
+**Flagged (D5): HVSR lands wholly in `gabbro-passive` on the
+correlator's precedent, with `third_party/hvsr/MANIFEST.toml` and
+the attribution in the source header there.** Its spec is written
+against that landing once ruled; its anchors are already fixed by
+`passive-suite.md` sect. 4 (cpu/gpu agreement, an O'Connell and
+Girard figure).
+
+## 8. Provenance
+
+`dispersion` and `pickdisp`:
+
+    Provenance: original work.
+    Algorithm:  Park, Miller and Xia (1998), SEG Technical Program
+                Expanded Abstracts, 1377-1380,
+                doi:10.1190/1.1820161;
+                after Olafsdottir, Erlingsson and Bessason (2018),
+                Canadian Geotechnical Journal 55:217-233,
+                doi:10.1139/cgj-2016-0302;
+                as used in Girard, Shragge and Olofsson (2023),
+                Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1
+                and Girard and others (2024), Geophysical Journal
+                International 239(1):17-36, doi:10.1093/gji/ggae249.
+
+`beamsteer`:
+
+    Provenance: original work.
+    Algorithm:  Cole (1995), PhD thesis, Stanford University
+                (SEP-86); Cole, Claerbout, Nichols and Zhang,
+                "The ambient seismic field in three dimensions",
+                Stanford Exploration Project report;
+                semblance after Neidell and Taner (1971),
+                Geophysics 36:482-497;
+                as used in Girard (2019), UWA PhD thesis, sect.
+                3.4.2, doi:10.26182/5d1ad35f77f01.
+
+Authorship offers: none new. Park, Miller, Xia, Ólafsdóttir,
+Neidell, Taner, and Cole are cited at arm's length; the
+maintainers are the authors of the usage papers.
+
+## 9. Decisions taken here, and what is flagged
+
+- **D1, offsets by magnitude** in `dispersion`, so both branches of
+  a virtual-shot gather image the same moveout; a flow that wants
+  one branch windows it first.
+- **D2, the phase-velocity axis is uniform in velocity**, not in
+  slowness; `nv=` is required rather than defaulted, since no
+  default is right for both a 10 m geophone line and a 3 km
+  node grid.
+- **D3, the picker is the guided maximum**, not a path search. The
+  tree's Q-score/Viterbi and heatmap pickers are unpublished
+  methods (the audit: "the six pickers need their own audit or
+  their own literature anchors") and are not reimplemented; if
+  the maintainer publishes one, it becomes a second picker.
+- **D4, the slowness convention**: $\vec p$ points along
+  propagation, the grid is Cartesian, and backazimuth is the
+  plot's conversion. Cole's disc plots put apparent slowness on
+  the radius and azimuth around; that is the same data drawn in
+  polar form.
+- **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
+  correlator's precedent. Needs a ruling before its spec.
+- **Semblance, not beam power**, is the panel (sect. 4), because
+  the thesis says "data coherency" and Cole says "stacking
+  semblance"; `power=y` could expose $\sum_\omega|B|^2$ unnormalised
+  if a use appears.
