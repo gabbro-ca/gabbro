@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "63" \
+check "list names every tool" "64" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1640,6 +1640,25 @@ check "beamsteer refuses an even np=" "1" \
     "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=4 > /dev/null 2>&1; echo $?)"
 check "beamsteer refuses a missing recs=" "1" \
     "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer pmax=0.01 > /dev/null 2>&1; echo $?)"
+
+# ---- pickdisp ------------------------------------------------------
+# a pulse delayed by r/c on the causal side of one pair picks c on
+# every grid column; the reference curve and recs= are required.
+if [ -n "$PY" ]; then
+"$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/pd_recs.rsf"
+"$GB"spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > "$WORK/pd_ref.rsf"
+check "pickdisp keeps the pair and writes its geometry" \
+    "   0:             0            1            0            0         1000" \
+    "$("$GB"spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | "$GB"bandpass fhi=8 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out="$WORK/pd_curves.rsf" pairout="$WORK/pd_pairs.rsf" 2>/dev/null && "$GB"disfil "$WORK/pd_pairs.rsf" | head -1)"
+check "pickdisp picks the pulse's velocity within one percent" "1" \
+    "$("$GB"attr < "$WORK/pd_curves.rsf" 2>/dev/null | grep -c 'mean *= *\(99[0-9]\|100[0-9]\)')"
+check "pickdisp refuses a missing ref=" "1" \
+    "$("$GB"spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
+check "pickdisp refuses a volume whose masters are not every station" "1" \
+    "$("$GB"spike n1=401 n2=3 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
+else
+    skips=$((skips + 3))
+fi
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \

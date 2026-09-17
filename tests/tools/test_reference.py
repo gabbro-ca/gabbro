@@ -3006,6 +3006,175 @@ def test_beamsteer(build, work):
     check('beamsteer refuses a missing recs=', p.returncode != 0)
 
 
+## ---- pickdisp --------------------------------------------------------
+## docs/specs/two-station-v1.md sect. 4, T1 to T4: the per-pair image
+## and its ridge against the module's own pure functions, the zero
+## crossings against Bessel zeros, and the gates.
+
+def pickdisp_module():
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import pickdisp as pd                 # noqa: E402
+    return pd
+
+
+def pd_volume(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.0, seed=1):
+    '''two stations r apart; the pair's causal correlation is a
+    band-limited pulse delayed by r/c(f), mirrored on the acausal side.'''
+    rng = np.random.default_rng(seed)
+    o1 = -(n1 // 2) * dt
+    f = np.fft.rfftfreq(n1, dt)
+    w = np.zeros_like(f)
+    m = (f >= band[0]) & (f <= band[1])
+    w[m] = np.sin(np.pi * (f[m] - band[0]) / (band[1] - band[0])) ** 2
+    c = cfun(f)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        U = w * np.exp(-1j * 2 * np.pi * f * r / np.where(c > 0, c, 1.0))
+    pulse = np.fft.irfft(U, n1)                     # causal, starts at index 0
+    tr = np.zeros(n1)
+    i0 = n1 // 2
+    tr[i0:] = pulse[:n1 - i0]
+    tr[:i0] = pulse[1:i0 + 1][::-1]
+    tr += noise * rng.standard_normal(n1)
+    vol = np.zeros((2, 2, n1), dtype='=f4')          # master, receiver, lag
+    vol[0, 1] = tr
+    vol[1, 0] = tr[::-1]
+    src = work / 'pd_vol.rsf'
+    write_input(src, vol, [
+        rsf.Axis(n1, dt, o1, 'Lag', 's'),
+        rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
+        rsf.Axis(2, 1.0, 0.0, 'Master', None)])
+    recs = work / 'pd_recs.rsf'
+    write_input(recs, np.array([[0.0, 0.0], [r, 0.0]], dtype='=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(2, 1.0, 0.0, 'Receiver', None)])
+    return src, recs, f, w
+
+
+def pd_ref(work, fr, vr, name='pd_ref.rsf'):
+    p = work / name
+    write_input(p, np.column_stack([fr, vr]).astype('=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, None),
+        rsf.Axis(len(fr), 1.0, 0.0, 'Point', None)])
+    return p
+
+
+def test_pickdisp(build, work):
+    pd = pickdisp_module()
+    n1, dt, r = 2001, 0.004, 3000.0
+    c0 = 1500.0
+    src, recs, f, w = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
+    ref = pd_ref(work, [1.0, 8.0], [c0, c0])
+    out, po, zo = work / 'pd_out.rsf', work / 'pd_pairs.rsf', work / 'pd_zc.rsf'
+    args = [f'recs={recs}', f'ref={ref}', 'fmin=2', 'fmax=7', 'vmin=800',
+            'vmax=2500', 'nv=341', f'pairout={po}', f'zcout={zo}']
+    p = run(build, 'pickdisp', *args, src, out=out)
+    check('pickdisp T1 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(out)
+    dv = (2500.0 - 800.0) / 340
+    check('pickdisp T1 picks c0 on every column within one image sample',
+          got.shape[0] == 1 and np.all(np.abs(got[0] - c0) <= dv + 1e-6),
+          f'{got.shape} max miss {np.abs(got - c0).max() if got.size else None}')
+    gm = read_output(po)
+    check('pickdisp T1 pairout= holds the pair',
+          gm.shape == (1, 6) and np.array_equal(gm[0], [0, 1, 0, 0, r, 0]),
+          repr(gm))
+    ## the image the tool built, recomputed from the module's own pieces
+    vol = read_output(src)
+    i0 = n1 // 2
+    u = pd.zero_lag_mute(vol[0, 1].astype('=f8'), i0, dt, r, 2500.0, 0.2)
+    uc = np.zeros(n1)
+    uc[:n1 - i0] = u[i0:]
+    spec = np.fft.rfft(uc)
+    fr = np.fft.rfftfreq(n1, dt)
+    kcols = np.nonzero((fr >= 2.0) & (fr <= 7.0))[0]
+    vgrid = np.linspace(800.0, 2500.0, 341)
+    img = pd.pair_image(spec, fr, r, kcols, vgrid)
+    ic0 = int(np.argmin(np.abs(vgrid - c0)))
+    check('pickdisp T1 image has a ridge of one at c0',
+          np.all(img[ic0] > 0.99), f'{img[ic0].min()}')
+
+    ## T2: dispersive, reference off by ten percent; then a full cycle off
+    cf = lambda f: 1800.0 - 60.0 * f
+    src2, recs2, _, _ = pd_volume(work, n1, dt, r, cf)
+    ref2 = pd_ref(work, [1.0, 8.0], [1.1 * cf(1.0), 1.1 * cf(8.0)], 'pd_ref2.rsf')
+    p = run(build, 'pickdisp', f'recs={recs2}', f'ref={ref2}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', src2, out=out)
+    check('pickdisp T2 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)[0]
+        fq = rsf.RsfFile(out).axes[0]
+        fk = fq.o + fq.d * np.arange(fq.n)
+        want = cf(fk)
+        check('pickdisp T2 tracks c(f) within two image samples',
+              np.all(np.abs(got - want) <= 2 * dv + 1e-6),
+              f'max miss {np.abs(got - want).max()}')
+    ftop = 7.0
+    ctop = cf(ftop)
+    calias = 1.0 / (1.0 / ctop - 1.0 / (r * ftop))      # one cycle faster
+    ref3 = pd_ref(work, [1.0, 8.0], [calias, calias], 'pd_ref3.rsf')
+    p = run(build, 'pickdisp', f'recs={recs2}', f'ref={ref3}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', src2, out=out)
+    aliased = p.returncode != 0 or not np.all(
+        np.abs(read_output(out)[0] - cf(fk)) <= 2 * dv + 1e-6)
+    check('pickdisp T2 a reference a cycle off is a documented tier-1 miss',
+          aliased)
+
+    ## T3: zero crossings of a J0 cross-spectrum against Bessel zeros
+    fr = np.fft.rfftfreq(8192, dt)
+    re_spec = pd.bessel_j0(2 * np.pi * fr * r / c0) * w[0] if False else \
+        pd.bessel_j0(2 * np.pi * fr * r / c0)
+    zc = pd.zero_crossings(fr, re_spec, r, 0.5, 7.0, 800.0, 2500.0)
+    jz = pd.j0_zeros(40)
+    fz = jz * c0 / (2 * np.pi * r)
+    fz = fz[(fz >= 0.5) & (fz <= 7.0)]
+    fcross = np.unique(np.round(zc[:, 0], 6))
+    check('pickdisp T3 crossings sit at the Bessel zeros within a bin',
+          len(fcross) == len(fz) and np.all(np.abs(np.sort(fcross) - fz) <= fr[1]),
+          f'{len(fcross)} vs {len(fz)}')
+    ## the true branch: the one whose velocities sit at c0; it is one
+    ## branch index for every crossing, and the index is relative
+    br = np.unique(zc[:, 2])
+    err = [np.abs(zc[zc[:, 2] == b, 1] - c0).max() for b in br]
+    best = br[int(np.argmin(err))]
+    onb = zc[zc[:, 2] == best]
+    check('pickdisp T3 one branch carries c0 within one percent at every crossing',
+          len(onb) == len(fcross) and np.all(np.abs(onb[:, 1] - c0) <= 0.01 * c0),
+          f'branch {best}: {len(onb)} of {len(fcross)} crossings, max {min(err)}')
+    try:
+        from scipy.special import jn_zeros
+        check('pickdisp T3 J0 zeros agree with scipy',
+              np.allclose(jz, jn_zeros(0, 40), rtol=0, atol=1e-7),
+              f'max {np.abs(jz - jn_zeros(0, 40)).max()}')
+    except ImportError:
+        print('pickdisp T3: scipy not importable, J0 zeros unchecked',
+              file=sys.stderr)
+
+    ## T4: the gates
+    p = run(build, 'pickdisp', *args, 'dmin=5000', src, out=out)
+    check('pickdisp T4 dmin= drops the pair and refuses an empty result',
+          p.returncode != 0)
+    srcn, recsn, _, _ = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0),
+                                  noise=1.0, seed=3)
+    voln = read_output(srcn)
+    voln[0, 1] = np.random.default_rng(5).standard_normal(n1)
+    voln[1, 0] = voln[0, 1][::-1]
+    write_input(srcn, voln, [rsf.Axis(n1, dt, -(n1 // 2) * dt, 'Lag', 's'),
+                             rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(2, 1.0, 0.0, 'Master', None)])
+    p = run(build, 'pickdisp', f'recs={recsn}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'jump=0.05', srcn, out=out)
+    check('pickdisp T4 a noise-only pair is dropped and said',
+          p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
+            'vmin=800', 'vmax=2500', src, out=out)
+    check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
+    p = run(build, 'pickdisp', *args, 'block=ZR', src, out=out)
+    check('pickdisp T4 refuses a block name the header lacks',
+          p.returncode != 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -3068,6 +3237,7 @@ def main():
         test_psd(build, work)
         test_dispersion(build, work)
         test_beamsteer(build, work)
+        test_pickdisp(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
