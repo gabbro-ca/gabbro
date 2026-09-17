@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad pickdisp pickpanel psd put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -76,6 +76,7 @@ _gb_params() {
     pwd) echo "p= dip=" ;;
     pwsmooth) echo "rect= p= dip=" ;;
     quantile) echo "pct= abs=" ;;
+    raytomo) echo "pairs= nx= ny= dx= dy= ox= oy= vref= reg= rdamp= epsmode= corner= epsmin= epsmax= neps= ndamp= niter= tol= minrays= vmin= vmax= slowout= hitsout= resout= epsout= lcurveout=" ;;
     resamp) echo "d1= o1= n1=" ;;
     reverse) echo "which= opt=" ;;
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
@@ -159,6 +160,7 @@ complete -o nospace -o filenames -F _gb_complete gbput
 complete -o nospace -o filenames -F _gb_complete gbpwd
 complete -o nospace -o filenames -F _gb_complete gbpwsmooth
 complete -o nospace -o filenames -F _gb_complete gbquantile
+complete -o nospace -o filenames -F _gb_complete gbraytomo
 complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse
 complete -o nospace -o filenames -F _gb_complete gbrotate
