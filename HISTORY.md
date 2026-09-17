@@ -79,6 +79,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fa6b77a` (2026-09-16) third_party: the manifest check admits CC-BY-4.0, per ADR 0017
+- `5ef9969` (2026-09-16) pickdisp: two-station phase-velocity picking, tier 1, behind the python seam
+- `d5b63c3` (2026-09-16) tests: T1 to T4, the two-station picker's anchors, before the tool
 - `683ae0e` (2026-09-16) pickpanel: the panel picker gives up the pickdisp name
 - `d4d684f` (2026-09-16) pickdisp: cast the panel count before multiplying, for the werror legs
 - `da16048` (2026-09-16) tools: dispersion, pickdisp, and beamsteer, handoff item 4's published half

@@ -1,0 +1,223 @@
+# the pickdisp tool: Two-station phase-velocity curves from a correlation volume.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  Magrini, Lauro, Kastle and Boschi (2022), Geophysical
+#             Journal International 231(2):1011-1030,
+#             doi:10.1093/gji/ggac236; after Kastle, Soomro, Weemstra,
+#             Boschi and Meier (2016), Geophysical Journal International
+#             207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair
+#             image after Girard (2026), unpublished design, and Aki
+#             (1957), Bull. Earthq. Res. Inst. 35:415-456.
+
+name    = "pickdisp"
+summary = "Two-station phase-velocity curves from a correlation volume."
+
+usage = [
+    "{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf",
+    "{gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=0.1 fmax=2 vmin=500 vmax=4000 out=curves.rsf < c.rsf",
+]
+
+description = """
+Tier 1 of docs/specs/two-station-v1.md: the maintainer's per-pair
+image with its ridge followed against a reference curve. The input
+is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers
+on axis 2, masters on axis 3, blocks on axis 4; v1 needs every
+station as a master (n3 = n2) and takes block= by the name in
+xcorr_blocks= (default ZZ) or by index. recs= is the station
+coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
+is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
+velocity in m/s), n2 = points, and must be given: pickpanel on a
+dispersion panel of the virtual-shot gather makes one. Per pair
+with distance r between dmin= and dmax=, the correlation is muted
+inside |lag| < r/vfmax= with a cosine roll-on of mute= times that
+length, its causal half is padded to pad= and transformed, and the
+image Re[S/|S| exp(+i 2 pi f r / c)] is built on nv= velocities
+from vmin= to vmax= and the frequency grid fmin= to fmax= step df=
+(default the transform's bin). Column by column the local maxima
+above amin= of the column's maximum are scored by their value
+times a Gaussian around the predicted velocity, the reference at
+first and then the last pick plus the reference's change, with
+width half the local cycle jump clamped to sigmin= and sigma=; a
+pick further than jump= widths from the last is skipped; fewer
+than minpicks= picks drops the pair, said on stderr. The picks are
+smoothed by the seven-point quadratic Savitzky-Golay filter and
+written on the grid, linear between picked columns and zero
+outside the picked span. Output: frequency on axis 1, one column
+per kept pair on axis 2, in (master, receiver) order with receiver
+above master. pairout= writes n1 = 6 (master, receiver, master x,
+y, receiver x, y) per pair; zcout= writes the symmetric trace's
+zero crossings and their Bessel branches (Kastle and others 2016),
+n1 = 4 (frequency, velocity, branch, pair column), the input of
+the tier-2 fallback that v2 adds. Runs in the python package
+(numpy only); the outputs are named files, never a pipe. Float
+data only.
+"""
+
+references = [
+    "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
+    "Kastle, E., Soomro, R., Weemstra, C., Boschi, L., and Meier, T., 2016, Two-receiver measurements of phase velocity: cross-validation of ambient-noise and earthquake-based observations: Geophysical Journal International, 207, 1493-1512, doi:10.1093/gji/ggw341.",
+    "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.",
+]
+
+[[input]]
+name   = "c.rsf"
+count  = "one"
+format = "float"
+doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
+
+[[example]]
+title   = "A pulse one second out at one kilometre: one pair kept, its geometry written"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | {gb}bandpass fhi=8 | {gb}pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && {gb}disfil pairs.rsf"
+expect  = "0:             0            1            0            0         1000"
+
+[[example]]
+title   = "The reference curve must be given"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | {gb}pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000"
+expect  = "ref= must be given"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+
+[[param]]
+name = "ref"
+type = "string"
+doc  = "the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given"
+
+[[param]]
+name = "fmin"
+type = "float"
+default = "none"
+doc  = "the lowest frequency picked, Hz; must be given"
+
+[[param]]
+name = "fmax"
+type = "float"
+default = "none"
+doc  = "the highest frequency picked, Hz; must be given"
+
+[[param]]
+name = "vmin"
+type = "float"
+default = "none"
+doc  = "the lowest phase velocity searched, m/s; must be given"
+
+[[param]]
+name = "vmax"
+type = "float"
+default = "none"
+doc  = "the highest phase velocity searched, m/s; must be given"
+
+[[param]]
+name = "df"
+type = "float"
+default = "the transform's bin"
+doc  = "the output frequency step, Hz"
+
+[[param]]
+name = "dmin"
+type = "float"
+default = "0"
+doc  = "the shortest pair distance kept, metres"
+
+[[param]]
+name = "dmax"
+type = "float"
+default = "unbounded"
+doc  = "the longest pair distance kept, metres"
+
+[[param]]
+name = "vfmin"
+type = "float"
+default = "vmin"
+doc  = "the velocity filter's lowest velocity for the zero-crossing trace, m/s"
+
+[[param]]
+name = "vfmax"
+type = "float"
+default = "vmax"
+doc  = "the velocity filter's highest velocity, and the zero-lag mute's, m/s"
+
+[[param]]
+name = "pad"
+type = "int"
+default = "n1"
+doc  = "transform length; longer zero-pads for a finer frequency axis"
+
+[[param]]
+name = "nv"
+type = "int"
+default = "300"
+doc  = "velocity samples of the per-pair image"
+
+[[param]]
+name = "sigma"
+type = "float"
+default = "500"
+doc  = "the proximity width's cap, m/s"
+
+[[param]]
+name = "sigmin"
+type = "float"
+default = "50"
+doc  = "the proximity width's floor, m/s"
+
+[[param]]
+name = "jump"
+type = "float"
+default = "0.65"
+doc  = "a pick further than this many widths from the last is skipped"
+
+[[param]]
+name = "amin"
+type = "float"
+default = "0.25"
+doc  = "a column's local maxima below this fraction of its maximum are ignored"
+
+[[param]]
+name = "mute"
+type = "float"
+default = "0.2"
+doc  = "the zero-lag mute's cosine roll-on, as a fraction of the mute length"
+
+[[param]]
+name = "minpicks"
+type = "int"
+default = "4"
+doc  = "a pair with fewer picks is dropped"
+
+[[param]]
+name = "block"
+type = "string"
+doc  = "the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+
+[[param]]
+name = "pairout"
+type = "string"
+doc  = "where to write the pair geometry: float, n1 = 6, n2 = pairs"
+
+[[param]]
+name = "zcout"
+type = "string"
+doc  = "where to write the zero crossings and branches: float, n1 = 4, n2 = crossings"

@@ -854,6 +854,58 @@ def pad(
     })
 
 
+def pickdisp(
+    *,
+    recs=None,
+    ref=None,
+    fmin=None,
+    fmax=None,
+    vmin=None,
+    vmax=None,
+    df=None,
+    dmin=None,
+    dmax=None,
+    vfmin=None,
+    vfmax=None,
+    pad=None,
+    nv=None,
+    sigma=None,
+    sigmin=None,
+    jump=None,
+    amin=None,
+    mute=None,
+    minpicks=None,
+    block=None,
+    pairout=None,
+    zcout=None,
+):
+    '''Two-station phase-velocity curves from a correlation volume. see docs/tools/pickdisp.md.'''
+    return _pack('pickdisp', {
+        'recs': recs,
+        'ref': ref,
+        'fmin': fmin,
+        'fmax': fmax,
+        'vmin': vmin,
+        'vmax': vmax,
+        'df': df,
+        'dmin': dmin,
+        'dmax': dmax,
+        'vfmin': vfmin,
+        'vfmax': vfmax,
+        'pad': pad,
+        'nv': nv,
+        'sigma': sigma,
+        'sigmin': sigmin,
+        'jump': jump,
+        'amin': amin,
+        'mute': mute,
+        'minpicks': minpicks,
+        'block': block,
+        'pairout': pairout,
+        'zcout': zcout,
+    })
+
+
 def pickpanel(
     *,
     f0=None,
