@@ -50,6 +50,7 @@ self-test that compiles one stub per family and expects each caught.
 | Zarr v3 (zarr-python 3)| MIT             | chunked storage backend: the ChunkStore of docs/specs/chunkstore-v1.md; an optional extra, imported only by io/zarr_store.py, landed phase 6 |
 | Blosc                  | BSD-3           | compression codecs                |
 | Parsl                  | Apache-2.0      | optional HPC executor             |
+| CUDA runtime, cuFFT    | NVIDIA CUDA toolkit EULA (proprietary; the runtime libraries are redistributable) | the siblings' optional cuda backends only (the device story, docs/design/gpu-device-story.md): never linked in the cpu build, never required of a user, pinned to the 12.x line (docs/design/cuda-toolchain-pin.md); cuFFT enters with the hvsr backend, the correlator needs only the runtime |
 
 `*` MPL-2.0 is file-level copyleft. Eigen headers used unmodified in
 a permissively licensed project are fine. Modifications to Eigen's own
