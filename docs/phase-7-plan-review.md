@@ -18,7 +18,7 @@ ADR 0015's exit has three clauses.
 
 | clause | state | evidence |
 |---|---|---|
-| the ambient-noise chain runs end to end under the flow engine on an open continuous dataset and produces a velocity map | **partly** | every stage exists as a tool (QC chain, `xcorr`, `offgather`, `dispersion`, `pickpanel`, `pickdisp`, `raytomo`); the chain runs end to end as a flow on synthetic data (`gabbro-passive/examples/wa_dnr`, 115 tasks, no-op on rerun); the real run is on the WA DNR cubes in scratch (sect. 6), which are not open; the flow ends at dispersion panels and does not yet reach `pickdisp` and `raytomo` |
+| the ambient-noise chain runs end to end under the flow engine on an open continuous dataset and produces a velocity map | **met on real data in scratch, not on open data** | every stage is a tool (QC chain, `xcorr`, `offgather`, `dispersion`, `pickpanel`, `pickdisp`, `raytomo`); the flow (`gabbro-passive/examples/wa_dnr`, 119 tasks, no-op on rerun) ran on the WA DNR subset on Wendian through to a velocity map on 2026-09-17 (`wa-dnr-reproduction.md` sect. 6); the cubes are not open (item 4 below) |
 | CPU and GPU cross-correlation agree to a tolerance stated in the spec | **met** | `xcorr-v1.md` A1 to A7, `make agreement` on the runner and on Wendian |
 | the GPU correlator meets a roofline target stated per kernel class, measured for the correlator as built | **met** | 70 percent of the measured memory roofline at three shapes, cleared on a V100 and an RTX 4000 (`docs/roofline/`, 2026-09-15) |
 
@@ -231,15 +231,13 @@ sect. 6; several change a default.
 
 ## 6. What closes phase 7
 
-1. The WA DNR subset run on Wendian (12 stations, 24 hourly
-   windows including a teleseism window) through the whole flow,
-   compared with the deliverable's products for convention
-   differences: lag sign, rotation, the offset bins, the panel
-   axes. Recorded here when done.
-2. The flow extended to the velocity map: `pickpanel` on the ZZ
-   broadband panel for the reference curve, `pickdisp` on the ZZ
-   virtual-shot block against it, `raytomo` on the picks at a few
-   frequencies. Three tasks in `flow.py`.
+1. Done 2026-09-17: the WA DNR subset run on Wendian (12 stations,
+   24 hourly windows including a teleseism window) through the
+   whole flow, the ZZ gathers compared with the deliverable's (lag
+   sign, roles, time origin, and every axis agree; the amplitude a
+   constant apart), recorded in `wa-dnr-reproduction.md` sect. 6.
+2. Done 2026-09-17: the flow extended to the velocity map
+   (`pickpanel`, `pickdisp`, `raytomo`), run on the same subset.
 3. The full run under the slurm executor (144 stations, 1200
    windows), the correlator at its window-streaming shape on the
    real cubes, the products compared as in 1, the packet written
