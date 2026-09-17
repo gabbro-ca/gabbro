@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a83ebb3` (2026-09-16) tests: T6 and T7, the fallback picker's anchors, before the code
 - `7cee671` (2026-09-16) audit: the Wendian rsf reader is the maintainer's own, from UWA
 - `b80b0a3` (2026-09-16) audit: the BHP/Ocelot picking work on Wendian, and what it fixes
 - `fa6b77a` (2026-09-16) third_party: the manifest check admits CC-BY-4.0, per ADR 0017
