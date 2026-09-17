@@ -307,6 +307,24 @@ def dd(
     })
 
 
+def deburst(
+    *,
+    domain=None,
+    pct=None,
+    thresh=None,
+    niter=None,
+    tol=None,
+):
+    '''Bring each trace's envelope, or its spectral magnitude, down to a threshold. see docs/tools/deburst.md.'''
+    return _pack('deburst', {
+        'domain': domain,
+        'pct': pct,
+        'thresh': thresh,
+        'niter': niter,
+        'tol': tol,
+    })
+
+
 def deco(
     *,
     nf=None,
@@ -370,6 +388,24 @@ def envelope(
     '''The envelope of each trace, or its Hilbert quadrature. see docs/tools/envelope.md.'''
     return _pack('envelope', {
         'hilbert': hilbert,
+    })
+
+
+def eventmask(
+    *,
+    pct=None,
+    ramp=None,
+    len=None,
+    rect=None,
+    maskout=None,
+):
+    '''Zero the loudest fraction of each window, judged by the stacked envelope. see docs/tools/eventmask.md.'''
+    return _pack('eventmask', {
+        'pct': pct,
+        'ramp': ramp,
+        'len': len,
+        'rect': rect,
+        'maskout': maskout,
     })
 
 
@@ -759,6 +795,16 @@ def pad(
         'n7out': n7out,
         'n8out': n8out,
         'n9out': n9out,
+    })
+
+
+def psd(
+    *,
+    taper=None,
+):
+    '''The one-sided power spectral density of every trace. see docs/tools/psd.md.'''
+    return _pack('psd', {
+        'taper': taper,
     })
 
 
@@ -1323,5 +1369,21 @@ def window(
         'max9': max9,
         'rows': rows,
         'squeeze': squeeze,
+    })
+
+
+def winselect(
+    *,
+    keep=None,
+    thresh=None,
+    keepout=None,
+    rmsout=None,
+):
+    '''Keep the windows whose rms sits below a global threshold. see docs/tools/winselect.md.'''
+    return _pack('winselect', {
+        'keep': keep,
+        'thresh': thresh,
+        'keepout': keepout,
+        'rmsout': rmsout,
     })
 

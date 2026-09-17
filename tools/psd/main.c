@@ -1,0 +1,219 @@
+/* the psd tool: The one-sided power spectral density of every trace.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ * Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+ *             doi:10.26182/5d1ad35f77f01;
+ *             Girard and Shragge (2020), Geophysical Prospecting
+ *             68(1):293-312, doi:10.1111/1365-2478.12794;
+ *             after Draganov, Campman, Thorbecke and Verdel (2013),
+ *             JGR Solid Earth 118:4345-4360.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "fmt.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "pocketfft/pocketfft.h"
+#include "tools.h"
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "psd: %s\n", msg);
+    return 1;
+}
+
+int gb_tool_psd(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *in    = NULL;
+    gb_file    *out   = NULL;
+    float      *data  = NULL;
+    float      *spec  = NULL;
+    double     *hc    = NULL;
+    double     *w     = NULL;
+    rfft_plan   plan  = NULL;
+    const char *taper;
+    gb_axis     ax1, oax;
+    char        unit_buf[128];
+    double      u, scale;
+    int         hann, nin, nf, i, k;
+    int64_t     total, ntr, tr;
+    ssize_t     got;
+    int         rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("psd"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("psd", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("psd"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("psd %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("psd"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    taper = gbcli_str(&a, "taper", "hann");
+    if (strcmp(taper, "hann") != 0 && strcmp(taper, "none") != 0) {
+        fprintf(stderr, "psd: taper=%s is not hann or none\n", taper);
+        rc = 1;
+        goto done;
+    }
+    hann = strcmp(taper, "hann") == 0;
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("psd", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+
+    ax1 = gb_axis_get(in, 1);
+    nin = ax1.n;
+    if (gb_ndim(in) < 1 || nin < 2) {
+        rc = fail_msg("axis 1 needs at least two samples for a spectrum");
+        goto done;
+    }
+    if (!(ax1.d > 0.0)) {
+        fprintf(stderr, "psd: d1=%g must be positive to give a frequency "
+                "axis\n", ax1.d);
+        rc = 1;
+        goto done;
+    }
+    nf = nin / 2 + 1;
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to transform");
+        goto done;
+    }
+    ntr  = total / nin;
+    data = malloc((size_t)total * sizeof *data);
+    spec = malloc((size_t)(ntr * nf) * sizeof *spec);
+    hc   = malloc((size_t)nin * sizeof *hc);
+    w    = malloc((size_t)nin * sizeof *w);
+    plan = make_rfft_plan((size_t)nin);
+    if (data == NULL || spec == NULL || hc == NULL || w == NULL ||
+        plan == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("psd", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    /* the taper and its mean square, welch's normalisation */
+    u = 0.0;
+    for (i = 0; i < nin; i++) {
+        double s = hann ? sin(M_PI * (i + 1) / (double)(nin + 1)) : 1.0;
+
+        w[i] = hann ? s * s : 1.0;
+        u   += w[i] * w[i];
+    }
+    u     /= (double)nin;
+    scale  = 2.0 * ax1.d / ((double)nin * u);
+
+    for (tr = 0; tr < ntr; tr++) {
+        const float *trace = data + tr * nin;
+        float       *p     = spec + tr * nf;
+
+        for (i = 0; i < nin; i++) hc[i] = w[i] * trace[i];
+        if (rfft_forward(plan, hc, 1.0) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
+         * even length puts the nyquist bin alone at hc[n-1]. bin 0 and
+         * nyquist are their own mirror, so they carry no factor 2. */
+        p[0] = (float)(0.5 * scale * hc[0] * hc[0]);
+        for (k = 1; k < nf; k++) {
+            if (2 * k == nin)
+                p[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
+            else
+                p[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
+                                      + hc[2 * k]     * hc[2 * k]));
+        }
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("psd", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("psd"), &a, 1, &e) != 0 ||
+        gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("psd", &e);
+        goto done;
+    }
+    oax       = ax1;
+    oax.n     = nf;
+    oax.d     = gb_snap(1.0 / ((double)nin * ax1.d));
+    oax.o     = 0.0;
+    oax.label = "Frequency";
+    if (ax1.unit == NULL || ax1.unit[0] == '\0') {
+        oax.unit = NULL;
+    } else if (strcmp(ax1.unit, "s") == 0) {
+        oax.unit = "Hz";
+    } else {
+        snprintf(unit_buf, sizeof unit_buf, "1/%s", ax1.unit);
+        oax.unit = unit_buf;
+    }
+    if (gb_axis_set(out, 1, oax, &e) != 0 ||
+        gb_write_floats(out, spec, (size_t)(ntr * nf), &e) < 0) {
+        rc = gbcli_fail("psd", &e);
+        goto done;
+    }
+
+done:
+    free(data);
+    free(spec);
+    free(hc);
+    free(w);
+    if (plan) destroy_rfft_plan(plan);
+    gb_close(in, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("psd", &e);
+    gbcli_free(&a);
+    return rc;
+}

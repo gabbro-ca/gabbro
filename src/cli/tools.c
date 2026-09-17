@@ -586,6 +586,70 @@ static const gb_example examples_dd[] = {
       "2.5 2.5 2.5", 0 },
 };
 
+static const gb_param params_deburst[] = {
+    { "domain", "enum",  "none",
+      "time gains the envelope, freq the spectral magnitude; must "
+      "be given" },
+    { "pct",    "float", "70",
+      "percentile of each trace's amplitude that sets its threshold" },
+    { "thresh", "float", "none",
+      "the threshold in amplitude units instead of a percentile; "
+      "overrides pct=" },
+    { "niter",  "int",   "1",
+      "domain=time: passes; each recomputes the envelope of the "
+      "last and stops early within tol= of R" },
+    { "tol",    "float", "1e-3",
+      "domain=time: stop once the envelope's maximum is within this "
+      "fraction of the threshold" },
+};
+static const char desc_deburst[] =
+    "Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):\n"
+    "one operator on a nonnegative amplitude, two domains, every trace\n"
+    "along axis 1 on its own. The amplitude is gained by min(1, R/a),\n"
+    "so where it exceeds the threshold R it becomes exactly R and\n"
+    "elsewhere it is untouched; no sample is ever clipped, since the\n"
+    "waveform under the amplitude keeps its shape. R is the pct=-th\n"
+    "percentile of the trace's own amplitude, linearly interpolated as\n"
+    "quantile does, or thresh= in amplitude units, which overrides\n"
+    "pct=. domain=time takes the amplitude as the envelope (as envelope\n"
+    "computes it): one pass gains every sample whose envelope exceeds\n"
+    "R by R over that envelope, and a trace already below R passes\n"
+    "through unchanged. niter= repeats the pass on its own output with\n"
+    "R held from the first, stopping early once the envelope's maximum\n"
+    "is within tol= of R; because the envelope of a gained trace is not\n"
+    "the gained envelope, and a sample's envelope can be held above R\n"
+    "by its neighbours alone, the passes chase a fixed point that need\n"
+    "not exist, so the default is one and more are a choice. domain=freq takes the amplitude as the\n"
+    "magnitude of the trace's real-to-complex spectrum, gains each bin,\n"
+    "and transforms back with the phase untouched; one pass is exact\n"
+    "there, and niter= is ignored. domain= must be given. Any length\n"
+    "of axis 1 is accepted. Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_deburst[] = {
+    "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [niter=1] [tol=1e-3] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
+};
+static const gb_input inputs_deburst[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named" },
+};
+static const gb_example examples_deburst[] = {
+    { "A spike's envelope is brought to the threshold, and the spike with it",
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst domain=time thresh=0.5 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0          0.5            0", 0 },
+    { "A spike at zero has a flat spectrum, so every bin comes down together",
+      "" GB_CLI_PREFIX "spike n1=8 k1=1 | " GB_CLI_PREFIX "deburst domain=freq thresh=0.5 | " GB_CLI_PREFIX "disfil",
+      "0:           0.5            0            0            0            0", 0 },
+    { "The domain must be said",
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst pct=70",
+      "domain= must be time or freq", 1 },
+};
+static const char *const refs_deburst[] = {
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
+    "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6 (the hyperbolic penalty and its soft clip).",
+};
+
 static const gb_param params_deco[] = {
     { "nf",       "int",   "none",
       "prediction filter taps; must be given and positive" },
@@ -774,6 +838,65 @@ static const gb_example examples_envelope[] = {
 };
 static const char *const refs_envelope[] = {
     "Taner, M. T., Koehler, F., and Sheriff, R. E., 1979, Complex seismic trace analysis: Geophysics, 44, 1041-1063.",
+};
+
+static const gb_param params_eventmask[] = {
+    { "pct",     "float",  "20",
+      "percent of each window's samples to zero, the loudest by "
+      "stacked envelope; 0 is refused" },
+    { "ramp",    "float",  "10",
+      "percent of samples below the zeroed ones that get a cosine "
+      "ramp; pct+ramp must stay below 100" },
+    { "len",     "int",    "150",
+      "samples of raised-cosine taper on the excess at each end of "
+      "the window; 0 for none" },
+    { "rect",    "int",    "1",
+      "box half-width plus one for smoothing the stacked excess; 1 "
+      "leaves it unsmoothed" },
+    { "maskout", "string", NULL,
+      "where to write the masks: float, n1 = samples, n2 = windows" },
+};
+static const char desc_eventmask[] =
+    "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
+    "input is a windowed volume: n1 = time samples, n2 = receivers, and\n"
+    "every index of the axes beyond is one window. Per window, the\n"
+    "envelope of every trace (as envelope computes it) is stacked into\n"
+    "one mean trace, the stack's own rms is subtracted, the first and\n"
+    "last len= samples of that excess are brought to zero with the\n"
+    "raised cosine taper uses, and rect= box-smooths it (1 leaves it\n"
+    "alone). The pct= percent of the window's samples with the largest\n"
+    "excess are multiplied by zero, the ramp= percent below them by a\n"
+    "cosine falling from one to zero, and the rest by one; the two\n"
+    "levels are the (100-pct)-th and (100-pct-ramp)-th percentiles of\n"
+    "the excess, linearly interpolated as quantile does. The same mask\n"
+    "multiplies every trace of the window, and maskout= writes it, one\n"
+    "trace per window, so a panel can show what went. A quiet window\n"
+    "loses its loudest pct= percent like any other; that is the\n"
+    "published method. pct=0 and a window shorter than twice len= are\n"
+    "refused. Float data only; run dd first for anything else.\n";
+static const char *const usage_eventmask[] = {
+    "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
+};
+static const gb_input inputs_eventmask[] = {
+    { "in.rsf", "one", "float",
+      "the windowed volume, time on axis 1 and receivers on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_eventmask[] = {
+    { "The mask itself: one everywhere but at the spike",
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 maskout=m.rsf > /dev/null && " GB_CLI_PREFIX "disfil m.rsf",
+      "0:             1            1            1            0            1", 0 },
+    { "A lone spike is the loudest thing in its window, and goes",
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask len=0 pct=25 ramp=0 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0 },
+    { "The default taper needs a window of at least 300 samples",
+      "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask",
+      "len=150 tapers 300 samples of a window of 8", 1 },
+};
+static const char *const refs_eventmask[] = {
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
+    "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6.",
 };
 
 static const gb_param params_fft1[] = {
@@ -1559,6 +1682,56 @@ static const gb_example examples_pad[] = {
     { "Pad one zero before and two after",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pad beg1=1 end1=2 | " GB_CLI_PREFIX "disfil",
       "0            1            1            1            0", 0 },
+};
+
+static const gb_param params_psd[] = {
+    { "taper", "enum", "hann",
+      "hann multiplies each trace by the full-length raised cosine; "
+      "none leaves it flat" },
+};
+static const char desc_psd[] =
+    "The first QC output of the ambient QC chain\n"
+    "(docs/specs/qc-chain-v1.md): the periodogram of each trace along\n"
+    "axis 1, one spectrum per input window, in (amplitude)^2 per unit\n"
+    "of frequency. The trace is multiplied by the taper, transformed\n"
+    "real-to-complex, and each bin's squared magnitude is scaled by\n"
+    "2 d1 / (n1 U), where U is the mean square of the taper, so that\n"
+    "the spectrum summed over frequency times d1 of the output equals\n"
+    "the mean square of the tapered trace over U (Parseval); bin 0 and\n"
+    "the Nyquist bin of an even n1 carry no factor 2. taper=hann is the\n"
+    "full-length raised cosine of the taper tool, sin^2(pi (i+1) /\n"
+    "(n1+1)); taper=none is a flat one. Axis 1 becomes frequency, n1/2\n"
+    "+ 1 bins from 0 at 1/(n1 d1) apart, labelled Frequency in Hz when\n"
+    "axis 1 was in s; every other axis is copied, so a windowed volume\n"
+    "gives one spectrum per receiver per window and the recording-time\n"
+    "panel of the thesis is the transpose of that. The tool never\n"
+    "overlaps or segments; one input window is one spectrum. A d1 of\n"
+    "zero or less is refused. Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_psd[] = {
+    "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",
+};
+static const gb_input inputs_psd[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named" },
+};
+static const gb_example examples_psd[] = {
+    { "A spike has a flat spectrum: 2 d1/n1 per bin, half at the two ends",
+      "" GB_CLI_PREFIX "spike n1=8 d1=1 k1=1 | " GB_CLI_PREFIX "psd taper=none | " GB_CLI_PREFIX "disfil",
+      "0:         0.125         0.25         0.25         0.25        0.125", 0 },
+    { "The frequency axis replaces the time axis",
+      "" GB_CLI_PREFIX "spike n1=8 d1=0.5 | " GB_CLI_PREFIX "psd | " GB_CLI_PREFIX "in",
+      "n1=5", 0 },
+    { "A taper must be hann or none",
+      "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "psd taper=tukey",
+      "taper=tukey is not hann or none", 1 },
+};
+static const char *const refs_psd[] = {
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
+    "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+    "Draganov, D., Campman, X., Thorbecke, J., and Verdel, A., 2013, Seismic exploration-scale velocities and structure from ambient seismic noise (>1 Hz): Journal of Geophysical Research: Solid Earth, 118, 4345-4360, doi:10.1002/jgrb.50339.",
+    "Welch, P. D., 1967, The use of fast Fourier transform for the estimation of power spectra: IEEE Transactions on Audio and Electroacoustics, 15, 70-73.",
 };
 
 static const gb_param params_put[] = {
@@ -2566,6 +2739,63 @@ static const gb_example examples_window[] = {
       "no key1=..key2= holds it", 1 },
 };
 
+static const gb_param params_winselect[] = {
+    { "keep",    "float",  "60",
+      "percentile of the window rms values that sets the level; "
+      "windows at or below it survive" },
+    { "thresh",  "float",  "none",
+      "the level in amplitude units instead of a percentile; "
+      "overrides keep=" },
+    { "keepout", "string", NULL,
+      "where to write the surviving windows' original indices: int, "
+      "n1 = survivors" },
+    { "rmsout",  "string", NULL,
+      "where to write every window's rms in input order: float, n1 "
+      "= windows" },
+};
+static const char desc_winselect[] =
+    "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"
+    "input is a windowed volume, one window per index of axis 3, and\n"
+    "each window's rms is taken over every sample of its n1 by n2\n"
+    "plane. The windows whose rms is at or below one global level\n"
+    "survive, in their original order, compacted along axis 3; the\n"
+    "axis keeps its origin and spacing, and keepout= records which\n"
+    "original indices survived (int, one per survivor) since the\n"
+    "header cannot say the spacing is no longer uniform. keep=K sets\n"
+    "the level at the K-th percentile of the window rms values of this\n"
+    "input, linearly interpolated as quantile does, so about K percent\n"
+    "of the windows survive and a tie at the level survives; thresh=T\n"
+    "sets the level in amplitude units instead and overrides keep=,\n"
+    "which is how a level found on one hour is applied unchanged to\n"
+    "the rest of a survey. rmsout= writes every window's rms in input\n"
+    "order, before any refusal, so the diagnostic outlives a run that\n"
+    "keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
+    "more than one index is refused; put the windows on axis 3 first.\n"
+    "Float data only; run dd first for anything else.\n";
+static const char *const usage_winselect[] = {
+    "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
+};
+static const gb_input inputs_winselect[] = {
+    { "in.rsf", "one", "float",
+      "the windowed volume, one window per index of axis 3; stdin when no file is named" },
+};
+static const gb_example examples_winselect[] = {
+    { "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect keep=50 | " GB_CLI_PREFIX "disfil",
+      "0:             1            1            2            2", 0 },
+    { "An absolute level keeps only what sits below it",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=1.5 | " GB_CLI_PREFIX "in",
+      "n3=1", 0 },
+    { "Keeping nothing is refused",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=0.5",
+      "no window has rms at or below 0.5", 1 },
+};
+static const char *const refs_winselect[] = {
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
+    "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
@@ -2641,6 +2871,12 @@ const gb_tool gb_tools[] = {
       inputs_dd, NP(inputs_dd),
       examples_dd, NP(examples_dd),
       NULL, 0, 0, gb_tool_dd, NULL },
+    { "deburst",   "Bring each trace's envelope, or its spectral magnitude, down to a threshold.",
+      desc_deburst, usage_deburst, NP(usage_deburst),
+      params_deburst, NP(params_deburst),
+      inputs_deburst, NP(inputs_deburst),
+      examples_deburst, NP(examples_deburst),
+      refs_deburst, NP(refs_deburst), 0, gb_tool_deburst, NULL },
     { "deco",      "Predictive deconvolution along axis 1.",
       desc_deco, usage_deco, NP(usage_deco),
       params_deco, NP(params_deco),
@@ -2671,6 +2907,12 @@ const gb_tool gb_tools[] = {
       inputs_envelope, NP(inputs_envelope),
       examples_envelope, NP(examples_envelope),
       refs_envelope, NP(refs_envelope), 0, gb_tool_envelope, NULL },
+    { "eventmask", "Zero the loudest fraction of each window, judged by the stacked envelope.",
+      desc_eventmask, usage_eventmask, NP(usage_eventmask),
+      params_eventmask, NP(params_eventmask),
+      inputs_eventmask, NP(inputs_eventmask),
+      examples_eventmask, NP(examples_eventmask),
+      refs_eventmask, NP(refs_eventmask), 0, gb_tool_eventmask, NULL },
     { "fft1",      "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
       desc_fft1, usage_fft1, NP(usage_fft1),
       params_fft1, NP(params_fft1),
@@ -2773,6 +3015,12 @@ const gb_tool gb_tools[] = {
       inputs_pad, NP(inputs_pad),
       examples_pad, NP(examples_pad),
       NULL, 0, 0, gb_tool_pad, NULL },
+    { "psd",       "The one-sided power spectral density of every trace.",
+      desc_psd, usage_psd, NP(usage_psd),
+      params_psd, NP(params_psd),
+      inputs_psd, NP(inputs_psd),
+      examples_psd, NP(examples_psd),
+      refs_psd, NP(refs_psd), 0, gb_tool_psd, NULL },
     { "put",       "Set header keys, leaving the binary alone.",
       desc_put, usage_put, NP(usage_put),
       params_put, 0,
@@ -2905,6 +3153,12 @@ const gb_tool gb_tools[] = {
       inputs_window, NP(inputs_window),
       examples_window, NP(examples_window),
       NULL, 0, 0, gb_tool_window, NULL },
+    { "winselect", "Keep the windows whose rms sits below a global threshold.",
+      desc_winselect, usage_winselect, NP(usage_winselect),
+      params_winselect, NP(params_winselect),
+      inputs_winselect, NP(inputs_winselect),
+      examples_winselect, NP(examples_winselect),
+      refs_winselect, NP(refs_winselect), 0, gb_tool_winselect, NULL },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

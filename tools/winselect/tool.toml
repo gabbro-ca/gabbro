@@ -1,0 +1,106 @@
+# the winselect tool: Keep the windows whose rms sits below a global threshold.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+#             doi:10.26182/5d1ad35f77f01;
+#             Girard and Shragge (2020), Geophysical Prospecting
+#             68(1):293-312, doi:10.1111/1365-2478.12794;
+#             after Claerbout (2014), Geophysical Image
+#             Estimation by Example, LULU Press.
+
+name    = "winselect"
+summary = "Keep the windows whose rms sits below a global threshold."
+
+usage = [
+    "{gb}winselect [keep=60] [thresh=...] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
+    "{gb}winselect keep=60 < win.rsf > kept.rsf",
+]
+
+description = """
+Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The
+input is a windowed volume, one window per index of axis 3, and
+each window's rms is taken over every sample of its n1 by n2
+plane. The windows whose rms is at or below one global level
+survive, in their original order, compacted along axis 3; the
+axis keeps its origin and spacing, and keepout= records which
+original indices survived (int, one per survivor) since the
+header cannot say the spacing is no longer uniform. keep=K sets
+the level at the K-th percentile of the window rms values of this
+input, linearly interpolated as quantile does, so about K percent
+of the windows survive and a tie at the level survives; thresh=T
+sets the level in amplitude units instead and overrides keep=,
+which is how a level found on one hour is applied unchanged to
+the rest of a survey. rmsout= writes every window's rms in input
+order, before any refusal, so the diagnostic outlives a run that
+keeps nothing; keeping nothing is refused. An axis beyond 3 with
+more than one index is refused; put the windows on axis 3 first.
+Float data only; run dd first for anything else.
+"""
+
+references = [
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
+    "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the windowed volume, one window per index of axis 3; stdin when no file is named"
+
+[[example]]
+title   = "Windows of rms 1, 2 and 3: keep=50 puts the level at 2, and two survive"
+cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect keep=50 | {gb}disfil"
+expect  = "0:             1            1            2            2"
+
+[[example]]
+title   = "An absolute level keeps only what sits below it"
+cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect thresh=1.5 | {gb}in"
+expect  = "n3=1"
+
+[[example]]
+title   = "Keeping nothing is refused"
+cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect thresh=0.5"
+expect  = "no window has rms at or below 0.5"
+refuses = true
+
+[[param]]
+name = "keep"
+type = "float"
+default = "60"
+doc  = "percentile of the window rms values that sets the level; windows at or below it survive"
+
+[[param]]
+name = "thresh"
+type = "float"
+default = "none"
+doc  = "the level in amplitude units instead of a percentile; overrides keep="
+
+[[param]]
+name = "keepout"
+type = "string"
+doc  = "where to write the surviving windows' original indices: int, n1 = survivors"
+
+[[param]]
+name = "rmsout"
+type = "string"
+doc  = "where to write every window's rms in input order: float, n1 = windows"

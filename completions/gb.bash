@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass cat clip convert convolve correlate cp cut dd deco dip disfil dix envelope fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window"
+_gb_tools="add agc attr bandpass cat clip convert convolve correlate cp cut dd deburst deco dip disfil dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad psd put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -43,11 +43,13 @@ _gb_params() {
     cp) echo "" ;;
     cut) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9=" ;;
     dd) echo "type= form= data_format=" ;;
+    deburst) echo "domain= pct= thresh= niter= tol=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
     dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
     dix) echo "inv=" ;;
     envelope) echo "hilbert=" ;;
+    eventmask) echo "pct= ramp= len= rect= maskout=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     filter) echo "f= a=" ;;
@@ -65,6 +67,7 @@ _gb_params() {
     nmo) echo "v= vel= str=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
+    psd) echo "taper=" ;;
     put) echo "" ;;
     pwd) echo "p= dip=" ;;
     pwsmooth) echo "rect= p= dip=" ;;
@@ -87,6 +90,7 @@ _gb_params() {
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
+    winselect) echo "keep= thresh= keepout= rmsout=" ;;
     esac
 }
 
@@ -118,11 +122,13 @@ complete -o nospace -o filenames -F _gb_complete gbcorrelate
 complete -o nospace -o filenames -F _gb_complete gbcp
 complete -o nospace -o filenames -F _gb_complete gbcut
 complete -o nospace -o filenames -F _gb_complete gbdd
+complete -o nospace -o filenames -F _gb_complete gbdeburst
 complete -o nospace -o filenames -F _gb_complete gbdeco
 complete -o nospace -o filenames -F _gb_complete gbdip
 complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbdix
 complete -o nospace -o filenames -F _gb_complete gbenvelope
+complete -o nospace -o filenames -F _gb_complete gbeventmask
 complete -o nospace -o filenames -F _gb_complete gbfft1
 complete -o nospace -o filenames -F _gb_complete gbfft3
 complete -o nospace -o filenames -F _gb_complete gbfilter
@@ -140,6 +146,7 @@ complete -o nospace -o filenames -F _gb_complete gbmutter
 complete -o nospace -o filenames -F _gb_complete gbnmo
 complete -o nospace -o filenames -F _gb_complete gbnoise
 complete -o nospace -o filenames -F _gb_complete gbpad
+complete -o nospace -o filenames -F _gb_complete gbpsd
 complete -o nospace -o filenames -F _gb_complete gbput
 complete -o nospace -o filenames -F _gb_complete gbpwd
 complete -o nospace -o filenames -F _gb_complete gbpwsmooth
@@ -162,3 +169,4 @@ complete -o nospace -o filenames -F _gb_complete gbvelan
 complete -o nospace -o filenames -F _gb_complete gbwavelet
 complete -o nospace -o filenames -F _gb_complete gbwiggle
 complete -o nospace -o filenames -F _gb_complete gbwindow
+complete -o nospace -o filenames -F _gb_complete gbwinselect

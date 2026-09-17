@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c4c20ce` (2026-09-16) tests: Q1 to Q5, the qc chain anchors, before the tools
 - `7eb32d7` (2026-09-16) spec: the ambient QC chain, four core tools before their code
 - `2678539` (2026-09-15) audit: retire the stale 'separate thesis' aside
 - `df862cd` (2026-09-15) audit: Powell (2017) pinned as the phase 11 viscoelastic anchor

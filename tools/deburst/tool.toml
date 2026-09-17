@@ -1,0 +1,119 @@
+# the deburst tool: Bring each trace's envelope, or its spectral magnitude, down to a threshold.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+#             doi:10.26182/5d1ad35f77f01;
+#             Girard and Shragge (2020), Geophysical Prospecting
+#             68(1):293-312, doi:10.1111/1365-2478.12794;
+#             after Claerbout (2014), Geophysical Image
+#             Estimation by Example, LULU Press.
+
+name    = "deburst"
+summary = "Bring each trace's envelope, or its spectral magnitude, down to a threshold."
+
+usage = [
+    "{gb}deburst domain=time|freq [pct=70] [thresh=...] [niter=1] [tol=1e-3] in.rsf out.rsf",
+    "{gb}deburst domain=freq pct=70 < win.rsf > out.rsf",
+]
+
+description = """
+Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):
+one operator on a nonnegative amplitude, two domains, every trace
+along axis 1 on its own. The amplitude is gained by min(1, R/a),
+so where it exceeds the threshold R it becomes exactly R and
+elsewhere it is untouched; no sample is ever clipped, since the
+waveform under the amplitude keeps its shape. R is the pct=-th
+percentile of the trace's own amplitude, linearly interpolated as
+quantile does, or thresh= in amplitude units, which overrides
+pct=. domain=time takes the amplitude as the envelope (as envelope
+computes it): one pass gains every sample whose envelope exceeds
+R by R over that envelope, and a trace already below R passes
+through unchanged. niter= repeats the pass on its own output with
+R held from the first, stopping early once the envelope's maximum
+is within tol= of R; because the envelope of a gained trace is not
+the gained envelope, and a sample's envelope can be held above R
+by its neighbours alone, the passes chase a fixed point that need
+not exist, so the default is one and more are a choice. domain=freq takes the amplitude as the
+magnitude of the trace's real-to-complex spectrum, gains each bin,
+and transforms back with the phase untouched; one pass is exact
+there, and niter= is ignored. domain= must be given. Any length
+of axis 1 is accepted. Float data only; run dd first for
+anything else.
+"""
+
+references = [
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
+    "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6 (the hyperbolic penalty and its soft clip).",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the traces along axis 1; stdin when no file is named"
+
+[[example]]
+title   = "A spike's envelope is brought to the threshold, and the spike with it"
+cmd     = "{gb}spike n1=8 k1=4 | {gb}deburst domain=time thresh=0.5 | {gb}disfil"
+expect  = "0:             0            0            0          0.5            0"
+
+[[example]]
+title   = "A spike at zero has a flat spectrum, so every bin comes down together"
+cmd     = "{gb}spike n1=8 k1=1 | {gb}deburst domain=freq thresh=0.5 | {gb}disfil"
+expect  = "0:           0.5            0            0            0            0"
+
+[[example]]
+title   = "The domain must be said"
+cmd     = "{gb}spike n1=8 k1=4 | {gb}deburst pct=70"
+expect  = "domain= must be time or freq"
+refuses = true
+
+[[param]]
+name = "domain"
+type = "enum"
+default = "none"
+doc  = "time gains the envelope, freq the spectral magnitude; must be given"
+
+[[param]]
+name = "pct"
+type = "float"
+default = "70"
+doc  = "percentile of each trace's amplitude that sets its threshold"
+
+[[param]]
+name = "thresh"
+type = "float"
+default = "none"
+doc  = "the threshold in amplitude units instead of a percentile; overrides pct="
+
+[[param]]
+name = "niter"
+type = "int"
+default = "1"
+doc  = "domain=time: passes; each recomputes the envelope of the last and stops early within tol= of R"
+
+[[param]]
+name = "tol"
+type = "float"
+default = "1e-3"
+doc  = "domain=time: stop once the envelope's maximum is within this fraction of the threshold"
