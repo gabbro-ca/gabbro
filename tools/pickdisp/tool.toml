@@ -1,0 +1,116 @@
+# the pickdisp tool: A dispersion curve from a panel: the guided maximum per frequency.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  Park, Miller and Xia (1998), SEG Technical Program
+#             Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161;
+#             after Olafsdottir, Erlingsson and Bessason (2018),
+#             Canadian Geotechnical Journal 55:217-233,
+#             doi:10.1139/cgj-2016-0302;
+#             as used in Girard, Shragge and Olofsson (2023),
+#             Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1
+#             and Girard and others (2024), Geophysical Journal
+#             International 239(1):17-36, doi:10.1093/gji/ggae249.
+
+name    = "pickdisp"
+summary = "A dispersion curve from a panel: the guided maximum per frequency."
+
+usage = [
+    "{gb}pickdisp [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
+    "{gb}pickdisp corr=0.1 < panel.rsf > curve.rsf",
+]
+
+description = """
+The guided-maximum picker of MASW practice, made automatic by a
+corridor (docs/specs/surface-wave-v1.md sect. 3). The input is a
+panel from dispersion, frequency on axis 1 and phase velocity on
+axis 2; every index beyond is another panel, picked on its own.
+The curve starts at f0=, by default the frequency of the panel's
+largest value, where the pick is the velocity of the maximum
+within vmin= to vmax= (default the whole axis). It then walks
+outward in both directions, and at each bin picks the maximum
+within corr= times the previous pick on either side of it, a
+fraction; the first bin on each side whose pick falls below
+qmin=, a fraction of the panel's largest value, ends the curve
+there, and the seed itself must clear it. Outside the curve the
+output is zero. qout= writes the panel value at every pick, the
+curve's quality. Axis 1 of the output is the panel's frequency
+axis, one velocity per bin; the panel axes beyond 2 follow. This
+is not a path search and claims no optimality. Float data only;
+run dd first for anything else.
+"""
+
+references = [
+    "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
+    "Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named"
+
+[[example]]
+title   = "A ridge at velocity 2 on every frequency picks 2 everywhere"
+cmd     = "{gb}math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | {gb}pickdisp | {gb}disfil"
+expect  = "0:             2            2            2"
+
+[[example]]
+title   = "A panel needs a velocity axis"
+cmd     = "{gb}spike n1=3 | {gb}pickdisp"
+expect  = "a panel needs phase velocity on axis 2"
+refuses = true
+
+[[param]]
+name = "f0"
+type = "float"
+default = "the panel's maximum"
+doc  = "the frequency the curve starts from, in axis-1 units"
+
+[[param]]
+name = "corr"
+type = "float"
+default = "0.2"
+doc  = "the corridor: each pick within this fraction of the previous pick on either side"
+
+[[param]]
+name = "qmin"
+type = "float"
+default = "0"
+doc  = "a pick below this fraction of the panel's largest value ends the curve on its side"
+
+[[param]]
+name = "vmin"
+type = "float"
+default = "the axis"
+doc  = "the lowest velocity searched"
+
+[[param]]
+name = "vmax"
+type = "float"
+default = "the axis"
+doc  = "the highest velocity searched"
+
+[[param]]
+name = "qout"
+type = "string"
+doc  = "where to write the panel value at every pick: float, the curve's axes"

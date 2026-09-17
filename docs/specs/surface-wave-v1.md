@@ -149,8 +149,11 @@ examples, in ci with the first commit:
   (phase $e^{-i\omega x/c(f)}$ on a band-limited spectrum), plus
   no noise. The panel equals the numpy construction at
   `rtol=1e-6`; its argmax per frequency recovers $c(f)$ within one
-  velocity bin across the band; the peak value is one to
-  `rtol=1e-6` under `norm=y`; `x=` with the same offsets equals
+  velocity bin across the band; a second, non-dispersive gather at
+  a grid velocity peaks at exactly that velocity with value one to
+  `rtol=1e-6` under `norm=y` (a grid bin beside the true velocity
+  peaks below one, so the dispersive gather cannot assert it);
+  `x=` with the same offsets equals
   the axis-2 route exactly; `norm=n` scales with the data;
   negative offsets give the same panel as their magnitudes.
 - **S2, `pickdisp`**: on S1's panel the curve equals $c(f)$ within

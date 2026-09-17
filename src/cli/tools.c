@@ -202,6 +202,70 @@ static const char *const refs_bandpass[] = {
     "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
 };
 
+static const gb_param params_beamsteer[] = {
+    { "recs",  "string", NULL,
+      "receiver coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given" },
+    { "pmax",  "float",  "none",
+      "the grid's half-width in slowness, s/m; must be given and "
+      "positive" },
+    { "np",    "int",    "51",
+      "grid points per slowness axis; odd, at least 3" },
+    { "fmin",  "float",  "0",            "the lowest frequency summed, Hz" },
+    { "fmax",  "float",  "nyquist",      "the highest frequency summed, Hz" },
+    { "ref",   "int",    "the centroid",
+      "the reference receiver's index, 0-based; the panel does not "
+      "depend on it" },
+    { "stack", "bool",   "false",
+      "sum the panels over the windows into one" },
+};
+static const char desc_beamsteer[] =
+    "Beam steering after Cole (1995), the thesis's fourth QC output\n"
+    "(docs/specs/surface-wave-v1.md sect. 4). The input is the\n"
+    "windowed volume of the QC chain, time on axis 1, receivers on\n"
+    "axis 2, windows on axis 3, with recs= the receiver coordinates as\n"
+    "xcorr takes them: float, n1 = 2 (x then y, in metres), n2 =\n"
+    "receivers. For every point of a square grid of horizontal\n"
+    "slowness p = (px, py), each in -pmax= to pmax= over np= points\n"
+    "(odd, so the grid has a centre at zero), the beam undoes the\n"
+    "plane-wave delay p . (x_j - x_0) of every receiver in the\n"
+    "frequency domain, exact for fractional delays, and sums the\n"
+    "traces; the panel is the beam's energy over the mean trace\n"
+    "energy, the semblance, one for a noise-free plane wave at its own\n"
+    "slowness and less elsewhere, summed over the bins between fmin=\n"
+    "and fmax=. x_0 is the receivers' centroid, or ref= names one;\n"
+    "either way it drops out of the semblance. p points along\n"
+    "propagation: a wave that reaches receiver j at t0 + p . (x_j -\n"
+    "x_0) peaks at p, and its backazimuth is p reversed. Output: px on\n"
+    "axis 1, py on axis 2, in s/m, one panel per window on axis 3, or\n"
+    "stack=y sums the panels into one, the cumulative dip spectrum of\n"
+    "the hour. The polar picture, apparent velocity 1/|p| and\n"
+    "backazimuth, is the plot's. Each window's own circular transform\n"
+    "is used; taper first when wrap matters. Float data only; run dd\n"
+    "first for anything else.\n";
+static const char *const usage_beamsteer[] = {
+    "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=... [np=51] [fmin=0] [fmax=nyquist] [ref=centroid] [stack=n] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=5e-4 stack=y < win.rsf > pwds.rsf",
+};
+static const gb_input inputs_beamsteer[] = {
+    { "in.rsf", "one", "float",
+      "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named" },
+};
+static const gb_example examples_beamsteer[] = {
+    { "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=3 | " GB_CLI_PREFIX "disfil",
+      "0:           0.5            1          0.5          0.5            1", 0 },
+    { "The grid needs a centre, so np= is odd",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=4",
+      "np=4 must be odd", 1 },
+};
+static const char *const refs_beamsteer[] = {
+    "Cole, S. P., 1995, Passive seismic and drill-bit experiments using 2-D arrays: PhD thesis, Stanford University (SEP-86).",
+    "Cole, S. P., Claerbout, J. F., Nichols, D. E., and Zhang, L., 1995, The ambient seismic field in three dimensions: Stanford Exploration Project report.",
+    "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.",
+};
+
 static const gb_param params_cat[] = {
     { "axis", "int", "one past the last axis",
       "axis to concatenate along; a new axis unless the inputs "
@@ -794,6 +858,74 @@ static const gb_example examples_disfil[] = {
     { "Print a short trace with its indices",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "disfil",
       "0:             0            0            1            0            0", 0 },
+};
+
+static const gb_param params_dispersion[] = {
+    { "vmin",  "float",  "none",
+      "the lowest phase velocity of the panel, in offset units per "
+      "time unit; must be given" },
+    { "vmax",  "float",  "none",
+      "the highest phase velocity; must be given and exceed vmin=" },
+    { "nv",    "int",    "none",
+      "phase velocities from vmin= to vmax=, uniform in velocity; "
+      "must be given, at least 2" },
+    { "fmin",  "float",  "0",
+      "the lowest frequency kept, in cycles per time unit" },
+    { "fmax",  "float",  "nyquist", "the highest frequency kept" },
+    { "x",     "string", NULL,
+      "a float file of one offset per trace, in place of o2 and d2" },
+    { "norm",  "bool",   "true",
+      "divide each trace's spectrum by its magnitude before "
+      "summing, so the panel is a coherence" },
+    { "fnorm", "bool",   "false",
+      "divide each frequency row of the panel by its maximum, for "
+      "display" },
+    { "pad",   "int",    "n1",
+      "transform length; longer than n1 zero-pads for a finer "
+      "frequency axis" },
+};
+static const char desc_dispersion[] =
+    "The phase-shift transform of Park, Miller and Xia (1998), the\n"
+    "panel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\n"
+    "input is a shot or virtual-shot gather, time on axis 1 and traces\n"
+    "at offsets on axis 2, the offsets from o2 and d2 or from x=, a\n"
+    "float file of one offset per trace, so an irregular gather needs\n"
+    "no resampling. Each trace is transformed along time, its\n"
+    "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
+    "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
+    "velocity c, and the traces summed; the panel is the magnitude of\n"
+    "that sum over the trace count, one in [0, 1] where a mode travels\n"
+    "at c under norm=y. Offsets enter by magnitude, so either branch\n"
+    "of a virtual-shot gather images the same moveout. The velocity\n"
+    "axis runs from vmin= to vmax= in nv= steps, uniform in velocity;\n"
+    "the frequency axis keeps the FFT bins between fmin= and fmax=,\n"
+    "pad= zero-pads the transform for a finer one. fnorm=y divides\n"
+    "each frequency row by its maximum for display; pick from the\n"
+    "unnormalised panel. Fewer than two traces, two traces at one\n"
+    "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
+    "refused. The tool never gains, mutes, or filters; do that first.\n"
+    "Float data only; run dd first for anything else.\n";
+static const char *const usage_dispersion[] = {
+    "" GB_CLI_PREFIX "dispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "dispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf",
+};
+static const gb_input inputs_dispersion[] = {
+    { "in.rsf", "one", "float",
+      "the gather, time on axis 1 and offset on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_dispersion[] = {
+    { "Two spikes one sample apart at unit offset align at c = 1 and nearly at c = 2",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | " GB_CLI_PREFIX "disfil",
+      "0:             1   0.98078525", 0 },
+    { "The velocity axis must be said",
+      "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
+      "nv= must be given", 1 },
+};
+static const char *const refs_dispersion[] = {
+    "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
+    "Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.",
+    "Girard, A. J., Shragge, J., and Olofsson, B., 2023, Low-frequency ambient ocean-bottom node surface-wave seismology: A Gulf of Mexico case history: Geophysics, 88, B21-B32, doi:10.1190/geo2021-0732.1.",
+    "Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249.",
 };
 
 static const gb_param params_dix[] = {
@@ -1710,6 +1842,62 @@ static const gb_example examples_pad[] = {
     { "Pad one zero before and two after",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pad beg1=1 end1=2 | " GB_CLI_PREFIX "disfil",
       "0            1            1            1            0", 0 },
+};
+
+static const gb_param params_pickdisp[] = {
+    { "f0",   "float",  "the panel's maximum",
+      "the frequency the curve starts from, in axis-1 units" },
+    { "corr", "float",  "0.2",
+      "the corridor: each pick within this fraction of the previous "
+      "pick on either side" },
+    { "qmin", "float",  "0",
+      "a pick below this fraction of the panel's largest value ends "
+      "the curve on its side" },
+    { "vmin", "float",  "the axis",
+      "the lowest velocity searched" },
+    { "vmax", "float",  "the axis",
+      "the highest velocity searched" },
+    { "qout", "string", NULL,
+      "where to write the panel value at every pick: float, the "
+      "curve's axes" },
+};
+static const char desc_pickdisp[] =
+    "The guided-maximum picker of MASW practice, made automatic by a\n"
+    "corridor (docs/specs/surface-wave-v1.md sect. 3). The input is a\n"
+    "panel from dispersion, frequency on axis 1 and phase velocity on\n"
+    "axis 2; every index beyond is another panel, picked on its own.\n"
+    "The curve starts at f0=, by default the frequency of the panel's\n"
+    "largest value, where the pick is the velocity of the maximum\n"
+    "within vmin= to vmax= (default the whole axis). It then walks\n"
+    "outward in both directions, and at each bin picks the maximum\n"
+    "within corr= times the previous pick on either side of it, a\n"
+    "fraction; the first bin on each side whose pick falls below\n"
+    "qmin=, a fraction of the panel's largest value, ends the curve\n"
+    "there, and the seed itself must clear it. Outside the curve the\n"
+    "output is zero. qout= writes the panel value at every pick, the\n"
+    "curve's quality. Axis 1 of the output is the panel's frequency\n"
+    "axis, one velocity per bin; the panel axes beyond 2 follow. This\n"
+    "is not a path search and claims no optimality. Float data only;\n"
+    "run dd first for anything else.\n";
+static const char *const usage_pickdisp[] = {
+    "" GB_CLI_PREFIX "pickdisp [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickdisp corr=0.1 < panel.rsf > curve.rsf",
+};
+static const gb_input inputs_pickdisp[] = {
+    { "in.rsf", "one", "float",
+      "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_pickdisp[] = {
+    { "A ridge at velocity 2 on every frequency picks 2 everywhere",
+      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | " GB_CLI_PREFIX "pickdisp | " GB_CLI_PREFIX "disfil",
+      "0:             2            2            2", 0 },
+    { "A panel needs a velocity axis",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pickdisp",
+      "a panel needs phase velocity on axis 2", 1 },
+};
+static const char *const refs_pickdisp[] = {
+    "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
+    "Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.",
 };
 
 static const gb_param params_psd[] = {
@@ -2866,6 +3054,12 @@ const gb_tool gb_tools[] = {
       inputs_bandpass, NP(inputs_bandpass),
       examples_bandpass, NP(examples_bandpass),
       refs_bandpass, NP(refs_bandpass), 0, gb_tool_bandpass, NULL },
+    { "beamsteer", "The plane-wave dip spectrum of each window: semblance over a slowness grid.",
+      desc_beamsteer, usage_beamsteer, NP(usage_beamsteer),
+      params_beamsteer, NP(params_beamsteer),
+      inputs_beamsteer, NP(inputs_beamsteer),
+      examples_beamsteer, NP(examples_beamsteer),
+      refs_beamsteer, NP(refs_beamsteer), 0, gb_tool_beamsteer, NULL },
     { "cat",       "Concatenate files along an axis.",
       desc_cat, usage_cat, NP(usage_cat),
       params_cat, NP(params_cat),
@@ -2938,6 +3132,12 @@ const gb_tool gb_tools[] = {
       inputs_disfil, NP(inputs_disfil),
       examples_disfil, NP(examples_disfil),
       NULL, 0, 0, gb_tool_disfil, NULL },
+    { "dispersion","A gather to a frequency by phase-velocity panel, the phase-shift transform.",
+      desc_dispersion, usage_dispersion, NP(usage_dispersion),
+      params_dispersion, NP(params_dispersion),
+      inputs_dispersion, NP(inputs_dispersion),
+      examples_dispersion, NP(examples_dispersion),
+      refs_dispersion, NP(refs_dispersion), 0, gb_tool_dispersion, NULL },
     { "dix",       "Interval velocity from rms velocity, and back.",
       desc_dix, usage_dix, NP(usage_dix),
       params_dix, NP(params_dix),
@@ -3058,6 +3258,12 @@ const gb_tool gb_tools[] = {
       inputs_pad, NP(inputs_pad),
       examples_pad, NP(examples_pad),
       NULL, 0, 0, gb_tool_pad, NULL },
+    { "pickdisp",  "A dispersion curve from a panel: the guided maximum per frequency.",
+      desc_pickdisp, usage_pickdisp, NP(usage_pickdisp),
+      params_pickdisp, NP(params_pickdisp),
+      inputs_pickdisp, NP(inputs_pickdisp),
+      examples_pickdisp, NP(examples_pickdisp),
+      refs_pickdisp, NP(refs_pickdisp), 0, gb_tool_pickdisp, NULL },
     { "psd",       "The one-sided power spectral density of every trace.",
       desc_psd, usage_psd, NP(usage_psd),
       params_psd, NP(params_psd),

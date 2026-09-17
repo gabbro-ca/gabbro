@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `434247f` (2026-09-16) tests: S1 to S3, the dispersion, picker, and beam steering anchors, before the tools
 - `af87974` (2026-09-16) spec: dispersion imaging, picking, and beam steering, before their code
 - `0248f0a` (2026-09-16) qc chain: the maintainer's rulings on D2, D3 and D4 become options
 - `91d80a0` (2026-09-16) spec: four corrections from building the qc chain the same day

@@ -1,0 +1,354 @@
+/* the dispersion tool: A gather to a frequency by phase-velocity panel, the phase-shift transform.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ * Algorithm:  Park, Miller and Xia (1998), SEG Technical Program
+ *             Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161;
+ *             after Olafsdottir, Erlingsson and Bessason (2018),
+ *             Canadian Geotechnical Journal 55:217-233,
+ *             doi:10.1139/cgj-2016-0302;
+ *             as used in Girard, Shragge and Olofsson (2023),
+ *             Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1
+ *             and Girard and others (2024), Geophysical Journal
+ *             International 239(1):17-36, doi:10.1093/gji/ggae249.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "fmt.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "pocketfft/pocketfft.h"
+#include "tools.h"
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "dispersion: %s\n", msg);
+    return 1;
+}
+
+int gb_tool_dispersion(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *in    = NULL;
+    gb_file    *xf    = NULL;
+    gb_file    *out   = NULL;
+    float      *data  = NULL;
+    float      *xoff  = NULL;
+    float      *panel = NULL;
+    double     *hc    = NULL;
+    double     *spec  = NULL;    /* re, im per (trace, band bin) */
+    rfft_plan   plan  = NULL;
+    const char *xpath, *xunit = NULL;
+    gb_axis     ax1, ax2, oax;
+    char        unit_buf[128];
+    double      vmin, vmax, fmin, fmax, df, dv;
+    int         nv, nin, n2, nfft, nf, kmin, kmax, nk, norm, fnorm;
+    int         j, k, iv, i;
+    int64_t     total;
+    ssize_t     got;
+    int         rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("dispersion"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("dispersion", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("dispersion"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("dispersion %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("dispersion"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    if (!gbcli_has(&a, "vmin") || !gbcli_has(&a, "vmax")) {
+        rc = fail_msg("vmin= and vmax= must be given");
+        goto done;
+    }
+    if (!gbcli_has(&a, "nv")) {
+        rc = fail_msg("nv= must be given, the count of phase velocities");
+        goto done;
+    }
+    vmin  = gbcli_float(&a, "vmin", 0.0);
+    vmax  = gbcli_float(&a, "vmax", 0.0);
+    nv    = gbcli_int  (&a, "nv",   0);
+    fmin  = gbcli_float(&a, "fmin", 0.0);
+    xpath = gbcli_str  (&a, "x",    NULL);
+    norm  = gbcli_bool (&a, "norm",  1);
+    fnorm = gbcli_bool (&a, "fnorm", 0);
+    if (!(vmin > 0.0) || !(vmax > vmin)) {
+        fprintf(stderr, "dispersion: need 0 < vmin=%g < vmax=%g\n",
+                vmin, vmax);
+        rc = 1;
+        goto done;
+    }
+    if (nv < 2) {
+        fprintf(stderr, "dispersion: nv=%d must be at least 2\n", nv);
+        rc = 1;
+        goto done;
+    }
+    if (fmin < 0.0) {
+        fprintf(stderr, "dispersion: fmin=%g must not be negative\n", fmin);
+        rc = 1;
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+    if (gb_ndim(in) < 2) {
+        rc = fail_msg("a gather needs traces on axis 2");
+        goto done;
+    }
+    ax1 = gb_axis_get(in, 1);
+    ax2 = gb_axis_get(in, 2);
+    nin = ax1.n;
+    n2  = ax2.n;
+    if (nin < 2 || n2 < 2) {
+        rc = fail_msg("a gather needs at least two samples and two traces");
+        goto done;
+    }
+    if (gb_size(in) != (int64_t)nin * n2) {
+        rc = fail_msg("one gather at a time; window the volume first");
+        goto done;
+    }
+    if (!(ax1.d > 0.0)) {
+        fprintf(stderr, "dispersion: d1=%g must be positive\n", ax1.d);
+        rc = 1;
+        goto done;
+    }
+    nfft = gbcli_has(&a, "pad") ? gbcli_int(&a, "pad", nin) : nin;
+    if (nfft < nin) {
+        fprintf(stderr, "dispersion: pad=%d is shorter than n1=%d\n",
+                nfft, nin);
+        rc = 1;
+        goto done;
+    }
+    df   = 1.0 / ((double)nfft * ax1.d);
+    nf   = nfft / 2 + 1;
+    fmax = gbcli_has(&a, "fmax") ? gbcli_float(&a, "fmax", 0.0)
+                                 : 0.5 / ax1.d;
+    if (fmax < fmin) {
+        fprintf(stderr, "dispersion: fmax=%g is below fmin=%g\n", fmax, fmin);
+        rc = 1;
+        goto done;
+    }
+    kmin = (int)ceil (fmin / df - 1e-9);
+    kmax = (int)floor(fmax / df + 1e-9);
+    if (kmin < 0) kmin = 0;
+    if (kmax > nf - 1) kmax = nf - 1;
+    if (kmax < kmin) {
+        rc = fail_msg("no frequency bin lies between fmin= and fmax=");
+        goto done;
+    }
+    nk = kmax - kmin + 1;
+
+    total = gb_size(in);
+    data  = malloc((size_t)total * sizeof *data);
+    xoff  = malloc((size_t)n2 * sizeof *xoff);
+    hc    = malloc((size_t)nfft * sizeof *hc);
+    spec  = malloc((size_t)n2 * (size_t)nk * 2 * sizeof *spec);
+    panel = malloc((size_t)nk * (size_t)nv * sizeof *panel);
+    plan  = make_rfft_plan((size_t)nfft);
+    if (data == NULL || xoff == NULL || hc == NULL || spec == NULL ||
+        panel == NULL || plan == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    /* the offsets: from x=, or from axis 2 */
+    if (xpath != NULL) {
+        xf = gb_open_read(xpath, &e);
+        if (xf == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
+        if (gb_size(xf) != n2) {
+            fprintf(stderr, "dispersion: x= holds %lld offsets for %d "
+                    "traces\n", (long long)gb_size(xf), n2);
+            rc = 1;
+            goto done;
+        }
+        if (gb_read_floats(xf, xoff, (size_t)n2, &e) < n2) {
+            rc = fail_msg("x= ended early");
+            goto done;
+        }
+        xunit = gb_axis_get(xf, 1).unit;
+    } else {
+        for (j = 0; j < n2; j++) xoff[j] = (float)(ax2.o + j * ax2.d);
+        xunit = ax2.unit;
+    }
+    for (j = 0; j < n2; j++) xoff[j] = fabsf(xoff[j]);
+    for (j = 0; j < n2; j++)
+        for (i = j + 1; i < n2; i++)
+            if (xoff[j] == xoff[i]) {
+                fprintf(stderr, "dispersion: traces %d and %d sit at the "
+                        "same offset %g\n", j, i, xoff[j]);
+                rc = 1;
+                goto done;
+            }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("dispersion", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    /* the spectra of the band, whitened under norm=y; halfcomplex
+     * packing: bin 0 at hc[0], bin k at (hc[2k-1], hc[2k]), nyquist
+     * of an even length alone at hc[n-1]. */
+    for (j = 0; j < n2; j++) {
+        const float *trace = data + (int64_t)j * nin;
+
+        for (i = 0; i < nin;  i++) hc[i] = trace[i];
+        for (i = nin; i < nfft; i++) hc[i] = 0.0;
+        if (rfft_forward(plan, hc, ax1.d) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        for (k = kmin; k <= kmax; k++) {
+            double re, im, mag;
+
+            if (k == 0)                 { re = hc[0];        im = 0.0; }
+            else if (2 * k == nfft)     { re = hc[nfft - 1]; im = 0.0; }
+            else { re = hc[2 * k - 1]; im = hc[2 * k]; }
+            if (norm) {
+                mag = sqrt(re * re + im * im);
+                if (mag > 0.0) { re /= mag; im /= mag; }
+                else           { re = 0.0;  im = 0.0;  }
+            }
+            spec[((int64_t)j * nk + (k - kmin)) * 2]     = re;
+            spec[((int64_t)j * nk + (k - kmin)) * 2 + 1] = im;
+        }
+    }
+
+    /* the transform: for each velocity undo the moveout and sum */
+    dv = (vmax - vmin) / (double)(nv - 1);
+    for (iv = 0; iv < nv; iv++) {
+        double c = vmin + iv * dv;
+
+        for (k = kmin; k <= kmax; k++) {
+            double w  = 2.0 * M_PI * k * df;
+            double sr = 0.0, si = 0.0;
+
+            for (j = 0; j < n2; j++) {
+                double ph = w * xoff[j] / c;
+                double cs = cos(ph), sn = sin(ph);
+                double re = spec[((int64_t)j * nk + (k - kmin)) * 2];
+                double im = spec[((int64_t)j * nk + (k - kmin)) * 2 + 1];
+
+                sr += re * cs - im * sn;
+                si += re * sn + im * cs;
+            }
+            panel[(int64_t)iv * nk + (k - kmin)] =
+                (float)(sqrt(sr * sr + si * si) / (double)n2);
+        }
+    }
+    if (fnorm) {
+        for (k = 0; k < nk; k++) {
+            float m = 0.0f;
+
+            for (iv = 0; iv < nv; iv++)
+                if (panel[(int64_t)iv * nk + k] > m)
+                    m = panel[(int64_t)iv * nk + k];
+            if (m > 0.0f)
+                for (iv = 0; iv < nv; iv++) panel[(int64_t)iv * nk + k] /= m;
+        }
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("dispersion", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("dispersion"), &a, 1, &e) != 0 ||
+        gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("dispersion", &e);
+        goto done;
+    }
+    oax.n     = nk;
+    oax.d     = gb_snap(df);
+    oax.o     = gb_snap(kmin * df);
+    oax.label = "Frequency";
+    if (ax1.unit == NULL || ax1.unit[0] == '\0') oax.unit = NULL;
+    else if (strcmp(ax1.unit, "s") == 0)        oax.unit = "Hz";
+    else {
+        snprintf(unit_buf, sizeof unit_buf, "1/%s", ax1.unit);
+        oax.unit = unit_buf;
+    }
+    if (gb_axis_set(out, 1, oax, &e) != 0) {
+        rc = gbcli_fail("dispersion", &e);
+        goto done;
+    }
+    {
+        char    vunit[128];
+        gb_axis vax;
+
+        vax.n = nv; vax.d = gb_snap(dv); vax.o = vmin;
+        vax.label = "Velocity";
+        if (xunit != NULL && xunit[0] != '\0' &&
+            ax1.unit != NULL && ax1.unit[0] != '\0') {
+            snprintf(vunit, sizeof vunit, "%s/%s", xunit, ax1.unit);
+            vax.unit = vunit;
+        } else {
+            vax.unit = NULL;
+        }
+        if (gb_axis_set(out, 2, vax, &e) != 0) {
+            rc = gbcli_fail("dispersion", &e);
+            goto done;
+        }
+    }
+    if (gb_write_floats(out, panel, (size_t)nk * (size_t)nv, &e) < 0) {
+        rc = gbcli_fail("dispersion", &e);
+        goto done;
+    }
+
+done:
+    free(data);
+    free(xoff);
+    free(hc);
+    free(spec);
+    free(panel);
+    if (plan) destroy_rfft_plan(plan);
+    gb_close(in, &e);
+    gb_close(xf, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("dispersion", &e);
+    gbcli_free(&a);
+    return rc;
+}

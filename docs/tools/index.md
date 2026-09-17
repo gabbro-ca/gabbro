@@ -9,6 +9,7 @@
 | [gbagc](agc.md) | Automatic gain control: divide by the rms in a sliding window. |
 | [gbattr](attr.md) | Report statistics over the values in a file. |
 | [gbbandpass](bandpass.md) | Zero-phase Butterworth bandpass along axis 1. |
+| [gbbeamsteer](beamsteer.md) | The plane-wave dip spectrum of each window: semblance over a slowness grid. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
 | [gbclip](clip.md) | Clip amplitudes to a symmetric or one-sided range. |
 | [gbconvert](convert.md) | Convert between storage formats, the pair named explicitly. |
@@ -21,6 +22,7 @@
 | [gbdeco](deco.md) | Predictive deconvolution along axis 1. |
 | [gbdip](dip.md) | Estimate the local slope field by plane-wave destruction. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
+| [gbdispersion](dispersion.md) | A gather to a frequency by phase-velocity panel, the phase-shift transform. |
 | [gbdix](dix.md) | Interval velocity from rms velocity, and back. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
@@ -41,6 +43,7 @@
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
+| [gbpickdisp](pickdisp.md) | A dispersion curve from a panel: the guided maximum per frequency. |
 | [gbpsd](psd.md) | The one-sided power spectral density of every trace. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
