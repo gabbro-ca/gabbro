@@ -132,9 +132,9 @@ FD number.
 
 ## 4. The verification battery
 
-The phase 6 packet's sect. 2 list stands (registry counts at 60
-since the QC chain landed on 2026-09-16, 56 before it;
-`make segy` and `make plot` in it); whatever gates this phase
+The phase 6 packet's sect. 2 list stands (registry counts at 67
+since the chain tools landed on 2026-09-17, 60 after the QC chain
+on 2026-09-16, 56 before it; `make segy` and `make plot` in it); whatever gates this phase
 adds land in ci with the first kernel commit, per the
 build-the-gate-first rule. The per-tool anchors are
 `passive-suite.md` sect. 4: numpy/scipy reference correlation at
@@ -192,7 +192,11 @@ optional, byte-order conversions never through numpy scalar
    gabbro IO (no obspy), and the straight-ray tomography tool.
 6. **The chain as a flow** on an open dataset (the GSN pair is
    the working candidate), ending in the velocity map. That flow
-   is phase 8's reproducible example, so write it as one.
+   is phase 8's reproducible example, so write it as one. Written
+   2026-09-17 as `gabbro-passive/examples/wa_dnr/` against the WA
+   DNR cubes (`docs/design/wa-dnr-reproduction.md`); the plan
+   review `docs/phase-7-plan-review.md` says what it changed and
+   what still closes the phase.
 7. Carried follow-ups, whenever their triggers fire: the real-IBM
    spot-check on the first format-1 line at hand; the Wendian
    battery when the cluster returns; pet-peeve 18 when the slurm
