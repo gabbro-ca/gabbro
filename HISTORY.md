@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ee5e54f` (2026-09-17) flow: a stat-only first fingerprint for trusted inputs
 - `2b435ad` (2026-09-17) docs: the subset's velocity map, and the review's exit table updated
 - `606b525` (2026-09-17) passive: the python-seam tools honour pack=y
 - `8a8e3e8` (2026-09-17) design: the WA DNR subset run and its comparison with the deliverable

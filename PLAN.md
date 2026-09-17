@@ -201,6 +201,8 @@ The agent MUST NOT:
 - Seismic Un*x source, subject to §3.3.
 - Any Apache-2.0 / BSD / MIT / ISC / Zlib / BSL / Unlicense / CC0 project.
 
+A permissively licensed library (MIT, BSD, Apache-2.0, CC-BY-4.0 per ADR 0017) may be the basis of a derived tool when vendored under `third_party/<name>/` with a manifest and named in the tool's `Provenance:` line; the `Algorithm:` line still cites the literature.
+
 ### 3.3 SU vendoring gate
 
 To vendor any file from SU, ALL must hold, recorded in `third_party/su/MANIFEST.toml`:
@@ -406,6 +408,8 @@ doc     = "Drop length-1 axes from the output."
 
 The `doc` strings are written by us. This is the mechanism that guarantees §3.1's prohibition on copying selfdoc prose is structurally enforced: there is nowhere to paste it.
 
+A tool may hand its work to the python package through the seam (`gbcli_python_tool`) when the algorithm is a translation whose value is in staying close to its source or is sparse linear algebra; such a tool is numpy-only at runtime, writes named outputs, and carries every gate a C tool carries.
+
 ### 5.2 CLI grammar
 
 Every tool accepts both:
@@ -444,7 +448,7 @@ One executable, `gb`, plus argv[0] dispatch. `gbwindow` is a symlink (or a 40-by
 
 **Tier 3 (Phases 7 and 11).** Heavy kernels, GPU. Split by ADR 0015.
 
-*Phase 7, the passive kernels.* GPU cross-correlation and HVSR, in `gabbro-passive`. The CPU passive programs are not Tier 3 at all: they are single-purpose registry tools and land in the core, per `docs/design/passive-suite.md` sect. 3.
+*Phase 7, the passive suite.* A passive program with a GPU backend lands wholly in `gabbro-passive`, its cpu path included, as one tool with two backends; a program with no GPU backend is a core registry tool. The tier lists above describe phases 2 to 5; the registry (`docs/tools/index.md`) is the inventory from phase 7 on.
 
 *Phase 11, the wave and imaging kernels.* FD acoustic/elastic modeling (2D/3D), RTM, ETRI, one-way migration, LSRTM, FWI gradient, in `gabbro-wave`, `gabbro-image`, and `gabbro-inversion` (ADR 0016).
 
@@ -574,6 +578,8 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 1. **`stat` fingerprint** `(dev, inode, size, mtime_ns)` cached in a local SQLite `.gabbro/cache.db`. If it matches, reuse the previously computed content hash. This is what `ccache` and `bazel` do.
 2. **Full content hash** with xxHash3 (multi-GB/s) computed lazily, only when the stat fingerprint misses.
 3. **`--verify=hash`** forces full re-hashing of everything. `--verify=stat` (default) trusts tier 1. `--trust-inputs raw/*.rsf` marks immutable raw data as never-rehashed.
+
+A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed.
 
 For RSF specifically: the header is always hashed in full (it is kilobytes); the binary binary uses the tiering above.
 
@@ -971,13 +977,13 @@ The QC and preprocessing chain, CPU and GPU cross-correlation, correlation post-
 
 CPU programs land as core registry tools through `tool.toml` and codegen. The GPU cross-correlation and HVSR kernels land in `gabbro-passive` (ADR 0014), the first sibling repo scaffolded.
 
-**Exit:** the ambient-noise chain (QC, correlation, stacking, dispersion, picking, tomography) runs end to end under the flow engine on an open continuous dataset and produces a velocity map. CPU and GPU cross-correlation agree to a tolerance stated in the spec. The GPU correlator meets a roofline target stated against a measured roofline for the correlator as built; it does not inherit Phase 11's number, because correlation and FD stencils sit at opposite ends of the arithmetic-intensity scale.
+**Exit:** the ambient-noise chain (QC, correlation, stacking, dispersion, picking, tomography) runs end to end under the flow engine on a real continuous array dataset and produces a velocity map, recorded in the review packet with hashes and commands and committed nowhere. CPU and GPU cross-correlation agree to a tolerance stated in the spec. The GPU correlator meets a roofline target stated against a measured roofline for the correlator as built; it does not inherit Phase 11's number, because correlation and FD stencils sit at opposite ends of the arithmetic-intensity scale.
 
 ### Phase 8: Narrative documentation and reproducible examples
 
 *Reference* documentation is not a phase. It ships with every tool in every prior phase, enforced by the §7.5.3 gates. Phase 8 is narrative and examples.
 
-The five tutorials (§7.5.5), the guide, the migration guide, ≥ 10 reproducible examples running nightly, ADRs backfilled for every decision made in Phases 0 through 7, a paper draft (JOSS or a *Geophysics* software note).
+The five tutorials (§7.5.5), the guide, the migration guide, ≥ 10 reproducible examples running nightly, ADRs backfilled for every decision made in Phases 0 through 7, a paper draft (JOSS or a *Geophysics* software note). The passive chain flow on an open dataset, nightly, is the first of the ten reproducible examples.
 
 **Exit:** a new user with no seismic background goes from `pip install gabbro` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us. Every `[[example]]` in every `tool.toml` passes in CI. The doc coverage gate is at 100%.
 
