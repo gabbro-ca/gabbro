@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `30236a5` (2026-09-17) winselect: two passes over a file, one window in memory
 - `d1817ae` (2026-09-17) psd: one trace in memory at a time
 - `c4d5c0f` (2026-09-17) transp: groups of slices within mem=, out of order past it
 - `2b435ad` (2026-09-17) docs: the subset's velocity map, and the review's exit table updated
