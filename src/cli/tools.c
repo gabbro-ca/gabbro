@@ -2241,6 +2241,127 @@ static const gb_example examples_quantile[] = {
       "pct=150 is not between 0 and 100", 1 },
 };
 
+static const gb_param params_raytomo[] = {
+    { "pairs",     "string", NULL,
+      "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
+      "must be given" },
+    { "nx",        "int",    "none",
+      "cells along x; must be given" },
+    { "ny",        "int",    "none",
+      "cells along y; must be given" },
+    { "dx",        "float",  "the box over nx-2",      "cell width, metres" },
+    { "dy",        "float",  "the box over ny-2",      "cell height, metres" },
+    { "ox",        "float",  "one cell below the box",
+      "the left edge of cell 0, metres" },
+    { "oy",        "float",  "one cell below the box",
+      "the bottom edge of cell 0, metres" },
+    { "vref",      "string", "mean",
+      "the reference velocity the perturbation is about: mean or "
+      "median of each frequency's picks, or a velocity in m/s" },
+    { "reg",       "enum",   "laplacian",
+      "laplacian penalises the 5-point Laplacian with Neumann "
+      "edges; diff the first differences between neighbours" },
+    { "rdamp",     "float",  "0",
+      "the roughness weight, in metres; under epsmode=coverage the "
+      "base weight" },
+    { "epsmode",   "enum",   "fixed",
+      "fixed uses rdamp=; coverage scales it by the picked "
+      "fraction; lcurve picks it per frequency at the L-curve "
+      "corner" },
+    { "corner",    "enum",   "triangle",
+      "epsmode=lcurve: triangle, the point farthest from the chord, "
+      "or curvature" },
+    { "epsmin",    "float",  "0.1",
+      "epsmode=lcurve: the smallest weight swept" },
+    { "epsmax",    "float",  "1000",
+      "epsmode=lcurve: the largest weight swept" },
+    { "neps",      "int",    "25",
+      "epsmode=lcurve: weights in the sweep, log-spaced" },
+    { "ndamp",     "float",  "0",
+      "the norm weight on the slowness perturbation, in metres" },
+    { "niter",     "int",    "200",
+      "CGLS iterations at most" },
+    { "tol",       "float",  "1e-8",
+      "CGLS stops when the relative residual falls below this" },
+    { "minrays",   "int",    "4",
+      "a frequency with fewer picked pairs is written as zeros" },
+    { "vmin",      "float",  "off",
+      "a floor on the output velocity, m/s" },
+    { "vmax",      "float",  "off",
+      "a ceiling on the output velocity, m/s" },
+    { "slowout",   "string", NULL,
+      "where to write the slowness map, s/m, the map's axes" },
+    { "hitsout",   "string", NULL,
+      "where to write the rays per cell, the map's axes" },
+    { "resout",    "string", NULL,
+      "where to write the RMS traveltime residual per frequency: n1 "
+      "= frequency, n2 = 2 (before, after)" },
+    { "epsout",    "string", NULL,
+      "where to write the roughness weight used per frequency: n1 = "
+      "frequency" },
+    { "lcurveout", "string", NULL,
+      "epsmode=lcurve: where to write the curves: n1 = 2 (log10 "
+      "misfit, log10 roughness), n2 = neps, n3 = frequency" },
+};
+static const char desc_raytomo[] =
+    "The last link of the ambient-noise chain (docs/specs/tomography-v1.md).\n"
+    "The input is what pickdisp writes: frequency on axis 1, one column\n"
+    "per pair on axis 2, phase velocity in m/s, zero where a pair has\n"
+    "no pick; pairs= is its pairout=, n1 = 6 (master, receiver, master\n"
+    "x, y, receiver x, y in metres). The map is nx= by ny= cells of\n"
+    "dx= by dy= metres from the edges ox=, oy= (defaults: the stations'\n"
+    "bounding box with a one-cell margin), a station outside the grid\n"
+    "refusing the run. Per frequency, every pair with a pick becomes a\n"
+    "straight ray between its stations with traveltime distance over\n"
+    "velocity; the ray operator holds the length of the ray in each\n"
+    "cell it crosses, exactly, by the crossing method; the unknown is\n"
+    "the slowness perturbation about vref=, the mean (default) or\n"
+    "median of that frequency's picks or a velocity, fitted by CGLS on\n"
+    "the augmented system with a roughness term and ndamp= times the\n"
+    "perturbation itself, stopping at niter= iterations or a relative\n"
+    "residual of tol=. reg=laplacian (default) penalises the 5-point\n"
+    "Laplacian with Neumann edges, the maintainers' practice; reg=diff\n"
+    "the first differences between neighbouring cells. The roughness\n"
+    "weight is rdamp= under epsmode=fixed, rdamp= over the square root\n"
+    "of the picked fraction under epsmode=coverage (sparser\n"
+    "frequencies smoother), or chosen per frequency under\n"
+    "epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=\n"
+    "are each inverted, the misfit and roughness norms drawn as an\n"
+    "L-curve in log-log, and the corner taken by corner=triangle (the\n"
+    "point farthest from the chord between the ends) or\n"
+    "corner=curvature; epsout= writes the weight used per frequency\n"
+    "and lcurveout= the curves. A cell no ray crosses keeps vref=\n"
+    "unless the roughness fills it from its neighbours; hitsout=\n"
+    "counts the rays per cell. A frequency with fewer than minrays=\n"
+    "picked pairs is zeros and said on stderr.\n"
+    "Output: x on axis 1 and y on axis 2 at the cell centres, frequency\n"
+    "on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\n"
+    "given; slowout= the same in s/m; resout= the RMS traveltime\n"
+    "residual per frequency before and after, in seconds. Runs in the\n"
+    "python package (numpy only); the outputs are named files. Float\n"
+    "data only.\n";
+static const char *const usage_raytomo[] = {
+    "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=fixed] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
+    "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
+};
+static const gb_input inputs_raytomo[] = {
+    { "curves.rsf", "one", "float",
+      "the phase-velocity curves from pickdisp, frequency on axis 1 and pairs on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_raytomo[] = {
+    { "One pair a kilometre apart at 1000 m/s: two cells along the ray, both at 1000",
+      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 d1=1 o1=1 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
+      "0:          1000         1000", 0 },
+    { "The grid must be said",
+      "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf out=map.rsf",
+      "nx= must be given", 1 },
+};
+static const char *const refs_raytomo[] = {
+    "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
+    "Boschi, L., and Dziewonski, A. M., 1999, High- and low-resolution images of the Earth's mantle: implications of different approaches to tomographic modeling: Journal of Geophysical Research, 104, 25567-25594.",
+    "Paige, C. C., and Saunders, M. A., 1982, LSQR: an algorithm for sparse linear equations and sparse least squares: ACM Transactions on Mathematical Software, 8, 43-71.",
+};
+
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
       "the output sampling interval; must be given and positive" },
@@ -3436,6 +3557,12 @@ const gb_tool gb_tools[] = {
       inputs_quantile, NP(inputs_quantile),
       examples_quantile, NP(examples_quantile),
       NULL, 0, 0, gb_tool_quantile, NULL },
+    { "raytomo",   "Straight-ray phase-velocity tomography on a grid, one inversion per frequency.",
+      desc_raytomo, usage_raytomo, NP(usage_raytomo),
+      params_raytomo, NP(params_raytomo),
+      inputs_raytomo, NP(inputs_raytomo),
+      examples_raytomo, NP(examples_raytomo),
+      refs_raytomo, NP(refs_raytomo), 0, gb_tool_raytomo, NULL },
     { "resamp",    "Resample axis 1 onto a new grid by linear interpolation.",
       desc_resamp, usage_resamp, NP(usage_resamp),
       params_resamp, NP(params_resamp),

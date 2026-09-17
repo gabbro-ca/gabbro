@@ -50,6 +50,7 @@
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
 | [gbpwsmooth](pwsmooth.md) | Triangle smoothing along the local dip. |
 | [gbquantile](quantile.md) | Percentiles of the whole input, one value per request. |
+| [gbraytomo](raytomo.md) | Straight-ray phase-velocity tomography on a grid, one inversion per frequency. |
 | [gbresamp](resamp.md) | Resample axis 1 onto a new grid by linear interpolation. |
 | [gbreverse](reverse.md) | Reverse one or more axes. |
 | [gbrotate](rotate.md) | Rotate axes cyclically. |

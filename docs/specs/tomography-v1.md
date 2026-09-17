@@ -10,10 +10,15 @@ notebooks for how the inversion is used in practice (the core's
 audit, "The BHP/Ocelot picking work on Wendian"), and the header
 of `Msraytomofd.c` (J. Shragge, March 2026, a gabbro maintainer's
 program in the tree; header read for its interface, body unread,
-per the audit's ruling that it is not what gets ported). The tool
-is `raytomo`, the last link of the ambient-noise chain: pickdisp's
-curves and pair geometry in, a phase-velocity map per frequency
-out.
+per the audit's ruling that it is not what gets ported), then, on
+the maintainer's pointer the same day, the header of
+`Msraytomofd_freg.c` and J. Shragge's technical report on it (April
+2026, the Ocelot workflow): Laplacian roughness with Neumann edges,
+the bad-pick mask, the background from the picks, and per-frequency
+regularization chosen on an L-curve by a triangle corner, which
+this spec adopts as the default form. The tool is `raytomo`, the
+last link of the ambient-noise chain: pickdisp's curves and pair
+geometry in, a phase-velocity map per frequency out.
 
 ## 1. One tool, and where it lands
 
@@ -47,21 +52,32 @@ below the box's minimum, so the defaults put every station inside
 with a one-cell margin). A station of a kept pair outside the grid
 refuses the run (D2).
 
-Inversion: `vref=` (m/s, default the mean of the picked velocities
-at each frequency, seislib's default), `rdamp=` (the roughness
-weight, default 0), `ndamp=` (the norm weight toward the
-reference, default 0), `niter=` (CGLS iterations, 200), `tol=`
-(the relative residual at which CGLS stops, $10^{-8}$), `minrays=`
-(a frequency with fewer picked pairs is written as zeros and said,
-default 4), `vmin=`, `vmax=` (optional floor and ceiling on the
-output velocity, off by default).
+Inversion: `vref=` (`mean` of the picked velocities at each
+frequency, the default and seislib's; `median`, the report's
+`velmode`; or a velocity in m/s), `reg=` (`laplacian`, default, or
+`diff`), `rdamp=` (the roughness weight, default 0), `epsmode=`
+(`fixed`: `rdamp=` as given; `coverage`: `rdamp=` over the square
+root of the picked fraction, the report's rule, so sparse
+frequencies are smoothed more; `lcurve`: chosen per frequency,
+below), `corner=` (`triangle` or `curvature`), `epsmin=`,
+`epsmax=`, `neps=` (0.1, 1000, 25: the log-spaced sweep), `ndamp=`
+(the norm weight toward the reference, default 0), `niter=` (CGLS
+iterations, 200), `tol=` (the relative residual at which CGLS
+stops, $10^{-8}$), `minrays=` (a frequency with fewer picked pairs
+is written as zeros and said, default 4), `vmin=`, `vmax=`
+(optional floor and ceiling on the output velocity, off by
+default).
 
 Outputs: the map, float, `n1` = x (`o1 = ox + dx/2`, the cell
 centres, unit m), `n2` = y likewise, `n3` = frequency (the input's
 axis 1, copied), phase velocity in m/s. `slowout=`: the same in
 s/m. `hitsout=`: rays per cell, float, the same axes. `resout=`:
 float, `n1` = frequency, the RMS traveltime residual after the
-inversion, in seconds, with `n2 = 2` (before, after).
+inversion, in seconds, with `n2 = 2` (before, after). `epsout=`:
+the roughness weight used per frequency. `lcurveout=`: under
+`epsmode=lcurve`, `n1 = 2` ($\log_{10}$ misfit, $\log_{10}$
+roughness), `n2` = `neps=`, `n3` = frequency, the report's
+`lcurve_out`.
 
 ## 3. Definitions, pinned
 
@@ -79,16 +95,18 @@ $t_k = r_k / c_k$:
 2. **The residual** $d_k = t_k - r_k s_0$ with $s_0 = 1/v_{\mathrm{ref}}$,
    seislib's delay formulation: the unknown is the slowness
    perturbation $\delta s$ about a uniform reference.
-3. **The regularization**, seislib's: roughness as the sum of
-   squared first differences between the two cells of every
-   neighbouring pair, $\rho^2 \sum_{\langle ij \rangle}
-   (\delta s_i - \delta s_j)^2$, i.e. the operator
-   $D_x^\top D_x + D_y^\top D_y$; and the norm $\mu^2 \|\delta s\|^2$,
-   with `rdamp=`$\rho$ and `ndamp=`$\mu$ in the units that make
-   the terms commensurate with $\|G\delta s - d\|^2$ (seconds
-   squared; $G$ in metres, $\delta s$ in s/m, so $\rho$ and $\mu$
-   carry metres). The tree's Laplacian form is the alternative
-   (D3).
+3. **The regularization**: roughness $\rho^2 \|L\,\delta s\|^2$
+   with $L$ the 5-point discrete Laplacian under Neumann (zero-flux)
+   edges, the report's form (`reg=laplacian`, default): each
+   cell's neighbours minus as many copies of itself as it has
+   neighbours, self-adjoint, so the normal-equation term is $L^2$;
+   or seislib's first differences, $\rho^2 \sum_{\langle ij
+   \rangle} (\delta s_i - \delta s_j)^2$ (`reg=diff`); and the norm
+   $\mu^2 \|\delta s\|^2$; `rdamp=`$\rho$ and `ndamp=`$\mu$ in the
+   units that make the terms commensurate with
+   $\|G\delta s - d\|^2$ (seconds squared; $G$ in metres,
+   $\delta s$ in s/m, so $\rho$ and $\mu$ carry metres). Only the
+   pairs with a pick enter $G$ and $d$: the report's bad-pick mask.
 4. **The solve**: CGLS on the augmented system
    $$\begin{bmatrix} G \\ \rho D_x \\ \rho D_y \\ \mu I \end{bmatrix}
    \delta s = \begin{bmatrix} d \\ 0 \\ 0 \\ 0 \end{bmatrix},$$
@@ -99,7 +117,21 @@ $t_k = r_k / c_k$:
    clipped to `vmin=`, `vmax=` when given. A cell no ray crosses
    stays at $s_0$ under $\rho = 0$ and is filled by its neighbours
    under $\rho > 0$; `hitsout=` says which is which.
-5. **Per frequency independently**; a frequency with fewer than
+5. **The weight per frequency** (the report's contribution):
+   `epsmode=fixed` uses $\rho$ as given; `coverage` uses
+   $\rho / \sqrt{n_{\mathrm{picked}} / n_{\mathrm{pairs}}}$;
+   `lcurve` inverts once per weight of a log-spaced sweep from
+   `epsmin=` to `epsmax=` in `neps=` steps, records the misfit
+   $\|G\delta s - d\|$ and the roughness $\|L\delta s\|$ (or the
+   first-difference norm) as one point each in $\log_{10}$, and
+   takes the corner: `triangle`, the point farthest from the chord
+   between the sweep's ends (Castellanos and others 2002), the
+   report's recommendation for the gradual arcs of ray tomography;
+   or `curvature`, the maximum of the parametric curve's curvature
+   by central differences, its ends excluded. The final inversion
+   runs at the corner's weight; `epsout=` and `lcurveout=` record
+   it and the sweep.
+6. **Per frequency independently**; a frequency with fewer than
    `minrays=` picked pairs is zeros in every output and said on
    stderr.
 
@@ -136,6 +168,16 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   refuses; `resout=` before and after equal the numpy residuals;
   the output axes are the cell centres and the input frequency
   axis.
+- **R6, the report's additions**: R3 and R4 hold under both
+  `reg=` forms; the Laplacian operator is self-adjoint to
+  $10^{-12}$ and annihilates a constant; on R3's checkerboard with
+  noise added to the traveltimes, `epsmode=lcurve` returns a
+  weight strictly inside the sweep, `lcurveout=` has misfit
+  non-decreasing and roughness non-increasing along the sweep, and
+  the corner's map correlates with the pattern above 0.8;
+  `epsmode=coverage` uses `rdamp=` over the square root of the
+  picked fraction, checked against `epsout=`; `vref=median` equals
+  the median of the picks.
 - **R6, seislib**: not compared directly. seislib works in
   latitude and longitude on a sphere with great-circle rays and
   area-weighted cells; a Cartesian regular grid is a different
@@ -167,10 +209,20 @@ phase).
                 (CGLS/LSQR); the interface after Shragge (2026),
                 sraytomofd, a maintainer's program.
 
+with, after the interface line,
+
+                the Laplacian regularization, the coverage rule,
+                and the per-frequency L-curve after Shragge (2026),
+                sraytomofd_freg and its report; the L-curve after
+                Hansen (1992), SIAM Review 34(4):561-580, its corner
+                after Castellanos, Gomez and Guerra (2002), Applied
+                Numerical Mathematics 43:359-373.
+
 seislib (MIT) was read as the reference implementation and nothing
 of it is carried: an inversion of this form has no implementation
-detail the papers leave out, unlike the picker. No authorship offer
-arises (both maintainers are gabbro's).
+detail the papers leave out, unlike the picker. Shragge's programs
+were read by header and report only; the design is a gabbro
+maintainer's and needs no offer.
 
 ## 7. Papers
 
@@ -182,6 +234,15 @@ arises (both maintainers are gabbro's).
 - Paige, C. C. and Saunders, M. A. (1982). LSQR: an algorithm for
   sparse linear equations and sparse least squares. ACM TOMS 8(1),
   43-71.
+- Hansen, P. C. (1992). Analysis of discrete ill-posed problems by
+  means of the L-curve. SIAM Review 34(4), 561-580.
+- Castellanos, J. L., Gómez, S. and Guerra, V. (2002). The triangle
+  method for finding the corner of the L-curve. Applied Numerical
+  Mathematics 43, 359-373.
+- Shragge, J. (2026). Msraytomofd_freg.c: 2-D straight-ray
+  surface-wave phase velocity tomography with Laplacian smoothing
+  and per-frequency L-curve regularisation. Technical report,
+  Center for Wave Phenomena, April 2026.
 
 ## 8. Decisions taken here, and what is flagged
 
@@ -190,13 +251,16 @@ arises (both maintainers are gabbro's).
 - **D2, a station outside the grid refuses** rather than crediting
   the outside length to the reference slowness silently; the
   defaults put every station inside.
-- **D3, first-difference roughness** (seislib's) rather than the
-  Laplacian of the tree's tool. The two smooth similarly; the
-  first-difference form penalizes every neighbouring pair once and
-  has no edge convention to choose. One operator to swap if the
-  maintainers prefer the Laplacian.
+- **D3, Laplacian roughness by default**, the maintainers' practice
+  in the report, with seislib's first differences as `reg=diff`.
+  Ruled by the maintainer's pointer to the freg versions on
+  2026-09-16; the draft had the first differences by default.
 - **D4, one reference velocity per frequency**, the mean of the
-  picks by default; a reference map is not an input in v1.
+  picks by default, the median or a value by choice; a reference
+  map is not an input in v1.
+- **D6, the L-curve is per frequency and per run**; nothing is
+  shared across frequencies, as in the report. Smoothing along the
+  frequency axis is a later addition if the maps ask for it.
 - **D5, no data weights.** seislib carries a standard deviation
   column it does not yet use; `pickdisp` writes no quality in v1
   (its D6). When it does, a weight column follows here.
