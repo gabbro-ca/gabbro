@@ -166,7 +166,28 @@ fields (README of the example); the tomography weight's units
 (tomography D7); the minimum pair distance in wavelengths and the
 fallback picker's cost (two-station D7).
 
-Next: the flow's last mile (`pickpanel`, `pickdisp`, `raytomo`) on
-this subset, then the full run under the slurm executor with the
-correlator at its streaming shape, and the amplitude constant
-pinned against `ZZ9.rsf` pair by pair.
+**The last mile, the same day.** `pickpanel` on the broadband ZZ
+panel, `pickdisp` on the ZZ block (`dmin=1000`, `tier=auto`: the
+ridge alone kept no pair on 24 windows, the fallback kept 41 of 66),
+`raytomo` under the L-curve swept from $10^2$ to $10^7$: 1 min 37 s
+for the four tasks, and a map. The first twelve stations sit nearly
+on a line (the grid's cells are 174 m by 17 m), so the map is a
+profile, but the chain is closed on real data:
+
+| frequency | pairs picked | pick median | map median over hit cells | weight chosen |
+|---|---:|---:|---:|---:|
+| 0.51 Hz | 38 | 1371 m/s | 1373 m/s | 3560 |
+| 1.01 Hz | 38 | 1324 m/s | 1309 m/s | 2400 |
+| 1.51 Hz | 30 | 1472 m/s | 1522 m/s | 1610 |
+| 2.01 Hz and above | 8 to 9 | 2400 to 2800 m/s | tracks the picks | 2400 to 3560 |
+
+Below 1.5 Hz the picks are dense and the map follows them; above
+2 Hz eight pairs at 2400 to 2800 m/s on 24 windows are not to be
+read as a velocity, and the full run decides. Two more findings on
+the way: the python-seam tools ignored the launcher's `pack=y`
+(fixed in the core the same hour), and `tier=1` alone is not enough
+on a day of windows.
+
+Next: the full run under the slurm executor with the correlator at
+its streaming shape, the amplitude constant pinned against
+`ZZ9.rsf` pair by pair, and the map on the whole array.
