@@ -6,7 +6,7 @@
 Keep the windows whose rms sits below a global threshold.
 
 ```sh
-gbwinselect [keep=60] [thresh=...] [stat=rms] [lta=120] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf
+gbwinselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf
 gbwinselect keep=60 < win.rsf > kept.rsf
 ```
 
@@ -49,6 +49,7 @@ Float data only; run dd first for anything else.
 | `thresh=` | float | none | the level in amplitude units instead of a percentile; overrides keep= |
 | `stat=` | enum | rms | rms ranks windows by their rms; stalta by rms over the mean rms of the lta= windows around them |
 | `lta=` | int | 120 | stat=stalta: windows in the long-term average, centred on each window and clipped at the ends |
+| `drop=` | string | `-` | an int file of window indices to exclude before the level is set |
 | `keepout=` | string | `-` | where to write the surviving windows' original indices: int, n1 = survivors |
 | `rmsout=` | string | `-` | where to write the statistic the selection used, rms or ratio, in input order: float, n1 = windows |
 

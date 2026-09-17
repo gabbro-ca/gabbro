@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -46,6 +46,7 @@ _gb_params() {
     dd) echo "type= form= data_format=" ;;
     deburst) echo "domain= pct= thresh= clip= back= rect= ratio= niter= tol=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
+    detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout=" ;;
     dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
     dispersion) echo "vmin= vmax= nv= fmin= fmax= x= norm= fnorm= pad=" ;;
@@ -68,6 +69,7 @@ _gb_params() {
     mutter) echo "t0= slope= v0= x0= tlen= inner=" ;;
     nmo) echo "v= vel= str=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
+    offgather) echo "recs= doff= maxoff= maxgap= minfold= norm= foldout= stackout=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
     pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= tier= xstep= nstep= maxiter= minpicks= block= pairout= zcout=" ;;
     pickpanel) echo "f0= corr= qmin= vmin= vmax= qout=" ;;
@@ -95,7 +97,7 @@ _gb_params() {
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
-    winselect) echo "keep= thresh= stat= lta= keepout= rmsout=" ;;
+    winselect) echo "keep= thresh= stat= lta= drop= keepout= rmsout=" ;;
     esac
 }
 
@@ -130,6 +132,7 @@ complete -o nospace -o filenames -F _gb_complete gbcut
 complete -o nospace -o filenames -F _gb_complete gbdd
 complete -o nospace -o filenames -F _gb_complete gbdeburst
 complete -o nospace -o filenames -F _gb_complete gbdeco
+complete -o nospace -o filenames -F _gb_complete gbdetrend
 complete -o nospace -o filenames -F _gb_complete gbdip
 complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbdispersion
@@ -152,6 +155,7 @@ complete -o nospace -o filenames -F _gb_complete gbmath
 complete -o nospace -o filenames -F _gb_complete gbmutter
 complete -o nospace -o filenames -F _gb_complete gbnmo
 complete -o nospace -o filenames -F _gb_complete gbnoise
+complete -o nospace -o filenames -F _gb_complete gboffgather
 complete -o nospace -o filenames -F _gb_complete gbpad
 complete -o nospace -o filenames -F _gb_complete gbpickdisp
 complete -o nospace -o filenames -F _gb_complete gbpickpanel

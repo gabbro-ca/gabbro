@@ -1,0 +1,344 @@
+/* the offgather tool: Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ * Algorithm:  after Shragge and Girard (2026), Mxcorr_offset_gather, the
+ *             maintainers' own design.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "fmt.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "offgather: %s\n", msg);
+    return 1;
+}
+
+static int cmp_double(const void *pa, const void *pb)
+{
+    double a = *(const double *)pa, b = *(const double *)pb;
+
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+int gb_tool_offgather(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *in = NULL, *rf = NULL, *out = NULL, *ff = NULL, *sf = NULL;
+    float      *slab = NULL, *xy = NULL, *acc = NULL, *fold = NULL, *stk = NULL, *ft = NULL;
+    double     *dist = NULL, *srt = NULL;
+    const char *rpath, *fpath, *spath;
+    gb_axis     ax1, ax3, oax;
+    double      doff, maxoff;
+    int         nd, nlag, nr, nm, nblk, nbin, maxgap, minfold, norm;
+    int         b, m, r, ib, i, rc = 0;
+    int64_t     nnz, plane;
+    size_t      per;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("offgather"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("offgather", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("offgather"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("offgather %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("offgather"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    rpath   = gbcli_str (&a, "recs", NULL);
+    fpath   = gbcli_str (&a, "foldout", NULL);
+    spath   = gbcli_str (&a, "stackout", NULL);
+    maxgap  = gbcli_int (&a, "maxgap", 0);
+    minfold = gbcli_int (&a, "minfold", 1);
+    norm    = gbcli_bool(&a, "norm", 0);
+    if (rpath == NULL) {
+        rc = fail_msg("recs= must be given, the station coordinates");
+        goto done;
+    }
+    if (maxgap < 0 || minfold < 1) {
+        rc = fail_msg("need maxgap not negative and minfold at least 1");
+        goto done;
+    }
+    if (gbcli_has(&a, "doff") && !(gbcli_float(&a, "doff", 0.0) > 0.0)) {
+        rc = fail_msg("doff= must be positive");
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+    nd = gb_ndim(in);
+    if (nd < 3) {
+        rc = fail_msg("the volume needs lag, receivers, and masters on axes 1 to 3");
+        goto done;
+    }
+    ax1  = gb_axis_get(in, 1);
+    ax3  = gb_axis_get(in, 3);
+    nlag = ax1.n;
+    nr   = gb_axis_get(in, 2).n;
+    nm   = ax3.n;
+    nblk = (int)(gb_size(in) / ((int64_t)nlag * nr * nm));
+    if (nm != nr) {
+        fprintf(stderr, "offgather: every station must be a master: n3=%d but n2=%d\n", nm, nr);
+        rc = 1;
+        goto done;
+    }
+    rf = gb_open_read(rpath, &e);
+    if (rf == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
+    if (gb_axis_get(rf, 1).n != 2 || gb_size(rf) != 2 * (int64_t)nr) {
+        fprintf(stderr, "offgather: recs= must be n1=2 by n2=%d\n", nr);
+        rc = 1;
+        goto done;
+    }
+    xy = malloc((size_t)nr * 2 * sizeof *xy);
+    dist = malloc((size_t)nr * (size_t)nr * sizeof *dist);
+    srt  = malloc((size_t)nr * (size_t)nr * sizeof *srt);
+    if (xy == NULL || dist == NULL || srt == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if (gb_read_floats(rf, xy, (size_t)nr * 2, &e) < 2 * nr) {
+        rc = fail_msg("recs= ended early");
+        goto done;
+    }
+    nnz = 0;
+    for (m = 0; m < nr; m++)
+        for (r = 0; r < nr; r++) {
+            double d = hypot((double)xy[2 * r] - xy[2 * m], (double)xy[2 * r + 1] - xy[2 * m + 1]);
+
+            dist[(size_t)m * (size_t)nr + (size_t)r] = d;
+            if (d > 0.0) srt[nnz++] = d;
+        }
+    if (nnz == 0) {
+        rc = fail_msg("every pair has zero offset");
+        goto done;
+    }
+    qsort(srt, (size_t)nnz, sizeof *srt, cmp_double);
+    if (gbcli_has(&a, "doff")) {
+        doff = gbcli_float(&a, "doff", 0.0);
+    } else {
+        double pos = 0.10 * (double)(nnz - 1);
+        int64_t lo = (int64_t)floor(pos);
+
+        doff = lo >= nnz - 1 ? srt[nnz - 1] : srt[lo] + (pos - (double)lo) * (srt[lo + 1] - srt[lo]);
+        fprintf(stderr, "offgather: doff=%g, the 10th percentile of the pair distances\n", doff);
+    }
+    maxoff = gbcli_has(&a, "maxoff") ? gbcli_float(&a, "maxoff", 0.0) : srt[nnz - 1];
+    if (!(maxoff > 0.0)) {
+        rc = fail_msg("maxoff= must be positive");
+        goto done;
+    }
+    nbin = (int)floor(maxoff / doff + 0.5) + 1;         /* the bin maxoff rounds to */
+
+    per   = (size_t)nlag * (size_t)nr;                  /* one master slice */
+    plane = (int64_t)nlag * nr * nbin;                  /* one block's gather */
+    slab  = malloc(per * sizeof *slab);
+    acc   = calloc((size_t)plane * (size_t)nblk, sizeof *acc);
+    fold  = calloc((size_t)nr * (size_t)nbin, sizeof *fold);
+    if (slab == NULL || acc == NULL || fold == NULL) { rc = fail_msg("out of memory"); goto done; }
+
+    /* the gather: one master slice at a time, every block */
+    for (b = 0; b < nblk; b++) {
+        for (m = 0; m < nm; m++) {
+            if (gb_read_floats(in, slab, per, &e) < (ssize_t)per) {
+                rc = gb_error_ok(&e) ? fail_msg("the input ended early") : gbcli_fail("offgather", &e);
+                goto done;
+            }
+            for (r = 0; r < nr; r++) {
+                double d = dist[(size_t)m * (size_t)nr + (size_t)r];
+                float *dst;
+
+                if (d > maxoff) continue;
+                ib = (int)floor(d / doff + 0.5);
+                if (ib >= nbin) continue;
+                dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                for (i = 0; i < nlag; i++) dst[i] += slab[(size_t)r * (size_t)nlag + (size_t)i];
+                if (b == 0) fold[(size_t)r * (size_t)nbin + (size_t)ib] += 1.0f;
+            }
+        }
+    }
+    for (b = 0; b < nblk; b++)
+        for (r = 0; r < nr; r++)
+            for (ib = 0; ib < nbin; ib++) {
+                float  f   = fold[(size_t)r * (size_t)nbin + (size_t)ib];
+                float *dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+
+                if (f >= (float)minfold) {
+                    for (i = 0; i < nlag; i++) dst[i] /= f;
+                } else {
+                    for (i = 0; i < nlag; i++) dst[i] = 0.0f;
+                }
+            }
+    for (r = 0; r < nr; r++)
+        for (ib = 0; ib < nbin; ib++)
+            if (fold[(size_t)r * (size_t)nbin + (size_t)ib] < (float)minfold)
+                fold[(size_t)r * (size_t)nbin + (size_t)ib] = 0.0f;
+
+    /* gaps of at most maxgap empty bins between filled ones, per receiver */
+    if (maxgap > 0) {
+        for (r = 0; r < nr; r++) {
+            int prev = -1;
+
+            for (ib = 0; ib < nbin; ib++) {
+                if (fold[(size_t)r * (size_t)nbin + (size_t)ib] <= 0.0f) continue;
+                if (prev >= 0 && ib - prev - 1 >= 1 && ib - prev - 1 <= maxgap) {
+                    int g;
+
+                    for (g = prev + 1; g < ib; g++) {
+                        double w = (double)(g - prev) / (double)(ib - prev);
+
+                        for (b = 0; b < nblk; b++) {
+                            const float *lo = acc + (size_t)b * (size_t)plane + ((size_t)prev * (size_t)nr + (size_t)r) * (size_t)nlag;
+                            const float *hi = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                            float       *dst = acc + (size_t)b * (size_t)plane + ((size_t)g * (size_t)nr + (size_t)r) * (size_t)nlag;
+
+                            for (i = 0; i < nlag; i++)
+                                dst[i] = (float)((1.0 - w) * lo[i] + w * hi[i]);
+                        }
+                    }
+                }
+                prev = ib;
+            }
+        }
+    }
+    if (norm) {
+        for (b = 0; b < nblk; b++)
+            for (ib = 0; ib < nbin; ib++)
+                for (r = 0; r < nr; r++) {
+                    float *dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+                    double ss = 0.0;
+
+                    for (i = 0; i < nlag; i++) ss += (double)dst[i] * dst[i];
+                    if (ss > 0.0) {
+                        double s = sqrt(ss / nlag);
+
+                        for (i = 0; i < nlag; i++) dst[i] = (float)(dst[i] / s);
+                    }
+                }
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("offgather"), &a, 1, &e) != 0 ||
+        gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("offgather", &e);
+        goto done;
+    }
+    oax.n = nbin; oax.d = gb_snap(doff); oax.o = 0.0; oax.label = "Offset"; oax.unit = "m";
+    if (gb_axis_set(out, 3, oax, &e) != 0 ||
+        gb_write_floats(out, acc, (size_t)plane * (size_t)nblk, &e) < 0) {
+        rc = gbcli_fail("offgather", &e);
+        goto done;
+    }
+    if (fpath != NULL) {
+        gb_axis fx, fy;
+
+        fx.n = nr; fx.d = 1.0; fx.o = 0.0; fx.label = "Receiver"; fx.unit = NULL;
+        fy = oax;
+        ft = malloc((size_t)nr * (size_t)nbin * sizeof *ft);
+        if (ft == NULL) { rc = fail_msg("out of memory"); goto done; }
+        for (ib = 0; ib < nbin; ib++)                 /* receivers fastest */
+            for (r = 0; r < nr; r++)
+                ft[(size_t)ib * (size_t)nr + (size_t)r] = fold[(size_t)r * (size_t)nbin + (size_t)ib];
+        ff = gb_open_write(fpath, &e);
+        if (ff == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
+        if (gbcli_stamp(ff, gb_tool_find("offgather"), &a, 1, &e) != 0 ||
+            gb_axis_set(ff, 1, fx, &e) != 0 || gb_axis_set(ff, 2, fy, &e) != 0 ||
+            gb_write_floats(ff, ft, (size_t)nr * (size_t)nbin, &e) < 0) {
+            rc = gbcli_fail("offgather", &e);
+            goto done;
+        }
+    }
+    if (spath != NULL) {
+        gb_axis sax;
+
+        stk = calloc((size_t)nlag * (size_t)nbin * (size_t)nblk, sizeof *stk);
+        if (stk == NULL) { rc = fail_msg("out of memory"); goto done; }
+        for (b = 0; b < nblk; b++)
+            for (ib = 0; ib < nbin; ib++) {
+                int    cnt = 0;
+                float *dst = stk + ((size_t)b * (size_t)nbin + (size_t)ib) * (size_t)nlag;
+
+                for (r = 0; r < nr; r++) {
+                    const float *src = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
+
+                    if (fold[(size_t)r * (size_t)nbin + (size_t)ib] <= 0.0f) continue;
+                    cnt++;
+                    for (i = 0; i < nlag; i++) dst[i] += src[i];
+                }
+                if (cnt > 0) for (i = 0; i < nlag; i++) dst[i] /= (float)cnt;
+            }
+        sf = gb_open_write(spath, &e);
+        if (sf == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
+        sax = gb_axis_get(in, 4);
+        if (nd < 4) { sax.n = 1; sax.d = 1.0; sax.o = 0.0; sax.label = NULL; sax.unit = NULL; }
+        if (gbcli_stamp(sf, gb_tool_find("offgather"), &a, 1, &e) != 0 ||
+            gb_copy_meta(in, sf, &e) != 0 ||
+            gb_axis_set(sf, 2, oax, &e) != 0 ||
+            gb_axis_set(sf, 3, sax, &e) != 0) {
+            rc = gbcli_fail("offgather", &e);
+            goto done;
+        }
+        if (nd >= 4) {
+            gb_axis one;
+
+            one.n = 1; one.d = 1.0; one.o = 0.0; one.label = NULL; one.unit = NULL;
+            if (gb_axis_set(sf, 4, one, &e) != 0) { rc = gbcli_fail("offgather", &e); goto done; }
+        }
+        if (gb_write_floats(sf, stk, (size_t)nlag * (size_t)nbin * (size_t)nblk, &e) < 0) {
+            rc = gbcli_fail("offgather", &e);
+            goto done;
+        }
+    }
+
+done:
+    free(slab); free(xy); free(acc); free(fold); free(stk); free(dist); free(srt); free(ft);
+    gb_close(in, &e);
+    gb_close(rf, &e);
+    gb_close(ff, &e);
+    gb_close(sf, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("offgather", &e);
+    gbcli_free(&a);
+    return rc;
+}

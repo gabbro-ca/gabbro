@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "65" \
+check "list names every tool" "67" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1572,6 +1572,38 @@ check "winselect refuses an unknown stat" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect stat=median > /dev/null 2>&1; echo $?)"
 check "winselect refuses keep=0" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect keep=0 > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=1 mag=0 | "$GB"dd type=int > "$WORK/ws_drop.rsf"
+check "winselect drop= excludes a window before the level is set" \
+    "   0:             2            2            3            3" \
+    "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect drop="$WORK/ws_drop.rsf" keep=100 | "$GB"disfil)"
+"$GB"spike n1=1 mag=7 | "$GB"dd type=int > "$WORK/ws_drop7.rsf"
+check "winselect refuses a drop= index outside the axis" "1" \
+    "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect drop="$WORK/ws_drop7.rsf" > /dev/null 2>&1; echo $?)"
+
+# ---- detrend -------------------------------------------------------
+# a line is its own spline trend: nothing is left; and two knots must fit.
+check "detrend takes a line out to the last sample" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"math n1=10 d1=1 result="2*x1+1" | "$GB"detrend knot=3 smooth=0 | "$GB"disfil | head -1)"
+check "detrend type=gauss takes a constant out to roundoff" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"math n1=10 d1=1 result="3" | "$GB"detrend type=gauss smooth=2 | "$GB"math result="floor(abs(input)*1e6)" | "$GB"disfil | head -1)"
+check "detrend refuses a trace shorter than two knots" "1" \
+    "$("$GB"spike n1=10 d1=1 | "$GB"detrend knot=20 smooth=0 > /dev/null 2>&1; echo $?)"
+
+# ---- offgather -----------------------------------------------------
+# two stations 100 m apart: bin 0 holds each self-pair (1 for station
+# 0, 7 for station 1), bin 1 the cross-pair, one trace per receiver.
+"$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > "$WORK/og_recs.rsf"
+check "offgather puts each pair in its receiver's offset bin" \
+    "   0:             0            1            0            0            7" \
+    "$("$GB"spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 | "$GB"offgather recs="$WORK/og_recs.rsf" doff=100 | "$GB"disfil | head -1)"
+check "offgather offset axis is from 0 by doff in metres" 'label3="Offset" unit3="m"' \
+    "$("$GB"spike n1=3 n2=2 n3=2 | "$GB"offgather recs="$WORK/og_recs.rsf" doff=100 | "$GB"in | grep -o 'label3="Offset" unit3="m"')"
+check "offgather refuses a missing recs=" "1" \
+    "$("$GB"spike n1=3 n2=2 n3=2 | "$GB"offgather doff=100 > /dev/null 2>&1; echo $?)"
+check "offgather refuses masters that are not every station" "1" \
+    "$("$GB"spike n1=3 n2=3 n3=2 | "$GB"offgather recs="$WORK/og_recs.rsf" > /dev/null 2>&1; echo $?)"
 
 # ---- deburst -------------------------------------------------------
 # a spike at zero has a flat spectrum of ones, so thresh=0.5 halves it;
