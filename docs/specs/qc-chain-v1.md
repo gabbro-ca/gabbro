@@ -2,7 +2,35 @@
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
-four tools are held to, and real data holds the veto. Sources: the
+four tools are held to, and real data holds the veto.
+**2026-09-16, later the same day: the four tools are built, Q1 to
+Q5 are green in the reference suite, and the real-data anchor Q6
+waits on the dataset.**
+
+**Corrections of 2026-09-16, from building the tools the same
+day.** Recorded inline at their sections, dated, in the tradition
+the segy and correlator specs set:
+
+1. *The time-domain pass is one pass* (sect. 5): the drafted
+   iteration to $\max a \le R(1 + \texttt{tol})$ chases a fixed
+   point that need not exist. A sample's envelope is held above
+   $R$ by its neighbours' Hilbert leakage, and gaining that sample
+   changes nothing; on Q3's fixture the maximum envelope after 200
+   passes sits 7 percent above $R$ with 37 samples still above it.
+   `niter=` defaults to 1 and Q3 asserts what one pass does
+   sample by sample.
+2. *The taper's consequence in an event-dominated window*
+   (sect. 3, D8): tapering the excess brings the ends to zero
+   excess, and when the event dominates the stack's RMS the 80th
+   percentile of the excess is negative, so the ends are masked
+   with the event. A quiet window's ends survive. Q1 asserts both.
+3. *`winselect` compacts axis 3 only* (sect. 4, D7): an axis
+   beyond 3 with more than one index is refused rather than
+   flattened, since a compacted flat index has no honest header.
+4. *Memory*: all four hold the input in memory, as the core's
+   other tools do; the drafted streaming sentences are gone.
+
+Sources: the
 core's `docs/design/cwp-cteam-audit.md` ("The keystone source:
 Girard (2019)", its chapter map and the provenance line for the QC
 tools), `docs/design/passive-suite.md` sect. 2 and 4, and the
@@ -121,14 +149,22 @@ trace of receiver $j$ and $n_2$ receivers:
    `n2` = windows, one trace per window, so a QC panel can show
    what was removed.
 
+*Correction 2, 2026-09-16.* Step 4 brings the ends of $S_1$ to
+zero excess, which is above $P_{\mathrm{hi}}$ whenever the event
+dominates $s$ (then most of the window sits below its own RMS and
+$P_{\mathrm{hi}} < 0$): such a window loses its ends along with
+the event. A quiet window has $P_{\mathrm{lo}} > 0$ and keeps
+them. Recorded as D8, with the alternative that would keep the
+ends in every window.
+
 Parameters: `pct` (float, 20, refused outside $0 < p < 100$),
 `ramp` (float, 10, refused if negative or if $p + r \ge 100$),
 `len` (int, 150, refused if negative or if $2L > n_1$), `rect`
 (int, 1), `maskout` (file, none). `pct=0` is refused rather than
 producing an identity pass.
 
-Memory: one window at a time, streamed along the window axis; the
-tool never holds the volume.
+Memory: the volume, as the core's other tools hold their input
+(correction 4).
 
 ## 4. `winselect`, step 2
 
@@ -162,8 +198,11 @@ diagnostic is never lost to the refusal. The short-term over
 long-term average ranking the thesis mentions is not part of the
 selection in v1 (D2).
 
-Memory: two passes over the input when it is a file (RMS, then
-copy); stdin is read once into memory, which the description says.
+Memory: the volume (correction 4). *Correction 3, 2026-09-16*: the
+windows are axis 3 and only axis 3; an axis beyond it with more
+than one index is refused with the advice to `put` or `transp`
+first, since compacting a flattened index leaves axes 3 and 4
+saying something false.
 
 ## 5. `deburst`, steps 3 and 4
 
@@ -189,13 +228,22 @@ $a$ below.
 **`domain=time`.** $a(t) = |x + i\,\mathcal{H}x|$, the envelope
 (as `envelope`). $R$ is the `pct=`-th percentile of $a$ over the
 trace (default 70), or `thresh=` in amplitude units when given
-(overrides `pct=`). $x \leftarrow x\,g$. Because the envelope of a
-gained trace is not the gained envelope, the pass repeats on its
-own output, $R$ held fixed from the first pass, until
-$\max_t a(t) \le R\,(1 + \texttt{tol})$ or `niter=` passes
-(default 10, `tol=` default $10^{-3}$); this is the iteration in
-"iteratively reweighted". A trace whose envelope is nowhere above
-$R$ passes through bit-identical.
+(overrides `pct=`). $x \leftarrow x\,g$, one pass. A trace whose envelope is nowhere
+above $R$ passes through bit-identical. `niter=` (default 1)
+repeats the pass on its own output with $R$ held from the first,
+stopping early once $\max_t a(t) \le R\,(1 + \texttt{tol})$
+(`tol=` default $10^{-3}$).
+
+*Correction 1, 2026-09-16.* The draft iterated by default until
+the envelope sat within `tol=` of $R$, reading that as the
+"iteratively" of the thesis. It does not get there: the envelope
+of a gained trace is not the gained envelope, and a sample whose
+envelope is held above $R$ by its neighbours' Hilbert leakage is
+not lowered by gaining it. On Q3's fixture the maximum envelope
+falls from 11.9 to 2.08 in one pass and stalls near 1.62 against
+$R = 1.51$, with 37 samples above $R$ after 200 passes. One pass
+is the operator the thesis describes sample by sample; further
+passes are a choice, and `--help` says so.
 
 **`domain=freq`.** $X = \mathcal{F}x$ (real-to-complex, `n1/2+1`
 bins), $a(f) = |X(f)|$, the thesis's eq 3.10; $R$ is the
@@ -208,7 +256,7 @@ The threshold is global over the trace's spectrum (D4).
 
 Parameters: `domain` (enum `time|freq`, no default: it must be
 said), `pct` (float, 70, refused outside $0 < p < 100$), `thresh`
-(float, none), `niter` (int, 10, refused below 1), `tol` (float,
+(float, none), `niter` (int, 1, refused below 1), `tol` (float,
 $10^{-3}$, refused if negative). Any `n1` is accepted; the
 transform is PocketFFT's, never FFTW (the phase's standing ban).
 
@@ -255,14 +303,16 @@ one executable example per tool, all in ci with the first tool
 commit (build the gate first).
 
 - **Q1, `eventmask`**: Gaussian noise (fixed seed) on 16 receivers
-  plus one coherent event of known onset across every trace.
-  Against the numpy construction of sect. 3 elementwise at
-  `rtol=1e-6`; the mask is exactly 1 over the first and last
-  `len=` samples; the event's samples are exactly zero; the count
-  of zeroed samples is `pct` percent of $n_1$ within one; a window
-  with no event masks its loudest 20 percent all the same (the
-  method's own behaviour, pinned so nobody "fixes" it); `pct=0`
-  refuses.
+  in two windows, one with a coherent event of known onset across
+  every trace. Against the numpy construction of sect. 3
+  elementwise at `rtol=1e-6`, the mask likewise; the event's
+  samples are exactly zero; the count of zeroed samples is `pct`
+  percent of $n_1$ within one in both windows (the quiet window
+  masks its loudest 20 percent all the same: the method's own
+  behaviour, pinned so nobody "fixes" it); the quiet window's
+  first and last samples are exactly one and the event-dominated
+  window's are exactly zero (correction 2); `pct=0` and
+  `pct+ramp=100` refuse.
 - **Q2, `winselect`**: windows scaled to prescribed RMS values;
   `keep=60` keeps exactly the survivors numpy's percentile rule
   names, including a deliberate tie at the threshold; survivors are
@@ -271,12 +321,15 @@ commit (build the gate first).
   `thresh=` reproduces `keep=` when handed the same percentile;
   keeping nothing refuses after `rmsout=` exists.
 - **Q3, `deburst domain=time`**: a band-limited noise trace plus
-  a spike burst of ten times the noise RMS. Against the numpy
-  iteration of sect. 5 at `rtol=1e-6`; the output envelope's
-  maximum is at most $R(1 + \texttt{tol})$; away from the burst
-  (envelope below $R$ at every pass) samples are exact; a trace
-  entirely below $R$ is bit-identical; the same trace through
-  `thresh=` at the percentile value matches `pct=` exactly.
+  a spike burst of ten times the noise RMS. At `niter=1` and
+  `niter=5`, against the numpy iteration of sect. 5 at
+  `rtol=1e-6`; every sample whose envelope exceeded $R$ is
+  $x\,R/a$ to `rtol=1e-6` and every sample below $R$ at every
+  pass is exact; the burst's envelope after one pass sits within
+  one percent of $R$; a trace entirely below $R$ is bit-identical;
+  the same trace through `thresh=` at the percentile value matches
+  `pct=` exactly (correction 1 replaced the drafted
+  maximum-envelope assertion).
 - **Q4, `deburst domain=freq`**: broadband noise plus a strong
   sinusoid at a bin-centered frequency. The sinusoid's bin falls to
   exactly $R$ in magnitude; every bin's phase is preserved to
@@ -351,7 +404,7 @@ dated note at the top of this spec, the correlator's tradition.
   long-term average "to prioritise high-energy windows for
   removal" is not applied; the operative criterion in both texts is
   the global RMS threshold, and v1 implements only that.
-- **D3, the deburst operator is the envelope clip, iterated.** The
+- **D3, the deburst operator is the envelope clip, one pass.** The
   clause "reduced to the selected value without clipping, while
   those with lower amplitudes are unaffected" is taken literally:
   gain $\min(1, R/a)$, so the envelope becomes $\min(a, R)$ and the
@@ -374,11 +427,21 @@ dated note at the top of this spec, the correlator's tradition.
 - **D6, no windowing tool in v1.** `put` and `transp` build the
   windowed volume from a continuous cube; overlap and many-file
   archives wait for the flow to show what they need.
-- **D7, the window axis is the last axis.** So a 4-D volume with
-  components on axis 4 is treated as $n_3 n_4$ windows by
-  `winselect` and `eventmask`; a component-aware layout is the
-  correlator's concern, not this chain's, and the flow transposes
-  if it must.
+- **D7, the window axis.** `eventmask` treats every index beyond
+  axis 2 as a window, so a 4-D volume with components on axis 4
+  masks $n_3 n_4$ windows; `winselect` selects along axis 3 alone
+  and refuses a populated axis beyond it (correction 3). A
+  component-aware layout is the correlator's concern, not this
+  chain's, and the flow transposes if it must.
+- **D8, what the taper is applied to** (correction 2). v1 tapers
+  the excess $S_1$, the literal reading, so the ends rest at zero
+  excess: kept in a quiet window, masked in an event-dominated one
+  along with the event that `winselect` then removes anyway. The
+  alternative that keeps the ends everywhere is to taper the
+  positive part $\max(S_1, 0)$ and take the percentiles of that;
+  it changes the quiet-window count of zeroed samples not at all
+  and the event-dominated window's to "everything above the RMS".
+  One line in the tool and in Q1's reference if chosen.
 - **The mask is a mean over receivers, not a sum**, so `maskout=`
   and `thresh=`-style parameters stay in the data's units.
 - **A quiet window still loses its loudest `pct` percent** under
