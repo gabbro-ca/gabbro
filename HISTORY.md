@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6319f1d` (2026-09-16) raytomo: straight-ray phase-velocity tomography, the chain's last link
 - `322ef1c` (2026-09-16) tests: R1 to R6, the tomography anchors, before the tool
 - `030b64c` (2026-09-16) spec: straight-ray phase-velocity tomography, before its code
 - `11df77e` (2026-09-16) dependency-policy: the CUDA runtime and cuFFT, for the siblings' cuda backends
