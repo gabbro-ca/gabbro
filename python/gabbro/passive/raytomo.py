@@ -345,6 +345,9 @@ def invert(G, sel, dist, tt, nx, ny, s0, rdamp, ndamp, niter, tol, reg='laplacia
 def main(argv):
     try:
         opt, pos = parse_args(argv)
+        ## the launcher's pack=y packs every output; anything else
+        ## leaves the datapath rule to the writer
+        pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []
         files += pos
         out = opt.get('out')
@@ -487,26 +490,26 @@ def main(argv):
             fax = rsf.Axis(nfreq, ax[0].d, ax[0].o, ax[0].label or 'Frequency', ax[0].unit or 'Hz')
             xax = rsf.Axis(nx, dx, ox + 0.5 * dx, 'x', 'm')
             yax = rsf.Axis(ny, dy, oy + 0.5 * dy, 'y', 'm')
-            with rsf.create(out, [xax, yax, fax], dtype='float32', history=line) as g:
+            with rsf.create(out, [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
                 g.array[:] = vel.reshape(nfreq, ny, nx).astype('=f4')
             if opt.get('slowout'):
-                with rsf.create(opt['slowout'], [xax, yax, fax], dtype='float32', history=line) as g:
+                with rsf.create(opt['slowout'], [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = slo.reshape(nfreq, ny, nx).astype('=f4')
             if opt.get('hitsout'):
-                with rsf.create(opt['hitsout'], [xax, yax, fax], dtype='float32', history=line) as g:
+                with rsf.create(opt['hitsout'], [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = hits.reshape(nfreq, ny, nx).astype('=f4')
             if opt.get('resout'):
                 with rsf.create(opt['resout'], [fax, rsf.Axis(2, 1.0, 0.0, 'Stage', None)],
-                                dtype='float32', history=line) as g:
+                                dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = res.T.astype('=f4')
             if opt.get('epsout'):
-                with rsf.create(opt['epsout'], [fax], dtype='float32', history=line) as g:
+                with rsf.create(opt['epsout'], [fax], dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = epsused.astype('=f4')
             if opt.get('lcurveout'):
                 with rsf.create(opt['lcurveout'],
                                 [rsf.Axis(2, 1.0, 0.0, 'log10 misfit, log10 roughness', None),
                                  rsf.Axis(neps, 1.0, 0.0, 'Sweep', None), fax],
-                                dtype='float32', history=line) as g:
+                                dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = lcurves.astype('=f4')
             print(f'{PROG}: {nfreq - skipped} frequencies inverted on {nx} by {ny} cells, '
                   f'{skipped} skipped', file=sys.stderr)

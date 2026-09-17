@@ -423,6 +423,9 @@ def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
 def main(argv):
     try:
         opt, pos = parse_args(argv)
+        ## the launcher's pack=y packs every output; anything else
+        ## leaves the datapath rule to the writer
+        pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []
         files += pos
         out = opt.get('out')
@@ -566,21 +569,21 @@ def main(argv):
             line = stamp(opt, files)
             axes = [rsf.Axis(len(fcols), float(df), float(fcols[0]), 'Frequency', 'Hz'),
                     rsf.Axis(len(curves), 1.0, 0.0, 'Pair', None)]
-            with rsf.create(out, axes, dtype='float32', history=line) as g:
+            with rsf.create(out, axes, dtype='float32', history=line, pack=pack) as g:
                 g.array[:] = curves
             if opt.get('pairout'):
                 gm = np.array(geom, dtype='=f4')
                 with rsf.create(opt['pairout'],
                                 [rsf.Axis(6, 1.0, 0.0, None, None),
                                  rsf.Axis(len(gm), 1.0, 0.0, 'Pair', None)],
-                                dtype='float32', history=line) as g:
+                                dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = gm
             if opt.get('zcout'):
                 zz = np.vstack(zcs).astype('=f4') if zcs else np.zeros((1, 4), '=f4')
                 with rsf.create(opt['zcout'],
                                 [rsf.Axis(4, 1.0, 0.0, None, None),
                                  rsf.Axis(len(zz), 1.0, 0.0, 'Crossing', None)],
-                                dtype='float32', history=line) as g:
+                                dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = zz
             n2t = sum(1 for t in tiers if t == 'tier 2')
             print(f'{PROG}: {len(curves)} pairs picked ({n2t} by the fallback), {dropped} dropped',
