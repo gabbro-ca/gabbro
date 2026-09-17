@@ -155,6 +155,18 @@ default = "0"
 doc  = "the shortest pair distance kept, metres"
 
 [[param]]
+name = "minlam"
+type = "float"
+default = "0"
+doc  = "the shortest pair distance kept at each frequency, in wavelengths of the reference curve; fractions allowed, 0 is off"
+
+[[param]]
+name = "minlam2"
+type = "float"
+default = "minlam"
+doc  = "the same gate for the tier 2 fallback, usually looser since the Bessel picture holds below a wavelength"
+
+[[param]]
 name = "dmax"
 type = "float"
 default = "unbounded"

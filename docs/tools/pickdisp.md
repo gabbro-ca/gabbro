@@ -75,6 +75,8 @@ data only.
 | `vmax=` | float | none | the highest phase velocity searched, m/s; must be given |
 | `df=` | float | the transform's bin | the output frequency step, Hz |
 | `dmin=` | float | 0 | the shortest pair distance kept, metres |
+| `minlam=` | float | 0 | the shortest pair distance kept at each frequency, in wavelengths of the reference curve; fractions allowed, 0 is off |
+| `minlam2=` | float | minlam | the same gate for the tier 2 fallback, usually looser since the Bessel picture holds below a wavelength |
 | `dmax=` | float | unbounded | the longest pair distance kept, metres |
 | `vfmin=` | float | vmin | the velocity filter's lowest velocity for the zero-crossing trace, m/s |
 | `vfmax=` | float | vmax | the velocity filter's highest velocity, and the zero-lag mute's, m/s |
