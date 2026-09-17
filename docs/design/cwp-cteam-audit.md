@@ -38,7 +38,8 @@ sect. 1:
 ## Open items, consolidated
 
 Maintained as the single ledger so the state survives a lost
-conversation. Last reconciled 2026-09-14.
+conversation. Last reconciled 2026-09-14; the BHP/Ocelot picking
+work on Wendian was audited 2026-09-16 (its own section below).
 
 **Every one of the seven work streams now has a route.** Settled:
 `cullenyoung/` (phase 11), `hvsr/`, the xcorr line, the QC and
@@ -1637,6 +1638,118 @@ the ledger's offer list.
    and its timing now rides this deferral under the
    committed-intent rule. See
    `docs/design/authorship-offers.md`.
+
+## The BHP/Ocelot picking work on Wendian, audited 2026-09-16
+
+On the maintainer's pointer, `wendian.mines.edu:~/BHP` (5.3 GB, 4366
+files) was inventoried over ssh: 43 notebooks, two copies of a
+python RSF reader, 4289 pick figures, nine `.npz` checkpoints, and
+a small SAC/miniSEED/StationXML test set. Nothing was copied off the
+cluster; notebook cells were scanned for imports, defined functions,
+and paths, and only the two readers' headers were read.
+
+### What it is, and the lineage it fixes
+
+The notebooks (`ANT/aaron/ANT_iterative_bhp_v3` through `v21`,
+`Picks_to_Tomo_*`, `TOMO_bhp_*`, `tomo_testing_*`, February to
+March 2026) are the two-station picking and tomography of the BHP
+**Ocelot** ocean-bottom nodal survey, reading correlation volumes
+from `/projects/cwp_bhp_ocelot/agirard/` and the geometry from
+`/projects/cwp_bhp_ocelot/RAW/GEOM/`. Three facts settle the
+provenance chain the tree's `agirard/Mpickdisp.c` sits at the end
+of:
+
+1. **seislib is used as a library, not copied.** Every notebook
+   imports `seislib.an` and `seislib.tomography`; the picker is
+   called through a thin wrapper (`_call_extract` forwards to
+   `an.extract_dispcurve`); the only `inspect` use reads signatures
+   and, commented out, prints source for reading. No notebook
+   defines `extract_dispcurve`, `get_zero_crossings`, or
+   `velocity_filter`.
+2. **The bootstrap is the maintainer's.** The functions the
+   notebooks define (`bootstrap_dispersion`, `refine_pair_from_bootstrap`,
+   `make_xstep_schedule`, `build_refcurve_from_disp`, `blend_ref`,
+   `auto_seed_refcurve`, `estimate_refcurve_from_crossings`,
+   `refine_dispcurve_pair_adaptive`, and their helpers, 35 to 38
+   notebooks each) are the preset and step-schedule sweeps around
+   seislib's picker, original to this work.
+3. **`agirard/Mpickdisp.c` then translated seislib into C.** Its
+   header says so ("all three are re-implemented here in portable
+   C"; "the bootstrap + iterative-refinement strategy mirrors the
+   Python notebook exactly") and adds the tier-1 per-pair image and
+   ridge follower that the notebooks do not have. The maintainer
+   attested on 2026-09-16 that the C was written with a Claude tool
+   from seislib. It links GSL and FFTW3 and reads through the
+   Madagascar API, so it cannot cross as a file on three counts; it
+   was opened, after the attestation, for its interface and its
+   tier-1 design only.
+
+So the chain is: Kästle (2016) and Magrini (2022) papers, seislib
+(MIT, verified 1.1.4) as the library, the maintainer's notebooks
+(original orchestration, on proprietary data), the tree's C
+(a translation of MIT code plus original additions), and gabbro's
+`pickdisp` (`docs/specs/two-station-v1.md`), which carries no line
+of seislib or of the C and cites the papers with seislib recorded
+as the reference implementation read. **Tier 1, as shipped, is
+`original work` and its header is right.**
+
+**Consequence for tier 2.** The v2 fallback is seislib's
+kernel-density picker with the notebooks' sweeps on top. Two
+honest routes, and the spec must name one before that code is
+written: (a) reimplement from the papers with seislib read beside,
+as the ANT ruling of 2026-09-14 chose, which is defensible only
+where the papers actually describe the mechanics (the ellipse
+kernels, the thresholds, and the restart rules are seislib's, not
+the papers'); or (b) translate seislib, which MIT permits, under
+the `derived from seislib (MIT), see third_party/seislib/MANIFEST.toml`
+form with the licence file carried and NOTICE naming it. The
+tree's C took route (b) without the paperwork; gabbro's v2 should
+take (b) with it, since (a) would misdescribe a translation.
+Recorded in the two-station spec as D1's provenance clause.
+
+### The reader
+
+`read_in_rsf.py` and `read_rsf.py` (the second adds complex
+types) are the same file that sits in the maintainer's
+`Dropbox/NEW_Dropbox/Thesis/Ch4/imgrms/` and `PxPy_2019/`: a
+UWA-era python RSF reader ("User defined data types for Grid IO",
+`View` and `Grid` classes) of unrecorded authorship. It is used only
+to get correlation volumes into the notebooks. **Its body was not
+read**, gabbro's own python reader was written clean-room in
+phase 1 against the RSF spec, and nothing here depends on it; it is
+noted so nobody later mistakes it for a source. The maintainer can
+name its author if it matters; it does not for gabbro.
+
+### The data
+
+Every product in the directory derives from the Ocelot survey
+(BHP; the `cwp_bhp_ocelot` project; the nodal test set under
+`ANT_data_test/` and the Ocelot miniSEED beside the GSN example in
+`~/Dropbox/ANT/Aaron/` are the same survey). **It is proprietary
+and is not a gabbro test asset on any route**: the standing
+test-data ruling (open datasets, black-box in scratch, commit
+nothing) applies with the first clause failing, so not even
+scratch. The open example for the two-station line remains the
+II.COCO and II.KAPI GSN pair (T5 in the two-station spec, the ANT
+notebook's own example). The Garvey and others TLE paper in press
+is the Ocelot companion (the tree's `hvsr/` headers call it "the
+Ocelot ambient-noise / HVSR companion paper"), which is why the
+HVSR figure anchor H6 names the Kilauea data and not this.
+
+### Rows
+
+| file | lines | header | derivation | verdict | provenance if reimplemented | consent |
+|---|---|---|---|---|---|---|
+| `agirard/Mpickdisp.c` | 2839 | own header, no licence text; declares seislib and the notebook as sources; links GSL, FFTW3 | seislib (MIT) translated to C; maintainer's notebook schedule; original tier 1 | **B, reimplement** (done for tier 1 as `pickdisp`) | tier 1: `original work.` + Algorithm: Magrini (2022), Kastle (2016), the image after Girard (2026); tier 2: route (b) above | maintainer's own; seislib MIT |
+| `agirard/Mzcdisp.c` | 446 | own header, no licence text; cites Kastle (2016) | header read only, 2026-09-16 | **B, reimplement** | as the zero-crossing part of `pickdisp` (`zcout=`), already shipped | maintainer's own |
+| `agirard/Mbessel_disp.c` | 975 | own header, no licence text | header read only | **B, reimplement**, deferred: the SPAC/Bessel route needs its own spec | `original work.` + the Bessel/SPAC anchor when specced | maintainer's own |
+| `agirard/Mbesselpick.c` | 699 | own header, no licence text | header read only | **B, reimplement**, deferred with the above | as above | maintainer's own |
+| `~/BHP/read_in_rsf.py` (Wendian, not in the tree) | 380 | none | unrecorded, UWA era | does not cross; unread | n/a | ask if ever needed |
+
+None of these four needs the flagged-file rule: each carries its
+own header and none declares a Madagascar derivation. They read
+through `rsf.h` as every program in the tree does, which the audit's
+sect. 1 rule treats as a hazard only when the file is headerless.
 
 ## The keystone source: Girard (2019), UWA doctoral thesis
 
