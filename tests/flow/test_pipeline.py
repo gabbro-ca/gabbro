@@ -244,6 +244,32 @@ def main():
           done == 1 and attr(build, 'mean', work / 'doubled.rsf') == '2',
           f'ran {done}, mean {attr(build, "mean", work / "doubled.rsf")}')
 
+    ## an input a stage parameter names is a dependency, not a
+    ## positional: winselect drop=idx.rsf with idx.rsf among the
+    ## inputs must not see idx.rsf again as its output file.
+    fn = Flow(workdir=work / '.gabbro')
+    fn.resolver = resolve
+    idx = fn.run(str(work / 'idx.rsf'),
+                 pipeline=[('spike', {'n1': 1, 'mag': 0}),
+                           ('dd', {'type': 'int'})])
+    cube = fn.run(str(work / 'cube.rsf'),
+                  pipeline=[('spike', {'n1': 4, 'n2': 1, 'n3': 3,
+                                       'nsp': 3, 'k3': '1,2,3',
+                                       'mag': '1,2,3'})])
+    fn.run(str(work / 'kept.rsf'), inputs=[cube, idx],
+           pipeline=[('winselect', {'keep': 100,
+                                    'drop': str(work / 'idx.rsf')})])
+    try:
+        done = fn.run(executor=ProcExecutor(fn))
+        check('a named input runs off the positional list',
+              done == 3 and attr(build, 'max', work / 'kept.rsf') == '3'
+              and attr(build, 'min', work / 'kept.rsf') == '2',
+              f'ran {done}, kept max {attr(build, "max", work / "kept.rsf")}')
+    except ProcError as exc:
+        check('a named input runs off the positional list', False, str(exc))
+    check('the named input is still an input of the task',
+          str(work / 'idx.rsf') in fn.by_name['kept'].inputs)
+
     ## a stage flooding stderr past the pipe buffer must not deadlock
     ## the pipe: stderr spools to files, never to pipes nobody is
     ## draining. re-invoked as a child so a regression fails instead

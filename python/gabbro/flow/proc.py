@@ -208,6 +208,23 @@ class ProcExecutor:
             return []
         return ['pack=y' if self.flow.pack_of(task) else 'pack=n']
 
+    @staticmethod
+    def positionals(inputs, params):
+        '''the inputs that go on the command line by position: the
+        first always, and after it every input except one a parameter
+        already names (winselect drop=, xcorr recs=), which the tool
+        reads through that parameter. listing such a file among the
+        inputs makes it a dependency and hashes it into the key
+        without also handing it to the tool a second time, where it
+        would land in the output slot. the first input is exempt so a
+        tool reading its data twice (math y=in.rsf over stdin in.rsf)
+        keeps its stream.'''
+        named = {os.path.normpath(str(v)) for v in params.values()
+                 if isinstance(v, str) and v}
+        ins = [str(p) for p in inputs]
+        return ins[:1] + [p for p in ins[1:]
+                          if os.path.normpath(p) not in named]
+
     def argv(self, task):
         info = self.flow.tools.get(task.tool)
         if info is None or info.binary is None:
@@ -217,8 +234,8 @@ class ProcExecutor:
         rendered = keys.cli_params(task.params)
         return ([info.binary] +
                 [f'{k}={v}' for k, v in sorted(rendered.items())] +
-                [str(p) for p in task.inputs] + [str(task.output)] +
-                self._pack_arg(task, info))
+                self.positionals(task.inputs, rendered) +
+                [str(task.output)] + self._pack_arg(task, info))
 
     def run(self, task, gpus=None):
         if task.pipeline:
@@ -238,7 +255,8 @@ class ProcExecutor:
     def _run_pipe(self, task, gpus=None):
         '''the whole point of a pipeline task: one shell pipe, the
         intermediates never on disk. the first stage gets the task's
-        inputs as positionals, the last writes stdout into the output
+        inputs as positionals (less any a stage parameter names, see
+        positionals), the last writes stdout into the output
         and carries the task's pack=, so the redirect is laid out
         exactly as a named output would be. any stage failing discards
         the output, because a partial file with a healthy header would
@@ -252,7 +270,10 @@ class ProcExecutor:
             argv = ([info.binary] +
                     [f'{k}={v}' for k, v in sorted(params.items())])
             if i == 0:
-                argv += [str(p) for p in task.inputs]
+                named = {}
+                for _, ps in task.pipeline:
+                    named.update(ps)
+                argv += self.positionals(task.inputs, named)
             if i == len(task.pipeline) - 1:
                 argv += self._pack_arg(task, info)
             argvs.append(argv)
