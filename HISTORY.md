@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `95bef4b` (2026-09-17) spec: detrend, winselect drop=, offgather, and the WA DNR chain's layout
 - `4d78744` (2026-09-17) registry: the generated files for raytomo's example fix
 - `53c4247` (2026-09-16) design: reproducing the WA DNR Phase I deliverable, the assessment
 - `da82e86` (2026-09-16) raytomo: the example inverts its one pair with minrays=1
