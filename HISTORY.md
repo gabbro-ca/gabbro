@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e2e954e` (2026-09-17) psd: transform its traces in parallel
 - `21ae5eb` (2026-09-17) Merge work-a: bandpass streams, trust=stat, pickdisp minlam, the phase 7 rulings
 - `30236a5` (2026-09-17) winselect: two passes over a file, one window in memory
 - `d1817ae` (2026-09-17) psd: one trace in memory at a time
