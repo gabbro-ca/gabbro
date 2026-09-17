@@ -27,7 +27,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad pickpanel psd put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise pad pickdisp pickpanel psd put pwd pwsmooth quantile resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -69,6 +69,7 @@ _gb_params() {
     nmo) echo "v= vel= str=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
+    pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= minpicks= block= pairout= zcout=" ;;
     pickpanel) echo "f0= corr= qmin= vmin= vmax= qout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;
@@ -151,6 +152,7 @@ complete -o nospace -o filenames -F _gb_complete gbmutter
 complete -o nospace -o filenames -F _gb_complete gbnmo
 complete -o nospace -o filenames -F _gb_complete gbnoise
 complete -o nospace -o filenames -F _gb_complete gbpad
+complete -o nospace -o filenames -F _gb_complete gbpickdisp
 complete -o nospace -o filenames -F _gb_complete gbpickpanel
 complete -o nospace -o filenames -F _gb_complete gbpsd
 complete -o nospace -o filenames -F _gb_complete gbput

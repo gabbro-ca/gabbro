@@ -1844,6 +1844,118 @@ static const gb_example examples_pad[] = {
       "0            1            1            1            0", 0 },
 };
 
+static const gb_param params_pickdisp[] = {
+    { "recs",     "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given" },
+    { "ref",      "string", NULL,
+      "the reference curve: float, n1 = 2 (frequency Hz, velocity "
+      "m/s), n2 = points; must be given" },
+    { "fmin",     "float",  "none",
+      "the lowest frequency picked, Hz; must be given" },
+    { "fmax",     "float",  "none",
+      "the highest frequency picked, Hz; must be given" },
+    { "vmin",     "float",  "none",
+      "the lowest phase velocity searched, m/s; must be given" },
+    { "vmax",     "float",  "none",
+      "the highest phase velocity searched, m/s; must be given" },
+    { "df",       "float",  "the transform's bin",
+      "the output frequency step, Hz" },
+    { "dmin",     "float",  "0",
+      "the shortest pair distance kept, metres" },
+    { "dmax",     "float",  "unbounded",
+      "the longest pair distance kept, metres" },
+    { "vfmin",    "float",  "vmin",
+      "the velocity filter's lowest velocity for the zero-crossing "
+      "trace, m/s" },
+    { "vfmax",    "float",  "vmax",
+      "the velocity filter's highest velocity, and the zero-lag "
+      "mute's, m/s" },
+    { "pad",      "int",    "n1",
+      "transform length; longer zero-pads for a finer frequency "
+      "axis" },
+    { "nv",       "int",    "300",
+      "velocity samples of the per-pair image" },
+    { "sigma",    "float",  "500",
+      "the proximity width's cap, m/s" },
+    { "sigmin",   "float",  "50",
+      "the proximity width's floor, m/s" },
+    { "jump",     "float",  "0.65",
+      "a pick further than this many widths from the last is "
+      "skipped" },
+    { "amin",     "float",  "0.25",
+      "a column's local maxima below this fraction of its maximum "
+      "are ignored" },
+    { "mute",     "float",  "0.2",
+      "the zero-lag mute's cosine roll-on, as a fraction of the "
+      "mute length" },
+    { "minpicks", "int",    "4",
+      "a pair with fewer picks is dropped" },
+    { "block",    "string", NULL,
+      "the block picked, by name from xcorr_blocks= (default ZZ) or "
+      "by index (default 0)" },
+    { "pairout",  "string", NULL,
+      "where to write the pair geometry: float, n1 = 6, n2 = pairs" },
+    { "zcout",    "string", NULL,
+      "where to write the zero crossings and branches: float, n1 = "
+      "4, n2 = crossings" },
+};
+static const char desc_pickdisp[] =
+    "Tier 1 of docs/specs/two-station-v1.md: the maintainer's per-pair\n"
+    "image with its ridge followed against a reference curve. The input\n"
+    "is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers\n"
+    "on axis 2, masters on axis 3, blocks on axis 4; v1 needs every\n"
+    "station as a master (n3 = n2) and takes block= by the name in\n"
+    "xcorr_blocks= (default ZZ) or by index. recs= is the station\n"
+    "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
+    "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
+    "velocity in m/s), n2 = points, and must be given: pickpanel on a\n"
+    "dispersion panel of the virtual-shot gather makes one. Per pair\n"
+    "with distance r between dmin= and dmax=, the correlation is muted\n"
+    "inside |lag| < r/vfmax= with a cosine roll-on of mute= times that\n"
+    "length, its causal half is padded to pad= and transformed, and the\n"
+    "image Re[S/|S| exp(+i 2 pi f r / c)] is built on nv= velocities\n"
+    "from vmin= to vmax= and the frequency grid fmin= to fmax= step df=\n"
+    "(default the transform's bin). Column by column the local maxima\n"
+    "above amin= of the column's maximum are scored by their value\n"
+    "times a Gaussian around the predicted velocity, the reference at\n"
+    "first and then the last pick plus the reference's change, with\n"
+    "width half the local cycle jump clamped to sigmin= and sigma=; a\n"
+    "pick further than jump= widths from the last is skipped; fewer\n"
+    "than minpicks= picks drops the pair, said on stderr. The picks are\n"
+    "smoothed by the seven-point quadratic Savitzky-Golay filter and\n"
+    "written on the grid, linear between picked columns and zero\n"
+    "outside the picked span. Output: frequency on axis 1, one column\n"
+    "per kept pair on axis 2, in (master, receiver) order with receiver\n"
+    "above master. pairout= writes n1 = 6 (master, receiver, master x,\n"
+    "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
+    "zero crossings and their Bessel branches (Kastle and others 2016),\n"
+    "n1 = 4 (frequency, velocity, branch, pair column), the input of\n"
+    "the tier-2 fallback that v2 adds. Runs in the python package\n"
+    "(numpy only); the outputs are named files, never a pipe. Float\n"
+    "data only.\n";
+static const char *const usage_pickdisp[] = {
+    "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf",
+    "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=0.1 fmax=2 vmin=500 vmax=4000 out=curves.rsf < c.rsf",
+};
+static const gb_input inputs_pickdisp[] = {
+    { "c.rsf", "one", "float",
+      "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+};
+static const gb_example examples_pickdisp[] = {
+    { "A pulse one second out at one kilometre: one pair kept, its geometry written",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out=curves.rsf pairout=pairs.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil pairs.rsf",
+      "0:             0            1            0            0         1000", 0 },
+    { "The reference curve must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
+      "ref= must be given", 1 },
+};
+static const char *const refs_pickdisp[] = {
+    "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
+    "Kastle, E., Soomro, R., Weemstra, C., Boschi, L., and Meier, T., 2016, Two-receiver measurements of phase velocity: cross-validation of ambient-noise and earthquake-based observations: Geophysical Journal International, 207, 1493-1512, doi:10.1093/gji/ggw341.",
+    "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.",
+};
+
 static const gb_param params_pickpanel[] = {
     { "f0",   "float",  "the panel's maximum",
       "the frequency the curve starts from, in axis-1 units" },
@@ -3258,6 +3370,12 @@ const gb_tool gb_tools[] = {
       inputs_pad, NP(inputs_pad),
       examples_pad, NP(examples_pad),
       NULL, 0, 0, gb_tool_pad, NULL },
+    { "pickdisp",  "Two-station phase-velocity curves from a correlation volume.",
+      desc_pickdisp, usage_pickdisp, NP(usage_pickdisp),
+      params_pickdisp, NP(params_pickdisp),
+      inputs_pickdisp, NP(inputs_pickdisp),
+      examples_pickdisp, NP(examples_pickdisp),
+      refs_pickdisp, NP(refs_pickdisp), 0, gb_tool_pickdisp, NULL },
     { "pickpanel", "A dispersion curve from a panel: the guided maximum per frequency.",
       desc_pickpanel, usage_pickpanel, NP(usage_pickpanel),
       params_pickpanel, NP(params_pickpanel),
