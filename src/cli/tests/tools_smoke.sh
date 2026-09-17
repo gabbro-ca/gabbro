@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "64" \
+check "list names every tool" "65" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1656,6 +1656,22 @@ check "pickdisp refuses a missing ref=" "1" \
     "$("$GB"spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
 check "pickdisp refuses a volume whose masters are not every station" "1" \
     "$("$GB"spike n1=401 n2=3 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
+else
+    skips=$((skips + 3))
+fi
+
+# ---- raytomo -------------------------------------------------------
+# one pair a kilometre apart at 1000 m/s across two cells: both cells
+# come out at the reference, and the grid must be said.
+if [ -n "$PY" ]; then
+"$GB"spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > "$WORK/rt_pairs.rsf"
+check "raytomo puts one pair's velocity in both cells it crosses" \
+    "   0:          1000         1000" \
+    "$("$GB"spike n1=1 n2=1 mag=1000 d1=1 o1=1 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 out="$WORK/rt_map.rsf" 2>/dev/null && "$GB"disfil "$WORK/rt_map.rsf")"
+check "raytomo refuses a missing grid" "1" \
+    "$("$GB"spike n1=1 n2=1 mag=1000 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" out="$WORK/rt_map.rsf" > /dev/null 2>&1; echo $?)"
+check "raytomo refuses a station outside the grid" "1" \
+    "$("$GB"spike n1=1 n2=1 mag=1000 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=1 ny=1 dx=500 dy=100 ox=0 oy=-50 out="$WORK/rt_map.rsf" > /dev/null 2>&1; echo $?)"
 else
     skips=$((skips + 3))
 fi

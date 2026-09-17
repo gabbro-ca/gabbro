@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `030b64c` (2026-09-16) spec: straight-ray phase-velocity tomography, before its code
 - `11df77e` (2026-09-16) dependency-policy: the CUDA runtime and cuFFT, for the siblings' cuda backends
 - `bd92570` (2026-09-16) third_party: the seislib manifest names the module without the project path
 - `0e3a57b` (2026-09-16) pickdisp: tier 2, the maintainer's sweeps around the translated picker

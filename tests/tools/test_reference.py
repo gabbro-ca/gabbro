@@ -3271,6 +3271,261 @@ def test_pickdisp(build, work):
           p.returncode != 0)
 
 
+## ---- raytomo ---------------------------------------------------------
+## docs/specs/tomography-v1.md sect. 4, R1 to R5: the ray operator by
+## the crossing method, exact recovery of a consistent model, the
+## checkerboard, two layers, and the gates.
+
+def raytomo_module():
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import raytomo as rt                    # noqa: E402
+    return rt
+
+
+def rt_dense(G, nrays, ncell):
+    indptr, indices, data = G
+    M = np.zeros((nrays, ncell))
+    for k in range(nrays):
+        M[k, indices[indptr[k]:indptr[k + 1]]] = data[indptr[k]:indptr[k + 1]]
+    return M
+
+
+def rt_write(work, tag, xa, ya, xb, yb, curves, fo=1.0, fd=1.0):
+    '''curves is (pairs, nfreq); returns (curves path, pairs path).'''
+    npair, nfreq = curves.shape
+    cp = work / f'rt_{tag}_curves.rsf'
+    write_input(cp, curves.astype('=f4'), [
+        rsf.Axis(nfreq, fd, fo, 'Frequency', 'Hz'),
+        rsf.Axis(npair, 1.0, 0.0, 'Pair', None)])
+    geom = np.column_stack([np.zeros(npair), np.arange(npair) + 1, xa, ya, xb, yb])
+    pp = work / f'rt_{tag}_pairs.rsf'
+    write_input(pp, geom.astype('=f4'), [
+        rsf.Axis(6, 1.0, 0.0, None, None),
+        rsf.Axis(npair, 1.0, 0.0, 'Pair', None)])
+    return cp, pp
+
+
+def rt_perimeter(nx, ny, dx, dy, ox, oy, per_side):
+    '''stations along the four edges of the grid, just inside.'''
+    xs = np.linspace(ox + 0.5 * dx, ox + nx * dx - 0.5 * dx, per_side)
+    ys = np.linspace(oy + 0.5 * dy, oy + ny * dy - 0.5 * dy, per_side)
+    pts = [(x, oy + 0.5 * dy) for x in xs] + [(x, oy + ny * dy - 0.5 * dy) for x in xs] \
+        + [(ox + 0.5 * dx, y) for y in ys[1:-1]] + [(ox + nx * dx - 0.5 * dx, y) for y in ys[1:-1]]
+    pts = np.array(pts)
+    ia, ib = np.triu_indices(len(pts), 1)
+    return pts[ia, 0], pts[ia, 1], pts[ib, 0], pts[ib, 1]
+
+
+def test_raytomo(build, work):
+    rt = raytomo_module()
+    rng = np.random.default_rng(20260916)
+    ## R1: the ray operator
+    nx, ny, dx, dy, ox, oy = 7, 5, 100.0, 80.0, -50.0, 20.0
+    n = 40
+    xa = ox + dx * nx * rng.random(n)
+    ya = oy + dy * ny * rng.random(n)
+    xb = ox + dx * nx * rng.random(n)
+    yb = oy + dy * ny * rng.random(n)
+    G = rt.ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
+    M = rt_dense(G, n, nx * ny)
+    dist = np.hypot(xb - xa, yb - ya)
+    check('raytomo R1 rows sum to the pair distance',
+          np.allclose(M.sum(axis=1), dist, rtol=1e-9), f'{np.abs(M.sum(axis=1) - dist).max()}')
+    ## dense sampling of each ray
+    ok = True
+    for k in range(n):
+        t = (np.arange(200000) + 0.5) / 200000
+        x = xa[k] + t * (xb[k] - xa[k])
+        y = ya[k] + t * (yb[k] - ya[k])
+        ix, iy = rt.cell_of(x, y, ox, oy, dx, dy, nx, ny)
+        est = np.bincount(iy * nx + ix, minlength=nx * ny) * dist[k] / len(t)
+        ok &= np.abs(est - M[k]).max() <= 1e-4 * dist[k] + 1e-9
+    check('raytomo R1 agrees with dense sampling', ok)
+    Ga = rt.ray_operator(np.array([ox + 0.5 * dx]), np.array([oy + 1.5 * dy]),
+                         np.array([ox + 4.5 * dx]), np.array([oy + 1.5 * dy]),
+                         ox, oy, dx, dy, nx, ny)
+    Ma = rt_dense(Ga, 1, nx * ny)[0]
+    check('raytomo R1 an axis-aligned ray gives exactly dx per whole cell',
+          np.allclose(Ma[nx + 1:nx + 4], dx) and np.isclose(Ma[nx], 0.5 * dx)
+          and np.isclose(Ma[nx + 4], 0.5 * dx), repr(Ma[nx:nx + 5]))
+    Gd = rt.ray_operator(np.array([ox]), np.array([oy]), np.array([ox + dx]),
+                         np.array([oy + dx]), ox, oy, dx, dx, nx, ny)
+    Md = rt_dense(Gd, 1, nx * ny)[0]
+    check('raytomo R1 a diagonal through a square cell is sqrt(2) dx',
+          np.isclose(Md[0], np.sqrt(2) * dx) and np.count_nonzero(Md) == 1, repr(Md[:3]))
+
+    ## R2: exact recovery of a consistent model, no damping
+    nx, ny, dx, dy, ox, oy = 6, 5, 100.0, 100.0, 0.0, 0.0
+    xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 6)
+    G = rt.ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
+    M = rt_dense(G, len(xa), nx * ny)
+    check('raytomo R2 fixture has full column rank',
+          np.linalg.matrix_rank(M) == nx * ny, f'rank {np.linalg.matrix_rank(M)}')
+    cx = ox + dx * (np.arange(nx) + 0.5)
+    cy = oy + dy * (np.arange(ny) + 0.5)
+    X, Y = np.meshgrid(cx, cy)
+    vtrue = 1500.0 + 200.0 * np.sin(2 * np.pi * X / (nx * dx)) * np.cos(np.pi * Y / (ny * dy))
+    strue = (1.0 / vtrue).ravel()
+    tt = M @ strue
+    dist = np.hypot(xb - xa, yb - ya)
+    c = dist / tt
+    cp, pp = rt_write(work, 'r2', xa, ya, xb, yb, c[:, None])
+    out = work / 'rt_r2_map.rsf'
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
+            f'ox={ox}', f'oy={oy}', 'niter=2000', 'tol=1e-13',
+            f'resout={work / "rt_r2_res.rsf"}', f'hitsout={work / "rt_r2_hits.rsf"}',
+            cp, out=out)
+    check('raytomo R2 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out).reshape(-1)
+        check('raytomo R2 recovers the model to rtol 1e-6 in every cell',
+              np.allclose(got, vtrue.ravel(), rtol=1e-6),
+              f'max rel {np.abs(got / vtrue.ravel() - 1).max()}')
+        hits = read_output(work / 'rt_r2_hits.rsf').reshape(-1)
+        check('raytomo R2 hitsout= counts the rays per cell',
+              np.array_equal(hits, np.count_nonzero(M, axis=0)))
+        g = rsf.RsfFile(out)
+        check('raytomo R2 axes are the cell centres and the frequency axis',
+              g.axes[0].n == nx and np.isclose(g.axes[0].o, ox + 0.5 * dx)
+              and g.axes[1].n == ny and np.isclose(g.axes[1].d, dy)
+              and g.axes[2].n == 1 and g.axes[2].label == 'Frequency', repr(g.axes))
+        res = read_output(work / 'rt_r2_res.rsf')
+        check('raytomo R2 residuals fall to nothing',
+              res.shape == (2, 1) and res[1, 0] < 1e-6 * res[0, 0], repr(res))
+
+    ## R3: the checkerboard
+    nx, ny, dx, dy, ox, oy = 20, 16, 100.0, 100.0, 0.0, 0.0
+    xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 14)
+    G = rt.ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
+    M = rt_dense(G, len(xa), nx * ny)
+    cx = ox + dx * (np.arange(nx) + 0.5)
+    cy = oy + dy * (np.arange(ny) + 0.5)
+    X, Y = np.meshgrid(cx, cy)
+    pattern = np.sign(np.sin(2 * np.pi * 4 * X / (nx * dx)) * np.sin(2 * np.pi * 4 * Y / (ny * dy)))
+    vtrue = 1500.0 * (1.0 + 0.1 * pattern)
+    tt = M @ (1.0 / vtrue).ravel()
+    dist = np.hypot(xb - xa, yb - ya)
+    c = dist / tt
+    cp, pp = rt_write(work, 'r3', xa, ya, xb, yb, c[:, None])
+    out = work / 'rt_r3_map.rsf'
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
+            f'ox={ox}', f'oy={oy}', 'rdamp=20', 'niter=1000', 'vref=1500', cp, out=out)
+    check('raytomo R3 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out).reshape(-1)
+        hit = np.count_nonzero(M, axis=0) >= 3
+        pt = (vtrue.ravel() / 1500.0 - 1.0)[hit]
+        pg = (got / 1500.0 - 1.0)[hit]
+        corr = np.corrcoef(pt, pg)[0, 1]
+        amp = np.abs(pg).mean() / np.abs(pt).mean()
+        check('raytomo R3 the checkerboard correlates above 0.9 where hit',
+              corr > 0.9, f'corr {corr:.3f}')
+        check('raytomo R3 the amplitude is within a factor of two',
+              0.5 <= amp <= 2.0, f'amp ratio {amp:.3f}')
+
+    ## R4: two layers
+    vtrue = np.where(X < ox + 0.5 * nx * dx, 1200.0, 1800.0)
+    tt = M @ (1.0 / vtrue).ravel()
+    c = dist / tt
+    cp, pp = rt_write(work, 'r4', xa, ya, xb, yb, c[:, None])
+    out = work / 'rt_r4_map.rsf'
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
+            f'ox={ox}', f'oy={oy}', 'rdamp=20', 'niter=1000', cp, out=out)
+    check('raytomo R4 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out).reshape(-1)
+        far = (np.abs(X - (ox + 0.5 * nx * dx)) > 2.5 * dx).ravel() & hit
+        err = np.abs(got[far] / vtrue.ravel()[far] - 1.0)
+        check('raytomo R4 two layers within 2 percent away from the split',
+              err.max() <= 0.02, f'max rel {err.max():.4f}')
+
+    ## R5: the gates
+    two = np.column_stack([c, np.where(np.arange(len(c)) < 3, c, 0.0)])
+    cp, pp = rt_write(work, 'r5', xa, ya, xb, yb, two)
+    out = work / 'rt_r5_map.rsf'
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
+            f'ox={ox}', f'oy={oy}', 'vmin=1300', 'vmax=1700', cp, out=out)
+    check('raytomo R5 runs with a sparse frequency', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        check('raytomo R5 a frequency below minrays= is zeros and said',
+              np.all(got[1] == 0.0) and 'fewer than minrays' in p.stderr, p.stderr[-160:])
+        check('raytomo R5 vmin= and vmax= clip',
+              got[0].min() >= 1300.0 - 1e-3 and got[0].max() <= 1700.0 + 1e-3)
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
+            f'ox={ox + 5 * dx}', f'oy={oy}', cp, out=out)
+    check('raytomo R5 refuses a station outside the grid',
+          p.returncode != 0 and 'outside the grid' in p.stderr)
+    p = run(build, 'raytomo', f'pairs={pp}', f'ny={ny}', cp, out=out)
+    check('raytomo R5 refuses a missing nx=', p.returncode != 0)
+
+    ## R6: the report's additions
+    v = rng.standard_normal(nx * ny)
+    w = rng.standard_normal(nx * ny)
+    Lv = rt.laplacian(v, nx, ny)
+    Lw = rt.laplacian(w, nx, ny)
+    check('raytomo R6 the Laplacian is self-adjoint and annihilates a constant',
+          abs(np.dot(w, Lv) - np.dot(v, Lw)) <= 1e-12 * abs(np.dot(w, Lv))
+          and np.all(rt.laplacian(np.ones(nx * ny), nx, ny) == 0.0))
+    ## the checkerboard and the two layers again under reg=diff
+    for tag, vt in (('r3', 1500.0 * (1.0 + 0.1 * pattern)),
+                    ('r4', np.where(X < ox + 0.5 * nx * dx, 1200.0, 1800.0))):
+        tt = M @ (1.0 / vt).ravel()
+        cpd, ppd = rt_write(work, tag + 'd', xa, ya, xb, yb, (dist / tt)[:, None])
+        p = run(build, 'raytomo', f'pairs={ppd}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+                f'dy={dy}', f'ox={ox}', f'oy={oy}', 'reg=diff', 'rdamp=20', 'niter=1000',
+                'vref=1500', cpd, out=out)
+        check(f'raytomo R6 reg=diff runs on {tag}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out).reshape(-1)
+        if tag == 'r3':
+            pt = (vt.ravel() / 1500.0 - 1.0)[hit]
+            pg = (got / 1500.0 - 1.0)[hit]
+            check('raytomo R6 reg=diff checkerboard correlates above 0.9',
+                  np.corrcoef(pt, pg)[0, 1] > 0.9, f'{np.corrcoef(pt, pg)[0, 1]:.3f}')
+        else:
+            err = np.abs(got[far] / vt.ravel()[far] - 1.0)
+            check('raytomo R6 reg=diff two layers within 2 percent', err.max() <= 0.02,
+                  f'{err.max():.4f}')
+    ## the L-curve on the noisy checkerboard
+    vt = 1500.0 * (1.0 + 0.1 * pattern)
+    tt = M @ (1.0 / vt).ravel()
+    tt = tt * (1.0 + 0.02 * rng.standard_normal(len(tt)))
+    cpn, ppn = rt_write(work, 'r6', xa, ya, xb, yb, (dist / tt)[:, None])
+    eo, lo = work / 'rt_r6_eps.rsf', work / 'rt_r6_lc.rsf'
+    p = run(build, 'raytomo', f'pairs={ppn}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+            f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=lcurve', 'epsmin=1', 'epsmax=1000',
+            'neps=13', 'niter=300', 'vref=1500', f'epsout={eo}', f'lcurveout={lo}',
+            cpn, out=out)
+    check('raytomo R6 epsmode=lcurve runs', p.returncode == 0, p.stderr[-300:])
+    if p.returncode == 0:
+        eps = float(read_output(eo).reshape(-1)[0])
+        lc = read_output(lo).reshape(13, 2)                   # (sweep, [misfit, rough])
+        check('raytomo R6 the corner weight lies strictly inside the sweep',
+              1.0 < eps < 1000.0, f'eps {eps}')
+        check('raytomo R6 the L-curve has misfit rising and roughness falling',
+              np.all(np.diff(lc[:, 0]) >= -1e-6) and np.all(np.diff(lc[:, 1]) <= 1e-6),
+              repr(lc))
+        got = read_output(out).reshape(-1)
+        pt = (vt.ravel() / 1500.0 - 1.0)[hit]
+        pg = (got / 1500.0 - 1.0)[hit]
+        check('raytomo R6 the corner map correlates above 0.8',
+              np.corrcoef(pt, pg)[0, 1] > 0.8, f'{np.corrcoef(pt, pg)[0, 1]:.3f}')
+    ## coverage mode and the median reference
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
+            f'ox={ox}', f'oy={oy}', 'epsmode=coverage', 'rdamp=20', 'vref=median',
+            f'epsout={eo}', cp, out=out)
+    check('raytomo R6 epsmode=coverage runs', p.returncode == 0, p.stderr[-200:])
+    if p.returncode == 0:
+        eps = read_output(eo).reshape(-1)
+        want0 = 20.0 / np.sqrt(len(c) / len(c))
+        want1 = 20.0 / np.sqrt(3.0 / len(c))
+        check('raytomo R6 coverage scales the weight by the picked fraction',
+              np.isclose(eps[0], want0) and (eps[1] == 0.0 or np.isclose(eps[1], want1)),
+              repr(eps))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -3334,6 +3589,7 @@ def main():
         test_dispersion(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
+        test_raytomo(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
