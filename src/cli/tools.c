@@ -791,6 +791,68 @@ static const char *const refs_deco[] = {
     "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall, chap. 6-7 (the Toeplitz recursion).",
 };
 
+static const gb_param params_detrend[] = {
+    { "type",     "enum",   "spline",
+      "spline draws the natural cubic spline through smoothed "
+      "knots; gauss takes the Gaussian running mean" },
+    { "knot",     "float",  "none",
+      "type=spline: knot spacing in axis-1 units; must be given" },
+    { "smooth",   "float",  "knot/2",
+      "the Gaussian's standard deviation in axis-1 units; spline: "
+      "for the knot values (0 takes the sample); gauss: the running "
+      "mean's" },
+    { "npass",    "int",    "1",
+      "passes at most, each on the residual of the last" },
+    { "conv",     "float",  "1e-4",
+      "stop after a pass whose trend rms is below this fraction of "
+      "the data rms; 0 never stops early" },
+    { "taper",    "float",  "0",
+      "cosine taper at both ends, in axis-1 units, on the copy the "
+      "trend is estimated from" },
+    { "subtract", "bool",   "true",   "y writes the residual, n the trend" },
+    { "trendout", "string", NULL,
+      "where to write the trend beside the residual" },
+};
+static const char desc_detrend[] =
+    "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
+    "type=spline puts knots every knot= seconds from the trace's start,\n"
+    "the last at its end, takes at each knot the Gaussian-weighted mean\n"
+    "of the trace with standard deviation smooth= seconds (default\n"
+    "knot/2; 0 takes the sample at the knot), weights truncated at three\n"
+    "standard deviations and normalized over the samples present, and\n"
+    "draws the natural cubic spline through the knots; type=gauss takes\n"
+    "the Gaussian running mean with standard deviation smooth= as the\n"
+    "trend. npass= passes each work on the residual of the last, and\n"
+    "stop early once a pass's trend rms falls below conv= times the\n"
+    "data rms (0 never stops early). taper= seconds of cosine at both\n"
+    "ends shape the trend estimate only; the subtraction uses the\n"
+    "untapered trace. subtract=y writes the residual, subtract=n the\n"
+    "trend; trendout= writes the trend beside the residual. A trace\n"
+    "shorter than two knots is refused. To detrend a station's hourly\n"
+    "windows as one series, put the windows onto axis 1 first, which is\n"
+    "a relabel when they are contiguous. Traces stream through, so the\n"
+    "input may be larger than memory. Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_detrend[] = {
+    "" GB_CLI_PREFIX "detrend knot=120 [smooth=60] [type=spline] [npass=1] [conv=1e-4] [taper=0] [subtract=y] [trendout=trend.rsf] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "detrend type=gauss smooth=60 < in.rsf > out.rsf",
+};
+static const gb_input inputs_detrend[] = {
+    { "in.rsf", "one", "float",
+      "the traces along axis 1; stdin when no file is named" },
+};
+static const gb_example examples_detrend[] = {
+    { "A line is its own spline through any knots, so the residual is zero",
+      "" GB_CLI_PREFIX "math n1=10 d1=1 result=\"2*x1+1\" | " GB_CLI_PREFIX "detrend knot=3 smooth=0 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            0            0            0", 0 },
+    { "A trace needs two knots",
+      "" GB_CLI_PREFIX "spike n1=10 d1=1 | " GB_CLI_PREFIX "detrend knot=20 smooth=0",
+      "shorter than two knots", 1 },
+};
+static const char *const refs_detrend[] = {
+    "de Boor, C., 1978, A Practical Guide to Splines: Springer, chap. 4 (cubic spline interpolation).",
+};
+
 static const gb_param params_dip[] = {
     { "rect1", "int",   "5",
       "update-smoothing half-width plus one on the time axis" },
@@ -1778,6 +1840,71 @@ static const gb_example examples_noise[] = {
     { "Noise is repeatable: the same seed, the same rms",
       "" GB_CLI_PREFIX "spike n1=1000 mag=0 | " GB_CLI_PREFIX "noise seed=7 var=0.01 | " GB_CLI_PREFIX "attr want=rms",
       "0.09750341", 0 },
+};
+
+static const gb_param params_offgather[] = {
+    { "recs",     "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given" },
+    { "doff",     "float",  "the 10th percentile of the distances",
+      "the offset bin width, metres" },
+    { "maxoff",   "float",  "the largest distance",
+      "the largest offset kept, metres" },
+    { "maxgap",   "int",    "0",
+      "the longest run of empty bins interpolated across, between "
+      "filled ones; 0 fills none" },
+    { "minfold",  "int",    "1",
+      "a stacked trace with a smaller fold is zeroed" },
+    { "norm",     "bool",   "false",
+      "divide every gathered trace by its own rms" },
+    { "foldout",  "string", NULL,
+      "where to write the fold: float, n1 = receivers, n2 = bins" },
+    { "stackout", "string", NULL,
+      "where to write the gather summed over receivers: lag, bins, "
+      "blocks" },
+};
+static const char desc_offgather[] =
+    "The correlation post-processing of docs/specs/chain-tools-v1.md\n"
+    "sect. 4. The input is what xcorr domain=time writes: lag on axis\n"
+    "1, receivers on axis 2, masters on axis 3 (every station a master,\n"
+    "n3 = n2), blocks on axis 4, each block gathered alike; recs= is the\n"
+    "station coordinates as xcorr takes them (n1 = 2, x and y in\n"
+    "metres). Every pair's offset is its distance; doff= is the bin\n"
+    "width (default the 10th percentile of the nonzero distances, said\n"
+    "on stderr), maxoff= the largest offset kept (default the largest\n"
+    "distance, the bins reaching the one maxoff rounds to); a pair\n"
+    "lands in bin round(offset/doff). For every\n"
+    "receiver and bin the output trace is the mean over the masters in\n"
+    "that bin and the fold is their count; a trace with fold below\n"
+    "minfold= is zeroed with its fold; then, along each receiver's\n"
+    "offset axis, a run of at most maxgap= empty bins between two\n"
+    "filled ones is filled by linear interpolation (never at the ends),\n"
+    "its fold left at zero so foldout= tells it apart; norm=y then\n"
+    "divides every trace by its own rms. Output: lag on axis 1,\n"
+    "receivers on axis 2, offset bins on axis 3 (from 0 by doff, in\n"
+    "metres), blocks on axis 4. foldout= writes the fold (n1 =\n"
+    "receivers, n2 = bins); stackout= the gather summed over receivers\n"
+    "and divided by the count of receivers with a nonzero fold in each\n"
+    "bin (lag, bins, blocks). Float data only; run dd first for\n"
+    "anything else.\n";
+static const char *const usage_offgather[] = {
+    "" GB_CLI_PREFIX "offgather recs=recs.rsf [doff=...] [maxoff=...] [maxgap=0] [minfold=1] [norm=n] [foldout=fold.rsf] [stackout=stack.rsf] c.rsf gathers.rsf",
+    "" GB_CLI_PREFIX "offgather recs=recs.rsf doff=50 maxoff=6500 maxgap=3 stackout=off.rsf < c.rsf > gathers.rsf",
+};
+static const gb_input inputs_offgather[] = {
+    { "c.rsf", "one", "float",
+      "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+};
+static const gb_example examples_offgather[] = {
+    { "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 nsp=4 k1=2,2,2,2 k2=1,2,1,2 k3=1,1,2,2 mag=1,3,5,7 | " GB_CLI_PREFIX "offgather recs=recs.rsf doff=100 foldout=fold.rsf out=g.rsf && " GB_CLI_PREFIX "disfil fold.rsf",
+      "0:             1            1            1            1", 0 },
+    { "The coordinates must be named",
+      "" GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 | " GB_CLI_PREFIX "offgather doff=100",
+      "recs= must be given", 1 },
+};
+static const char *const refs_offgather[] = {
+    "Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249 (virtual-shot and offset gathers in practice).",
 };
 
 static const gb_param params_pad[] = {
@@ -3225,6 +3352,9 @@ static const gb_param params_winselect[] = {
     { "lta",     "int",    "120",
       "stat=stalta: windows in the long-term average, centred on "
       "each window and clipped at the ends" },
+    { "drop",    "string", NULL,
+      "an int file of window indices to exclude before the level is "
+      "set" },
     { "keepout", "string", NULL,
       "where to write the surviving windows' original indices: int, "
       "n1 = survivors" },
@@ -3258,7 +3388,7 @@ static const char desc_winselect[] =
     "more than one index is refused; put the windows on axis 3 first.\n"
     "Float data only; run dd first for anything else.\n";
 static const char *const usage_winselect[] = {
-    "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",
 };
 static const gb_input inputs_winselect[] = {
@@ -3377,6 +3507,12 @@ const gb_tool gb_tools[] = {
       inputs_deco, NP(inputs_deco),
       examples_deco, NP(examples_deco),
       refs_deco, NP(refs_deco), 0, gb_tool_deco, NULL },
+    { "detrend",   "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
+      desc_detrend, usage_detrend, NP(usage_detrend),
+      params_detrend, NP(params_detrend),
+      inputs_detrend, NP(inputs_detrend),
+      examples_detrend, NP(examples_detrend),
+      refs_detrend, NP(refs_detrend), 0, gb_tool_detrend, NULL },
     { "dip",       "Estimate the local slope field by plane-wave destruction.",
       desc_dip, usage_dip, NP(usage_dip),
       params_dip, NP(params_dip),
@@ -3509,6 +3645,12 @@ const gb_tool gb_tools[] = {
       inputs_noise, NP(inputs_noise),
       examples_noise, NP(examples_noise),
       NULL, 0, 0, gb_tool_noise, NULL },
+    { "offgather", "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.",
+      desc_offgather, usage_offgather, NP(usage_offgather),
+      params_offgather, NP(params_offgather),
+      inputs_offgather, NP(inputs_offgather),
+      examples_offgather, NP(examples_offgather),
+      refs_offgather, NP(refs_offgather), 0, gb_tool_offgather, NULL },
     { "pad",       "Pad a hypercube with zeros.",
       desc_pad, usage_pad, NP(usage_pad),
       params_pad, NP(params_pad),

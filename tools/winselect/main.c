@@ -70,12 +70,15 @@ int gb_tool_winselect(int argc, char **argv)
     gb_file    *out   = NULL;
     gb_file    *kout  = NULL;
     gb_file    *rout  = NULL;
+    gb_file    *df    = NULL;
+    int32_t    *dropi = NULL;
+    int        *drop  = NULL;
     float      *data  = NULL;
     float      *rmsf  = NULL;
     double     *rms   = NULL;
     double     *srt   = NULL;
     int32_t    *idx   = NULL;
-    const char *kpath, *rpath, *stat;
+    const char *kpath, *rpath, *stat, *dpath;
     double     *stt   = NULL;
     double      keep, level;
     int         nd, ax, nwin, kept, w, lta, stalta;
@@ -109,6 +112,7 @@ int gb_tool_winselect(int argc, char **argv)
     kpath = gbcli_str  (&a, "keepout", NULL);
     rpath = gbcli_str  (&a, "rmsout",  NULL);
     stat  = gbcli_str  (&a, "stat",    "rms");
+    dpath = gbcli_str  (&a, "drop",    NULL);
     lta   = gbcli_int  (&a, "lta",     120);
 
     if (strcmp(stat, "rms") != 0 && strcmp(stat, "stalta") != 0) {
@@ -169,10 +173,36 @@ int gb_tool_winselect(int argc, char **argv)
     rmsf = malloc((size_t)nwin * sizeof *rmsf);
     stt  = malloc((size_t)nwin * sizeof *stt);
     idx  = malloc((size_t)nwin * sizeof *idx);
+    drop = calloc((size_t)nwin, sizeof *drop);
     if (data == NULL || rms == NULL || srt == NULL || rmsf == NULL ||
-        stt == NULL || idx == NULL) {
+        stt == NULL || idx == NULL || drop == NULL) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    if (dpath != NULL) {
+        int64_t nd_, k;
+
+        df = gb_open_read(dpath, &e);
+        if (df == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
+        if (gb_format_get(df) != GB_NATIVE_INT) {
+            rc = fail_msg("drop= must be an int file of window indices");
+            goto done;
+        }
+        nd_   = gb_size(df);
+        dropi = malloc((size_t)nd_ * sizeof *dropi);
+        if (dropi == NULL) { rc = fail_msg("out of memory"); goto done; }
+        if (gb_read_ints(df, dropi, (size_t)nd_, &e) < (ssize_t)nd_) {
+            rc = fail_msg("drop= ended early");
+            goto done;
+        }
+        for (k = 0; k < nd_; k++) {
+            if (dropi[k] < 0 || dropi[k] >= nwin) {
+                fprintf(stderr, "winselect: drop= names window %d of %d\n", dropi[k], nwin);
+                rc = 1;
+                goto done;
+            }
+            drop[dropi[k]] = 1;
+        }
     }
 
     got = gb_read_floats(in, data, (size_t)total, &e);
@@ -237,14 +267,20 @@ int gb_tool_winselect(int argc, char **argv)
     if (gbcli_has(&a, "thresh")) {
         level = gbcli_float(&a, "thresh", 0.0);
     } else {
-        memcpy(srt, stt, (size_t)nwin * sizeof *srt);
-        qsort(srt, (size_t)nwin, sizeof *srt, cmp_double);
-        level = percentile(srt, nwin, keep);
+        int nleft = 0;
+
+        for (w = 0; w < nwin; w++) if (!drop[w]) srt[nleft++] = stt[w];
+        if (nleft == 0) {
+            rc = fail_msg("drop= excludes every window");
+            goto done;
+        }
+        qsort(srt, (size_t)nleft, sizeof *srt, cmp_double);
+        level = percentile(srt, nleft, keep);
     }
 
     kept = 0;
     for (w = 0; w < nwin; w++)
-        if (stt[w] <= level) idx[kept++] = w;
+        if (!drop[w] && stt[w] <= level) idx[kept++] = w;
     if (kept == 0) {
         double quiet = stt[0];
 
@@ -303,9 +339,12 @@ done:
     free(rmsf);
     free(stt);
     free(idx);
+    free(drop);
+    free(dropi);
     gb_close(in, &e);
     gb_close(rout, &e);
     gb_close(kout, &e);
+    gb_close(df, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("winselect", &e);
     gbcli_free(&a);
     return rc;

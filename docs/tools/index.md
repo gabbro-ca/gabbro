@@ -20,6 +20,7 @@
 | [gbdd](dd.md) | Convert between element types and forms. |
 | [gbdeburst](deburst.md) | Bring each trace's envelope, or its spectral magnitude, down to a threshold. |
 | [gbdeco](deco.md) | Predictive deconvolution along axis 1. |
+| [gbdetrend](detrend.md) | Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes. |
 | [gbdip](dip.md) | Estimate the local slope field by plane-wave destruction. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
 | [gbdispersion](dispersion.md) | A gather to a frequency by phase-velocity panel, the phase-shift transform. |
@@ -42,6 +43,7 @@
 | [gbmutter](mutter.md) | Mute above or below a linear time-offset line. |
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
+| [gboffgather](offgather.md) | Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbpickdisp](pickdisp.md) | Two-station phase-velocity curves from a correlation volume. |
 | [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum per frequency. |

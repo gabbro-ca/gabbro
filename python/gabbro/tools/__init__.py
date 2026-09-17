@@ -371,6 +371,30 @@ def deco(
     })
 
 
+def detrend(
+    *,
+    type=None,
+    knot=None,
+    smooth=None,
+    npass=None,
+    conv=None,
+    taper=None,
+    subtract=None,
+    trendout=None,
+):
+    '''Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes. see docs/tools/detrend.md.'''
+    return _pack('detrend', {
+        'type': type,
+        'knot': knot,
+        'smooth': smooth,
+        'npass': npass,
+        'conv': conv,
+        'taper': taper,
+        'subtract': subtract,
+        'trendout': trendout,
+    })
+
+
 def dip(
     *,
     rect1=None,
@@ -789,6 +813,30 @@ def noise(
         'range': range,
         'mean': mean,
         'rep': rep,
+    })
+
+
+def offgather(
+    *,
+    recs=None,
+    doff=None,
+    maxoff=None,
+    maxgap=None,
+    minfold=None,
+    norm=None,
+    foldout=None,
+    stackout=None,
+):
+    '''Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. see docs/tools/offgather.md.'''
+    return _pack('offgather', {
+        'recs': recs,
+        'doff': doff,
+        'maxoff': maxoff,
+        'maxgap': maxgap,
+        'minfold': minfold,
+        'norm': norm,
+        'foldout': foldout,
+        'stackout': stackout,
     })
 
 
@@ -1574,6 +1622,7 @@ def winselect(
     thresh=None,
     stat=None,
     lta=None,
+    drop=None,
     keepout=None,
     rmsout=None,
 ):
@@ -1583,6 +1632,7 @@ def winselect(
         'thresh': thresh,
         'stat': stat,
         'lta': lta,
+        'drop': drop,
         'keepout': keepout,
         'rmsout': rmsout,
     })

@@ -31,7 +31,7 @@ name    = "winselect"
 summary = "Keep the windows whose rms sits below a global threshold."
 
 usage = [
-    "{gb}winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
+    "{gb}winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "{gb}winselect keep=60 < win.rsf > kept.rsf",
 ]
 
@@ -117,6 +117,11 @@ name = "lta"
 type = "int"
 default = "120"
 doc  = "stat=stalta: windows in the long-term average, centred on each window and clipped at the ends"
+
+[[param]]
+name = "drop"
+type = "string"
+doc  = "an int file of window indices to exclude before the level is set"
 
 [[param]]
 name = "keepout"
