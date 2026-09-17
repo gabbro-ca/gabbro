@@ -2361,6 +2361,335 @@ def test_pipeline(build, work):
               f'{got[key]} vs {want}')
 
 
+## ---- the ambient qc chain ------------------------------------------
+## docs/specs/qc-chain-v1.md sect. 7, anchors Q1 to Q5: each tool
+## against a numpy construction written from its section of the spec,
+## never from the C. the envelope is the analytic signal through the
+## trace's own circular transform, as the envelope tool defines it.
+
+def analytic_env(x):
+    n = x.shape[-1]
+    h = np.zeros(n)
+    h[0] = 1.0
+    if n % 2 == 0:
+        h[1:n // 2] = 2.0
+        h[n // 2]   = 1.0
+    else:
+        h[1:(n + 1) // 2] = 2.0
+    return np.abs(np.fft.ifft(np.fft.fft(x.astype('=f8')) * h))
+
+
+def hann_ends(n, L):
+    w = np.ones(n)
+    i = np.arange(L)
+    t = np.sin(np.pi * (i + 1) / (2.0 * (L + 1))) ** 2
+    w[:L]     *= t
+    w[n - L:] *= t[::-1]
+    return w
+
+
+def eventmask_ref(win, pct, ramp, L):
+    '''win is (n2, n1); returns (masked, mask, plo), spec sect. 3.'''
+    n1  = win.shape[-1]
+    stk = analytic_env(win).mean(axis=0)
+    s   = np.sqrt(np.mean(stk ** 2))
+    ex  = (stk - s) * hann_ends(n1, L)
+    plo, phi = np.percentile(ex, [100 - pct - ramp, 100 - pct])
+    mask = np.where(ex <= plo, 1.0,
+           np.where(ex >= phi, 0.0,
+                    0.5 * (1.0 + np.cos(np.pi * (ex - plo) / (phi - plo)))))
+    return win.astype('=f8') * mask, mask, plo
+
+
+def test_eventmask(build, work):
+    rng = np.random.default_rng(20260916)
+    n1, n2, L = 400, 16, 20
+    arr = rng.standard_normal((2, n2, n1))
+    t   = np.arange(n1)
+    ## window 0 carries a coherent event across every receiver
+    arr[0] += 20.0 * np.exp(-0.5 * ((t - 200) / 4.0) ** 2)
+    arr = arr.astype('=f4')
+    src = work / 'em_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(n2, 0.01, 0.0, 'Distance', 'km'),
+        rsf.Axis(2, 1.6, 0.0, 'Window', 's')])
+    out  = work / 'em_out.rsf'
+    mout = work / 'em_mask.rsf'
+    p = run(build, 'eventmask', 'pct=20', 'ramp=10', f'len={L}',
+            f'maskout={mout}', src, out=out)
+    check('eventmask runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got  = read_output(out)
+    gotm = read_output(mout)
+    check('eventmask mask output is one trace per window',
+          gotm.shape == (2, n1), repr(gotm.shape))
+    for w in range(2):
+        ref, mask, plo = eventmask_ref(arr[w], 20.0, 10.0, L)
+        ok = np.allclose(got[w], ref, rtol=1e-6,
+                         atol=1e-6 * np.abs(ref).max())
+        check(f'eventmask window {w} matches its numpy construction', ok,
+              f'max diff {np.abs(got[w] - ref).max()}')
+        check(f'eventmask window {w} mask matches',
+              np.allclose(gotm[w], mask, rtol=1e-6, atol=1e-6),
+              f'max diff {np.abs(gotm[w] - mask).max()}')
+        nzero = int(np.sum(gotm[w] == 0.0))
+        check(f'eventmask window {w} zeroes pct percent of its samples',
+              abs(nzero - 0.2 * n1) <= 1, f'{nzero} zeroed of {n1}')
+        if w == 1:
+            check('eventmask taper leaves a quiet window\'s ends at one',
+                  plo > 0.0 and gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,
+                  f'plo {plo} ends {gotm[w][0]} {gotm[w][-1]}')
+        else:
+            check('eventmask masks an event-dominated window\'s ends (D8)',
+                  plo < 0.0 and gotm[w][0] == 0.0 and gotm[w][-1] == 0.0,
+                  f'plo {plo} ends {gotm[w][0]} {gotm[w][-1]}')
+    check('eventmask zeroes the event',
+          np.all(got[0][:, 196:205] == 0.0)
+          and np.all(gotm[0][196:205] == 0.0), repr(gotm[0][196:205]))
+    p = run(build, 'eventmask', 'pct=0', f'len={L}', src, out=out)
+    check('eventmask refuses pct=0', p.returncode != 0, p.stderr)
+    p = run(build, 'eventmask', 'pct=60', 'ramp=40', f'len={L}', src,
+            out=out)
+    check('eventmask refuses pct+ramp of 100', p.returncode != 0, p.stderr)
+
+
+def test_winselect(build, work):
+    rng = np.random.default_rng(20260916)
+    n1, n2 = 50, 4
+    want = [4.0, 1.0, 3.0, 6.0, 3.0, 2.0, 5.0]          # window rms
+    arr = np.empty((len(want), n2, n1), dtype='=f4')
+    for k, r in enumerate(want):
+        g = rng.standard_normal((n2, n1))
+        arr[k] = (g * r / np.sqrt(np.mean(g ** 2))).astype('=f4')
+    arr[4] = arr[2]                                       # an exact tie
+    src = work / 'ws_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(n2, 0.01, 0.0, 'Distance', 'km'),
+        rsf.Axis(len(want), 0.2, 10.0, 'Window', 's')])
+    rms = np.sqrt(np.mean(arr.astype('=f8') ** 2, axis=(1, 2)))
+    ## keep=50 over seven values lands on the fourth: the tied pair
+    level = np.percentile(rms, 50.0)
+    idx   = np.nonzero(rms <= level)[0]
+    check('winselect fixture has a tie at the level',
+          len(idx) == 4 and rms[2] == rms[4] and rms[2] == level,
+          f'{rms} level {level}')
+
+    out  = work / 'ws_out.rsf'
+    kout = work / 'ws_idx.rsf'
+    rout = work / 'ws_rms.rsf'
+    p = run(build, 'winselect', 'keep=50', f'keepout={kout}',
+            f'rmsout={rout}', src, out=out)
+    check('winselect runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(out)
+    check('winselect survivors are the input windows, bit for bit',
+          got.shape == arr[idx].shape and np.array_equal(got, arr[idx]),
+          f'{got.shape} vs {arr[idx].shape}')
+    f = rsf.RsfFile(out)
+    check('winselect keeps the window axis origin and spacing',
+          f.axes[2].n == len(idx) and f.axes[2].o == 10.0
+          and f.axes[2].d == 0.2, repr(f.axes[2]))
+    goti = read_output(kout)
+    check('winselect keepout= names the survivors',
+          np.array_equal(goti, idx), f'{goti} vs {idx}')
+    gotr = read_output(rout)
+    check('winselect rmsout= matches numpy',
+          np.allclose(gotr, rms, rtol=1e-6), f'{gotr} vs {rms}')
+
+    p = run(build, 'winselect', f'thresh={float(level)!r}', src, out=out)
+    check('winselect thresh= at the level runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('winselect thresh= at the level keeps the same survivors',
+              np.array_equal(read_output(out), arr[idx]))
+
+    rout2 = work / 'ws_rms2.rsf'
+    p = run(build, 'winselect', 'thresh=0.5', f'rmsout={rout2}', src,
+            out=out)
+    check('winselect refuses keeping nothing', p.returncode != 0, p.stderr)
+    check('winselect wrote rmsout= before refusing',
+          rout2.exists() and np.allclose(read_output(rout2), rms, rtol=1e-6))
+
+
+def deburst_time_ref(x, pct, niter, tol, thresh=None):
+    x = x.astype('=f8').copy()
+    R = None
+    below = np.ones(x.shape[-1], dtype=bool)
+    for _ in range(niter):
+        env = analytic_env(x)
+        if R is None:
+            R = thresh if thresh is not None else np.percentile(env, pct)
+        if env.max() <= R * (1.0 + tol):
+            break
+        below &= env <= R
+        x = np.where(env > R, x * (R / env), x)
+    return x, R, below
+
+
+def test_deburst(build, work):
+    rng = np.random.default_rng(20260916)
+    n1  = 600
+    ## band-limited noise: white noise smoothed by a short box
+    x = np.convolve(rng.standard_normal(n1 + 8), np.ones(9) / 9.0, 'valid')
+    x = x / np.sqrt(np.mean(x ** 2))
+    x[300:304] += 10.0
+    x = x.astype('=f4')
+    src = work / 'db_in.rsf'
+    write_input(src, x[None, :], [
+        rsf.Axis(n1, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+    out = work / 'db_out.rsf'
+
+    e0 = analytic_env(x)
+    R  = float(np.percentile(e0, 70.0))
+    for niter in (1, 5):
+        p = run(build, 'deburst', 'domain=time', 'pct=70', f'niter={niter}',
+                src, out=out)
+        check(f'deburst time niter={niter} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref, R2, below = deburst_time_ref(x, 70.0, niter, 1e-3)
+        got = read_output(out)[0]
+        check(f'deburst time niter={niter} matches its numpy iteration',
+              np.allclose(got, ref, rtol=1e-6,
+                          atol=1e-6 * np.abs(ref).max()),
+              f'max diff {np.abs(got - ref).max()}')
+        check(f'deburst time niter={niter} leaves samples below the '
+              'threshold exact',
+              below.any() and np.array_equal(got[below], x[below]),
+              f'{below.sum()} samples below')
+        if niter == 1:
+            hi = e0 > R
+            check('deburst time gains each loud sample by R over its envelope',
+                  hi.any() and np.allclose(got[hi], x[hi] * (R / e0[hi]),
+                                           rtol=1e-6),
+                  f'{hi.sum()} samples above')
+            check('deburst time lowers the burst to the threshold',
+                  abs(analytic_env(got)[301] - R) <= 1e-2 * R,
+                  f'{analytic_env(got)[301]} vs {R}')
+            p = run(build, 'deburst', 'domain=time', f'thresh={R!r}', src,
+                    out=out)
+            check('deburst thresh= at the percentile matches pct=',
+                  p.returncode == 0
+                  and np.array_equal(read_output(out)[0], got))
+    p = run(build, 'deburst', 'domain=time', 'thresh=100', src, out=out)
+    check('deburst passes a trace below the threshold through unchanged',
+          p.returncode == 0 and np.array_equal(read_output(out)[0], x),
+          p.stderr)
+
+    for n in (512, 511):
+        k  = 40
+        t  = np.arange(n) * 0.004
+        y  = rng.standard_normal(n) \
+           + 8.0 * np.cos(2 * np.pi * k / (n * 0.004) * t)
+        y  = y.astype('=f4')
+        src = work / f'db_freq_{n}.rsf'
+        write_input(src, y[None, :], [
+            rsf.Axis(n, 0.004, 0.0, 'Time', 's'),
+            rsf.Axis(1, 1.0, 0.0, None, None)])
+        X  = np.fft.rfft(y.astype('=f8'))
+        M  = np.abs(X)
+        R  = float(np.percentile(M, 90.0))
+        g  = np.minimum(1.0, R / np.where(M > 0, M, 1.0))
+        ref = np.fft.irfft(X * g, n)
+        p = run(build, 'deburst', 'domain=freq', 'pct=90', src, out=out)
+        check(f'deburst freq n={n} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)[0]
+        check(f'deburst freq n={n} matches its numpy construction',
+              np.allclose(got, ref, rtol=1e-6,
+                          atol=1e-6 * np.abs(ref).max()),
+              f'max diff {np.abs(got - ref).max()}')
+        Y = np.fft.rfft(got.astype('=f8'))
+        check(f'deburst freq n={n} brings the tone to the threshold',
+              abs(np.abs(Y[k]) - R) <= 1e-5 * R, f'{np.abs(Y[k])} vs {R}')
+        big = M > 1e-2 * M.max()
+        dph = np.angle(Y[big] * np.conj(X[big]))
+        check(f'deburst freq n={n} keeps the phase',
+              np.abs(dph).max() < 1e-4,
+              f'max phase change {np.abs(dph).max()}')
+        keep = M <= R
+        check(f'deburst freq n={n} leaves bins below the threshold',
+              np.allclose(np.abs(Y[keep]), M[keep], rtol=1e-4,
+                          atol=1e-5 * M.max()))
+    p = run(build, 'deburst', 'pct=70', src, out=out)
+    check('deburst refuses a missing domain', p.returncode != 0)
+
+
+def psd_ref(x, d, hann):
+    n = x.shape[-1]
+    w = np.sin(np.pi * (np.arange(n) + 1) / (n + 1)) ** 2 if hann \
+        else np.ones(n)
+    u = np.mean(w ** 2)
+    P = 2.0 * d / (n * u) * np.abs(np.fft.rfft(w * x.astype('=f8'))) ** 2
+    P[..., 0] *= 0.5
+    if n % 2 == 0:
+        P[..., -1] *= 0.5
+    return P, w, u
+
+
+def test_psd(build, work):
+    rng = np.random.default_rng(20260916)
+    d = 0.01
+    ## a tone of amplitude 3 at bin 5 of 64: A^2/2 at that bin, nothing else
+    n = 64
+    t = np.arange(n) * d
+    x = (3.0 * np.cos(2 * np.pi * 5 / (n * d) * t)).astype('=f4')
+    src = work / 'psd_tone.rsf'
+    write_input(src, x[None, :], [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+    out = work / 'psd_out.rsf'
+    p = run(build, 'psd', 'taper=none', src, out=out)
+    check('psd taper=none runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)[0]
+        df  = 1.0 / (n * d)
+        check('psd puts A^2/2 over d1 at the tone',
+              abs(got[5] * df - 4.5) <= 1e-6 * 4.5, f'{got[5] * df}')
+        rest = np.delete(got, 5)
+        check('psd puts nothing elsewhere',
+              np.abs(rest).max() <= 1e-6 * got[5])
+        f = rsf.RsfFile(out)
+        ax = f.axes[0]
+        check('psd frequency axis',
+              ax.n == n // 2 + 1 and ax.o == 0.0 and ax.d == 1.0 / (n * d)
+              and ax.label == 'Frequency' and ax.unit == 'Hz', repr(ax))
+
+    for n in (4096, 4095):
+        sigma = 2.0
+        x = (sigma * rng.standard_normal((3, n))).astype('=f4')
+        src = work / f'psd_noise_{n}.rsf'
+        write_input(src, x, [
+            rsf.Axis(n, d, 0.0, 'Time', 's'),
+            rsf.Axis(3, 1.0, 0.0, None, None)])
+        p = run(build, 'psd', src, out=out)
+        check(f'psd hann n={n} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        ref, w, u = psd_ref(x, d, True)
+        check(f'psd hann n={n} matches its numpy construction',
+              np.allclose(got, ref, rtol=1e-6, atol=1e-6 * ref.max()),
+              f'max diff {np.abs(got - ref).max()}')
+        df    = 1.0 / (n * d)
+        total = got.sum(axis=1) * df
+        msq   = np.mean((w * x.astype('=f8')) ** 2, axis=1) / u
+        check(f'psd hann n={n} obeys parseval',
+              np.allclose(total, msq, rtol=1e-5), f'{total} vs {msq}')
+        check(f'psd hann n={n} integrates white noise to its variance',
+              np.all(np.abs(total - sigma ** 2) < 0.1 * sigma ** 2),
+              f'{total}')
+        check(f'psd n={n} bin count',
+              got.shape[1] == n // 2 + 1, repr(got.shape))
+    p = run(build, 'psd', 'taper=tukey', src, out=out)
+    check('psd refuses an unknown taper', p.returncode != 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -2417,6 +2746,10 @@ def main():
         test_pwd(build, work)
         test_dip(build, work)
         test_pwsmooth(build, work)
+        test_eventmask(build, work)
+        test_winselect(build, work)
+        test_deburst(build, work)
+        test_psd(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
