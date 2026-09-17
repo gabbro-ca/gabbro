@@ -6,12 +6,17 @@
 Two-station phase-velocity curves from a correlation volume.
 
 ```sh
-gbpickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf
+gbpickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [tier=auto] [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf
 gbpickdisp recs=recs.rsf ref=ref.rsf fmin=0.1 fmax=2 vmin=500 vmax=4000 out=curves.rsf < c.rsf
 ```
 
-Tier 1 of docs/specs/two-station-v1.md: the maintainer's per-pair
-image with its ridge followed against a reference curve. The input
+Two-station picking, docs/specs/two-station-v1.md: tier 1 is the
+maintainer's per-pair image with its ridge followed against a
+reference curve; tier 2, the fallback for a pair whose ridge cannot
+be followed, is the maintainer's preset and step-schedule sweeps
+around seislib's kernel-density picker (translated, MIT, see
+third_party/seislib/MANIFEST.toml). tier=auto tries the ridge and
+falls back; tier=1 and tier=2 force one. The input
 is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers
 on axis 2, masters on axis 3, blocks on axis 4; v1 needs every
 station as a master (n3 = n2) and takes block= by the name in
@@ -34,7 +39,15 @@ pick further than jump= widths from the last is skipped; fewer
 than minpicks= picks drops the pair, said on stderr. The picks are
 smoothed by the seven-point quadratic Savitzky-Golay filter and
 written on the grid, linear between picked columns and zero
-outside the picked span. Output: frequency on axis 1, one column
+outside the picked span. The fallback runs the symmetric,
+velocity-filtered trace's spectrum through the picker over five
+filter presets from tight to loose and a geometric x-step schedule
+from the preset's width down to xstep= in nstep= steps, seeded by
+ref= and then by flat velocities, keeps the result closest in
+shape to ref=, and refines it maxiter= times with the reference
+blended toward the picks; its picks are put on the grid the same
+way, and stderr says how many pairs it caught. Output: frequency
+on axis 1, one column
 per kept pair on axis 2, in (master, receiver) order with receiver
 above master. pairout= writes n1 = 6 (master, receiver, master x,
 y, receiver x, y) per pair; zcout= writes the symmetric trace's
@@ -72,6 +85,10 @@ data only.
 | `jump=` | float | 0.65 | a pick further than this many widths from the last is skipped |
 | `amin=` | float | 0.25 | a column's local maxima below this fraction of its maximum are ignored |
 | `mute=` | float | 0.2 | the zero-lag mute's cosine roll-on, as a fraction of the mute length |
+| `tier=` | enum | auto | auto follows the ridge and falls back to the kernel-density picker; 1 or 2 forces one |
+| `xstep=` | float | 0.05 | tier 2: the smallest x-step of the schedule, in zero-crossing spacings |
+| `nstep=` | int | 6 | tier 2: steps in the geometric x-step schedule |
+| `maxiter=` | int | 4 | tier 2: refinement passes with the reference blended toward the picks |
 | `minpicks=` | int | 4 | a pair with fewer picks is dropped |
 | `block=` | string | `-` | the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6, n2 = pairs |

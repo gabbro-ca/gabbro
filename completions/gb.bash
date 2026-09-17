@@ -69,7 +69,7 @@ _gb_params() {
     nmo) echo "v= vel= str=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
-    pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= minpicks= block= pairout= zcout=" ;;
+    pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= tier= xstep= nstep= maxiter= minpicks= block= pairout= zcout=" ;;
     pickpanel) echo "f0= corr= qmin= vmin= vmax= qout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;
