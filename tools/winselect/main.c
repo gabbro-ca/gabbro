@@ -32,6 +32,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <unistd.h>
+
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -41,6 +43,26 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "winselect: %s\n", msg);
     return 1;
+}
+
+/* an anonymous scratch file under GB_DATAPATH (where binaries live
+ * and there is room) or, without one, the working directory: made,
+ * opened, and unlinked, so it lasts exactly as long as the handle. */
+static FILE *spill_open(void)
+{
+    const char *root = getenv("GB_DATAPATH");
+    char        path[1024];
+    int         fd;
+    FILE       *fp;
+
+    if (root == NULL || root[0] != '/') root = ".";
+    snprintf(path, sizeof path, "%s/winselect-spill-XXXXXX", root);
+    fd = mkstemp(path);
+    if (fd < 0) return NULL;
+    fp = fdopen(fd, "w+b");
+    if (fp == NULL) close(fd);
+    unlink(path);
+    return fp;
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -71,6 +93,7 @@ int gb_tool_winselect(int argc, char **argv)
     gb_file    *kout  = NULL;
     gb_file    *rout  = NULL;
     gb_file    *df    = NULL;
+    FILE       *spill = NULL;
     int32_t    *dropi = NULL;
     int        *drop  = NULL;
     float      *data  = NULL;
@@ -81,8 +104,8 @@ int gb_tool_winselect(int argc, char **argv)
     const char *kpath, *rpath, *stat, *dpath;
     double     *stt   = NULL;
     double      keep, level;
-    int         nd, ax, nwin, kept, w, lta, stalta, whole;
-    int64_t     total, per, i;
+    int         nd, ax, nwin, kept, w, lta, stalta, whole, stream;
+    int64_t     total, per, i, budget;
     ssize_t     got;
     int         rc = 0;
 
@@ -108,6 +131,8 @@ int gb_tool_winselect(int argc, char **argv)
         return rc;
     }
 
+    budget = gbcli_mem_budget(&a, "winselect");
+    if (budget < 0) { gbcli_free(&a); return 1; }
     keep  = gbcli_float(&a, "keep", 60.0);
     kpath = gbcli_str  (&a, "keepout", NULL);
     rpath = gbcli_str  (&a, "rmsout",  NULL);
@@ -167,13 +192,20 @@ int gb_tool_winselect(int argc, char **argv)
         goto done;
     }
     /* one window in memory at a time when the input can be read
-     * twice (pass one ranks, pass two copies the survivors); a pipe
-     * is read whole, the only way to see it twice. */
-    per   = total / nwin;
-    whole = gb_format_get(in) == GB_ASCII_FLOAT || gb_binary_bytes(in) < 0;
-    if (whole && (uint64_t)total > SIZE_MAX / sizeof(float)) {
-        rc = fail_msg("the input is too large to hold; name a file");
-        goto done;
+     * twice (pass one ranks, pass two copies the survivors). a pipe
+     * cannot be: within mem= it is read whole, past it the first
+     * pass spills every window to a scratch file and the second
+     * reads the survivors back from there. */
+    per    = total / nwin;
+    stream = gb_format_get(in) == GB_ASCII_FLOAT || gb_binary_bytes(in) < 0;
+    whole  = stream && total <= budget / (int64_t)sizeof(float);
+    if (stream && !whole) {
+        spill = spill_open();
+        if (spill == NULL) {
+            rc = fail_msg("cannot open a scratch file for the pipe under "
+                          "GB_DATAPATH; set it, or name the input a file");
+            goto done;
+        }
     }
     data = malloc((size_t)(whole ? total : per) * sizeof *data);
     rms  = malloc((size_t)nwin * sizeof *rms);
@@ -222,6 +254,11 @@ int gb_tool_winselect(int argc, char **argv)
         if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
         if (got < (ssize_t)per) {
             rc = fail_msg("the input ended early");
+            goto done;
+        }
+        if (spill != NULL &&
+            fwrite(data, sizeof *data, (size_t)per, spill) != (size_t)per) {
+            rc = fail_msg("cannot write the scratch file");
             goto done;
         }
         for (i = 0; i < per; i++) ss += (double)win[i] * (double)win[i];
@@ -319,7 +356,14 @@ int gb_tool_winselect(int argc, char **argv)
     for (w = 0; w < kept; w++) {
         const float *win = whole ? data + (int64_t)idx[w] * per : data;
 
-        if (!whole) {
+        if (spill != NULL) {
+            if (fseeko(spill, (off_t)((int64_t)idx[w] * per *
+                                      (int64_t)sizeof *data), SEEK_SET) != 0 ||
+                fread(data, sizeof *data, (size_t)per, spill) != (size_t)per) {
+                rc = fail_msg("cannot read the scratch file back");
+                goto done;
+            }
+        } else if (!whole) {
             if (gb_seek(in, (int64_t)idx[w] * per, GB_SEEK_SET, &e) != 0) {
                 rc = gbcli_fail("winselect", &e);
                 goto done;
@@ -362,6 +406,7 @@ done:
     free(idx);
     free(drop);
     free(dropi);
+    if (spill != NULL) fclose(spill);
     gb_close(in, &e);
     gb_close(rout, &e);
     gb_close(kout, &e);

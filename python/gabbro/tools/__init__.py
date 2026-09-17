@@ -1631,6 +1631,7 @@ def winselect(
     drop=None,
     keepout=None,
     rmsout=None,
+    mem=None,
 ):
     '''Keep the windows whose rms sits below a global threshold. see docs/tools/winselect.md.'''
     return _pack('winselect', {
@@ -1641,5 +1642,6 @@ def winselect(
         'drop': drop,
         'keepout': keepout,
         'rmsout': rmsout,
+        'mem': mem,
     })
 
