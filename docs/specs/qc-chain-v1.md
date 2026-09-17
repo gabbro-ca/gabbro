@@ -1,0 +1,386 @@
+# The ambient QC chain: spec, v1
+
+**Status: spec, written 2026-09-16, before any code**, per the
+spec-before-code rule: this document is the verification plan the
+four tools are held to, and real data holds the veto. Sources: the
+core's `docs/design/cwp-cteam-audit.md` ("The keystone source:
+Girard (2019)", its chapter map and the provenance line for the QC
+tools), `docs/design/passive-suite.md` sect. 2 and 4, and the
+phase 7 handoff, sect. 6 item 3. The method is reimplemented from
+the published descriptions named in sect. 9; no file of
+`~/CWP_CTEAM` was opened for it, and the flagged `deburst` sources
+stay unread.
+
+Each sentence of the published method that admits more than one
+mechanical reading is pinned here to one reading, and every such
+pin is listed in sect. 10 for the maintainer, who wrote the method,
+to confirm or correct in a dated correction the way the correlator
+spec records its own.
+
+## 1. Four tools, and where they land
+
+The thesis's chapter 3 gives a four-step processing workflow and a
+first QC output that reads the data before and after every step.
+The four steps map onto three registry tools and the QC output onto
+a fourth, all CPU, all in the core through `tool.toml` and codegen
+like the 56 before them (ADR 0015; the handoff's landing rule). No
+GPU twin is planned for any of them: each is one pass over a window
+at memory bandwidth, and the phase's GPU budget belongs to the
+correlator.
+
+| step (thesis) | tool | what it does |
+|---|---|---|
+| 1, masking (3.5.1) | `eventmask` | zero the loudest fraction of each window's time samples, judged by the stacked trace envelope, with a cosine ramp |
+| 2, window selection (3.5.1) | `winselect` | drop the windows whose RMS sits above a global threshold, compacting the survivors |
+| 3, time debursting (3.5.2) | `deburst domain=time` | bring every trace's envelope down to a preservation threshold, without clipping samples |
+| 4, frequency debursting (3.5.3) | `deburst domain=freq` | the same operator on each trace's Fourier magnitude, phase kept |
+| QC 1, PSD (3.4.2) | `psd` | the one-sided power spectral density of every trace |
+
+The three other QC outputs of the chapter (CC+S panels, RMS
+convergence, beamsteering) are the correlator's and the
+beamsteering tool's, anchored elsewhere.
+
+Names: the registry names describe the operation, not the m8r
+program of the audited tree, and the tree's `Mmeanmask`,
+`Mmedianmask`, `Mpercmask`, `Mrmsmute3`, `Mselectdata`,
+`Mstripzeros`, and `Mpsdsqueeze` collapse into the four above (the
+all-zero-window removal of `Mpsdsqueeze` is what `winselect`'s
+compaction already does, and the "blanked" PSD panel of the thesis
+is the flow's to draw from `keepout=`).
+
+## 2. The data these tools see
+
+All four read the **windowed volume**: float32, `n1` = time
+samples within a window, `n2` = receivers, `n3` = windows, the
+layout the correlator's spec takes as its input before the forward
+FFT (`xcorr-v1.md` sect. 2), so this chain feeds that tool with no
+reshaping in between. A 2-D input (`n3` = 1) is one window. Extra
+trailing axes are allowed and are treated as more windows
+(sect. 10, D7): the window axis is the last axis of the input, and
+"everything below it" is one window's samples.
+
+The chain does not window continuous data. A continuous cube
+(`n1` = all samples, `n2` = receivers) becomes the windowed volume
+with two existing tools, `put n1=4096 n2=<nwin> n3=<nrec>` after
+`window` has trimmed the remainder, then `transp plane=23`; an
+overlap-aware windowing tool is out of scope for v1 (sect. 10, D6)
+and the chain-as-flow (handoff item 6) decides whether one is
+needed. The thesis's window is 4096 samples at 8 ms, about 30 s,
+zero overlap; nothing here depends on that length or on
+`n1` being a power of two.
+
+Every tool refuses non-float input ("run dd first"), validates
+every parameter before opening the output, and stamps the output
+per `gabbro.prov/1`. Axis labels and units are copied through
+except where the tool changes an axis (`psd`, sect. 6;
+`winselect`, sect. 4).
+
+## 3. `eventmask`, step 1
+
+Per window (each index of the window axis), with $x_j(t)$ the
+trace of receiver $j$ and $n_2$ receivers:
+
+1. $e_j(t) = |x_j + i\,\mathcal{H}x_j|$, the envelope of each
+   trace, computed exactly as the `envelope` tool computes it
+   (the trace's own discrete transform, circular in time).
+2. $S(t) = \frac{1}{n_2}\sum_j e_j(t)$, the stacked envelope
+   (a mean, so $S$ carries the data's amplitude units).
+3. $s = \sqrt{\frac{1}{n_1}\sum_t S(t)^2}$, the RMS of the stack,
+   and $S_1(t) = S(t) - s$, the excess of the stack over its own
+   RMS. Where the thesis says the RMS "defines the time (or times)
+   with the highest energy levels", it is this excess that locates
+   them.
+4. Taper: the first and last `len=` samples of $S_1$ (default
+   150) are multiplied by the raised cosine the `taper` tool
+   uses, $w(i) = \sin^2\!\big(\pi (i+1) / (2(L+1))\big)$, so the
+   excess falls to nothing at the window ends and the mask leaves
+   the ends untouched (the thesis's "forestall introduction of
+   edge artefacts"). A window shorter than $2L$ is refused.
+5. Optional smoothing: `rect=` box-smooths $S_1$ along $t$ with
+   the `smooth` tool's clipped box (default 1, none); the thesis
+   calls the curve "smoothed" without saying how (D5).
+6. Two order statistics of $S_1$ over the window's $n_1$ samples,
+   with `quantile`'s linear interpolation between order
+   statistics: $P_{\mathrm{lo}}$ at the $(100 - p - r)$-th
+   percentile and $P_{\mathrm{hi}}$ at the $(100 - p)$-th, where
+   `pct=`$p$ (default 20) is the fraction of the window's samples
+   zeroed and `ramp=`$r$ (default 10) the fraction ramped. The
+   defaults are the thesis's "top 20% of energy is set to zero,
+   the bottom 70% is left untouched, and the intervening 10% has
+   a cosine taper applied" (D1: its "20th and 30th percentiles"
+   are read as counted from the top).
+7. The mask
+   $$m(t) = \begin{cases} 1 & S_1(t) \le P_{\mathrm{lo}} \\
+   \tfrac{1}{2}\big(1 + \cos\pi\,\frac{S_1(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1(t) < P_{\mathrm{hi}} \\
+   0 & S_1(t) \ge P_{\mathrm{hi}} \end{cases}$$
+   and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
+   excess is flat over the ramp, a dead window for one), the ramp
+   collapses to a step at that value.
+8. Output: $x_j(t)\,m(t)$ for every trace of the window. The mask
+   itself goes to `maskout=` when asked, float, `n1` = samples,
+   `n2` = windows, one trace per window, so a QC panel can show
+   what was removed.
+
+Parameters: `pct` (float, 20, refused outside $0 < p < 100$),
+`ramp` (float, 10, refused if negative or if $p + r \ge 100$),
+`len` (int, 150, refused if negative or if $2L > n_1$), `rect`
+(int, 1), `maskout` (file, none). `pct=0` is refused rather than
+producing an identity pass.
+
+Memory: one window at a time, streamed along the window axis; the
+tool never holds the volume.
+
+## 4. `winselect`, step 2
+
+Per window $k$, $\rho_k = \sqrt{\frac{1}{N}\sum x^2}$ over every
+sample below the window axis ($N = n_1 n_2$ in the canonical
+layout). Selection is by one **global** threshold on $\rho$, per
+the thesis's deliberate choice against a per-hour quota ("some
+hours have no remaining windows"):
+
+- `keep=`$K$ (float, default 60): the windows with
+  $\rho_k \le P_K(\rho)$, the $K$-th percentile of the window RMS
+  values over this input (linear interpolation, as `quantile`),
+  survive. Ties at the percentile survive. $K$ is refused outside
+  $0 < K \le 100$.
+- `thresh=`$T$ (float, amplitude units): the windows with
+  $\rho_k \le T$ survive; overrides `keep=` when given. This is
+  how a threshold found on one hour is applied unchanged to the
+  rest of a survey, which the thesis reports doing and which a
+  per-file `keep=` cannot express; the flow computes $T$ from the
+  `rmsout=` of one hour with `quantile`.
+
+Output: the surviving windows in their original order, compacted
+along the window axis, so $n_3$ becomes the survivor count and the
+axis keeps its `o3`, `d3`, label and unit (the header cannot say
+the spacing is no longer uniform; `keepout=` does). `keepout=` is
+an int file, `n1` = survivor count, the original 0-based window
+indices. `rmsout=` is a float file, `n1` = window count, $\rho_k$
+in input order, written whether or not any window survives. A run
+that keeps nothing is refused after `rmsout=` is written, so the
+diagnostic is never lost to the refusal. The short-term over
+long-term average ranking the thesis mentions is not part of the
+selection in v1 (D2).
+
+Memory: two passes over the input when it is a file (RMS, then
+copy); stdin is read once into memory, which the description says.
+
+## 5. `deburst`, steps 3 and 4
+
+One operator, two domains, per trace along axis 1, every trace of
+every window independently. The published method is Claerbout's
+(2014) hyperbolic penalty, whose derivative he names the soft clip:
+$h'(q) = q / \sqrt{1 + q^2}$ with $q = r / R$, the $\ell_2$ line
+$h' = q$ for small $|q|$ and the $\ell_1$ constant $\pm 1$ for
+large; the "70%" of the thesis is his own rule of thumb for the
+threshold ("choose $R_d$ around the 70th percentile of the fitting
+residual", GIEE sect. 6.2). The thesis states the operator's
+effect: amplitudes above the preservation threshold are "reduced
+to the selected value without clipping", those below are
+"unaffected". v1 pins the operator that has exactly that effect
+(D3), applied to a nonnegative amplitude series $a$ and returned
+as a gain on the trace so that no sample is ever clipped:
+
+$$g = \min\!\big(1,\, R / a\big), \qquad (g = 1 \text{ where } a = 0),$$
+
+so $a\,g = \min(a, R)$: exactly $R$ above the threshold, exactly
+$a$ below.
+
+**`domain=time`.** $a(t) = |x + i\,\mathcal{H}x|$, the envelope
+(as `envelope`). $R$ is the `pct=`-th percentile of $a$ over the
+trace (default 70), or `thresh=` in amplitude units when given
+(overrides `pct=`). $x \leftarrow x\,g$. Because the envelope of a
+gained trace is not the gained envelope, the pass repeats on its
+own output, $R$ held fixed from the first pass, until
+$\max_t a(t) \le R\,(1 + \texttt{tol})$ or `niter=` passes
+(default 10, `tol=` default $10^{-3}$); this is the iteration in
+"iteratively reweighted". A trace whose envelope is nowhere above
+$R$ passes through bit-identical.
+
+**`domain=freq`.** $X = \mathcal{F}x$ (real-to-complex, `n1/2+1`
+bins), $a(f) = |X(f)|$, the thesis's eq 3.10; $R$ is the
+`pct=`-th percentile of $a$ over all bins, or `thresh=`;
+$X_D = X\,g$, which is $a\,g\,e^{i\Phi}$ with the phase $\Phi$ of
+eq 3.11 untouched by construction, and $x_D = \mathcal{F}^{-1}X_D$
+(eq 3.12), real because the half spectrum is. One pass is exact
+in this domain and `niter=` is ignored with a note in `--help`.
+The threshold is global over the trace's spectrum (D4).
+
+Parameters: `domain` (enum `time|freq`, no default: it must be
+said), `pct` (float, 70, refused outside $0 < p < 100$), `thresh`
+(float, none), `niter` (int, 10, refused below 1), `tol` (float,
+$10^{-3}$, refused if negative). Any `n1` is accepted; the
+transform is PocketFFT's, never FFTW (the phase's standing ban).
+
+Memory: one trace's length of workspace; streamed trace by trace.
+
+## 6. `psd`, QC 1
+
+Per trace along axis 1, $N = n_1$, $\Delta t = d_1$:
+
+$$P_k = \frac{2\,\Delta t}{N\,U}\,|X_k|^2, \quad
+X_k = \sum_{n=0}^{N-1} w_n x_n e^{-2\pi i k n / N}, \quad
+U = \frac{1}{N}\sum_n w_n^2,$$
+
+for $0 < k < N/2$, and without the factor 2 at $k = 0$ and at the
+Nyquist bin when $N$ is even: the one-sided periodogram of a
+tapered window, in (amplitude)$^2$/Hz, so that
+$\sum_k P_k\,\Delta f$ equals the mean square of $w x / \sqrt{U}$
+over the window (Parseval). The taper $w$ is `taper=hann`, the
+full-length raised cosine $w_n = \sin^2(\pi (n+1)/(N+1))$ (the
+`taper` tool's weight with both ends' lengths meeting at the
+middle), or `taper=none` ($w = 1$, $U = 1$). The thesis's
+"tapered window" with the 30 s length and zero overlap is the
+flow's choice of window, not this tool's: `psd` never overlaps or
+segments, one input window gives one spectrum.
+
+Output: float, axis 1 becomes frequency with `n1` = $N/2 + 1$,
+`o1` = 0, `d1` = $1 / (N \Delta t)$, label `Frequency`, unit `Hz`
+(`1/<unit of axis 1>` when axis 1 carries a unit other than `s`);
+every other axis is copied. A `d1` of zero or less is refused. No
+`db=` in v1: `math result="10*log10(input)"` is one tool away, and
+the floor a decibel panel needs is the plot's decision.
+
+## 7. Verification, the plan this spec is
+
+Tolerances follow PLAN sect. 5.5 and the standing rules: exact
+where a tool moves values without arithmetic (`winselect`'s
+survivors, `deburst`'s untouched samples), `rtol=1e-6` where
+float32 data meets float64 accumulation in both the tool and the
+reference. Every reference is an independent numpy construction
+written from sect. 3 to 6, never a second implementation's output;
+each is a function in `tests/tools/test_reference.py`, with
+hand-checkable lines in `src/cli/tests/tools_smoke.sh` and at least
+one executable example per tool, all in ci with the first tool
+commit (build the gate first).
+
+- **Q1, `eventmask`**: Gaussian noise (fixed seed) on 16 receivers
+  plus one coherent event of known onset across every trace.
+  Against the numpy construction of sect. 3 elementwise at
+  `rtol=1e-6`; the mask is exactly 1 over the first and last
+  `len=` samples; the event's samples are exactly zero; the count
+  of zeroed samples is `pct` percent of $n_1$ within one; a window
+  with no event masks its loudest 20 percent all the same (the
+  method's own behaviour, pinned so nobody "fixes" it); `pct=0`
+  refuses.
+- **Q2, `winselect`**: windows scaled to prescribed RMS values;
+  `keep=60` keeps exactly the survivors numpy's percentile rule
+  names, including a deliberate tie at the threshold; survivors are
+  bit-identical to the input's windows (exact); `keepout=` and
+  `rmsout=` equal the numpy indices and RMS (exact, `rtol=1e-6`);
+  `thresh=` reproduces `keep=` when handed the same percentile;
+  keeping nothing refuses after `rmsout=` exists.
+- **Q3, `deburst domain=time`**: a band-limited noise trace plus
+  a spike burst of ten times the noise RMS. Against the numpy
+  iteration of sect. 5 at `rtol=1e-6`; the output envelope's
+  maximum is at most $R(1 + \texttt{tol})$; away from the burst
+  (envelope below $R$ at every pass) samples are exact; a trace
+  entirely below $R$ is bit-identical; the same trace through
+  `thresh=` at the percentile value matches `pct=` exactly.
+- **Q4, `deburst domain=freq`**: broadband noise plus a strong
+  sinusoid at a bin-centered frequency. The sinusoid's bin falls to
+  exactly $R$ in magnitude; every bin's phase is preserved to
+  $10^{-6}$ radians where the magnitude exceeds $10^{-6}$ of the
+  maximum; bins below $R$ are unchanged; the output is real to
+  float32 exactness; against the numpy construction at
+  `rtol=1e-6`; odd and even $n_1$ both.
+- **Q5, `psd`**: a sinusoid of amplitude $A$ at a bin-centered
+  frequency under `taper=none` gives $P\,\Delta f = A^2/2$ at
+  that bin and zero elsewhere (to `rtol=1e-6` of the peak);
+  white noise of variance $\sigma^2$ under `taper=hann` integrates
+  to $\sigma^2$ within the fixture's own sampling error, and the
+  Parseval identity of sect. 6 holds to `rtol=1e-6` on any trace;
+  against a numpy periodogram written from the formula at
+  `rtol=1e-6`; the output axis is checked field by field; odd
+  $n_1$ has no Nyquist bin.
+- **Q6, the figure**: the thesis's PSD-before-and-after panels
+  (its Figures 3.3 and 3.4) reproduced on one of the maintainer's
+  open continuous datasets, black-box in scratch, committed nowhere
+  (the standing test-data ruling), with the four steps in the order
+  of sect. 1 under the flow engine. Real data holds the veto over
+  every pin in sect. 10. This anchor waits on the dataset
+  (`passive-suite.md` sect. 4, "the chain"), and its run is the
+  phase 8 example's first draft.
+
+## 8. Out of scope, on purpose
+
+- Windowing continuous data with overlap, and reading a many-file
+  continuous archive: the flow's, and a later tool if the flow
+  shows the need (D6).
+- STA/LTA ranking, per-hour quotas, time-varying thresholds: the
+  thesis names the first as a prioritisation and argues against the
+  second; the third is the flow's, through `thresh=` (D2).
+- Notch filtering: the thesis's stated alternative to step 4, and
+  its stated reason not to.
+- Plotting, decibel scaling, and the blanked PSD panel: the plot
+  extra's, from `keepout=`.
+- GPU backends: none planned (sect. 1).
+
+## 9. Provenance
+
+Each of `eventmask`, `winselect`, and `deburst` carries, verbatim
+from the audit:
+
+    Provenance: original work.
+    Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+                doi:10.26182/5d1ad35f77f01;
+                Girard and Shragge (2020), Geophysical Prospecting
+                68(1):293-312, doi:10.1111/1365-2478.12794;
+                after Claerbout (2014), Geophysical Image
+                Estimation by Example, LULU Press.
+
+`psd` carries the same thesis and paper lines with, in place of
+the Claerbout line, Draganov, Campman, Thorbecke and Verdel (2013),
+JGR Solid Earth 118:4345-4360, for the QC usage. The `references`
+lists in the four `tool.toml` files hold the same citations in the
+registry's format. No authorship offer arises: the method's authors
+are the maintainers.
+
+## 10. Decisions taken here, and what is flagged
+
+Flagged for the maintainer, who wrote the method. Each is pinned
+so the code can be written and tested now; a correction lands as a
+dated note at the top of this spec, the correlator's tradition.
+
+- **D1, the percentiles counted from the top.** The thesis's "20th
+  and 30th percentiles" define a mask whose "top 20% ... is set to
+  zero" and "intervening 10% has a cosine taper": v1 reads them as
+  the 80th and 70th percentiles from the bottom, and parameterises
+  by the zeroed fraction `pct=` and the ramped fraction `ramp=`.
+- **D2, selection by window RMS alone.** The short-term over
+  long-term average "to prioritise high-energy windows for
+  removal" is not applied; the operative criterion in both texts is
+  the global RMS threshold, and v1 implements only that.
+- **D3, the deburst operator is the envelope clip, iterated.** The
+  clause "reduced to the selected value without clipping, while
+  those with lower amplitudes are unaffected" is taken literally:
+  gain $\min(1, R/a)$, so the envelope becomes $\min(a, R)$ and the
+  waveform under it keeps its shape. The alternative reading is
+  Claerbout's soft clip on the envelope,
+  $g = 1 / \sqrt{1 + (a/R)^2}$, which also touches amplitudes
+  below $R$ (by 4 percent at $a = 0.3R$) and never quite reaches
+  $R$ above it. If the original code applied the soft clip, v1
+  changes one line and Q3's reference with it.
+- **D4, the frequency threshold is global per trace.** $R$ is a
+  percentile of the whole magnitude spectrum, as in the time
+  domain. On a strongly coloured spectrum that reaches low
+  frequencies before monochromatic peaks; a local background
+  (running median over a bandwidth) would not. Figure 3.9 of the
+  thesis shows one threshold across 10 to 15 Hz and decides
+  nothing wider.
+- **D5, the stack's smoothing.** "Scaled smoothed enveloped stack"
+  names a smoothing the text does not specify; v1 exposes `rect=`
+  with a default of none.
+- **D6, no windowing tool in v1.** `put` and `transp` build the
+  windowed volume from a continuous cube; overlap and many-file
+  archives wait for the flow to show what they need.
+- **D7, the window axis is the last axis.** So a 4-D volume with
+  components on axis 4 is treated as $n_3 n_4$ windows by
+  `winselect` and `eventmask`; a component-aware layout is the
+  correlator's concern, not this chain's, and the flow transposes
+  if it must.
+- **The mask is a mean over receivers, not a sum**, so `maskout=`
+  and `thresh=`-style parameters stay in the data's units.
+- **A quiet window still loses its loudest `pct` percent** under
+  `eventmask`; that is the published method's behaviour and Q1
+  pins it so it is not "fixed" by accident.
