@@ -124,26 +124,21 @@ int gb_tool_psd(int argc, char **argv)
     nf = nin / 2 + 1;
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0) {
         rc = fail_msg("the input holds nothing to transform");
         goto done;
     }
+    /* one trace in memory at a time: a component of a dense array
+     * is larger than the node it runs on. */
     ntr  = total / nin;
-    data = malloc((size_t)total * sizeof *data);
-    spec = malloc((size_t)(ntr * nf) * sizeof *spec);
+    data = malloc((size_t)nin * sizeof *data);
+    spec = malloc((size_t)nf * sizeof *spec);
     hc   = malloc((size_t)nin * sizeof *hc);
     w    = malloc((size_t)nin * sizeof *w);
     plan = make_rfft_plan((size_t)nin);
     if (data == NULL || spec == NULL || hc == NULL || w == NULL ||
         plan == NULL) {
         rc = fail_msg("out of memory");
-        goto done;
-    }
-
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("psd", &e); goto done; }
-    if (got < (ssize_t)total) {
-        rc = fail_msg("the input ended early");
         goto done;
     }
 
@@ -157,28 +152,6 @@ int gb_tool_psd(int argc, char **argv)
     }
     u     /= (double)nin;
     scale  = 2.0 * ax1.d / ((double)nin * u);
-
-    for (tr = 0; tr < ntr; tr++) {
-        const float *trace = data + tr * nin;
-        float       *p     = spec + tr * nf;
-
-        for (i = 0; i < nin; i++) hc[i] = w[i] * trace[i];
-        if (rfft_forward(plan, hc, 1.0) != 0) {
-            rc = fail_msg("the transform failed (out of memory)");
-            goto done;
-        }
-        /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
-         * even length puts the nyquist bin alone at hc[n-1]. bin 0 and
-         * nyquist are their own mirror, so they carry no factor 2. */
-        p[0] = (float)(0.5 * scale * hc[0] * hc[0]);
-        for (k = 1; k < nf; k++) {
-            if (2 * k == nin)
-                p[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
-            else
-                p[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
-                                      + hc[2 * k]     * hc[2 * k]));
-        }
-    }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("psd", &e); goto done; }
@@ -200,10 +173,40 @@ int gb_tool_psd(int argc, char **argv)
         snprintf(unit_buf, sizeof unit_buf, "1/%s", ax1.unit);
         oax.unit = unit_buf;
     }
-    if (gb_axis_set(out, 1, oax, &e) != 0 ||
-        gb_write_floats(out, spec, (size_t)(ntr * nf), &e) < 0) {
+    if (gb_axis_set(out, 1, oax, &e) != 0) {
         rc = gbcli_fail("psd", &e);
         goto done;
+    }
+
+    for (tr = 0; tr < ntr; tr++) {
+        float *p = spec;
+
+        got = gb_read_floats(in, data, (size_t)nin, &e);
+        if (got < 0) { rc = gbcli_fail("psd", &e); goto done; }
+        if (got < (ssize_t)nin) {
+            rc = fail_msg("the input ended early");
+            goto done;
+        }
+        for (i = 0; i < nin; i++) hc[i] = w[i] * data[i];
+        if (rfft_forward(plan, hc, 1.0) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
+         * even length puts the nyquist bin alone at hc[n-1]. bin 0 and
+         * nyquist are their own mirror, so they carry no factor 2. */
+        p[0] = (float)(0.5 * scale * hc[0] * hc[0]);
+        for (k = 1; k < nf; k++) {
+            if (2 * k == nin)
+                p[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
+            else
+                p[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
+                                      + hc[2 * k]     * hc[2 * k]));
+        }
+        if (gb_write_floats(out, spec, (size_t)nf, &e) < 0) {
+            rc = gbcli_fail("psd", &e);
+            goto done;
+        }
     }
 
 done:

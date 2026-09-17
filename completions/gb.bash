@@ -92,7 +92,7 @@ _gb_params() {
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
-    transp) echo "plane=" ;;
+    transp) echo "plane= mem=" ;;
     velan) echo "v0= dv= nv= rect=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
