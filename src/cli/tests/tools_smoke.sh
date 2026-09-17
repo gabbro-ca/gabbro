@@ -1667,7 +1667,7 @@ if [ -n "$PY" ]; then
 "$GB"spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > "$WORK/rt_pairs.rsf"
 check "raytomo puts one pair's velocity in both cells it crosses" \
     "   0:          1000         1000" \
-    "$("$GB"spike n1=1 n2=1 mag=1000 d1=1 o1=1 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 out="$WORK/rt_map.rsf" 2>/dev/null && "$GB"disfil "$WORK/rt_map.rsf")"
+    "$("$GB"spike n1=1 n2=1 mag=1000 d1=1 o1=1 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=2 ny=1 dx=500 dy=100 ox=0 oy=-50 minrays=1 out="$WORK/rt_map.rsf" 2>/dev/null && "$GB"disfil "$WORK/rt_map.rsf")"
 check "raytomo refuses a missing grid" "1" \
     "$("$GB"spike n1=1 n2=1 mag=1000 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" out="$WORK/rt_map.rsf" > /dev/null 2>&1; echo $?)"
 check "raytomo refuses a station outside the grid" "1" \
