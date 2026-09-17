@@ -39,6 +39,7 @@
 #include "tools.h"
 
 enum { DOMAIN_TIME, DOMAIN_FREQ };
+enum { CLIP_HARD, CLIP_SOFT };
 
 static int fail_msg(const char *msg)
 {
@@ -65,6 +66,38 @@ static double percentile(const double *v, int n, double q, double *scratch)
     qsort(scratch, (size_t)n, sizeof *scratch, cmp_double);
     if (lo >= n - 1) return scratch[n - 1];
     return scratch[lo] + fr * (scratch[lo + 1] - scratch[lo]);
+}
+
+/* the gain that brings an amplitude a to the threshold R: hard is
+ * min(1, R/a); soft is claerbout's 1/sqrt(1 + (a/R)^2). */
+static double gain_of(double a, double R, int clip)
+{
+    if (clip == CLIP_SOFT) {
+        double q = R > 0.0 ? a / R : (a > 0.0 ? HUGE_VAL : 0.0);
+
+        return 1.0 / sqrt(1.0 + q * q);
+    }
+    if (a <= R) return 1.0;
+    return R / a;
+}
+
+/* the running median of n values over the clipped box of half-width
+ * plus one r, into out; scratch holds 2r-1 values. */
+static void running_median(const double *v, int n, int r, double *out,
+                           double *scratch)
+{
+    int i, k;
+
+    for (i = 0; i < n; i++) {
+        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
+        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+        int m  = hi - lo + 1;
+
+        for (k = 0; k < m; k++) scratch[k] = v[lo + k];
+        qsort(scratch, (size_t)m, sizeof *scratch, cmp_double);
+        out[i] = m % 2 ? scratch[m / 2]
+                       : 0.5 * (scratch[m / 2 - 1] + scratch[m / 2]);
+    }
 }
 
 /* the envelope of one trace, as the envelope tool computes it */
@@ -96,8 +129,9 @@ static int envelope_of(cfft_plan plan, const float *trace, int n,
 /* domain=time: gain the trace by min(1, R/envelope); niter passes
  * repeat it on the last output, stopping early within tol of R. */
 static int deburst_time(cfft_plan plan, float *trace, int n, int has_thr,
-                        double thr, double pct, int niter, double tol,
-                        double *cx, double *env, double *scratch)
+                        double thr, double pct, int clip, int niter,
+                        double tol, double *cx, double *env,
+                        double *scratch)
 {
     double R = thr;
     int    pass, i;
@@ -108,10 +142,13 @@ static int deburst_time(cfft_plan plan, float *trace, int n, int has_thr,
         if (envelope_of(plan, trace, n, cx, env) != 0) return -1;
         if (pass == 0 && !has_thr) R = percentile(env, n, pct, scratch);
         for (i = 0; i < n; i++) if (env[i] > emax) emax = env[i];
-        if (emax <= R * (1.0 + tol)) break;
-        for (i = 0; i < n; i++)
-            if (env[i] > R)
-                trace[i] = (float)((double)trace[i] * (R / env[i]));
+        if (clip == CLIP_HARD && emax <= R * (1.0 + tol)) break;
+        for (i = 0; i < n; i++) {
+            double g = gain_of(env[i], R, clip);
+
+            if (g < 1.0) trace[i] = (float)((double)trace[i] * g);
+        }
+        if (clip == CLIP_SOFT) break;
     }
     return 0;
 }
@@ -119,8 +156,9 @@ static int deburst_time(cfft_plan plan, float *trace, int n, int has_thr,
 /* domain=freq: gain each bin of the half spectrum by min(1, R/|X|)
  * and transform back; the phase rides along untouched. */
 static int deburst_freq(rfft_plan plan, float *trace, int n, int has_thr,
-                        double thr, double pct, double *hc, double *mag,
-                        double *scratch)
+                        double thr, double pct, int clip, int rect,
+                        double ratio, double *hc, double *mag,
+                        double *thrs, double *scratch)
 {
     int    nf = n / 2 + 1;
     double R  = thr;
@@ -137,16 +175,27 @@ static int deburst_freq(rfft_plan plan, float *trace, int n, int has_thr,
         else mag[k] = sqrt(hc[2 * k - 1] * hc[2 * k - 1]
                          + hc[2 * k]     * hc[2 * k]);
     }
-    if (!has_thr) R = percentile(mag, nf, pct, scratch);
+    /* one threshold for the trace, or one per bin from the running
+     * median of its neighbours */
+    if (rect > 0) {
+        running_median(mag, nf, rect, thrs, scratch);
+        for (k = 0; k < nf; k++) thrs[k] *= ratio;
+    } else {
+        if (!has_thr) R = percentile(mag, nf, pct, scratch);
+        for (k = 0; k < nf; k++) thrs[k] = R;
+    }
 
-    if (mag[0] > R) hc[0] *= R / mag[0];
-    for (k = 1; k < nf; k++) {
-        if (mag[k] <= R) continue;
-        if (2 * k == n) {
-            hc[n - 1] *= R / mag[k];
+    for (k = 0; k < nf; k++) {
+        double g = gain_of(mag[k], thrs[k], clip);
+
+        if (g >= 1.0) continue;
+        if (k == 0) {
+            hc[0] *= g;
+        } else if (2 * k == n) {
+            hc[n - 1] *= g;
         } else {
-            hc[2 * k - 1] *= R / mag[k];
-            hc[2 * k]     *= R / mag[k];
+            hc[2 * k - 1] *= g;
+            hc[2 * k]     *= g;
         }
     }
     if (rfft_backward(plan, hc, 1.0 / (double)n) != 0) return -1;
@@ -164,11 +213,12 @@ int gb_tool_deburst(int argc, char **argv)
     double     *cx      = NULL;
     double     *env     = NULL;
     double     *scratch = NULL;
+    double     *thrs    = NULL;
     cfft_plan   cplan   = NULL;
     rfft_plan   rplan   = NULL;
-    const char *dom;
-    double      pct, thr, tol;
-    int         domain, has_thr, niter, nin;
+    const char *dom, *clips, *back;
+    double      pct, thr, tol, ratio;
+    int         domain, has_thr, niter, nin, clip, rect, local;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
@@ -208,6 +258,39 @@ int gb_tool_deburst(int argc, char **argv)
     thr     = gbcli_float(&a, "thresh", 0.0);
     niter   = gbcli_int  (&a, "niter", 1);
     tol     = gbcli_float(&a, "tol",   1e-3);
+    clips   = gbcli_str  (&a, "clip",  "hard");
+    back    = gbcli_str  (&a, "back",  "global");
+    rect    = gbcli_int  (&a, "rect",  0);
+    ratio   = gbcli_float(&a, "ratio", 3.0);
+
+    if (strcmp(clips, "hard") != 0 && strcmp(clips, "soft") != 0) {
+        fprintf(stderr, "deburst: clip=%s is not hard or soft\n", clips);
+        rc = 1;
+        goto done;
+    }
+    clip = strcmp(clips, "soft") == 0 ? CLIP_SOFT : CLIP_HARD;
+    if (strcmp(back, "global") != 0 && strcmp(back, "local") != 0) {
+        fprintf(stderr, "deburst: back=%s is not global or local\n", back);
+        rc = 1;
+        goto done;
+    }
+    local = strcmp(back, "local") == 0;
+    if (local && domain == DOMAIN_TIME) {
+        rc = fail_msg("back=local is domain=freq only; the time domain "
+                      "has one threshold per trace");
+        goto done;
+    }
+    if (local && (!gbcli_has(&a, "rect") || rect < 1)) {
+        rc = fail_msg("back=local needs rect=, the running median's "
+                      "half-width plus one in bins, at least 1");
+        goto done;
+    }
+    if (local && !(ratio > 0.0)) {
+        fprintf(stderr, "deburst: ratio=%g must be positive\n", ratio);
+        rc = 1;
+        goto done;
+    }
+    if (!local) rect = 0;
 
     if (pct <= 0.0 || pct >= 100.0) {
         fprintf(stderr, "deburst: pct=%g must lie strictly between 0 and "
@@ -257,10 +340,11 @@ int gb_tool_deburst(int argc, char **argv)
     cx      = malloc((size_t)nin * 2 * sizeof *cx);
     env     = malloc((size_t)nin * sizeof *env);
     scratch = malloc((size_t)nin * sizeof *scratch);
+    thrs    = malloc((size_t)nin * sizeof *thrs);
     if (domain == DOMAIN_TIME) cplan = make_cfft_plan((size_t)nin);
     else                       rplan = make_rfft_plan((size_t)nin);
     if (data == NULL || cx == NULL || env == NULL || scratch == NULL ||
-        (cplan == NULL && rplan == NULL)) {
+        thrs == NULL || (cplan == NULL && rplan == NULL)) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -277,11 +361,11 @@ int gb_tool_deburst(int argc, char **argv)
         int    st;
 
         if (domain == DOMAIN_TIME)
-            st = deburst_time(cplan, trace, nin, has_thr, thr, pct, niter,
-                              tol, cx, env, scratch);
+            st = deburst_time(cplan, trace, nin, has_thr, thr, pct, clip,
+                              niter, tol, cx, env, scratch);
         else
-            st = deburst_freq(rplan, trace, nin, has_thr, thr, pct,
-                              cx, env, scratch);
+            st = deburst_freq(rplan, trace, nin, has_thr, thr, pct, clip,
+                              rect, ratio, cx, env, thrs, scratch);
         if (st != 0) {
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
@@ -302,6 +386,7 @@ done:
     free(cx);
     free(env);
     free(scratch);
+    free(thrs);
     if (cplan) destroy_cfft_plan(cplan);
     if (rplan) destroy_rfft_plan(rplan);
     gb_close(in, &e);

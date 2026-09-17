@@ -30,6 +30,13 @@ the segy and correlator specs set:
 4. *Memory*: all four hold the input in memory, as the core's
    other tools do; the drafted streaming sentences are gone.
 
+**The maintainer's rulings of 2026-09-16 on sect. 10**, applied
+the same day: D1 and D5 confirmed as pinned; D2, D3 and D4 became
+options, each with its own anchor in Q2 to Q4 (`stat=stalta` on
+`winselect`; `clip=hard|soft` on `deburst`; `back=global|local`
+with `rect=` and `ratio=` on `deburst domain=freq`). D6, D7 and D8
+were explained rather than changed and stay open for a ruling.
+
 Sources: the
 core's `docs/design/cwp-cteam-audit.md` ("The keystone source:
 Girard (2019)", its chapter map and the provenance line for the QC
@@ -186,6 +193,17 @@ hours have no remaining windows"):
   per-file `keep=` cannot express; the flow computes $T$ from the
   `rmsout=` of one hour with `quantile`.
 
+- `stat=` (`rms`, default, or `stalta`; ruling of 2026-09-16 on
+  D2): `stalta` ranks each window by
+  $\rho_k / \overline{\rho}_k$, where $\overline{\rho}_k$ is the
+  mean of $\rho$ over the `lta=` windows centred on $k$ (default
+  120, about an hour of 30 s windows), clipped at the ends of the
+  volume; a window is then judged against its own hour rather
+  than the whole input, and `keep=` and `thresh=` apply to that
+  ratio. This is the thesis's "short- versus long-term average"
+  made operative, with the window's own RMS as the short term.
+  `rmsout=` writes the statistic the selection used.
+
 Output: the surviving windows in their original order, compacted
 along the window axis, so $n_3$ becomes the survivor count and the
 axis keeps its `o3`, `d3`, label and unit (the header cannot say
@@ -223,7 +241,19 @@ as a gain on the trace so that no sample is ever clipped:
 $$g = \min\!\big(1,\, R / a\big), \qquad (g = 1 \text{ where } a = 0),$$
 
 so $a\,g = \min(a, R)$: exactly $R$ above the threshold, exactly
-$a$ below.
+$a$ below. That is `clip=hard`, the default. `clip=soft` (ruling
+of 2026-09-16 on D3) uses Claerbout's soft clip itself,
+
+$$g = \frac{1}{\sqrt{1 + (a/R)^2}},$$
+
+so $a\,g = a / \sqrt{1 + (a/R)^2}$: $0.71\,R$ at $a = R$,
+approaching $R$ from below as $a$ grows, and a little below $a$
+under the threshold (4 percent at $a = 0.3R$, 11 percent at
+$0.5R$). Hard is the thesis's sentence taken literally; soft is
+the penalty function the thesis cites. The two differ only near
+$R$; a burst ten times $R$ comes out at $R$ under hard and
+$0.995\,R$ under soft. Soft is one pass by construction and
+ignores `niter=`.
 
 **`domain=time`.** $a(t) = |x + i\,\mathcal{H}x|$, the envelope
 (as `envelope`). $R$ is the `pct=`-th percentile of $a$ over the
@@ -252,12 +282,22 @@ $X_D = X\,g$, which is $a\,g\,e^{i\Phi}$ with the phase $\Phi$ of
 eq 3.11 untouched by construction, and $x_D = \mathcal{F}^{-1}X_D$
 (eq 3.12), real because the half spectrum is. One pass is exact
 in this domain and `niter=` is ignored with a note in `--help`.
-The threshold is global over the trace's spectrum (D4).
+The threshold is global over the trace's spectrum under
+`back=global`, the default (D4). `back=local` (ruling of
+2026-09-16) replaces the one $R$ by a threshold per bin,
+$R_k = \texttt{ratio} \times \mathrm{median}(a_{k-r+1..k+r-1})$
+with `rect=`$r$ (clipped at the ends of the spectrum, `ratio=`
+default 3), so a coloured spectrum is judged against its own
+neighbourhood and only peaks standing above it come down;
+`pct=` and `thresh=` are unused, `rect=` must be given, and
+`back=local` in the time domain is refused.
 
 Parameters: `domain` (enum `time|freq`, no default: it must be
 said), `pct` (float, 70, refused outside $0 < p < 100$), `thresh`
-(float, none), `niter` (int, 1, refused below 1), `tol` (float,
-$10^{-3}$, refused if negative). Any `n1` is accepted; the
+(float, none), `clip` (enum `hard|soft`, hard), `back` (enum
+`global|local`, global), `rect` (int, none, required by local),
+`ratio` (float, 3, positive), `niter` (int, 1, refused below 1),
+`tol` (float, $10^{-3}$, refused if negative). Any `n1` is accepted; the
 transform is PocketFFT's, never FFTW (the phase's standing ban).
 
 Memory: one trace's length of workspace; streamed trace by trace.
@@ -319,7 +359,9 @@ commit (build the gate first).
   bit-identical to the input's windows (exact); `keepout=` and
   `rmsout=` equal the numpy indices and RMS (exact, `rtol=1e-6`);
   `thresh=` reproduces `keep=` when handed the same percentile;
-  keeping nothing refuses after `rmsout=` exists.
+  `stat=stalta lta=3` keeps the windows a numpy running mean
+  names and writes the ratio to `rmsout=`; keeping nothing refuses
+  after `rmsout=` exists.
 - **Q3, `deburst domain=time`**: a band-limited noise trace plus
   a spike burst of ten times the noise RMS. At `niter=1` and
   `niter=5`, against the numpy iteration of sect. 5 at
@@ -329,14 +371,20 @@ commit (build the gate first).
   one percent of $R$; a trace entirely below $R$ is bit-identical;
   the same trace through `thresh=` at the percentile value matches
   `pct=` exactly (correction 1 replaced the drafted
-  maximum-envelope assertion).
+  maximum-envelope assertion); `clip=soft` equals
+  $x / \sqrt{1 + (a/R)^2}$ at `rtol=1e-6` and touches every
+  sample.
 - **Q4, `deburst domain=freq`**: broadband noise plus a strong
   sinusoid at a bin-centered frequency. The sinusoid's bin falls to
   exactly $R$ in magnitude; every bin's phase is preserved to
   $10^{-6}$ radians where the magnitude exceeds $10^{-6}$ of the
   maximum; bins below $R$ are unchanged; the output is real to
   float32 exactness; against the numpy construction at
-  `rtol=1e-6`; odd and even $n_1$ both.
+  `rtol=1e-6`; odd and even $n_1$ both; `back=local rect=5
+  ratio=3` equals the numpy running-median construction, brings
+  the tone to three times its neighbourhood, and leaves nine in
+  ten bins alone; a missing `rect=` and `back=local` in the time
+  domain refuse.
 - **Q5, `psd`**: a sinusoid of amplitude $A$ at a bin-centered
   frequency under `taper=none` gives $P\,\Delta f = A^2/2$ at
   that bin and zero elsewhere (to `rtol=1e-6` of the peak);
@@ -404,6 +452,8 @@ dated note at the top of this spec, the correlator's tradition.
   long-term average "to prioritise high-energy windows for
   removal" is not applied; the operative criterion in both texts is
   the global RMS threshold, and v1 implements only that.
+  *Ruled 2026-09-16*: `stat=stalta` added (sect. 4), the window's
+  RMS over the mean RMS of its `lta=` neighbours.
 - **D3, the deburst operator is the envelope clip, one pass.** The
   clause "reduced to the selected value without clipping, while
   those with lower amplitudes are unaffected" is taken literally:
@@ -413,14 +463,16 @@ dated note at the top of this spec, the correlator's tradition.
   $g = 1 / \sqrt{1 + (a/R)^2}$, which also touches amplitudes
   below $R$ (by 4 percent at $a = 0.3R$) and never quite reaches
   $R$ above it. If the original code applied the soft clip, v1
-  changes one line and Q3's reference with it.
+  changes one line and Q3's reference with it. *Ruled
+  2026-09-16*: both, as `clip=hard|soft` (sect. 5).
 - **D4, the frequency threshold is global per trace.** $R$ is a
   percentile of the whole magnitude spectrum, as in the time
   domain. On a strongly coloured spectrum that reaches low
   frequencies before monochromatic peaks; a local background
   (running median over a bandwidth) would not. Figure 3.9 of the
   thesis shows one threshold across 10 to 15 Hz and decides
-  nothing wider.
+  nothing wider. *Ruled 2026-09-16*: both, as `back=global|local`
+  (sect. 5).
 - **D5, the stack's smoothing.** "Scaled smoothed enveloped stack"
   names a smoothing the text does not specify; v1 exposes `rect=`
   with a default of none.

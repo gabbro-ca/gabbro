@@ -132,7 +132,8 @@ FD number.
 
 ## 4. The verification battery
 
-The phase 6 packet's sect. 2 list stands (registry counts at 56;
+The phase 6 packet's sect. 2 list stands (registry counts at 60
+since the QC chain landed on 2026-09-16, 56 before it;
 `make segy` and `make plot` in it); whatever gates this phase
 adds land in ci with the first kernel commit, per the
 build-the-gate-first rule. The per-tool anchors are

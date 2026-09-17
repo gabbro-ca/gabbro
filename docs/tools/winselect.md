@@ -6,7 +6,7 @@
 Keep the windows whose rms sits below a global threshold.
 
 ```sh
-gbwinselect [keep=60] [thresh=...] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf
+gbwinselect [keep=60] [thresh=...] [stat=rms] [lta=120] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf
 gbwinselect keep=60 < win.rsf > kept.rsf
 ```
 
@@ -23,9 +23,15 @@ input, linearly interpolated as quantile does, so about K percent
 of the windows survive and a tie at the level survives; thresh=T
 sets the level in amplitude units instead and overrides keep=,
 which is how a level found on one hour is applied unchanged to
-the rest of a survey. rmsout= writes every window's rms in input
-order, before any refusal, so the diagnostic outlives a run that
-keeps nothing; keeping nothing is refused. An axis beyond 3 with
+the rest of a survey. stat=stalta ranks each window by its rms
+over the long-term average, the mean rms of the lta= windows
+centred on it (clipped at the ends of the volume), so a window is
+judged against its own hour rather than the whole input: the
+level then applies to that ratio, and a quiet hour keeps every
+window while a noisy one may keep none. rmsout= writes the
+statistic the selection used, rms or ratio, one per window in
+input order, before any refusal, so the diagnostic outlives a run
+that keeps nothing; keeping nothing is refused. An axis beyond 3 with
 more than one index is refused; put the windows on axis 3 first.
 Float data only; run dd first for anything else.
 
@@ -41,8 +47,10 @@ Float data only; run dd first for anything else.
 |---|---|---|---|
 | `keep=` | float | 60 | percentile of the window rms values that sets the level; windows at or below it survive |
 | `thresh=` | float | none | the level in amplitude units instead of a percentile; overrides keep= |
+| `stat=` | enum | rms | rms ranks windows by their rms; stalta by rms over the mean rms of the lta= windows around them |
+| `lta=` | int | 120 | stat=stalta: windows in the long-term average, centred on each window and clipped at the ends |
 | `keepout=` | string | `-` | where to write the surviving windows' original indices: int, n1 = survivors |
-| `rmsout=` | string | `-` | where to write every window's rms in input order: float, n1 = windows |
+| `rmsout=` | string | `-` | where to write the statistic the selection used, rms or ratio, in input order: float, n1 = windows |
 
 ## Examples
 
@@ -70,6 +78,18 @@ prints:
 
 ```
 n3=1
+```
+
+**stat=stalta judges each window against its neighbours**
+
+```sh
+gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect stat=stalta lta=3 thresh=1 | gbin
+```
+
+prints:
+
+```
+n3=2
 ```
 
 **Keeping nothing is refused**
