@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4d78744` (2026-09-17) registry: the generated files for raytomo's example fix
 - `53c4247` (2026-09-16) design: reproducing the WA DNR Phase I deliverable, the assessment
 - `da82e86` (2026-09-16) raytomo: the example inverts its one pair with minrays=1
 - `6319f1d` (2026-09-16) raytomo: straight-ray phase-velocity tomography, the chain's last link
