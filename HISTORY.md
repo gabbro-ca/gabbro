@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f96c508` (2026-09-17) docs: the phase 7 plan review, and the handoff's counts
 - `28ac28f` (2026-09-17) flow: an input a parameter names stays off the positional list
 - `5c17533` (2026-09-17) tools: detrend, offgather, and winselect drop=
 - `390cea8` (2026-09-17) tests: anchors for detrend, offgather, and winselect drop=
