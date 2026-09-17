@@ -1713,12 +1713,13 @@ Recorded in the two-station spec as D1's provenance clause.
 types) are the same file that sits in the maintainer's
 `Dropbox/NEW_Dropbox/Thesis/Ch4/imgrms/` and `PxPy_2019/`: a
 UWA-era python RSF reader ("User defined data types for Grid IO",
-`View` and `Grid` classes) of unrecorded authorship. It is used only
-to get correlation volumes into the notebooks. **Its body was not
-read**, gabbro's own python reader was written clean-room in
-phase 1 against the RSF spec, and nothing here depends on it; it is
-noted so nobody later mistakes it for a source. The maintainer can
-name its author if it matters; it does not for gabbro.
+`View` and `Grid` classes), **written by the maintainer at UWA**
+(attested 2026-09-16). It is used only to get correlation volumes
+into the notebooks. Its body was not read, gabbro's own python
+reader was written clean-room in phase 1 against the RSF spec, and
+nothing here depends on it; it is noted so nobody later mistakes
+it for a source. Being the maintainer's own, it could cross if a
+use ever appeared; none is expected.
 
 ### The data
 
@@ -1744,7 +1745,7 @@ HVSR figure anchor H6 names the Kilauea data and not this.
 | `agirard/Mzcdisp.c` | 446 | own header, no licence text; cites Kastle (2016) | header read only, 2026-09-16 | **B, reimplement** | as the zero-crossing part of `pickdisp` (`zcout=`), already shipped | maintainer's own |
 | `agirard/Mbessel_disp.c` | 975 | own header, no licence text | header read only | **B, reimplement**, deferred: the SPAC/Bessel route needs its own spec | `original work.` + the Bessel/SPAC anchor when specced | maintainer's own |
 | `agirard/Mbesselpick.c` | 699 | own header, no licence text | header read only | **B, reimplement**, deferred with the above | as above | maintainer's own |
-| `~/BHP/read_in_rsf.py` (Wendian, not in the tree) | 380 | none | unrecorded, UWA era | does not cross; unread | n/a | ask if ever needed |
+| `~/BHP/read_in_rsf.py` (Wendian, not in the tree) | 380 | none | the maintainer's own, UWA era (attested 2026-09-16) | does not cross; unread; no use expected | `original work.` if ever ported | maintainer's own |
 
 None of these four needs the flagged-file rule: each carries its
 own header and none declares a Madagascar derivation. They read
