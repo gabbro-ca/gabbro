@@ -2537,6 +2537,203 @@ def test_winselect(build, work):
     check('winselect wrote rmsout= before refusing',
           rout2.exists() and np.allclose(read_output(rout2), rms, rtol=1e-6))
 
+    ## C2: drop= takes windows out before the level is set, so the
+    ## percentile is over what is left and a dropped window never survives
+    dropf = work / 'ws_drop.rsf'
+    with rsf.create(dropf, axes=[rsf.Axis(2, 1.0, 0.0, None, None)],
+                    dtype='int32', data_format='native_int') as wr:
+        wr.array[:] = np.array([3, 1], dtype='=i4')
+    left  = np.array([w for w in range(len(rms)) if w not in (1, 3)])
+    lvl3  = np.percentile(rms[left], 50.0)
+    idx3  = np.array([w for w in left if rms[w] <= lvl3])
+    p = run(build, 'winselect', 'keep=50', f'drop={dropf}', src, out=out)
+    check('winselect drop= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('winselect drop= ranks only the windows left',
+              np.array_equal(read_output(out), arr[idx3]), f'{idx3}')
+    with rsf.create(dropf, axes=[rsf.Axis(1, 1.0, 0.0, None, None)],
+                    dtype='int32', data_format='native_int') as wr:
+        wr.array[:] = np.array([len(rms)], dtype='=i4')
+    p = run(build, 'winselect', f'drop={dropf}', src, out=out)
+    check('winselect refuses a drop= index outside the axis',
+          p.returncode != 0)
+
+
+def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
+    '''natural cubic spline through knot means, the way detrend does it.'''
+    n  = len(y)
+    kx = np.arange(0, n, knot_samples, dtype=float)
+    if kx[-1] != n - 1:
+        kx = np.append(kx, n - 1)
+    x = np.arange(n, dtype=float)
+    r = y.astype('=f8').copy()
+    trend = np.zeros(n)
+    for _ in range(npass):
+        if smooth_samples > 0:
+            sig = float(smooth_samples)
+            w   = np.exp(-0.5 * ((x[:, None] - kx[None, :]) / sig) ** 2)
+            w[np.abs(x[:, None] - kx[None, :]) > 3.0 * sig] = 0.0
+            ky  = (w * r[:, None]).sum(0) / w.sum(0)
+        else:
+            ky = r[kx.astype(int)]
+        m  = len(kx)
+        h  = np.diff(kx)
+        A  = np.zeros((m, m)); rhs = np.zeros(m)
+        A[0, 0] = A[-1, -1] = 1.0
+        for i in range(1, m - 1):
+            A[i, i - 1] = h[i - 1]; A[i, i] = 2 * (h[i - 1] + h[i]); A[i, i + 1] = h[i]
+            rhs[i] = 6 * ((ky[i + 1] - ky[i]) / h[i] - (ky[i] - ky[i - 1]) / h[i - 1])
+        M = np.linalg.solve(A, rhs)
+        seg = np.clip(np.searchsorted(kx, x, side='right') - 1, 0, m - 2)
+        t0, t1 = kx[seg], kx[seg + 1]
+        hh = t1 - t0
+        a, b = (t1 - x) / hh, (x - t0) / hh
+        s = (a * ky[seg] + b * ky[seg + 1]
+             + ((a ** 3 - a) * M[seg] + (b ** 3 - b) * M[seg + 1]) * hh ** 2 / 6)
+        trend += s
+        r -= s
+        if np.sqrt(np.mean(s ** 2)) <= conv * max(np.sqrt(np.mean(y ** 2)), 1e-30):
+            break
+    return trend
+
+
+def test_detrend(build, work):
+    ## C1: a slow trend under noise comes off to the spline reference,
+    ## and a line comes off exactly
+    rng = np.random.default_rng(20260917)
+    n1, n2 = 600, 3
+    x = np.arange(n1) * 0.5
+    arr = np.empty((n2, n1), dtype='=f4')
+    for k in range(n2):
+        arr[k] = (5 * np.sin(2 * np.pi * x / 900.0 + k) + 0.02 * x
+                  + 0.3 * rng.standard_normal(n1)).astype('=f4')
+    src = work / 'dt_in.rsf'
+    write_input(src, arr, [rsf.Axis(n1, 0.5, 0.0, 'Time', 's'),
+                           rsf.Axis(n2, 1.0, 0.0, 'Station', None)])
+    out = work / 'dt_out.rsf'
+    tout = work / 'dt_trend.rsf'
+    p = run(build, 'detrend', 'knot=30', 'smooth=15', 'npass=3',
+            'conv=1e-6', f'trendout={tout}', src, out=out)
+    check('detrend runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got, gtr = read_output(out), read_output(tout)
+        ref = np.stack([spline_trend_ref(arr[k], 60, 30, 3, 1e-6)      # samples
+                        for k in range(n2)])
+        check('detrend trendout= matches the numpy spline',
+              np.allclose(gtr, ref, atol=1e-3 * np.abs(ref).max()),
+              f'{np.abs(gtr - ref).max()}')
+        check('detrend output is input minus trend',
+              np.allclose(got, arr - gtr, atol=1e-5),
+              f'{np.abs(got - (arr - gtr)).max()}')
+        check('detrend leaves the residual with no slow part',
+              np.abs(got).mean() < 0.35 * np.abs(arr).mean(),
+              f'{np.abs(got).mean()} vs {np.abs(arr).mean()}')
+    p = run(build, 'detrend', 'type=gauss', 'smooth=25', src, out=out)
+    check('detrend type=gauss runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        sig  = 25 / 0.5                                   # samples
+        ii   = np.arange(n1)
+        W    = np.exp(-0.5 * ((ii[:, None] - ii[None, :]) / sig) ** 2)
+        W[np.abs(ii[:, None] - ii[None, :]) > np.ceil(3.0 * sig)] = 0.0
+        ref  = arr - (arr.astype('=f8') @ W.T) / W.sum(1)[None, :]
+        check('detrend type=gauss matches the normalised numpy convolution',
+              np.allclose(read_output(out), ref, atol=1e-4),
+              f'{np.abs(read_output(out) - ref).max()}')
+    p = run(build, 'detrend', 'knot=2000', 'smooth=0', src, out=out)
+    check('detrend refuses a trace shorter than two knots',
+          p.returncode != 0)
+
+
+def test_offgather(build, work):
+    ## C3, C4: the gather, fold, gap fill, and stack against numpy
+    rng = np.random.default_rng(20260917)
+    nlag, nr, nblk = 21, 5, 2
+    xy = np.array([[0, 0], [100, 0], [300, 0], [400, 0], [0, 250]],
+                  dtype='=f4')
+    recs = work / 'og_recs.rsf'
+    write_input(recs, xy, [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                           rsf.Axis(nr, 1.0, 0.0, 'Station', None)])
+    c = rng.standard_normal((nblk, nr, nr, nlag)).astype('=f4')
+    src = work / 'og_in.rsf'
+    write_input(src, c, [rsf.Axis(nlag, 0.1, -1.0, 'Lag', 's'),
+                         rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+                         rsf.Axis(nr, 1.0, 0.0, 'Master', None),
+                         rsf.Axis(nblk, 1.0, 0.0, 'Block', None)])
+    doff, maxoff, maxgap = 100.0, 500.0, 1
+    d = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    nbin = int(np.floor(maxoff / doff + 0.5)) + 1
+    acc  = np.zeros((nblk, nbin, nr, nlag))
+    fold = np.zeros((nr, nbin))
+    for m in range(nr):
+        for r in range(nr):
+            if d[m, r] > maxoff:
+                continue
+            ib = int(np.floor(d[m, r] / doff + 0.5))
+            acc[:, ib, r] += c[:, m, r]
+            fold[r, ib]   += 1
+    for r in range(nr):
+        for ib in range(nbin):
+            if fold[r, ib] > 0:
+                acc[:, ib, r] /= fold[r, ib]
+    for r in range(nr):
+        filled = np.nonzero(fold[r] > 0)[0]
+        for lo, hi in zip(filled[:-1], filled[1:]):
+            if 1 <= hi - lo - 1 <= maxgap:
+                for g in range(lo + 1, hi):
+                    w = (g - lo) / (hi - lo)
+                    acc[:, g, r] = (1 - w) * acc[:, lo, r] + w * acc[:, hi, r]
+    stk = np.zeros((nblk, nbin, nlag))
+    for ib in range(nbin):
+        live = fold[:, ib] > 0
+        if live.any():
+            stk[:, ib] = acc[:, ib, live].sum(1) / live.sum()
+    check('offgather fixture has a gap of one bin to fill',
+          any((fold[r, 2] == 0 and fold[r, 1] > 0 and fold[r, 3] > 0)
+              for r in range(nr)), f'{fold}')
+
+    out, fout, sout = (work / 'og_out.rsf', work / 'og_fold.rsf',
+                       work / 'og_stack.rsf')
+    p = run(build, 'offgather', f'recs={recs}', f'doff={doff}',
+            f'maxoff={maxoff}', f'maxgap={maxgap}', f'foldout={fout}',
+            f'stackout={sout}', src, out=out)
+    check('offgather runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(out)
+    check('offgather gather matches numpy',
+          got.shape == acc.shape and np.allclose(got, acc, atol=1e-5),
+          f'{got.shape} vs {acc.shape}')
+    f = rsf.RsfFile(out)
+    check('offgather offset axis is from 0 by doff in metres',
+          f.axes[2].n == nbin and f.axes[2].o == 0.0
+          and f.axes[2].d == doff and f.axes[2].unit == 'm', repr(f.axes[2]))
+    check('offgather foldout= is the pair count, gaps left at zero',
+          np.array_equal(read_output(fout), fold.T), f'{read_output(fout)}')
+    check('offgather stackout= is the fold-aware mean over receivers',
+          np.allclose(read_output(sout), stk, atol=1e-5))
+    p = run(build, 'offgather', f'recs={recs}', f'doff={doff}',
+            'minfold=2', 'norm=y', src, out=out)
+    check('offgather minfold= and norm= run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(out)
+        nbin2 = int(np.floor(d.max() / doff + 0.5)) + 1
+        acc2  = np.zeros((nblk, nbin2, nr, nlag)); fold2 = np.zeros((nr, nbin2))
+        for m in range(nr):
+            for r in range(nr):
+                ib = int(np.floor(d[m, r] / doff + 0.5))
+                acc2[:, ib, r] += c[:, m, r]; fold2[r, ib] += 1
+        for r in range(nr):
+            for ib in range(nbin2):
+                if fold2[r, ib] >= 2:
+                    acc2[:, ib, r] /= fold2[r, ib]
+                else:
+                    acc2[:, ib, r] = 0.0
+        rms2 = np.sqrt(np.mean(acc2 ** 2, axis=-1, keepdims=True))
+        acc2 = np.where(rms2 > 0, acc2 / np.where(rms2 > 0, rms2, 1), 0.0)
+        check('offgather minfold= zeroes thin bins and norm= scales to unit rms',
+              got.shape == acc2.shape and np.allclose(got, acc2, atol=1e-5),
+              f'{got.shape} vs {acc2.shape}')
+
 
 def deburst_time_ref(x, pct, niter, tol, thresh=None):
     x = x.astype('=f8').copy()
@@ -3590,6 +3787,8 @@ def main():
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_raytomo(build, work)
+        test_detrend(build, work)
+        test_offgather(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
