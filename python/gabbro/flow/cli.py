@@ -606,6 +606,11 @@ def main(argv=None):
                        help='raw inputs hashed once and never '
                             'rehashed; you are stating they are '
                             'immutable (PLAN sect. 6.4)')
+        p.add_argument('--trust-by', default='content',
+                       choices=['content', 'stat'],
+                       help='the first fingerprint of a trusted '
+                            'input: a read of its content, or its '
+                            'stat alone (default: content)')
 
     p = sub.add_parser('plan', help='what would run, and why')
     common(p)
@@ -704,8 +709,9 @@ def main(argv=None):
         return cmd_orphans(args)
     flow = load_flow(args.file, args.workdir)
     ## the same trust set f.fetch fills, so the two stories agree.
+    into = flow.trusted_stat if args.trust_by == 'stat' else flow.trusted
     for pat in args.trust_inputs:
-        flow.trusted.update(glob.glob(pat))
+        into.update(glob.glob(pat))
     return args.fn(flow, args)
 
 

@@ -190,6 +190,44 @@ def main():
     done = flow.run(executor=ProcExecutor(flow))
     check('the rebuild runs exactly those two', done == 2, f'ran {done}')
 
+    ## ---- trust='stat', the D-hash ruling --------------------------
+
+    ## an unreadable binary proves the first fingerprint never opens
+    ## the file; a content read would raise PermissionError.
+    sdir = work / 'stat'
+    sdir.mkdir()
+    seed(sdir / 'a.rsf', [1.0] * 6)
+    seed(sdir / 'b.rsf', [2.0] * 6)
+    for name in ('a.rsf@', 'b.rsf@'):
+        os.utime(sdir / name, ns=(10**18, 10**18))
+    os.chmod(sdir / 'a.rsf@', 0)
+    sflow = Flow(workdir=work / '.gabbro-stat')
+    hits  = sflow.fetch(str(sdir / '*.rsf@'), trust='stat')
+    try:
+        da = sflow.cache.file_digest(hits[0], verify='trust_stat')
+        check('a stat-trusted input is never read', True)
+    except PermissionError as e:
+        da = ''
+        check('a stat-trusted input is never read', False, repr(e))
+    finally:
+        os.chmod(sdir / 'a.rsf@', 0o644)
+    db = sflow.cache.file_digest(hits[1], verify='trust_stat')
+    check('a stat digest says so', da.startswith('stat-'), da)
+    check('equal size and mtime still differ by path', da != db,
+          f'{da} {db}')
+    check('stat trust lands in its own set',
+          set(hits) == sflow.trusted_stat and not sflow.trusted,
+          repr(sflow.trusted))
+    try:
+        sflow.fetch(str(sdir / '*.rsf@'), trust='yes')
+        check('an unknown trust value is refused', False, 'no error')
+    except FlowError:
+        check('an unknown trust value is refused', True)
+    sflow.cache.forget()
+    (sdir / 'b.rsf@').write_bytes(struct.pack('<7f', *range(7)))
+    check('a stat-trusted edit is invisible, by contract',
+          sflow.cache.file_digest(hits[1], verify='trust_stat') == db)
+
     print(f'map: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
 
