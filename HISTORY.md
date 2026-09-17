@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bd92570` (2026-09-16) third_party: the seislib manifest names the module without the project path
 - `0e3a57b` (2026-09-16) pickdisp: tier 2, the maintainer's sweeps around the translated picker
 - `b72b577` (2026-09-16) third_party: seislib's picker translated onto numpy, MIT, with its licence carried
 - `a83ebb3` (2026-09-16) tests: T6 and T7, the fallback picker's anchors, before the code
