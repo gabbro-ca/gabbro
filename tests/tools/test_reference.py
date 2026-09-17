@@ -296,6 +296,49 @@ def test_transp(build, work):
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## the out-of-core path: a budget too small for the input reads
+    ## it out of order in groups, and the answer is the same; a 4-d
+    ## cube puts axes below, between, and above the pair.
+    arr4 = rng.standard_normal((2, 3, 4, 5)).astype('=f4')
+    src4 = work / 'tr_in4.rsf'
+    write_input(src4, arr4, [
+        rsf.Axis(5, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None),
+        rsf.Axis(2, 1.0, 0.0, None, None)])
+    for path, data, plane in [(src, arr, 12), (src, arr, 13),
+                              (src, arr, 23), (src4, arr4, 24),
+                              (src4, arr4, 34), (src4, arr4, 14),
+                              (src4, arr4, 23), (src4, arr4, 32)]:
+        a, b = plane // 10, plane % 10
+        ref  = np.swapaxes(data, -a, -b)
+        out  = work / 'tr_out_ooc.rsf'
+        p = run(build, 'transp', f'plane={plane}', 'mem=1e-7', path, out=out)
+        check(f'transp {plane} out of core runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'transp {plane} out of core equals numpy swapaxes',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+    ## a pipe cannot be read out of order: refused, not garbled.
+    out = work / 'tr_out_pipe.rsf'
+    p = subprocess.run(f'{build / "gb"} window < {src} | '
+                       f'{build / "gb"} transp plane=23 mem=1e-7 > {out}',
+                       shell=True, capture_output=True, text=True,
+                       env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('transp refuses a pipe it cannot hold', p.returncode != 0
+          and 'name a file' in p.stderr, p.stderr)
+    p = subprocess.run(f'{build / "gb"} window < {src} | '
+                       f'{build / "gb"} transp plane=23 > {out}',
+                       shell=True, capture_output=True, text=True,
+                       env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('transp from a pipe within the budget runs', p.returncode == 0,
+          p.stderr)
+    if p.returncode == 0:
+        check('transp from a pipe equals numpy swapaxes',
+              np.array_equal(read_output(out), np.swapaxes(arr, -2, -3)))
+
 
 ## ---- pad -----------------------------------------------------------
 
@@ -2499,6 +2542,17 @@ def test_winselect(build, work):
     gotr = read_output(rout)
     check('winselect rmsout= matches numpy',
           np.allclose(gotr, rms, rtol=1e-6), f'{gotr} vs {rms}')
+
+    ## a pipe is read whole, a file twice: the same survivors either way.
+    pout = work / 'ws_pipe.rsf'
+    p = subprocess.run(f'{build / "gb"} window < {src} | '
+                       f'{build / "gb"} winselect keep=50 > {pout}',
+                       shell=True, capture_output=True, text=True,
+                       env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('winselect from a pipe runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('winselect from a pipe keeps the same windows, bit for bit',
+              np.array_equal(read_output(pout), arr[idx]))
 
     p = run(build, 'winselect', f'thresh={float(level)!r}', src, out=out)
     check('winselect thresh= at the level runs', p.returncode == 0, p.stderr)

@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,6 +112,116 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
 /* ---- the python seam ------------------------------------------------ */
 
 static const char *g_argv0 = "";
+
+/* one limit file: a byte count, or "max" and the huge sentinels the
+ * cgroup controllers use for no limit, which read as none. */
+static int64_t limit_file(const char *path)
+{
+    FILE   *fp = fopen(path, "r");
+    char    buf[64];
+    int64_t v;
+
+    if (fp == NULL) return -1;
+    if (fgets(buf, sizeof buf, fp) == NULL) buf[0] = '\0';
+    fclose(fp);
+    if (sscanf(buf, "%" SCNd64, &v) != 1) return -1;
+    return (v <= 0 || v >= ((int64_t)1 << 62)) ? -1 : v;
+}
+
+/* the cgroup's memory limit, walking from the process's own group
+ * to the root so a limit set on a parent (the SLURM job's, over the
+ * step's) is found. v2 names the group on a "0::" line of
+ * /proc/self/cgroup, v1 on a "memory" line. */
+static int64_t cgroup_limit(void)
+{
+    FILE   *fp = fopen("/proc/self/cgroup", "r");
+    char    line[512], group[512] = "", path[1024];
+    int     v2 = 0;
+    int64_t lim = -1;
+
+    if (fp == NULL) return -1;
+    while (fgets(line, sizeof line, fp) != NULL) {
+        char *p = strchr(line, '\n');
+
+        if (p) *p = '\0';
+        if (strncmp(line, "0::", 3) == 0) {
+            snprintf(group, sizeof group, "%s", line + 3);
+            v2 = 1;
+            break;
+        }
+        p = strstr(line, ":memory:");
+        if (p == NULL) p = strstr(line, ",memory:");
+        if (p != NULL) {
+            snprintf(group, sizeof group, "%s", strchr(p + 1, ':') + 1);
+            break;
+        }
+    }
+    fclose(fp);
+    if (group[0] == '\0') return -1;
+    for (;;) {
+        char *slash;
+
+        snprintf(path, sizeof path, v2 ? "/sys/fs/cgroup%s/memory.max"
+                                       : "/sys/fs/cgroup/memory%s/memory.limit_in_bytes",
+                 group);
+        lim = limit_file(path);
+        if (lim > 0 || group[0] == '\0') break;
+        slash = strrchr(group, '/');
+        if (slash == NULL) break;
+        *slash = '\0';
+    }
+    return lim;
+}
+
+static int64_t slurm_limit(void)
+{
+    const char *node = getenv("SLURM_MEM_PER_NODE");
+    const char *cpu  = getenv("SLURM_MEM_PER_CPU");
+    const char *ncpu = getenv("SLURM_CPUS_ON_NODE");
+    double      mb   = 0.0;
+
+    if (node != NULL && node[0] != '\0') {
+        mb = atof(node);
+    } else if (cpu != NULL && cpu[0] != '\0' &&
+               ncpu != NULL && ncpu[0] != '\0') {
+        mb = atof(cpu) * atof(ncpu);
+    }
+    return mb > 0.0 ? (int64_t)(mb * 1048576.0) : -1;
+}
+
+static int64_t physical_limit(void)
+{
+    long pages = sysconf(_SC_PHYS_PAGES);
+    long psize = sysconf(_SC_PAGESIZE);
+
+    if (pages <= 0 || psize <= 0) return -1;
+    return (int64_t)pages * (int64_t)psize;
+}
+
+int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
+{
+    const int64_t floor_bytes = (int64_t)64 << 20;
+    int64_t       lim, l;
+
+    if (gbcli_has(a, "mem")) {
+        double gb = gbcli_float(a, "mem", 0.0);
+
+        if (!(gb > 0.0)) {
+            fprintf(stderr, "%s: mem=%g must be positive, in gigabytes\n",
+                    prog, gb);
+            return -1;
+        }
+        return (int64_t)(gb * 1073741824.0);
+    }
+    lim = physical_limit();
+    l   = cgroup_limit();
+    if (l > 0 && (lim < 0 || l < lim)) lim = l;
+    l   = slurm_limit();
+    if (l > 0 && (lim < 0 || l < lim)) lim = l;
+    if (lim < 0) lim = (int64_t)8 << 30;
+    lim = (int64_t)((double)lim * 0.7);
+    return lim < floor_bytes ? floor_bytes : lim;
+}
 
 void gbcli_set_argv0(const char *argv0)
 {

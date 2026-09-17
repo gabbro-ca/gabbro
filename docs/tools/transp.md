@@ -12,8 +12,11 @@ gbtransp plane=13 < in.rsf > out.rsf
 
 The axes trade places whole: n, d, o, label, and unit move
 together. Naming an axis past the input's last treats it as
-length one, so plane=13 on a 2-D file makes a 3-D one. The
-input is held in memory.
+length one, so plane=13 on a 2-D file makes a 3-D one. An
+input that fits mem= is read in one sequence, from a file or a
+pipe; a larger one is read out of order in groups sized to the
+budget, which needs a file. Either way the output is written in
+order.
 
 ## Inputs
 
@@ -26,6 +29,7 @@ input is held in memory.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `plane=` | int | 12 | the two axes to swap, as two digits, e.g. 13 |
+| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once; the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
 
 ## Examples
 

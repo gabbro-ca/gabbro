@@ -26,6 +26,7 @@
 #define GBUTIL_H
 
 #include "gb/file.h"
+#include "gbcli.h"
 
 /* copy the shape, the format, and every free key from one handle to
  * another. the keys that describe where the binary lives are left
@@ -45,6 +46,15 @@ int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
 
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
+
+/* the bytes a tool may hold at once, for the tools that would
+ * otherwise buffer an input larger than the node: mem= in gigabytes
+ * when the user gave one, else 70 percent of the tightest limit the
+ * process runs under (the cgroup's memory limit, which is the SLURM
+ * task's; SLURM_MEM_PER_NODE; the node's physical memory), never
+ * below 64 MB. an explicit mem= is taken as given, however small; one
+ * that is not positive is refused in prog's name and returns -1. */
+int64_t gbcli_mem_budget(const gb_args *a, const char *prog);
 
 /* remember the launcher's argv[0]; main() calls this once before any
  * dispatch, so the python seam below can find the binary and, from

@@ -1441,10 +1441,12 @@ def threshold(
 def transp(
     *,
     plane=None,
+    mem=None,
 ):
     '''Swap two axes of a hypercube. see docs/tools/transp.md.'''
     return _pack('transp', {
         'plane': plane,
+        'mem': mem,
     })
 
 

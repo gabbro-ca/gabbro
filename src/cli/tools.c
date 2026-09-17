@@ -3039,13 +3039,21 @@ static const char *const refs_threshold[] = {
 };
 
 static const gb_param params_transp[] = {
-    { "plane", "int", "12", "the two axes to swap, as two digits, e.g. 13" },
+    { "plane", "int",   "12",
+      "the two axes to swap, as two digits, e.g. 13" },
+    { "mem",   "float", "70 percent of the memory limit",
+      "gigabytes the tool may hold at once; the default is 70 "
+      "percent of the tightest of the cgroup, SLURM, and node "
+      "limits" },
 };
 static const char desc_transp[] =
     "The axes trade places whole: n, d, o, label, and unit move\n"
     "together. Naming an axis past the input's last treats it as\n"
-    "length one, so plane=13 on a 2-D file makes a 3-D one. The\n"
-    "input is held in memory.\n";
+    "length one, so plane=13 on a 2-D file makes a 3-D one. An\n"
+    "input that fits mem= is read in one sequence, from a file or a\n"
+    "pipe; a larger one is read out of order in groups sized to the\n"
+    "budget, which needs a file. Either way the output is written in\n"
+    "order.\n";
 static const char *const usage_transp[] = {
     "" GB_CLI_PREFIX "transp [plane=12] in.rsf out.rsf",
     "" GB_CLI_PREFIX "transp plane=13 < in.rsf > out.rsf",

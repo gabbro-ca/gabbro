@@ -31,20 +31,37 @@
 #include "gbutil.h"
 #include "tools.h"
 
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "transp: %s\n", msg);
+    return 1;
+}
+
+/* the swap of axes a < b, seen from the memory: an element sits at
+ * r + run * (ia + na * (im + mid * (ib + nb * io))) on the way in
+ * and at r + run * (ib + nb * (im + mid * (ia + na * io))) on the
+ * way out, with run the axes below a (contiguous, moved whole), mid
+ * the axes between, and outer the axes above b. the output is
+ * produced in order, one (io, ia) slice at a time, from a group of
+ * k consecutive ia read for every (io, ib, im): k * run elements
+ * per read, at a seek when the group is not the whole axis. with
+ * k = na the reads are the input in sequence, no seek, and any
+ * stream will do; a smaller k is the out-of-core path, sized from
+ * mem=, and needs a seekable input. */
 int gb_tool_transp(int argc, char **argv)
 {
     gb_args        a;
     gb_error       e;
     gb_file       *in  = NULL;
     gb_file       *out = NULL;
-    unsigned char *src = NULL;
-    unsigned char *dst = NULL;
+    unsigned char *buf = NULL;
+    unsigned char *slc = NULL;
     gb_axis        oax[GB_MAX_DIM + 1];
-    int            n[GB_MAX_DIM + 1];
+    int64_t        n[GB_MAX_DIM + 1];
     int            plane, pa, pb, nd, ax, ascii;
     size_t         esize;
-    int64_t        total, t;
-    int64_t        istride[GB_MAX_DIM + 1];
+    int64_t        run, na, mid, nb, outer, slice, budget, k;
+    int64_t        io, ia, ib, im, a0;
     ssize_t        got;
     int            rc = 0;
 
@@ -80,12 +97,15 @@ int gb_tool_transp(int argc, char **argv)
         gbcli_free(&a);
         return 1;
     }
+    if (pa > pb) { ax = pa; pa = pb; pb = ax; }
+    budget = gbcli_mem_budget(&a, "transp");
+    if (budget < 0) { gbcli_free(&a); return 1; }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("transp", &e); goto done; }
 
     nd = gb_ndim(in);
-    if (pa > nd || pb > nd) nd = pa > pb ? pa : pb;
+    if (pb > nd) nd = pb;
 
     for (ax = 1; ax <= nd; ax++) {
         if (ax <= gb_ndim(in)) {
@@ -102,61 +122,49 @@ int gb_tool_transp(int argc, char **argv)
 
     ascii = gb_format_get(in) == GB_ASCII_FLOAT;
     esize = ascii ? sizeof(float) : gb_esize(in);
-    total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / esize) {
-        fprintf(stderr, "transp: the input holds nothing to move\n");
-        rc = 1;
-        goto done;
-    }
-    src = malloc((size_t)total * esize);
-    dst = malloc((size_t)total * esize);
-    if (src == NULL || dst == NULL) {
-        fprintf(stderr, "transp: out of memory\n");
-        rc = 1;
+    if (gb_size(in) <= 0 || esize == 0) {
+        rc = fail_msg("the input holds nothing to move");
         goto done;
     }
 
-    if (ascii)
-        got = gb_read_floats(in, (float *)(void *)src, (size_t)total, &e);
-    else
-        got = gb_read_raw(in, src, (size_t)total * esize, &e);
-    if (got < 0) { rc = gbcli_fail("transp", &e); goto done; }
-    if ((ascii && got < (ssize_t)total) ||
-        (!ascii && (size_t)got < (size_t)total * esize)) {
-        fprintf(stderr, "transp: the input ended early\n");
-        rc = 1;
+    run = mid = outer = 1;
+    for (ax = 1;      ax < pa;  ax++) run   *= n[ax];
+    for (ax = pa + 1; ax < pb;  ax++) mid   *= n[ax];
+    for (ax = pb + 1; ax <= nd; ax++) outer *= n[ax];
+    na    = n[pa];
+    nb    = n[pb];
+    slice = run * mid * nb;
+
+    /* the group: as many ia as the budget holds beside one output
+     * slice, at least one, at most the axis. */
+    k = budget / (int64_t)((uint64_t)slice * esize) - 1;
+    if (k < 1)  k = 1;
+    if (k > na) k = na;
+    if (k < na) {
+        if (ascii) {
+            rc = fail_msg("the ascii input does not fit mem= and cannot "
+                          "be read out of order; dd it to native first");
+            goto done;
+        }
+        if (gb_binary_bytes(in) < 0) {
+            rc = fail_msg("the input does not fit mem= and a pipe cannot "
+                          "be read out of order; name a file");
+            goto done;
+        }
+    }
+    buf = malloc((size_t)(k * slice) * esize);
+    slc = malloc((size_t)slice * esize);
+    if (buf == NULL || slc == NULL) {
+        rc = fail_msg("out of memory");
         goto done;
     }
 
-    /* input strides in the input's own order, then the two axes trade
-     * descriptors; walking the output in order while stepping the
-     * input by the swapped strides is the whole transpose. */
-    istride[1] = 1;
-    for (ax = 2; ax <= nd; ax++) istride[ax] = istride[ax - 1] * n[ax - 1];
     {
-        int64_t tmp = istride[pa];
         gb_axis tax = oax[pa];
 
-        istride[pa] = istride[pb];
-        istride[pb] = tmp;
-        oax[pa]     = oax[pb];
-        oax[pb]     = tax;
-        n[pa]       = oax[pa].n;
-        n[pb]       = oax[pb].n;
+        oax[pa] = oax[pb];
+        oax[pb] = tax;
     }
-
-    for (t = 0; t < total; t++) {
-        int64_t rest = t;
-        int64_t sidx = 0;
-
-        for (ax = 1; ax <= nd; ax++) {
-            sidx += (rest % n[ax]) * istride[ax];
-            rest /= n[ax];
-        }
-        memcpy(dst + (size_t)t * esize,
-               src + (size_t)sidx * esize, esize);
-    }
-
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("transp", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("transp"), &a, 1, &e) != 0) {
@@ -173,16 +181,67 @@ int gb_tool_transp(int argc, char **argv)
             goto done;
         }
 
-    if (ascii)
-        got = gb_write_floats(out, (const float *)(const void *)dst,
-                              (size_t)total, &e);
-    else
-        got = gb_write_raw(out, dst, (size_t)total * esize, &e);
-    if (got < 0) { rc = gbcli_fail("transp", &e); goto done; }
+    for (io = 0; io < outer; io++) {
+        for (a0 = 0; a0 < na; a0 += k) {
+            const int64_t kk = na - a0 < k ? na - a0 : k;
+
+            /* the group in: k * run elements for every (ib, im),
+             * laid out ((ib * mid + im) * kk + ia - a0) * run. */
+            for (ib = 0; ib < nb; ib++) {
+                for (im = 0; im < mid; im++) {
+                    const int64_t cnt = kk * run;
+                    unsigned char *dst = buf +
+                        (size_t)((ib * mid + im) * cnt) * esize;
+
+                    if (k < na) {
+                        const int64_t at = run * (a0 + na *
+                            (im + mid * (ib + nb * io)));
+
+                        if (gb_seek(in, at, GB_SEEK_SET, &e) != 0) {
+                            rc = gbcli_fail("transp", &e);
+                            goto done;
+                        }
+                    }
+                    if (ascii)
+                        got = gb_read_floats(in, (float *)(void *)dst,
+                                             (size_t)cnt, &e);
+                    else
+                        got = gb_read_raw(in, dst, (size_t)cnt * esize, &e);
+                    if (got < 0) { rc = gbcli_fail("transp", &e); goto done; }
+                    if ((ascii && got < (ssize_t)cnt) ||
+                        (!ascii && (size_t)got < (size_t)cnt * esize)) {
+                        rc = fail_msg("the input ended early");
+                        goto done;
+                    }
+                }
+            }
+
+            /* the slices out, in order: for each ia of the group the
+             * runs over (im, ib), ib fastest. */
+            for (ia = a0; ia < a0 + kk; ia++) {
+                for (im = 0; im < mid; im++) {
+                    for (ib = 0; ib < nb; ib++) {
+                        const unsigned char *src = buf +
+                            (size_t)(((ib * mid + im) * kk + ia - a0) * run)
+                            * esize;
+
+                        memcpy(slc + (size_t)((im * nb + ib) * run) * esize,
+                               src, (size_t)run * esize);
+                    }
+                }
+                if (ascii)
+                    got = gb_write_floats(out, (const float *)(const void *)slc,
+                                          (size_t)slice, &e);
+                else
+                    got = gb_write_raw(out, slc, (size_t)slice * esize, &e);
+                if (got < 0) { rc = gbcli_fail("transp", &e); goto done; }
+            }
+        }
+    }
 
 done:
-    free(src);
-    free(dst);
+    free(buf);
+    free(slc);
     gb_close(in, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("transp", &e);
     gbcli_free(&a);
