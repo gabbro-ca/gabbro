@@ -3058,9 +3058,12 @@ static const char desc_transp[] =
     "together. Naming an axis past the input's last treats it as\n"
     "length one, so plane=13 on a 2-D file makes a 3-D one. An\n"
     "input that fits mem= is read in one sequence, from a file or a\n"
-    "pipe; a larger one is read out of order in groups sized to the\n"
-    "budget, which needs a file. Either way the output is written in\n"
-    "order.\n";
+    "pipe. A larger one is read out of order from a file in tiles\n"
+    "sized to the budget, the output still in order; when that would\n"
+    "make the reads short (a small inner run under a large upper axis)\n"
+    "and out= is a file, the tiles cover both swapped axes and the\n"
+    "output is written in place, so both sides move in pieces of a\n"
+    "few megabytes.\n";
 static const char *const usage_transp[] = {
     "" GB_CLI_PREFIX "transp [plane=12] in.rsf out.rsf",
     "" GB_CLI_PREFIX "transp plane=13 < in.rsf > out.rsf",
@@ -3376,6 +3379,11 @@ static const gb_param params_winselect[] = {
     { "rmsout",  "string", NULL,
       "where to write the statistic the selection used, rms or "
       "ratio, in input order: float, n1 = windows" },
+    { "mem",     "float",  "70 percent of the memory limit",
+      "gigabytes a piped input may be held in; past it the windows "
+      "are spilled to a scratch file under GB_DATAPATH and the "
+      "survivors read back from there. a file input is read twice "
+      "and never held" },
 };
 static const char desc_winselect[] =
     "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\n"

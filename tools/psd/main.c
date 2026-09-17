@@ -32,6 +32,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
@@ -49,6 +53,30 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* one trace to its one-sided density: taper, transform, and the
+ * bins squared under welch's scale. hc is this thread's scratch. */
+static int psd_trace(const float *trace, float *p, const double *w,
+                     double *hc, rfft_plan plan, int nin, int nf,
+                     double scale)
+{
+    int i, k;
+
+    for (i = 0; i < nin; i++) hc[i] = w[i] * trace[i];
+    if (rfft_forward(plan, hc, 1.0) != 0) return -1;
+    /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
+     * even length puts the nyquist bin alone at hc[n-1]. bin 0 and
+     * nyquist are their own mirror, so they carry no factor 2. */
+    p[0] = (float)(0.5 * scale * hc[0] * hc[0]);
+    for (k = 1; k < nf; k++) {
+        if (2 * k == nin)
+            p[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
+        else
+            p[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
+                                  + hc[2 * k]     * hc[2 * k]));
+    }
+    return 0;
+}
+
 int gb_tool_psd(int argc, char **argv)
 {
     gb_args     a;
@@ -59,12 +87,12 @@ int gb_tool_psd(int argc, char **argv)
     float      *spec  = NULL;
     double     *hc    = NULL;
     double     *w     = NULL;
-    rfft_plan   plan  = NULL;
+    rfft_plan  *plan  = NULL;
     const char *taper;
     gb_axis     ax1, oax;
     char        unit_buf[128];
     double      u, scale;
-    int         hann, nin, nf, i, k;
+    int         hann, nin, nf, i, nthr, nblk, t;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
@@ -128,18 +156,30 @@ int gb_tool_psd(int argc, char **argv)
         rc = fail_msg("the input holds nothing to transform");
         goto done;
     }
-    /* one trace in memory at a time: a component of a dense array
-     * is larger than the node it runs on. */
+    /* a block of traces in memory at a time, a few per thread (a
+     * component of a dense array is larger than the node it runs
+     * on), transformed in parallel with a plan and a scratch row per
+     * thread. */
     ntr  = total / nin;
-    data = malloc((size_t)nin * sizeof *data);
-    spec = malloc((size_t)nf * sizeof *spec);
-    hc   = malloc((size_t)nin * sizeof *hc);
+    nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    nblk = 4 * nthr;
+    if (nblk > ntr) nblk = (int)ntr;
+    data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
+    spec = malloc((size_t)nblk * (size_t)nf * sizeof *spec);
+    hc   = malloc((size_t)nthr * (size_t)nin * sizeof *hc);
     w    = malloc((size_t)nin * sizeof *w);
-    plan = make_rfft_plan((size_t)nin);
+    plan = calloc((size_t)nthr, sizeof *plan);
     if (data == NULL || spec == NULL || hc == NULL || w == NULL ||
         plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    for (t = 0; t < nthr; t++) {
+        plan[t] = make_rfft_plan((size_t)nin);
+        if (plan[t] == NULL) { rc = fail_msg("out of memory"); goto done; }
     }
 
     /* the taper and its mean square, welch's normalisation */
@@ -178,32 +218,37 @@ int gb_tool_psd(int argc, char **argv)
         goto done;
     }
 
-    for (tr = 0; tr < ntr; tr++) {
-        float *p = spec;
+    for (tr = 0; tr < ntr; tr += nblk) {
+        const int nb  = ntr - tr < nblk ? (int)(ntr - tr) : nblk;
+        int       bad = 0;
+        int       b;
 
-        got = gb_read_floats(in, data, (size_t)nin, &e);
+        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
         if (got < 0) { rc = gbcli_fail("psd", &e); goto done; }
-        if (got < (ssize_t)nin) {
+        if (got < (ssize_t)nb * nin) {
             rc = fail_msg("the input ended early");
             goto done;
         }
-        for (i = 0; i < nin; i++) hc[i] = w[i] * data[i];
-        if (rfft_forward(plan, hc, 1.0) != 0) {
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (b = 0; b < nb; b++) {
+            int th = 0;
+
+#ifdef _OPENMP
+            th = omp_get_thread_num();
+#endif
+            if (psd_trace(data + (size_t)b * (size_t)nin,
+                          spec + (size_t)b * (size_t)nf, w,
+                          hc + (size_t)th * (size_t)nin, plan[th],
+                          nin, nf, scale) != 0)
+                bad = 1;
+        }
+        if (bad) {
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        /* halfcomplex: hc[0] is bin 0; bin k is (hc[2k-1], hc[2k]); an
-         * even length puts the nyquist bin alone at hc[n-1]. bin 0 and
-         * nyquist are their own mirror, so they carry no factor 2. */
-        p[0] = (float)(0.5 * scale * hc[0] * hc[0]);
-        for (k = 1; k < nf; k++) {
-            if (2 * k == nin)
-                p[k] = (float)(0.5 * scale * hc[nin - 1] * hc[nin - 1]);
-            else
-                p[k] = (float)(scale * (hc[2 * k - 1] * hc[2 * k - 1]
-                                      + hc[2 * k]     * hc[2 * k]));
-        }
-        if (gb_write_floats(out, spec, (size_t)nf, &e) < 0) {
+        if (gb_write_floats(out, spec, (size_t)nb * (size_t)nf, &e) < 0) {
             rc = gbcli_fail("psd", &e);
             goto done;
         }
@@ -214,7 +259,10 @@ done:
     free(spec);
     free(hc);
     free(w);
-    if (plan) destroy_rfft_plan(plan);
+    if (plan) {
+        for (t = 0; t < nthr; t++) if (plan[t]) destroy_rfft_plan(plan[t]);
+        free(plan);
+    }
     gb_close(in, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("psd", &e);
     gbcli_free(&a);

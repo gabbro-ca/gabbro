@@ -35,9 +35,12 @@ The axes trade places whole: n, d, o, label, and unit move
 together. Naming an axis past the input's last treats it as
 length one, so plane=13 on a 2-D file makes a 3-D one. An
 input that fits mem= is read in one sequence, from a file or a
-pipe; a larger one is read out of order in groups sized to the
-budget, which needs a file. Either way the output is written in
-order.
+pipe. A larger one is read out of order from a file in tiles
+sized to the budget, the output still in order; when that would
+make the reads short (a small inner run under a large upper axis)
+and out= is a file, the tiles cover both swapped axes and the
+output is written in place, so both sides move in pieces of a
+few megabytes.
 """
 
 [[input]]

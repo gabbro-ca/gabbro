@@ -86,6 +86,15 @@ endif
 CFLAGS  += $(CSTD) $(OPT) $(WARN)
 LDLIBS  += -lm
 
+## openmp when the compiler has it (gcc; clang with libomp): psd runs
+## its traces in parallel. without it the same code runs on one
+## thread, which is how apple's clang builds. OPENMP=n turns it off.
+OPENMP ?= $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
+ifeq ($(OPENMP),y)
+CFLAGS  += -fopenmp
+LDLIBS  += -fopenmp
+endif
+
 ## the project name and the cli prefix are derived constants, read from
 ## the one file that states them, never written into a source file.
 ## see PLAN.md sect. 2.4.

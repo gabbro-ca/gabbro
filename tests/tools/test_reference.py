@@ -321,6 +321,31 @@ def test_transp(build, work):
         check(f'transp {plane} out of core equals numpy swapaxes',
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
+    ## the tiles over both axes: a budget that leaves the reads short
+    ## with out= a file writes the output in place; through a pipe on
+    ## the output the reads stay short and the output stays in order.
+    for mem in ('1e-7', '1.6e-7', '3e-7'):
+        for path, data, plane in [(src, arr, 12), (src, arr, 23),
+                                  (src4, arr4, 24), (src4, arr4, 13)]:
+            a, b = plane // 10, plane % 10
+            ref  = np.swapaxes(data, -a, -b)
+            out  = work / 'tr_out_tile.rsf'
+            p = run(build, 'transp', f'plane={plane}', f'mem={mem}', path,
+                    out=out)
+            check(f'transp {plane} tiled mem={mem} runs', p.returncode == 0,
+                  p.stderr)
+            if p.returncode == 0:
+                check(f'transp {plane} tiled mem={mem} equals numpy',
+                      np.array_equal(read_output(out), ref))
+    out = work / 'tr_out_pipeout.rsf'
+    p = subprocess.run(f'{build / "gb"} transp plane=23 mem=1e-7 {src} | '
+                       f'{build / "gb"} window > {out}',
+                       shell=True, capture_output=True, text=True,
+                       env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('transp tiled into a pipe runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('transp tiled into a pipe equals numpy swapaxes',
+              np.array_equal(read_output(out), np.swapaxes(arr, -2, -3)))
     ## a pipe cannot be read out of order: refused, not garbled.
     out = work / 'tr_out_pipe.rsf'
     p = subprocess.run(f'{build / "gb"} window < {src} | '
@@ -2553,6 +2578,17 @@ def test_winselect(build, work):
     if p.returncode == 0:
         check('winselect from a pipe keeps the same windows, bit for bit',
               np.array_equal(read_output(pout), arr[idx]))
+    ## past mem= the pipe spills to a scratch file: same survivors.
+    p = subprocess.run(f'{build / "gb"} window < {src} | '
+                       f'{build / "gb"} winselect keep=50 mem=1e-7 > {pout}',
+                       shell=True, capture_output=True, text=True,
+                       env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('winselect from a pipe past mem= runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('winselect spilled pipe keeps the same windows, bit for bit',
+              np.array_equal(read_output(pout), arr[idx]))
+        check('winselect leaves no spill file behind',
+              not list(Path(GB_DATAPATH_DIR).glob('winselect-spill-*')))
 
     p = run(build, 'winselect', f'thresh={float(level)!r}', src, out=out)
     check('winselect thresh= at the level runs', p.returncode == 0, p.stderr)
@@ -2968,6 +3004,24 @@ def test_psd(build, work):
         rsf.Axis(n, d, 0.0, 'Time', 's'),
         rsf.Axis(1, 1.0, 0.0, None, None)])
     out = work / 'psd_out.rsf'
+    ## many traces, in blocks and in parallel: each against numpy.
+    m = rng.standard_normal((37, n)).astype('=f4')
+    msrc = work / 'psd_many.rsf'
+    write_input(msrc, m, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(37, 1.0, 0.0, None, None)])
+    mout = work / 'psd_many_out.rsf'
+    p = run(build, 'psd', 'taper=none', msrc, out=mout)
+    check('psd many traces runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        F    = np.fft.rfft(m.astype('=f8'), axis=-1)
+        want = 2.0 * d / n * np.abs(F) ** 2
+        want[:, 0]  *= 0.5
+        want[:, -1] *= 0.5
+        check('psd many traces equal numpy in order',
+              np.allclose(read_output(mout), want, rtol=1e-5,
+                          atol=1e-6 * want.max()))
+
     p = run(build, 'psd', 'taper=none', src, out=out)
     check('psd taper=none runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
