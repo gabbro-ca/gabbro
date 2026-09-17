@@ -1,0 +1,128 @@
+# the beamsteer tool: The plane-wave dip spectrum of each window: semblance over a slowness grid.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  Cole (1995), PhD thesis, Stanford University (SEP-86);
+#             Cole, Claerbout, Nichols and Zhang, "The ambient
+#             seismic field in three dimensions", Stanford
+#             Exploration Project report; semblance after Neidell
+#             and Taner (1971), Geophysics 36:482-497; as used in
+#             Girard (2019), UWA PhD thesis, sect. 3.4.2,
+#             doi:10.26182/5d1ad35f77f01.
+
+name    = "beamsteer"
+summary = "The plane-wave dip spectrum of each window: semblance over a slowness grid."
+
+usage = [
+    "{gb}beamsteer recs=recs.rsf pmax=... [np=51] [fmin=0] [fmax=nyquist] [ref=centroid] [stack=n] in.rsf out.rsf",
+    "{gb}beamsteer recs=recs.rsf pmax=5e-4 stack=y < win.rsf > pwds.rsf",
+]
+
+description = """
+Beam steering after Cole (1995), the thesis's fourth QC output
+(docs/specs/surface-wave-v1.md sect. 4). The input is the
+windowed volume of the QC chain, time on axis 1, receivers on
+axis 2, windows on axis 3, with recs= the receiver coordinates as
+xcorr takes them: float, n1 = 2 (x then y, in metres), n2 =
+receivers. For every point of a square grid of horizontal
+slowness p = (px, py), each in -pmax= to pmax= over np= points
+(odd, so the grid has a centre at zero), the beam undoes the
+plane-wave delay p . (x_j - x_0) of every receiver in the
+frequency domain, exact for fractional delays, and sums the
+traces; the panel is the beam's energy over the mean trace
+energy, the semblance, one for a noise-free plane wave at its own
+slowness and less elsewhere, summed over the bins between fmin=
+and fmax=. x_0 is the receivers' centroid, or ref= names one;
+either way it drops out of the semblance. p points along
+propagation: a wave that reaches receiver j at t0 + p . (x_j -
+x_0) peaks at p, and its backazimuth is p reversed. Output: px on
+axis 1, py on axis 2, in s/m, one panel per window on axis 3, or
+stack=y sums the panels into one, the cumulative dip spectrum of
+the hour. The polar picture, apparent velocity 1/|p| and
+backazimuth, is the plot's. Each window's own circular transform
+is used; taper first when wrap matters. Float data only; run dd
+first for anything else.
+"""
+
+references = [
+    "Cole, S. P., 1995, Passive seismic and drill-bit experiments using 2-D arrays: PhD thesis, Stanford University (SEP-86).",
+    "Cole, S. P., Claerbout, J. F., Nichols, D. E., and Zhang, L., 1995, The ambient seismic field in three dimensions: Stanford Exploration Project report.",
+    "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
+    "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.",
+]
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "float"
+doc    = "the windowed volume, time on axis 1, receivers on axis 2, windows on axis 3; stdin when no file is named"
+
+[[example]]
+title   = "Two receivers on the x axis firing together: semblance one along px = 0, half at the edges"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; {gb}spike n1=2 n2=2 k1=1 d1=1 | {gb}beamsteer recs=recs.rsf pmax=0.01 np=3 | {gb}disfil"
+expect  = "0:           0.5            1          0.5          0.5            1"
+
+[[example]]
+title   = "The grid needs a centre, so np= is odd"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; {gb}spike n1=2 n2=2 k1=1 d1=1 | {gb}beamsteer recs=recs.rsf pmax=0.01 np=4"
+expect  = "np=4 must be odd"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "receiver coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+
+[[param]]
+name = "pmax"
+type = "float"
+default = "none"
+doc  = "the grid's half-width in slowness, s/m; must be given and positive"
+
+[[param]]
+name = "np"
+type = "int"
+default = "51"
+doc  = "grid points per slowness axis; odd, at least 3"
+
+[[param]]
+name = "fmin"
+type = "float"
+default = "0"
+doc  = "the lowest frequency summed, Hz"
+
+[[param]]
+name = "fmax"
+type = "float"
+default = "nyquist"
+doc  = "the highest frequency summed, Hz"
+
+[[param]]
+name = "ref"
+type = "int"
+default = "the centroid"
+doc  = "the reference receiver's index, 0-based; the panel does not depend on it"
+
+[[param]]
+name = "stack"
+type = "bool"
+default = "false"
+doc  = "sum the panels over the windows into one"

@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "60" \
+check "list names every tool" "63" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1607,6 +1607,39 @@ check "psd puts frequency on axis 1" "1" \
     "$("$GB"spike n1=8 d1=0.5 | "$GB"psd | "$GB"in | grep -c 'n1=5 .*d1=0.25 .*label1="Frequency"')"
 check "psd refuses an unknown taper" "1" \
     "$("$GB"spike n1=8 | "$GB"psd taper=tukey > /dev/null 2>&1; echo $?)"
+
+# ---- dispersion ----------------------------------------------------
+# two spikes one sample apart at unit offset: coherence one at c = 1,
+# cos(pi/16) at c = 2 for the bin at f = 1/8.
+check "dispersion aligns the moveout at c = 1" \
+    "   0:             1   0.98078525" \
+    "$("$GB"spike n1=8 n2=2 nsp=2 k1=1,2 k2=1,2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 | "$GB"disfil)"
+check "dispersion refuses a missing nv=" "1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 > /dev/null 2>&1; echo $?)"
+check "dispersion refuses two traces at one offset" "1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 d2=0 | "$GB"dispersion vmin=1 vmax=2 nv=2 > /dev/null 2>&1; echo $?)"
+
+# ---- pickdisp ------------------------------------------------------
+check "pickdisp picks a ridge at 2 on every frequency" \
+    "   0:             2            2            2" \
+    "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickdisp | "$GB"disfil)"
+check "pickdisp qmin= above the panel picks nothing" \
+    "   0:             0            0            0" \
+    "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickdisp qmin=2 | "$GB"disfil)"
+check "pickdisp refuses a panel without a velocity axis" "1" \
+    "$("$GB"spike n1=3 | "$GB"pickdisp > /dev/null 2>&1; echo $?)"
+
+# ---- beamsteer -----------------------------------------------------
+# two receivers on the x axis firing together: one along px = 0, half
+# at the edges where a one-sample shift cancels the nyquist bin.
+"$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > "$WORK/bs_recs.rsf"
+check "beamsteer semblance is one along px = 0 and half at the edges" \
+    "   0:           0.5            1          0.5          0.5            1" \
+    "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=3 | "$GB"disfil | head -1)"
+check "beamsteer refuses an even np=" "1" \
+    "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=4 > /dev/null 2>&1; echo $?)"
+check "beamsteer refuses a missing recs=" "1" \
+    "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer pmax=0.01 > /dev/null 2>&1; echo $?)"
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \

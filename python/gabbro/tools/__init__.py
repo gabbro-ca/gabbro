@@ -121,6 +121,28 @@ def bandpass(
     })
 
 
+def beamsteer(
+    *,
+    recs=None,
+    pmax=None,
+    np=None,
+    fmin=None,
+    fmax=None,
+    ref=None,
+    stack=None,
+):
+    '''The plane-wave dip spectrum of each window: semblance over a slowness grid. see docs/tools/beamsteer.md.'''
+    return _pack('beamsteer', {
+        'recs': recs,
+        'pmax': pmax,
+        'np': np,
+        'fmin': fmin,
+        'fmax': fmax,
+        'ref': ref,
+        'stack': stack,
+    })
+
+
 def cat(
     *,
     axis=None,
@@ -376,6 +398,32 @@ def disfil(
     return _pack('disfil', {
         'number': number,
         'count': count,
+    })
+
+
+def dispersion(
+    *,
+    vmin=None,
+    vmax=None,
+    nv=None,
+    fmin=None,
+    fmax=None,
+    x=None,
+    norm=None,
+    fnorm=None,
+    pad=None,
+):
+    '''A gather to a frequency by phase-velocity panel, the phase-shift transform. see docs/tools/dispersion.md.'''
+    return _pack('dispersion', {
+        'vmin': vmin,
+        'vmax': vmax,
+        'nv': nv,
+        'fmin': fmin,
+        'fmax': fmax,
+        'x': x,
+        'norm': norm,
+        'fnorm': fnorm,
+        'pad': pad,
     })
 
 
@@ -803,6 +851,26 @@ def pad(
         'n7out': n7out,
         'n8out': n8out,
         'n9out': n9out,
+    })
+
+
+def pickdisp(
+    *,
+    f0=None,
+    corr=None,
+    qmin=None,
+    vmin=None,
+    vmax=None,
+    qout=None,
+):
+    '''A dispersion curve from a panel: the guided maximum per frequency. see docs/tools/pickdisp.md.'''
+    return _pack('pickdisp', {
+        'f0': f0,
+        'corr': corr,
+        'qmin': qmin,
+        'vmin': vmin,
+        'vmax': vmax,
+        'qout': qout,
     })
 
 
