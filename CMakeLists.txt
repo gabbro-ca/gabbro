@@ -72,6 +72,12 @@ endif()
 ## declarations: some glibc versions keep realpath behind the latter,
 ## and which ones a given runner has is not worth betting the build on.
 target_compile_definitions(gb_flags INTERFACE _FILE_OFFSET_BITS=64)
+## openmp when the compiler has it (psd runs its traces in parallel);
+## the same code builds single-threaded without it.
+find_package(OpenMP COMPONENTS C)
+if(OpenMP_C_FOUND)
+    target_link_libraries(gb_flags INTERFACE OpenMP::OpenMP_C)
+endif()
 if(APPLE)
     target_compile_definitions(gb_flags INTERFACE _DARWIN_C_SOURCE)
 else()
