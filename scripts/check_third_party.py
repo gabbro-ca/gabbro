@@ -57,7 +57,8 @@ repo_root = Path(__file__).resolve().parent.parent
 
 ## CLEANROOM.md sect. 2: the licences a vendored file may carry.
 allowed_licenses = {'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'MIT', 'ISC',
-                    'Zlib', 'BSL-1.0', 'Unlicense', 'CC0-1.0'}
+                    'Zlib', 'BSL-1.0', 'Unlicense', 'CC0-1.0',
+                    'CC-BY-4.0'}       # ADR 0017, attribution in the header
 
 required_keys = ('name', 'url', 'commit', 'license', 'license_file',
                  'copyright', 'fetched')
