@@ -28,3 +28,8 @@ components are added:
 The RSF file format used for interoperability is a de facto standard
 originating in the Madagascar project. Formats are not covered by
 copyright (17 U.S.C. sect. 102(b)). See PLAN.md section 1.2.
+
+  seislib (third_party/seislib/, python/gabbro/passive/seislib_pick.py)
+    Copyright (c) 2022 Fabrizio Magrini, MIT License. Three routines
+    of seislib.an are translated onto numpy in seislib_pick.py; only
+    the licence text is carried.

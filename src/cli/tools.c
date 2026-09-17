@@ -1889,6 +1889,17 @@ static const gb_param params_pickdisp[] = {
     { "mute",     "float",  "0.2",
       "the zero-lag mute's cosine roll-on, as a fraction of the "
       "mute length" },
+    { "tier",     "enum",   "auto",
+      "auto follows the ridge and falls back to the kernel-density "
+      "picker; 1 or 2 forces one" },
+    { "xstep",    "float",  "0.05",
+      "tier 2: the smallest x-step of the schedule, in "
+      "zero-crossing spacings" },
+    { "nstep",    "int",    "6",
+      "tier 2: steps in the geometric x-step schedule" },
+    { "maxiter",  "int",    "4",
+      "tier 2: refinement passes with the reference blended toward "
+      "the picks" },
     { "minpicks", "int",    "4",
       "a pair with fewer picks is dropped" },
     { "block",    "string", NULL,
@@ -1901,8 +1912,13 @@ static const gb_param params_pickdisp[] = {
       "4, n2 = crossings" },
 };
 static const char desc_pickdisp[] =
-    "Tier 1 of docs/specs/two-station-v1.md: the maintainer's per-pair\n"
-    "image with its ridge followed against a reference curve. The input\n"
+    "Two-station picking, docs/specs/two-station-v1.md: tier 1 is the\n"
+    "maintainer's per-pair image with its ridge followed against a\n"
+    "reference curve; tier 2, the fallback for a pair whose ridge cannot\n"
+    "be followed, is the maintainer's preset and step-schedule sweeps\n"
+    "around seislib's kernel-density picker (translated, MIT, see\n"
+    "third_party/seislib/MANIFEST.toml). tier=auto tries the ridge and\n"
+    "falls back; tier=1 and tier=2 force one. The input\n"
     "is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers\n"
     "on axis 2, masters on axis 3, blocks on axis 4; v1 needs every\n"
     "station as a master (n3 = n2) and takes block= by the name in\n"
@@ -1925,7 +1941,15 @@ static const char desc_pickdisp[] =
     "than minpicks= picks drops the pair, said on stderr. The picks are\n"
     "smoothed by the seven-point quadratic Savitzky-Golay filter and\n"
     "written on the grid, linear between picked columns and zero\n"
-    "outside the picked span. Output: frequency on axis 1, one column\n"
+    "outside the picked span. The fallback runs the symmetric,\n"
+    "velocity-filtered trace's spectrum through the picker over five\n"
+    "filter presets from tight to loose and a geometric x-step schedule\n"
+    "from the preset's width down to xstep= in nstep= steps, seeded by\n"
+    "ref= and then by flat velocities, keeps the result closest in\n"
+    "shape to ref=, and refines it maxiter= times with the reference\n"
+    "blended toward the picks; its picks are put on the grid the same\n"
+    "way, and stderr says how many pairs it caught. Output: frequency\n"
+    "on axis 1, one column\n"
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
     "above master. pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
@@ -1935,7 +1959,7 @@ static const char desc_pickdisp[] =
     "(numpy only); the outputs are named files, never a pipe. Float\n"
     "data only.\n";
 static const char *const usage_pickdisp[] = {
-    "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf",
+    "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [tier=auto] [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf",
     "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=0.1 fmax=2 vmin=500 vmax=4000 out=curves.rsf < c.rsf",
 };
 static const gb_input inputs_pickdisp[] = {

@@ -36,7 +36,9 @@ correlation is transformed, the per-pair image
 Re[S/|S| exp(+i 2 pi f r / c)] is built on a velocity grid, and its
 ridge is followed against a reference curve; the symmetric trace's
 zero crossings and their Bessel branches are written as a
-diagnostic. numpy only.
+diagnostic, and tier 2, the maintainer's sweeps around seislib's
+picker (seislib_pick, translated), catches the pairs the ridge
+cannot follow. numpy only.
 '''
 import os
 import sys
@@ -46,6 +48,7 @@ from pathlib import Path
 import numpy as np
 
 from ..io import rsf
+from . import seislib_pick as sp
 
 PROG = 'pickdisp'
 SAVGOL7 = np.array([-2.0, 3.0, 6.0, 7.0, 6.0, 3.0, -2.0]) / 21.0
@@ -121,74 +124,8 @@ def _open_input(name, scratch):
 
 ## ---- the numerics, each a pure function the reference test repeats ---
 
-def bessel_j0(x):
-    '''J0 by its power series below 12 and the asymptotic form above.'''
-    x = np.asarray(x, dtype='=f8')
-    out = np.empty_like(x)
-    small = np.abs(x) < 12.0
-    xs = x[small]
-    term = np.ones_like(xs)
-    acc = np.ones_like(xs)
-    q = -(xs * xs) / 4.0
-    for k in range(1, 60):
-        term = term * q / (k * k)
-        acc = acc + term
-    out[small] = acc
-    xl = x[~small]
-    ## hankel's asymptotic expansion, five terms each
-    p = np.ones_like(xl)
-    qq = np.zeros_like(xl)
-    mu = 0.0
-    a = 1.0
-    for k in range(1, 6):
-        a = a * (mu - (2 * k - 1) ** 2) / (k * 8.0)
-        if k % 2 == 1:
-            qq = qq + (-1) ** ((k - 1) // 2) * a / xl ** k
-        else:
-            p = p + (-1) ** (k // 2) * a / xl ** k
-    out[~small] = np.sqrt(2.0 / (np.pi * xl)) * (
-        p * np.cos(xl - np.pi / 4.0) - qq * np.sin(xl - np.pi / 4.0))
-    return out
-
-
-def bessel_j1(x):
-    x = np.asarray(x, dtype='=f8')
-    out = np.empty_like(x)
-    small = np.abs(x) < 12.0
-    xs = x[small]
-    term = xs / 2.0
-    acc = term.copy()
-    q = -(xs * xs) / 4.0
-    for k in range(1, 60):
-        term = term * q / (k * (k + 1))
-        acc = acc + term
-    out[small] = acc
-    xl = x[~small]
-    p = np.ones_like(xl)
-    qq = np.zeros_like(xl)
-    mu = 4.0
-    a = 1.0
-    for k in range(1, 6):
-        a = a * (mu - (2 * k - 1) ** 2) / (k * 8.0)
-        if k % 2 == 1:
-            qq = qq + (-1) ** ((k - 1) // 2) * a / xl ** k
-        else:
-            p = p + (-1) ** (k // 2) * a / xl ** k
-    out[~small] = np.sqrt(2.0 / (np.pi * xl)) * (
-        p * np.cos(xl - 3 * np.pi / 4.0) - qq * np.sin(xl - 3 * np.pi / 4.0))
-    return out
-
-
-def j0_zeros(n):
-    '''the first n zeros of J0: McMahon's expansion, then two Newton
-    steps (J0' = -J1), four of them.'''
-    k = np.arange(1, n + 1, dtype='=f8')
-    b = (k - 0.25) * np.pi
-    z = b - 1.0 / (8 * b) + 124.0 / (3 * (8 * b) ** 3) \
-        - 120928.0 / (15 * (8 * b) ** 5)
-    for _ in range(4):
-        z = z + bessel_j0(z) / bessel_j1(z)
-    return z
+bessel_j0 = sp.bessel_j0
+j0_zeros  = sp.j0_zeros
 
 
 def cycle_jump(f, v, r):
@@ -323,32 +260,162 @@ def curve_on_grid(picked, vel):
 
 
 def zero_crossings(freqs, re_spec, r, fmin, fmax, vmin, vmax):
-    '''Kastle's enumeration as seislib does it; rows (f, c, branch).'''
-    m = (freqs >= fmin) & (freqs <= fmax)
-    f = freqs[m]
-    y = re_spec[m]
-    ic = np.nonzero(y[:-1] * y[1:] < 0)[0]
-    if len(ic) == 0:
+    '''Kastle's enumeration, seislib's translation, in metres: rows
+    (f, c, branch).'''
+    km = 1e-3
+    zc = sp.get_zero_crossings(freqs, re_spec, r * km, freqmin=fmin, freqmax=fmax,
+                               cmin=vmin * km, cmax=vmax * km, return_indexes=True)
+    if len(zc) == 0:
         return np.zeros((0, 3))
-    fc = f[ic] - y[ic] * (f[ic + 1] - f[ic]) / (y[ic + 1] - y[ic])
-    left = y[ic]
-    nzeros = int(2 * np.pi * f[-1] * r / vmin / np.pi) + 2
-    jz = j0_zeros(nzeros)
-    odd_zeros = jz[1::2]           # the second, fourth, ...
-    even_zeros = jz[0::2]          # the first, third, ...
-    rows = []
-    for kind, zeros in ((left < 0, odd_zeros), (left > 0, even_zeros)):
-        sel = np.nonzero(kind)[0]
-        for j, i in enumerate(sel):
-            c = fc[i] * 2 * np.pi * r / zeros
-            br = np.arange(len(zeros)) - j
-            ok = (c > vmin) & (c < vmax)
-            rows.append(np.column_stack([np.full(ok.sum(), fc[i]), c[ok], br[ok]]))
-    rows = np.vstack(rows) if rows else np.zeros((0, 3))
-    if len(rows):
-        rows[:, 2] -= rows[:, 2].min()
-        rows = rows[np.argsort(rows[:, 0], kind='stable')]
-    return rows
+    zc = zc.copy()
+    zc[:, 1] /= km
+    return zc
+
+
+## ---- tier 2: the maintainer's sweeps around seislib's picker -----------
+## original work (the BHP/Ocelot notebooks of 2026, see the core's audit):
+## filter presets from tight to loose, a geometric x_step schedule, a
+## reference-guided bootstrap scored against the reference's shape with
+## flat-velocity sweeps as the fallback, then refinement with the
+## reference blended toward the picks. seislib's units: km, km/s.
+
+FILTER_PRESETS = [(3.4, 0.9, 2), (4.2, 1.2, 1), (5.5, 1.5, 1),
+                  (6.5, 2.0, 0), (8.0, 3.0, 0)]     # (fw, fh, pick threshold x100)
+GOOD_ND, GOOD_RMS, SIGMA_REF = 15, 0.4, 0.5         # picks, km/s, km/s
+
+
+def xstep_schedule(fw, x_step_min=0.05, n_steps=6):
+    x_start = fw * 0.9
+    if n_steps <= 1:
+        return [None, x_start]
+    ratio = (x_step_min / x_start) ** (1.0 / (n_steps - 1))
+    return [None] + [x_start * ratio ** i for i in range(n_steps)]
+
+
+def refcurve_from_picks(pf, pv, fmin, fmax, df, vmin, vmax):
+    '''the median pick per frequency bin, Savitzky-Golay smoothed.'''
+    out_f, out_v = [], []
+    edges = np.arange(fmin, fmax + df, df)
+    for f0, f1 in zip(edges[:-1], edges[1:]):
+        sel = (pf >= f0) & (pf < f1) & (pv >= vmin) & (pv <= vmax)
+        if sel.any():
+            out_f.append(0.5 * (f0 + f1))
+            out_v.append(float(np.median(pv[sel])))
+    out_f, out_v = np.array(out_f), np.array(out_v)
+    if len(out_v) >= 7:
+        sm = out_v.copy()
+        for k in range(3, len(out_v) - 3):
+            sm[k] = np.dot(SAVGOL7, out_v[k - 3:k + 4])
+        out_v = sm
+    return out_f, out_v
+
+
+def blend_ref(new_f, new_v, old_f, old_v, alpha):
+    return alpha * new_v + (1.0 - alpha) * np.interp(new_f, old_f, old_v)
+
+
+def _extract(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax, fw, fh,
+             xstep, pt):
+    ref = np.column_stack([ref_f, ref_v])
+    try:
+        _, curve = sp.extract_dispcurve(freqs, spec, r_km, ref, freqmin=fmin,
+                                        freqmax=fmax, cmin=vmin, cmax=vmax,
+                                        filt_width=fw, filt_height=fh,
+                                        x_step=xstep, pick_threshold=max(pt, 0.01))
+    except (ValueError, IndexError, FloatingPointError):
+        return np.zeros((0, 2))
+    return curve
+
+
+def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
+              x_step_min, n_steps):
+    '''phase 1: the reference seed over presets and steps, exit early on a
+    shape match; phase 2: flat-velocity seeds, best score kept.'''
+    refs = [(np.asarray(ref_f, float), np.asarray(ref_v, float))]
+    flo, fhi = max(0.1, fmin), min(fmax, 5.0)
+    vswp_max = min(vmax, ref_v[0] * 1.5)
+    vswp_max = max(vswp_max, vmin + 0.3)
+    vf = vmin
+    while vf <= vswp_max + 0.01 and len(refs) < 30:
+        refs.append((np.array([flo, fhi]), np.array([vf, vf])))
+        vf += 0.3
+    best = (-1e30, None, None)
+    for ri, (rf, rv) in enumerate(refs):
+        if ri == 0:
+            start = 3 if r_km >= 5.0 else 2 if r_km >= 3.0 else 1
+        else:
+            start = 0
+        done = False
+        for fw, fh, pt in FILTER_PRESETS[start:]:
+            for xs in xstep_schedule(fw, x_step_min, n_steps):
+                curve = _extract(freqs, spec, r_km, rf, rv, fmin, fmax, vmin, vmax,
+                                 fw, fh, xs, pt / 100.0)
+                if len(curve) < 4:
+                    continue
+                rms = np.sqrt(np.mean((curve[:, 1] - np.interp(curve[:, 0], refs[0][0], refs[0][1])) ** 2))
+                score = len(curve) * np.exp(-rms / SIGMA_REF)
+                if score > best[0]:
+                    best = (score, curve, (rf, rv))
+                if ri == 0 and len(curve) >= GOOD_ND and rms <= GOOD_RMS:
+                    done = True
+                    break
+            if done:
+                break
+        if done:
+            break
+        if ri == 0 and best[1] is not None:
+            rms_best = np.sqrt(np.mean((best[1][:, 1] - np.interp(best[1][:, 0], refs[0][0], refs[0][1])) ** 2))
+            if rms_best <= 2.0 * GOOD_RMS:
+                break
+    return best[1], best[2]
+
+
+def refine(freqs, spec, r_km, curve, ref_f, ref_v, fmin, fmax, vmin, vmax,
+           max_iter, x_step_min, n_steps):
+    last = curve
+    for _ in range(max_iter):
+        got = None
+        for fw, fh, pt in FILTER_PRESETS:
+            for xs in xstep_schedule(fw, x_step_min, n_steps):
+                c = _extract(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
+                             fw, fh, xs, pt / 100.0)
+                if len(c) >= 4:
+                    got = c
+                    break
+            if got is not None:
+                break
+        if got is None:
+            break
+        last = got
+        nf_, nv_ = refcurve_from_picks(got[:, 0], got[:, 1], fmin, fmax, 0.05, vmin, vmax)
+        if len(nf_) >= 4:
+            ref_v = blend_ref(nf_, nv_, ref_f, ref_v, 0.35)
+            ref_f = nf_
+    return last
+
+
+def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
+                fcols, x_step_min=0.05, n_steps=6, max_iter=4):
+    '''the fallback in metres in and out: returns the curve on the grid
+    columns (zero outside the picked span) or None.'''
+    km = 1e-3
+    curve, seed = bootstrap(freqs, spec_sym, r * km, np.asarray(ref_f), np.asarray(ref_v) * km,
+                            fmin, fmax, vmin * km, vmax * km, x_step_min, n_steps)
+    if curve is None:
+        return None
+    rf, rv = seed
+    nf_, nv_ = refcurve_from_picks(curve[:, 0], curve[:, 1], fmin, fmax, 0.05, vmin * km, vmax * km)
+    if len(nf_) >= 4:
+        rv = blend_ref(nf_, nv_, rf, rv, 0.5)
+        rf = nf_
+    curve = refine(freqs, spec_sym, r * km, curve, rf, rv, fmin, fmax, vmin * km, vmax * km,
+                   max_iter, x_step_min, n_steps)
+    if len(curve) < 4:
+        return None
+    out = np.zeros(len(fcols))
+    span = (fcols >= curve[0, 0]) & (fcols <= curve[-1, 0])
+    out[span] = np.interp(fcols[span], curve[:, 0], curve[:, 1]) / km
+    return out
 
 
 ## ---- the tool ---------------------------------------------------------
@@ -386,6 +453,14 @@ def main(argv):
         amin = getf(opt, 'amin', 0.25)
         mute = getf(opt, 'mute', 0.2)
         minpicks = geti(opt, 'minpicks', 4)
+        tier = opt.get('tier', 'auto')
+        if tier not in ('auto', '1', '2'):
+            fail(f'tier={tier} is not auto, 1, or 2')
+        xstep = getf(opt, 'xstep', 0.05)
+        nstep = geti(opt, 'nstep', 6)
+        maxiter = geti(opt, 'maxiter', 4)
+        if xstep <= 0 or nstep < 1 or maxiter < 1:
+            fail('need positive xstep, nstep and maxiter at least 1')
         if nv < 3 or minpicks < 2 or sigma <= 0 or sigmin <= 0 or jump <= 0:
             fail('need nv >= 3, minpicks >= 2, and positive sigma, sigmin, jump')
 
@@ -442,7 +517,7 @@ def main(argv):
                 fail('too few frequency bins between fmin= and fmax=; pad= or widen the band')
             vgrid = np.linspace(vmin, vmax, nv)
 
-            curves, geom, zcs, dropped = [], [], [], 0
+            curves, geom, zcs, dropped, tiers = [], [], [], 0, []
             for m in range(n2):
                 for rr in range(m + 1, n2):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
@@ -454,22 +529,34 @@ def main(argv):
                     uc[:n1 - i0] = u[i0:]
                     spec_c = np.fft.rfft(uc)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
-                    picked, vel, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
-                                                   sigma, sigmin, jump, amin, minpicks)
+                    if tier == '2':
+                        picked, vel, ok = np.zeros(len(fcols), bool), np.zeros(len(fcols)), False
+                    else:
+                        picked, vel, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
+                                                       sigma, sigmin, jump, amin, minpicks)
                     ## the symmetric trace and its crossings, zero lag at index 0
                     nsym = min(i0 + 1, n1 - i0)
                     us = np.zeros(pad)
                     us[:nsym] = 0.5 * (u[i0:i0 + nsym] + u[i0::-1][:nsym])
                     usf = velocity_filter(us, dt, r, vfmin, vfmax)
-                    zc = zero_crossings(freqs, np.real(np.fft.rfft(usf)), r,
+                    spec_sym = np.fft.rfft(usf)
+                    zc = zero_crossings(freqs, np.real(spec_sym), r,
                                         fmin, fmax, vmin, vmax)
-                    if not ok:
+                    curve = curve_on_grid(picked, vel) if ok else None
+                    how = 'tier 1'
+                    if curve is None and tier != '1':
+                        curve = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
+                                            vmin, vmax, fcols, xstep, nstep, maxiter)
+                        how = 'tier 2'
+                    if curve is None:
                         dropped += 1
                         print(f'{PROG}: pair {m} {rr} at {r:.1f} m dropped, '
-                              f'{int(picked.sum())} picks', file=sys.stderr)
+                              f'{int(picked.sum())} ridge picks, no fallback curve',
+                              file=sys.stderr)
                         continue
                     col = len(curves)
-                    curves.append(curve_on_grid(picked, vel))
+                    curves.append(curve)
+                    tiers.append(how)
                     geom.append([m, rr, xy[m][0], xy[m][1], xy[rr][0], xy[rr][1]])
                     if len(zc):
                         zcs.append(np.column_stack([zc, np.full(len(zc), col)]))
@@ -495,7 +582,9 @@ def main(argv):
                                  rsf.Axis(len(zz), 1.0, 0.0, 'Crossing', None)],
                                 dtype='float32', history=line) as g:
                     g.array[:] = zz
-            print(f'{PROG}: {len(curves)} pairs picked, {dropped} dropped', file=sys.stderr)
+            n2t = sum(1 for t in tiers if t == 'tier 2')
+            print(f'{PROG}: {len(curves)} pairs picked ({n2t} by the fallback), {dropped} dropped',
+                  file=sys.stderr)
         return 0
     except rsf.RsfError as e:
         print(f'{PROG}: {e}', file=sys.stderr)

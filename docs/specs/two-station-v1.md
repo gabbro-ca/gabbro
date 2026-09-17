@@ -1,7 +1,10 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
 **Status: spec, written 2026-09-16, before any code**, per the
-spec-before-code rule, with real data holding the veto. Sources:
+spec-before-code rule, with real data holding the veto. **Later
+the same day: tier 1 landed; then, after the Wendian audit, tier 2
+landed as a translation of seislib under the `derived from` form
+(sect. 3b, T6 and T7), so D1 is closed.** Sources:
 the audit's ANT ruling of 2026-09-14 ("from Magrini's papers, with
 seislib as a reference implementation": seislib 1.1.4 is MIT, read
 on this machine), the maintainer's `Mpickdisp.c` in the tree
@@ -29,11 +32,11 @@ Two tiers, from the tree's design:
   addition to the seislib method; sect. 3): fast, the primary
   path, what v1 implements.
 - **Tier 2, the zero-crossing kernel-density bootstrap** of
-  seislib's `extract_dispcurve` with filter presets and step
-  schedules, the fallback for pairs whose ridge is not followable:
-  **v2** (sect. 8, D1). v1 writes the zero crossings and their
-  Bessel branches (Kästle and others 2016) as a diagnostic, so the
-  fallback's input is already in hand.
+  seislib's `extract_dispcurve` with the maintainer's filter presets
+  and step schedules, the fallback for pairs whose ridge is not
+  followable (sect. 3b). The zero crossings and their Bessel
+  branches (Kästle and others 2016) are written as a diagnostic
+  either way. `tier=auto|1|2` chooses.
 
 ## 2. Interface
 
@@ -125,6 +128,54 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    from McMahon's expansion refined by four Newton steps on a series
    evaluation of $J_0$ (numpy only; within $10^{-8}$ of scipy's).
 
+## 3b. Tier 2, pinned
+
+Two layers, with two provenances:
+
+- **The picker** is `python/gabbro/passive/seislib_pick.py`, a
+  translation of three routines of seislib.an 1.1.4
+  (`velocity_filter`, `get_zero_crossings`, `extract_dispcurve`)
+  onto numpy, `derived from seislib (MIT)` with the licence carried
+  in `third_party/seislib/`. What changed in translation, and
+  nothing else: scipy's `interp1d` with extrapolation, `find_peaks`,
+  `linregress`, `jn_zeros`, and `j0` are replaced by numpy
+  equivalents (the Bessel zeros within $10^{-8}$ of scipy's);
+  obspy's `cosine_taper` is replaced by a plain Tukey taper of our
+  own (obspy is LGPL and barred); the plotting, the manual picking,
+  and the horizontal-polarization branches are dropped (D5). The
+  picker keeps seislib's units, kilometres and km/s, because
+  several of its thresholds are kilometre numbers; the tool
+  converts on the way in and out.
+- **The sweeps** are the maintainer's, from the BHP/Ocelot
+  notebooks of 2026 (the core's audit, "The BHP/Ocelot picking
+  work on Wendian"), `original work`: five filter presets from
+  tight to loose, $(f_w, f_h, p_t)$ = (3.4, 0.9, 0.02), (4.2, 1.2,
+  0.01), (5.5, 1.5, 0.01), (6.5, 2.0, 0), (8.0, 3.0, 0); the x-step
+  schedule `[auto, 0.9 f_w, ..., xstep]`, geometric in `nstep=`
+  steps; a bootstrap that seeds with `ref=` (starting at the
+  preset the pair distance suggests: the second below 3 km, the
+  third below 5 km, the fourth beyond) and exits early on a result
+  of at least 15 picks within 0.4 km/s RMS of the reference, else
+  sweeps flat references from `vmin=` to $\min(v_{\max}, 1.5\,
+  v_{\mathrm{ref}}(f_{\min}))$ in 0.3 km/s steps and keeps the best
+  score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
+  `maxiter=` refinements, each the first preset and step that yields
+  four picks, with the reference replaced by the binned median of
+  the picks (0.05 Hz bins, Savitzky-Golay) blended 0.35 toward the
+  old (0.5 after the bootstrap). The result is put on the grid as
+  tier 1's is (D3). The tree's `Mpickdisp.c` did the same sweeps in
+  C; this is a fresh writing of the maintainer's own design.
+
+The input to tier 2 is the symmetric, velocity-filtered trace's
+spectrum (sect. 3 item 2), the diffuse-field cross-spectrum the
+Bessel picture assumes; tier 1 reads the causal half. A pair that
+neither tier picks is dropped and said. The fallback is looser
+than the ridge: its flat-velocity sweeps with the last presets
+(pick threshold zero) can return a curve from a noise-only pair,
+as seislib's picker itself can; `tier=1` is the strict setting,
+and a `qout=`-style quality for the fallback's picks is a follow-up
+(D6).
+
 ## 4. Verification, the plan this spec is
 
 Numpy constructions from sect. 3, `rtol=1e-6` where the tool does
@@ -148,10 +199,32 @@ arithmetic the reference repeats, exact where it moves values:
   transform bin, the branch-0 velocities equal $c_0$ within one
   percent, and the zeros of $J_0$ agree with scipy's when scipy is
   importable (skipped out loud otherwise).
-- **T4, the gates**: `dmin=`/`dmax=` drop pairs exactly; a pair
-  whose ridge cannot be followed (noise only) is dropped and the
-  tool says so on stderr; `n3 != n2`, a missing `ref=`, and a
+- **T4, the gates**: `dmin=`/`dmax=` drop pairs exactly; under
+  `tier=1` a pair whose ridge cannot be followed (noise only) is
+  dropped and the tool says so on stderr (under `tier=auto` the
+  fallback's flat-velocity sweeps can pick a curve out of noise, as
+  seislib's picker can; that is the method's own looseness, noted
+  in sect. 3b and not hidden); `n3 != n2`, a missing `ref=`, and a
   block name the header lacks refuse.
+- **T6, the fallback**: a diffuse-field pair whose symmetric
+  correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
+  noise (the Bessel picture the picker assumes; T1's one-sided
+  pulse is not one, its cosine zeros sit an eighth of a cycle off
+  the Bessel zeros) through `tier=2` with a reference 5 percent
+  off: the curve is within 2 percent of $c(f)$ wherever picked and
+  covers at least a third of the band (the picker's early exit
+  keeps the first curve that matches the reference's shape, which
+  need not be the longest), zero outside the picked span, and
+  stderr counts the
+  fallback; a cycle-off reference through `tier=auto` yields a
+  curve or a said drop.
+- **T7, fidelity to seislib**: on a dispersive Bessel cross-spectrum
+  with noise, `seislib_pick.extract_dispcurve` and seislib's own
+  return the same curve to $10^{-9}$ km/s and the same zero
+  crossings as sets, when seislib is importable (under a one-line
+  numpy-2 shim for its `np.in1d`); skipped out loud otherwise. The
+  velocity filter is not compared, since the taper is ours by
+  design.
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through
@@ -161,7 +234,7 @@ arithmetic the reference repeats, exact where it moves values:
 
 ## 5. Out of scope, on purpose
 
-Tier 2 (D1), the spline extrapolation onto the grid (D3), the
+The spline extrapolation onto the grid (D3), the
 Gaussian distance-scaled zero-lag taper of the tree (D4), the
 horizontal-polarization $J_0 - J_2$ branches for Love and radial
 Rayleigh (D5), per-master reference cubes and VSG-panel steering
@@ -181,10 +254,15 @@ tomography that consumes the curves (item 5).
                 design, and Aki (1957), Bull. Earthq. Res. Inst.
                 35:415-456.
 
-seislib (MIT) was read as the reference implementation, recorded
-here as the audit asks; no line of it is carried. No authorship
-offer arises for the seislib route (the audit's ruling); the
-tier-1 design is the maintainer's own.
+That is tier 1's and the tool's header. Tier 2's picker carries
+
+    Provenance: derived from seislib (Fabrizio Magrini), MIT, see
+                third_party/seislib/MANIFEST.toml
+
+with the same Algorithm line, the MIT text in `third_party/seislib/`,
+and NOTICE naming seislib. No authorship offer arises on either
+route (the audit's ruling); the tier-1 design and the tier-2
+sweeps are the maintainer's own.
 
 ## 7. Papers
 
@@ -201,20 +279,15 @@ tier-1 design is the maintainer's own.
 
 ## 8. Decisions taken here, and what is flagged
 
-- **D1, tier 2 is v2.** The kernel-density bootstrap is several
-  hundred lines of seislib with the tree's preset and schedule
-  sweeps on top; v1 ships tier 1 with the zero crossings written
-  out, and says on stderr which pairs it dropped. *Provenance
-  clause, added 2026-09-16 after the Wendian audit* (the core's
-  `cwp-cteam-audit.md`, "The BHP/Ocelot picking work"): the
-  sweeps are the maintainer's own notebook design and are
-  `original work`; the picker underneath them is seislib's, whose
-  ellipse kernels, thresholds, and restart rules the papers do not
-  describe, so v2 translates it under
+- **D1, closed 2026-09-16.** Tier 2 landed the same day, after the
+  Wendian audit fixed its provenance: the sweeps are the
+  maintainer's own notebook design (`original work`); the picker
+  underneath, whose ellipse kernels, thresholds, and restart rules
+  the papers do not describe, is a translation of seislib under
   `derived from seislib (MIT), see third_party/seislib/MANIFEST.toml`
-  with the licence file carried and NOTICE naming it, rather than
-  claiming a reimplementation from the papers. The tree's C took
-  that route without the paperwork.
+  with the licence carried and NOTICE naming it, never a claimed
+  reimplementation from the papers. The tree's C took that route
+  without the paperwork.
 - **D2, `ref=` is required.** The tree's built-in default curve is
   an ocean-bottom node curve and does not travel; the flow makes
   one from the virtual-shot gather with `dispersion` and
@@ -227,5 +300,10 @@ tier-1 design is the maintainer's own.
   distance in a way tuned to one survey.
 - **D5, vertical-component branches only** ($J_0$); the
   horizontal-polarization form waits for a use.
-- **Units are metres, seconds, and Hz throughout**, as the rest of
-  the passive line; the tree works in kilometres.
+- **D6, no quality on the fallback's picks yet.** seislib's picks
+  carry the kernel-density amplitude; the tool discards it. A
+  quality output and a floor would let `tier=auto` refuse a
+  noise-only pair. Follow-up.
+- **Units are metres, seconds, and Hz throughout** at the
+  interface, as the rest of the passive line; the tree and the
+  translated picker work in kilometres inside.

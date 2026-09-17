@@ -3050,6 +3050,35 @@ def pd_volume(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.0, seed=1):
     return src, recs, f, w
 
 
+def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
+    '''a diffuse-field pair: the symmetric correlation whose spectrum is
+    w(f) J0(2 pi f r / c(f)), the Bessel picture the fallback assumes.'''
+    pd = pickdisp_module()
+    rng = np.random.default_rng(seed)
+    o1 = -(n1 // 2) * dt
+    f = np.fft.rfftfreq(n1, dt)
+    w = np.zeros_like(f)
+    m = (f >= band[0]) & (f <= band[1])
+    w[m] = np.sin(np.pi * (f[m] - band[0]) / (band[1] - band[0])) ** 2
+    c = cfun(f)
+    S = w * pd.bessel_j0(2 * np.pi * f * r / np.where(c > 0, c, 1.0))
+    S = S + noise * rng.standard_normal(len(f))
+    u = np.fft.irfft(S, n1)                          # symmetric about index 0
+    i0 = n1 // 2
+    tr = np.zeros(n1)
+    tr[i0:] = u[:n1 - i0]
+    tr[:i0] = u[n1 - i0:]
+    vol = np.zeros((2, 2, n1), dtype='=f4')
+    vol[0, 1] = tr
+    vol[1, 0] = tr[::-1]
+    src = work / 'pd_vol_j0.rsf'
+    write_input(src, vol, [
+        rsf.Axis(n1, dt, o1, 'Lag', 's'),
+        rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
+        rsf.Axis(2, 1.0, 0.0, 'Master', None)])
+    return src
+
+
 def pd_ref(work, fr, vr, name='pd_ref.rsf'):
     p = work / name
     write_input(p, np.column_stack([fr, vr]).astype('=f4'), [
@@ -3164,12 +3193,79 @@ def test_pickdisp(build, work):
                              rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
                              rsf.Axis(2, 1.0, 0.0, 'Master', None)])
     p = run(build, 'pickdisp', f'recs={recsn}', f'ref={ref}', 'fmin=2',
-            'fmax=7', 'vmin=800', 'vmax=2500', 'jump=0.05', srcn, out=out)
-    check('pickdisp T4 a noise-only pair is dropped and said',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'jump=0.05', 'tier=1', srcn,
+            out=out)
+    check('pickdisp T4 a noise-only pair is dropped and said under tier=1',
           p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
+
+    ## T6: the fallback forced on a diffuse-field (J0) pair, the picture
+    ## the Bessel picker assumes; the one-sided T1 fixture is not one
+    srcj = pd_volume_j0(work, 8192, dt, r, cf)
+    refj = pd_ref(work, [1.0, 8.0], [1.05 * cf(1.0), 1.05 * cf(8.0)], 'pd_refj.rsf')
+    p = run(build, 'pickdisp', f'recs={recs}', f'ref={refj}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=2', srcj,
+            out=out)
+    check('pickdisp T6 tier=2 runs on the J0 pair', p.returncode == 0,
+          p.stderr[-300:])
+    if p.returncode == 0:
+        got6 = read_output(out)[0]
+        fq = rsf.RsfFile(out).axes[0]
+        fk6 = fq.o + fq.d * np.arange(fq.n)
+        inside = got6 > 0
+        close = np.abs(got6[inside] - cf(fk6[inside])) <= 0.02 * cf(fk6[inside])
+        check('pickdisp T6 tier=2 tracks c(f) within two percent over a third of the band',
+              inside.mean() >= 0.3 and close.mean() >= 0.9,
+              f'{inside.mean():.2f} of columns picked, {close.mean() if inside.any() else 0:.2f} close')
+        check('pickdisp T6 tier=2 says it used the fallback',
+              '(1 by the fallback)' in p.stderr, p.stderr[-120:])
+    ctop = cf(7.0)
+    calias = 1.0 / (1.0 / ctop - 1.0 / (r * 7.0))
+    refja = pd_ref(work, [1.0, 8.0], [calias, calias], 'pd_refja.rsf')
+    p = run(build, 'pickdisp', f'recs={recs}', f'ref={refja}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=auto', srcj,
+            out=out)
+    check('pickdisp T6 tier=auto on a cycle-off reference yields a curve or says why',
+          (p.returncode == 0 and np.count_nonzero(read_output(out)[0]) > 0)
+          or 'dropped' in p.stderr, p.stderr[-200:])
+
+    ## T7: the translation against seislib itself, when importable
+    try:
+        import warnings
+        warnings.filterwarnings('ignore')
+        if not hasattr(np, 'in1d'):
+            np.in1d = lambda a, b, **k: np.isin(a, b, **k)      # numpy 2 shim
+        import seislib.an._an_processing as an
+        sp = pickdisp_module().sp
+        n7, dt7, r7 = 8192, 0.004, 3.0
+        f7 = np.fft.rfftfreq(n7, dt7)
+        c7 = 1.5 - 0.06 * f7
+        w7 = np.zeros_like(f7)
+        m7 = (f7 >= 0.5) & (f7 <= 8.0)
+        w7[m7] = np.sin(np.pi * (f7[m7] - 0.5) / 7.5) ** 2
+        spec7 = (w7 * sp.bessel_j0(2 * np.pi * f7 * r7 / np.where(c7 > 0, c7, 1.0))).astype(complex)
+        spec7 += 0.02 * np.random.default_rng(1).standard_normal(len(f7))
+        ref7 = np.column_stack([[1.0, 8.0], [1.05 * (1.5 - 0.06), 1.05 * (1.5 - 0.48)]])
+        kw7 = dict(freqmin=1, freqmax=7, cmin=0.8, cmax=2.5, filt_width=3.4,
+                   filt_height=0.9, x_step=0.3, pick_threshold=2)
+        zm = sp.get_zero_crossings(f7, spec7, r7, freqmin=1, freqmax=7, cmin=0.8,
+                                   cmax=2.5, return_indexes=True)
+        zs = an.get_zero_crossings(f7, spec7, r7, freqmin=1, freqmax=7, cmin=0.8,
+                                   cmax=2.5, return_indexes=True)
+        zm = zm[np.lexsort(zm.T[::-1])]
+        zs = zs[np.lexsort(zs.T[::-1])]
+        check('pickdisp T7 zero crossings equal seislib as a set',
+              zm.shape == zs.shape and np.allclose(zm, zs, atol=1e-9), f'{zm.shape} {zs.shape}')
+        _, cm7 = sp.extract_dispcurve(f7, spec7, r7, ref7, **kw7)
+        _, cs7 = an.extract_dispcurve(f7, spec7, r7, ref7, **kw7)
+        check('pickdisp T7 the translated picker equals seislib to 1e-9',
+              cm7.shape == cs7.shape and len(cm7) > 10 and np.allclose(cm7, cs7, atol=1e-9),
+              f'{cm7.shape} vs {cs7.shape}')
+    except ImportError:
+        print('pickdisp T7: seislib not importable, the translation is unchecked '
+              'against it here', file=sys.stderr)
     p = run(build, 'pickdisp', *args, 'block=ZR', src, out=out)
     check('pickdisp T4 refuses a block name the header lacks',
           p.returncode != 0)
