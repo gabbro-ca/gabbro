@@ -155,7 +155,9 @@ arithmetic the reference repeats, exact where it moves values:
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through
-  gabbro's own IO (the obspy wall is the ANT spec's, item 5).
+  gabbro's own IO (the obspy wall is the ANT spec's, item 5). The
+  BHP Ocelot volumes the notebooks were built on are proprietary
+  and are not used, not even in scratch (the audit, 2026-09-16).
 
 ## 5. Out of scope, on purpose
 
@@ -202,7 +204,17 @@ tier-1 design is the maintainer's own.
 - **D1, tier 2 is v2.** The kernel-density bootstrap is several
   hundred lines of seislib with the tree's preset and schedule
   sweeps on top; v1 ships tier 1 with the zero crossings written
-  out, and says on stderr which pairs it dropped.
+  out, and says on stderr which pairs it dropped. *Provenance
+  clause, added 2026-09-16 after the Wendian audit* (the core's
+  `cwp-cteam-audit.md`, "The BHP/Ocelot picking work"): the
+  sweeps are the maintainer's own notebook design and are
+  `original work`; the picker underneath them is seislib's, whose
+  ellipse kernels, thresholds, and restart rules the papers do not
+  describe, so v2 translates it under
+  `derived from seislib (MIT), see third_party/seislib/MANIFEST.toml`
+  with the licence file carried and NOTICE naming it, rather than
+  claiming a reimplementation from the papers. The tree's C took
+  that route without the paperwork.
 - **D2, `ref=` is required.** The tree's built-in default curve is
   an ocean-bottom node curve and does not travel; the flow makes
   one from the virtual-shot gather with `dispersion` and
