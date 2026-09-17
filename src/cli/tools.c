@@ -1990,6 +1990,13 @@ static const gb_param params_pickdisp[] = {
       "the output frequency step, Hz" },
     { "dmin",     "float",  "0",
       "the shortest pair distance kept, metres" },
+    { "minlam",   "float",  "0",
+      "the shortest pair distance kept at each frequency, in "
+      "wavelengths of the reference curve; fractions allowed, 0 is "
+      "off" },
+    { "minlam2",  "float",  "minlam",
+      "the same gate for the tier 2 fallback, usually looser since "
+      "the Bessel picture holds below a wavelength" },
     { "dmax",     "float",  "unbounded",
       "the longest pair distance kept, metres" },
     { "vfmin",    "float",  "vmin",

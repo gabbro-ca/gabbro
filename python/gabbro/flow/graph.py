@@ -146,7 +146,9 @@ class Flow:
         ## paths hashed once and never rehashed (PLAN sect. 6.4):
         ## f.fetch and --trust-inputs both land here, so their trust
         ## stories cannot drift apart. exact path strings.
+        ## trusted_stat is the same tier, first fingerprint by stat.
         self.trusted        = set()
+        self.trusted_stat   = set()
         ## callable(tool_name) -> ToolInfo, for pipelines naming tools
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
@@ -193,7 +195,11 @@ class Flow:
         the same machinery as --trust-inputs (PLAN sect. 6.4). trust
         is the user stating the data is immutable; an edit behind it
         is deliberately invisible, so fetch(..., trust=False) exists
-        for data that may move. returns the sorted matches as a list
+        for data that may move. trust='stat' makes the first
+        fingerprint a stat (path, size, mtime) instead of a read of
+        the content (PLAN sect. 6.4, the D-hash ruling): for inputs
+        too large to read once per work directory. returns the sorted
+        matches as a list
         for a glob, the single path otherwise. remote datasets are
         not built yet.'''
         if dataset is not None:
@@ -203,8 +209,13 @@ class Flow:
         hits = sorted(globmod.glob(pat))
         if not hits:
             raise FlowError(f'fetch matched nothing at {pat!r}')
-        if trust:
+        if trust == 'stat':
+            self.trusted_stat.update(hits)
+        elif trust is True:
             self.trusted.update(hits)
+        elif trust is not False:
+            raise FlowError(f'fetch trust= takes True, False, or '
+                            f"'stat', not {trust!r}")
         return hits if any(c in pat for c in '*?[') else hits[0]
 
     def map(self, target, inputs, *, pipeline, name=None,
@@ -374,11 +385,16 @@ class Flow:
             'tool':   tool_part,
             'params': params_part,
             'inputs': [self.cache.file_digest(
-                           p, verify='trust' if str(p) in self.trusted
-                           else verify)
+                           p, verify=self._verify_of(p, verify))
                        for p in task.inputs],
             'env': keys.env_subset(self.allowlist, self.env),
         }
+
+    def _verify_of(self, path, verify):
+        p = str(path)
+        if p in self.trusted_stat:
+            return 'trust_stat'
+        return 'trust' if p in self.trusted else verify
 
     def _key(self, parts):
         return keys.key_of_parts(parts)

@@ -333,6 +333,10 @@ def main():
     p = run('plan', '--trust-inputs', 'seed.rsf', '--verify', 'hash')
     check('a trusted input is never rehashed',
           '0 of 2' in p.stdout, p.stdout)
+    p = run('plan', '--trust-inputs', 'seed.rsf', '--trust-by', 'stat',
+            '--verify', 'hash')
+    check('--trust-by stat keeps the recorded digest',
+          '0 of 2' in p.stdout, p.stdout)
     p = run('plan', '--verify', 'hash')
     check('without the flag the edit rebuilds',
           '2 of 2' in p.stdout, p.stdout)

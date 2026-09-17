@@ -4,9 +4,10 @@
 standing request ("after phase 7, check the plan and address any
 things we have modified from the plan and make sure we are not only
 on track but on a good track, even if it means a changed one").
-Phase 7 is not closed; sect. 6 says what closes it. Everything
-here is a proposal until the maintainer rules; PLAN.md is not
-edited by this document.
+Phase 7 is not closed; sect. 6 says what closes it. **Ruled
+2026-09-17:** the amendments of sect. 4 accepted as written and
+applied to PLAN.md, D-hash accepted (stat-only, built), tomography
+D7 and two-station D7 accepted (sect. 5).
 
 Read with: PLAN.md sects. 3, 5.4, 6.4, 8, and 10; ADR 0014, 0015,
 0016, 0017; `docs/phase-7-handoff.md`; `docs/design/passive-suite.md`;
@@ -105,7 +106,9 @@ In the order the maintainer should care.
    data immutable), or accept the one-time read. Recommendation:
    add it, behind `fetch(..., trust='stat')`, and leave the default
    as it is; a wrong trust is the user's statement, as the docstring
-   already says.
+   already says. **Ruled 2026-09-17: accepted.** `fetch(...,
+   trust='stat')` and `gb plan --trust-by stat` digest path, size,
+   and mtime and never read the file; content stays the default.
 
 7. **The roofline site is a V100, not an A100/H100.** The plan
    wrote the A100 numbers for phase 11's stencils; ADR 0015 made
@@ -187,7 +190,8 @@ only after that.
   registry tool. The tier lists above describe phases 2 to 5; the
   registry (`docs/tools/index.md`) is the inventory from phase 7 on."
 - **Sect. 6.4, append:** "A trusted input's first fingerprint is
-  [content / stat-only, per D-hash]; after it, never rehashed."
+  its content by default, or its stat alone under `trust='stat'`;
+  after it, never rehashed." (D-hash, accepted)
 - **Sect. 8, phase 7 exit, replace the first clause:** "the
   ambient-noise chain (QC, correlation, stacking, dispersion,
   picking, tomography) runs end to end under the flow engine on a
@@ -227,7 +231,14 @@ sect. 6; several change a default.
   (the deliverable wrote an unsigned two-byte value in rev 1).
 - HVSR (`gabbro-passive/docs/specs/hvsr-v1.md`): H6 the O'Connell
   and Girard figure reproduction; D3 `hvsr_env` deferred.
-- This document: D-hash (item 6), and the amendments of sect. 4.
+- Ruled 2026-09-17: tomography D7 (the roughness weight made
+  dimensionless by the mean ray length) and two-station D7 (a
+  minimum distance in wavelengths, fractional values allowed, off
+  by default, with a separate looser threshold for tier 2, since
+  the Bessel picture holds below a wavelength where the ridge's
+  far-field phase does not).
+- This document: D-hash (item 6) and the amendments of sect. 4,
+  both accepted 2026-09-17.
 
 ## 6. What closes phase 7
 
@@ -242,5 +253,7 @@ sect. 6; several change a default.
    windows), the correlator at its window-streaming shape on the
    real cubes, the products compared as in 1, the packet written
    with hashes and commands.
-4. The maintainer's rulings on sect. 4 and the exit wording; then
-   the phase 7 review packet in the form of `docs/phase-6-review.md`.
+4. Done 2026-09-17: the maintainer's rulings on sect. 4 and the
+   exit wording. Then the phase 7 review packet in the form of
+   `docs/phase-6-review.md`, with the full run's timing against a
+   fresh run of the deliverable's own build on the same node.

@@ -204,11 +204,14 @@ class Cache:
         verify='trust' returns a previously recorded digest without
         even a stat: the never-rehashed tier of PLAN sect. 6.4, for
         raw data the user has declared immutable. an unseen trusted
-        file is hashed once, like any other.'''
+        file is hashed once, like any other. verify='trust_stat' is
+        the same tier with a stat-only first fingerprint: an unseen
+        file gets a digest of its path, size, and mtime and is never
+        read, so a 124 GB cube costs a stat instead of minutes.'''
         memo_key = (path, 'stat')
         if verify != 'hash' and memo_key in self._memo:
             return self._memo[memo_key]
-        if verify == 'trust':
+        if verify in ('trust', 'trust_stat'):
             row = self.conn.execute(
                 'SELECT content_hash FROM fingerprint WHERE path=?',
                 (path,)).fetchone()
@@ -228,10 +231,17 @@ class Cache:
             return row[4]
 
         h = hashlib.blake2b(digest_size=16)
-        with open(path, 'rb') as f:
-            for chunk in iter(lambda: f.read(CHUNK), b''):
-                h.update(chunk)
-        digest = h.hexdigest()
+        if verify == 'trust_stat':
+            ## never the content: the user said it is immutable. the
+            ## path is in, since two cubes can share size and mtime.
+            h.update(f'{os.path.abspath(path)}\0{st.st_size}\0'
+                     f'{st.st_mtime_ns}'.encode())
+            digest = 'stat-' + h.hexdigest()
+        else:
+            with open(path, 'rb') as f:
+                for chunk in iter(lambda: f.read(CHUNK), b''):
+                    h.update(chunk)
+            digest = h.hexdigest()
 
         self.conn.execute(
             'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',

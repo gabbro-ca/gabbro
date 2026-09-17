@@ -3451,6 +3451,31 @@ def test_pickdisp(build, work):
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
+    ## D7: the distance in wavelengths, per frequency. r = 3000 m and
+    ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
+    ## nothing for tier 1, while minlam2=1 lets the fallback in.
+    ## the T4 noise case rewrote the volume file; the clean one back.
+    src, recs, _, _ = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
+    p = run(build, 'pickdisp', *args, 'minlam=6', src, out=out)
+    if p.returncode == 0:
+        got = read_output(out)[0]
+        fq = rsf.RsfFile(out).axes[0]
+        fk = fq.o + fq.d * np.arange(fq.n)
+        check('pickdisp D7 minlam= unpicks the near columns only',
+              np.all(got[fk < 3.0 - 1e-6] == 0) and
+              np.all(np.abs(got[fk >= 3.0 + 1e-6] - c0) <= dv + 1e-6),
+              f'{p.stderr[-200:]} {got!r}')
+    else:
+        check('pickdisp D7 minlam= runs', False, p.stderr)
+    p = run(build, 'pickdisp', *args, 'minlam=20', src, out=out)
+    check('pickdisp D7 a pair nearer than minlam= everywhere is skipped',
+          p.returncode != 0, p.stderr[-200:])
+    p = run(build, 'pickdisp', *args, 'minlam=20', 'minlam2=1', src, out=out)
+    check('pickdisp D7 minlam2= lets the fallback pick a near pair',
+          p.returncode == 0 and '(1 by the fallback)' in p.stderr,
+          p.stderr[-200:])
+    p = run(build, 'pickdisp', *args, 'minlam=-1', src, out=out)
+    check('pickdisp D7 refuses a negative minlam=', p.returncode != 0)
 
     ## T6: the fallback forced on a diffuse-field (J0) pair, the picture
     ## the Bessel picker assumes; the one-sided T1 fixture is not one

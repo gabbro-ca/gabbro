@@ -56,6 +56,10 @@ Inputs:
   gather is one way to make it.
 
 Parameters: `dmin=`, `dmax=` (metres, default 0 and unbounded),
+`minlam=` (the shortest distance kept at each frequency, in
+wavelengths $c_\mathrm{ref}(f)/f$ of the reference curve, fractions
+allowed, default 0, off), `minlam2=` (the same for tier 2, default
+`minlam=`; D7),
 `fmin=`, `fmax=` (Hz, required), `df=` (the output grid step,
 default the padded transform's bin), `vmin=`, `vmax=` (m/s,
 required, the search band), `vfmin=`, `vfmax=` (the velocity
@@ -316,7 +320,15 @@ sweeps are the maintainer's own.
   wavelengths (Bensen and others 2007 use three). Proposal: a
   `minlam=` parameter, pairs with $r < \mathrm{minlam}\, c_\mathrm{ref}(f) / f$
   unpicked at that frequency, the reference curve giving
-  $c_\mathrm{ref}$; until then the flow sets `dmin=` by hand. Also
+  $c_\mathrm{ref}$; until then the flow sets `dmin=` by hand.
+  **Ruled 2026-09-17 and built:** the maintainer accepted it with
+  two changes. Small arrays at low frequency need pairs below a
+  wavelength, so `minlam=` takes fractions and is off by default;
+  and the Bessel picture of tier 2 holds below a wavelength where
+  tier 1's far-field phase does not, so tier 2 has its own gate,
+  `minlam2=`. A column nearer than the gate is unpicked; a pair
+  with fewer than `minpicks=` columns left is not tried by that
+  tier; `dmin=` stays as an absolute floor. Also
   recorded: `tier=auto` on 14 pairs takes minutes on a laptop
   because every ridge failure runs the fallback's full sweep; on
   144 stations that is hours, so the full run will want `tier=1`

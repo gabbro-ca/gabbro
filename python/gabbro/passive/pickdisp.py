@@ -259,6 +259,13 @@ def curve_on_grid(picked, vel):
     return out
 
 
+def near_cut(curve, far, minpicks):
+    '''zero the columns where the pair is nearer than the wavelength
+    gate allows; None when fewer than minpicks picks remain.'''
+    out = np.where(far, curve, 0.0)
+    return out if np.count_nonzero(out) >= minpicks else None
+
+
 def zero_crossings(freqs, re_spec, r, fmin, fmax, vmin, vmax):
     '''Kastle's enumeration, seislib's translation, in metres: rows
     (f, c, branch).'''
@@ -449,6 +456,14 @@ def main(argv):
         vfmax = getf(opt, 'vfmax', vmax)
         dmin = getf(opt, 'dmin', 0.0)
         dmax = getf(opt, 'dmax', np.inf)
+        ## the distance in wavelengths of the reference curve, per
+        ## frequency (two-station D7); tier 2 has its own, since the
+        ## bessel picture holds below a wavelength and the ridge's
+        ## far-field phase does not
+        minlam = getf(opt, 'minlam', 0.0)
+        minlam2 = getf(opt, 'minlam2', minlam)
+        if minlam < 0 or minlam2 < 0:
+            fail('need minlam >= 0 and minlam2 >= 0')
         nv = geti(opt, 'nv', 300)
         sigma = getf(opt, 'sigma', 500.0)
         sigmin = getf(opt, 'sigmin', 50.0)
@@ -519,6 +534,7 @@ def main(argv):
             if len(kcols) < minpicks:
                 fail('too few frequency bins between fmin= and fmax=; pad= or widen the band')
             vgrid = np.linspace(vmin, vmax, nv)
+            lam = np.interp(fcols, ref_f, ref_v) / np.maximum(fcols, 1e-12)   # [m]
 
             curves, geom, zcs, dropped, tiers = [], [], [], 0, []
             for m in range(n2):
@@ -526,13 +542,19 @@ def main(argv):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
                     if r < dmin or r > dmax or r <= 0:
                         continue
+                    far1 = (r >= minlam * lam) & (fcols > 0)
+                    far2 = (r >= minlam2 * lam) & (fcols > 0)
+                    run1 = tier != '2' and far1.sum() >= minpicks
+                    run2 = tier != '1' and far2.sum() >= minpicks
+                    if not (run1 or run2):
+                        continue
                     u = zero_lag_mute(data[m, rr], i0, dt, r, vfmax, mute)
                     ## the causal half, zero padded
                     uc = np.zeros(pad)
                     uc[:n1 - i0] = u[i0:]
                     spec_c = np.fft.rfft(uc)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
-                    if tier == '2':
+                    if not run1:
                         picked, vel, ok = np.zeros(len(fcols), bool), np.zeros(len(fcols)), False
                     else:
                         picked, vel, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
@@ -545,11 +567,14 @@ def main(argv):
                     spec_sym = np.fft.rfft(usf)
                     zc = zero_crossings(freqs, np.real(spec_sym), r,
                                         fmin, fmax, vmin, vmax)
-                    curve = curve_on_grid(picked, vel) if ok else None
+                    curve = near_cut(curve_on_grid(picked, vel), far1, minpicks) \
+                        if ok else None
                     how = 'tier 1'
-                    if curve is None and tier != '1':
+                    if curve is None and run2:
                         curve = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
                                             vmin, vmax, fcols, xstep, nstep, maxiter)
+                        if curve is not None:
+                            curve = near_cut(curve, far2, minpicks)
                         how = 'tier 2'
                     if curve is None:
                         dropped += 1

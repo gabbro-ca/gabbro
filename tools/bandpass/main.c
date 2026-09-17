@@ -165,13 +165,15 @@ int gb_tool_bandpass(int argc, char **argv)
     }
 
     total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+    if (total <= 0) {
         rc = fail_msg("the input holds nothing to filter");
         goto done;
     }
+    /* one trace in memory at a time: a raw day of a dense array is
+     * larger than the node it runs on. */
     ntr  = total / nin;
     nc   = nin / 2 + 1;
-    data = malloc((size_t)total * sizeof *data);
+    data = malloc((size_t)nin * sizeof *data);
     hc   = malloc((size_t)nin * sizeof *hc);
     h    = malloc((size_t)nc * sizeof *h);
     plan = make_rfft_plan((size_t)nin);
@@ -184,29 +186,6 @@ int gb_tool_bandpass(int argc, char **argv)
         h[k] = response((double)k / ((double)nin * ax1.d),
                         flo, fhi, nlo, nhi);
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("bandpass", &e); goto done; }
-    if (got < (ssize_t)total) {
-        rc = fail_msg("the input ended early");
-        goto done;
-    }
-
-    for (tr = 0; tr < ntr; tr++) {
-        float *trace = data + tr * nin;
-
-        for (i = 0; i < nin; i++) hc[i] = trace[i];
-        if (rfft_forward(plan, hc, 1.0) != 0) {
-            rc = fail_msg("the transform failed (out of memory)");
-            goto done;
-        }
-        scale_half(hc, h, nin);
-        if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) {
-            rc = fail_msg("the transform failed (out of memory)");
-            goto done;
-        }
-        for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
-    }
-
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("bandpass", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("bandpass"), &a, 1, &e) != 0) {
@@ -217,9 +196,29 @@ int gb_tool_bandpass(int argc, char **argv)
         rc = gbcli_fail("bandpass", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
-        rc = gbcli_fail("bandpass", &e);
-        goto done;
+
+    for (tr = 0; tr < ntr; tr++) {
+        got = gb_read_floats(in, data, (size_t)nin, &e);
+        if (got < 0) { rc = gbcli_fail("bandpass", &e); goto done; }
+        if (got < (ssize_t)nin) {
+            rc = fail_msg("the input ended early");
+            goto done;
+        }
+        for (i = 0; i < nin; i++) hc[i] = data[i];
+        if (rfft_forward(plan, hc, 1.0) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        scale_half(hc, h, nin);
+        if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
+        }
+        for (i = 0; i < nin; i++) data[i] = (float)hc[i];
+        if (gb_write_floats(out, data, (size_t)nin, &e) < 0) {
+            rc = gbcli_fail("bandpass", &e);
+            goto done;
+        }
     }
 
 done:
