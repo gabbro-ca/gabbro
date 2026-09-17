@@ -39,11 +39,13 @@ int gb_tool_correlate (int argc, char **argv);
 int gb_tool_cp        (int argc, char **argv);
 int gb_tool_cut       (int argc, char **argv);
 int gb_tool_dd        (int argc, char **argv);
+int gb_tool_deburst   (int argc, char **argv);
 int gb_tool_deco      (int argc, char **argv);
 int gb_tool_dip       (int argc, char **argv);
 int gb_tool_disfil    (int argc, char **argv);
 int gb_tool_dix       (int argc, char **argv);
 int gb_tool_envelope  (int argc, char **argv);
+int gb_tool_eventmask (int argc, char **argv);
 int gb_tool_fft1      (int argc, char **argv);
 int gb_tool_fft3      (int argc, char **argv);
 int gb_tool_filter    (int argc, char **argv);
@@ -61,6 +63,7 @@ int gb_tool_mutter    (int argc, char **argv);
 int gb_tool_nmo       (int argc, char **argv);
 int gb_tool_noise     (int argc, char **argv);
 int gb_tool_pad       (int argc, char **argv);
+int gb_tool_psd       (int argc, char **argv);
 int gb_tool_put       (int argc, char **argv);
 int gb_tool_pwd       (int argc, char **argv);
 int gb_tool_pwsmooth  (int argc, char **argv);
@@ -83,5 +86,6 @@ int gb_tool_velan     (int argc, char **argv);
 int gb_tool_wavelet   (int argc, char **argv);
 int gb_tool_wiggle    (int argc, char **argv);
 int gb_tool_window    (int argc, char **argv);
+int gb_tool_winselect (int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

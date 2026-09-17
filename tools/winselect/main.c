@@ -1,0 +1,277 @@
+/* the winselect tool: Keep the windows whose rms sits below a global threshold.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ * Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+ *             doi:10.26182/5d1ad35f77f01;
+ *             Girard and Shragge (2020), Geophysical Prospecting
+ *             68(1):293-312, doi:10.1111/1365-2478.12794;
+ *             after Claerbout (2014), Geophysical Image
+ *             Estimation by Example, LULU Press.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "winselect: %s\n", msg);
+    return 1;
+}
+
+static int cmp_double(const void *pa, const void *pb)
+{
+    double a = *(const double *)pa, b = *(const double *)pb;
+
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/* the q-th percentile of n sorted values, linearly interpolated
+ * between order statistics as quantile and numpy.percentile do. */
+static double percentile(const double *sorted, int n, double q)
+{
+    double pos = q / 100.0 * (double)(n - 1);
+    int    lo  = (int)floor(pos);
+    double fr  = pos - (double)lo;
+
+    if (lo >= n - 1) return sorted[n - 1];
+    return sorted[lo] + fr * (sorted[lo + 1] - sorted[lo]);
+}
+
+int gb_tool_winselect(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *in    = NULL;
+    gb_file    *out   = NULL;
+    gb_file    *kout  = NULL;
+    gb_file    *rout  = NULL;
+    float      *data  = NULL;
+    float      *rmsf  = NULL;
+    double     *rms   = NULL;
+    double     *srt   = NULL;
+    int32_t    *idx   = NULL;
+    const char *kpath, *rpath;
+    double      keep, level;
+    int         nd, ax, nwin, kept, w;
+    int64_t     total, per, i;
+    ssize_t     got;
+    int         rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("winselect"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("winselect", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("winselect"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("winselect %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("winselect"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    keep  = gbcli_float(&a, "keep", 60.0);
+    kpath = gbcli_str  (&a, "keepout", NULL);
+    rpath = gbcli_str  (&a, "rmsout",  NULL);
+
+    if (keep <= 0.0 || keep > 100.0) {
+        fprintf(stderr, "winselect: keep=%g must lie in (0, 100]\n", keep);
+        rc = 1;
+        goto done;
+    }
+    if (gbcli_has(&a, "thresh") && gbcli_float(&a, "thresh", 0.0) < 0.0) {
+        fprintf(stderr, "winselect: thresh=%g must not be negative\n",
+                gbcli_float(&a, "thresh", 0.0));
+        rc = 1;
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+
+    nd = gb_ndim(in);
+    for (ax = 4; ax <= nd; ax++) {
+        if (gb_axis_get(in, ax).n > 1) {
+            fprintf(stderr, "winselect: axis %d has %d indices; windows "
+                    "live on axis 3, so put or transp first\n",
+                    ax, gb_axis_get(in, ax).n);
+            rc = 1;
+            goto done;
+        }
+    }
+    nwin = nd >= 3 ? gb_axis_get(in, 3).n : 1;
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to select from");
+        goto done;
+    }
+    per  = total / nwin;
+    data = malloc((size_t)total * sizeof *data);
+    rms  = malloc((size_t)nwin * sizeof *rms);
+    srt  = malloc((size_t)nwin * sizeof *srt);
+    rmsf = malloc((size_t)nwin * sizeof *rmsf);
+    idx  = malloc((size_t)nwin * sizeof *idx);
+    if (data == NULL || rms == NULL || srt == NULL || rmsf == NULL ||
+        idx == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    for (w = 0; w < nwin; w++) {
+        const float *win = data + (int64_t)w * per;
+        double       ss  = 0.0;
+
+        for (i = 0; i < per; i++) ss += (double)win[i] * (double)win[i];
+        rms[w]  = sqrt(ss / (double)per);
+        rmsf[w] = (float)rms[w];
+    }
+
+    /* the diagnostic first, so a run that keeps nothing still leaves it */
+    if (rpath != NULL) {
+        gb_axis axw;
+
+        if (nd >= 3) {
+            axw = gb_axis_get(in, 3);
+        } else {
+            axw.d = 1.0; axw.o = 0.0; axw.label = "Window"; axw.unit = NULL;
+        }
+        axw.n = nwin;
+        rout = gb_open_write(rpath, &e);
+        if (rout == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
+        if (gbcli_stamp(rout, gb_tool_find("winselect"), &a, 1, &e) != 0 ||
+            gb_axis_set(rout, 1, axw, &e) != 0 ||
+            gb_write_floats(rout, rmsf, (size_t)nwin, &e) < 0) {
+            rc = gbcli_fail("winselect", &e);
+            goto done;
+        }
+        if (gb_close(rout, &e) != 0) {
+            rout = NULL;
+            rc = gbcli_fail("winselect", &e);
+            goto done;
+        }
+        rout = NULL;
+    }
+
+    if (gbcli_has(&a, "thresh")) {
+        level = gbcli_float(&a, "thresh", 0.0);
+    } else {
+        memcpy(srt, rms, (size_t)nwin * sizeof *srt);
+        qsort(srt, (size_t)nwin, sizeof *srt, cmp_double);
+        level = percentile(srt, nwin, keep);
+    }
+
+    kept = 0;
+    for (w = 0; w < nwin; w++)
+        if (rms[w] <= level) idx[kept++] = w;
+    if (kept == 0) {
+        double quiet = rms[0];
+
+        for (w = 1; w < nwin; w++) if (rms[w] < quiet) quiet = rms[w];
+        fprintf(stderr, "winselect: no window has rms at or below %g; "
+                "the quietest is %g\n", level, quiet);
+        rc = 1;
+        goto done;
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("winselect"), &a, 1, &e) != 0 ||
+        gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("winselect", &e);
+        goto done;
+    }
+    if (nd >= 3) {
+        gb_axis ax3 = gb_axis_get(in, 3);
+
+        ax3.n = kept;
+        if (gb_axis_set(out, 3, ax3, &e) != 0) {
+            rc = gbcli_fail("winselect", &e);
+            goto done;
+        }
+    }
+    for (w = 0; w < kept; w++) {
+        if (gb_write_floats(out, data + (int64_t)idx[w] * per,
+                            (size_t)per, &e) < 0) {
+            rc = gbcli_fail("winselect", &e);
+            goto done;
+        }
+    }
+
+    if (kpath != NULL) {
+        gb_axis axk;
+
+        axk.n = kept; axk.d = 1.0; axk.o = 0.0;
+        axk.label = "Window"; axk.unit = NULL;
+        kout = gb_open_write(kpath, &e);
+        if (kout == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
+        if (gbcli_stamp(kout, gb_tool_find("winselect"), &a, 1, &e) != 0 ||
+            gb_format_set(kout, GB_NATIVE_INT, &e) != 0 ||
+            gb_axis_set(kout, 1, axk, &e) != 0 ||
+            gb_write_ints(kout, idx, (size_t)kept, &e) < 0) {
+            rc = gbcli_fail("winselect", &e);
+            goto done;
+        }
+    }
+
+done:
+    free(data);
+    free(rms);
+    free(srt);
+    free(rmsf);
+    free(idx);
+    gb_close(in, &e);
+    gb_close(rout, &e);
+    gb_close(kout, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("winselect", &e);
+    gbcli_free(&a);
+    return rc;
+}

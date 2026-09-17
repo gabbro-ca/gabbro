@@ -502,7 +502,7 @@ int main(void)
     }
 
     /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 56);
+    CHECK_INT(gb_tool_count, 60);
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));

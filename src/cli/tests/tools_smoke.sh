@@ -898,7 +898,7 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "56" \
+check "list names every tool" "60" \
     "$("$GB" list | wc -l | tr -d ' ')"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
@@ -1539,6 +1539,63 @@ check "output onto input via -o is refused" "1" \
     "$("$GB"scale dscale=2 -i "$WORK/same.rsf" -o "$WORK/same.rsf" > /dev/null 2>&1; echo $?)"
 check "an unbound math name is named" "1" \
     "$("$GB"math result='input+y' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c "'y'.*y=file.rsf")"
+
+# ---- eventmask -----------------------------------------------------
+# a lone spike is the loudest thing in its window, so its sample is
+# masked and the rest survive. the taper must fit the window.
+check "eventmask writes the mask, one everywhere but at the spike" \
+    "   0:             1            1            1            0            1" \
+    "$("$GB"spike n1=8 k1=4 | "$GB"eventmask len=0 pct=25 ramp=0 maskout="$WORK/em_mask.rsf" > /dev/null && "$GB"disfil "$WORK/em_mask.rsf" | head -1)"
+check "eventmask zeroes a lone spike" \
+    "   0:             0            0            0            0            0" \
+    "$("$GB"spike n1=8 k1=4 | "$GB"eventmask len=0 pct=25 ramp=0 | "$GB"disfil | head -1)"
+check "eventmask refuses pct=0" "1" \
+    "$("$GB"spike n1=8 k1=4 | "$GB"eventmask len=0 pct=0 > /dev/null 2>&1; echo $?)"
+check "eventmask refuses a taper longer than the window" "1" \
+    "$("$GB"spike n1=8 k1=4 | "$GB"eventmask > /dev/null 2>&1; echo $?)"
+check "eventmask refuses pct+ramp of 100" "1" \
+    "$("$GB"spike n1=8 k1=4 | "$GB"eventmask len=0 pct=50 ramp=50 > /dev/null 2>&1; echo $?)"
+
+# ---- winselect -----------------------------------------------------
+# windows of rms 1, 2, 3: the 50th percentile is 2, so two survive; an
+# absolute level below all of them keeps nothing.
+check "winselect keeps the windows at or below the level" \
+    "   0:             1            1            2            2" \
+    "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect keep=50 | "$GB"disfil)"
+check "winselect thresh= keeps only what sits below it" "n3=1" \
+    "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect thresh=1.5 | "$GB"in | grep -o 'n3=1')"
+check "winselect refuses keeping nothing" "1" \
+    "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect thresh=0.5 > /dev/null 2>&1; echo $?)"
+check "winselect refuses keep=0" "1" \
+    "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect keep=0 > /dev/null 2>&1; echo $?)"
+
+# ---- deburst -------------------------------------------------------
+# a spike at zero has a flat spectrum of ones, so thresh=0.5 halves it;
+# a spike in the middle has an envelope of one at its sample.
+check "deburst freq halves a flat spectrum" \
+    "   0:           0.5            0            0            0            0" \
+    "$("$GB"spike n1=5 k1=1 | "$GB"deburst domain=freq thresh=0.5 | "$GB"disfil)"
+check "deburst time brings a spike to the threshold" \
+    "   0:             0            0          0.5            0            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=time thresh=0.5 | "$GB"disfil)"
+check "deburst leaves a trace below the threshold alone" \
+    "   0:             0            0            1            0            0" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=time thresh=2 | "$GB"disfil)"
+check "deburst refuses a missing domain" "1" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"deburst > /dev/null 2>&1; echo $?)"
+check "deburst refuses an unknown domain" "1" \
+    "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=lag > /dev/null 2>&1; echo $?)"
+
+# ---- psd -----------------------------------------------------------
+# a spike's spectrum is flat: 2 d1/n1 per bin, half at bin 0 (and at
+# nyquist when n1 is even; n1=5 has none).
+check "psd of a spike is flat, half at bin 0" \
+    "   0:           0.2          0.4          0.4" \
+    "$("$GB"spike n1=5 d1=1 k1=1 | "$GB"psd taper=none | "$GB"disfil)"
+check "psd puts frequency on axis 1" "1" \
+    "$("$GB"spike n1=8 d1=0.5 | "$GB"psd | "$GB"in | grep -c 'n1=5 .*d1=0.25 .*label1="Frequency"')"
+check "psd refuses an unknown taper" "1" \
+    "$("$GB"spike n1=8 | "$GB"psd taper=tukey > /dev/null 2>&1; echo $?)"
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \

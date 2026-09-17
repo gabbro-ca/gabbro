@@ -17,11 +17,13 @@
 | [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
+| [gbdeburst](deburst.md) | Bring each trace's envelope, or its spectral magnitude, down to a threshold. |
 | [gbdeco](deco.md) | Predictive deconvolution along axis 1. |
 | [gbdip](dip.md) | Estimate the local slope field by plane-wave destruction. |
 | [gbdisfil](disfil.md) | Print element values with their indices. |
 | [gbdix](dix.md) | Interval velocity from rms velocity, and back. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
+| [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |
@@ -39,6 +41,7 @@
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
+| [gbpsd](psd.md) | The one-sided power spectral density of every trace. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
 | [gbpwsmooth](pwsmooth.md) | Triangle smoothing along the local dip. |
@@ -61,3 +64,4 @@
 | [gbwavelet](wavelet.md) | Generate a Ricker or Ormsby wavelet trace. |
 | [gbwiggle](wiggle.md) | Draw a hypercube as wiggle traces. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |
+| [gbwinselect](winselect.md) | Keep the windows whose rms sits below a global threshold. |

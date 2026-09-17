@@ -1,0 +1,339 @@
+/* the eventmask tool: Zero the loudest fraction of each window, judged by the stacked envelope.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, September 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ * Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
+ *             doi:10.26182/5d1ad35f77f01;
+ *             Girard and Shragge (2020), Geophysical Prospecting
+ *             68(1):293-312, doi:10.1111/1365-2478.12794;
+ *             after Claerbout (2014), Geophysical Image
+ *             Estimation by Example, LULU Press.
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "pocketfft/pocketfft.h"
+#include "tools.h"
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, "eventmask: %s\n", msg);
+    return 1;
+}
+
+static int cmp_double(const void *pa, const void *pb)
+{
+    double a = *(const double *)pa, b = *(const double *)pb;
+
+    return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/* the q-th percentile of n sorted values, linearly interpolated
+ * between order statistics as quantile and numpy.percentile do. */
+static double percentile(const double *sorted, int n, double q)
+{
+    double pos = q / 100.0 * (double)(n - 1);
+    int    lo  = (int)floor(pos);
+    double fr  = pos - (double)lo;
+
+    if (lo >= n - 1) return sorted[n - 1];
+    return sorted[lo] + fr * (sorted[lo + 1] - sorted[lo]);
+}
+
+/* the envelope of one trace, as the envelope tool computes it: the
+ * analytic signal through the trace's own circular transform. */
+static int envelope_of(cfft_plan plan, const float *trace, int n,
+                       double *cx, double *env)
+{
+    int i, k;
+
+    for (i = 0; i < n; i++) {
+        cx[2 * i]     = trace[i];
+        cx[2 * i + 1] = 0.0;
+    }
+    if (cfft_forward(plan, cx, 1.0) != 0) return -1;
+    for (k = 1; k < n; k++) {
+        if (2 * k < n) {
+            cx[2 * k]     *= 2.0;
+            cx[2 * k + 1] *= 2.0;
+        } else if (2 * k > n) {
+            cx[2 * k]     = 0.0;
+            cx[2 * k + 1] = 0.0;
+        }
+    }
+    if (cfft_backward(plan, cx, 1.0 / (double)n) != 0) return -1;
+    for (i = 0; i < n; i++)
+        env[i] = sqrt(cx[2 * i] * cx[2 * i] + cx[2 * i + 1] * cx[2 * i + 1]);
+    return 0;
+}
+
+/* smooth by the clipped box of agc: the mean over max(0,i-r+1)..
+ * min(n-1,i+r-1), via a prefix sum. */
+static void box_smooth(double *v, int n, int r, double *pfx)
+{
+    int i;
+
+    pfx[0] = 0.0;
+    for (i = 0; i < n; i++) pfx[i + 1] = pfx[i] + v[i];
+    for (i = 0; i < n; i++) {
+        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
+        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+
+        v[i] = (pfx[hi + 1] - pfx[lo]) / (double)(hi - lo + 1);
+    }
+}
+
+int gb_tool_eventmask(int argc, char **argv)
+{
+    gb_args     a;
+    gb_error    e;
+    gb_file    *in    = NULL;
+    gb_file    *out   = NULL;
+    gb_file    *mout  = NULL;
+    float      *data  = NULL;
+    float      *masks = NULL;
+    double     *cx    = NULL;
+    double     *env   = NULL;
+    double     *stk   = NULL;
+    double     *srt   = NULL;
+    double     *pfx   = NULL;
+    cfft_plan   plan  = NULL;
+    const char *mpath;
+    double      pct, ramp, plo, phi;
+    int         len, rect, nd, n1, n2, i, j;
+    int64_t     total, nwin, w;
+    ssize_t     got;
+    int         rc = 0;
+
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find("eventmask"), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail("eventmask", &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find("eventmask"));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf("eventmask %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find("eventmask"), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    pct   = gbcli_float(&a, "pct",  20.0);
+    ramp  = gbcli_float(&a, "ramp", 10.0);
+    len   = gbcli_int  (&a, "len",  150);
+    rect  = gbcli_int  (&a, "rect", 1);
+    mpath = gbcli_str  (&a, "maskout", NULL);
+
+    if (pct <= 0.0 || pct >= 100.0) {
+        fprintf(stderr, "eventmask: pct=%g must lie strictly between 0 "
+                "and 100; pct=0 would mask nothing\n", pct);
+        rc = 1;
+        goto done;
+    }
+    if (ramp < 0.0 || pct + ramp >= 100.0) {
+        fprintf(stderr, "eventmask: ramp=%g must not be negative and "
+                "pct+ramp=%g must stay below 100\n", ramp, pct + ramp);
+        rc = 1;
+        goto done;
+    }
+    if (len < 0) {
+        fprintf(stderr, "eventmask: len=%d must not be negative\n", len);
+        rc = 1;
+        goto done;
+    }
+    if (rect < 1) {
+        fprintf(stderr, "eventmask: rect=%d must be positive\n", rect);
+        rc = 1;
+        goto done;
+    }
+
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail("eventmask", &e); goto done; }
+
+    if (gb_format_get(in) != GB_NATIVE_FLOAT &&
+        gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+
+    nd = gb_ndim(in);
+    n1 = gb_axis_get(in, 1).n;
+    n2 = nd >= 2 ? gb_axis_get(in, 2).n : 1;
+    if (nd < 1 || n1 < 2) {
+        rc = fail_msg("axis 1 needs at least two samples for an envelope");
+        goto done;
+    }
+    if (2 * len > n1) {
+        fprintf(stderr, "eventmask: len=%d tapers %d samples of a window "
+                "of %d\n", len, 2 * len, n1);
+        rc = 1;
+        goto done;
+    }
+    if (2 * rect - 1 > n1) {
+        fprintf(stderr, "eventmask: rect=%d puts a %d-sample box on a "
+                "window of %d\n", rect, 2 * rect - 1, n1);
+        rc = 1;
+        goto done;
+    }
+
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to mask");
+        goto done;
+    }
+    nwin  = total / ((int64_t)n1 * n2);
+    data  = malloc((size_t)total * sizeof *data);
+    masks = malloc((size_t)(nwin * n1) * sizeof *masks);
+    cx    = malloc((size_t)n1 * 2 * sizeof *cx);
+    env   = malloc((size_t)n1 * sizeof *env);
+    stk   = malloc((size_t)n1 * sizeof *stk);
+    srt   = malloc((size_t)n1 * sizeof *srt);
+    pfx   = malloc(((size_t)n1 + 1) * sizeof *pfx);
+    plan  = make_cfft_plan((size_t)n1);
+    if (data == NULL || masks == NULL || cx == NULL || env == NULL ||
+        stk == NULL || srt == NULL || pfx == NULL || plan == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("eventmask", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    for (w = 0; w < nwin; w++) {
+        float  *win  = data + w * n1 * n2;
+        float  *mask = masks + w * n1;
+        double  ss   = 0.0;
+
+        /* the stacked envelope, a mean over receivers */
+        for (i = 0; i < n1; i++) stk[i] = 0.0;
+        for (j = 0; j < n2; j++) {
+            if (envelope_of(plan, win + (int64_t)j * n1, n1, cx, env) != 0) {
+                rc = fail_msg("the transform failed (out of memory)");
+                goto done;
+            }
+            for (i = 0; i < n1; i++) stk[i] += env[i];
+        }
+        for (i = 0; i < n1; i++) {
+            stk[i] /= (double)n2;
+            ss     += stk[i] * stk[i];
+        }
+
+        /* the excess over the stack's own rms, tapered at the ends */
+        ss = sqrt(ss / (double)n1);
+        for (i = 0; i < n1; i++) stk[i] -= ss;
+        for (i = 0; i < len; i++) {
+            double s = sin(M_PI * (i + 1) / (2.0 * (len + 1)));
+            double t = s * s;
+
+            stk[i]          *= t;
+            stk[n1 - 1 - i] *= t;
+        }
+        if (rect > 1) box_smooth(stk, n1, rect, pfx);
+
+        /* the two levels, and the mask between them */
+        memcpy(srt, stk, (size_t)n1 * sizeof *srt);
+        qsort(srt, (size_t)n1, sizeof *srt, cmp_double);
+        plo = percentile(srt, n1, 100.0 - pct - ramp);
+        phi = percentile(srt, n1, 100.0 - pct);
+        for (i = 0; i < n1; i++) {
+            double m;
+
+            if (stk[i] <= plo)      m = 1.0;
+            else if (stk[i] >= phi) m = 0.0;
+            else m = 0.5 * (1.0 + cos(M_PI * (stk[i] - plo) / (phi - plo)));
+            mask[i] = (float)m;
+        }
+        for (j = 0; j < n2; j++) {
+            float *trace = win + (int64_t)j * n1;
+
+            for (i = 0; i < n1; i++)
+                trace[i] = (float)((double)trace[i] * mask[i]);
+        }
+    }
+
+    out = gb_open_write(gbcli_output(&a, 1), &e);
+    if (out == NULL) { rc = gbcli_fail("eventmask", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("eventmask"), &a, 1, &e) != 0 ||
+        gb_copy_meta(in, out, &e) != 0 ||
+        gb_write_floats(out, data, (size_t)total, &e) < 0) {
+        rc = gbcli_fail("eventmask", &e);
+        goto done;
+    }
+
+    if (mpath != NULL) {
+        gb_axis ax1 = gb_axis_get(in, 1);
+        gb_axis axw;
+
+        if (nd == 3) {
+            axw = gb_axis_get(in, 3);
+        } else {
+            axw.d = 1.0; axw.o = 0.0; axw.label = "Window"; axw.unit = NULL;
+        }
+        axw.n = (int)nwin;
+        mout = gb_open_write(mpath, &e);
+        if (mout == NULL) { rc = gbcli_fail("eventmask", &e); goto done; }
+        if (gbcli_stamp(mout, gb_tool_find("eventmask"), &a, 1, &e) != 0 ||
+            gb_axis_set(mout, 1, ax1, &e) != 0 ||
+            gb_axis_set(mout, 2, axw, &e) != 0 ||
+            gb_write_floats(mout, masks, (size_t)(nwin * n1), &e) < 0) {
+            rc = gbcli_fail("eventmask", &e);
+            goto done;
+        }
+    }
+
+done:
+    free(data);
+    free(masks);
+    free(cx);
+    free(env);
+    free(stk);
+    free(srt);
+    free(pfx);
+    if (plan) destroy_cfft_plan(plan);
+    gb_close(in, &e);
+    gb_close(mout, &e);
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("eventmask", &e);
+    gbcli_free(&a);
+    return rc;
+}
