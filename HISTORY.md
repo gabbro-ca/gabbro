@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `683ae0e` (2026-09-16) pickpanel: the panel picker gives up the pickdisp name
 - `d4d684f` (2026-09-16) pickdisp: cast the panel count before multiplying, for the werror legs
 - `da16048` (2026-09-16) tools: dispersion, pickdisp, and beamsteer, handoff item 4's published half
 - `434247f` (2026-09-16) tests: S1 to S3, the dispersion, picker, and beam steering anchors, before the tools
