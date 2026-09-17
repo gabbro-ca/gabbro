@@ -307,3 +307,17 @@ sweeps are the maintainer's own.
 - **Units are metres, seconds, and Hz throughout** at the
   interface, as the rest of the passive line; the tree and the
   translated picker work in kilometres inside.
+- **D7, the minimum distance should be in wavelengths (2026-09-17,
+  from the chain flow).** `dmin=` is metres for every frequency,
+  and on the synthetic array a pair 560 m apart at 0.7 Hz (a
+  quarter wavelength) picks 360 m/s where the field's curve says
+  1650, and the tomography then builds its map on that. The
+  literature's rule is a distance of at least two or three
+  wavelengths (Bensen and others 2007 use three). Proposal: a
+  `minlam=` parameter, pairs with $r < \mathrm{minlam}\, c_\mathrm{ref}(f) / f$
+  unpicked at that frequency, the reference curve giving
+  $c_\mathrm{ref}$; until then the flow sets `dmin=` by hand. Also
+  recorded: `tier=auto` on 14 pairs takes minutes on a laptop
+  because every ridge failure runs the fallback's full sweep; on
+  144 stations that is hours, so the full run will want `tier=1`
+  first and the fallback only on the pairs it lost.
