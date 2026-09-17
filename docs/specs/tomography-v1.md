@@ -265,3 +265,17 @@ maintainer's and needs no offer.
   column it does not yet use; `pickdisp` writes no quality in v1
   (its D6). When it does, a weight column follows here.
 - **Units are metres, seconds, and m/s**, as the rest of the line.
+- **D7, the weight carries units (2026-09-17, from the chain flow).**
+  $\rho$ multiplies a slowness difference per cell (s/m) against
+  traveltimes in seconds, so its useful range scales with the ray
+  lengths: on the synthetic array of `gabbro-passive/examples/wa_dnr`
+  (14 rays of 0.5 to 2.5 km over 24 by 24 cells) the map only
+  settles between $\rho = 10^4$ and $10^5$, and the default sweep
+  (0.1 to 1000) never reaches it, so `epsmode=lcurve` returns a
+  corner inside a range that is all under-regularised. The anchors
+  (dense coverage, `rdamp=20`) hide this. Proposal for v2: make
+  $\rho$ dimensionless by scaling the roughness term with the mean
+  length of the rays used at that frequency, so `rdamp=1` balances
+  the two terms and the sweep's defaults hold at any scale; until
+  then the flow sets `epsmin=`, `epsmax=` explicitly, and the
+  anchors are re-tuned when the change lands. The maintainer's call.
