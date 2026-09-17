@@ -81,7 +81,7 @@ int gb_tool_winselect(int argc, char **argv)
     const char *kpath, *rpath, *stat, *dpath;
     double     *stt   = NULL;
     double      keep, level;
-    int         nd, ax, nwin, kept, w, lta, stalta;
+    int         nd, ax, nwin, kept, w, lta, stalta, whole;
     int64_t     total, per, i;
     ssize_t     got;
     int         rc = 0;
@@ -166,8 +166,16 @@ int gb_tool_winselect(int argc, char **argv)
         rc = fail_msg("the input holds nothing to select from");
         goto done;
     }
-    per  = total / nwin;
-    data = malloc((size_t)total * sizeof *data);
+    /* one window in memory at a time when the input can be read
+     * twice (pass one ranks, pass two copies the survivors); a pipe
+     * is read whole, the only way to see it twice. */
+    per   = total / nwin;
+    whole = gb_format_get(in) == GB_ASCII_FLOAT || gb_binary_bytes(in) < 0;
+    if (whole && (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input is too large to hold; name a file");
+        goto done;
+    }
+    data = malloc((size_t)(whole ? total : per) * sizeof *data);
     rms  = malloc((size_t)nwin * sizeof *rms);
     srt  = malloc((size_t)nwin * sizeof *srt);
     rmsf = malloc((size_t)nwin * sizeof *rmsf);
@@ -205,17 +213,17 @@ int gb_tool_winselect(int argc, char **argv)
         }
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
-    if (got < (ssize_t)total) {
-        rc = fail_msg("the input ended early");
-        goto done;
-    }
-
     for (w = 0; w < nwin; w++) {
-        const float *win = data + (int64_t)w * per;
+        const float *win = whole ? data + (int64_t)w * per : data;
         double       ss  = 0.0;
 
+        got = gb_read_floats(in, whole ? data + (int64_t)w * per : data,
+                             (size_t)per, &e);
+        if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
+        if (got < (ssize_t)per) {
+            rc = fail_msg("the input ended early");
+            goto done;
+        }
         for (i = 0; i < per; i++) ss += (double)win[i] * (double)win[i];
         rms[w]  = sqrt(ss / (double)per);
     }
@@ -309,8 +317,21 @@ int gb_tool_winselect(int argc, char **argv)
         }
     }
     for (w = 0; w < kept; w++) {
-        if (gb_write_floats(out, data + (int64_t)idx[w] * per,
-                            (size_t)per, &e) < 0) {
+        const float *win = whole ? data + (int64_t)idx[w] * per : data;
+
+        if (!whole) {
+            if (gb_seek(in, (int64_t)idx[w] * per, GB_SEEK_SET, &e) != 0) {
+                rc = gbcli_fail("winselect", &e);
+                goto done;
+            }
+            got = gb_read_floats(in, data, (size_t)per, &e);
+            if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
+            if (got < (ssize_t)per) {
+                rc = fail_msg("the input ended early");
+                goto done;
+            }
+        }
+        if (gb_write_floats(out, win, (size_t)per, &e) < 0) {
             rc = gbcli_fail("winselect", &e);
             goto done;
         }
