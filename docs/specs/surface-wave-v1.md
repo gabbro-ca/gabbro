@@ -19,7 +19,7 @@ maintainer.
 | tool | what it does | anchor |
 |---|---|---|
 | `dispersion` | a shot or virtual-shot gather to a frequency by phase-velocity panel, the phase-shift transform | Park, Miller and Xia (1998); Ólafsdóttir and others (2018), the MASWaves implementation the 2023 paper used; Girard and others (2023, 2024) |
-| `pickdisp` | a dispersion curve from the panel: the guided maximum per frequency | the same, and the thesis's practice |
+| `pickpanel` | a dispersion curve from the panel: the guided maximum per frequency (renamed from `pickdisp` on 2026-09-16; that name is the two-station picker's, sect. 10) | the same, and the thesis's practice |
 | `beamsteer` | the plane-wave dip spectrum of a window: semblance over a slowness grid | Cole (1995), as the thesis's QC 4 (sect. 3.4.2) describes it |
 
 All three are CPU registry tools in the core (ADR 0015), one pass
@@ -79,7 +79,7 @@ length is `n1` of the input; `pad=` zero-pads to a longer length
 for a finer frequency axis. The tool never gains, mutes, or
 band-passes its input; the flow does that first.
 
-## 3. `pickdisp`, the guided maximum
+## 3. `pickpanel`, the guided maximum
 
 Input: the panel of sect. 2 (frequency by velocity). Per frequency
 bin the pick is the velocity of the panel's maximum, restricted to
@@ -156,7 +156,7 @@ examples, in ci with the first commit:
   `x=` with the same offsets equals
   the axis-2 route exactly; `norm=n` scales with the data;
   negative offsets give the same panel as their magnitudes.
-- **S2, `pickdisp`**: on S1's panel the curve equals $c(f)$ within
+- **S2, `pickpanel`**: on S1's panel the curve equals $c(f)$ within
   one bin; with a second, weaker mode added the corridor keeps the
   first; `qmin=` ends the curve where the panel dies; the zero
   outside the curve and `qout=` are checked.
@@ -205,7 +205,7 @@ Girard figure).
 
 ## 8. Provenance
 
-`dispersion` and `pickdisp`:
+`dispersion` and `pickpanel`:
 
     Provenance: original work.
     Algorithm:  Park, Miller and Xia (1998), SEG Technical Program

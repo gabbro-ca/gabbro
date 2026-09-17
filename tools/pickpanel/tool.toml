@@ -1,4 +1,4 @@
-# the pickdisp tool: A dispersion curve from a panel: the guided maximum per frequency.
+# the pickpanel tool: A dispersion curve from a panel: the guided maximum per frequency.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -30,12 +30,12 @@
 #             and Girard and others (2024), Geophysical Journal
 #             International 239(1):17-36, doi:10.1093/gji/ggae249.
 
-name    = "pickdisp"
+name    = "pickpanel"
 summary = "A dispersion curve from a panel: the guided maximum per frequency."
 
 usage = [
-    "{gb}pickdisp [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
-    "{gb}pickdisp corr=0.1 < panel.rsf > curve.rsf",
+    "{gb}pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
+    "{gb}pickpanel corr=0.1 < panel.rsf > curve.rsf",
 ]
 
 description = """
@@ -71,12 +71,12 @@ doc    = "the panel, frequency on axis 1 and phase velocity on axis 2; stdin whe
 
 [[example]]
 title   = "A ridge at velocity 2 on every frequency picks 2 everywhere"
-cmd     = "{gb}math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | {gb}pickdisp | {gb}disfil"
+cmd     = "{gb}math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | {gb}pickpanel | {gb}disfil"
 expect  = "0:             2            2            2"
 
 [[example]]
 title   = "A panel needs a velocity axis"
-cmd     = "{gb}spike n1=3 | {gb}pickdisp"
+cmd     = "{gb}spike n1=3 | {gb}pickpanel"
 expect  = "a panel needs phase velocity on axis 2"
 refuses = true
 

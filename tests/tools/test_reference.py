@@ -2763,7 +2763,7 @@ def test_psd(build, work):
     check('psd refuses an unknown taper', p.returncode != 0)
 
 
-## ---- dispersion, pickdisp, beamsteer ---------------------------------
+## ---- dispersion, pickpanel, beamsteer ---------------------------------
 ## docs/specs/surface-wave-v1.md sect. 5, anchors S1 to S3: the
 ## phase-shift transform, the guided maximum, and the plane-wave dip
 ## spectrum, each against a numpy construction written from the spec.
@@ -2878,16 +2878,16 @@ def test_dispersion(build, work):
     pk  = work / 'disp_pick.rsf'
     qo  = work / 'disp_q.rsf'
     p = run(build, 'dispersion', *args, src, out=out)
-    p = run(build, 'pickdisp', 'corr=0.1', f'qout={qo}', out, out=pk)
-    check('pickdisp runs', p.returncode == 0, p.stderr)
+    p = run(build, 'pickpanel', 'corr=0.1', f'qout={qo}', out, out=pk)
+    check('pickpanel runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         picks = read_output(pk).reshape(-1)
-        check('pickdisp recovers c(f) within one bin',
+        check('pickpanel recovers c(f) within one bin',
               picks.shape == (len(fk),)
               and np.all(np.abs(picks - want) <= dv + 1e-9),
               f'{picks[:5]} vs {want[:5]}')
         q = read_output(qo).reshape(-1)
-        check('pickdisp qout= is the panel at the pick',
+        check('pickpanel qout= is the panel at the pick',
               np.allclose(q, got.max(axis=0), rtol=1e-6))
     c2 = 250.0 + 2.0 * f
     with np.errstate(divide='ignore', invalid='ignore'):
@@ -2899,16 +2899,16 @@ def test_dispersion(build, work):
         rsf.Axis(n, d, 0.0, 'Time', 's'),
         rsf.Axis(nx, dx, 0.0, 'Offset', 'm')])
     p = run(build, 'dispersion', *args, src2, out=out)
-    p = run(build, 'pickdisp', 'corr=0.1', out, out=pk)
-    check('pickdisp with a weaker second mode runs', p.returncode == 0,
+    p = run(build, 'pickpanel', 'corr=0.1', out, out=pk)
+    check('pickpanel with a weaker second mode runs', p.returncode == 0,
           p.stderr)
     if p.returncode == 0:
         picks = read_output(pk).reshape(-1)
-        check('pickdisp corridor follows the stronger mode',
+        check('pickpanel corridor follows the stronger mode',
               np.all(np.abs(picks - want) <= 2 * dv + 1e-9),
               f'max miss {np.abs(picks - want).max()}')
-    p = run(build, 'pickdisp', 'corr=0.1', 'qmin=2', out, out=pk)
-    check('pickdisp qmin= above the panel ends the curve at once',
+    p = run(build, 'pickpanel', 'corr=0.1', 'qmin=2', out, out=pk)
+    check('pickpanel qmin= above the panel ends the curve at once',
           p.returncode == 0 and np.count_nonzero(read_output(pk)) <= 1)
 
 

@@ -1844,7 +1844,7 @@ static const gb_example examples_pad[] = {
       "0            1            1            1            0", 0 },
 };
 
-static const gb_param params_pickdisp[] = {
+static const gb_param params_pickpanel[] = {
     { "f0",   "float",  "the panel's maximum",
       "the frequency the curve starts from, in axis-1 units" },
     { "corr", "float",  "0.2",
@@ -1861,7 +1861,7 @@ static const gb_param params_pickdisp[] = {
       "where to write the panel value at every pick: float, the "
       "curve's axes" },
 };
-static const char desc_pickdisp[] =
+static const char desc_pickpanel[] =
     "The guided-maximum picker of MASW practice, made automatic by a\n"
     "corridor (docs/specs/surface-wave-v1.md sect. 3). The input is a\n"
     "panel from dispersion, frequency on axis 1 and phase velocity on\n"
@@ -1879,23 +1879,23 @@ static const char desc_pickdisp[] =
     "axis, one velocity per bin; the panel axes beyond 2 follow. This\n"
     "is not a path search and claims no optimality. Float data only;\n"
     "run dd first for anything else.\n";
-static const char *const usage_pickdisp[] = {
-    "" GB_CLI_PREFIX "pickdisp [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
-    "" GB_CLI_PREFIX "pickdisp corr=0.1 < panel.rsf > curve.rsf",
+static const char *const usage_pickpanel[] = {
+    "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
+    "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
 };
-static const gb_input inputs_pickdisp[] = {
+static const gb_input inputs_pickpanel[] = {
     { "in.rsf", "one", "float",
       "the panel, frequency on axis 1 and phase velocity on axis 2; stdin when no file is named" },
 };
-static const gb_example examples_pickdisp[] = {
+static const gb_example examples_pickpanel[] = {
     { "A ridge at velocity 2 on every frequency picks 2 everywhere",
-      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | " GB_CLI_PREFIX "pickdisp | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=3 n2=4 d1=1 d2=1 o2=1 result=\"exp(-(x2-2)^2)\" | " GB_CLI_PREFIX "pickpanel | " GB_CLI_PREFIX "disfil",
       "0:             2            2            2", 0 },
     { "A panel needs a velocity axis",
-      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pickdisp",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pickpanel",
       "a panel needs phase velocity on axis 2", 1 },
 };
-static const char *const refs_pickdisp[] = {
+static const char *const refs_pickpanel[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
     "Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.",
 };
@@ -3258,12 +3258,12 @@ const gb_tool gb_tools[] = {
       inputs_pad, NP(inputs_pad),
       examples_pad, NP(examples_pad),
       NULL, 0, 0, gb_tool_pad, NULL },
-    { "pickdisp",  "A dispersion curve from a panel: the guided maximum per frequency.",
-      desc_pickdisp, usage_pickdisp, NP(usage_pickdisp),
-      params_pickdisp, NP(params_pickdisp),
-      inputs_pickdisp, NP(inputs_pickdisp),
-      examples_pickdisp, NP(examples_pickdisp),
-      refs_pickdisp, NP(refs_pickdisp), 0, gb_tool_pickdisp, NULL },
+    { "pickpanel", "A dispersion curve from a panel: the guided maximum per frequency.",
+      desc_pickpanel, usage_pickpanel, NP(usage_pickpanel),
+      params_pickpanel, NP(params_pickpanel),
+      inputs_pickpanel, NP(inputs_pickpanel),
+      examples_pickpanel, NP(examples_pickpanel),
+      refs_pickpanel, NP(refs_pickpanel), 0, gb_tool_pickpanel, NULL },
     { "psd",       "The one-sided power spectral density of every trace.",
       desc_psd, usage_psd, NP(usage_psd),
       params_psd, NP(params_psd),
