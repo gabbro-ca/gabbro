@@ -115,3 +115,58 @@ programs and gabbro's. Two to four sessions on the cluster.
 - **D2**: whether to ask WA DNR about an open subset for phase 8.
 - **D3**: the order: the three tools and the flow now, or after the
   remaining open rulings on the passive specs.
+
+## 6. The first run, 2026-09-17: a subset on Wendian
+
+D1 granted; the three tools landed (`detrend`, `offgather`,
+`winselect drop=`, core 67 tools); the flow written
+(`gabbro-passive/examples/wa_dnr/`, sect. 4 item 2, every stage
+through the SEG-Y export and on to the velocity map). The subset:
+stations 1001 to 1012 (the first twelve), hourly windows 100 to 123
+(a day that holds the Drake Passage teleseism, window 122), the
+raw 50 Hz cubes of the deliverable's `inputs/` read in place, run
+on g001 with one V100 through `gb run --jobs 4` inside an `srun`
+allocation, in `/beegfs/scratch/agirard/wa_dnr_subset`, nothing
+committed.
+
+| item | result |
+|---|---|
+| tasks | 115, all ran; a rerun is a no-op |
+| wall | 9 min 41 s (user 1 min 16 s, sys 2 min 39 s: the run is disk-bound, reading twelve stations by 24 windows out of 124 GB cubes three times) |
+| first `gb plan` | about 15 min before it, once per work directory: the engine fingerprints the three raw binaries behind the headers (373 GB at 400 MB/s); the phase 7 plan review's D-hash |
+| correlator | `xcorr rotate=y decon=y eps=1e-4 domain=time maxlag=60` on the card, nine blocks, no fallback notice |
+| earthquake list | window 122 and its three coda windows dropped by `eq_windows`, then `winselect keep=95` on Z, the survivors applied to N and E |
+
+**Against the deliverable's `ZZ9.rsf`** (144 stations, 1125 windows),
+the same twelve stations, 132 ordered pairs, normalised
+cross-correlation of the lag traces:
+
+| comparison | median NCC |
+|---|---|
+| same pair, same lag sign | 0.145 (quartiles 0.108 and 0.207; best pairs 0.47, 0.36, 0.35) |
+| same pair, lag reversed | 0.036 |
+| stations swapped | 0.038 |
+| best-lag shift | 0.00 s for every pair |
+
+So the lag sign (positive lag: energy arriving at the master later),
+the master and receiver roles, and the time origin agree with the
+deliverable's programs; 24 windows against 1125 is where the 0.15
+comes from (the stack's noise falls as the square root of the
+window count), not a convention. The axes agree exactly: lags
+$-60$ to $60$ s at 0.04 s (n1 = 3001), stations from 1001, offset
+bins 131 at 50 m from 0 (`off9` against `ZZ9off`). The amplitude
+scale differs by a constant of order $10^{-6}$ (ours smaller):
+the balance (`scale axis=1`, unit peak per trace, against the
+deliverable's `tbal`) and the deconvolution's normalisation are
+where it sits; a constant, to be pinned with the full run.
+
+What the flow found on the way, each now a decision in its spec:
+the engine's named-input rule (core, landed); the two-byte SEG-Y
+fields (README of the example); the tomography weight's units
+(tomography D7); the minimum pair distance in wavelengths and the
+fallback picker's cost (two-station D7).
+
+Next: the flow's last mile (`pickpanel`, `pickdisp`, `raytomo`) on
+this subset, then the full run under the slurm executor with the
+correlator at its streaming shape, and the amplitude constant
+pinned against `ZZ9.rsf` pair by pair.
