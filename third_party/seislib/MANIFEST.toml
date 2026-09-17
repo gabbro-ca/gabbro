@@ -23,7 +23,7 @@
 
 ## this manifest is ours. the only upstream file carried is the MIT
 ## licence text; the code that derives from seislib is a translation,
-## in python/gabbro/passive/seislib_pick.py, of three routines of
+## in the passive package (seislib_pick.py), of three routines of
 ## seislib.an (velocity_filter, get_zero_crossings, extract_dispcurve)
 ## onto numpy alone, and it carries the "derived from" Provenance form
 ## of CLEANROOM.md sect. 3 pointing here. no seislib file is vendored,
