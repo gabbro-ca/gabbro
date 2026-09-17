@@ -283,9 +283,13 @@ Tool names resolve to the binaries beside `gb` on their own; the
 bare `('window', {'n1': 400})` tuples work too, checked against the
 tool's declared interface at plan time: `j1x=2` dies with *"window
 has no parameter 'j1x'; did you mean 'j1'"* before anything runs,
-not at hour six. Where a pipeline is the wrong granularity (an
-intermediate worth caching or inspecting), give it its own `f.run`,
-as `wind.rsf` above; the python-action form
+not at hour six. A file a tool reads through a parameter
+(`winselect drop=idx.rsf`, `xcorr recs=recs.rsf`) is still listed in
+`inputs=`, after the stream it filters, so the engine tracks it; it
+stays off the command line's positionals because the parameter
+names it. Where a pipeline is the
+wrong granularity (an intermediate worth caching or inspecting),
+give it its own `f.run`, as `wind.rsf` above; the python-action form
 (`f.add(Task(..., action=fn))` with `f.tool(describe(path))`)
 remains for tasks no tool covers.
 

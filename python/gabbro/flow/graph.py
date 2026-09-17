@@ -534,9 +534,12 @@ class Flow:
         and the intermediates never touch disk. stages are (tool,
         params) pairs, exactly what the generated gabbro.tools
         wrappers return, or bare tool names. inputs may be paths or
-        the Task another f.run returned. params are validated against
-        each tool's declared interface here, at plan time. returns the
-        Task.
+        the Task another f.run returned; the first is the stream, and
+        a later one a stage parameter names (winselect drop=, xcorr
+        recs=) is a dependency the tool reads through that parameter,
+        kept off the positional list. params are validated against
+        each tool's declared
+        interface here, at plan time. returns the Task.
 
         **with no target: bring every target up to date.** this is the
         engine's execution entry, what `gb run` calls; a flow file
