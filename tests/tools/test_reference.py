@@ -2763,6 +2763,249 @@ def test_psd(build, work):
     check('psd refuses an unknown taper', p.returncode != 0)
 
 
+## ---- dispersion, pickdisp, beamsteer ---------------------------------
+## docs/specs/surface-wave-v1.md sect. 5, anchors S1 to S3: the
+## phase-shift transform, the guided maximum, and the plane-wave dip
+## spectrum, each against a numpy construction written from the spec.
+
+def sw_band_spectrum(n, d, flo, fhi):
+    '''a smooth band-limited real spectrum on rfft bins.'''
+    f = np.fft.rfftfreq(n, d)
+    w = np.zeros_like(f)
+    m = (f >= flo) & (f <= fhi)
+    w[m] = np.sin(np.pi * (f[m] - flo) / (fhi - flo)) ** 2
+    return f, w
+
+
+def dispersion_ref(u, d, x, vmin, vmax, nv, fmin, fmax, norm=True):
+    n = u.shape[-1]
+    U = np.fft.rfft(u.astype('=f8'), axis=-1) * d
+    f = np.fft.rfftfreq(n, d)
+    k = np.nonzero((f >= fmin - 1e-12) & (f <= fmax + 1e-12))[0]
+    v = np.linspace(vmin, vmax, nv)
+    if norm:
+        mag = np.abs(U)
+        U = np.where(mag > 0, U / np.where(mag > 0, mag, 1.0), 0.0)
+    A = np.empty((nv, len(k)))
+    for i, c in enumerate(v):
+        ph = np.exp(1j * 2 * np.pi * f[k][None, :] * np.abs(x)[:, None] / c)
+        A[i] = np.abs((U[:, k] * ph).sum(axis=0)) / u.shape[0]
+    return A, f[k], v
+
+
+def test_dispersion(build, work):
+    n, d = 1024, 0.004
+    nx, dx = 24, 10.0
+    x  = np.arange(nx) * dx                                # [m]
+    f, w = sw_band_spectrum(n, d, 4.0, 40.0)
+    c  = 400.0 - 4.0 * f                                   # [m/s] c(f)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        ph = np.exp(-1j * 2 * np.pi * f[None, :] * x[:, None]
+                    / np.where(c > 0, c, 1.0)[None, :])
+    U = w[None, :] * ph
+    u = np.fft.irfft(U, n, axis=-1).astype('=f4')
+    src = work / 'disp_in.rsf'
+    write_input(src, u, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nx, dx, 0.0, 'Offset', 'm')])
+    out = work / 'disp_out.rsf'
+    vmin, vmax, nv = 200.0, 420.0, 111
+    args = [f'vmin={vmin}', f'vmax={vmax}', f'nv={nv}', 'fmin=5',
+            'fmax=38']
+    p = run(build, 'dispersion', *args, src, out=out)
+    check('dispersion runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(out)
+    ref, fk, v = dispersion_ref(u, d, x, vmin, vmax, nv, 5.0, 38.0)
+    check('dispersion matches its numpy construction',
+          got.shape == ref.shape and np.allclose(got, ref, rtol=1e-6,
+                                                 atol=1e-6),
+          f'{got.shape} vs {ref.shape}')
+    g = rsf.RsfFile(out)
+    check('dispersion axes',
+          g.axes[0].label == 'Frequency' and g.axes[0].unit == 'Hz'
+          and abs(g.axes[0].o - fk[0]) < 1e-9
+          and g.axes[1].n == nv and g.axes[1].o == vmin
+          and g.axes[1].unit == 'm/s', f'{g.axes[0]!r} {g.axes[1]!r}')
+    pick = v[got.argmax(axis=0)]
+    want = 400.0 - 4.0 * fk
+    dv   = v[1] - v[0]
+    check('dispersion argmax recovers c(f) within one bin',
+          np.all(np.abs(pick - want) <= dv + 1e-9),
+          f'max miss {np.abs(pick - want).max()} vs bin {dv}')
+    ## a non-dispersive mode at a grid velocity: the peak is exactly one
+    c0  = 300.0
+    u0  = np.fft.irfft(w[None, :] * np.exp(-1j * 2 * np.pi * f[None, :]
+                                           * x[:, None] / c0),
+                       n, axis=-1).astype('=f4')
+    src0 = work / 'disp_in0.rsf'
+    write_input(src0, u0, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nx, dx, 0.0, 'Offset', 'm')])
+    p = run(build, 'dispersion', *args, src0, out=out)
+    if p.returncode == 0:
+        g0 = read_output(out)
+        check('dispersion peak is one at a grid velocity under norm=y',
+              np.allclose(g0.max(axis=0), 1.0, rtol=1e-6)
+              and np.all(v[g0.argmax(axis=0)] == c0),
+              f'{g0.max(axis=0).min()} at {v[g0.argmax(axis=0)][:3]}')
+    p = run(build, 'dispersion', *args, src, out=out)
+
+    xf = work / 'disp_x.rsf'
+    write_input(xf, x.astype('=f4'), [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xf}', src, out=out)
+    check('dispersion x= equals the axis-2 route',
+          p.returncode == 0 and np.array_equal(read_output(out), got),
+          p.stderr)
+    write_input(xf, (-x).astype('=f4'), [rsf.Axis(nx, 1.0, 0.0, None, 'm')])
+    p = run(build, 'dispersion', *args, f'x={xf}', src, out=out)
+    check('dispersion negative offsets image the same moveout',
+          p.returncode == 0 and np.allclose(read_output(out), got,
+                                            rtol=1e-6, atol=1e-6))
+    p = run(build, 'dispersion', *args, 'norm=n', src, out=out)
+    check('dispersion norm=n runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref2, _, _ = dispersion_ref(u, d, x, vmin, vmax, nv, 5.0, 38.0,
+                                    norm=False)
+        check('dispersion norm=n matches numpy',
+              np.allclose(read_output(out), ref2, rtol=1e-6,
+                          atol=1e-6 * ref2.max()))
+    p = run(build, 'dispersion', 'vmin=200', 'vmax=400', src, out=out)
+    check('dispersion refuses a missing nv=', p.returncode != 0)
+
+    ## S2: the picker on this panel, then with a weaker second mode
+    pk  = work / 'disp_pick.rsf'
+    qo  = work / 'disp_q.rsf'
+    p = run(build, 'dispersion', *args, src, out=out)
+    p = run(build, 'pickdisp', 'corr=0.1', f'qout={qo}', out, out=pk)
+    check('pickdisp runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        picks = read_output(pk).reshape(-1)
+        check('pickdisp recovers c(f) within one bin',
+              picks.shape == (len(fk),)
+              and np.all(np.abs(picks - want) <= dv + 1e-9),
+              f'{picks[:5]} vs {want[:5]}')
+        q = read_output(qo).reshape(-1)
+        check('pickdisp qout= is the panel at the pick',
+              np.allclose(q, got.max(axis=0), rtol=1e-6))
+    c2 = 250.0 + 2.0 * f
+    with np.errstate(divide='ignore', invalid='ignore'):
+        ph2 = np.exp(-1j * 2 * np.pi * f[None, :] * x[:, None]
+                     / np.where(c2 > 0, c2, 1.0)[None, :])
+    u2 = np.fft.irfft(U + 0.3 * w[None, :] * ph2, n, axis=-1).astype('=f4')
+    src2 = work / 'disp_in2.rsf'
+    write_input(src2, u2, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nx, dx, 0.0, 'Offset', 'm')])
+    p = run(build, 'dispersion', *args, src2, out=out)
+    p = run(build, 'pickdisp', 'corr=0.1', out, out=pk)
+    check('pickdisp with a weaker second mode runs', p.returncode == 0,
+          p.stderr)
+    if p.returncode == 0:
+        picks = read_output(pk).reshape(-1)
+        check('pickdisp corridor follows the stronger mode',
+              np.all(np.abs(picks - want) <= 2 * dv + 1e-9),
+              f'max miss {np.abs(picks - want).max()}')
+    p = run(build, 'pickdisp', 'corr=0.1', 'qmin=2', out, out=pk)
+    check('pickdisp qmin= above the panel ends the curve at once',
+          p.returncode == 0 and np.count_nonzero(read_output(pk)) <= 1)
+
+
+def beamsteer_ref(win, d, xy, x0, pmax, npnt, flo=None, fhi=None):
+    n  = win.shape[-1]
+    U  = np.fft.rfft(win.astype('=f8'), axis=-1)
+    f  = np.fft.rfftfreq(n, d)
+    m  = np.ones(len(f), dtype=bool)
+    if flo is not None:
+        m &= f >= flo
+    if fhi is not None:
+        m &= f <= fhi
+    U  = U[:, m]
+    f  = f[m]
+    dxy = xy - x0
+    E  = np.sum(np.abs(U) ** 2) / win.shape[0]
+    p  = np.linspace(-pmax, pmax, npnt)
+    S  = np.empty((npnt, npnt))                    # [py, px]
+    for iy, py in enumerate(p):
+        for ix, px in enumerate(p):
+            tau = dxy[:, 0] * px + dxy[:, 1] * py
+            B = (U * np.exp(1j * 2 * np.pi * f[None, :] * tau[:, None])
+                 ).sum(axis=0) / win.shape[0]
+            S[iy, ix] = np.sum(np.abs(B) ** 2) / E
+    return S, p
+
+
+def test_beamsteer(build, work):
+    n, d = 512, 0.004
+    gx, gy = np.meshgrid(np.arange(4) * 50.0, np.arange(4) * 50.0)
+    xy = np.column_stack([gx.ravel(), gy.ravel()])          # [m]
+    nr = len(xy)
+    x0 = xy.mean(axis=0)
+    f, w = sw_band_spectrum(n, d, 5.0, 30.0)
+    pv = np.array([3.0e-4, -2.0e-4])                       # [s/m]
+    wins = []
+    for sgn in (1.0, -1.0):
+        tau = (xy - x0) @ (sgn * pv) + 0.6                 # [s] delays
+        U = w[None, :] * np.exp(-1j * 2 * np.pi * f[None, :] * tau[:, None])
+        wins.append(np.fft.irfft(U, n, axis=-1))
+    arr = np.stack(wins).astype('=f4')
+    src = work / 'bs_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(n, d, 0.0, 'Time', 's'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None),
+        rsf.Axis(2, 1.0, 0.0, 'Window', None)])
+    rf = work / 'bs_recs.rsf'
+    write_input(rf, xy.astype('=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(nr, 1.0, 0.0, 'Receiver', None)])
+    out = work / 'bs_out.rsf'
+    pmax, npnt = 5.0e-4, 21
+    p = run(build, 'beamsteer', f'recs={rf}', f'pmax={pmax}',
+            f'np={npnt}', src, out=out)
+    check('beamsteer runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(out)
+    ref0, pg = beamsteer_ref(arr[0], d, xy, x0, pmax, npnt)
+    ref1, _  = beamsteer_ref(arr[1], d, xy, x0, pmax, npnt)
+    check('beamsteer matches its numpy construction',
+          got.shape == (2, npnt, npnt)
+          and np.allclose(got[0], ref0, rtol=1e-6, atol=1e-6)
+          and np.allclose(got[1], ref1, rtol=1e-6, atol=1e-6),
+          f'{got.shape} max diff {np.abs(got[0] - ref0).max()}')
+    iy, ix = np.unravel_index(got[0].argmax(), got[0].shape)
+    jx = int(round((pv[0] + pmax) / (pg[1] - pg[0])))
+    jy = int(round((pv[1] + pmax) / (pg[1] - pg[0])))
+    check('beamsteer peaks at the plane wave slowness',
+          (ix, iy) == (jx, jy), f'({ix}, {iy}) vs ({jx}, {jy})')
+    check('beamsteer semblance is one at the peak',
+          abs(got[0][iy, ix] - 1.0) <= 1e-6, f'{got[0][iy, ix]}')
+    iy1, ix1 = np.unravel_index(got[1].argmax(), got[1].shape)
+    check('beamsteer reversed wave peaks at minus p',
+          (ix1, iy1) == (npnt - 1 - jx, npnt - 1 - jy),
+          f'({ix1}, {iy1})')
+    g = rsf.RsfFile(out)
+    check('beamsteer axes',
+          g.axes[0].n == npnt and g.axes[0].o == -pmax
+          and g.axes[0].unit == 's/m' and g.axes[2].n == 2, repr(g.axes))
+    p = run(build, 'beamsteer', f'recs={rf}', f'pmax={pmax}',
+            f'np={npnt}', 'stack=y', src, out=out)
+    check('beamsteer stack=y sums the windows',
+          p.returncode == 0 and np.allclose(read_output(out), got.sum(axis=0),
+                                            rtol=1e-6, atol=1e-6))
+    p = run(build, 'beamsteer', f'recs={rf}', f'pmax={pmax}',
+            f'np={npnt}', 'ref=0', src, out=out)
+    check('beamsteer ref= drops out of the semblance',
+          p.returncode == 0 and np.allclose(read_output(out), got,
+                                            rtol=1e-5, atol=1e-6))
+    p = run(build, 'beamsteer', f'recs={rf}', f'pmax={pmax}', 'np=20',
+            src, out=out)
+    check('beamsteer refuses an even np=', p.returncode != 0)
+    p = run(build, 'beamsteer', f'pmax={pmax}', src, out=out)
+    check('beamsteer refuses a missing recs=', p.returncode != 0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -2823,6 +3066,8 @@ def main():
         test_winselect(build, work)
         test_deburst(build, work)
         test_psd(build, work)
+        test_dispersion(build, work)
+        test_beamsteer(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed',
