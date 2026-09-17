@@ -179,8 +179,8 @@ int gb_tool_pickdisp(int argc, char **argv)
     total = gb_size(in);
     npan  = (int)(total / ((int64_t)nk * nv));
     data  = malloc((size_t)total * sizeof *data);
-    pick  = calloc((size_t)nk * npan, sizeof *pick);
-    qual  = calloc((size_t)nk * npan, sizeof *qual);
+    pick  = calloc((size_t)nk * (size_t)npan, sizeof *pick);
+    qual  = calloc((size_t)nk * (size_t)npan, sizeof *qual);
     if (data == NULL || pick == NULL || qual == NULL) {
         rc = fail_msg("out of memory");
         goto done;
@@ -247,7 +247,7 @@ int gb_tool_pickdisp(int argc, char **argv)
             goto done;
         }
     }
-    if (gb_write_floats(out, pick, (size_t)nk * npan, &e) < 0) {
+    if (gb_write_floats(out, pick, (size_t)nk * (size_t)npan, &e) < 0) {
         rc = gbcli_fail("pickdisp", &e);
         goto done;
     }
@@ -256,7 +256,7 @@ int gb_tool_pickdisp(int argc, char **argv)
         if (qf == NULL) { rc = gbcli_fail("pickdisp", &e); goto done; }
         if (gbcli_stamp(qf, gb_tool_find("pickdisp"), &a, 1, &e) != 0 ||
             gb_copy_meta(out, qf, &e) != 0 ||
-            gb_write_floats(qf, qual, (size_t)nk * npan, &e) < 0) {
+            gb_write_floats(qf, qual, (size_t)nk * (size_t)npan, &e) < 0) {
             rc = gbcli_fail("pickdisp", &e);
             goto done;
         }
