@@ -381,6 +381,7 @@ def detrend(
     taper=None,
     subtract=None,
     trendout=None,
+    mem=None,
 ):
     '''Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes. see docs/tools/detrend.md.'''
     return _pack('detrend', {
@@ -392,6 +393,7 @@ def detrend(
         'taper': taper,
         'subtract': subtract,
         'trendout': trendout,
+        'mem': mem,
     })
 
 

@@ -46,7 +46,7 @@ _gb_params() {
     dd) echo "type= form= data_format=" ;;
     deburst) echo "domain= pct= thresh= clip= back= rect= ratio= niter= tol=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
-    detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout=" ;;
+    detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout= mem=" ;;
     dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
     dispersion) echo "vmin= vmax= nv= fmin= fmax= x= norm= fnorm= pad=" ;;

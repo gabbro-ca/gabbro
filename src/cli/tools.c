@@ -809,9 +809,15 @@ static const gb_param params_detrend[] = {
     { "taper",    "float",  "0",
       "cosine taper at both ends, in axis-1 units, on the copy the "
       "trend is estimated from" },
-    { "subtract", "bool",   "true",   "y writes the residual, n the trend" },
+    { "subtract", "bool",   "true",
+      "y writes the residual, n the trend" },
     { "trendout", "string", NULL,
       "where to write the trend beside the residual" },
+    { "mem",      "float",  "70 percent of the memory limit",
+      "gigabytes the tool may hold at once, which sets how many "
+      "traces it detrends in parallel (each thread holds three "
+      "double copies of a trace); the default is 70 percent of the "
+      "tightest of the cgroup, SLURM, and node limits" },
 };
 static const char desc_detrend[] =
     "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
@@ -831,8 +837,9 @@ static const char desc_detrend[] =
     "shorter than two knots is refused. To detrend a station's hourly\n"
     "windows as one series, put the windows onto axis 1 first, which is\n"
     "a relabel when they are contiguous. Traces stream through, so the\n"
-    "input may be larger than memory. Float data only; run dd first for\n"
-    "anything else.\n";
+    "input may be larger than memory, and are detrended in parallel, as\n"
+    "many at once as mem= allows, the same bytes at any thread count.\n"
+    "Float data only; run dd first for anything else.\n";
 static const char *const usage_detrend[] = {
     "" GB_CLI_PREFIX "detrend knot=120 [smooth=60] [type=spline] [npass=1] [conv=1e-4] [taper=0] [subtract=y] [trendout=trend.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "detrend type=gauss smooth=60 < in.rsf > out.rsf",

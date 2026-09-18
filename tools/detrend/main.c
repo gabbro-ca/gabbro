@@ -30,6 +30,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -162,22 +166,223 @@ static int gauss_running(const double *v, int n, double sig, double *out,
     return 0;
 }
 
+/* the gaussian weights of every knot, tabulated once: they depend on
+ * the knot and the width, never on the trace, and the exponential
+ * was the cost of the spline path. the sums run in the order
+ * gauss_mean_at runs them, so the mean is the same to the bit. */
+struct ktab {
+    int     *lo;        /* the first sample of knot k's window */
+    int     *cnt;       /* the samples in it */
+    int64_t *off;       /* where its weights start */
+    double  *ws;        /* its weight sum */
+    double  *w;         /* the weights of every knot, end to end */
+};
+
+#define KTAB_MAX ((int64_t)1 << 25)     /* [doubles] the largest table */
+
+static void ktab_free(struct ktab *t)
+{
+    if (t == NULL) return;
+    free(t->lo);
+    free(t->cnt);
+    free(t->off);
+    free(t->ws);
+    free(t->w);
+    free(t);
+}
+
+/* the window of knot c: the samples within three widths, clipped */
+static void knot_window(double c, double sig, int n, int *lo, int *hi)
+{
+    *lo = (int)floor(c - 3.0 * sig);
+    *hi = (int)ceil (c + 3.0 * sig);
+    if (*lo < 0) *lo = 0;
+    if (*hi > n - 1) *hi = n - 1;
+}
+
+/* the table for knots x[k] of width sig over n samples: NULL when it
+ * would be too large, the caller then summing on the fly, or when
+ * memory ran out, which *oom tells apart. the knots at whole samples
+ * (a knot spacing that is a multiple of d1, the usual case) share
+ * one row, since their weight is a function of the offset i - c
+ * alone and i - c is exact; any other knot gets a row of its own. */
+static struct ktab *ktab_make(const double *x, int nk, int n, double sig,
+                              int *oom)
+{
+    struct ktab *t;
+    int64_t      tot = 0, shared, jmin = 0, jmax = -1, m;
+    int          k, i, lo, hi;
+
+    *oom = 0;
+    for (k = 0; k < nk; k++) {
+        knot_window(x[k], sig, n, &lo, &hi);
+        if (x[k] == floor(x[k])) {
+            int64_t jl = lo - (int64_t)x[k], jh = hi - (int64_t)x[k];
+
+            if (jmax < jmin || jl < jmin) jmin = jl;
+            if (jmax < jmin || jh > jmax) jmax = jh;
+        } else {
+            tot += hi - lo + 1;
+        }
+    }
+    shared = jmax >= jmin ? jmax - jmin + 1 : 0;
+    tot   += shared;
+    if (tot > KTAB_MAX) return NULL;
+    t = calloc(1, sizeof *t);
+    if (t == NULL) { *oom = 1; return NULL; }
+    t->lo  = malloc((size_t)nk * sizeof *t->lo);
+    t->cnt = malloc((size_t)nk * sizeof *t->cnt);
+    t->off = malloc((size_t)nk * sizeof *t->off);
+    t->ws  = malloc((size_t)nk * sizeof *t->ws);
+    t->w   = malloc((size_t)tot * sizeof *t->w);
+    if (t->lo == NULL || t->cnt == NULL || t->off == NULL ||
+        t->ws == NULL || t->w == NULL) {
+        ktab_free(t);
+        *oom = 1;
+        return NULL;
+    }
+    for (m = 0; m < shared; m++) {
+        double u = (double)(jmin + m) / sig;
+
+        t->w[m] = exp(-0.5 * u * u);
+    }
+    tot = shared;
+    for (k = 0; k < nk; k++) {
+        double c  = x[k];
+        double ws = 0.0;
+
+        knot_window(c, sig, n, &lo, &hi);
+        t->lo[k]  = lo;
+        t->cnt[k] = hi - lo + 1;
+        if (c == floor(c)) {
+            t->off[k] = (lo - (int64_t)c) - jmin;
+        } else {
+            t->off[k] = tot;
+            for (i = lo; i <= hi; i++) {
+                double u = (i - c) / sig;
+
+                t->w[tot++] = exp(-0.5 * u * u);
+            }
+        }
+        for (m = 0; m < t->cnt[k]; m++) ws += t->w[t->off[k] + m];
+        t->ws[k] = ws;
+    }
+    return t;
+}
+
+/* the bytes a table holds */
+static int64_t ktab_bytes(const struct ktab *t, int nk)
+{
+    int64_t n = 0;
+    int     k;
+
+    if (t == NULL) return 0;
+    for (k = 0; k < nk; k++)
+        if (t->off[k] + t->cnt[k] > n) n = t->off[k] + t->cnt[k];
+    return n * (int64_t)sizeof *t->w +
+           nk * (int64_t)(sizeof *t->lo + sizeof *t->cnt +
+                          sizeof *t->off + sizeof *t->ws);
+}
+
+/* gauss_mean_at for knot k, from the table */
+static double gauss_mean_tab(const double *v, const struct ktab *t, int k)
+{
+    const double *w  = t->w + t->off[k];
+    const double *vv = v + t->lo[k];
+    double        vs = 0.0;
+    int           i;
+
+    for (i = 0; i < t->cnt[k]; i++) vs += w[i] * vv[i];
+    return t->ws[k] > 0.0 ? vs / t->ws[k] : 0.0;
+}
+
+/* what every thread needs of its own */
+struct scratch {
+    double   *work, *trend, *total;
+    double   *ky, *km, *krhs, *ksub, *kdg;
+    double   *bufa, *bufb, *bufk;
+    rfft_plan plan;
+};
+
+/* what every trace shares, read only */
+struct setup {
+    int                type, nin, nk, nfft, ntap, npass, subtract;
+    double             conv, sig;
+    const double      *kx;
+    const struct ktab *tab;
+};
+
+/* one trace: the trend estimated and removed npass times, the
+ * residual (or the trend) into res, the trend into tres when asked.
+ * res may be the trace itself. */
+static int detrend_trace(const float *trace, float *res, float *tres,
+                         const struct setup *s, struct scratch *sc)
+{
+    double *work = sc->work, *trend = sc->trend, *total = sc->total;
+    double  drms = 0.0;
+    int     i, k, p;
+
+    for (i = 0; i < s->nin; i++) {
+        work[i]  = trace[i];
+        total[i] = 0.0;
+        drms    += work[i] * work[i];
+    }
+    drms = sqrt(drms / s->nin);
+    for (p = 0; p < s->npass; p++) {
+        double trms = 0.0;
+
+        /* the copy the trend is estimated from, tapered */
+        memcpy(trend, work, (size_t)s->nin * sizeof *trend);
+        for (i = 0; i < s->ntap; i++) {
+            double w = 0.5 * (1.0 - cos(M_PI * (i + 0.5) / s->ntap));
+
+            trend[i]              *= w;
+            trend[s->nin - 1 - i] *= w;
+        }
+        if (s->type == TYPE_SPLINE) {
+            for (k = 0; k < s->nk; k++)
+                sc->ky[k] = s->tab != NULL
+                          ? gauss_mean_tab(trend, s->tab, k)
+                          : gauss_mean_at(trend, s->nin, s->kx[k], s->sig);
+            natural_spline(s->kx, sc->ky, s->nk, s->nin, trend, sc->km,
+                           sc->krhs, sc->ksub, sc->kdg);
+        } else {
+            if (gauss_running(trend, s->nin, s->sig, trend, sc->bufa,
+                              sc->bufb, sc->bufk, sc->plan, s->nfft) != 0)
+                return -1;
+        }
+        for (i = 0; i < s->nin; i++) {
+            work[i]  -= trend[i];
+            total[i] += trend[i];
+            trms     += trend[i] * trend[i];
+        }
+        trms = sqrt(trms / s->nin);
+        if (s->conv > 0.0 && drms > 0.0 && trms / drms < s->conv) break;
+    }
+    for (i = 0; i < s->nin; i++)
+        res[i] = (float)(s->subtract ? work[i] : total[i]);
+    if (tres != NULL)
+        for (i = 0; i < s->nin; i++) tres[i] = (float)total[i];
+    return 0;
+}
+
 int gb_tool_detrend(int argc, char **argv)
 {
-    gb_args     a;
-    gb_error    e;
-    gb_file    *in = NULL, *out = NULL, *tf = NULL;
-    float      *trace = NULL;
-    double     *work = NULL, *trend = NULL, *total = NULL;
-    double     *kx = NULL, *ky = NULL, *km = NULL, *krhs = NULL, *ksub = NULL, *kdg = NULL;
-    double     *bufa = NULL, *bufb = NULL, *bufk = NULL;
-    rfft_plan   plan = NULL;
-    const char *tpath, *ts;
-    gb_axis     ax1;
-    double      knot, smooth, conv, taper, dt;
-    int         type, npass, subtract, nin, nk, nfft = 0, ntap;
-    int64_t     ntr, tr;
-    int         i, k, p, rc = 0;
+    gb_args         a;
+    gb_error        e;
+    gb_file        *in = NULL, *out = NULL, *tf = NULL;
+    float          *data = NULL, *tout = NULL;
+    double         *kx = NULL;
+    struct ktab    *tab = NULL;
+    struct scratch *scr = NULL;
+    struct setup    s;
+    const char     *tpath, *ts;
+    gb_axis         ax1;
+    double          knot, smooth, conv, taper, dt, sig;
+    int             type, npass, subtract, nin, nk, nfft = 0, ntap;
+    int             nthr = 1, nblk, tpt, t;
+    int64_t         ntr, tr, budget, fixed, per_thread, per_trace, avail;
+    int             k, rc = 0;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find("detrend"), argc, argv, &e) != 0) {
@@ -209,6 +414,8 @@ int gb_tool_detrend(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    budget = gbcli_mem_budget(&a, "detrend");
+    if (budget < 0) { gbcli_free(&a); return 1; }
     npass    = gbcli_int  (&a, "npass", 1);
     conv     = gbcli_float(&a, "conv", 1e-4);
     taper    = gbcli_float(&a, "taper", 0.0);
@@ -274,40 +481,103 @@ int gb_tool_detrend(int argc, char **argv)
         nk = 0;
     }
 
-    trace = malloc((size_t)nin * sizeof *trace);
-    work  = malloc((size_t)nin * sizeof *work);
-    trend = malloc((size_t)nin * sizeof *trend);
-    total = malloc((size_t)nin * sizeof *total);
-    if (trace == NULL || work == NULL || trend == NULL || total == NULL) {
-        rc = fail_msg("out of memory");
-        goto done;
-    }
+    /* a block of traces in memory at a time, a few per thread,
+     * detrended in parallel with a scratch set, and for gauss a
+     * plan, per thread. a trace may be a station's year, so the
+     * thread count and the block are what mem= allows: each thread
+     * holds three double copies of a trace, and never fewer than
+     * one thread and one trace, which is what ran before. */
+    sig = smooth / dt;
     if (type == TYPE_SPLINE) {
+        int oom;
+
         kx = malloc((size_t)nk * sizeof *kx);
-        ky = malloc((size_t)nk * sizeof *ky);
-        km = malloc((size_t)nk * sizeof *km);
-        krhs = malloc((size_t)nk * sizeof *krhs);
-        ksub = malloc((size_t)nk * sizeof *ksub);
-        kdg  = malloc((size_t)nk * sizeof *kdg);
-        if (kx == NULL || ky == NULL || km == NULL || krhs == NULL || ksub == NULL || kdg == NULL) {
-            rc = fail_msg("out of memory");
-            goto done;
-        }
+        if (kx == NULL) { rc = fail_msg("out of memory"); goto done; }
         for (k = 0; k < nk - 1; k++) kx[k] = k * knot / dt;
         kx[nk - 1] = (double)(nin - 1);
         if (kx[nk - 1] < kx[nk - 2] + 0.5) kx[nk - 2] = 0.5 * (kx[nk - 3 >= 0 ? nk - 3 : 0] + kx[nk - 1]);
+        if (sig > 0.0) {
+            tab = ktab_make(kx, nk, nin, sig, &oom);
+            if (oom) { rc = fail_msg("out of memory"); goto done; }
+        }
     } else {
         nfft = 1;
         while (nfft < 2 * nin) nfft *= 2;
-        bufa = malloc((size_t)nfft * sizeof *bufa);
-        bufb = malloc((size_t)nfft * sizeof *bufb);
-        bufk = malloc((size_t)nfft * sizeof *bufk);
-        plan = make_rfft_plan((size_t)nfft);
-        if (bufa == NULL || bufb == NULL || bufk == NULL || plan == NULL) {
+    }
+    fixed      = ktab_bytes(tab, nk) + nk * (int64_t)sizeof *kx;
+    per_thread = 3 * (int64_t)nin * (int64_t)sizeof(double)
+               + (type == TYPE_SPLINE
+                  ? 5 * (int64_t)nk * (int64_t)sizeof(double)
+                  : 4 * (int64_t)nfft * (int64_t)sizeof(double));
+    per_trace  = (tpath != NULL ? 2 : 1) * (int64_t)nin * (int64_t)sizeof *data;
+    avail      = budget - fixed;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    if (nthr > ntr) nthr = (int)ntr;
+    if (nthr > avail / (per_thread + per_trace))
+        nthr = (int)(avail / (per_thread + per_trace));
+    if (nthr < 1) nthr = 1;
+    tpt = 4;
+    if (tpt > (avail - nthr * per_thread) / (nthr * per_trace))
+        tpt = (int)((avail - nthr * per_thread) / (nthr * per_trace));
+    if (tpt < 1) tpt = 1;
+    nblk = nthr * tpt;
+    if (nblk > ntr) nblk = (int)ntr;
+    data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
+    scr  = calloc((size_t)nthr, sizeof *scr);
+    if (data == NULL || scr == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    if (tpath != NULL) {
+        tout = malloc((size_t)nblk * (size_t)nin * sizeof *tout);
+        if (tout == NULL) { rc = fail_msg("out of memory"); goto done; }
+    }
+    for (t = 0; t < nthr; t++) {
+        struct scratch *sc = scr + t;
+
+        sc->work  = malloc((size_t)nin * sizeof *sc->work);
+        sc->trend = malloc((size_t)nin * sizeof *sc->trend);
+        sc->total = malloc((size_t)nin * sizeof *sc->total);
+        if (sc->work == NULL || sc->trend == NULL || sc->total == NULL) {
             rc = fail_msg("out of memory");
             goto done;
         }
+        if (type == TYPE_SPLINE) {
+            sc->ky   = malloc((size_t)nk * sizeof *sc->ky);
+            sc->km   = malloc((size_t)nk * sizeof *sc->km);
+            sc->krhs = malloc((size_t)nk * sizeof *sc->krhs);
+            sc->ksub = malloc((size_t)nk * sizeof *sc->ksub);
+            sc->kdg  = malloc((size_t)nk * sizeof *sc->kdg);
+            if (sc->ky == NULL || sc->km == NULL || sc->krhs == NULL ||
+                sc->ksub == NULL || sc->kdg == NULL) {
+                rc = fail_msg("out of memory");
+                goto done;
+            }
+        } else {
+            sc->bufa = malloc((size_t)nfft * sizeof *sc->bufa);
+            sc->bufb = malloc((size_t)nfft * sizeof *sc->bufb);
+            sc->bufk = malloc((size_t)nfft * sizeof *sc->bufk);
+            sc->plan = make_rfft_plan((size_t)nfft);
+            if (sc->bufa == NULL || sc->bufb == NULL || sc->bufk == NULL ||
+                sc->plan == NULL) {
+                rc = fail_msg("out of memory");
+                goto done;
+            }
+        }
     }
+    s.type     = type;
+    s.nin      = nin;
+    s.nk       = nk;
+    s.nfft     = nfft;
+    s.ntap     = ntap;
+    s.npass    = npass;
+    s.subtract = subtract;
+    s.conv     = conv;
+    s.sig      = sig;
+    s.kx       = kx;
+    s.tab      = tab;
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("detrend", &e); goto done; }
@@ -326,72 +596,70 @@ int gb_tool_detrend(int argc, char **argv)
         }
     }
 
-    for (tr = 0; tr < ntr; tr++) {
-        double drms = 0.0;
+    for (tr = 0; tr < ntr; tr += nblk) {
+        const int nb  = ntr - tr < nblk ? (int)(ntr - tr) : nblk;
+        int       bad = 0;
+        int       b;
 
-        if (gb_read_floats(in, trace, (size_t)nin, &e) < nin) {
+        if (gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e) <
+            (ssize_t)nb * nin) {
             rc = gb_error_ok(&e) ? fail_msg("the input ended early") : gbcli_fail("detrend", &e);
             goto done;
         }
-        for (i = 0; i < nin; i++) {
-            work[i]  = trace[i];
-            total[i] = 0.0;
-            drms    += work[i] * work[i];
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static) num_threads(nthr)
+#endif
+        for (b = 0; b < nb; b++) {
+            float *row = data + (size_t)b * (size_t)nin;
+            int    th  = 0;
+
+#ifdef _OPENMP
+            th = omp_get_thread_num();
+#endif
+            if (detrend_trace(row, row,
+                              tout ? tout + (size_t)b * (size_t)nin : NULL,
+                              &s, scr + th) != 0)
+                bad = 1;
         }
-        drms = sqrt(drms / nin);
-        for (p = 0; p < npass; p++) {
-            double trms = 0.0;
-
-            /* the copy the trend is estimated from, tapered */
-            memcpy(trend, work, (size_t)nin * sizeof *trend);
-            for (i = 0; i < ntap; i++) {
-                double w = 0.5 * (1.0 - cos(M_PI * (i + 0.5) / ntap));
-
-                trend[i]           *= w;
-                trend[nin - 1 - i] *= w;
-            }
-            if (type == TYPE_SPLINE) {
-                double sig = smooth / dt;
-
-                for (k = 0; k < nk; k++) ky[k] = gauss_mean_at(trend, nin, kx[k], sig);
-                natural_spline(kx, ky, nk, nin, trend, km, krhs, ksub, kdg);
-            } else {
-                if (gauss_running(trend, nin, smooth / dt, trend, bufa, bufb, bufk,
-                                  plan, nfft) != 0) {
-                    rc = fail_msg("the transform failed (out of memory)");
-                    goto done;
-                }
-            }
-            for (i = 0; i < nin; i++) {
-                work[i]  -= trend[i];
-                total[i] += trend[i];
-                trms     += trend[i] * trend[i];
-            }
-            trms = sqrt(trms / nin);
-            if (conv > 0.0 && drms > 0.0 && trms / drms < conv) break;
+        if (bad) {
+            rc = fail_msg("the transform failed (out of memory)");
+            goto done;
         }
-        for (i = 0; i < nin; i++) trace[i] = (float)(subtract ? work[i] : total[i]);
-        if (gb_write_floats(out, trace, (size_t)nin, &e) < 0) {
+        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
             rc = gbcli_fail("detrend", &e);
             goto done;
         }
-        if (tf != NULL) {
-            for (i = 0; i < nin; i++) trace[i] = (float)total[i];
-            if (gb_write_floats(tf, trace, (size_t)nin, &e) < 0) {
-                rc = gbcli_fail("detrend", &e);
-                goto done;
-            }
+        if (tf != NULL &&
+            gb_write_floats(tf, tout, (size_t)nb * (size_t)nin, &e) < 0) {
+            rc = gbcli_fail("detrend", &e);
+            goto done;
         }
     }
 
 done:
-    free(trace);
-    free(work);
-    free(trend);
-    free(total);
-    free(kx); free(ky); free(km); free(krhs); free(ksub); free(kdg);
-    free(bufa); free(bufb); free(bufk);
-    if (plan) destroy_rfft_plan(plan);
+    free(data);
+    free(tout);
+    free(kx);
+    ktab_free(tab);
+    if (scr != NULL) {
+        for (t = 0; t < nthr; t++) {
+            struct scratch *sc = scr + t;
+
+            free(sc->work);
+            free(sc->trend);
+            free(sc->total);
+            free(sc->ky);
+            free(sc->km);
+            free(sc->krhs);
+            free(sc->ksub);
+            free(sc->kdg);
+            free(sc->bufa);
+            free(sc->bufb);
+            free(sc->bufk);
+            if (sc->plan) destroy_rfft_plan(sc->plan);
+        }
+        free(scr);
+    }
     gb_close(in, &e);
     gb_close(tf, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("detrend", &e);
