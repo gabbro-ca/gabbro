@@ -26,6 +26,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -68,22 +72,37 @@ static void scale_half(double *hc, const double *h, int n)
     if (n % 2 == 0) hc[n - 1] *= h[n / 2];
 }
 
+/* one trace filtered in place: transform, scale the bins, transform
+ * back. hc is this thread's scratch. */
+static int filter_trace(float *trace, const double *h, double *hc,
+                        rfft_plan plan, int nin)
+{
+    int i;
+
+    for (i = 0; i < nin; i++) hc[i] = trace[i];
+    if (rfft_forward(plan, hc, 1.0) != 0) return -1;
+    scale_half(hc, h, nin);
+    if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) return -1;
+    for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
+    return 0;
+}
+
 int gb_tool_bandpass(int argc, char **argv)
 {
-    gb_args   a;
-    gb_error  e;
-    gb_file  *in   = NULL;
-    gb_file  *out  = NULL;
-    float    *data = NULL;
-    double   *hc   = NULL;
-    double   *h    = NULL;
-    rfft_plan plan = NULL;
-    gb_axis   ax1;
-    double    flo, fhi, nyq;
-    int       nlo, nhi, nin, nc, k, i;
-    int64_t   total, ntr, tr;
-    ssize_t   got;
-    int       rc = 0;
+    gb_args    a;
+    gb_error   e;
+    gb_file   *in   = NULL;
+    gb_file   *out  = NULL;
+    float     *data = NULL;
+    double    *hc   = NULL;
+    double    *h    = NULL;
+    rfft_plan *plan = NULL;
+    gb_axis    ax1;
+    double     flo, fhi, nyq;
+    int        nlo, nhi, nin, nc, k, nthr, nblk, t;
+    int64_t    total, ntr, tr;
+    ssize_t    got;
+    int        rc = 0;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find("bandpass"), argc, argv, &e) != 0) {
@@ -169,17 +188,28 @@ int gb_tool_bandpass(int argc, char **argv)
         rc = fail_msg("the input holds nothing to filter");
         goto done;
     }
-    /* one trace in memory at a time: a raw day of a dense array is
-     * larger than the node it runs on. */
+    /* a block of traces in memory at a time, a few per thread (a raw
+     * day of a dense array is larger than the node it runs on),
+     * filtered in parallel with a plan and a scratch row per thread. */
     ntr  = total / nin;
     nc   = nin / 2 + 1;
-    data = malloc((size_t)nin * sizeof *data);
-    hc   = malloc((size_t)nin * sizeof *hc);
+    nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    nblk = 4 * nthr;
+    if (nblk > ntr) nblk = (int)ntr;
+    data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
+    hc   = malloc((size_t)nthr * (size_t)nin * sizeof *hc);
     h    = malloc((size_t)nc * sizeof *h);
-    plan = make_rfft_plan((size_t)nin);
+    plan = calloc((size_t)nthr, sizeof *plan);
     if (data == NULL || hc == NULL || h == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    for (t = 0; t < nthr; t++) {
+        plan[t] = make_rfft_plan((size_t)nin);
+        if (plan[t] == NULL) { rc = fail_msg("out of memory"); goto done; }
     }
 
     for (k = 0; k < nc; k++)
@@ -197,25 +227,36 @@ int gb_tool_bandpass(int argc, char **argv)
         goto done;
     }
 
-    for (tr = 0; tr < ntr; tr++) {
-        got = gb_read_floats(in, data, (size_t)nin, &e);
+    for (tr = 0; tr < ntr; tr += nblk) {
+        const int nb  = ntr - tr < nblk ? (int)(ntr - tr) : nblk;
+        int       bad = 0;
+        int       b;
+
+        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
         if (got < 0) { rc = gbcli_fail("bandpass", &e); goto done; }
-        if (got < (ssize_t)nin) {
+        if (got < (ssize_t)nb * nin) {
             rc = fail_msg("the input ended early");
             goto done;
         }
-        for (i = 0; i < nin; i++) hc[i] = data[i];
-        if (rfft_forward(plan, hc, 1.0) != 0) {
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (b = 0; b < nb; b++) {
+            int th = 0;
+
+#ifdef _OPENMP
+            th = omp_get_thread_num();
+#endif
+            if (filter_trace(data + (size_t)b * (size_t)nin, h,
+                             hc + (size_t)th * (size_t)nin, plan[th],
+                             nin) != 0)
+                bad = 1;
+        }
+        if (bad) {
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        scale_half(hc, h, nin);
-        if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) {
-            rc = fail_msg("the transform failed (out of memory)");
-            goto done;
-        }
-        for (i = 0; i < nin; i++) data[i] = (float)hc[i];
-        if (gb_write_floats(out, data, (size_t)nin, &e) < 0) {
+        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
             rc = gbcli_fail("bandpass", &e);
             goto done;
         }
@@ -225,7 +266,10 @@ done:
     free(data);
     free(hc);
     free(h);
-    if (plan) destroy_rfft_plan(plan);
+    if (plan) {
+        for (t = 0; t < nthr; t++) if (plan[t]) destroy_rfft_plan(plan[t]);
+        free(plan);
+    }
     gb_close(in, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("bandpass", &e);
     gbcli_free(&a);
