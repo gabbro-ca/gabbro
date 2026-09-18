@@ -34,6 +34,10 @@
 
 #include <unistd.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -63,6 +67,16 @@ static FILE *spill_open(void)
     if (fp == NULL) close(fd);
     unlink(path);
     return fp;
+}
+
+/* the rms of one window, the squares summed in order */
+static double window_rms(const float *win, int64_t per)
+{
+    double  ss = 0.0;
+    int64_t i;
+
+    for (i = 0; i < per; i++) ss += (double)win[i] * (double)win[i];
+    return sqrt(ss / (double)per);
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -105,7 +119,8 @@ int gb_tool_winselect(int argc, char **argv)
     double     *stt   = NULL;
     double      keep, level;
     int         nd, ax, nwin, kept, w, lta, stalta, whole, stream;
-    int64_t     total, per, i, budget;
+    int         nthr, nblk;
+    int64_t     total, per, budget;
     ssize_t     got;
     int         rc = 0;
 
@@ -207,7 +222,20 @@ int gb_tool_winselect(int argc, char **argv)
             goto done;
         }
     }
-    data = malloc((size_t)(whole ? total : per) * sizeof *data);
+    /* the ranking pass sums a window per thread at a time, in
+     * parallel, within mem=; a pipe held whole sums all of its
+     * windows at once. the copying pass moves one window. */
+    nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    nblk = nthr;
+    if (nblk > nwin) nblk = nwin;
+    if (nblk > budget / (per * (int64_t)sizeof *data))
+        nblk = (int)(budget / (per * (int64_t)sizeof *data));
+    if (nblk < 1) nblk = 1;
+    if (whole) nblk = nwin;
+    data = malloc((size_t)(whole ? total : nblk * per) * sizeof *data);
     rms  = malloc((size_t)nwin * sizeof *rms);
     srt  = malloc((size_t)nwin * sizeof *srt);
     rmsf = malloc((size_t)nwin * sizeof *rmsf);
@@ -245,24 +273,28 @@ int gb_tool_winselect(int argc, char **argv)
         }
     }
 
-    for (w = 0; w < nwin; w++) {
-        const float *win = whole ? data + (int64_t)w * per : data;
-        double       ss  = 0.0;
+    for (w = 0; w < nwin; w += nblk) {
+        const int nb   = nwin - w < nblk ? nwin - w : nblk;
+        float    *base = whole ? data + (int64_t)w * per : data;
+        int       b;
 
-        got = gb_read_floats(in, whole ? data + (int64_t)w * per : data,
-                             (size_t)per, &e);
+        got = gb_read_floats(in, base, (size_t)nb * (size_t)per, &e);
         if (got < 0) { rc = gbcli_fail("winselect", &e); goto done; }
-        if (got < (ssize_t)per) {
+        if (got < (ssize_t)(nb * per)) {
             rc = fail_msg("the input ended early");
             goto done;
         }
         if (spill != NULL &&
-            fwrite(data, sizeof *data, (size_t)per, spill) != (size_t)per) {
+            fwrite(base, sizeof *data, (size_t)nb * (size_t)per, spill) !=
+            (size_t)nb * (size_t)per) {
             rc = fail_msg("cannot write the scratch file");
             goto done;
         }
-        for (i = 0; i < per; i++) ss += (double)win[i] * (double)win[i];
-        rms[w]  = sqrt(ss / (double)per);
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (b = 0; b < nb; b++)
+            rms[w + b] = window_rms(base + (size_t)b * (size_t)per, per);
     }
 
     /* the statistic ranked: the rms itself, or the rms over the mean

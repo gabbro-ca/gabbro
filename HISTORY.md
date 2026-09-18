@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0a66294` (2026-09-18) fft1: transform its block of traces in parallel
 - `c96cb66` (2026-09-18) scale: normalize a block of gathers in parallel
 - `db9d328` (2026-09-18) bandpass: filter its traces in parallel
 - `75474fb` (2026-09-17) winselect: a piped input past mem= spills to a scratch file
