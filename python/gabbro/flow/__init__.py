@@ -32,7 +32,7 @@ own.
 
     from gabbro.flow import Flow, Task, ToolInfo
 
-    f = Flow(workdir='.flow', allowlist=['OMP_NUM_THREADS'], env=os.environ)
+    f = Flow(workdir='.flow', allowlist=[], env=os.environ)
     f.tool(ToolInfo(name='window', tool_id='window@0.1',
                     binary='/usr/local/bin/gbwindow',
                     defaults={'squeeze': True}))

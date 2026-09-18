@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `aa3837e` (2026-09-18) tests: the streaming tools are the same bytes at any thread count
 - `589044c` (2026-09-18) detrend: traces in parallel within mem=, the knot weights tabulated
 - `29fc6fc` (2026-09-18) winselect: rank a window per thread in parallel
 - `0a66294` (2026-09-18) fft1: transform its block of traces in parallel

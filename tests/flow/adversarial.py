@@ -54,6 +54,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from scenarios import Result                                  # noqa: E402
+from spec import ENV_ALLOWLIST                                # noqa: E402
 from gabbro.flow import Flow, Task, ToolInfo                  # noqa: E402
 
 
@@ -66,7 +67,7 @@ class Engine:
 
     def new_flow(self, workdir):
         return Flow(workdir=workdir, env=dict(os.environ),
-                    allowlist=['OMP_NUM_THREADS'])
+                    allowlist=list(ENV_ALLOWLIST))
 
     def plan_set(self, flow, verify='stat'):
         return flow.stale(verify=verify)

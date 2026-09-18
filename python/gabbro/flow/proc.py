@@ -191,15 +191,19 @@ class ProcExecutor:
         self.flow = flow
         self.env  = {**os.environ, **(env or {})}
 
-    def _env_for(self, gpus):
-        '''the task environment, with the pool's gpu lease exported as
-        CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share a
-        card by accident. the lease never enters the task key: it
-        moves work, it cannot change bytes (the same exclusion as
-        GB_DATAPATH).'''
-        if not gpus:
-            return self.env
-        return {**self.env, 'CUDA_VISIBLE_DEVICES': ','.join(gpus)}
+    def _env_for(self, task, gpus=None):
+        '''the task environment: OMP_NUM_THREADS is the task's
+        Resources.cpus, so a task's cpus declaration is what its
+        tools use whatever the shell had, and the pool's gpu lease
+        is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share
+        a card by accident. neither enters the task key: they move
+        work, they cannot change bytes (the same exclusion as
+        GB_DATAPATH; ADR 0018).'''
+        cpus = max(1, self.flow.resources_of(task).cpus)
+        env  = {**self.env, 'OMP_NUM_THREADS': str(cpus)}
+        if gpus:
+            env['CUDA_VISIBLE_DEVICES'] = ','.join(gpus)
+        return env
 
     def _pack_arg(self, task, info):
         '''the layout argument for a tool that declares pack=; nothing
@@ -242,7 +246,7 @@ class ProcExecutor:
             return self._run_pipe(task, gpus=gpus)
         argv = self.argv(task)
         p = subprocess.run(argv, capture_output=True,
-                           env=self._env_for(gpus))
+                           env=self._env_for(task, gpus))
         if p.returncode != 0:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: {" ".join(argv)} '
@@ -294,7 +298,7 @@ class ProcExecutor:
                     p = subprocess.Popen(
                         argv, stdin=prev,
                         stdout=out if last else subprocess.PIPE,
-                        stderr=ef, env=self._env_for(gpus))
+                        stderr=ef, env=self._env_for(task, gpus))
                     if prev is not subprocess.DEVNULL:
                         prev.close()
                     prev = p.stdout
@@ -352,9 +356,10 @@ class LocalExecutor(ProcExecutor):
     '''PLAN sect. 6.5's local pool, as a concurrency budget.
 
     `jobs` is a budget of cpus; a task takes Resources.cpus of it, so
-    tasks declaring nothing count 1 each. the parallelism is the tool
-    subprocesses themselves, the threads that tend them are
-    bookkeeping.
+    tasks declaring nothing count 1 each, and runs its tools with
+    that many threads (OMP_NUM_THREADS, see _env_for). the
+    parallelism is the tool subprocesses themselves, the threads
+    that tend them are bookkeeping.
 
     `gpus` is the second budget (docs/design/gpu-device-story.md): a
     task takes Resources.gpus of it and runs holding a lease of

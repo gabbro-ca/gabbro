@@ -275,15 +275,49 @@ def body(work):
     check('cpu tasks carry no lease',
           done == 2 and ex.seen == [None, None], repr(ex.seen))
 
-    ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES, and
-    ## its absence leaves the environment alone.
+    ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES and the
+    ## task's cpus as OMP_NUM_THREADS, whatever the shell had; no
+    ## lease leaves the lease variable as the shell had it. neither
+    ## is in the default key allowlist (ADR 0018).
     from gabbro.flow.proc import ProcExecutor, detect_gpus
-    pe  = ProcExecutor(Flow(workdir=work / '.gabbro-env'))
-    env = pe._env_for(['1', '3'])
+    from gabbro.flow.cli import DEFAULT_ALLOWLIST
+    from gabbro.flow import keys
+    eflow = Flow(workdir=work / '.gabbro-env')
+    pe    = ProcExecutor(eflow, env={'OMP_NUM_THREADS': '64'})
+    t4    = Task(name='t4', tool='x', inputs=[], output='o.rsf',
+                 resources=Resources(cpus=4))
+    t1    = Task(name='t1', tool='x', inputs=[], output='o.rsf')
+    env   = pe._env_for(t4, ['1', '3'])
     check('a lease exports CUDA_VISIBLE_DEVICES',
           env.get('CUDA_VISIBLE_DEVICES') == '1,3')
-    check('no lease, no export',
-          pe._env_for(None) is pe.env)
+    check('the task cpus export OMP_NUM_THREADS over the shell value',
+          env.get('OMP_NUM_THREADS') == '4')
+    env = pe._env_for(t1, None)
+    check('no lease leaves the lease variable as the shell had it',
+          env.get('CUDA_VISIBLE_DEVICES') == pe.env.get('CUDA_VISIBLE_DEVICES'))
+    check('the flow default cpus export one thread',
+          env.get('OMP_NUM_THREADS') == '1')
+    check('the thread count is not in the default key allowlist',
+          'OMP_NUM_THREADS' not in DEFAULT_ALLOWLIST and
+          keys.env_subset(DEFAULT_ALLOWLIST, {'OMP_NUM_THREADS': '8'}) == {})
+
+    ## and a real subprocess sees it: a script standing in for a tool
+    ## writes its thread count into the output.
+    script = work / 'thr.sh'
+    script.write_text('#!/bin/sh\nfor last; do :; done\n'
+                      'printf "%s" "$OMP_NUM_THREADS" > "$last"\n')
+    script.chmod(0o755)
+    sflow = Flow(workdir=work / '.gabbro-thr')
+    sflow.tool(ToolInfo(name='thr', tool_id='thr@0', binary=str(script)))
+    sflow.add(Task(name='a', tool='thr', inputs=[],
+                   output=str(work / 'thr_a.txt'),
+                   resources=Resources(cpus=3)))
+    sflow.add(Task(name='b', tool='thr', inputs=[],
+                   output=str(work / 'thr_b.txt')))
+    done = sflow.run(executor=ProcExecutor(sflow))
+    check('a tool subprocess runs with its task cpus as threads',
+          done == 2 and (work / 'thr_a.txt').read_text() == '3'
+          and (work / 'thr_b.txt').read_text() == '1')
 
     ## detection: a preset CUDA_VISIBLE_DEVICES is the outer lease
     ## and wins over any probe.

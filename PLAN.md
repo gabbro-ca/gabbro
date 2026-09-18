@@ -570,7 +570,7 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 
 - `tool_identity` = tool name + tool version + a hash of the tool binary (cached by inode/mtime/size).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.
-- `env_subset` = an explicit allowlist (`OMP_NUM_THREADS`, ...; never `GB_DATAPATH`, which moves a binary and cannot change one). Never the full environment; that guarantees permanent cache misses.
+- `env_subset` = an explicit allowlist (a site's solver switch, say; never `OMP_NUM_THREADS`, which the engine sets from `Resources.cpus` and which cannot change bytes, ADR 0018; never `GB_DATAPATH`, which moves a binary and cannot change one). Never the full environment; that guarantees permanent cache misses.
 - `engine_version` bumps invalidate everything. Use sparingly.
 
 **Input digests, at seismic scale.** Take a 200 GB input. MD5 at ~500 MB/s costs about seven minutes, every time you type `gb run`, per input. That is what makes SCons's signature model unusable here. xxHash3 at ~5 GB/s costs forty seconds, which is better and still absurd for a no-op rebuild check. Three-tier strategy:

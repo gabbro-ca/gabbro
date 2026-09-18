@@ -51,11 +51,14 @@ from .lock import LockHeld, RunLock
 from .proc import (ProcError, ProcExecutor, detect_gpus, output_files,
                    resolve)
 
-## what a task key is allowed to notice by default; a flow file can
-## append to f.allowlist inside build(). PLAN sect. 6.4.
+## what a task key is allowed to notice by default: nothing. a flow
+## file can append to f.allowlist inside build(). PLAN sect. 6.4.
 ## GB_DATAPATH is not here on purpose: it moves a binary, it never
-## changes one.
-DEFAULT_ALLOWLIST = ['OMP_NUM_THREADS']
+## changes one; nor is OMP_NUM_THREADS, which the engine sets from
+## Resources.cpus and which cannot change bytes either, every
+## threaded tool being held to the same output at any count
+## (ADR 0018).
+DEFAULT_ALLOWLIST = []
 
 
 def load_flow(file, workdir):

@@ -62,8 +62,10 @@ IMPLICIT_DEFAULTS = {
 }
 
 ## the environment an engine is allowed to notice. anything outside
-## this list must not affect a task key, or the cache never hits.
-ENV_ALLOWLIST = ['OMP_NUM_THREADS']
+## this list must not affect a task key, or the cache never hits. a
+## neutral name: the thread count is not one (ADR 0018), since a
+## threaded tool writes the same bytes at any count.
+ENV_ALLOWLIST = ['GB_SITE_SWITCH']
 
 
 @dataclass

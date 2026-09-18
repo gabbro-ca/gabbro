@@ -49,6 +49,11 @@ A pipeline task runs as one shell pipe inside its single job, so a
 pipeline node cannot span nodes; spread work across jobs by making
 tasks, not stages.
 
+Inside a job or a step the task runs through ProcExecutor, which
+exports OMP_NUM_THREADS from the task's Resources.cpus (ADR 0018),
+the same number --cpus-per-task and -c asked slurm for, so a tool
+uses the cores its task was given and no more.
+
 SrunExecutor is the other shape (PLAN sect. 6.5): the driver runs
 inside an allocation (salloc, or an sbatch script that calls gb run
 --executor srun) and dispatches each task as one `srun --exclusive
