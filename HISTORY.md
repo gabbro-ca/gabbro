@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13f7591` (2026-09-18) flow: the local budget defaults to the node's cores less two, and cpus=0 takes it all
 - `590d473` (2026-09-18) flow: a packed pipeline output is hashed as it is written
 - `cca9646` (2026-09-18) flow: the thread count comes from Resources.cpus and leaves the key
 - `aa3837e` (2026-09-18) tests: the streaming tools are the same bytes at any thread count
