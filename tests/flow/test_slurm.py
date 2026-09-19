@@ -130,6 +130,18 @@ def build(f):
     f.run('copy.txt', inputs=['seed.txt'], pipeline=[('pass', {})])
 '''
 
+## an all-budget task beside it: a script standing in for a tool
+## writes its thread count into the output (ADR 0020).
+ALLTASK = '''
+    wide = Path('wide.sh').absolute()
+    wide.write_text('#!/bin/sh\\nfor last; do :; done\\n'
+                    'printf "%s" "$OMP_NUM_THREADS" > "$last"\\n')
+    wide.chmod(0o755)
+    f.tool(ToolInfo(name='wide', tool_id='wide@1', binary=str(wide)))
+    f.add(Task(name='wide', tool='wide', inputs=[], output='wide.txt',
+               resources=Resources(cpus=0)))
+'''
+
 ## a mapped flow: four raw files fanned through one pipeline, a
 ## stack over every element, and an unrelated loner. the pipeline
 ## tool is a cat shim, so no built tools are needed.
@@ -621,6 +633,7 @@ def body(root):
           '--mem' not in line_b and '--partition' not in line_b, line_b)
     check('the step runs the step mode on its task',
           ' --step ' in f' {line_b} ' and '--worker' not in line_b, line_b)
+    check('the step is told its cpus', ' --cpus 4' in f' {line_b} ', line_b)
     prov = json.loads(Path('b.rsf.prov.json').read_text())
     check('the sidecar carries the step id',
           re.fullmatch(r'4242\.\d+', prov.get('slurm_job', '')) is not None,
@@ -640,6 +653,69 @@ def body(root):
         check('an explicit budget wins', ex.jobs == 2)
         check('a second pass is a no-op',
               flow.run(executor=ex, jobs=ex.jobs) == 0)
+
+    ## an all-budget task (ADR 0020): the step asks for the whole
+    ## budget and tells the step process, and a streamed output's
+    ## digest comes back on the step's last line (ADR 0019) for the
+    ## driver to record.
+    work = root / 'srunall'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    (work / 'pass.sh').write_text('#!/bin/sh\ncat "$@"\n')
+    (work / 'pass.sh').chmod(0o755)
+    (work / 'seed.txt').write_text('the bytes of a packed output\n')
+    allfile = work / 'flow.py'
+    allfile.write_text(STREAMFLOW + ALLTASK)
+    flow = load_flow(allfile, '.gabbro')
+    with env_of(inside):
+        ex  = SrunExecutor(flow, allfile, srun=str(stub / 'srun'), jobs=6)
+        ran = flow.run(executor=ex, jobs=ex.jobs)
+    check('the all-budget flow ran as steps', ran == 2, f'ran {ran}')
+    got      = calls(stub, 'srun')
+    line_all = next((l for l in got if '--task wide' in l), '')
+    check('an all-budget step asks for the whole budget',
+          ' -c6 ' in f' {line_all} ' and ' --cpus 6' in f' {line_all} ',
+          line_all)
+    check('the all-budget step ran its tool on the budget',
+          (work / 'wide.txt').read_text() == '6',
+          (work / 'wide.txt').read_text())
+    from gabbro.flow import Cache
+    probe = Cache(work / 'probe.db')
+    prov  = json.loads(Path('copy.txt.prov.json').read_text())
+    check('the driver records the digest the step streamed',
+          prov['output_hash'] ==
+          probe.file_digest(str(work / 'copy.txt'), verify='hash'),
+          repr(prov.get('output_hash')))
+    log = next(Path('.gabbro/logs/copy').glob('4242.*.out')).read_text()
+    check('the step printed the digest it streamed',
+          f'gb-step hash={prov["output_hash"]}' in log, log)
+    flow = load_flow(allfile, '.gabbro')
+    with env_of(inside):
+        ex = SrunExecutor(flow, allfile, srun=str(stub / 'srun'), jobs=6)
+        check('the streamed step result reads as up to date',
+              flow.run(executor=ex, jobs=ex.jobs) == 0)
+
+    ## and under sbatch an all-budget task is an exclusive node.
+    work = root / 'sbatchall'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    (work / 'pass.sh').write_text('#!/bin/sh\ncat "$@"\n')
+    (work / 'pass.sh').chmod(0o755)
+    (work / 'seed.txt').write_text('x\n')
+    (work / 'flow.py').write_text(STREAMFLOW + ALLTASK)
+    flow = load_flow(work / 'flow.py', '.gabbro')
+    SlurmSubmitExecutor(flow, work / 'flow.py',
+                        sbatch=str(stub / 'sbatch'),
+                        scancel=str(stub / 'scancel')).submit()
+    script_w = Path('.gabbro/slurm/wide.sb').read_text()
+    check('an all-budget job asks for an exclusive node',
+          '#SBATCH --exclusive\n' in script_w and
+          '--cpus-per-task' not in script_w, script_w)
+    script_c = Path('.gabbro/slurm/copy.sb').read_text()
+    check('an ordinary job still asks for its cpus',
+          '#SBATCH --cpus-per-task=1\n' in script_c, script_c)
 
     ## a failing step: the error names the step and carries its
     ## stderr, and nothing plausible is left behind.

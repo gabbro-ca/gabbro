@@ -66,7 +66,10 @@ from . import keys
 from .cache import digester, rsf_binary
 from .graph import ToolInfo
 
-COPY_BUF = 1 << 20      # [bytes] the copy loop's read buffer
+COPY_BUF    = 1 << 20   # [bytes] the copy loop's read buffer
+DRIVER_CPUS = 2         # cores the local budget leaves the driver
+CGROUP_ROOT = '/sys/fs/cgroup'
+PROC_CGROUP = '/proc/self/cgroup'
 
 
 class ProcError(RuntimeError):
@@ -172,6 +175,85 @@ def stream_digest(fd, path, bufsize=COPY_BUF):
     return n, h.hexdigest()
 
 
+def _cpulist_size(text):
+    '''the count of a cpuset list ("0-3,8,10-11"), or None for
+    anything unreadable.'''
+    n = 0
+    for part in text.split(','):
+        part = part.strip()
+        if not part:
+            continue
+        lo, _, hi = part.partition('-')
+        try:
+            first = int(lo)
+            n    += (int(hi) - first + 1) if hi else 1
+        except ValueError:
+            return None
+    return n or None
+
+
+def cpuset_size(root=CGROUP_ROOT, procfile=PROC_CGROUP):
+    '''the cpus of this process's cgroup cpuset, from the cgroup
+    named in /proc/self/cgroup: v2's cpuset.cpus.effective under the
+    unified hierarchy, else v1's cpuset.cpus under the cpuset
+    controller. None when there is no cgroup to read (macos, a
+    container without the files), which is a real answer, not a
+    failure.'''
+    try:
+        lines = Path(procfile).read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        f = line.split(':', 2)
+        if len(f) != 3:
+            continue
+        hier, ctrls, path = f
+        if hier == '0' and ctrls == '':
+            cand = Path(root, path.lstrip('/'), 'cpuset.cpus.effective')
+        elif 'cpuset' in ctrls.split(','):
+            cand = Path(root, 'cpuset', path.lstrip('/'), 'cpuset.cpus')
+        else:
+            continue
+        try:
+            n = _cpulist_size(cand.read_text())
+        except OSError:
+            continue
+        if n:
+            return n
+    return None
+
+
+def node_cpus(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
+              cores=None):
+    '''the cpus this process may use: the node's cores, bounded by
+    the scheduler's affinity mask, the cgroup cpuset, and a slurm
+    allocation's SLURM_CPUS_ON_NODE, whichever is smallest; never
+    under 1. `cores` stands in for os.cpu_count and the affinity
+    mask, for tests.'''
+    env   = os.environ if env is None else env
+    cands = [cores if cores is not None else (os.cpu_count() or 1)]
+    if cores is None and hasattr(os, 'sched_getaffinity'):
+        try:
+            cands.append(len(os.sched_getaffinity(0)))
+        except OSError:
+            pass
+    cs = cpuset_size(cgroup, procfile)
+    if cs:
+        cands.append(cs)
+    on_node = env.get('SLURM_CPUS_ON_NODE', '').strip()
+    if on_node.isdigit() and int(on_node) > 0:
+        cands.append(int(on_node))
+    return max(1, min(cands))
+
+
+def local_budget(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
+                 cores=None):
+    '''the local pool's default cpu budget (ADR 0020): the node's
+    usable cpus less DRIVER_CPUS, which the driver and its copy
+    loops keep; never under 1.'''
+    return max(1, node_cpus(env, cgroup, procfile, cores) - DRIVER_CPUS)
+
+
 def find_tool(tool):
     '''the binary for a tool name nobody registered.
 
@@ -236,16 +318,20 @@ class ProcExecutor:
         self.flow = flow
         self.env  = {**os.environ, **(env or {})}
 
-    def _env_for(self, task, gpus=None):
+    def _env_for(self, task, gpus=None, cpus=None):
         '''the task environment: OMP_NUM_THREADS is the task's
         Resources.cpus, so a task's cpus declaration is what its
         tools use whatever the shell had, and the pool's gpu lease
         is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share
         a card by accident. neither enters the task key: they move
         work, they cannot change bytes (the same exclusion as
-        GB_DATAPATH; ADR 0018).'''
-        cpus = max(1, self.flow.resources_of(task).cpus)
-        env  = {**self.env, 'OMP_NUM_THREADS': str(cpus)}
+        GB_DATAPATH; ADR 0018). a task that takes all of the budget
+        (cpus=0) is told the budget at admission; run without a
+        pool (an sbatch job on an exclusive node) it takes the node.'''
+        res = self.flow.resources_of(task)
+        if cpus is None:
+            cpus = node_cpus() if res.takes_all else res.cpus
+        env = {**self.env, 'OMP_NUM_THREADS': str(max(1, int(cpus)))}
         if gpus:
             env['CUDA_VISIBLE_DEVICES'] = ','.join(gpus)
         return env
@@ -286,16 +372,16 @@ class ProcExecutor:
                 self.positionals(task.inputs, rendered) +
                 [str(task.output)] + self._pack_arg(task, info))
 
-    def run(self, task, gpus=None):
+    def run(self, task, gpus=None, cpus=None):
         '''run one task; for a pipeline whose output was hashed as
         it was written, {'output_hash': digest} for the engine to
         record (ADR 0019), else None and the engine reads the
         output back.'''
         if task.pipeline:
-            return self._run_pipe(task, gpus=gpus)
+            return self._run_pipe(task, gpus=gpus, cpus=cpus)
         argv = self.argv(task)
         p = subprocess.run(argv, capture_output=True,
-                           env=self._env_for(task, gpus))
+                           env=self._env_for(task, gpus, cpus))
         if p.returncode != 0:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: {" ".join(argv)} '
@@ -331,7 +417,7 @@ class ProcExecutor:
         for ef in errfs:
             ef.close()
 
-    def _run_pipe(self, task, gpus=None):
+    def _run_pipe(self, task, gpus=None, cpus=None):
         '''the whole point of a pipeline task: one shell pipe, the
         intermediates never on disk. the first stage gets the task's
         inputs as positionals (less any a stage parameter names, see
@@ -379,7 +465,7 @@ class ProcExecutor:
                 p = subprocess.Popen(
                     argv, stdin=prev,
                     stdout=subprocess.PIPE if (stream or not last) else out,
-                    stderr=ef, env=self._env_for(task, gpus))
+                    stderr=ef, env=self._env_for(task, gpus, cpus))
                 if prev is not subprocess.DEVNULL:
                     prev.close()
                 prev = p.stdout
@@ -459,7 +545,9 @@ class LocalExecutor(ProcExecutor):
 
     `jobs` is a budget of cpus; a task takes Resources.cpus of it, so
     tasks declaring nothing count 1 each, and runs its tools with
-    that many threads (OMP_NUM_THREADS, see _env_for). the
+    that many threads (OMP_NUM_THREADS, see _env_for); None is the
+    node's usable cpus less two (local_budget, ADR 0020). a task
+    declaring cpus=0 takes the whole budget, alone. the
     parallelism is the tool subprocesses themselves, the threads
     that tend them are bookkeeping.
 
@@ -470,9 +558,9 @@ class LocalExecutor(ProcExecutor):
     overrides the count.
     '''
 
-    def __init__(self, flow, jobs=1, gpus=None, env=None):
+    def __init__(self, flow, jobs=None, gpus=None, env=None):
         super().__init__(flow, env=env)
-        self.jobs = max(1, int(jobs))
+        self.jobs = max(1, int(jobs)) if jobs else local_budget()
         if gpus is None:
             self.gpu_tokens = detect_gpus()
         else:

@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `590d473` (2026-09-18) flow: a packed pipeline output is hashed as it is written
 - `cca9646` (2026-09-18) flow: the thread count comes from Resources.cpus and leaves the key
 - `aa3837e` (2026-09-18) tests: the streaming tools are the same bytes at any thread count
 - `589044c` (2026-09-18) detrend: traces in parallel within mem=, the knot weights tabulated

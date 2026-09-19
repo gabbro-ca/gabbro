@@ -48,8 +48,8 @@ from . import lineage, viz
 from .. import datapath
 from .graph import Flow, FlowError
 from .lock import LockHeld, RunLock
-from .proc import (ProcError, ProcExecutor, detect_gpus, output_files,
-                   resolve)
+from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
+                   local_budget, node_cpus, output_files, resolve)
 
 ## what a task key is allowed to notice by default: nothing. a flow
 ## file can append to f.allowlist inside build(). PLAN sect. 6.4.
@@ -91,26 +91,27 @@ def load_flow(file, workdir):
 class DispatchExecutor:
     '''per task: the tool's command line when a binary is registered,
     the python action otherwise. jobs is the concurrency budget the
-    engine reads (PLAN sect. 6.5); gpus is the second budget and its
+    engine reads (PLAN sect. 6.5), the node's usable cpus less two
+    when not stated (ADR 0020); gpus is the second budget and its
     leasable tokens (docs/design/gpu-device-story.md), probed from
     the machine when not stated.'''
 
-    def __init__(self, flow, jobs=1, gpus=None):
+    def __init__(self, flow, jobs=None, gpus=None):
         self.flow = flow
         self.proc = ProcExecutor(flow)
-        self.jobs = max(1, jobs)
+        self.jobs = max(1, int(jobs)) if jobs else local_budget()
         if gpus is None:
             self.gpu_tokens = detect_gpus()
         else:
             self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
         self.gpus = len(self.gpu_tokens)
 
-    def run(self, task, gpus=None):
+    def run(self, task, gpus=None, cpus=None):
         if task.pipeline:
-            return self.proc.run(task, gpus=gpus)
+            return self.proc.run(task, gpus=gpus, cpus=cpus)
         info = self.flow.tools.get(task.tool)
         if info is not None and info.binary is not None:
-            return self.proc.run(task, gpus=gpus)
+            return self.proc.run(task, gpus=gpus, cpus=cpus)
         elif task.action is not None:
             ## an action runs in-process; the lease has nowhere to
             ## go, and an action that drives a gpu manages its own.
@@ -182,10 +183,18 @@ def _run(flow, args):
         return _run_slurm(flow, args)
     if args.executor == 'srun':
         return _run_srun(flow, args)
+    ## the budget, said once: what --jobs asked for, or the default
+    ## (ADR 0020) and where it came from.
+    if args.jobs:
+        jobs = max(1, args.jobs)
+        print(f'local pool: {jobs} cpus (--jobs)')
+    else:
+        jobs = local_budget()
+        print(f'local pool: {jobs} cpus ({node_cpus()} usable here, '
+              f'less {DRIVER_CPUS} for the driver); --jobs N overrides')
     try:
         done = flow.run(verify=args.verify,
-                        executor=DispatchExecutor(flow,
-                                                  jobs=args.jobs or 1,
+                        executor=DispatchExecutor(flow, jobs=jobs,
                                                   gpus=args.gpus))
     except (FlowError, ProcError) as exc:
         print(f'error: {exc}', file=sys.stderr)
@@ -636,7 +645,8 @@ def main(argv=None):
     common(p)
     p.add_argument('--jobs', type=int, default=None, metavar='N',
                    help='a budget of N cpus; a task takes its '
-                        'Resources.cpus of it (default: 1 locally, '
+                        'Resources.cpus of it, cpus=0 all of it '
+                        '(default: the usable cpus less 2 locally, '
                         'the allocation under srun)')
     p.add_argument('--gpus', type=int, default=None, metavar='G',
                    help='local only: a budget of G cuda devices; a '

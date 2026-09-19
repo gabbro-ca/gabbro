@@ -298,8 +298,10 @@ The verbs live on `gb` and need only a stock `python3`:
 ```sh
 gb plan            # what would run, and why
 gb plan --tree     # the same, drawn as an ascii DAG (also --boxy, --dot)
-gb run             # bring every target up to date
-gb run --jobs 4    # the same, up to 4 ready tasks at once
+gb run             # bring every target up to date, on the node's
+                   # usable cpus less two (it says which); a task
+                   # takes its Resources.cpus of that budget
+gb run --jobs 4    # the same against a budget of 4 cpus
 gb why wind.rsf    # the causal chain for one target
 gb clean           # remove outputs and their sidecars
 gb clean --orphans # remove gabbro-made files no current task claims
@@ -318,6 +320,15 @@ host is taken over on the next run, with a note; one from another
 host cannot be checked from here, so when you know that run is dead,
 remove the file by hand.
 
+The local budget is the node's cores, bounded by a SLURM
+allocation's cpus and by the cgroup's cpuset where one is smaller,
+less two that the driver keeps for its planning and for hashing
+outputs as they are written. A task declares what its tool uses
+(`Resources(cpus=8)` runs it on eight threads and takes eight of
+the budget); `Resources(cpus=0)` declares that it takes all of the
+budget, runs alone on the whole of it, and is for a tool that
+scales across the node and for the tail of a run.
+
 On a SLURM cluster the same flow file runs unchanged; declare what
 tasks need with `Resources` (per task, or `f.resources` for the
 flow) and pick an executor. Partition and account are facts about
@@ -334,7 +345,8 @@ A `Resources` value, when set, wins over them.
 gb run --executor slurm           # submit and exit: f.map groups as sbatch
                                   # arrays, afterok between submissions
 gb run --executor srun --jobs 8   # inside salloc: one srun step per task,
-                                  # the driver stays and records
+                                  # the driver stays and records; the
+                                  # budget defaults to the allocation
 gb status                         # per task: the cache, the queue, sacct;
                                   # scrapes peak rss into the sidecars
 gb cancel --targets stack.rsf     # scancel a task and its dependents

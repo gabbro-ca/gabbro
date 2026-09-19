@@ -52,7 +52,9 @@ tasks, not stages.
 Inside a job or a step the task runs through ProcExecutor, which
 exports OMP_NUM_THREADS from the task's Resources.cpus (ADR 0018),
 the same number --cpus-per-task and -c asked slurm for, so a tool
-uses the cores its task was given and no more. A packed pipeline
+uses the cores its task was given and no more. A task that takes
+all of the budget (cpus=0, ADR 0020) is an exclusive node under
+sbatch and a step of the whole budget under srun. A packed pipeline
 output is hashed as the job or step writes it (ADR 0019): the worker
 records that digest, and the step prints it for the driver.
 
@@ -304,7 +306,10 @@ class SlurmSubmitExecutor:
               f'--chdir={Path.cwd()}',
               f'--output={out}',
               f'--error={err}',
-              f'--cpus-per-task={max(1, res.cpus)}',
+              ## all of the budget is the node: exclusive, and the
+              ## worker's OMP_NUM_THREADS is what the node holds.
+              '--exclusive' if res.takes_all
+              else f'--cpus-per-task={max(1, res.cpus)}',
               f'--mem={res.mem}',
               f'--time={res.time}',
               '--requeue',
@@ -482,13 +487,18 @@ class SrunExecutor:
         self.jobids   = {}
         self._lock    = threading.Lock()
 
-    def run(self, task):
+    def run(self, task, cpus=None):
         res    = self.flow.resources_of(task)
         wd     = Path(self.flow.workdir).absolute()
         logdir = wd / 'logs' / task.name
         logdir.mkdir(parents=True, exist_ok=True)
+        ## a task taking all of the budget is handed it at admission
+        ## (ADR 0020); the step asks slurm for that many and tells
+        ## the step process, whose tools then run on them.
+        if not cpus:
+            cpus = self.jobs if res.takes_all else max(1, res.cpus)
         argv = [self.srun, '--exclusive', '-n1', '-N1',
-                f'-c{max(1, res.cpus)}', f'--job-name=gb:{task.name}']
+                f'-c{cpus}', f'--job-name=gb:{task.name}']
         if res.gpus:
             argv.append(f'--gpus={res.gpus}')
         pydir = Path(__file__).resolve().parent.parent.parent
@@ -497,7 +507,7 @@ class SrunExecutor:
             ':' + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
         argv += [sys.executable, '-B', '-m', 'gabbro.flow.slurm', '--step',
                  '--flow', str(self.flowfile), '--workdir', str(wd),
-                 '--task', task.name]
+                 '--task', task.name, '--cpus', str(cpus)]
         p = subprocess.run(argv, capture_output=True, text=True, env=env)
         ## the step announces itself on its first stdout line, so the
         ## logs and the sidecar can name it even when it then fails;
@@ -541,12 +551,13 @@ def _load_private(flowfile, workdir, task_name):
     return flow, task, tmp
 
 
-def step(flowfile, workdir, task_name):
+def step(flowfile, workdir, task_name, cpus=None):
     '''execute one task under srun and nothing else: the driver that
     launched the step is alive and records the result itself. the
     first stdout line names the step and host for it, the last the
     output digest when the step hashed the output as it wrote it
-    (ADR 0019).'''
+    (ADR 0019). cpus is the count the driver asked slurm for, the
+    thread count of a task that takes all of the budget.'''
     from .cli import DispatchExecutor
     where = _where()
     print(f'gb-step job={where.get("slurm_job", "none")} '
@@ -555,7 +566,7 @@ def step(flowfile, workdir, task_name):
     try:
         Path(task.output).parent.mkdir(parents=True, exist_ok=True)
         try:
-            extra = DispatchExecutor(flow).run(task)
+            extra = DispatchExecutor(flow).run(task, cpus=cpus)
         except BaseException:
             ProcExecutor._discard(task.output)
             raise
@@ -626,10 +637,14 @@ def main(argv=None):
     ap.add_argument('--flow', required=True, help='the flow file')
     ap.add_argument('--workdir', default='.gabbro')
     ap.add_argument('--task', required=True, help='the task to run')
+    ap.add_argument('--cpus', type=int, default=None,
+                    help='step only: the cpus the driver asked for')
     args = ap.parse_args(argv)
     try:
-        (worker if args.worker else step)(args.flow, args.workdir,
-                                          args.task)
+        if args.worker:
+            worker(args.flow, args.workdir, args.task)
+        else:
+            step(args.flow, args.workdir, args.task, cpus=args.cpus)
     except (SlurmError, ProcError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
