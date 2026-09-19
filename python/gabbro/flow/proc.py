@@ -45,7 +45,16 @@ hashes whatever file is present, and a partial binary with a healthy
 header would be recorded as this key's result and reported up to date
 forever after. So on any failure the output and its sidecar are
 removed before the error is raised.
+
+A packed pipeline output is hashed as it is written (ADR 0019): the
+last stage's stdout goes through a copy loop in the driver that
+writes the file and digests the bytes as they pass, and the digest
+rides back to the engine so a 60 GB output is never read a second
+time. Everything else (a split layout, a stage that names the output
+itself, a plain task whose tool writes its own file) is read back.
 '''
+import fcntl
+import io
 import json
 import os
 import shutil
@@ -54,7 +63,10 @@ import tempfile
 from pathlib import Path
 
 from . import keys
+from .cache import digester, rsf_binary
 from .graph import ToolInfo
+
+COPY_BUF = 1 << 20      # [bytes] the copy loop's read buffer
 
 
 class ProcError(RuntimeError):
@@ -125,6 +137,39 @@ def detect_gpus():
     lines = p.stdout.decode(errors='replace').splitlines()
     return [str(i) for i, ln in enumerate(lines)
             if ln.strip().startswith('GPU ')]
+
+
+def stream_digest(fd, path, bufsize=COPY_BUF):
+    '''copy a stream into a file, digesting the bytes as they pass:
+    (bytes written, digest). the digest is Cache.content_hash's own
+    (cache.digester), over exactly the bytes written, so for a file
+    nothing else touched it is what a read-back would compute.
+
+    the reads come off a pipe, so each returns what the pipe holds:
+    64 KB on macos, up to the buffer here on linux once the pipe is
+    widened to it. the buffer is allocated once; a fresh allocation
+    per read cost a third of the throughput when measured.'''
+    if hasattr(fcntl, 'F_SETPIPE_SZ'):
+        try:
+            fcntl.fcntl(fd, fcntl.F_SETPIPE_SZ, bufsize)
+        except OSError:
+            pass
+    h   = digester()
+    buf = bytearray(bufsize)
+    mv  = memoryview(buf)
+    src = io.FileIO(fd, 'rb', closefd=False)
+    n   = 0
+    with open(path, 'wb', buffering=0) as out:
+        while True:
+            k = src.readinto(mv)
+            if not k:
+                break
+            v = mv[:k]
+            h.update(v)
+            while v:
+                v = v[out.write(v):]
+            n += k
+    return n, h.hexdigest()
 
 
 def find_tool(tool):
@@ -242,6 +287,10 @@ class ProcExecutor:
                 [str(task.output)] + self._pack_arg(task, info))
 
     def run(self, task, gpus=None):
+        '''run one task; for a pipeline whose output was hashed as
+        it was written, {'output_hash': digest} for the engine to
+        record (ADR 0019), else None and the engine reads the
+        output back.'''
         if task.pipeline:
             return self._run_pipe(task, gpus=gpus)
         argv = self.argv(task)
@@ -255,6 +304,32 @@ class ProcExecutor:
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
+        return None
+
+    def streams(self, task):
+        '''whether the task's output is hashed as it is written (ADR
+        0019): a pipeline whose last stage writes a packed output to
+        stdout, so every byte passes through the copy loop. a split
+        layout needs the redirect to be a file the tool can place its
+        binary by, and a stage that names the output itself (out=, or
+        a side output at the target) writes it behind the redirect,
+        by seek; both keep the file redirect and read back. any doubt
+        reads back.'''
+        if not task.pipeline or not self.flow.pack_of(task):
+            return False
+        out = os.path.normpath(str(task.output))
+        return not any(isinstance(v, str) and os.path.normpath(v) == out
+                       for _, ps in task.pipeline for v in ps.values())
+
+    @staticmethod
+    def _abort(procs, errfs):
+        '''kill what is running, reap it, drop the stderr spools.'''
+        for p in procs:
+            p.kill()
+        for p in procs:
+            p.wait()
+        for ef in errfs:
+            ef.close()
 
     def _run_pipe(self, task, gpus=None):
         '''the whole point of a pipeline task: one shell pipe, the
@@ -262,7 +337,10 @@ class ProcExecutor:
         inputs as positionals (less any a stage parameter names, see
         positionals), the last writes stdout into the output
         and carries the task's pack=, so the redirect is laid out
-        exactly as a named output would be. any stage failing discards
+        exactly as a named output would be. a packed output comes
+        through a pipe and the copy loop (streams), which writes the
+        file and hands back its digest; a split one is a plain file
+        redirect. any stage failing discards
         the output, because a partial file with a healthy header would
         be recorded as this key's result.'''
         argvs = []
@@ -282,41 +360,57 @@ class ProcExecutor:
                 argv += self._pack_arg(task, info)
             argvs.append(argv)
 
-        procs = []
-        errfs = []
+        stream = self.streams(task)
+        procs  = []
+        errfs  = []
+        out    = None
         try:
-            with open(task.output, 'wb') as out:
-                prev = subprocess.DEVNULL
-                for i, argv in enumerate(argvs):
-                    last = i == len(argvs) - 1
-                    ## stderr spools to a temp file, never to a pipe
-                    ## nobody is draining yet: a stage flooding a
-                    ## 64 KB pipe buffer would stop consuming stdin
-                    ## and deadlock the whole pipe.
-                    ef = tempfile.TemporaryFile()
-                    errfs.append(ef)
-                    p = subprocess.Popen(
-                        argv, stdin=prev,
-                        stdout=out if last else subprocess.PIPE,
-                        stderr=ef, env=self._env_for(task, gpus))
-                    if prev is not subprocess.DEVNULL:
-                        prev.close()
-                    prev = p.stdout
-                    procs.append(p)
+            if not stream:
+                out = open(task.output, 'wb')
+            prev = subprocess.DEVNULL
+            for i, argv in enumerate(argvs):
+                last = i == len(argvs) - 1
+                ## stderr spools to a temp file, never to a pipe
+                ## nobody is draining yet: a stage flooding a
+                ## 64 KB pipe buffer would stop consuming stdin
+                ## and deadlock the whole pipe.
+                ef = tempfile.TemporaryFile()
+                errfs.append(ef)
+                p = subprocess.Popen(
+                    argv, stdin=prev,
+                    stdout=subprocess.PIPE if (stream or not last) else out,
+                    stderr=ef, env=self._env_for(task, gpus))
+                if prev is not subprocess.DEVNULL:
+                    prev.close()
+                prev = p.stdout
+                procs.append(p)
         except OSError as exc:
             ## a stage that cannot start: kill what did start, leave
             ## nothing plausible behind, and name the stage.
-            for p in procs:
-                p.kill()
-            for p in procs:
-                p.wait()
-            for ef in errfs:
-                ef.close()
+            self._abort(procs, errfs)
+            if out is not None:
+                out.close()
             self._discard(task.output)
             i = len(procs)
             raise ProcError(f'task {task.name}: cannot start stage '
                             f'{i + 1} ({task.pipeline[i][0]}): '
                             f'{exc}') from None
+        if out is not None:
+            out.close()
+        n = digest = None
+        if stream:
+            ## the copy loop drains the last stage until it closes
+            ## its stdout; a write that fails (disk full) kills the
+            ## pipe and leaves nothing plausible behind.
+            try:
+                n, digest = stream_digest(procs[-1].stdout.fileno(),
+                                          task.output)
+            except OSError as exc:
+                self._abort(procs, errfs)
+                self._discard(task.output)
+                raise ProcError(f'task {task.name}: cannot write '
+                                f'{task.output}: {exc}') from None
+            procs[-1].stdout.close()
         rcs  = [p.wait() for p in procs]
         errs = []
         for ef in errfs:
@@ -335,10 +429,18 @@ class ProcExecutor:
             raise ProcError(
                 f'task {task.name}: stage {i + 1} '
                 f'({task.pipeline[i][0]}) exited {rcs[i]}: {errs[i]}')
-        if Path(task.output).stat().st_size == 0:
+        size = Path(task.output).stat().st_size
+        if size == 0:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: the pipeline exited 0 '
                             f'but wrote nothing to {task.output}')
+        ## the digest stands only when the file is exactly the bytes
+        ## that passed through the loop, and is self-contained: a
+        ## file some stage also wrote by name, or a header pointing
+        ## at a binary, is read back like any other output.
+        if stream and n == size and rsf_binary(task.output) is None:
+            return {'output_hash': digest}
+        return None
 
     @staticmethod
     def _discard(output):

@@ -110,7 +110,7 @@ class DispatchExecutor:
             return self.proc.run(task, gpus=gpus)
         info = self.flow.tools.get(task.tool)
         if info is not None and info.binary is not None:
-            self.proc.run(task, gpus=gpus)
+            return self.proc.run(task, gpus=gpus)
         elif task.action is not None:
             ## an action runs in-process; the lease has nowhere to
             ## go, and an action that drives a gpu manages its own.

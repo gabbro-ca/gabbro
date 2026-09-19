@@ -116,6 +116,20 @@ def build(f):
                action=bad))
 '''
 
+## a pipeline over a cat shim, so a worker and a step have a packed
+## output to hash as they write it (ADR 0019).
+STREAMFLOW = '''
+from pathlib import Path
+from gabbro.flow import Resources, Task, ToolInfo
+
+
+def build(f):
+    f.tool(ToolInfo(name='pass', tool_id='pass@1',
+                    binary=str(Path('pass.sh').absolute()),
+                    param_names=()))
+    f.run('copy.txt', inputs=['seed.txt'], pipeline=[('pass', {})])
+'''
+
 ## a mapped flow: four raw files fanned through one pipeline, a
 ## stack over every element, and an unrelated loner. the pipeline
 ## tool is a cat shim, so no built tools are needed.
@@ -376,6 +390,33 @@ def body(root):
           flow.cache.get_task(rec['key']) is None)
     check('tampered and garbage records are discarded',
           not list(Path('.gabbro/pending').glob('*.json')))
+
+    ## a worker hashing a packed pipeline output as it writes it
+    ## (ADR 0019): the record carries that digest, and it is what
+    ## the driver's own read computes, so the record absorbs.
+    work = root / 'stream'
+    work.mkdir()
+    os.chdir(work)
+    (work / 'pass.sh').write_text('#!/bin/sh\ncat "$@"\n')
+    (work / 'pass.sh').chmod(0o755)
+    (work / 'seed.txt').write_text('the bytes of a packed output\n')
+    streamfile = work / 'flow.py'
+    streamfile.write_text(STREAMFLOW)
+    flow = load_flow(streamfile, '.gabbro')
+    worker(streamfile, '.gabbro', 'copy')
+    rec = json.loads(next(Path('.gabbro/pending').glob('*.json')).read_text())
+    from gabbro.flow import Cache
+    probe = Cache(work / 'probe.db')
+    check('the worker records the streamed digest',
+          rec['output_hash'] ==
+          probe.file_digest(str(work / 'copy.txt'), verify='hash'),
+          repr(rec['output_hash']))
+    flow = load_flow(streamfile, '.gabbro')
+    n = flow.cache.absorb_pending()
+    check('the driver absorbs a streamed record', n == 1, repr(n))
+    check('the streamed record reads as up to date',
+          not any(need for _, need, _ in flow.plan()),
+          repr([(t.name, r) for t, need, r in flow.plan() if need]))
 
     ## ---- the array executor ---------------------------------------
 

@@ -594,7 +594,7 @@ out.rsf will rebuild because:
 
 This alone justifies the bespoke engine. No existing tool does this well.
 
-**Outputs are recorded, not guessed.** After a task runs, the engine records `(key -> [output paths, output hashes, exit code, wall time, peak RSS, stdout/stderr tail])` in `.gabbro/cache.db`. A second run with the same key and intact outputs is a no-op.
+**Outputs are recorded, not guessed.** After a task runs, the engine records `(key -> [output paths, output hashes, exit code, wall time, peak RSS, stdout/stderr tail])` in `.gabbro/cache.db`. A packed pipeline output's hash is taken from the bytes as the engine writes them, and every other output's by reading the file back (ADR 0019); the two are the same digest, and a stale or corrupted output never reads as current either way. A second run with the same key and intact outputs is a no-op.
 
 **Optional content-addressed store.** `.gabbro/cas/<hash>` with hardlinks into the working tree. Gives cheap `gb restore`, branch switching, and remote cache sharing. Ship it behind `--cas` in Phase 4, not Phase 3.
 

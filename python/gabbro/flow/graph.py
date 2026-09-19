@@ -647,10 +647,11 @@ class Flow:
     def _execute(self, task, executor, gpu_lease=None):
         '''run one task. an executor may return a dict of provenance
         facts only it knows (where the task ran, under which slurm
-        step); they ride into the sidecar and nowhere else. a gpu
-        lease goes to executors that take one (the ProcExecutor
-        family); an action-backed task runs in-process and gets no
-        lease.'''
+        step), plus output_hash when it digested the output as it
+        was written (ADR 0019); the facts ride into the sidecar and
+        nowhere else. a gpu lease goes to executors that take one
+        (the ProcExecutor family); an action-backed task runs
+        in-process and gets no lease.'''
         if executor is not None:
             if gpu_lease:
                 extra = executor.run(task, gpus=gpu_lease)
@@ -661,10 +662,17 @@ class Flow:
         return None
 
     def _record(self, task, verify, t0, wall_ms, extra=None):
-        '''hash what the task produced and remember it under its key.'''
+        '''remember what the task produced under its key: the digest
+        the executor took as the output was written, when it did
+        (ADR 0019), else a read of the file.'''
         self.cache.forget()
         parts    = self._parts(task, verify)
-        out_hash = self.cache.file_digest(task.output, verify='hash')
+        extra    = dict(extra or {})
+        out_hash = extra.pop('output_hash', None)
+        if out_hash is not None:
+            self.cache.remember(task.output, out_hash)
+        else:
+            out_hash = self.cache.file_digest(task.output, verify='hash')
         self.cache.put_task(
             self._key(parts), task.output, out_hash,
             json.dumps(parts, sort_keys=True, default=str), wall_ms)

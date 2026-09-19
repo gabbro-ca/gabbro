@@ -52,7 +52,9 @@ tasks, not stages.
 Inside a job or a step the task runs through ProcExecutor, which
 exports OMP_NUM_THREADS from the task's Resources.cpus (ADR 0018),
 the same number --cpus-per-task and -c asked slurm for, so a tool
-uses the cores its task was given and no more.
+uses the cores its task was given and no more. A packed pipeline
+output is hashed as the job or step writes it (ADR 0019): the worker
+records that digest, and the step prints it for the driver.
 
 SrunExecutor is the other shape (PLAN sect. 6.5): the driver runs
 inside an allocation (salloc, or an sbatch script that calls gb run
@@ -498,10 +500,13 @@ class SrunExecutor:
                  '--task', task.name]
         p = subprocess.run(argv, capture_output=True, text=True, env=env)
         ## the step announces itself on its first stdout line, so the
-        ## logs and the sidecar can name it even when it then fails.
+        ## logs and the sidecar can name it even when it then fails;
+        ## its last line carries the output digest when the step
+        ## hashed the output as it wrote it (ADR 0019).
         m     = re.search(r'^gb-step job=(\S+) host=(\S+)$', p.stdout, re.M)
         jid   = m.group(1) if m else f'{os.environ["SLURM_JOB_ID"]}.unknown'
         host  = m.group(2) if m else None
+        mh    = re.search(r'^gb-step hash=([0-9a-f]+)$', p.stdout, re.M)
         (logdir / f'{jid}.out').write_text(p.stdout)
         (logdir / f'{jid}.err').write_text(p.stderr)
         if p.returncode != 0:
@@ -517,6 +522,8 @@ class SrunExecutor:
         extra = {'slurm_job': jid}
         if host:
             extra['host'] = host
+        if mh:
+            extra['output_hash'] = mh.group(1)
         return extra
 
 
@@ -537,7 +544,9 @@ def _load_private(flowfile, workdir, task_name):
 def step(flowfile, workdir, task_name):
     '''execute one task under srun and nothing else: the driver that
     launched the step is alive and records the result itself. the
-    first stdout line names the step and host for it.'''
+    first stdout line names the step and host for it, the last the
+    output digest when the step hashed the output as it wrote it
+    (ADR 0019).'''
     from .cli import DispatchExecutor
     where = _where()
     print(f'gb-step job={where.get("slurm_job", "none")} '
@@ -546,10 +555,12 @@ def step(flowfile, workdir, task_name):
     try:
         Path(task.output).parent.mkdir(parents=True, exist_ok=True)
         try:
-            DispatchExecutor(flow).run(task)
+            extra = DispatchExecutor(flow).run(task)
         except BaseException:
             ProcExecutor._discard(task.output)
             raise
+        if isinstance(extra, dict) and extra.get('output_hash'):
+            print(f'gb-step hash={extra["output_hash"]}', flush=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -569,14 +580,18 @@ def worker(flowfile, workdir, task_name):
         Path(task.output).parent.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
         try:
-            DispatchExecutor(flow).run(task)
+            extra = DispatchExecutor(flow).run(task)
         except BaseException:
             ProcExecutor._discard(task.output)
             raise
         wall_ms = int((time.time() - t0) * 1000)
         flow.cache.forget()
         parts    = flow._parts(task, 'stat')
-        out_hash = flow.cache.file_digest(task.output, verify='hash')
+        ## the digest taken as the output was written (ADR 0019),
+        ## else a read of the file; the driver re-verifies either
+        ## when it absorbs the record.
+        out_hash = (extra or {}).get('output_hash') or \
+            flow.cache.file_digest(task.output, verify='hash')
         flow._write_prov(task, parts, out_hash, t0, wall_ms, _where())
         rec = {'schema':      'gabbro.pending/1',
                'task':        task.name,
