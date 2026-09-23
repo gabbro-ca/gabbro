@@ -69,7 +69,8 @@ def build(f):
 
 ```sh
 gb plan --tree     # the DAG, with why each node would run
-gb run --jobs 4    # bring it up to date, four tasks at a time
+gb run             # bring it up to date on the node's cores less two
+                   # (--jobs N bounds the budget)
 gb why sm.rsf      # the causal chain when something rebuilds
 gb run --executor slurm && gb status   # the same on a cluster
 ```

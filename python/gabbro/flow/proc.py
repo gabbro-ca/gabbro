@@ -45,7 +45,16 @@ hashes whatever file is present, and a partial binary with a healthy
 header would be recorded as this key's result and reported up to date
 forever after. So on any failure the output and its sidecar are
 removed before the error is raised.
+
+A packed pipeline output is hashed as it is written (ADR 0019): the
+last stage's stdout goes through a copy loop in the driver that
+writes the file and digests the bytes as they pass, and the digest
+rides back to the engine so a 60 GB output is never read a second
+time. Everything else (a split layout, a stage that names the output
+itself, a plain task whose tool writes its own file) is read back.
 '''
+import fcntl
+import io
 import json
 import os
 import shutil
@@ -54,7 +63,13 @@ import tempfile
 from pathlib import Path
 
 from . import keys
+from .cache import digester, rsf_binary
 from .graph import ToolInfo
+
+COPY_BUF    = 1 << 20   # [bytes] the copy loop's read buffer
+DRIVER_CPUS = 2         # cores the local budget leaves the driver
+CGROUP_ROOT = '/sys/fs/cgroup'
+PROC_CGROUP = '/proc/self/cgroup'
 
 
 class ProcError(RuntimeError):
@@ -127,6 +142,118 @@ def detect_gpus():
             if ln.strip().startswith('GPU ')]
 
 
+def stream_digest(fd, path, bufsize=COPY_BUF):
+    '''copy a stream into a file, digesting the bytes as they pass:
+    (bytes written, digest). the digest is Cache.content_hash's own
+    (cache.digester), over exactly the bytes written, so for a file
+    nothing else touched it is what a read-back would compute.
+
+    the reads come off a pipe, so each returns what the pipe holds:
+    64 KB on macos, up to the buffer here on linux once the pipe is
+    widened to it. the buffer is allocated once; a fresh allocation
+    per read cost a third of the throughput when measured.'''
+    if hasattr(fcntl, 'F_SETPIPE_SZ'):
+        try:
+            fcntl.fcntl(fd, fcntl.F_SETPIPE_SZ, bufsize)
+        except OSError:
+            pass
+    h   = digester()
+    buf = bytearray(bufsize)
+    mv  = memoryview(buf)
+    src = io.FileIO(fd, 'rb', closefd=False)
+    n   = 0
+    with open(path, 'wb', buffering=0) as out:
+        while True:
+            k = src.readinto(mv)
+            if not k:
+                break
+            v = mv[:k]
+            h.update(v)
+            while v:
+                v = v[out.write(v):]
+            n += k
+    return n, h.hexdigest()
+
+
+def _cpulist_size(text):
+    '''the count of a cpuset list ("0-3,8,10-11"), or None for
+    anything unreadable.'''
+    n = 0
+    for part in text.split(','):
+        part = part.strip()
+        if not part:
+            continue
+        lo, _, hi = part.partition('-')
+        try:
+            first = int(lo)
+            n    += (int(hi) - first + 1) if hi else 1
+        except ValueError:
+            return None
+    return n or None
+
+
+def cpuset_size(root=CGROUP_ROOT, procfile=PROC_CGROUP):
+    '''the cpus of this process's cgroup cpuset, from the cgroup
+    named in /proc/self/cgroup: v2's cpuset.cpus.effective under the
+    unified hierarchy, else v1's cpuset.cpus under the cpuset
+    controller. None when there is no cgroup to read (macos, a
+    container without the files), which is a real answer, not a
+    failure.'''
+    try:
+        lines = Path(procfile).read_text().splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        f = line.split(':', 2)
+        if len(f) != 3:
+            continue
+        hier, ctrls, path = f
+        if hier == '0' and ctrls == '':
+            cand = Path(root, path.lstrip('/'), 'cpuset.cpus.effective')
+        elif 'cpuset' in ctrls.split(','):
+            cand = Path(root, 'cpuset', path.lstrip('/'), 'cpuset.cpus')
+        else:
+            continue
+        try:
+            n = _cpulist_size(cand.read_text())
+        except OSError:
+            continue
+        if n:
+            return n
+    return None
+
+
+def node_cpus(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
+              cores=None):
+    '''the cpus this process may use: the node's cores, bounded by
+    the scheduler's affinity mask, the cgroup cpuset, and a slurm
+    allocation's SLURM_CPUS_ON_NODE, whichever is smallest; never
+    under 1. `cores` stands in for os.cpu_count and the affinity
+    mask, for tests.'''
+    env   = os.environ if env is None else env
+    cands = [cores if cores is not None else (os.cpu_count() or 1)]
+    if cores is None and hasattr(os, 'sched_getaffinity'):
+        try:
+            cands.append(len(os.sched_getaffinity(0)))
+        except OSError:
+            pass
+    cs = cpuset_size(cgroup, procfile)
+    if cs:
+        cands.append(cs)
+    on_node = env.get('SLURM_CPUS_ON_NODE', '').strip()
+    if on_node.isdigit() and int(on_node) > 0:
+        cands.append(int(on_node))
+    return max(1, min(cands))
+
+
+def local_budget(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
+                 cores=None):
+    '''the local pool's default cpu budget (ADR 0020): the node's
+    usable cpus less DRIVER_CPUS, which the driver and its copy
+    loops keep; never under 1.'''
+    return max(1, node_cpus(env, cgroup, procfile, cores) - DRIVER_CPUS)
+
+
 def find_tool(tool):
     '''the binary for a tool name nobody registered.
 
@@ -191,15 +318,23 @@ class ProcExecutor:
         self.flow = flow
         self.env  = {**os.environ, **(env or {})}
 
-    def _env_for(self, gpus):
-        '''the task environment, with the pool's gpu lease exported as
-        CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share a
-        card by accident. the lease never enters the task key: it
-        moves work, it cannot change bytes (the same exclusion as
-        GB_DATAPATH).'''
-        if not gpus:
-            return self.env
-        return {**self.env, 'CUDA_VISIBLE_DEVICES': ','.join(gpus)}
+    def _env_for(self, task, gpus=None, cpus=None):
+        '''the task environment: OMP_NUM_THREADS is the task's
+        Resources.cpus, so a task's cpus declaration is what its
+        tools use whatever the shell had, and the pool's gpu lease
+        is CUDA_VISIBLE_DEVICES so concurrent gpu tasks never share
+        a card by accident. neither enters the task key: they move
+        work, they cannot change bytes (the same exclusion as
+        GB_DATAPATH; ADR 0018). a task that takes all of the budget
+        (cpus=0) is told the budget at admission; run without a
+        pool (an sbatch job on an exclusive node) it takes the node.'''
+        res = self.flow.resources_of(task)
+        if cpus is None:
+            cpus = node_cpus() if res.takes_all else res.cpus
+        env = {**self.env, 'OMP_NUM_THREADS': str(max(1, int(cpus)))}
+        if gpus:
+            env['CUDA_VISIBLE_DEVICES'] = ','.join(gpus)
+        return env
 
     def _pack_arg(self, task, info):
         '''the layout argument for a tool that declares pack=; nothing
@@ -237,12 +372,16 @@ class ProcExecutor:
                 self.positionals(task.inputs, rendered) +
                 [str(task.output)] + self._pack_arg(task, info))
 
-    def run(self, task, gpus=None):
+    def run(self, task, gpus=None, cpus=None):
+        '''run one task; for a pipeline whose output was hashed as
+        it was written, {'output_hash': digest} for the engine to
+        record (ADR 0019), else None and the engine reads the
+        output back.'''
         if task.pipeline:
-            return self._run_pipe(task, gpus=gpus)
+            return self._run_pipe(task, gpus=gpus, cpus=cpus)
         argv = self.argv(task)
         p = subprocess.run(argv, capture_output=True,
-                           env=self._env_for(gpus))
+                           env=self._env_for(task, gpus, cpus))
         if p.returncode != 0:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: {" ".join(argv)} '
@@ -251,14 +390,43 @@ class ProcExecutor:
         if not Path(task.output).exists():
             raise ProcError(f'task {task.name}: exited 0 but wrote '
                             f'no {task.output}')
+        return None
 
-    def _run_pipe(self, task, gpus=None):
+    def streams(self, task):
+        '''whether the task's output is hashed as it is written (ADR
+        0019): a pipeline whose last stage writes a packed output to
+        stdout, so every byte passes through the copy loop. a split
+        layout needs the redirect to be a file the tool can place its
+        binary by, and a stage that names the output itself (out=, or
+        a side output at the target) writes it behind the redirect,
+        by seek; both keep the file redirect and read back. any doubt
+        reads back.'''
+        if not task.pipeline or not self.flow.pack_of(task):
+            return False
+        out = os.path.normpath(str(task.output))
+        return not any(isinstance(v, str) and os.path.normpath(v) == out
+                       for _, ps in task.pipeline for v in ps.values())
+
+    @staticmethod
+    def _abort(procs, errfs):
+        '''kill what is running, reap it, drop the stderr spools.'''
+        for p in procs:
+            p.kill()
+        for p in procs:
+            p.wait()
+        for ef in errfs:
+            ef.close()
+
+    def _run_pipe(self, task, gpus=None, cpus=None):
         '''the whole point of a pipeline task: one shell pipe, the
         intermediates never on disk. the first stage gets the task's
         inputs as positionals (less any a stage parameter names, see
         positionals), the last writes stdout into the output
         and carries the task's pack=, so the redirect is laid out
-        exactly as a named output would be. any stage failing discards
+        exactly as a named output would be. a packed output comes
+        through a pipe and the copy loop (streams), which writes the
+        file and hands back its digest; a split one is a plain file
+        redirect. any stage failing discards
         the output, because a partial file with a healthy header would
         be recorded as this key's result.'''
         argvs = []
@@ -278,41 +446,57 @@ class ProcExecutor:
                 argv += self._pack_arg(task, info)
             argvs.append(argv)
 
-        procs = []
-        errfs = []
+        stream = self.streams(task)
+        procs  = []
+        errfs  = []
+        out    = None
         try:
-            with open(task.output, 'wb') as out:
-                prev = subprocess.DEVNULL
-                for i, argv in enumerate(argvs):
-                    last = i == len(argvs) - 1
-                    ## stderr spools to a temp file, never to a pipe
-                    ## nobody is draining yet: a stage flooding a
-                    ## 64 KB pipe buffer would stop consuming stdin
-                    ## and deadlock the whole pipe.
-                    ef = tempfile.TemporaryFile()
-                    errfs.append(ef)
-                    p = subprocess.Popen(
-                        argv, stdin=prev,
-                        stdout=out if last else subprocess.PIPE,
-                        stderr=ef, env=self._env_for(gpus))
-                    if prev is not subprocess.DEVNULL:
-                        prev.close()
-                    prev = p.stdout
-                    procs.append(p)
+            if not stream:
+                out = open(task.output, 'wb')
+            prev = subprocess.DEVNULL
+            for i, argv in enumerate(argvs):
+                last = i == len(argvs) - 1
+                ## stderr spools to a temp file, never to a pipe
+                ## nobody is draining yet: a stage flooding a
+                ## 64 KB pipe buffer would stop consuming stdin
+                ## and deadlock the whole pipe.
+                ef = tempfile.TemporaryFile()
+                errfs.append(ef)
+                p = subprocess.Popen(
+                    argv, stdin=prev,
+                    stdout=subprocess.PIPE if (stream or not last) else out,
+                    stderr=ef, env=self._env_for(task, gpus, cpus))
+                if prev is not subprocess.DEVNULL:
+                    prev.close()
+                prev = p.stdout
+                procs.append(p)
         except OSError as exc:
             ## a stage that cannot start: kill what did start, leave
             ## nothing plausible behind, and name the stage.
-            for p in procs:
-                p.kill()
-            for p in procs:
-                p.wait()
-            for ef in errfs:
-                ef.close()
+            self._abort(procs, errfs)
+            if out is not None:
+                out.close()
             self._discard(task.output)
             i = len(procs)
             raise ProcError(f'task {task.name}: cannot start stage '
                             f'{i + 1} ({task.pipeline[i][0]}): '
                             f'{exc}') from None
+        if out is not None:
+            out.close()
+        n = digest = None
+        if stream:
+            ## the copy loop drains the last stage until it closes
+            ## its stdout; a write that fails (disk full) kills the
+            ## pipe and leaves nothing plausible behind.
+            try:
+                n, digest = stream_digest(procs[-1].stdout.fileno(),
+                                          task.output)
+            except OSError as exc:
+                self._abort(procs, errfs)
+                self._discard(task.output)
+                raise ProcError(f'task {task.name}: cannot write '
+                                f'{task.output}: {exc}') from None
+            procs[-1].stdout.close()
         rcs  = [p.wait() for p in procs]
         errs = []
         for ef in errfs:
@@ -331,10 +515,18 @@ class ProcExecutor:
             raise ProcError(
                 f'task {task.name}: stage {i + 1} '
                 f'({task.pipeline[i][0]}) exited {rcs[i]}: {errs[i]}')
-        if Path(task.output).stat().st_size == 0:
+        size = Path(task.output).stat().st_size
+        if size == 0:
             self._discard(task.output)
             raise ProcError(f'task {task.name}: the pipeline exited 0 '
                             f'but wrote nothing to {task.output}')
+        ## the digest stands only when the file is exactly the bytes
+        ## that passed through the loop, and is self-contained: a
+        ## file some stage also wrote by name, or a header pointing
+        ## at a binary, is read back like any other output.
+        if stream and n == size and rsf_binary(task.output) is None:
+            return {'output_hash': digest}
+        return None
 
     @staticmethod
     def _discard(output):
@@ -352,9 +544,12 @@ class LocalExecutor(ProcExecutor):
     '''PLAN sect. 6.5's local pool, as a concurrency budget.
 
     `jobs` is a budget of cpus; a task takes Resources.cpus of it, so
-    tasks declaring nothing count 1 each. the parallelism is the tool
-    subprocesses themselves, the threads that tend them are
-    bookkeeping.
+    tasks declaring nothing count 1 each, and runs its tools with
+    that many threads (OMP_NUM_THREADS, see _env_for); None is the
+    node's usable cpus less two (local_budget, ADR 0020). a task
+    declaring cpus=0 takes the whole budget, alone. the
+    parallelism is the tool subprocesses themselves, the threads
+    that tend them are bookkeeping.
 
     `gpus` is the second budget (docs/design/gpu-device-story.md): a
     task takes Resources.gpus of it and runs holding a lease of
@@ -363,9 +558,9 @@ class LocalExecutor(ProcExecutor):
     overrides the count.
     '''
 
-    def __init__(self, flow, jobs=1, gpus=None, env=None):
+    def __init__(self, flow, jobs=None, gpus=None, env=None):
         super().__init__(flow, env=env)
-        self.jobs = max(1, int(jobs))
+        self.jobs = max(1, int(jobs)) if jobs else local_budget()
         if gpus is None:
             self.gpu_tokens = detect_gpus()
         else:

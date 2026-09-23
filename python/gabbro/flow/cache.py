@@ -71,6 +71,14 @@ HDR_MAX   = 1 << 16          # a header is kilobytes; bigger is not one
 SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: binary inline after this
 
 
+def digester():
+    '''the digest every content hash uses: blake2b at 128 bits. one
+    definition, so a digest taken from the bytes as a file is written
+    (proc.py's copy loop, ADR 0019) is the digest content_hash would
+    compute by reading the file back.'''
+    return hashlib.blake2b(digest_size=16)
+
+
 def _i64(v):
     '''a u64 wrapped into sqlite's signed integer range, losslessly.
     scratch filesystems (lustre, at least) hand out device and inode
@@ -230,7 +238,7 @@ class Cache:
             self._memo[memo_key] = row[4]
             return row[4]
 
-        h = hashlib.blake2b(digest_size=16)
+        h = digester()
         if verify == 'trust_stat':
             ## never the content: the user said it is immutable. the
             ## path is in, since two cubes can share size and mtime.
@@ -250,6 +258,22 @@ class Cache:
         self.conn.commit()
         self._memo[(path, 'stat')] = digest
         return digest
+
+    def remember(self, path, digest):
+        '''record a digest taken from the bytes as the file was
+        written (ADR 0019) under the file's current fingerprint,
+        exactly as content_hash would have after reading it back, so
+        the next stat-tier lookup hits without a read. the caller
+        vouches that every byte of the file passed through its
+        digest and that the file is self-contained (no binary to
+        fold in).'''
+        st = os.stat(path)
+        self.conn.execute(
+            'INSERT OR REPLACE INTO fingerprint VALUES(?,?,?,?,?,?)',
+            (path, _i64(st.st_dev), _i64(st.st_ino),
+             st.st_size, st.st_mtime_ns, digest))
+        self.conn.commit()
+        self._memo[(path, 'stat')] = digest
 
     def file_digest(self, path, verify='stat'):
         '''digest of everything the file stands for: the file itself,

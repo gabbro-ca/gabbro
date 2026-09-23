@@ -3068,6 +3068,55 @@ def test_psd(build, work):
     check('psd refuses an unknown taper', p.returncode != 0)
 
 
+## ---- the thread count ---------------------------------------------------
+## the streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
+## transform a block of traces in parallel and must write the same
+## bytes at any thread count; a build without openmp passes trivially.
+
+def test_threads(build, work):
+    rng = np.random.default_rng(20260918)
+    n, m = 300, 41
+    x = rng.standard_normal((m, n)).astype('=f4')
+    src = work / 'thr_in.rsf'
+    write_input(src, x, [
+        rsf.Axis(n, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(m, 1.0, 0.0, None, None)])
+    cube = rng.standard_normal((9, 4, 50)).astype('=f4')
+    csrc = work / 'thr_cube.rsf'
+    write_input(csrc, cube, [
+        rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(4, 1.0, 0.0, None, None),
+        rsf.Axis(9, 1.0, 0.0, None, None)])
+    spec = work / 'thr_spec.rsf'
+    p = run(build, 'fft1', src, out=spec)
+    check('threads: the spectrum for the inverse', p.returncode == 0, p.stderr)
+    cases = [
+        ('bandpass',  ['flo=5', 'fhi=40'], src),
+        ('detrend',   ['knot=0.3'], src),
+        ('detrend',   ['type=gauss', 'smooth=0.1', 'npass=2'], src),
+        ('scale',     ['axis=1'], src),
+        ('fft1',      [], src),
+        ('fft1',      ['inv=y'], spec),
+        ('winselect', ['keep=50'], csrc),
+        ('psd',       [], src),
+    ]
+    for tool, args, inp in cases:
+        label = ' '.join([tool] + args)
+        outs  = []
+        for nthr in (1, 3):
+            out = work / f'thr_{tool}_{nthr}.rsf'
+            env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR,
+                       OMP_NUM_THREADS=str(nthr))
+            cmd = ([str(build / 'gb'), tool] + args +
+                   [str(inp), str(out), 'pack=y'])
+            p = subprocess.run(cmd, capture_output=True, text=True, env=env)
+            check(f'{label} runs at {nthr} threads', p.returncode == 0,
+                  p.stderr)
+            outs.append(out.read_bytes() if p.returncode == 0 else None)
+        check(f'{label} is the same bytes at 1 and 3 threads',
+              outs[0] is not None and outs[0] == outs[1])
+
+
 ## ---- dispersion, pickpanel, beamsteer ---------------------------------
 ## docs/specs/surface-wave-v1.md sect. 5, anchors S1 to S3: the
 ## phase-shift transform, the guided maximum, and the plane-wave dip
@@ -3921,6 +3970,7 @@ def main():
         test_pickdisp(build, work)
         test_raytomo(build, work)
         test_detrend(build, work)
+        test_threads(build, work)
         test_offgather(build, work)
         test_pipeline(build, work)
 

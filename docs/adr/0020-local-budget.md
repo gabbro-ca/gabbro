@@ -1,0 +1,68 @@
+# ADR 0020: The local budget defaults to the node's cores less two, and cpus=0 takes all of it
+
+**Status:** proposed
+**Date:** 2026-09-18 21:30 MDT
+**Deciders:** aaronjgirard
+**Related:** PLAN.md sect. 6.5 (`LocalExecutor`, `Resources`),
+ADR 0012 (the srun budget), ADR 0018 (the thread count), ADR 0019
+(the driver's copy loops), `tests/flow/test_resources.py`,
+`tests/flow/test_slurm.py`, `docs/getting-started.md`
+
+## Context
+
+Under the local executor `--jobs` defaulted to 1, so a flow on a
+24-core node ran one task at a time unless the user stated a cpu
+budget by hand, and the WA DNR flow had to. Nothing in the engine
+knew how many cores the node had, or how many of them a slurm
+allocation or a cgroup cpuset had actually granted the process.
+
+A flow's tail is one task left with the node otherwise idle, and a
+few tools scale across the node; `Resources.cpus` had no way to
+say "whatever the budget is" without pinning a number that is
+wrong on the next machine.
+
+## Decision
+
+- **The default budget is the node's usable cpus less two.**
+  `proc.node_cpus()` is the smallest of `os.cpu_count()`, the
+  scheduler's affinity mask, the cgroup cpuset (v2's
+  `cpuset.cpus.effective` under the cgroup `/proc/self/cgroup`
+  names, else v1's `cpuset.cpus`), and `SLURM_CPUS_ON_NODE` when
+  set; `proc.local_budget()` is that less `DRIVER_CPUS` (2), never
+  under 1. The two spare cores are the driver's: its planning and
+  recording, and the copy loops that hash outputs as they are
+  written (ADR 0019). `gb run` prints the budget once, and where it
+  came from, before running; `--jobs N` overrides it and is printed
+  as such. `LocalExecutor` and the cli's `DispatchExecutor` take
+  the same default when built without `jobs`. The srun executor
+  keeps ADR 0012's default, the allocation's cpus.
+- **`Resources(cpus=0)` (`ALL_CPUS`) takes all of the budget.** The
+  pool admits such a task only when nothing else is running, and
+  admits nothing beside it while it runs: it is weighed as the
+  budget's full width, so the existing rule (a task wider than the
+  budget runs alone) does the work. At admission the engine hands
+  the executor the budget, which becomes the task's
+  `OMP_NUM_THREADS`; under the serial path the budget is one. Under
+  srun the step asks `-c<budget>` and is told `--cpus <budget>`;
+  under sbatch the job asks for an exclusive node
+  (`--exclusive`, no `--cpus-per-task`) and its worker sets the
+  thread count from the node it finds itself on (`node_cpus()`).
+  `Resources` stays out of the task key, as before.
+
+## Consequences
+
+- A flow that states no `--jobs` runs its wavefront on the node it
+  is on, two cores short; a laptop with four cores runs two cpus'
+  worth, a 24-core node twenty-two. Inside a slurm allocation of
+  eight cpus on that node the local pool sees eight less two, so a
+  local run inside `salloc` no longer oversubscribes the
+  allocation.
+- `cpus=0` is for a tool that scales across the node, and for the
+  tail of a run; a single-threaded tool under it idles the node
+  just as it would under `cpus=24`, and a task declares what its
+  tool uses (ADR 0018). The WA DNR flow declares it nowhere yet:
+  the correlator's host side, `pickdisp`, and `raytomo` are single
+  threads as they stand.
+- A test can bound the probe without a cgroup or an allocation:
+  `node_cpus(env=, cgroup=, procfile=, cores=)` takes every input
+  by argument, and the resources suite drives each bound.

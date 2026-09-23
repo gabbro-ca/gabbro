@@ -79,6 +79,15 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13f7591` (2026-09-18) flow: the local budget defaults to the node's cores less two, and cpus=0 takes it all
+- `590d473` (2026-09-18) flow: a packed pipeline output is hashed as it is written
+- `cca9646` (2026-09-18) flow: the thread count comes from Resources.cpus and leaves the key
+- `aa3837e` (2026-09-18) tests: the streaming tools are the same bytes at any thread count
+- `589044c` (2026-09-18) detrend: traces in parallel within mem=, the knot weights tabulated
+- `29fc6fc` (2026-09-18) winselect: rank a window per thread in parallel
+- `0a66294` (2026-09-18) fft1: transform its block of traces in parallel
+- `c96cb66` (2026-09-18) scale: normalize a block of gathers in parallel
+- `db9d328` (2026-09-18) bandpass: filter its traces in parallel
 - `75474fb` (2026-09-17) winselect: a piped input past mem= spills to a scratch file
 - `01b7b49` (2026-09-17) transp: tiles over both axes so the reads stay long
 - `e2e954e` (2026-09-17) psd: transform its traces in parallel

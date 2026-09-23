@@ -86,9 +86,11 @@ endif
 CFLAGS  += $(CSTD) $(OPT) $(WARN)
 LDLIBS  += -lm
 
-## openmp when the compiler has it (gcc; clang with libomp): psd runs
-## its traces in parallel. without it the same code runs on one
-## thread, which is how apple's clang builds. OPENMP=n turns it off.
+## openmp when the compiler has it (gcc; clang with libomp): the
+## streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
+## run their traces in parallel, the same bytes at any thread count.
+## without it the same code runs on one thread, which is how apple's
+## clang builds. OPENMP=n turns it off.
 OPENMP ?= $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
 ifeq ($(OPENMP),y)
 CFLAGS  += -fopenmp

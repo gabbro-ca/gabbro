@@ -26,12 +26,30 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
 
-#define CHUNK 65536
+#define CHUNK        65536
+#define BLOCK_FLOATS ((int64_t)1 << 24)     /* the most a parallel run holds */
+
+/* one block normalized by its own largest magnitude, in place */
+static void normalize_block(float *buf, int64_t n)
+{
+    double  top = 0.0;
+    int64_t i;
+
+    for (i = 0; i < n; i++)
+        if (fabs((double)buf[i]) > top) top = fabs((double)buf[i]);
+    if (top > 0.0)
+        for (i = 0; i < n; i++)
+            buf[i] = (float)((double)buf[i] / top);
+}
 
 int gb_tool_scale(int argc, char **argv)
 {
@@ -41,7 +59,7 @@ int gb_tool_scale(int argc, char **argv)
     gb_file  *out = NULL;
     float    *buf = NULL;
     double    factor;
-    int       axis, nd, ax;
+    int       axis, nd, ax, nthr, nblk;
     int64_t   block, nblocks, t, i;
     ssize_t   got;
     int       rc = 0;
@@ -137,34 +155,46 @@ int gb_tool_scale(int argc, char **argv)
     for (ax = 1; ax <= axis; ax++) block *= gb_axis_get(in, ax).n;
     nblocks = gb_size(in) / block;
 
-    if ((uint64_t)block > SIZE_MAX / sizeof *buf) {
+    /* a few blocks per thread at a time, each normalized on its own
+     * in parallel, the run bounded so a large block (axis=2 on a
+     * wide cube) never multiplies into the whole input. */
+    nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    nblk = 4 * nthr;
+    if (nblk > nblocks)              nblk = (int)nblocks;
+    if (nblk > BLOCK_FLOATS / block) nblk = (int)(BLOCK_FLOATS / block);
+    if (nblk < 1)                    nblk = 1;
+    if ((uint64_t)block > SIZE_MAX / sizeof *buf / (size_t)nblk) {
         fprintf(stderr, "scale: block too large\n");
         rc = 1;
         goto done;
     }
-    buf = malloc((size_t)block * sizeof *buf);
+    buf = malloc((size_t)nblk * (size_t)block * sizeof *buf);
     if (buf == NULL) {
         fprintf(stderr, "scale: out of memory\n");
         rc = 1;
         goto done;
     }
 
-    for (t = 0; t < nblocks; t++) {
-        double top = 0.0;
+    for (t = 0; t < nblocks; t += nblk) {
+        const int nb = nblocks - t < nblk ? (int)(nblocks - t) : nblk;
+        int       b;
 
-        got = gb_read_floats(in, buf, (size_t)block, &e);
+        got = gb_read_floats(in, buf, (size_t)nb * (size_t)block, &e);
         if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
-        if (got < (ssize_t)block) {
+        if (got < (ssize_t)(nb * block)) {
             fprintf(stderr, "scale: the input ended early\n");
             rc = 1;
             goto done;
         }
-        for (i = 0; i < block; i++)
-            if (fabs((double)buf[i]) > top) top = fabs((double)buf[i]);
-        if (top > 0.0)
-            for (i = 0; i < block; i++)
-                buf[i] = (float)((double)buf[i] / top);
-        if (gb_write_floats(out, buf, (size_t)block, &e) < 0) {
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+        for (b = 0; b < nb; b++)
+            normalize_block(buf + (size_t)b * (size_t)block, block);
+        if (gb_write_floats(out, buf, (size_t)nb * (size_t)block, &e) < 0) {
             rc = gbcli_fail("scale", &e);
             goto done;
         }

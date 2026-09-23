@@ -28,6 +28,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "gb/file.h"
 #include "fmt.h"
 #include "gbcli.h"
@@ -123,6 +127,32 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* one trace forward: nin samples spread to nfft with zeros, then the
+ * half spectrum unpacked. hc is this thread's scratch. */
+static int forward_trace(const float *src, gb_complex *dst, double *hc,
+                         rfft_plan plan, int nin, int nfft, double scale)
+{
+    int k;
+
+    for (k = 0; k < nin;  k++) hc[k] = src[k];
+    for (k = nin; k < nfft; k++) hc[k] = 0.0;
+    if (rfft_forward(plan, hc, scale) != 0) return -1;
+    unpack_half(hc, dst, nfft);
+    return 0;
+}
+
+/* one trace back: the half spectrum packed, then the real samples */
+static int inverse_trace(const gb_complex *src, float *dst, double *hc,
+                         rfft_plan plan, int nfft, double scale)
+{
+    int k;
+
+    pack_half(src, hc, nfft);
+    if (rfft_backward(plan, hc, scale) != 0) return -1;
+    for (k = 0; k < nfft; k++) dst[k] = (float)hc[k];
+    return 0;
+}
+
 int gb_tool_fft1(int argc, char **argv)
 {
     gb_args     a;
@@ -132,13 +162,13 @@ int gb_tool_fft1(int argc, char **argv)
     float      *fbuf  = NULL;
     gb_complex *cbuf  = NULL;
     double     *hc    = NULL;
-    rfft_plan   plan  = NULL;
+    rfft_plan  *plan  = NULL;
     gb_axis     ax1, oax;
     gb_format   fmt;
     const char *norm_s, *s;
     char        unit_buf[128];
-    int         inverse, norm, opt, nfft, nc, nin, nd, k;
-    int64_t     ntr, t, block, done;
+    int         inverse, norm, opt, nfft, nc, nin, nd, nthr, t;
+    int64_t     ntr, block, done;
     double      scale, dval;
     int         rc = 0;
 
@@ -243,19 +273,29 @@ int gb_tool_fft1(int argc, char **argv)
         goto done;
     }
 
-    /* a block of traces per read, bounded so the buffers stay small. */
+    /* a block of traces per read, bounded so the buffers stay small
+     * and at least a few traces per thread, transformed in parallel
+     * with a plan and a scratch row per thread. */
+    nthr = 1;
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
     block = (int64_t)1 << 20;
     block = block / (nfft > nc ? nfft : nc);
-    if (block < 1)   block = 1;
-    if (block > ntr) block = ntr;
+    if (block < 4 * nthr) block = 4 * nthr;
+    if (block > ntr)      block = ntr;
 
     fbuf = malloc((size_t)block * (size_t)nfft * sizeof *fbuf);
     cbuf = malloc((size_t)block * (size_t)nc   * sizeof *cbuf);
-    hc   = malloc((size_t)nfft * sizeof *hc);
-    plan = make_rfft_plan((size_t)nfft);
+    hc   = malloc((size_t)nthr * (size_t)nfft * sizeof *hc);
+    plan = calloc((size_t)nthr, sizeof *plan);
     if (fbuf == NULL || cbuf == NULL || hc == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
+    }
+    for (t = 0; t < nthr; t++) {
+        plan[t] = make_rfft_plan((size_t)nfft);
+        if (plan[t] == NULL) { rc = fail_msg("out of memory"); goto done; }
     }
     scale = scale_of(norm, inverse, nfft);
 
@@ -321,7 +361,9 @@ int gb_tool_fft1(int argc, char **argv)
     }
 
     for (done = 0; done < ntr; done += block) {
-        int64_t nb = ntr - done < block ? ntr - done : block;
+        int64_t nb  = ntr - done < block ? ntr - done : block;
+        int     bad = 0;
+        int64_t b;
         ssize_t got;
 
         if (!inverse) {
@@ -334,17 +376,23 @@ int gb_tool_fft1(int argc, char **argv)
                 rc = fail_msg("the input ended early");
                 goto done;
             }
-            for (t = 0; t < nb; t++) {
-                const float *src = fbuf + t * nin;
-                gb_complex  *dst = cbuf + t * nc;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+            for (b = 0; b < nb; b++) {
+                int th = 0;
 
-                for (k = 0; k < nin;  k++) hc[k] = src[k];
-                for (k = nin; k < nfft; k++) hc[k] = 0.0;
-                if (rfft_forward(plan, hc, scale) != 0) {
-                    rc = fail_msg("the transform failed (out of memory)");
-                    goto done;
-                }
-                unpack_half(hc, dst, nfft);
+#ifdef _OPENMP
+                th = omp_get_thread_num();
+#endif
+                if (forward_trace(fbuf + b * nin, cbuf + b * nc,
+                                  hc + (size_t)th * (size_t)nfft, plan[th],
+                                  nin, nfft, scale) != 0)
+                    bad = 1;
+            }
+            if (bad) {
+                rc = fail_msg("the transform failed (out of memory)");
+                goto done;
             }
             if (gb_write_complex(out, cbuf, (size_t)(nb * nc), &e) < 0) {
                 rc = gbcli_fail("fft1", &e);
@@ -357,16 +405,23 @@ int gb_tool_fft1(int argc, char **argv)
                 rc = fail_msg("the input ended early");
                 goto done;
             }
-            for (t = 0; t < nb; t++) {
-                const gb_complex *src = cbuf + t * nc;
-                float            *dst = fbuf + t * nfft;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(static)
+#endif
+            for (b = 0; b < nb; b++) {
+                int th = 0;
 
-                pack_half(src, hc, nfft);
-                if (rfft_backward(plan, hc, scale) != 0) {
-                    rc = fail_msg("the transform failed (out of memory)");
-                    goto done;
-                }
-                for (k = 0; k < nfft; k++) dst[k] = (float)hc[k];
+#ifdef _OPENMP
+                th = omp_get_thread_num();
+#endif
+                if (inverse_trace(cbuf + b * nc, fbuf + b * nfft,
+                                  hc + (size_t)th * (size_t)nfft, plan[th],
+                                  nfft, scale) != 0)
+                    bad = 1;
+            }
+            if (bad) {
+                rc = fail_msg("the transform failed (out of memory)");
+                goto done;
             }
             if (gb_write_floats(out, fbuf, (size_t)(nb * nfft), &e) < 0) {
                 rc = gbcli_fail("fft1", &e);
@@ -379,7 +434,10 @@ done:
     free(fbuf);
     free(cbuf);
     free(hc);
-    if (plan) destroy_rfft_plan(plan);
+    if (plan) {
+        for (t = 0; t < nthr; t++) if (plan[t]) destroy_rfft_plan(plan[t]);
+        free(plan);
+    }
     gb_close(in, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("fft1", &e);
     gbcli_free(&a);

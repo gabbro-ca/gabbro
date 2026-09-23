@@ -46,7 +46,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
-from gabbro.flow import Flow, FlowError, Resources, Task, ToolInfo  # noqa: E402
+from gabbro.flow import (ALL_CPUS, Flow, FlowError, Resources,    # noqa: E402
+                         Task, ToolInfo, local_budget, node_cpus)
 
 fails  = []
 checks = 0
@@ -181,6 +182,139 @@ def body(work):
     check('serial execution is untouched', done == 2 and peak == 1,
           f'done {done} peak {peak}')
 
+    ## ---- the local budget default (ADR 0020) -----------------------
+    ## the node's usable cpus less two for the driver, bounded by a
+    ## slurm allocation and by the cgroup cpuset when those are
+    ## smaller; never under one.
+    check('cpus=0 spells all of the budget',
+          Resources(cpus=0).takes_all and Resources(cpus=ALL_CPUS).takes_all
+          and not Resources().takes_all and not Resources(cpus=8).takes_all)
+    cg = work / 'cgroup'
+    (cg / 'slurm' / 'job_7').mkdir(parents=True)
+    (cg / 'cpuset' / 'slurm' / 'job_7').mkdir(parents=True)
+    procfile = work / 'proc-cgroup'
+    nocg     = work / 'no-cgroup'
+    check('the node count is the core count when nothing bounds it',
+          node_cpus(env={}, cgroup=str(nocg), procfile=str(nocg),
+                    cores=32) == 32)
+    check('the default budget is the cores less two',
+          local_budget(env={}, cgroup=str(nocg), procfile=str(nocg),
+                       cores=32) == 30)
+    check('SLURM_CPUS_ON_NODE bounds the count',
+          node_cpus(env={'SLURM_CPUS_ON_NODE': '8'}, cgroup=str(nocg),
+                    procfile=str(nocg), cores=32) == 8)
+    check('a slurm count larger than the node does not raise it',
+          node_cpus(env={'SLURM_CPUS_ON_NODE': '64'}, cgroup=str(nocg),
+                    procfile=str(nocg), cores=32) == 32)
+    check('an unreadable slurm count is ignored',
+          node_cpus(env={'SLURM_CPUS_ON_NODE': 'lots'}, cgroup=str(nocg),
+                    procfile=str(nocg), cores=32) == 32)
+    procfile.write_text('0::/slurm/job_7\n')
+    (cg / 'slurm' / 'job_7' / 'cpuset.cpus.effective').write_text('0-3,8,10-11\n')
+    check('a cgroup v2 cpuset bounds the count',
+          node_cpus(env={}, cgroup=str(cg), procfile=str(procfile),
+                    cores=32) == 7)
+    procfile.write_text('3:cpuset:/slurm/job_7\n1:memory:/x\n')
+    (cg / 'cpuset' / 'slurm' / 'job_7' / 'cpuset.cpus').write_text('4-5\n')
+    check('a cgroup v1 cpuset bounds the count',
+          node_cpus(env={}, cgroup=str(cg), procfile=str(procfile),
+                    cores=32) == 2)
+    check('the smallest bound wins',
+          node_cpus(env={'SLURM_CPUS_ON_NODE': '3'}, cgroup=str(cg),
+                    procfile=str(procfile), cores=32) == 2)
+    (cg / 'cpuset' / 'slurm' / 'job_7' / 'cpuset.cpus').write_text('junk\n')
+    check('an unreadable cpuset is ignored',
+          node_cpus(env={}, cgroup=str(cg), procfile=str(procfile),
+                    cores=32) == 32)
+    check('the budget never drops under one',
+          local_budget(env={}, cgroup=str(nocg), procfile=str(nocg),
+                       cores=1) == 1 and
+          local_budget(env={'SLURM_CPUS_ON_NODE': '2'}, cgroup=str(nocg),
+                       procfile=str(nocg), cores=32) == 1)
+    check('the real probe answers at least one',
+          node_cpus() >= 1 and local_budget() >= 1)
+
+    ## ---- all of the budget (ADR 0020) --------------------------------
+    ## an all-budget task admits only when nothing else runs, and
+    ## nothing else is admitted beside it; the ordinary tasks around
+    ## it still overlap with each other.
+    class watch:
+        '''records, for the all-budget action, how many gauged
+        actions were running while it ran.'''
+
+        def __init__(self, g):
+            self.g     = g
+            self.alone = None
+
+        def action(self, inputs, output, params):
+            with self.g.lock:
+                self.g.cur  = self.g.cur + 1
+                self.g.peak = max(self.g.peak, self.g.cur)
+                at_start = self.g.cur
+            time.sleep(0.5)
+            with self.g.lock:
+                at_end = self.g.cur
+                self.g.cur = self.g.cur - 1
+            self.alone = at_start == 1 and at_end == 1
+            Path(output).write_text('x')
+
+    g    = gauge()
+    w    = watch(g)
+    flow = Flow(workdir=work / 'all' / '.gabbro')
+    for i in range(3):
+        flow.add(Task(name=f'o{i}', tool='gauge', inputs=[],
+                      output=str(work / 'all' / f'o{i}.rsf'),
+                      action=g.action()))
+    flow.add(Task(name='wide', tool='gauge', inputs=[],
+                  output=str(work / 'all' / 'wide.rsf'),
+                  action=w.action, resources=Resources(cpus=0)))
+    for i in range(3, 6):
+        flow.add(Task(name=f'o{i}', tool='gauge', inputs=[],
+                      output=str(work / 'all' / f'o{i}.rsf'),
+                      action=g.action()))
+    done = flow.run(jobs=3)
+    check('an all-budget task runs among ordinary ones',
+          done == 7, f'done {done}')
+    check('the all-budget task ran alone', w.alone is True, repr(w.alone))
+    check('the ordinary tasks still overlapped', g.peak == 3, g.peak)
+
+    ## the budget reaches the task's tools as OMP_NUM_THREADS: the
+    ## whole pool under the pool, one under the serial path.
+    from gabbro.flow.proc import ProcExecutor, detect_gpus
+    wscript = work / 'wthr.sh'
+    wscript.write_text('#!/bin/sh\nfor last; do :; done\n'
+                       'printf "%s" "$OMP_NUM_THREADS" > "$last"\n')
+    wscript.chmod(0o755)
+    wflow = Flow(workdir=work / '.gabbro-wthr')
+    wflow.tool(ToolInfo(name='wthr', tool_id='wthr@0', binary=str(wscript)))
+    wflow.add(Task(name='all', tool='wthr', inputs=[],
+                   output=str(work / 'wthr_all.txt'),
+                   resources=Resources(cpus=0)))
+    wflow.add(Task(name='one', tool='wthr', inputs=[],
+                   output=str(work / 'wthr_one.txt')))
+    done = wflow.run(executor=ProcExecutor(wflow), jobs=5)
+    check('an all-budget task runs its tool on the whole budget',
+          done == 2 and (work / 'wthr_all.txt').read_text() == '5'
+          and (work / 'wthr_one.txt').read_text() == '1',
+          (work / 'wthr_all.txt').read_text())
+    for p in (work / 'wthr_all.txt', work / 'wthr_one.txt'):
+        p.unlink()
+    wflow2 = Flow(workdir=work / '.gabbro-wthr2')
+    wflow2.tool(ToolInfo(name='wthr', tool_id='wthr@0', binary=str(wscript)))
+    wflow2.add(Task(name='all', tool='wthr', inputs=[],
+                    output=str(work / 'wthr_all.txt'),
+                    resources=Resources(cpus=0)))
+    done = wflow2.run(executor=ProcExecutor(wflow2), jobs=1)
+    check('under the serial path the budget is one',
+          done == 1 and (work / 'wthr_all.txt').read_text() == '1',
+          (work / 'wthr_all.txt').read_text())
+    ## with no pool at all (an sbatch worker on an exclusive node)
+    ## the task takes the node.
+    env = ProcExecutor(wflow2)._env_for(wflow2.by_name['all'], None)
+    check('without a budget an all-budget task takes the node',
+          env.get('OMP_NUM_THREADS') == str(node_cpus()),
+          env.get('OMP_NUM_THREADS'))
+
     ## ---- the gpu budget (docs/design/gpu-device-story.md) ----------
 
     ## a second budget beside cpus: four gpus=1 tasks against two
@@ -275,15 +409,48 @@ def body(work):
     check('cpu tasks carry no lease',
           done == 2 and ex.seen == [None, None], repr(ex.seen))
 
-    ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES, and
-    ## its absence leaves the environment alone.
-    from gabbro.flow.proc import ProcExecutor, detect_gpus
-    pe  = ProcExecutor(Flow(workdir=work / '.gabbro-env'))
-    env = pe._env_for(['1', '3'])
+    ## the lease reaches a subprocess as CUDA_VISIBLE_DEVICES and the
+    ## task's cpus as OMP_NUM_THREADS, whatever the shell had; no
+    ## lease leaves the lease variable as the shell had it. neither
+    ## is in the default key allowlist (ADR 0018).
+    from gabbro.flow.cli import DEFAULT_ALLOWLIST
+    from gabbro.flow import keys
+    eflow = Flow(workdir=work / '.gabbro-env')
+    pe    = ProcExecutor(eflow, env={'OMP_NUM_THREADS': '64'})
+    t4    = Task(name='t4', tool='x', inputs=[], output='o.rsf',
+                 resources=Resources(cpus=4))
+    t1    = Task(name='t1', tool='x', inputs=[], output='o.rsf')
+    env   = pe._env_for(t4, ['1', '3'])
     check('a lease exports CUDA_VISIBLE_DEVICES',
           env.get('CUDA_VISIBLE_DEVICES') == '1,3')
-    check('no lease, no export',
-          pe._env_for(None) is pe.env)
+    check('the task cpus export OMP_NUM_THREADS over the shell value',
+          env.get('OMP_NUM_THREADS') == '4')
+    env = pe._env_for(t1, None)
+    check('no lease leaves the lease variable as the shell had it',
+          env.get('CUDA_VISIBLE_DEVICES') == pe.env.get('CUDA_VISIBLE_DEVICES'))
+    check('the flow default cpus export one thread',
+          env.get('OMP_NUM_THREADS') == '1')
+    check('the thread count is not in the default key allowlist',
+          'OMP_NUM_THREADS' not in DEFAULT_ALLOWLIST and
+          keys.env_subset(DEFAULT_ALLOWLIST, {'OMP_NUM_THREADS': '8'}) == {})
+
+    ## and a real subprocess sees it: a script standing in for a tool
+    ## writes its thread count into the output.
+    script = work / 'thr.sh'
+    script.write_text('#!/bin/sh\nfor last; do :; done\n'
+                      'printf "%s" "$OMP_NUM_THREADS" > "$last"\n')
+    script.chmod(0o755)
+    sflow = Flow(workdir=work / '.gabbro-thr')
+    sflow.tool(ToolInfo(name='thr', tool_id='thr@0', binary=str(script)))
+    sflow.add(Task(name='a', tool='thr', inputs=[],
+                   output=str(work / 'thr_a.txt'),
+                   resources=Resources(cpus=3)))
+    sflow.add(Task(name='b', tool='thr', inputs=[],
+                   output=str(work / 'thr_b.txt')))
+    done = sflow.run(executor=ProcExecutor(sflow))
+    check('a tool subprocess runs with its task cpus as threads',
+          done == 2 and (work / 'thr_a.txt').read_text() == '3'
+          and (work / 'thr_b.txt').read_text() == '1')
 
     ## detection: a preset CUDA_VISIBLE_DEVICES is the outer lease
     ## and wins over any probe.

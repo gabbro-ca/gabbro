@@ -51,8 +51,9 @@ trend; trendout= writes the trend beside the residual. A trace
 shorter than two knots is refused. To detrend a station's hourly
 windows as one series, put the windows onto axis 1 first, which is
 a relabel when they are contiguous. Traces stream through, so the
-input may be larger than memory. Float data only; run dd first for
-anything else.
+input may be larger than memory, and are detrended in parallel, as
+many at once as mem= allows, the same bytes at any thread count.
+Float data only; run dd first for anything else.
 """
 
 references = [
@@ -122,3 +123,9 @@ doc  = "y writes the residual, n the trend"
 name = "trendout"
 type = "string"
 doc  = "where to write the trend beside the residual"
+
+[[param]]
+name    = "mem"
+type    = "float"
+default = "70 percent of the memory limit"
+doc     = "gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds three double copies of a trace); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits"

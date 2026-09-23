@@ -39,6 +39,7 @@ as cwd and an environment that never mentions the repo.
 import argparse
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -65,6 +66,7 @@ def check(name, ok, detail=''):
 
 FLOWFILE = '''\
 import os
+import re
 from gabbro.flow import Task, describe
 
 BUILD = os.environ['GB_TEST_BUILD']
@@ -85,6 +87,7 @@ def build(f):
 ## into failure) under a serial engine claiming to be parallel.
 PARFLOW = '''\
 import os
+import re
 import time
 from gabbro.flow import Task
 
@@ -110,6 +113,7 @@ def build(f):
 ## a failing task with a dependent behind it.
 FAILFLOW = '''\
 import os
+import re
 from gabbro.flow import Task, describe
 
 BUILD = os.environ['GB_TEST_BUILD']
@@ -358,6 +362,10 @@ def main():
 
     p = run('run')
     check('a second run is a no-op', '0 task(s) ran' in p.stdout, p.stdout)
+    check('run says the default budget and where it came from',
+          re.search(r'^local pool: \d+ cpus \(\d+ usable here, less 2 '
+                    r'for the driver\); --jobs N overrides$',
+                    p.stdout, re.M) is not None, p.stdout)
 
     p = run('why', 'copy')
     check('why on a current target says so', 'up to date' in p.stdout,
@@ -442,6 +450,8 @@ def main():
           (work / 'a.out').exists() and (work / 'b.out').exists(),
           p.stdout + p.stderr)
     check('parallel run reports both', '2 task(s) ran' in p.stdout, p.stdout)
+    check('run says the budget --jobs asked for',
+          'local pool: 2 cpus (--jobs)' in p.stdout, p.stdout)
     p = run('run', '--jobs', '2', '-f', 'par.py')
     check('a parallel rerun is a no-op', '0 task(s) ran' in p.stdout,
           p.stdout)

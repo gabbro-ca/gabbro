@@ -36,6 +36,7 @@ behind.
     tests/flow/test_pipeline.py --build build-make
 '''
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -50,8 +51,8 @@ os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
-from gabbro.flow import (Flow, FlowError, ProcError, ProcExecutor,  # noqa: E402
-                         ToolInfo, resolve)
+from gabbro.flow import (Cache, Flow, FlowError, ProcError,        # noqa: E402
+                         ProcExecutor, Task, ToolInfo, resolve)
 
 fails  = []
 checks = 0
@@ -336,6 +337,143 @@ def main():
     check('a failing pipeline leaves no output',
           not (work / 'bad.rsf').exists() and
           not (work / 'bad.rsf.prov.json').exists())
+
+    ## ---- hashing while writing (ADR 0019) --------------------------
+    ## a packed pipeline output goes through the copy loop, and the
+    ## digest it hands back is exactly what a read of the file gives.
+    hw = work / 'hash-while-writing'
+    hw.mkdir()
+    hflow = build_flow(hw)
+    ex    = ProcExecutor(hflow)
+    got   = ex.run(hflow.by_name['wind'])
+    fresh = Cache(hw / 'probe.db')
+    check('a packed pipeline output returns its digest',
+          isinstance(got, dict) and 'output_hash' in got, repr(got))
+    check('the streamed digest is file_digest of the file',
+          got and got['output_hash'] ==
+          fresh.file_digest(str(hw / 'wind.rsf'), verify='hash'),
+          repr(got))
+    done = hflow.run(executor=ProcExecutor(hflow))
+    prov = json.loads((hw / 'sm.rsf.prov.json').read_text())
+    check('the engine records the streamed digest',
+          done == 2 and prov['output_hash'] ==
+          fresh.file_digest(str(hw / 'sm.rsf'), verify='hash'),
+          repr(prov.get('output_hash')))
+    check('a rerun after a streamed record is a no-op',
+          hflow.run(executor=ProcExecutor(hflow)) == 0)
+    check('gb plan agrees at verify=hash', hflow.stale(verify='hash') == set(),
+          repr(hflow.stale(verify='hash')))
+
+    ## the streamed record is no weaker than a read: the output
+    ## rotting afterwards is still caught, by the stat tier when the
+    ## edit moves the file, by verify=hash when it does not.
+    wind = hw / 'wind.rsf'
+    raw  = wind.read_bytes()
+    st   = wind.stat()
+    wind.write_bytes(raw[:-1] + bytes([raw[-1] ^ 0xff]))
+    os.utime(wind, ns=(st.st_atime_ns, st.st_mtime_ns))
+    check('a same-size same-mtime corruption is caught at verify=hash',
+          hflow.stale(verify='hash') == {'wind', 'sm'},
+          repr(hflow.stale(verify='hash')))
+    wind.write_bytes(raw[: len(raw) // 2])
+    check('a truncated streamed output is caught by the stat tier',
+          hflow.stale() == {'wind', 'sm'}, repr(hflow.stale()))
+    wind.write_bytes(raw)
+    hflow.run(executor=ProcExecutor(hflow))
+
+    ## the fallbacks read back. a split layout: the tool must see a
+    ## file to place its binary by, and the digest folds the binary.
+    sflow = Flow(workdir=hw / '.gabbro-split')
+    sflow.resolver = resolve
+    sflow.run(str(hw / 'split.rsf'), pack=False,
+              pipeline=[('spike', {'n1': 10, 'n2': 3})])
+    got = ProcExecutor(sflow).run(sflow.by_name['split'])
+    check('a split pipeline output reads back', got is None, repr(got))
+    done = sflow.run(executor=ProcExecutor(sflow))
+    prov = json.loads((hw / 'split.rsf.prov.json').read_text())
+    check('the split record folds the binary',
+          done == 1 and '+' in prov['output_hash'] and
+          prov['output_hash'] ==
+          fresh.file_digest(str(hw / 'split.rsf'), verify='hash'),
+          repr(prov.get('output_hash')))
+
+    ## a plain task: the tool writes its named output itself, by
+    ## seek if it likes, so the engine reads it back.
+    pflow = Flow(workdir=hw / '.gabbro-plain')
+    pflow.resolver = resolve
+    pflow.tool(resolve('spike'))
+    pflow.add(Task(name='plain', tool='spike', inputs=[],
+                   output=str(hw / 'plain.rsf'),
+                   params={'n1': 10}))
+    got = ProcExecutor(pflow).run(pflow.by_name['plain'])
+    check('a plain task reads back', got is None, repr(got))
+
+    ## a stage that names the output itself writes it behind the
+    ## redirect (out=, a side output at the target): read back.
+    nflow = Flow(workdir=hw / '.gabbro-named')
+    nflow.resolver = resolve
+    named = hw / 'named.sh'
+    named.write_text('#!/bin/sh\nfor a; do case $a in out=*) '
+                     'printf "n1=1\\n" > "${a#out=}";; esac; done\n')
+    named.chmod(0o755)
+    nflow.tool(ToolInfo(name='named', tool_id='named@1',
+                        binary=str(named)))
+    nflow.run(str(hw / 'named.rsf'),
+              pipeline=[('named', {'out': str(hw / 'named.rsf')})])
+    got = ProcExecutor(nflow).run(nflow.by_name['named'])
+    check('a stage naming the output reads back',
+          got is None and (hw / 'named.rsf').read_text() == 'n1=1\n',
+          repr(got))
+
+    ## a streamed file that turns out to be a header naming a
+    ## binary is read back too, so the digest folds the binary.
+    side = hw / 'side.bin'
+    side.write_bytes(b'abcd')
+    hdr  = hw / 'hdr.sh'
+    hdr.write_text(f'#!/bin/sh\nprintf \'n1=4\\nesize=1\\n'
+                   f'data_format="native_uchar"\\nin="{side}"\\n\'\n')
+    hdr.chmod(0o755)
+    nflow.tool(ToolInfo(name='hdr', tool_id='hdr@1', binary=str(hdr)))
+    nflow.run(str(hw / 'hdr.rsf'), pipeline=[('hdr', {})])
+    got = ProcExecutor(nflow).run(nflow.by_name['hdr'])
+    check('a streamed header naming a binary reads back',
+          got is None, repr(got))
+
+    ## a stage that dies mid-stream: what it wrote is discarded and
+    ## the error names the stage, exactly as with a file redirect.
+    mid = hw / 'mid.sh'
+    mid.write_text('#!/bin/sh\nhead -c 100000 /dev/zero\n'
+                   'echo "gave up" >&2\nexit 3\n')
+    mid.chmod(0o755)
+    mflow = Flow(workdir=hw / '.gabbro-mid')
+    mflow.resolver = resolve
+    mflow.tool(ToolInfo(name='mid', tool_id='mid@1', binary=str(mid)))
+    mflow.run(str(hw / 'mid.rsf'),
+              pipeline=[('spike', {'n1': 10}), ('mid', {})])
+    try:
+        mflow.run(executor=ProcExecutor(mflow))
+        check('a stage dying mid-stream raises', False, 'no exception')
+    except ProcError as exc:
+        check('a stage dying mid-stream raises', True)
+        check('the mid-stream error names the stage',
+              'stage 2 (mid) exited 3: gave up' in str(exc), str(exc))
+    check('a mid-stream failure leaves no output',
+          not (hw / 'mid.rsf').exists() and
+          not (hw / 'mid.rsf.prov.json').exists())
+
+    ## a multi-megabyte output through the loop, values intact.
+    bflow = Flow(workdir=hw / '.gabbro-big')
+    bflow.resolver = resolve
+    bflow.run(str(hw / 'big.rsf'),
+              pipeline=[('spike', {'n1': 200000, 'n2': 40}),
+                        ('window', {'j1': 2})])
+    done = bflow.run(executor=ProcExecutor(bflow))
+    prov = json.loads((hw / 'big.rsf.prov.json').read_text())
+    check('a 16 MB output streams and verifies',
+          done == 1 and attr(build, 'mean', hw / 'big.rsf') == '1'
+          and prov['output_hash'] ==
+          fresh.file_digest(str(hw / 'big.rsf'), verify='hash'),
+          f'ran {done}')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

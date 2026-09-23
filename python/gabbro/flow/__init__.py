@@ -32,7 +32,7 @@ own.
 
     from gabbro.flow import Flow, Task, ToolInfo
 
-    f = Flow(workdir='.flow', allowlist=['OMP_NUM_THREADS'], env=os.environ)
+    f = Flow(workdir='.flow', allowlist=[], env=os.environ)
     f.tool(ToolInfo(name='window', tool_id='window@0.1',
                     binary='/usr/local/bin/gbwindow',
                     defaults={'squeeze': True}))
@@ -48,11 +48,12 @@ any of this and which decides what each of the five key components has
 to mean.
 '''
 from .cache import Cache
-from .graph import Flow, FlowError, Resources, Task, ToolInfo
+from .graph import ALL_CPUS, Flow, FlowError, Resources, Task, ToolInfo
 from .keys import ENGINE_VERSION
 from .proc import (LocalExecutor, ProcError, ProcExecutor,
-                   describe, find_tool, resolve)
+                   describe, find_tool, local_budget, node_cpus, resolve)
 
-__all__ = ['Cache', 'Flow', 'FlowError', 'Resources', 'Task',
+__all__ = ['ALL_CPUS', 'Cache', 'Flow', 'FlowError', 'Resources', 'Task',
            'ToolInfo', 'ENGINE_VERSION', 'LocalExecutor', 'ProcError',
-           'ProcExecutor', 'describe', 'find_tool', 'resolve']
+           'ProcExecutor', 'describe', 'find_tool', 'local_budget',
+           'node_cpus', 'resolve']

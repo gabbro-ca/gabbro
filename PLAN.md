@@ -570,7 +570,7 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 
 - `tool_identity` = tool name + tool version + a hash of the tool binary (cached by inode/mtime/size).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.
-- `env_subset` = an explicit allowlist (`OMP_NUM_THREADS`, ...; never `GB_DATAPATH`, which moves a binary and cannot change one). Never the full environment; that guarantees permanent cache misses.
+- `env_subset` = an explicit allowlist (a site's solver switch, say; never `OMP_NUM_THREADS`, which the engine sets from `Resources.cpus` and which cannot change bytes, ADR 0018; never `GB_DATAPATH`, which moves a binary and cannot change one). Never the full environment; that guarantees permanent cache misses.
 - `engine_version` bumps invalidate everything. Use sparingly.
 
 **Input digests, at seismic scale.** Take a 200 GB input. MD5 at ~500 MB/s costs about seven minutes, every time you type `gb run`, per input. That is what makes SCons's signature model unusable here. xxHash3 at ~5 GB/s costs forty seconds, which is better and still absurd for a no-op rebuild check. Three-tier strategy:
@@ -594,7 +594,7 @@ out.rsf will rebuild because:
 
 This alone justifies the bespoke engine. No existing tool does this well.
 
-**Outputs are recorded, not guessed.** After a task runs, the engine records `(key -> [output paths, output hashes, exit code, wall time, peak RSS, stdout/stderr tail])` in `.gabbro/cache.db`. A second run with the same key and intact outputs is a no-op.
+**Outputs are recorded, not guessed.** After a task runs, the engine records `(key -> [output paths, output hashes, exit code, wall time, peak RSS, stdout/stderr tail])` in `.gabbro/cache.db`. A packed pipeline output's hash is taken from the bytes as the engine writes them, and every other output's by reading the file back (ADR 0019); the two are the same digest, and a stale or corrupted output never reads as current either way. A second run with the same key and intact outputs is a no-op.
 
 **Optional content-addressed store.** `.gabbro/cas/<hash>` with hardlinks into the working tree. Gives cheap `gb restore`, branch switching, and remote cache sharing. Ship it behind `--cas` in Phase 4, not Phase 3.
 

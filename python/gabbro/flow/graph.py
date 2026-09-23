@@ -89,18 +89,33 @@ class ToolInfo:
             return None
 
 
+ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
+
+
 @dataclass
 class Resources:
     '''what a task needs to run (PLAN sect. 6.5), attached per task
     with a flow-level default. never part of the task key: resources
-    change where a task runs, not its bytes.'''
-    cpus:       int = 1
+    change where a task runs, not its bytes.
+
+    cpus=0 (ALL_CPUS) declares that the task takes all of the cpu
+    budget (ADR 0020): the local pool admits it only when nothing
+    else is running, nothing else is admitted beside it, and its
+    tools run on the whole budget (OMP_NUM_THREADS); an srun step
+    asks for the budget, an sbatch job for an exclusive node. for
+    the tail of a run and for a tool that scales across the node.'''
+    cpus:       int = 1             # 0 means all of the budget
     mem:        str = '4G'          # sbatch --mem syntax
     time:       str = '01:00:00'    # sbatch --time syntax
     gpus:       int = 0
     partition:  str = None
     constraint: str = None
     account:    str = None
+
+    @property
+    def takes_all(self):
+        '''cpus=0: the whole budget, alone.'''
+        return self.cpus == ALL_CPUS
 
 
 @dataclass
@@ -621,11 +636,13 @@ class Flow:
 
             Path(task.output).parent.mkdir(parents=True, exist_ok=True)
             ## serial: the whole gpu budget is free, so a gpu task
-            ## leases from the front of it.
-            g     = max(0, self.resources_of(task).gpus)
+            ## leases from the front of it; the cpu budget is one.
+            res   = self.resources_of(task)
+            g     = max(0, res.gpus)
             lease = tokens[:g] if (tokens is not None and g > 0) else None
             t0 = time.time()
-            extra = self._execute(task, executor, lease)
+            extra = self._execute(task, executor, lease,
+                                  1 if res.takes_all else None)
             wall_ms = int((time.time() - t0) * 1000)
             self._record(task, verify, t0, wall_ms, extra)
             done += 1
@@ -644,27 +661,38 @@ class Flow:
             return list(tokens)
         return None
 
-    def _execute(self, task, executor, gpu_lease=None):
+    def _execute(self, task, executor, gpu_lease=None, cpus=None):
         '''run one task. an executor may return a dict of provenance
         facts only it knows (where the task ran, under which slurm
-        step); they ride into the sidecar and nowhere else. a gpu
-        lease goes to executors that take one (the ProcExecutor
-        family); an action-backed task runs in-process and gets no
-        lease.'''
+        step), plus output_hash when it digested the output as it
+        was written (ADR 0019); the facts ride into the sidecar and
+        nowhere else. a gpu lease goes to executors that take one
+        (the ProcExecutor family), and so does the cpu budget of a
+        task that takes all of it (ADR 0020); an action-backed task
+        runs in-process and gets neither.'''
         if executor is not None:
+            kw = {}
             if gpu_lease:
-                extra = executor.run(task, gpus=gpu_lease)
-            else:
-                extra = executor.run(task)
+                kw['gpus'] = gpu_lease
+            if cpus is not None:
+                kw['cpus'] = cpus
+            extra = executor.run(task, **kw)
             return extra if isinstance(extra, dict) else None
         task.action(task.inputs, task.output, task.params)
         return None
 
     def _record(self, task, verify, t0, wall_ms, extra=None):
-        '''hash what the task produced and remember it under its key.'''
+        '''remember what the task produced under its key: the digest
+        the executor took as the output was written, when it did
+        (ADR 0019), else a read of the file.'''
         self.cache.forget()
         parts    = self._parts(task, verify)
-        out_hash = self.cache.file_digest(task.output, verify='hash')
+        extra    = dict(extra or {})
+        out_hash = extra.pop('output_hash', None)
+        if out_hash is not None:
+            self.cache.remember(task.output, out_hash)
+        else:
+            out_hash = self.cache.file_digest(task.output, verify='hash')
         self.cache.put_task(
             self._key(parts), task.output, out_hash,
             json.dumps(parts, sort_keys=True, default=str), wall_ms)
@@ -678,7 +706,10 @@ class Flow:
         its declared cpus out of the budget, so --jobs means cpus, and
         tasks declaring nothing (cpus=1) behave as a plain task count.
         a task wider than the whole budget is admitted only when it
-        can run alone, never starved out.
+        can run alone, never starved out. a task that takes all of
+        the budget (cpus=0, ADR 0020) is the budget's width: admitted
+        only when nothing is running, nothing admitted beside it, and
+        told the budget so its tools run on the whole of it.
 
         gpus are the second budget (docs/design/gpu-device-story.md):
         a task takes Resources.gpus concrete device tokens as a lease,
@@ -715,8 +746,9 @@ class Flow:
                     left = []
                     for t in pending:
                         ups  = producers[t.name]
-                        cpus = max(1, self.resources_of(t).cpus)
-                        g    = (max(0, self.resources_of(t).gpus)
+                        res  = self.resources_of(t)
+                        cpus = jobs if res.takes_all else max(1, res.cpus)
+                        g    = (max(0, res.gpus)
                                 if gpu_tokens is not None else 0)
                         if ups & failed:
                             failed.add(t.name)
@@ -732,7 +764,9 @@ class Flow:
                                 lease           = free_gpu[:g] or None
                                 free_gpu        = free_gpu[g:]
                                 fut = pool.submit(self._execute, t,
-                                                  executor, lease)
+                                                  executor, lease,
+                                                  cpus if res.takes_all
+                                                  else None)
                                 running[fut] = (t, time.time(), cpus,
                                                 lease)
                                 used += cpus
