@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e23d601` (2026-09-23) Merge omp-stream: five threaded tools, the thread count out of the key, hash while writing, the local budget default
 - `13f7591` (2026-09-18) flow: the local budget defaults to the node's cores less two, and cpus=0 takes it all
 - `590d473` (2026-09-18) flow: a packed pipeline output is hashed as it is written
 - `cca9646` (2026-09-18) flow: the thread count comes from Resources.cpus and leaves the key
