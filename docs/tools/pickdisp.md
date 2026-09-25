@@ -24,7 +24,15 @@ xcorr_blocks= (default ZZ) or by index. recs= is the station
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
 velocity in m/s), n2 = points, and must be given: pickpanel on a
-dispersion panel of the virtual-shot gather makes one. Per pair
+dispersion panel of the virtual-shot gather makes one. There is
+no default on purpose. A two-station phase measurement is
+ambiguous by whole cycles and the reference is what chooses the
+branch, so a reference from the wrong setting does not fail
+visibly: it returns a smooth, plausible curve on the wrong
+cycle, which inverts to a smooth, plausible, wrong model. Make
+the reference from these data, or from a setting you can argue
+is the same one, and do not reach for whichever curve is
+nearest to hand. Per pair
 with distance r between dmin= and dmax=, the correlation is muted
 inside |lag| < r/vfmax= with a cosine roll-on of mute= times that
 length, its causal half is padded to pad= and transformed, and the

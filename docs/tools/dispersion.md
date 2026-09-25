@@ -21,10 +21,37 @@ amplitudes), multiplied by exp(+i w |x| / c) for every trial phase
 velocity c, and the traces summed; the panel is the magnitude of
 that sum over the trace count, one in [0, 1] where a mode travels
 at c under norm=y. Offsets enter by magnitude, so either branch
-of a virtual-shot gather images the same moveout. The velocity
-axis runs from vmin= to vmax= in nv= steps, uniform in velocity;
+of a virtual-shot gather images the same moveout. In a
+directional noise field the two branches can differ in
+amplitude and in apparent moveout, the source distribution
+being asymmetric rather than the structure, and the fold
+then averages two branches that disagree without saying so:
+window one branch first where that matters. The velocity
+axis runs from vmin= to vmax= in nv= steps, uniform in
+velocity. The transform's phase is linear in slowness, not in
+velocity, and an array resolves slowness uniformly, so a
+velocity-uniform axis does not sample evenly in the quantity
+the data can distinguish: from vmin=200 to vmax=3980 in
+nv=316 the step is 6 percent of the velocity at the slow end
+and 0.3 percent at the fast end. Set vmax= near the fastest
+mode of interest rather than far above it. A vmax= well above
+the modes buys nothing at the top and coarsens the bottom,
+where surface waves live and where the resolution is wanted;
 the frequency axis keeps the FFT bins between fmin= and fmax=,
-pad= zero-pads the transform for a finer one. fnorm=y divides
+pad= zero-pads the transform for a finer one. Three limits bound
+the band that is worth asking for, and two are known before the
+data are seen: the Nyquist of the time axis, 1/(2 d1); the
+spatial alias of the offsets, c/(2 dx), above which a mode of
+velocity c is undersampled across the array; and, at the low
+end, roughly c/L for the aperture L, since a wavelength must fit
+across the array. The third limit is not predictable: coherent
+energy fades with frequency through attenuation and the source
+spectrum, and on real data that ceiling is usually reached well
+below Nyquist. It is free to measure rather than guess, because
+under norm=y this panel IS a coherence in [0, 1] and the noise
+floor of an n2-trace sum is 1/sqrt(n2): the band where the
+panel's maximum clears that floor by a useful margin is the band
+worth picking. fnorm=y divides
 each frequency row by its maximum for display; pick from the
 unnormalised panel. Fewer than two traces, two traces at one
 offset, an empty band, or a missing vmin=, vmax=, or nv= is
