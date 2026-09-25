@@ -1,7 +1,7 @@
 # ADR 0020: The local budget defaults to the node's cores less two, and cpus=0 takes all of it
 
-**Status:** proposed
-**Date:** 2026-09-18 21:30 MDT
+**Status:** accepted
+**Date:** 2026-09-18 21:30 MDT (proposed), 2026-09-25 12:39 MDT (accepted)
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5 (`LocalExecutor`, `Resources`),
 ADR 0012 (the srun budget), ADR 0018 (the thread count), ADR 0019

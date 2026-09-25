@@ -1,7 +1,7 @@
 # ADR 0019: A packed pipeline output is hashed as it is written
 
-**Status:** proposed
-**Date:** 2026-09-18 21:30 MDT
+**Status:** accepted
+**Date:** 2026-09-18 21:30 MDT (proposed), 2026-09-25 12:39 MDT (accepted)
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.4 (outputs are recorded, not guessed),
 ADR 0011 and ADR 0012 (the worker and the step), ADR 0013 (where a

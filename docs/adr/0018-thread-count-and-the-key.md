@@ -1,7 +1,7 @@
 # ADR 0018: The thread count comes from Resources.cpus and leaves the task key
 
-**Status:** proposed
-**Date:** 2026-09-18
+**Status:** accepted
+**Date:** 2026-09-18 (proposed), 2026-09-25 12:39 MDT (accepted)
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.4 and sect. 6.5, ADR 0013 (`GB_DATAPATH`
 out of the key), `docs/design/gpu-device-story.md`
