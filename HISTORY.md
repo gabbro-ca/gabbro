@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9aacc96` (2026-09-25) docs: the phase 8 handoff
 - `6a7394c` (2026-09-25) adr: accept 0018, 0019 and 0020; phase 7 closes
 - `57c7e3f` (2026-09-25) flow: load_flow compiles the source, so a same-size edit is never missed
 - `f3e6c9d` (2026-09-25) pickdisp: emit the quality of every pick, and which tier made it (two-station D6)
