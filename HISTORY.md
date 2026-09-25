@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f3e6c9d` (2026-09-25) pickdisp: emit the quality of every pick, and which tier made it (two-station D6)
 - `6d8ea2c` (2026-09-25) dispersion: side= is required for a two-sided gather (surface-wave D1)
 - `01974bb` (2026-09-25) eventmask: clip the excess at zero before tapering (qc-chain D8)
 - `acee07d` (2026-09-25) audit: move the pin, add m8r_specfem2d, record Ahmed's grant and offer
