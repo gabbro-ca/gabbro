@@ -147,6 +147,18 @@ name = "x"
 type = "string"
 doc  = "a float file of one offset per trace, in place of o2 and d2"
 
+[[example]]
+title   = "A two-sided gather must say what to do with its branches"
+cmd     = "{gb}spike n1=32 n2=5 d1=1 d2=1 o2=-2 | {gb}dispersion vmin=1 vmax=2 nv=4"
+expect  = "side= must be given"
+refuses = true
+
+[[param]]
+name = "side"
+type = "enum"
+default = "none"
+doc  = "fold images both branches of a two-sided gather by |x|, causal keeps the positive offsets and acausal the negative; required when the offsets carry both signs, ignored when they do not"
+
 [[param]]
 name = "norm"
 type = "bool"

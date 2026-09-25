@@ -4,9 +4,10 @@
 the passive case.** `dispersion` no longer folds a two-sided
 gather silently. Where the offsets carry both signs, `side=` is
 required (`fold`, `causal`, or `acausal`); a one-sided gather is
-unchanged and needs nothing. The tool has **not** been rebuilt;
-spec, `tools/dispersion/tool.toml`, and code disagree until it
-is.
+unchanged and needs nothing. **Built 2026-09-25**: the parameter,
+the refusal, the branch selection, a CI example, and T-anchors in
+`tests/tools/test_reference.py`. `fold` is the v1 code path
+unchanged, so a gather that worked before works identically.
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this is the verification plan for the three
@@ -279,12 +280,15 @@ maintainers are the authors of the usage papers.
   landing on the rarer case, and the refusal message names the
   fix.
 
-  **The code has not been changed.** `tools/dispersion/tool.toml`
-  still documents "Offsets enter by magnitude" with no `side=`
-  parameter, so the registry and this spec disagree until it is
-  updated, with a T-anchor covering a two-sided gather refused
-  without `side=` and the three values agreeing where they
-  should.
+  **Built 2026-09-25.** `side=` is in the registry, the refusal
+  names the fix, and `tests/tools/test_reference.py` carries
+  `test_dispersion_side`: the refusal, a one-sided gather still
+  taken unasked, an unknown value refused, and the three values on
+  a synthetic whose branches move out at 400 and 600 m/s. Each
+  side recovers its own velocity to within a bin with a panel
+  maximum above 0.95; the fold returns 605 m/s, a velocity neither
+  branch has, on a worse panel than either. That synthetic is the
+  ruling's argument made checkable.
 - **D2, the phase-velocity axis is uniform in velocity**, not in
   slowness; `nv=` is required rather than defaulted, since no
   default is right for both a 10 m geophone line and a 3 km

@@ -3168,6 +3168,74 @@ def dispersion_ref(u, d, x, vmin, vmax, nv, fmin, fmax, norm=True):
     return A, f[k], v
 
 
+def test_dispersion_side(build, work):
+    '''surface-wave-v1.md D1, ruled 2026-09-24: a two-sided gather must
+    say what to do with its branches. Two branches at different
+    velocities is a directional noise field, the case the ruling is
+    about: each side recovers its own velocity, and folding reports one
+    that is neither.'''
+    n1, dt, f0 = 512, 0.004, 25.0
+    t = np.arange(n1) * dt
+    ## 50 and 47 are coprime, so no |x| collides when the fold happens
+    xs = np.concatenate([np.arange(-10, 0) * 50.0, np.arange(1, 12) * 47.0])
+    arr = np.zeros((len(xs), n1))
+    for j, xx in enumerate(xs):
+        c = 400.0 if xx > 0 else 600.0
+        a = (np.pi * f0 * (t - abs(xx) / c)) ** 2
+        arr[j] = (1.0 - 2.0 * a) * np.exp(-a)
+    arr = arr.astype('=f4')
+    two = work / 'side_two.rsf'
+    write_input(two, arr, [rsf.Axis(n1, dt, 0.0, 'Time', 's'),
+                           rsf.Axis(len(xs), 1.0, 0.0, 'Trace', None)])
+    xf = work / 'side_x.rsf'
+    write_input(xf, xs.astype('=f4'),
+                [rsf.Axis(len(xs), 1.0, 0.0, 'Offset', 'm')])
+    one = work / 'side_one.rsf'
+    write_input(one, arr[10:], [rsf.Axis(n1, dt, 0.0, 'Time', 's'),
+                                rsf.Axis(len(xs) - 10, 47.0, 47.0, 'Offset', 'm')])
+    grid = ['vmin=200', 'vmax=900', 'nv=141']
+    out  = work / 'side_out.rsf'
+
+    p = run(build, 'dispersion', *grid, f'x={xf}', two, out=out)
+    check('dispersion refuses a two-sided gather without side= (D1)',
+          p.returncode != 0 and 'side=' in p.stderr, p.stderr)
+
+    p = run(build, 'dispersion', *grid, one, out=out)
+    check('dispersion still takes a one-sided gather unasked (D1)',
+          p.returncode == 0, p.stderr)
+
+    p = run(build, 'dispersion', *grid, f'x={xf}', 'side=bogus', two, out=out)
+    check('dispersion refuses an unknown side=',
+          p.returncode != 0, p.stderr)
+
+    peak = {}
+    for side in ('fold', 'causal', 'acausal'):
+        p = run(build, 'dispersion', *grid, f'x={xf}', f'side={side}',
+                two, out=out)
+        check(f'dispersion side={side} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            return
+        got = read_output(out)
+        g   = rsf.RsfFile(out)
+        fk  = g.axes[0].o + g.axes[0].d * np.arange(g.axes[0].n)
+        v   = g.axes[1].o + g.axes[1].d * np.arange(g.axes[1].n)
+        col = got[:, np.argmin(np.abs(fk - f0))]
+        peak[side] = (v[col.argmax()], col.max())
+
+    dv = 900.0 / 140.0
+    check('dispersion side=causal recovers the causal branch alone',
+          abs(peak['causal'][0] - 400.0) <= dv and peak['causal'][1] > 0.95,
+          repr(peak['causal']))
+    check('dispersion side=acausal recovers the acausal branch alone',
+          abs(peak['acausal'][0] - 600.0) <= dv and peak['acausal'][1] > 0.95,
+          repr(peak['acausal']))
+    ## the point of the ruling: folding two branches that disagree gives a
+    ## velocity neither of them has, and a worse panel than either side
+    check('dispersion side=fold averages branches that disagree',
+          peak['fold'][1] < min(peak['causal'][1], peak['acausal'][1]),
+          repr(peak))
+
+
 def test_dispersion(build, work):
     n, d = 1024, 0.004
     nx, dx = 24, 10.0
@@ -3987,6 +4055,7 @@ def main():
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
+        test_dispersion_side(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_raytomo(build, work)

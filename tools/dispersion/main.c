@@ -65,7 +65,8 @@ int gb_tool_dispersion(int argc, char **argv)
     double     *hc    = NULL;
     double     *spec  = NULL;    /* re, im per (trace, band bin) */
     rfft_plan   plan  = NULL;
-    const char *xpath, *xunit = NULL;
+    const char *xpath, *xunit = NULL, *sides;
+    int         two_sided = 0;
     gb_axis     ax1, ax2, oax;
     char        unit_buf[128];
     double      vmin, vmax, fmin, fmax, df, dv;
@@ -110,6 +111,7 @@ int gb_tool_dispersion(int argc, char **argv)
     nv    = gbcli_int  (&a, "nv",   0);
     fmin  = gbcli_float(&a, "fmin", 0.0);
     xpath = gbcli_str  (&a, "x",    NULL);
+    sides = gbcli_str  (&a, "side", NULL);
     norm  = gbcli_bool (&a, "norm",  1);
     fnorm = gbcli_bool (&a, "fnorm", 0);
     if (!(vmin > 0.0) || !(vmax > vmin)) {
@@ -216,6 +218,70 @@ int gb_tool_dispersion(int argc, char **argv)
         for (j = 0; j < n2; j++) xoff[j] = (float)(ax2.o + j * ax2.d);
         xunit = ax2.unit;
     }
+    /* side=: surface-wave-v1.md D1, ruled 2026-09-24. a one-sided
+     * gather asks no question. a two-sided one must say what to do,
+     * because folding is right for a split-spread shot gather and
+     * quietly wrong for a directional noise field, where the branches
+     * differ in amplitude and in apparent moveout through the source
+     * distribution rather than the structure. */
+    {
+        int has_pos = 0, has_neg = 0;
+
+        for (j = 0; j < n2; j++) {
+            if (xoff[j] > 0.0f) has_pos = 1;
+            if (xoff[j] < 0.0f) has_neg = 1;
+        }
+        two_sided = has_pos && has_neg;
+    }
+    if (two_sided && sides == NULL) {
+        rc = fail_msg("the offsets carry both signs, so side= must be "
+                      "given: fold images both branches by |x|, causal "
+                      "keeps the positive offsets, acausal the negative");
+        goto done;
+    }
+    if (sides != NULL &&
+        strcmp(sides, "fold")   != 0 &&
+        strcmp(sides, "causal") != 0 &&
+        strcmp(sides, "acausal") != 0) {
+        fprintf(stderr, "dispersion: side=%s is not fold, causal, or "
+                "acausal\n", sides);
+        rc = 1;
+        goto done;
+    }
+
+    got = gb_read_floats(in, data, (size_t)total, &e);
+    if (got < 0) { rc = gbcli_fail("dispersion", &e); goto done; }
+    if (got < (ssize_t)total) {
+        rc = fail_msg("the input ended early");
+        goto done;
+    }
+
+    /* keep one branch, if that is what was asked (D1). the traces move
+     * to the front of the buffer so everything below is unchanged. */
+    if (two_sided && sides != NULL && strcmp(sides, "fold") != 0) {
+        int want_pos = strcmp(sides, "causal") == 0;
+        int kept     = 0;
+
+        for (j = 0; j < n2; j++) {
+            if (want_pos ? !(xoff[j] > 0.0f) : !(xoff[j] < 0.0f)) continue;
+            if (kept != j) {
+                memmove(data + (int64_t)kept * nin, data + (int64_t)j * nin,
+                        (size_t)nin * sizeof *data);
+                xoff[kept] = xoff[j];
+            }
+            kept++;
+        }
+        if (kept < 2) {
+            fprintf(stderr, "dispersion: side=%s leaves %d trace%s; the "
+                    "transform needs at least two\n",
+                    sides, kept, kept == 1 ? "" : "s");
+            rc = 1;
+            goto done;
+        }
+        n2 = kept;
+    }
+
+    /* offsets enter by magnitude: a wave arrives at |x|/c on either side */
     for (j = 0; j < n2; j++) xoff[j] = fabsf(xoff[j]);
     for (j = 0; j < n2; j++)
         for (i = j + 1; i < n2; i++)
@@ -225,13 +291,6 @@ int gb_tool_dispersion(int argc, char **argv)
                 rc = 1;
                 goto done;
             }
-
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("dispersion", &e); goto done; }
-    if (got < (ssize_t)total) {
-        rc = fail_msg("the input ended early");
-        goto done;
-    }
 
     /* the spectra of the band, whitened under norm=y; halfcomplex
      * packing: bin 0 at hc[0], bin k at (hc[2k-1], hc[2k]), nyquist

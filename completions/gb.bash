@@ -49,7 +49,7 @@ _gb_params() {
     detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout= mem=" ;;
     dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
-    dispersion) echo "vmin= vmax= nv= fmin= fmax= x= norm= fnorm= pad=" ;;
+    dispersion) echo "vmin= vmax= nv= fmin= fmax= x= side= norm= fnorm= pad=" ;;
     dix) echo "inv=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;

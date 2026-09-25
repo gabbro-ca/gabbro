@@ -943,6 +943,11 @@ static const gb_param params_dispersion[] = {
     { "fmax",  "float",  "nyquist", "the highest frequency kept" },
     { "x",     "string", NULL,
       "a float file of one offset per trace, in place of o2 and d2" },
+    { "side",  "enum",   "none",
+      "fold images both branches of a two-sided gather by |x|, "
+      "causal keeps the positive offsets and acausal the negative; "
+      "required when the offsets carry both signs, ignored when "
+      "they do not" },
     { "norm",  "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence" },
@@ -1016,6 +1021,9 @@ static const gb_example examples_dispersion[] = {
     { "The velocity axis must be said",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
       "nv= must be given", 1 },
+    { "A two-sided gather must say what to do with its branches",
+      "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
+      "side= must be given", 1 },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
