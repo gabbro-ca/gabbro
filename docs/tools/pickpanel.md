@@ -21,12 +21,24 @@ outward in both directions, and at each bin picks the maximum
 within corr= times the previous pick on either side of it, a
 fraction; the first bin on each side whose pick falls below
 qmin=, a fraction of the panel's largest value, ends the curve
-there, and the seed itself must clear it. Outside the curve the
+there, and the seed itself must clear it. Note what that
+fraction is of: the panel's own maximum, so the floor scales
+down with a weak panel instead of catching it. Under norm=y the
+panel is a coherence in [0, 1] whose noise floor is 1/sqrt(n2)
+for n2 traces, so check that qmin= times the panel maximum lands
+comfortably above that floor; where it does not, the curve can
+follow noise while appearing to be guarded. Outside the curve the
 output is zero. qout= writes the panel value at every pick, the
 curve's quality. Axis 1 of the output is the panel's frequency
 axis, one velocity per bin; the panel axes beyond 2 follow. This
-is not a path search and claims no optimality. Float data only;
-run dd first for anything else.
+is not a path search and claims no optimality, and it is the
+only picker here because it is the one with a published anchor,
+not because pickers were compared and this one won: a path
+search would do better at mode jumps, at crossing modes, and
+wherever the panel is weak enough that the maximum wanders.
+Read the curve with that in mind, and check it against the
+panel it came from. Float data only; run dd first for anything
+else.
 
 ## Inputs
 

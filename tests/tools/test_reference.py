@@ -2461,11 +2461,19 @@ def eventmask_ref(win, pct, ramp, L):
     n1  = win.shape[-1]
     stk = analytic_env(win).mean(axis=0)
     s   = np.sqrt(np.mean(stk ** 2))
-    ex  = (stk - s) * hann_ends(n1, L)
+    ## the positive part first, qc-chain-v1.md D8 (ruled 2026-09-24)
+    ex  = np.maximum(stk - s, 0.0) * hann_ends(n1, L)
     plo, phi = np.percentile(ex, [100 - pct - ramp, 100 - pct])
-    mask = np.where(ex <= plo, 1.0,
-           np.where(ex >= phi, 0.0,
-                    0.5 * (1.0 + np.cos(np.pi * (ex - plo) / (phi - plo)))))
+    ## spec sect. 3 step 7: where phi equals plo the ramp collapses to a
+    ## step, which the D8 clip makes the ordinary case for an
+    ## event-dominated window (most of its excess clips to zero)
+    if phi <= plo:
+        ## the C tests ex <= plo first, so the boundary sample keeps one
+        mask = np.where(ex <= plo, 1.0, 0.0)
+    else:
+        mask = np.where(ex <= plo, 1.0,
+               np.where(ex >= phi, 0.0,
+                        0.5 * (1.0 + np.cos(np.pi * (ex - plo) / (phi - plo)))))
     return win.astype('=f8') * mask, mask, plo
 
 
@@ -2503,15 +2511,28 @@ def test_eventmask(build, work):
               np.allclose(gotm[w], mask, rtol=1e-6, atol=1e-6),
               f'max diff {np.abs(gotm[w] - mask).max()}')
         nzero = int(np.sum(gotm[w] == 0.0))
-        check(f'eventmask window {w} zeroes pct percent of its samples',
-              abs(nzero - 0.2 * n1) <= 1, f'{nzero} zeroed of {n1}')
+        if w == 1:
+            ## a quiet window's percentiles are unmoved by the D8 clip,
+            ## since clipping below cannot move an upper percentile
+            check(f'eventmask window {w} zeroes pct percent of its samples',
+                  abs(nzero - 0.2 * n1) <= 1, f'{nzero} zeroed of {n1}')
+        else:
+            ## an event-dominated window clips most of its excess to zero,
+            ## so phi lands at zero and the mask zeroes everything above
+            ## the rms rather than a fixed fraction (D8)
+            check(f'eventmask window {w} zeroes everything above the rms',
+                  0 < nzero < 0.2 * n1, f'{nzero} zeroed of {n1}')
         if w == 1:
             check('eventmask taper leaves a quiet window\'s ends at one',
                   plo > 0.0 and gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,
                   f'plo {plo} ends {gotm[w][0]} {gotm[w][-1]}')
         else:
-            check('eventmask masks an event-dominated window\'s ends (D8)',
-                  plo < 0.0 and gotm[w][0] == 0.0 and gotm[w][-1] == 0.0,
+            ## D8 ruled 2026-09-24: the clip makes the taper protect the
+            ## ends in an event-dominated window too, where the raw
+            ## excess used to put them above phi and mask them
+            check('eventmask leaves an event-dominated window\'s ends '
+                  'at one (D8)',
+                  gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,
                   f'plo {plo} ends {gotm[w][0]} {gotm[w][-1]}')
     check('eventmask zeroes the event',
           np.all(got[0][:, 196:205] == 0.0)
@@ -3147,6 +3168,74 @@ def dispersion_ref(u, d, x, vmin, vmax, nv, fmin, fmax, norm=True):
     return A, f[k], v
 
 
+def test_dispersion_side(build, work):
+    '''surface-wave-v1.md D1, ruled 2026-09-24: a two-sided gather must
+    say what to do with its branches. Two branches at different
+    velocities is a directional noise field, the case the ruling is
+    about: each side recovers its own velocity, and folding reports one
+    that is neither.'''
+    n1, dt, f0 = 512, 0.004, 25.0
+    t = np.arange(n1) * dt
+    ## 50 and 47 are coprime, so no |x| collides when the fold happens
+    xs = np.concatenate([np.arange(-10, 0) * 50.0, np.arange(1, 12) * 47.0])
+    arr = np.zeros((len(xs), n1))
+    for j, xx in enumerate(xs):
+        c = 400.0 if xx > 0 else 600.0
+        a = (np.pi * f0 * (t - abs(xx) / c)) ** 2
+        arr[j] = (1.0 - 2.0 * a) * np.exp(-a)
+    arr = arr.astype('=f4')
+    two = work / 'side_two.rsf'
+    write_input(two, arr, [rsf.Axis(n1, dt, 0.0, 'Time', 's'),
+                           rsf.Axis(len(xs), 1.0, 0.0, 'Trace', None)])
+    xf = work / 'side_x.rsf'
+    write_input(xf, xs.astype('=f4'),
+                [rsf.Axis(len(xs), 1.0, 0.0, 'Offset', 'm')])
+    one = work / 'side_one.rsf'
+    write_input(one, arr[10:], [rsf.Axis(n1, dt, 0.0, 'Time', 's'),
+                                rsf.Axis(len(xs) - 10, 47.0, 47.0, 'Offset', 'm')])
+    grid = ['vmin=200', 'vmax=900', 'nv=141']
+    out  = work / 'side_out.rsf'
+
+    p = run(build, 'dispersion', *grid, f'x={xf}', two, out=out)
+    check('dispersion refuses a two-sided gather without side= (D1)',
+          p.returncode != 0 and 'side=' in p.stderr, p.stderr)
+
+    p = run(build, 'dispersion', *grid, one, out=out)
+    check('dispersion still takes a one-sided gather unasked (D1)',
+          p.returncode == 0, p.stderr)
+
+    p = run(build, 'dispersion', *grid, f'x={xf}', 'side=bogus', two, out=out)
+    check('dispersion refuses an unknown side=',
+          p.returncode != 0, p.stderr)
+
+    peak = {}
+    for side in ('fold', 'causal', 'acausal'):
+        p = run(build, 'dispersion', *grid, f'x={xf}', f'side={side}',
+                two, out=out)
+        check(f'dispersion side={side} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            return
+        got = read_output(out)
+        g   = rsf.RsfFile(out)
+        fk  = g.axes[0].o + g.axes[0].d * np.arange(g.axes[0].n)
+        v   = g.axes[1].o + g.axes[1].d * np.arange(g.axes[1].n)
+        col = got[:, np.argmin(np.abs(fk - f0))]
+        peak[side] = (v[col.argmax()], col.max())
+
+    dv = 900.0 / 140.0
+    check('dispersion side=causal recovers the causal branch alone',
+          abs(peak['causal'][0] - 400.0) <= dv and peak['causal'][1] > 0.95,
+          repr(peak['causal']))
+    check('dispersion side=acausal recovers the acausal branch alone',
+          abs(peak['acausal'][0] - 600.0) <= dv and peak['acausal'][1] > 0.95,
+          repr(peak['acausal']))
+    ## the point of the ruling: folding two branches that disagree gives a
+    ## velocity neither of them has, and a worse panel than either side
+    check('dispersion side=fold averages branches that disagree',
+          peak['fold'][1] < min(peak['causal'][1], peak['acausal'][1]),
+          repr(peak))
+
+
 def test_dispersion(build, work):
     n, d = 1024, 0.004
     nx, dx = 24, 10.0
@@ -3448,10 +3537,31 @@ def test_pickdisp(build, work):
     src, recs, f, w = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
     ref = pd_ref(work, [1.0, 8.0], [c0, c0])
     out, po, zo = work / 'pd_out.rsf', work / 'pd_pairs.rsf', work / 'pd_zc.rsf'
+    qo, to = work / 'pd_q.rsf', work / 'pd_tier.rsf'
     args = [f'recs={recs}', f'ref={ref}', 'fmin=2', 'fmax=7', 'vmin=800',
-            'vmax=2500', 'nv=341', f'pairout={po}', f'zcout={zo}']
+            'vmax=2500', 'nv=341', f'pairout={po}', f'zcout={zo}',
+            f'qout={qo}', f'tierout={to}']
     p = run(build, 'pickdisp', *args, src, out=out)
     check('pickdisp T1 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ## two-station D6: the quality of every pick, and which tier made it
+        cur1 = read_output(out)
+        q1   = read_output(qo)
+        t1   = np.atleast_1d(read_output(to)).ravel()
+        check('pickdisp D6 qout= has the curves\' shape',
+              q1.shape == cur1.shape, f'{q1.shape} vs {cur1.shape}')
+        picked = cur1 > 0
+        check('pickdisp D6 qout= is zero exactly where there is no pick',
+              np.all(q1[~picked] == 0.0), f'{int((q1[~picked] != 0).sum())} stray')
+        ## tier 1's quality is the image value, in [-1, 1] and near one
+        ## on a clean synthetic ridge
+        check('pickdisp D6 tier 1 quality is an image value near one',
+              picked.any() and q1[picked].min() > 0.5
+              and q1[picked].max() <= 1.0 + 1e-6,
+              f'{q1[picked].min() if picked.any() else 0} to '
+              f'{q1[picked].max() if picked.any() else 0}')
+        check('pickdisp D6 tierout= says tier 1',
+              t1.size == cur1.shape[0] and np.all(t1 == 1.0), repr(t1[:4]))
     if p.returncode != 0:
         return
     got = read_output(out)
@@ -3600,6 +3710,23 @@ def test_pickdisp(build, work):
               f'{inside.mean():.2f} of columns picked, {close.mean() if inside.any() else 0:.2f} close')
         check('pickdisp T6 tier=2 says it used the fallback',
               '(1 by the fallback)' in p.stderr, p.stderr[-120:])
+        ## two-station D6: the fallback's kernel-density amplitude has to
+        ## survive the translation's smoothing, which used to drop it
+        q6o, t6o = work / 'pd_q6.rsf', work / 'pd_t6.rsf'
+        p6 = run(build, 'pickdisp', f'recs={recs}', f'ref={refj}', 'fmin=2',
+                 'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=2',
+                 f'qout={q6o}', f'tierout={t6o}', srcj, out=out)
+        if p6.returncode == 0:
+            c6 = read_output(out)
+            q6 = read_output(q6o)
+            t6 = np.atleast_1d(read_output(t6o)).ravel()
+            pick6 = c6 > 0
+            check('pickdisp D6 tier 2 emits a quality where it picked',
+                  pick6.any() and np.all(q6[pick6] > 0.0),
+                  f'{int((q6[pick6] <= 0).sum())} of {int(pick6.sum())} zero')
+            check('pickdisp D6 tier 2 quality is zero where there is no pick',
+                  np.all(q6[~pick6] == 0.0), f'{int((q6[~pick6] != 0).sum())} stray')
+            check('pickdisp D6 tierout= says tier 2', np.all(t6 == 2.0), repr(t6[:4]))
     ctop = cf(7.0)
     calias = 1.0 / (1.0 / ctop - 1.0 / (r * 7.0))
     refja = pd_ref(work, [1.0, 8.0], [calias, calias], 'pd_refja.rsf')
@@ -3639,9 +3766,18 @@ def test_pickdisp(build, work):
               zm.shape == zs.shape and np.allclose(zm, zs, atol=1e-9), f'{zm.shape} {zs.shape}')
         _, cm7 = sp.extract_dispcurve(f7, spec7, r7, ref7, **kw7)
         _, cs7 = an.extract_dispcurve(f7, spec7, r7, ref7, **kw7)
+        ## columns 0 and 1 are upstream's, and must match to 1e-9. column
+        ## 2 is the kernel-density amplitude our translation carries out
+        ## for two-station D6; upstream drops it in the smoothing, so it
+        ## has no counterpart to compare against.
         check('pickdisp T7 the translated picker equals seislib to 1e-9',
-              cm7.shape == cs7.shape and len(cm7) > 10 and np.allclose(cm7, cs7, atol=1e-9),
+              cm7[:, :2].shape == cs7.shape and len(cm7) > 10
+              and np.allclose(cm7[:, :2], cs7, atol=1e-9),
               f'{cm7.shape} vs {cs7.shape}')
+        check('pickdisp T7 the translation adds the amplitude column (D6)',
+              cm7.shape[1] == 3 and np.all(np.isfinite(cm7[:, 2]))
+              and np.all(cm7[:, 2] > 0.0),
+              f'{cm7.shape}')
     except ImportError:
         print('pickdisp T7: seislib not importable, the translation is unchecked '
               'against it here', file=sys.stderr)
@@ -3966,6 +4102,7 @@ def main():
         test_deburst(build, work)
         test_psd(build, work)
         test_dispersion(build, work)
+        test_dispersion_side(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_raytomo(build, work)

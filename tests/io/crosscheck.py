@@ -37,13 +37,31 @@ Three directions, because a bug can hide in any of them:
   Python writes -> C reads         the C tools must accept our output
   both read the same corpus        the two must agree with each other
 
+And a fourth, optional, because two implementations by one pair of
+hands agree about their shared assumptions as readily as about the
+format:
+
+  a third reader reads them too    an outside implementation agrees
+
+The third reader is Ahmed Ahmed's `rsf_io.py`, written from the
+published format description, audited and cleared 2026-09-24
+(`docs/design/cwp-cteam-audit.md`, the `m8r_specfem2d/` section).
+Behaviour only. Its own docstring traces its understanding of the
+format to m8r's README, so it informs these tests and never
+`docs/specs/rsf-v1.md`, whose prose stays empirically derived: PLAN
+sect. 7.4 gate 10.
+
 Generated files only by default, so this runs in CI. Point --corpus at
 a directory of real files to include them; that half is local, since
 the corpus is user data and is never committed (PLAN sect. 5.5).
+--rsf-io is local in the same way and for the same reason: the module
+lives outside this tree.
 
     tests/io/crosscheck.py --build build-make
+    tests/io/crosscheck.py --rsf-io ~/CWP_CTEAM/m8r_specfem2d/m8r
 '''
 import argparse
+import importlib.util
 import json
 import math
 import os
@@ -94,6 +112,18 @@ def same_num(a, b):
     if math.isnan(a) or math.isnan(b):
         return math.isnan(a) and math.isnan(b)
     return a == b and math.copysign(1.0, a) == math.copysign(1.0, b)
+
+
+def payload_ok(f):
+    '''our python reader is lazy: open() parses the header and the
+    binary is not touched until .array. a check that compares open()
+    against another implementation's read() compares a header parse
+    against a payload read, and calls a file readable that is not.'''
+    try:
+        f.array
+        return True
+    except Exception:
+        return False
 
 
 def run(build, tool, *args, stdin=None):
@@ -274,7 +304,7 @@ def both_read(build, files):
 
         rc, out, err = run(build, 'in', '--json', str(path))
         if rc != 0:
-            check(f'both read {Path(path).name}', False,
+            check(f'both read {Path(path).name}', not payload_ok(f),
                   f'python read it, C did not: {err.strip()}')
             continue
         meta = json.loads(out)
@@ -304,9 +334,94 @@ def both_read(build, files):
             if rc == 0:
                 want = float(np.asarray(f.array, dtype='f8').mean())
                 got  = float(out.strip())
-                check(f'{name}: mean agrees',
-                      abs(got - want) <= 1e-4 * max(1.0, abs(want)),
-                      f'C {got} vs py {want}')
+                ## a corpus file whose mean is nan is two implementations
+                ## agreeing, not two disagreeing; nan != nan would call it
+                ## a failure forever.
+                agree = ((math.isnan(got) and math.isnan(want)) or
+                         abs(got - want) <= 1e-4 * max(1.0, abs(want)))
+                check(f'{name}: mean agrees', agree, f'C {got} vs py {want}')
+
+
+def load_rsf_io(where):
+    '''the third reader lives outside this tree, so it is loaded by
+    path and the run goes on without it when it is not there.'''
+    p = Path(where).expanduser()
+    mod = p / 'rsf_io.py' if p.is_dir() else p
+    if not mod.exists():
+        print(f'no rsf_io.py at {mod}; skipping the third reader',
+              file=sys.stderr)
+        return None
+    spec = importlib.util.spec_from_file_location('rsf_io_ref', mod)
+    out  = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(out)
+    return out
+
+
+def _native(a):
+    '''a byte-order-normalised view, so that a payload comparison is
+    about the values and not about which end the reader left them.'''
+    return a.astype(a.dtype.newbyteorder('='), copy=False)
+
+
+def third_reads(ref, files):
+    '''an implementation neither of ours reads the same files. this is
+    the only check here that can catch a misreading the two of ours
+    share.'''
+    for path in files:
+        name = Path(path).name
+        try:
+            f = gabbro.open(path)
+        except rsf.RsfError as exc:
+            try:
+                ref.read(path)
+                check(f'{name}: third reader agrees to reject', False,
+                      f'py rejected it ({exc}), rsf_io read it')
+            except Exception:
+                check(f'{name}: third reader agrees to reject', True)
+            continue
+
+        try:
+            arr, hdr = ref.read(path)
+        except Exception as exc:
+            check(f'{name}: third reader reads it', not payload_ok(f),
+                  f'py read it, rsf_io did not: {exc}')
+            continue
+
+        ax = ref.axes(hdr)
+        check(f'{name}: third shape', tuple(n for n, *_ in ax) == f.rsf_shape,
+              f'rsf_io {[n for n, *_ in ax]} vs py {list(f.rsf_shape)}')
+
+        for i, (n, o, d, label, unit) in enumerate(ax):
+            if i >= len(f.axes):
+                break
+            pax = f.axes[i]
+            check(f'{name}: third axis {i+1} o', same_num(o, pax.o),
+                  f'rsf_io {o} vs py {pax.o}')
+            check(f'{name}: third axis {i+1} d', same_num(d, pax.d),
+                  f'rsf_io {d} vs py {pax.d}')
+            ## on content, not on representation. ours distinguishes an
+            ## absent label2= from label2="" (None vs ''), which is the
+            ## stricter and the right reading, and the third reader
+            ## collapses both to ''. it cannot express the difference,
+            ## so it is not asked to.
+            check(f'{name}: third axis {i+1} label',
+                  label == (pax.label or ''),
+                  f'rsf_io {label!r} vs py {pax.label!r}')
+            check(f'{name}: third axis {i+1} unit',
+                  unit == (pax.unit or ''),
+                  f'rsf_io {unit!r} vs py {pax.unit!r}')
+
+        ## the payload, bitwise: the synth corpus carries a signed zero
+        ## and non-finite tokens on purpose, and those are exactly the
+        ## values an approximate comparison would wave through.
+        mine = _native(np.asarray(f.array))
+        got  = _native(np.asarray(arr))
+        if mine.shape != got.shape:
+            check(f'{name}: third payload', False,
+                  f'shape rsf_io {got.shape} vs py {mine.shape}')
+        else:
+            check(f'{name}: third payload', mine.tobytes() == got.tobytes(),
+                  f'{int((mine != got).sum())} of {mine.size} elements differ')
 
 
 def main():
@@ -314,6 +429,9 @@ def main():
     ap.add_argument('--build', default='build-make')
     ap.add_argument('--corpus', default=None,
                     help='a directory of real .rsf files; local only')
+    ap.add_argument('--rsf-io', default=os.environ.get('GB_RSF_IO'),
+                    help='directory holding the third reader rsf_io.py; '
+                         'local only, outside this tree')
     ap.add_argument('--workdir', default='/tmp/rsf-crosscheck')
     args = ap.parse_args()
 
@@ -342,10 +460,21 @@ def main():
     both_read(args.build, sorted(str(p) for p in work.glob('*.rsf')) +
                           [str(work / 'synth' / n) for n in names])
 
+    generated = (sorted(str(p) for p in work.glob('*.rsf')) +
+                 [str(work / 'synth' / n) for n in names])
+
+    corpus = []
     if args.corpus:
         corpus = sorted(str(p) for p in Path(args.corpus).glob('*.rsf'))
         print(f'== both read the corpus ({len(corpus)} files) ==')
         both_read(args.build, corpus)
+
+    if args.rsf_io:
+        ref = load_rsf_io(args.rsf_io)
+        if ref is not None:
+            print(f'== a third reader reads them too '
+                  f'({len(generated) + len(corpus)} files) ==')
+            third_reads(ref, generated + corpus)
 
     print()
     print(f'crosscheck: {checks} checks, {len(fails)} failed')

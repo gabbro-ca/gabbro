@@ -641,6 +641,39 @@ def main():
           'Traceback' not in p.stderr,
           f'exit {p.returncode}: {p.stderr.strip()}')
 
+    ## a same-size edit inside one second must still be seen. the loader
+    ## validates its __pycache__ entry by source mtime and size, so
+    ## exec_module here ran the PREVIOUS flow and nothing replanned: a
+    ## silently stale run, PLAN sect. 6.4's release-blocking failure
+    ## reached above the engine. load_flow compiles the source itself.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'python'))
+    from gabbro.flow.cli import load_flow as _load_flow
+    tpl = ("\nfrom gabbro.flow import Task\n"
+           "def mk(s):\n"
+           "    def run(inputs, output, params): pass\n"
+           "    return run\n"
+           "def build(f):\n"
+           "    f.add(Task(name='a', tool='mk', inputs=[], output='a.rsf',\n"
+           "               params={'v': %d}, action=mk('a')))\n")
+    stale = Path(tempfile.mkdtemp(prefix='gb-stale-'))
+    try:
+        ff = stale / 'flow.py'
+        def _v():
+            t = _load_flow(str(ff), str(stale / '.gabbro')).tasks
+            t = list(t.values()) if hasattr(t, 'values') else list(t)
+            return t[0].params['v']
+        ff.write_text(tpl % 1)
+        first = _v()
+        ff.write_text(tpl % 2)          # same size, same second
+        second = _v()
+        check('a same-size flow edit within one second is seen, not cached',
+              (first, second) == (1, 2), f'{first} then {second}')
+        check('loading a flow writes no __pycache__',
+              not (stale / '__pycache__').exists(),
+              repr(list(stale.iterdir())))
+    finally:
+        shutil.rmtree(stale, ignore_errors=True)
+
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0
 

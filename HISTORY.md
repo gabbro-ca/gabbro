@@ -79,6 +79,17 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9aacc96` (2026-09-25) docs: the phase 8 handoff
+- `6a7394c` (2026-09-25) adr: accept 0018, 0019 and 0020; phase 7 closes
+- `57c7e3f` (2026-09-25) flow: load_flow compiles the source, so a same-size edit is never missed
+- `f3e6c9d` (2026-09-25) pickdisp: emit the quality of every pick, and which tier made it (two-station D6)
+- `6d8ea2c` (2026-09-25) dispersion: side= is required for a two-sided gather (surface-wave D1)
+- `01974bb` (2026-09-25) eventmask: clip the excess at zero before tapering (qc-chain D8)
+- `acee07d` (2026-09-25) audit: move the pin, add m8r_specfem2d, record Ahmed's grant and offer
+- `01ee335` (2026-09-25) tests: test_segy runs under pytest as well as standalone
+- `365457b` (2026-09-25) tests: a third rsf reader in the crosscheck, and two latent bugs it found
+- `e8f69a9` (2026-09-25) tools: put the rulings' consequences where a user will read them
+- `7940f89` (2026-09-25) specs: rule the eighteen open D items, and raise three more
 - `e23d601` (2026-09-23) Merge omp-stream: five threaded tools, the thread count out of the key, hash while writing, the local budget default
 - `13f7591` (2026-09-18) flow: the local budget defaults to the node's cores less two, and cpus=0 takes it all
 - `590d473` (2026-09-18) flow: a packed pipeline output is hashed as it is written

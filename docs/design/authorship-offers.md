@@ -1,7 +1,7 @@
 # Authorship offers: the running list
 
 **Status: live document.** Created 2026-09-14 at the maintainer's
-direction. This is the record of every authorship offer the
+direction. **Updated 2026-09-25 10:48 MDT.** This is the record of every authorship offer the
 Seismica software report owes, what each offer hinges on, and
 where it stands. Update the status column here as offers are
 sent and answered; the audit
@@ -35,13 +35,14 @@ Full reasoning in the audit; the operative points:
 
 | person | what we hold | hinges on (tools) | hinges on (publications) | phase | status |
 |---|---|---|---|---|---|
-| Daniel O'Connell (Harvard, MIT, LANL per the Zenodo record) | the `hvsr/` port was written with his IDL workflow in hand; the only real `Provenance: derived from` in the tree | the HVSR tool (one core, two backends), `third_party/hvsr/MANIFEST.toml` | O'Connell (2026), Zenodo, doi:10.5281/zenodo.19929263, CC-BY-4.0; O'Connell and Girard (2026, submitted to Seismica) | 7 | **owed, not sent** |
+| Daniel O'Connell (Harvard, MIT, LANL per the Zenodo record) | the `hvsr/` port was written with his IDL workflow in hand; the only real `Provenance: derived from` in the tree | the HVSR tool (one core, two backends), `third_party/hvsr/MANIFEST.toml` | O'Connell (2026), Zenodo, doi:10.5281/zenodo.19929263, CC-BY-4.0; O'Connell and Girard (2026), *Seismica* 5(2), doi:10.26443/seismica.v5i2.3013, **published 2026-09-10** (was "submitted"; updated 2026-09-25 10:38 MDT) | 7 | **owed, not sent** |
 | Cullen Young | `cullenyoung/`, five plane-wave encoding programs, read 2026-09-14 | the phase 11 encode and inject pair (plane-wave source/receiver encoding) | CWP-990 (MSc thesis, 2022); CWP-1036; *Energy & Fuels* (2022) | 11 | **owed, not sent** |
 | Adesh Pandey | `adesh/`, his directory in the tree (barred, never opened) | the phase 7 dispersion transforms and pickers on the OBN routes | CWP PhD thesis (number to pin); Pandey and others (2025), *GJI* 242(3) ggaf271; Pandey and others (2025), *GJI* 243(2) ggaf351 | 7 | **owed, not sent** |
 | Madeleine Pels | `MadeleineP/`, her directory in the tree (barred, never opened) | phase 11 ETRI and modal separation | Pels, Shragge and Girard (2026), *Geophysics* 91(4), KS99-KS115 | 11 | **owed, not sent** |
 | Daniel Davis | `daniel/` and `ifdgfield/`, his I-FDG implementation in the tree | the I-FDG suite, deferred while in active development (ruling 2026-09-14) | Davis, Shragge, de Ridder, Girard and Pandey (2026), *GJI* 245(3), ggag146 | later (was 7) | **owed; timing rides the I-FDG deferral** under rule 4 |
 | Can Oren | ETRI code in `adesh/ETRI/` and `cwp_gpu/` (barred at any price, the tree's one verdict C) | the phase 11 ETRI reimplementation from the literature | Shragge, Girard, Oren and Krahenbuhl (2024), *Geophysics* 89(4), KS119-KS128, doi:10.1190/geo2023-0569.1 | 11 | **owed, not sent** |
 | Cameron Powell | `cameron/`, viscoelastic and elastic FD work (flagged, unread) | phase 11 viscoelastic modeling and its Double Absorbing Boundary (DAB) | Powell (2017), M.Phil. thesis (Master of Physics), School of Physics, The University of Western Australia, 82 pp., supervised by Shragge | 11 | **owed, not sent** (citation pinned 2026-09-15; Shragge supervised, so the offer can route through him) |
+| Ahmed Ahmed | `m8r_specfem2d/`, his SPECFEM2D bridge, landed 2026-09-21 and **read** 2026-09-24 with his consent; the only upstream code in the tree we have actually opened | the phase 12 SPECFEM bridge; `rsf_io.py` also stands as the independent check on `docs/specs/rsf-v1.md` | to pin, none supplied yet | 12 (was 11) | **OFFERED AND ACCEPTED 2026-09-25.** The first offer of the eight to be both sent and answered. His relicensing consent was already given separately: Apache-2.0, in person, 2026-09-24 |
 
 ## Conditional
 
@@ -68,3 +69,14 @@ The maintainer's own work (Girard 2019; Girard and Shragge
 
 - 2026-09-14: document created; seven offers owed, one
   conditional, none sent.
+- 2026-09-25: **Ahmed Ahmed offered and accepted**, the first of the
+  eight to be sent and answered. Seven remain owed and unsent. His
+  publications are still unpinned and are the one gap in his row.
+- 2026-09-24: Ahmed Ahmed added, the eighth offer owed. His work
+  postdated the audit's old pin and was invisible until the pin
+  moved. He is the first upstream author to grant relicensing
+  consent (Apache-2.0), and the first whose code the project has
+  read rather than held unopened, both on 2026-09-24. Consent and
+  the offer are separate questions, per rule 2 and the audit's
+  sect. 1 rule 3: the grant does not discharge the offer. His
+  publications are unpinned and are the one gap in the row.

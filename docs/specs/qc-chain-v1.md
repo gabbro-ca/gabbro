@@ -7,6 +7,35 @@ four tools are held to, and real data holds the veto.
 Q5 are green in the reference suite, and the real-data anchor Q6
 waits on the dataset.**
 
+**Change of 2026-09-24 21:58 MDT, D8 ruled.** `eventmask` now
+clips the excess at zero before tapering, $S_1^{+} = \max(S_1, 0)$,
+and steps 5 to 7 of sect. 3 use $S_1^{+}$. The ends of the window
+are now left untouched in every window rather than only in quiet
+ones. The tool has **not** been rebuilt; spec and code disagree
+until it is.
+
+**Note of 2026-09-24 21:04 MDT: three senses of "window".** D6
+below says there is no windowing tool in v1, and that sentence has
+been read as though it said the chain cannot crop. It does not.
+Three distinct operations in this chain wear the same English
+word, and only the middle one is D6's subject:
+
+| sense | what it does | how | cost |
+|---|---|---|---|
+| **crop** | keep a sub-range of an axis: a time range, a set of stations, every `j`th sample | the `window` tool, `f`/`n`/`j`/`min`/`max` per axis | writes the subset |
+| **segment** | cut a continuous record into analysis windows | `put`, a relabelling: contiguous windows are already adjacent in the file, so `n1=ntd*nw` becomes `n1=ntd, n2=nw` and no byte moves | none |
+| **select** | keep or drop whole windows on a QC verdict | `winselect` | writes the kept subset |
+
+The first sense is a core tool and the chain leans on it
+constantly. **D6 concerns only the second.** Segmenting into
+*disjoint* windows is free because `put` never resizes ("the
+n1..n9 that come out must multiply to the element count that went
+in"), which is also the boundary of the technique: **overlapping
+windows duplicate samples, so the output is larger than the input
+and no header edit can express them at any speed.** Overlap is
+therefore the condition under which D6 is a real question rather
+than a naming one.
+
 **Corrections of 2026-09-16, from building the tools the same
 day.** Recorded inline at their sections, dated, in the tradition
 the segy and correlator specs set:
@@ -125,16 +154,22 @@ trace of receiver $j$ and $n_2$ receivers:
    RMS. Where the thesis says the RMS "defines the time (or times)
    with the highest energy levels", it is this excess that locates
    them.
-4. Taper: the first and last `len=` samples of $S_1$ (default
-   150) are multiplied by the raised cosine the `taper` tool
+4. Positive part, then taper (**changed 2026-09-24, D8**). The
+   excess is clipped at zero first, $S_1^{+}(t) = \max(S_1(t), 0)$,
+   and the first and last `len=` samples of $S_1^{+}$ (default
+   150) are then multiplied by the raised cosine the `taper` tool
    uses, $w(i) = \sin^2\!\big(\pi (i+1) / (2(L+1))\big)$, so the
    excess falls to nothing at the window ends and the mask leaves
-   the ends untouched (the thesis's "forestall introduction of
-   edge artefacts"). A window shorter than $2L$ is refused.
+   the ends untouched in **every** window, quiet or
+   event-dominated (the thesis's "forestall introduction of edge
+   artefacts", which the unclipped form defeated in exactly the
+   windows it was written for: D8 and correction 2). Steps 5 to 7
+   use $S_1^{+}$ from here. A window shorter than $2L$ is
+   refused.
 5. Optional smoothing: `rect=` box-smooths $S_1$ along $t$ with
    the `smooth` tool's clipped box (default 1, none); the thesis
    calls the curve "smoothed" without saying how (D5).
-6. Two order statistics of $S_1$ over the window's $n_1$ samples,
+6. Two order statistics of $S_1^{+}$ over the window's $n_1$ samples,
    with `quantile`'s linear interpolation between order
    statistics: $P_{\mathrm{lo}}$ at the $(100 - p - r)$-th
    percentile and $P_{\mathrm{hi}}$ at the $(100 - p)$-th, where
@@ -145,9 +180,9 @@ trace of receiver $j$ and $n_2$ receivers:
    a cosine taper applied" (D1: its "20th and 30th percentiles"
    are read as counted from the top).
 7. The mask
-   $$m(t) = \begin{cases} 1 & S_1(t) \le P_{\mathrm{lo}} \\
-   \tfrac{1}{2}\big(1 + \cos\pi\,\frac{S_1(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1(t) < P_{\mathrm{hi}} \\
-   0 & S_1(t) \ge P_{\mathrm{hi}} \end{cases}$$
+   $$m(t) = \begin{cases} 1 & S_1^{+}(t) \le P_{\mathrm{lo}} \\
+   \tfrac{1}{2}\big(1 + \cos\pi\,\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \\
+   0 & S_1^{+}(t) \ge P_{\mathrm{hi}} \end{cases}$$
    and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
    excess is flat over the ramp, a dead window for one), the ramp
    collapses to a step at that value.
@@ -162,7 +197,8 @@ dominates $s$ (then most of the window sits below its own RMS and
 $P_{\mathrm{hi}} < 0$): such a window loses its ends along with
 the event. A quiet window has $P_{\mathrm{lo}} > 0$ and keeps
 them. Recorded as D8, with the alternative that would keep the
-ends in every window.
+ends in every window. **D8 ruled 2026-09-24: the alternative is
+taken**, and step 4 above now carries it.
 
 Parameters: `pct` (float, 20, refused outside $0 < p < 100$),
 `ramp` (float, 10, refused if negative or if $p + r \ge 100$),
@@ -476,23 +512,59 @@ dated note at the top of this spec, the correlator's tradition.
 - **D5, the stack's smoothing.** "Scaled smoothed enveloped stack"
   names a smoothing the text does not specify; v1 exposes `rect=`
   with a default of none.
-- **D6, no windowing tool in v1.** `put` and `transp` build the
+- **D6, no windowing tool in v1. RULED 2026-09-24, the maintainer:
+  stays pinned, no trigger fired.** `put` and `transp` build the
   windowed volume from a continuous cube; overlap and many-file
-  archives wait for the flow to show what they need.
-- **D7, the window axis.** `eventmask` treats every index beyond
-  axis 2 as a window, so a 4-D volume with components on axis 4
+  archives wait for the flow to show what they need. The WA DNR
+  flow ran end to end without one, and the Kilauea array, whose
+  61-minute windows advance 60 minutes, does not force one either:
+  those windows arrive already cut, so gabbro consumes them and
+  the duplicated minute comes off with a `window f1=` crop placed
+  after the per-window filtering, not at ingest. The trigger fires
+  only if gabbro must *produce* overlapping windows from a
+  continuous record, which nothing in hand asks for.
+- **D7, the window axis. RULED 2026-09-24, the maintainer: stays
+  as pinned.** The asymmetry follows from what each tool does to
+  the axis. `eventmask` acts on each window independently and
+  renumbers nothing, so trailing indices are irrelevant to it and
+  generality is free; `winselect` compacts, which is well defined
+  along one axis only, and a two-dimensional window-by-component
+  index space has no unambiguous compaction. The WA DNR flow ran
+  the three components as separate 3-D volumes, decided the
+  selection on Z and applied the drop list to N and E, which
+  keeps the components consistent by construction and is a better
+  answer than a 4-D layout would have given. `eventmask` treats
+  every index beyond axis 2 as a window, so a 4-D volume with components on axis 4
   masks $n_3 n_4$ windows; `winselect` selects along axis 3 alone
   and refuses a populated axis beyond it (correction 3). A
   component-aware layout is the correlator's concern, not this
   chain's, and the flow transposes if it must.
-- **D8, what the taper is applied to** (correction 2). v1 tapers
-  the excess $S_1$, the literal reading, so the ends rest at zero
-  excess: kept in a quiet window, masked in an event-dominated one
-  along with the event that `winselect` then removes anyway. The
-  alternative that keeps the ends everywhere is to taper the
-  positive part $\max(S_1, 0)$ and take the percentiles of that;
-  it changes the quiet-window count of zeroed samples not at all
-  and the event-dominated window's to "everything above the RMS".
+- **D8, what the taper is applied to** (correction 2). **RULED
+  2026-09-24, the maintainer: take the alternative.** v1 tapered
+  the excess $S_1$, the literal reading, so the ends rested at
+  zero excess: kept in a quiet window, masked in an
+  event-dominated one along with the event that `winselect` then
+  removes anyway. From this ruling the taper is applied to the
+  positive part $S_1^{+} = \max(S_1, 0)$ and the percentiles are
+  of that; the quiet-window count of zeroed samples does not
+  change at all and the event-dominated window's becomes
+  "everything above the RMS".
+
+  The ruling turns on coupling rather than fidelity. The literal
+  form is harmless only *because* `winselect` runs afterwards
+  with a threshold that catches the affected windows, which is an
+  implicit dependency between two otherwise independent tools; it
+  breaks silently if the threshold is loosened, if `winselect` is
+  skipped, or if `eventmask` is used alone. A tool must be right
+  standing by itself. The cost, recorded honestly: this departs
+  from the thesis's literal wording, on the argument that the
+  thesis asks the taper to prevent edge artefacts and the literal
+  form produces them.
+
+  **The code has not been changed.** `eventmask` still implements
+  the literal form, so the tool and this spec disagree until it
+  is updated and Q-anchor coverage is added for an
+  event-dominated window's ends.
   One line in the tool and in Q1's reference if chosen.
 - **The mask is a mean over receivers, not a sum**, so `maskout=`
   and `thresh=`-style parameters stay in the data's units.

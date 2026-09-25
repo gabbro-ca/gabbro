@@ -91,7 +91,8 @@ resolved by the audit the handoff already requires:
 3. **`hvsr/` has an upstream.** It is a C/CUDA port of the IDL
    workflow released by O'Connell (2026, Zenodo,
    doi:10.5281/zenodo.19929263), companion to O'Connell and
-   Girard (2026, submitted to Seismica). The port is the
+   Girard (2026), *Seismica* 5(2),
+   doi:10.26443/seismica.v5i2.3013, published 2026-09-10. The port is the
    maintainer's, the algorithm's provenance is the Zenodo
    release: check its license, record the derivation in the
    provenance header, keep the attribution.

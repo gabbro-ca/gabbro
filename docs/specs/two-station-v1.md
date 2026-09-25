@@ -68,7 +68,7 @@ length, default `n1`), `nv=` (velocity samples of the image, 300),
 `sigma=` and `sigmin=` (the proximity width's cap and floor, m/s,
 500 and 50), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
 mute's cosine roll-on as a fraction of the mute length, 0.2),
-`minpicks=` (4), `pairout=`, `zcout=`.
+`minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`.
 
 Outputs: the curves, float, `n1` = frequency (`o1 = fmin`,
 `d1 = df`), `n2` = pairs that passed the distance gate and the
@@ -77,6 +77,16 @@ zero where no pick exists. `pairout=`: float, `n1 = 6` (master
 index, receiver index, master x, y, receiver x, y), `n2` = pairs.
 `zcout=`: float, `n1 = 4` (frequency, velocity, branch, pair
 column), `n2` = crossings over every kept pair.
+`qout=` (added 2026-09-25, D6): float, the curves' own axes, the
+quality of every pick and zero where there is no pick; tier 1
+writes the image value at the pick, in $[-1, 1]$, and tier 2 the
+kernel-density amplitude, which is a different quantity.
+`tierout=` (added 2026-09-25, D6): float, `n1` = pairs, 1 where
+the ridge produced the curve and 2 where the fallback did. The two
+qualities are not comparable, so a consumer that weights or
+thresholds must read `tierout=` alongside `qout=`; `tier=auto`
+calls the fallback exactly on the pairs the ridge could not
+follow.
 
 ## 3. Definitions, pinned
 
@@ -136,6 +146,14 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 
 Two layers, with two provenances:
 
+- **Changed 2026-09-25, two-station D6**: `extract_dispcurve`
+  returns a three-column curve, the third being the pick's
+  kernel-density amplitude. It is already `picks` column 2 inside
+  the routine and upstream discards it at the smoothing step; the
+  translation interpolates and smooths it exactly as it does the
+  velocity. Anchor T7 compares columns 0 and 1 against seislib to
+  1e-9 as before, and asserts the third column is finite and
+  positive, since it has no upstream counterpart.
 - **The picker** is `python/gabbro/passive/seislib_pick.py`, a
   translation of three routines of seislib.an 1.1.4
   (`velocity_filter`, `get_zero_crossings`, `extract_dispcurve`)
@@ -295,19 +313,188 @@ sweeps are the maintainer's own.
 - **D2, `ref=` is required.** The tree's built-in default curve is
   an ocean-bottom node curve and does not travel; the flow makes
   one from the virtual-shot gather with `dispersion` and
-  `pickpanel`, or the user supplies one.
+  `pickpanel`, or the user supplies one. **RULED 2026-09-24, the
+  maintainer: stays pinned, with one documentation addition.**
+
+  The house pattern for the third time, after `nv=`
+  (surface-wave D2) and `side=` (surface-wave D1): refuse to
+  guess where no default is right. It matters most here. The
+  two-station phase measurement is ambiguous by whole cycles and
+  `ref=` chooses the branch, so a wrong reference does not fail
+  visibly. It returns a smooth, plausible curve on the wrong
+  cycle, which inverts to a smooth, plausible, wrong model.
+  Silent and systematic is the worst failure class available,
+  and an OBN default shipped to someone working a volcano flank
+  or a geophone line would be exactly that trap. The ergonomic
+  cost is near zero because the flow builds the reference from
+  two tools it already runs.
+
+  **The addition, done 2026-09-24**: the description explained
+  how `ref=` is used, through the Gaussian guide of width half
+  the local cycle jump, but not what it costs to get wrong.
+  `tools/pickdisp/tool.toml` now says that plainly, so the
+  consequence reaches the generated doc and not only this spec.
 - **D3, the curve is on the image grid**, linear between picked
   columns, zero outside the picked span; the tree's cubic spline
-  with slope extrapolation is v2.
+  with slope extrapolation is v2. **RULED 2026-09-24, the
+  maintainer: stays pinned, with the quantisation noted as the
+  piece to revisit.**
+
+  Three choices, kept for three different reasons. *Linear
+  between picked columns* is the honest interpolant: a cubic
+  spline invents curvature the data did not supply, and
+  curvature in a dispersion curve is what an inversion reads as
+  structure. *Zero outside the picked span* is an unmistakable
+  "no measurement here" sentinel, where the tree's slope
+  extrapolation is indistinguishable downstream from a measured
+  value, which is how a confident velocity appears at a
+  frequency nothing constrained; deferring it to v2 defers a
+  hazard rather than a feature. The sentinel is consistent end
+  to end, confirmed 2026-09-24 against
+  `tools/raytomo/tool.toml`, which reads its input as "phase
+  velocity in m/s, zero where a pair has no pick". Anyone
+  changing this must change `raytomo` in the same breath.
+
+  **The piece to revisit: grid quantisation.** Picks are
+  reported on the `nv=` velocity grid with no sub-cell
+  interpolation of the ridge peak, so the reported precision has
+  a floor of one cell, and by surface-wave D2's arithmetic that
+  floor is not uniform: 6 percent of the velocity at the slow
+  end of a 200 to 3980 m/s axis, 0.3 percent at the fast end. It
+  is worst where the measurement matters most. Sub-cell
+  interpolation is cheap and standard and would remove it.
+  **Reassess when** the pick scatter across a frequency band is
+  measured and found to approach the cell size: at that point
+  the grid, not the data, is the limit.
 - **D4, the zero-lag mute is a hard window with a cosine roll-on**;
   the tree also applies a Gaussian taper whose width scales with
-  distance in a way tuned to one survey.
+  distance in a way tuned to one survey. **RULED 2026-09-24, the
+  maintainer: stays pinned, with a floor flagged as the reassess
+  item.**
+
+  Pinned for D2's reason. `r/vfmax=` is a physical criterion,
+  everything arriving faster than the fastest plausible surface
+  wave, and it travels to any survey; a Gaussian with constants
+  tuned to one survey does not, and tuned constants are the same
+  trap as a borrowed reference curve. The cosine roll-on meets
+  the real concern behind the tree's Gaussian, that a hard edge
+  rings through the band-pass.
+
+  **The gap, and it is the one the Kilauea array is stuck on.**
+  A mute proportional to $r$ shrinks to nothing at short
+  distance: at $r = 300$ m with `vfmax=3500` the muted half-width
+  is 0.086 s. The zero-lag artifact does not shrink with
+  distance. Its width is set by the measurement bandwidth,
+  roughly $1/(2\pi b f_k)$, which is about 2 s at a 0.4 Hz centre
+  with $b = 0.2$. So short pairs are under-muted by more than an
+  order of magnitude, which is exactly the complaint in the
+  Kilauea methods note that the spike "captures the envelope peak
+  of every pair shorter than a few kilometres". Two causes with
+  two scalings, $\propto r$ for the too-fast arrivals and
+  $\propto 1/\text{bandwidth}$ for the band-limited spike, are
+  being served by one distance-proportional rule.
+
+  **Reassess with a floor**, `max(r/vfmax, w)` for a $w$ set by
+  the bandwidth of the consumer's band set, when short-offset
+  pairs are seen to misbehave. Not specified now because $w$
+  depends on a band set this spec does not own and has not been
+  measured; recorded so the reasoning is not re-derived from
+  scratch when it bites.
 - **D5, vertical-component branches only** ($J_0$); the
-  horizontal-polarization form waits for a use.
+  horizontal-polarization form waits for a use. **RULED
+  2026-09-24, the maintainer: stays pinned, with the two notes
+  below.**
+
+  Pinned on anchors, not on effort. The generalization is not one
+  formula with a component index: each component pair has its own
+  Bessel form and they split by wave type, Rayleigh from ZZ
+  against Love from TT and the radial pairs, out of the Aki SPAC
+  relations and the Kastle and Magrini line already cited in
+  sect. 8. Each needs its own anchor pinned. Writing them from a
+  general recollection of SPAC is what sect. 9 rule 1 forbids,
+  and a wrong sign or a missing $J_2$ term yields a plausible
+  curve rather than an obvious failure. Nothing is foreclosed by
+  waiting: `xcorr` already writes all nine blocks with rotation,
+  so the horizontal forms are a pure consumer addition with no
+  upstream change to regret.
+
+  **Note 1, the trigger is approaching.** The maintainer's
+  Kilauea tree carries a multicomponent plan and its methods note
+  already enumerates the nine components, so "waits for a use" is
+  unlikely to hold. The gating item when it fires is the
+  citation, not the code; identify the anchors before anyone is
+  in a hurry.
+
+  **Note 2, a dependency that is otherwise invisible.** Love from
+  TT requires the handedness of T, and the WA DNR comparison
+  found exactly that mismatch: the reference takes T clockwise
+  from R where gabbro takes it counterclockwise. For ZZ the
+  difference does not show. The moment TT is used it is a sign
+  error in the measurement. **This item therefore depends on
+  `surface-wave-v1.md` D6**, the proposal that a tool whose output
+  carries a directional convention record it in the header, being
+  settled first.
 - **D6, no quality on the fallback's picks yet.** seislib's picks
   carry the kernel-density amplitude; the tool discards it. A
   quality output and a floor would let `tier=auto` refuse a
-  noise-only pair. Follow-up.
+  noise-only pair. Follow-up. **RULED 2026-09-24, the
+  maintainer: split it, and do the cheap half.**
+
+  **Emit the quality** (decided). Discarding a number the
+  fallback already computes is the defect; nothing else can be
+  calibrated until the distribution of those values can be seen.
+  **Built 2026-09-25**: `qout=` and `tierout=`, sect. 3 item 8.
+
+  What each tier reports, and why they are separate outputs.
+  **Tier 1** writes the image value at the pick, `dc[b]` of the
+  ridge follower, which under the sect. 3 item 3 definition lies in
+  $[-1, 1]$ and is one for a clean ridge. **Tier 2** writes the
+  kernel-density amplitude, which is `pick_velocity`'s `maxamp`,
+  the very number its own threshold test uses. It was already
+  column 2 of the picker's `picks` array; upstream drops it in the
+  smoothing, and the translation now interpolates it along the same
+  path as the velocity and returns a third column. **The two are
+  not the same quantity and must not be compared**, which is what
+  `tierout=` is for.
+
+  The scope correction below was right: this was a new output, not
+  a pass-through. `pickdisp` had no quality for either tier.
+
+  **Defer the floor** (decided). A threshold is policy and there
+  is no basis for one yet. Choosing a number now would be
+  inventing a constant tuned to nothing, which D2 and D4 both
+  refused.
+
+  **Correction of 2026-09-24, on the scope.** This item was
+  argued on the premise that tier 1 already emits a quality and
+  only tier 2 discards one. That is wrong: `qout=` belongs to
+  `pickpanel`, a different tool. **`pickdisp` has no quality
+  output for either tier**; its outputs are `pairout=` and
+  `zcout=` only. So the cheap half is not a pass-through, it is
+  a new output on the tool, and it carries: a `qout=` in
+  `tools/pickdisp/tool.toml` with codegen and generated docs; the
+  image amplitude at each pick returned from `ridge_follow`,
+  which already indexes the image for `amin=` so this part is
+  small; the kernel-density amplitude brought out of the tier 2
+  path in `seislib_pick.py`, whose depth is not yet established;
+  a per-pair tier marker so the two kinds are separable even
+  before any number is trusted; a verification anchor; and an
+  update to sect. 3 rather than to this item alone. One PR, not
+  a two-line change.
+
+  **Why it matters downstream, and the coupling to record.**
+  `tier=auto` calls the fallback exactly on the pairs tier 1
+  could not follow, the marginal ones, and the output mixes
+  rescued and noise-only pairs indistinguishably. `raytomo`
+  reads zero as "no pick" correctly (D3) but applies no data
+  weights at all (`tomography-v1.md` D5), so a noise-only
+  fallback pick reaches the velocity map with the same weight as
+  a clean tier 1 measurement. Quality discarded, no floor, no
+  downstream weight: tomography D5 should be ruled knowing that
+  half the picks currently carry no quality at all. **Ruled
+  2026-09-25: tomography D5 stays pinned and is recorded there as
+  blocked on this item**, so emitting the quality here is what
+  unblocks weighting there.
 - **Units are metres, seconds, and Hz throughout** at the
   interface, as the rest of the passive line; the tree and the
   translated picker work in kilometres inside.
