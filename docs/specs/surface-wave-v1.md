@@ -1,5 +1,13 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
+**Change of 2026-09-24 22:17 MDT, D1 ruled: the default serves
+the passive case.** `dispersion` no longer folds a two-sided
+gather silently. Where the offsets carry both signs, `side=` is
+required (`fold`, `causal`, or `acausal`); a one-sided gather is
+unchanged and needs nothing. The tool has **not** been rebuilt;
+spec, `tools/dispersion/tool.toml`, and code disagree until it
+is.
+
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this is the verification plan for the three
 core tools of the phase 7 handoff's item 4 that have a published
@@ -237,23 +245,190 @@ maintainers are the authors of the usage papers.
 
 ## 9. Decisions taken here, and what is flagged
 
-- **D1, offsets by magnitude** in `dispersion`, so both branches of
-  a virtual-shot gather image the same moveout; a flow that wants
-  one branch windows it first.
+- **D1, offsets by magnitude** in `dispersion`. **RULED
+  2026-09-24, the maintainer: the default serves the passive
+  case.** v1 multiplied by $\exp(+i\omega |x| / c)$ unconditionally,
+  so both branches of a virtual-shot gather imaged the same
+  moveout and a flow that wanted one branch windowed it first.
+
+  That is right for a split-spread active-source gather and
+  quietly wrong for a directional noise field, where the two
+  branches differ in amplitude and sometimes in apparent moveout
+  because the source distribution is asymmetric, not the
+  structure. Folding then averages two branches that disagree and
+  says nothing about having done so. ADR 0015 puts passive and
+  continuous data at the centre of what gabbro is, so the default
+  must not be the one aimed at the other user.
+
+  **The tool therefore refuses to guess.** If the offsets are
+  one-sided there is no question and nothing changes. If they
+  carry both signs, `side=` is required: `fold` (the v1
+  magnitude behaviour), `causal` (positive offsets), `acausal`
+  (negative offsets). Offsets come from `o2`/`d2` or from `x=`,
+  so which case holds is known before any transform runs.
+
+  Two precedents make this the house pattern rather than a new
+  one. D2 below already requires `nv=` rather than defaulting it,
+  on the same reasoning that no single default is right for both
+  kinds of survey. And `side=causal`/`side=acausal` is already
+  the project's vocabulary, from `xcorr-v1.md` sect. 8's
+  ellipticity consumer, so nothing new is being named.
+
+  The cost, recorded honestly: a split-spread gather that needed
+  no parameter now needs `side=fold`. That is one parameter
+  landing on the rarer case, and the refusal message names the
+  fix.
+
+  **The code has not been changed.** `tools/dispersion/tool.toml`
+  still documents "Offsets enter by magnitude" with no `side=`
+  parameter, so the registry and this spec disagree until it is
+  updated, with a T-anchor covering a two-sided gather refused
+  without `side=` and the three values agreeing where they
+  should.
 - **D2, the phase-velocity axis is uniform in velocity**, not in
   slowness; `nv=` is required rather than defaulted, since no
   default is right for both a 10 m geophone line and a 3 km
-  node grid.
+  node grid. **RULED 2026-09-24, the maintainer: stays pinned,
+  with the caveat written down so it can be reassessed later.**
+
+  The caveat, recorded because the sampling argument genuinely
+  cuts the other way. The transform's phase is linear in
+  slowness and an array resolves slowness uniformly, so equal
+  information per column means equal steps in $p$, which a
+  velocity-uniform axis does not give. On the WA DNR axis, 316
+  samples from 200 to 3980 m/s, the step is 6 percent of the
+  velocity at the slow end and 0.3 percent at the fast end:
+  twenty times coarser where surface waves live than where
+  nothing is.
+
+  It stays pinned because uniform velocity is the cited anchor
+  (Park, Miller and Xia; the MASWaves implementation), because
+  picking, plotting and every downstream consumer expect a
+  velocity axis, and above all because the imbalance is not a
+  property of the tool but of choosing `vmax=` far above the
+  modes of interest. `vmin=200 vmax=1000 nv=316` gives 2.5 m/s
+  steps, 1.25 percent at the slow end, and the complaint
+  evaporates. The cost of the pin is wasted columns, never a
+  wrong answer.
+
+  **Written where a user will see it, 2026-09-24**: the
+  guidance is in `tools/dispersion/tool.toml`'s description and
+  therefore in the generated `docs/tools/dispersion.md`, not
+  only here. The fold caveat of D1 is there too, describing the
+  behaviour as it stands today.
+
+  **Cross-reference to D4:** `beamsteer` samples uniformly in
+  slowness while this tool samples uniformly in velocity. That
+  is deliberate and the reasoning is at D4; the two are not to
+  be harmonised.
+
+  **Reassess if** a flow needs a wide velocity range at genuine
+  resolution across all of it, or if the slow end is ever shown
+  to be undersampled on real data rather than on this argument.
+  A slowness-uniform option is the remedy then, and it can be
+  added without disturbing the default.
 - **D3, the picker is the guided maximum**, not a path search. The
   tree's Q-score/Viterbi and heatmap pickers are unpublished
   methods (the audit: "the six pickers need their own audit or
   their own literature anchors") and are not reimplemented; if
   the maintainer publishes one, it becomes a second picker.
+  **RULED 2026-09-24, the maintainer: stays pinned, with both
+  notes below.**
+
+  **Note 1, why there is only one picker.** This is a provenance
+  constraint, not a finding that the guided maximum is the best
+  available method. No pickers were compared. A path search
+  would do better precisely where a maximum is weakest, at mode
+  jumps, at crossing modes, and at low-SNR frequencies where the
+  maximum wanders; the panel comparison of 2026-09-24 against
+  the reference, which degrades badly above 7 Hz, is exactly the
+  sort of input on which that difference would show. The guided
+  maximum is here because it is the one method with an anchor,
+  and a reader of this spec should not infer a quality judgment
+  that was never made. Said in `tools/pickpanel/tool.toml` too,
+  so it reaches a user choosing a picker.
+
+  **Note 2, the route that does not wait on a paper.** As
+  written this item implies the only way to a second picker is
+  the maintainer publishing his. It is not. A path-search picker
+  built from published methods, owing nothing to the tree, is a
+  legitimate route under sect. 9 rule 1 like every other tool
+  here; what it needs is an anchor identified and pinned the way
+  the anchors in sect. 8 were, which has not been done. Either
+  route is open.
 - **D4, the slowness convention**: $\vec p$ points along
   propagation, the grid is Cartesian, and backazimuth is the
   plot's conversion. Cole's disc plots put apparent slowness on
   the radius and azimuth around; that is the same data drawn in
-  polar form.
+  polar form. **RULED 2026-09-24, the maintainer: stays pinned,
+  with the cross-reference below.**
+
+  The 180 degree hazard, which is the silent bug in array
+  processing because a flipped plot looks entirely reasonable,
+  is already closed in `tools/beamsteer/tool.toml` by the
+  defining equation rather than by an adjective: a wave reaching
+  receiver $j$ at $t_0 + \vec p \cdot (\vec x_j - \vec x_0)$ peaks
+  at $\vec p$, and its backazimuth is $\vec p$ reversed.
+
+  **Cross-reference to D2, so that nobody tidies this.**
+  `beamsteer` samples uniformly in *slowness* and `dispersion`
+  uniformly in *velocity*. Opposite choices in neighbouring
+  tools in one spec, and both are right: `beamsteer` resolves a
+  two-dimensional slowness vector, where a Cartesian slowness
+  grid is the natural sampling and a polar one is degenerate at
+  the origin, while `dispersion` produces a one-dimensional axis
+  that is picked and plotted in velocity. Harmonising them would
+  make one of the two worse.
+- **D6, record the convention in the output header. Suggested
+  2026-09-24, not decided; the maintainer likes it.** Conventions
+  that live only in a description are conventions a downstream
+  consumer can misread in silence, and this project has already
+  paid for one: the WA DNR comparison found the reference naming
+  the receiver first and taking T clockwise from R where gabbro
+  takes it counterclockwise, which showed up as an
+  azimuth-dependent correlation and cost real time to localise.
+  The proposal is that a tool whose output depends on a
+  directional convention writes that convention into the header
+  as a key, the way `xcorr` writes `xcorr_norm=`, so a consumer
+  reads it rather than assumes it. `beamsteer`'s slowness
+  direction is the case at hand; the rotation convention of the
+  correlator and anything else with a handedness are the obvious
+  companions, which is why this is its own item rather than part
+  of D4. What it needs before it is decided: the key names, which
+  tools carry them, and what a consumer does when the key is
+  absent from an older file.
+
+  **Something waits on this, so it is not only tidiness.**
+  `two-station-v1.md` D5, the horizontal-polarization branches,
+  cannot be implemented safely until it is settled: Love from TT
+  requires the handedness of T, which is the very convention the
+  WA DNR comparison found differing between gabbro and the
+  reference, and for ZZ that difference does not show.
+
+- **D7, `qmin=` is a fraction of the panel maximum, not a
+  coherence. Raised 2026-09-25, not decided.** `pickpanel` ends a
+  curve where the corridor maximum falls below `qmin=` times the
+  panel's *global* maximum. That is self-scaling, which sounds
+  safe and is not: on a uniformly weak panel the floor scales down
+  with the weakness it is supposed to catch. Under `norm=y` the
+  panel is already a coherence in $[0, 1]$ and the noise floor of
+  an $n_2$-trace normalised sum is $1/\sqrt{n_2}$, so the numbers
+  are known. On the WA DNR ZZ panel ($n_2 = 131$, floor 0.087,
+  global max 0.886) `qmin=0.3` gives an effective floor of 0.266
+  and behaves well; on a panel whose global max were 0.25 the same
+  `qmin=` would give 0.075, **below the noise floor**, and the
+  picker would follow noise while appearing to be guarded.
+
+  The proposal is an absolute floor expressed in units of the
+  panel's own noise floor, $1/\sqrt{n_2}$, which the tool can
+  compute without being told. What it needs before it is decided:
+  whether to replace `qmin=` or add a second parameter beside it,
+  what multiple of the noise floor is a sensible default, and what
+  a panel with `norm=n` does, where the values are not a coherence
+  and no floor of this kind exists. Companion to D3 note 1: a
+  guided maximum wanders on a weak panel, and this is the
+  parameter that is supposed to stop it.
+
 - **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
   correlator's precedent. Needs a ruling before its spec.
 - **Semblance, not beam power**, is the panel (sect. 4), because

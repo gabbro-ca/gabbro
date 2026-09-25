@@ -1,5 +1,11 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
+**Rulings of 2026-09-25 09:04 MDT: D1 to D6 all ruled, all stay
+pinned, none needs code today.** The value is in three couplings
+that were invisible before: D1 to D3 on what the smoothing is
+really doing, D5 to `two-station-v1.md` D6 on pick quality, and D6
+to D7 on the weight's units. Each is recorded at its item.
+
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule, with real data holding the veto. Sources:
 the audit's ANT ruling of 2026-09-14 (seislib, MIT, as the reference
@@ -247,23 +253,80 @@ maintainer's and needs no offer.
 ## 8. Decisions taken here, and what is flagged
 
 - **D1, straight rays.** Pinned; ray bending is a later tool if a
-  dataset shows the need.
+  dataset shows the need. **RULED 2026-09-25: stays pinned, item
+  rewritten, because its stated successor was wrong.**
+
+  *Two approximations are bundled here and only one was written
+  down.* Straight, meaning no bending, which fails past roughly 10
+  to 20 percent velocity contrast. And **infinitesimally thin**,
+  meaning no finite-frequency width, which for ambient noise at
+  the low end usually bites first: at 0.5 Hz and 1000 m/s over a
+  5 km path the Fresnel zone is about $\sqrt{\lambda r/2} \approx
+  2.2$ km wide, comparable to the structure being imaged. A user
+  reading a map has no way to tell which regime produced it, so
+  this belongs in `tools/raytomo/tool.toml` as well as here.
+
+  *The successor is not ray bending.* Read 2026-09-25: the
+  maintainer's own `Meikonal_ant.c` is **eikonal tomography**, not
+  a bent-ray solver. Every station is a virtual source, the phase
+  times are made continuous outward from it, and the local
+  gradient of the traveltime surface gives the slowness, with
+  azimuthal anisotropy from the stack. Its own summary: "No ray
+  matrix, no regularisation weight, no branch integer." That
+  **dissolves D1, D3 and `two-station-v1.md` D2 rather than
+  refining them**, and it has its own literature anchor in the
+  phase-front-tracking line, so a gabbro implementation would owe
+  that file nothing. Name eikonal, not bending, as what comes
+  next.
 - **D2, a station outside the grid refuses** rather than crediting
   the outside length to the reference slowness silently; the
-  defaults put every station inside.
+  defaults put every station inside. **RULED 2026-09-25: stays
+  pinned, unchanged.** Refusing is right: the alternative produces
+  a map that looks correct and is wrong in a way nothing
+  downstream can detect. The refusal only fires when a grid has
+  been overridden, which is exactly when the user wants telling.
 - **D3, Laplacian roughness by default**, the maintainers' practice
   in the report, with seislib's first differences as `reg=diff`.
   Ruled by the maintainer's pointer to the freg versions on
   2026-09-16; the draft had the first differences by default.
+  **RULED AGAIN 2026-09-25: stays pinned, with D1's note
+  attached.** The roughness is doing double duty: it is
+  regularisation, and it is also standing in for the smoothing
+  that finite-frequency sensitivity would impose physically (D1).
+  Those are not the same thing, and conflating them is why the
+  weight ends up tuned until the map looks right rather than
+  chosen for a stated reason, which is what D7 is about.
 - **D4, one reference velocity per frequency**, the mean of the
   picks by default, the median or a value by choice; a reference
-  map is not an input in v1.
+  map is not an input in v1. **RULED 2026-09-25: stays pinned.**
+  Per frequency is right, since the point is that the reference
+  tracks dispersion. A reference *map* is the real upgrade, since
+  it linearises about a laterally varying model rather than a
+  constant, but that needs an iteration scheme this tool does not
+  have. **Reassess when the tool iterates.**
 - **D6, the L-curve is per frequency and per run**; nothing is
   shared across frequencies, as in the report. Smoothing along the
   frequency axis is a later addition if the maps ask for it.
+  **RULED 2026-09-25: stays pinned, and it is entangled with D7.**
+  Per frequency is right *while the weight is dimensional*,
+  because the corner then sits in a different place at each
+  frequency for reasons that are units rather than physics, which
+  is what D7 measured. **So D6 is safe only while D7 is
+  unresolved.** If D7's dimensionless scaling lands, sharing along
+  the frequency axis becomes worth revisiting. The two items look
+  independent and are not.
 - **D5, no data weights.** seislib carries a standard deviation
   column it does not yet use; `pickdisp` writes no quality in v1
-  (its D6). When it does, a weight column follows here.
+  (its D6). When it does, a weight column follows here. **RULED
+  2026-09-25: stays pinned, and blocked on `two-station-v1.md`
+  D6.** The chain matters more than the item: `tier=auto` calls
+  the fallback picker on exactly the marginal pairs, that picker
+  emits no quality today, and this tool applies no weights, **so a
+  noise-only pick reaches the velocity map weighted like a clean
+  measurement.** Quality discarded, no floor, no downstream
+  weight. Two-station D6 was ruled 2026-09-24 to emit the quality
+  and defer the floor; this item cannot move until that lands, and
+  when it does the weight column follows here.
 - **Units are metres, seconds, and m/s**, as the rest of the line.
 - **D7, the weight carries units (2026-09-17, from the chain flow).**
   $\rho$ multiplies a slowness difference per cell (s/m) against
