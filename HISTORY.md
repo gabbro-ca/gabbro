@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `acee07d` (2026-09-25) audit: move the pin, add m8r_specfem2d, record Ahmed's grant and offer
 - `01ee335` (2026-09-25) tests: test_segy runs under pytest as well as standalone
 - `365457b` (2026-09-25) tests: a third rsf reader in the crosscheck, and two latent bugs it found
 - `e8f69a9` (2026-09-25) tools: put the rulings' consequences where a user will read them
