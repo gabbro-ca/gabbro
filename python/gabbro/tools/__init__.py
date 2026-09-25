@@ -934,6 +934,8 @@ def pickdisp(
     maxiter=None,
     minpicks=None,
     block=None,
+    qout=None,
+    tierout=None,
     pairout=None,
     zcout=None,
 ):
@@ -965,6 +967,8 @@ def pickdisp(
         'maxiter': maxiter,
         'minpicks': minpicks,
         'block': block,
+        'qout': qout,
+        'tierout': tierout,
         'pairout': pairout,
         'zcout': zcout,
     })

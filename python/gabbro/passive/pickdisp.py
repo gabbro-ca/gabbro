@@ -196,11 +196,15 @@ def pair_image(spec_c, freqs, r, kcols, vgrid):
 
 def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
                  jump, amin, minpicks):
-    '''sect. 3 item 5: returns (picked mask, velocities) on the columns.'''
+    '''sect. 3 item 5: returns (picked mask, velocities, quality, ok) on
+    the columns. the quality is the image value at the pick, which under
+    the sect. 3 item 3 definition lies in [-1, 1] and is one for a clean
+    ridge (two-station D6).'''
     nv, nc = img.shape
     dv = vgrid[1] - vgrid[0]
     picked = np.zeros(nc, dtype=bool)
     vel = np.zeros(nc)
+    qual = np.zeros(nc)
     last_v = last_f = None
     for ic in range(nc):
         col = img[:, ic]
@@ -234,9 +238,10 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
             continue
         picked[ic] = True
         vel[ic] = best
+        qual[ic] = dc[b]
         last_v, last_f = best, f
     if picked.sum() < minpicks:
-        return picked, vel, False
+        return picked, vel, qual, False
     idx = np.nonzero(picked)[0]
     v = vel[idx]
     if len(v) >= 7:
@@ -245,7 +250,7 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
             sm[k] = np.dot(SAVGOL7, v[k - 3:k + 4])
         v = sm
     vel[idx] = v
-    return picked, vel, True
+    return picked, vel, qual, True
 
 
 def curve_on_grid(picked, vel):
@@ -330,7 +335,7 @@ def _extract(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax, fw, fh,
                                         filt_width=fw, filt_height=fh,
                                         x_step=xstep, pick_threshold=max(pt, 0.01))
     except (ValueError, IndexError, FloatingPointError):
-        return np.zeros((0, 2))
+        return np.zeros((0, 3))
     return curve
 
 
@@ -419,10 +424,16 @@ def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
                    max_iter, x_step_min, n_steps)
     if len(curve) < 4:
         return None
-    out = np.zeros(len(fcols))
+    out  = np.zeros(len(fcols))
+    qual = np.zeros(len(fcols))
     span = (fcols >= curve[0, 0]) & (fcols <= curve[-1, 0])
     out[span] = np.interp(fcols[span], curve[:, 0], curve[:, 1]) / km
-    return out
+    ## the kernel-density amplitude of the pick, two-station D6. it is
+    ## not a coherence and is not comparable with tier 1's image value;
+    ## the tier marker is what tells them apart.
+    if curve.shape[1] > 2:
+        qual[span] = np.interp(fcols[span], curve[:, 0], curve[:, 2])
+    return out, qual
 
 
 ## ---- the tool ---------------------------------------------------------
@@ -537,6 +548,7 @@ def main(argv):
             lam = np.interp(fcols, ref_f, ref_v) / np.maximum(fcols, 1e-12)   # [m]
 
             curves, geom, zcs, dropped, tiers = [], [], [], 0, []
+            quals = []
             for m in range(n2):
                 for rr in range(m + 1, n2):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
@@ -555,10 +567,12 @@ def main(argv):
                     spec_c = np.fft.rfft(uc)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
                     if not run1:
-                        picked, vel, ok = np.zeros(len(fcols), bool), np.zeros(len(fcols)), False
+                        picked, vel, qual, ok = (np.zeros(len(fcols), bool),
+                                                 np.zeros(len(fcols)),
+                                                 np.zeros(len(fcols)), False)
                     else:
-                        picked, vel, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
-                                                       sigma, sigmin, jump, amin, minpicks)
+                        picked, vel, qual, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
+                                                             sigma, sigmin, jump, amin, minpicks)
                     ## the symmetric trace and its crossings, zero lag at index 0
                     nsym = min(i0 + 1, n1 - i0)
                     us = np.zeros(pad)
@@ -569,13 +583,23 @@ def main(argv):
                                         fmin, fmax, vmin, vmax)
                     curve = near_cut(curve_on_grid(picked, vel), far1, minpicks) \
                         if ok else None
+                    ## tier 1's quality is the image value at the pick,
+                    ## carried onto the same columns the curve keeps
+                    cq  = curve_on_grid(picked, qual) if ok else None
                     how = 'tier 1'
                     if curve is None and run2:
-                        curve = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
-                                            vmin, vmax, fcols, xstep, nstep, maxiter)
-                        if curve is not None:
+                        t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
+                                         vmin, vmax, fcols, xstep, nstep, maxiter)
+                        if t2 is not None:
+                            curve, cq = t2
                             curve = near_cut(curve, far2, minpicks)
+                            if curve is not None:
+                                cq = np.where(curve != 0.0, cq, 0.0)
+                        else:
+                            curve = None
                         how = 'tier 2'
+                    if curve is not None and cq is not None:
+                        cq = np.where(curve != 0.0, cq, 0.0)
                     if curve is None:
                         dropped += 1
                         print(f'{PROG}: pair {m} {rr} at {r:.1f} m dropped, '
@@ -584,6 +608,7 @@ def main(argv):
                         continue
                     col = len(curves)
                     curves.append(curve)
+                    quals.append(cq if cq is not None else np.zeros(len(fcols)))
                     tiers.append(how)
                     geom.append([m, rr, xy[m][0], xy[m][1], xy[rr][0], xy[rr][1]])
                     if len(zc):
@@ -596,6 +621,24 @@ def main(argv):
                     rsf.Axis(len(curves), 1.0, 0.0, 'Pair', None)]
             with rsf.create(out, axes, dtype='float32', history=line, pack=pack) as g:
                 g.array[:] = curves
+            if opt.get('qout'):
+                ## two-station D6: the quality of every pick, on the
+                ## curves' own axes, zero where there is no pick. tier 1
+                ## writes the image value at the pick, in [-1, 1]; tier 2
+                ## the kernel-density amplitude of seislib's picker, which
+                ## is not a coherence and is not comparable with it. read
+                ## tierout= alongside before comparing pairs.
+                qa = np.array(quals, dtype='=f4')
+                with rsf.create(opt['qout'], axes, dtype='float32',
+                                history=line, pack=pack) as g:
+                    g.array[:] = qa
+            if opt.get('tierout'):
+                tv = np.array([1.0 if t == 'tier 1' else 2.0 for t in tiers],
+                              dtype='=f4')
+                with rsf.create(opt['tierout'],
+                                [rsf.Axis(len(tv), 1.0, 0.0, 'Pair', None)],
+                                dtype='float32', history=line, pack=pack) as g:
+                    g.array[:] = tv
             if opt.get('pairout'):
                 gm = np.array(geom, dtype='=f4')
                 with rsf.create(opt['pairout'],

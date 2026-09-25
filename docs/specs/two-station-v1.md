@@ -68,7 +68,7 @@ length, default `n1`), `nv=` (velocity samples of the image, 300),
 `sigma=` and `sigmin=` (the proximity width's cap and floor, m/s,
 500 and 50), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
 mute's cosine roll-on as a fraction of the mute length, 0.2),
-`minpicks=` (4), `pairout=`, `zcout=`.
+`minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`.
 
 Outputs: the curves, float, `n1` = frequency (`o1 = fmin`,
 `d1 = df`), `n2` = pairs that passed the distance gate and the
@@ -77,6 +77,16 @@ zero where no pick exists. `pairout=`: float, `n1 = 6` (master
 index, receiver index, master x, y, receiver x, y), `n2` = pairs.
 `zcout=`: float, `n1 = 4` (frequency, velocity, branch, pair
 column), `n2` = crossings over every kept pair.
+`qout=` (added 2026-09-25, D6): float, the curves' own axes, the
+quality of every pick and zero where there is no pick; tier 1
+writes the image value at the pick, in $[-1, 1]$, and tier 2 the
+kernel-density amplitude, which is a different quantity.
+`tierout=` (added 2026-09-25, D6): float, `n1` = pairs, 1 where
+the ridge produced the curve and 2 where the fallback did. The two
+qualities are not comparable, so a consumer that weights or
+thresholds must read `tierout=` alongside `qout=`; `tier=auto`
+calls the fallback exactly on the pairs the ridge could not
+follow.
 
 ## 3. Definitions, pinned
 
@@ -136,6 +146,14 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 
 Two layers, with two provenances:
 
+- **Changed 2026-09-25, two-station D6**: `extract_dispcurve`
+  returns a three-column curve, the third being the pick's
+  kernel-density amplitude. It is already `picks` column 2 inside
+  the routine and upstream discards it at the smoothing step; the
+  translation interpolates and smooths it exactly as it does the
+  velocity. Anchor T7 compares columns 0 and 1 against seislib to
+  1e-9 as before, and asserts the third column is finite and
+  positive, since it has no upstream counterpart.
 - **The picker** is `python/gabbro/passive/seislib_pick.py`, a
   translation of three routines of seislib.an 1.1.4
   (`velocity_filter`, `get_zero_crossings`, `extract_dispcurve`)
@@ -425,6 +443,22 @@ sweeps are the maintainer's own.
   **Emit the quality** (decided). Discarding a number the
   fallback already computes is the defect; nothing else can be
   calibrated until the distribution of those values can be seen.
+  **Built 2026-09-25**: `qout=` and `tierout=`, sect. 3 item 8.
+
+  What each tier reports, and why they are separate outputs.
+  **Tier 1** writes the image value at the pick, `dc[b]` of the
+  ridge follower, which under the sect. 3 item 3 definition lies in
+  $[-1, 1]$ and is one for a clean ridge. **Tier 2** writes the
+  kernel-density amplitude, which is `pick_velocity`'s `maxamp`,
+  the very number its own threshold test uses. It was already
+  column 2 of the picker's `picks` array; upstream drops it in the
+  smoothing, and the translation now interpolates it along the same
+  path as the velocity and returns a third column. **The two are
+  not the same quantity and must not be compared**, which is what
+  `tierout=` is for.
+
+  The scope correction below was right: this was a new output, not
+  a pass-through. `pickdisp` had no quality for either tier.
 
   **Defer the floor** (decided). A threshold is policy and there
   is no basis for one yet. Choosing a number now would be

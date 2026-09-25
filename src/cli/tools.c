@@ -2081,6 +2081,14 @@ static const gb_param params_pickdisp[] = {
     { "block",    "string", NULL,
       "the block picked, by name from xcorr_blocks= (default ZZ) or "
       "by index (default 0)" },
+    { "qout",     "string", NULL,
+      "the quality of every pick, on the curves' axes, zero where "
+      "there is no pick; tier 1 writes the image value at the pick "
+      "and tier 2 the kernel-density amplitude, which are not "
+      "comparable, so read tierout= alongside" },
+    { "tierout",  "string", NULL,
+      "which tier produced each pair's curve, 1 for the ridge and 2 "
+      "for the fallback, one value per pair" },
     { "pairout",  "string", NULL,
       "where to write the pair geometry: float, n1 = 6, n2 = pairs" },
     { "zcout",    "string", NULL,
@@ -2135,7 +2143,16 @@ static const char desc_pickdisp[] =
     "way, and stderr says how many pairs it caught. Output: frequency\n"
     "on axis 1, one column\n"
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
-    "above master. pairout= writes n1 = 6 (master, receiver, master x,\n"
+    "above master. qout= writes the quality of every pick on the\n"
+    "curves' own axes, zero where there is no pick: tier 1 the image\n"
+    "value at the pick, which lies in [-1, 1] and is one for a clean\n"
+    "ridge, tier 2 the kernel-density amplitude of the fallback's\n"
+    "picker. Those two are not the same quantity and are not\n"
+    "comparable, so tierout= says which tier made each pair's curve, 1\n"
+    "or 2, one value per pair. Read them together before weighting or\n"
+    "thresholding anything, and note that tier=auto calls the fallback\n"
+    "precisely on the pairs the ridge could not follow.\n"
+    "pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
     "zero crossings and their Bessel branches (Kastle and others 2016),\n"
     "n1 = 4 (frequency, velocity, branch, pair column), the input of\n"

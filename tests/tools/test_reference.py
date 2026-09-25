@@ -3537,10 +3537,31 @@ def test_pickdisp(build, work):
     src, recs, f, w = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
     ref = pd_ref(work, [1.0, 8.0], [c0, c0])
     out, po, zo = work / 'pd_out.rsf', work / 'pd_pairs.rsf', work / 'pd_zc.rsf'
+    qo, to = work / 'pd_q.rsf', work / 'pd_tier.rsf'
     args = [f'recs={recs}', f'ref={ref}', 'fmin=2', 'fmax=7', 'vmin=800',
-            'vmax=2500', 'nv=341', f'pairout={po}', f'zcout={zo}']
+            'vmax=2500', 'nv=341', f'pairout={po}', f'zcout={zo}',
+            f'qout={qo}', f'tierout={to}']
     p = run(build, 'pickdisp', *args, src, out=out)
     check('pickdisp T1 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ## two-station D6: the quality of every pick, and which tier made it
+        cur1 = read_output(out)
+        q1   = read_output(qo)
+        t1   = np.atleast_1d(read_output(to)).ravel()
+        check('pickdisp D6 qout= has the curves\' shape',
+              q1.shape == cur1.shape, f'{q1.shape} vs {cur1.shape}')
+        picked = cur1 > 0
+        check('pickdisp D6 qout= is zero exactly where there is no pick',
+              np.all(q1[~picked] == 0.0), f'{int((q1[~picked] != 0).sum())} stray')
+        ## tier 1's quality is the image value, in [-1, 1] and near one
+        ## on a clean synthetic ridge
+        check('pickdisp D6 tier 1 quality is an image value near one',
+              picked.any() and q1[picked].min() > 0.5
+              and q1[picked].max() <= 1.0 + 1e-6,
+              f'{q1[picked].min() if picked.any() else 0} to '
+              f'{q1[picked].max() if picked.any() else 0}')
+        check('pickdisp D6 tierout= says tier 1',
+              t1.size == cur1.shape[0] and np.all(t1 == 1.0), repr(t1[:4]))
     if p.returncode != 0:
         return
     got = read_output(out)
@@ -3689,6 +3710,23 @@ def test_pickdisp(build, work):
               f'{inside.mean():.2f} of columns picked, {close.mean() if inside.any() else 0:.2f} close')
         check('pickdisp T6 tier=2 says it used the fallback',
               '(1 by the fallback)' in p.stderr, p.stderr[-120:])
+        ## two-station D6: the fallback's kernel-density amplitude has to
+        ## survive the translation's smoothing, which used to drop it
+        q6o, t6o = work / 'pd_q6.rsf', work / 'pd_t6.rsf'
+        p6 = run(build, 'pickdisp', f'recs={recs}', f'ref={refj}', 'fmin=2',
+                 'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=2',
+                 f'qout={q6o}', f'tierout={t6o}', srcj, out=out)
+        if p6.returncode == 0:
+            c6 = read_output(out)
+            q6 = read_output(q6o)
+            t6 = np.atleast_1d(read_output(t6o)).ravel()
+            pick6 = c6 > 0
+            check('pickdisp D6 tier 2 emits a quality where it picked',
+                  pick6.any() and np.all(q6[pick6] > 0.0),
+                  f'{int((q6[pick6] <= 0).sum())} of {int(pick6.sum())} zero')
+            check('pickdisp D6 tier 2 quality is zero where there is no pick',
+                  np.all(q6[~pick6] == 0.0), f'{int((q6[~pick6] != 0).sum())} stray')
+            check('pickdisp D6 tierout= says tier 2', np.all(t6 == 2.0), repr(t6[:4]))
     ctop = cf(7.0)
     calias = 1.0 / (1.0 / ctop - 1.0 / (r * 7.0))
     refja = pd_ref(work, [1.0, 8.0], [calias, calias], 'pd_refja.rsf')
@@ -3728,9 +3766,18 @@ def test_pickdisp(build, work):
               zm.shape == zs.shape and np.allclose(zm, zs, atol=1e-9), f'{zm.shape} {zs.shape}')
         _, cm7 = sp.extract_dispcurve(f7, spec7, r7, ref7, **kw7)
         _, cs7 = an.extract_dispcurve(f7, spec7, r7, ref7, **kw7)
+        ## columns 0 and 1 are upstream's, and must match to 1e-9. column
+        ## 2 is the kernel-density amplitude our translation carries out
+        ## for two-station D6; upstream drops it in the smoothing, so it
+        ## has no counterpart to compare against.
         check('pickdisp T7 the translated picker equals seislib to 1e-9',
-              cm7.shape == cs7.shape and len(cm7) > 10 and np.allclose(cm7, cs7, atol=1e-9),
+              cm7[:, :2].shape == cs7.shape and len(cm7) > 10
+              and np.allclose(cm7[:, :2], cs7, atol=1e-9),
               f'{cm7.shape} vs {cs7.shape}')
+        check('pickdisp T7 the translation adds the amplitude column (D6)',
+              cm7.shape[1] == 3 and np.all(np.isfinite(cm7[:, 2]))
+              and np.all(cm7[:, 2] > 0.0),
+              f'{cm7.shape}')
     except ImportError:
         print('pickdisp T7: seislib not importable, the translation is unchecked '
               'against it here', file=sys.stderr)
