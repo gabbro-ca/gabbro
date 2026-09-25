@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `365457b` (2026-09-25) tests: a third rsf reader in the crosscheck, and two latent bugs it found
 - `e8f69a9` (2026-09-25) tools: put the rulings' consequences where a user will read them
 - `7940f89` (2026-09-25) specs: rule the eighteen open D items, and raise three more
 - `e23d601` (2026-09-23) Merge omp-stream: five threaded tools, the thread count out of the key, hash while writing, the local budget default
