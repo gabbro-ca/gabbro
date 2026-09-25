@@ -20,6 +20,11 @@ format, is what forced GPL. See `PLAN.md` sect. 1.4.
 | readline        | GPLv3            | linking obligations             | libedit, prompt_toolkit                  |
 | segyio          | LGPL-3.0         | linking obligations             | write our own from the SEG standard      |
 | obspy           | LGPL-3.0         | linking obligations             | as above                                 |
+| BayHunter       | GPL-3.0          | copyleft-viral                  | BayesBay (below)                         |
+| `TDTbase`, `TDTWavetomo2D` (Hawkins) | GPL-3.0 | copyleft-viral        | BayesBay (below)                         |
+| `RJ_MCMC` (Boyce) | GPL-3.0        | copyleft-viral                  | BayesBay (below)                         |
+| `MCDisp` (Zhang) | GPL-3.0         | copyleft-viral                  | BayesBay (below)                         |
+| SPECFEM2D/3D/3D_GLOBE | GPL-3.0    | copyleft-viral; may not be linked, vendored, bundled, or made a dependency. A user's own installation may be run as a separate program at arm's length, and gabbro may write files it reads. | no substitute; the bridge is arm's length by construction |
 
 `*` audit SuiteSparse per-module before use.
 
@@ -50,7 +55,20 @@ self-test that compiles one stub per family and expects each caught.
 | Zarr v3 (zarr-python 3)| MIT             | chunked storage backend: the ChunkStore of docs/specs/chunkstore-v1.md; an optional extra, imported only by io/zarr_store.py, landed phase 6 |
 | Blosc                  | BSD-3           | compression codecs                |
 | Parsl                  | Apache-2.0      | optional HPC executor             |
+| BayesBay               | BSD-2-Clause    | trans-dimensional and hierarchical Bayesian inference by reversible-jump MCMC, with parallel tempering and simulated annealing. Approved 2026-09-25 for the inversion work ADR 0016 names, as an **optional extra** of a package that does not exist yet, so that the approval is on the record before any code. Upstream `github.com/fmagrini/bayes-bay` (Magrini, He and Sambridge; ANU InLab), runtime deps numpy, scipy, matplotlib, shapely, joblib, all BSD-3, Cython at build time. **Before it is declared a dependency**: upstream's licence file reads "Copyright 2023" and names no holder, so record the authors from the SRL paper and ask upstream to name it. |
 | CUDA runtime, cuFFT    | NVIDIA CUDA toolkit EULA (proprietary; the runtime libraries are redistributable) | the siblings' optional cuda backends only (the device story, docs/design/gpu-device-story.md): never linked in the cpu build, never required of a user, pinned to the 12.x line (docs/design/cuda-toolchain-pin.md); cuFFT enters with the hvsr backend, the correlator needs only the runtime |
+
+### The trans-dimensional survey, 2026-09-25
+
+Recorded because the result is unusual and will otherwise be
+rediscovered. Every public trans-dimensional code for surface-wave
+dispersion that could be found is **GPL-3.0** and therefore
+auto-rejected by the rule at the top of this document: BayHunter,
+Hawkins' `TDTbase` and `TDTWavetomo2D`, Boyce's `RJ_MCMC`, and Zhang's
+`MCDisp`. **BayesBay is BSD-2-Clause and is close to the only
+permissive option in the field**, which is why it is approved above
+rather than merely preferred. Its lead author is already a cited
+anchor of the two-station line in `docs/specs/surface-wave-v1.md`.
 
 `*` MPL-2.0 is file-level copyleft. Eigen headers used unmodified in
 a permissively licensed project are fine. Modifications to Eigen's own

@@ -2461,11 +2461,19 @@ def eventmask_ref(win, pct, ramp, L):
     n1  = win.shape[-1]
     stk = analytic_env(win).mean(axis=0)
     s   = np.sqrt(np.mean(stk ** 2))
-    ex  = (stk - s) * hann_ends(n1, L)
+    ## the positive part first, qc-chain-v1.md D8 (ruled 2026-09-24)
+    ex  = np.maximum(stk - s, 0.0) * hann_ends(n1, L)
     plo, phi = np.percentile(ex, [100 - pct - ramp, 100 - pct])
-    mask = np.where(ex <= plo, 1.0,
-           np.where(ex >= phi, 0.0,
-                    0.5 * (1.0 + np.cos(np.pi * (ex - plo) / (phi - plo)))))
+    ## spec sect. 3 step 7: where phi equals plo the ramp collapses to a
+    ## step, which the D8 clip makes the ordinary case for an
+    ## event-dominated window (most of its excess clips to zero)
+    if phi <= plo:
+        ## the C tests ex <= plo first, so the boundary sample keeps one
+        mask = np.where(ex <= plo, 1.0, 0.0)
+    else:
+        mask = np.where(ex <= plo, 1.0,
+               np.where(ex >= phi, 0.0,
+                        0.5 * (1.0 + np.cos(np.pi * (ex - plo) / (phi - plo)))))
     return win.astype('=f8') * mask, mask, plo
 
 
@@ -2503,15 +2511,28 @@ def test_eventmask(build, work):
               np.allclose(gotm[w], mask, rtol=1e-6, atol=1e-6),
               f'max diff {np.abs(gotm[w] - mask).max()}')
         nzero = int(np.sum(gotm[w] == 0.0))
-        check(f'eventmask window {w} zeroes pct percent of its samples',
-              abs(nzero - 0.2 * n1) <= 1, f'{nzero} zeroed of {n1}')
+        if w == 1:
+            ## a quiet window's percentiles are unmoved by the D8 clip,
+            ## since clipping below cannot move an upper percentile
+            check(f'eventmask window {w} zeroes pct percent of its samples',
+                  abs(nzero - 0.2 * n1) <= 1, f'{nzero} zeroed of {n1}')
+        else:
+            ## an event-dominated window clips most of its excess to zero,
+            ## so phi lands at zero and the mask zeroes everything above
+            ## the rms rather than a fixed fraction (D8)
+            check(f'eventmask window {w} zeroes everything above the rms',
+                  0 < nzero < 0.2 * n1, f'{nzero} zeroed of {n1}')
         if w == 1:
             check('eventmask taper leaves a quiet window\'s ends at one',
                   plo > 0.0 and gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,
                   f'plo {plo} ends {gotm[w][0]} {gotm[w][-1]}')
         else:
-            check('eventmask masks an event-dominated window\'s ends (D8)',
-                  plo < 0.0 and gotm[w][0] == 0.0 and gotm[w][-1] == 0.0,
+            ## D8 ruled 2026-09-24: the clip makes the taper protect the
+            ## ends in an event-dominated window too, where the raw
+            ## excess used to put them above phi and mask them
+            check('eventmask leaves an event-dominated window\'s ends '
+                  'at one (D8)',
+                  gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,
                   f'plo {plo} ends {gotm[w][0]} {gotm[w][-1]}')
     check('eventmask zeroes the event',
           np.all(got[0][:, 196:205] == 0.0)
