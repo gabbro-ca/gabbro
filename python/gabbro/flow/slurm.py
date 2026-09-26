@@ -39,7 +39,12 @@ loses no work, and resuming skips completed tasks.
 Resources map to #SBATCH directives in a per-task script under
 <workdir>/slurm/, which a user can read and resubmit by hand; only
 the dependency wiring rides the sbatch argv, since it is
-submission-specific. Jobs requeue on NODE_FAIL and PREEMPTED (the
+submission-specific. Beside each script is its job manifest, one
+json line per array element (one line for a plain job): the task and
+the input paths gb run planned for it. The worker reloads the flow on
+the compute node, and a glob (f.fetch) matching differently there
+would hand the task other inputs than the plan showed, so it refuses
+when they differ (review 2026-09-26, E25). Jobs requeue on NODE_FAIL and PREEMPTED (the
 --requeue directive) and never on their own nonzero exit;
 --kill-on-invalid-dep reaps dependents of a cancelled producer even
 on sites without kill_invalid_depend. stdout and stderr land in
@@ -233,6 +238,53 @@ def load_jobs(workdir):
     return {k: v for k, v in d.items() if isinstance(v, str)}, {}
 
 
+def manifest_line(task):
+    '''one line of a job manifest: the task and the input paths the
+    driver planned for it, as json (review 2026-09-26, E25).'''
+    return json.dumps({'task': task.name, 'inputs': list(task.inputs)},
+                      sort_keys=True)
+
+
+def planned(manifest, index=0):
+    '''(task name, planned input paths) from line `index` of a job
+    manifest; a manifest that cannot be read that far is a refusal.'''
+    try:
+        rec = json.loads(Path(manifest).read_text().splitlines()[index])
+        name, inputs = rec['task'], rec['inputs']
+    except (OSError, ValueError, IndexError, KeyError, TypeError) as exc:
+        raise SlurmError(f'the job manifest {manifest} has no readable '
+                         f'line {index} ({type(exc).__name__})') from None
+    if not isinstance(name, str) or not isinstance(inputs, list):
+        raise SlurmError(f'the job manifest {manifest} line {index} names '
+                         f'no task and inputs')
+    return name, [str(i) for i in inputs]
+
+
+def check_inputs(task, want):
+    '''refuse, naming the task and the first path that differs, when
+    the flow reloaded here hands the task other inputs than the driver
+    planned: a glob (f.fetch) that matches a file which appeared or
+    went since gb run would shift every f.map element onto another
+    input, and the job would compute what the plan never showed
+    (review 2026-09-26, E25).'''
+    got = list(task.inputs)
+    if got == want:
+        return
+    diff = next(((i, w, g) for i, (w, g) in enumerate(zip(want, got))
+                 if w != g), None)
+    if diff is not None:
+        i, w, g = diff
+        what = f'input {i + 1} is {g} where gb run planned {w}'
+    elif len(got) > len(want):
+        what = f'it has input {got[len(want)]}, which gb run did not plan'
+    else:
+        what = f'it lacks input {want[len(got)]}, which gb run planned'
+    raise SlurmError(f'task {task.name}: the flow reloaded on this node '
+                     f'gives it other inputs than gb run planned: {what}; '
+                     f'nothing was run (a glob such as f.fetch matches '
+                     f'differently now); run gb run again to plan afresh')
+
+
 def max_array_size(scontrol='scontrol', fallback=1000):
     '''the site's MaxArraySize from `scontrol show config`: the
     number of elements one array may hold (its indices run from 0 to
@@ -348,8 +400,10 @@ class SlurmSubmitExecutor:
         (workdir / 'logs' / task.name).mkdir(parents=True, exist_ok=True)
         sdir = workdir / 'slurm'
         sdir.mkdir(parents=True, exist_ok=True)
+        manifest = sdir / f'{task.name}.manifest'
+        manifest.write_text(manifest_line(task) + '\n')
         script = sdir / f'{task.name}.sb'
-        script.write_text(self._script(task, workdir))
+        script.write_text(self._script(task, workdir, manifest))
         jobids[task.name] = self._sbatch(deps, script)
 
     def _sbatch(self, deps, script):
@@ -382,12 +436,13 @@ class SlurmSubmitExecutor:
             json.dumps({'jobs': jobs, 'history': hist}, sort_keys=True,
                        indent=1) + '\n')
 
-    def _script(self, task, workdir):
+    def _script(self, task, workdir, manifest):
         logdir = (workdir / 'logs' / task.name).absolute()
         ds = self._directives(f'gb:{task.name}',
                               self.flow.resources_of(task),
                               f'{logdir}/%j.out', f'{logdir}/%j.err')
-        return self._sh(ds, [], shlex.quote(task.name))
+        return self._sh(ds, f'--task {shlex.quote(task.name)} --manifest '
+                            f'{shlex.quote(str(manifest.absolute()))}')
 
     def _directives(self, jobname, res, out, err):
         '''the #SBATCH lines; every value shell-quoted, so a flow
@@ -416,20 +471,20 @@ class SlurmSubmitExecutor:
             ds.append(f'--account={q(str(res.account))}')
         return ds
 
-    def _sh(self, ds, pre, taskref):
-        '''the job script: directives, any preamble lines, then the
-        worker on one task. taskref is already shell-quoted or a
-        shell expansion the preamble defined.'''
+    def _sh(self, ds, select):
+        '''the job script: directives, then the worker on one task.
+        select is the worker's arguments naming the task and its job
+        manifest, already shell-quoted.'''
         pydir = Path(__file__).resolve().parent.parent.parent
         return '\n'.join(
-            ['#!/bin/sh'] + [f'#SBATCH {d}' for d in ds] + pre +
+            ['#!/bin/sh'] + [f'#SBATCH {d}' for d in ds] +
             [f'export PYTHONPATH={shlex.quote(str(pydir))}'
              f'"${{PYTHONPATH:+:$PYTHONPATH}}"',
              f'exec {shlex.quote(sys.executable)} -B -m gabbro.flow.slurm'
              f' --worker --flow {shlex.quote(str(self.flowfile))}'
              f' --workdir '
              f'{shlex.quote(str(Path(self.flow.workdir).absolute()))}'
-             f' --task {taskref}',
+             f' {select}',
              ''])
 
     def _cancel(self, jobids):
@@ -444,8 +499,9 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
     a group's chunk stays within the site's MaxArraySize, read from
     `scontrol show config` (1001 on the probed site) and 1000 where
     scontrol is absent; each chunk carries a manifest mapping
-    SLURM_ARRAY_TASK_ID to a task name, and a resumed group
-    renumbers densely over only the elements still missing.
+    SLURM_ARRAY_TASK_ID to a task name and the input paths gb run
+    planned for it, and a resumed group renumbers densely over only
+    the elements still missing.
     dependencies take afterok on the array as a whole; a group is
     submitted only after every producer of every member, so a
     2000-element map lands as two submissions plus whatever feeds
@@ -544,7 +600,8 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
             chunk    = members[ci:ci + self.max_array]
             ix       = ci // self.max_array
             manifest = sdir / f'{group}@{ix}.manifest'
-            manifest.write_text('\n'.join(m.name for m in chunk) + '\n')
+            manifest.write_text(''.join(manifest_line(m) + '\n'
+                                        for m in chunk))
             spec = f'0-{len(chunk) - 1}'
             if self.throttle:
                 spec += f'%{int(self.throttle)}'
@@ -553,10 +610,10 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
                                   f'{logdir}/%A_%a.out',
                                   f'{logdir}/%A_%a.err')
             ds.append(f'--array={shlex.quote(spec)}')
-            pre = ['name=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" '
-                   + shlex.quote(str(manifest.absolute())) + ')']
             script = sdir / f'{group}@{ix}.sb'
-            script.write_text(self._sh(ds, pre, '"$name"'))
+            script.write_text(self._sh(
+                ds, f'--manifest {shlex.quote(str(manifest.absolute()))}'
+                    f' --index "$SLURM_ARRAY_TASK_ID"'))
             base = self._sbatch(deps, script)
             for k, m in enumerate(chunk):
                 jobids[m.name] = f'{base}_{k}'
@@ -676,18 +733,31 @@ def step(flowfile, workdir, task_name, cpus=None):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def worker(flowfile, workdir, task_name):
+def worker(flowfile, workdir, task_name=None, manifest=None, index=0):
     '''execute one task inside a job and record completion.
 
     the flow is rebuilt against a private scratch cache, so nothing
     here touches the shared cache.db; the completion record lands in
     <workdir>/pending/ by atomic rename. a failing task discards its
     output and sidecars and leaves no record, exactly as a local run
-    leaves nothing plausible behind.'''
+    leaves nothing plausible behind. with a job manifest (every job
+    gb run submits has one), the task is line `index` of it, and a
+    reloaded task whose inputs differ from the ones planned there is
+    refused before anything is written (review 2026-09-26, E25);
+    task_name, when given too, must be the one the line names.'''
     from .cli import DispatchExecutor
     workdir = Path(workdir)
+    want    = None
+    if manifest is not None:
+        name, want = planned(manifest, index)
+        if task_name is not None and task_name != name:
+            raise SlurmError(f'the job names task {task_name} but line '
+                             f'{index} of its manifest names {name}')
+        task_name = name
     flow, task, tmp = _load_private(flowfile, workdir, task_name)
     try:
+        if want is not None:
+            check_inputs(task, want)
         Path(task.output).parent.mkdir(parents=True, exist_ok=True)
         ## the key parts before the task runs, as the driver takes
         ## them (graph._decide): under sbatch the window between
@@ -714,6 +784,7 @@ def worker(flowfile, workdir, task_name):
                'output':      str(task.output),
                'key':         flow._key(parts),
                'output_hash': out_hash,
+               'inputs':      list(task.inputs),
                'parts':       parts,
                'wall_ms':     wall_ms,
                'started':     time.strftime('%Y-%m-%dT%H:%M:%SZ',
@@ -745,13 +816,24 @@ def main(argv=None):
                            'step; the driver records it)')
     ap.add_argument('--flow', required=True, help='the flow file')
     ap.add_argument('--workdir', default='.gabbro')
-    ap.add_argument('--task', required=True, help='the task to run')
+    ap.add_argument('--task', default=None, help='the task to run')
+    ap.add_argument('--manifest', default=None,
+                    help='worker only: the job manifest, one json line '
+                         'per array element naming the task and the input '
+                         'paths gb run planned for it; the worker refuses '
+                         'a task whose reloaded inputs differ')
+    ap.add_argument('--index', type=int, default=0,
+                    help='worker only: the manifest line to run, the '
+                         'array task id (default: 0)')
     ap.add_argument('--cpus', type=int, default=None,
                     help='step only: the cpus the driver asked for')
     args = ap.parse_args(argv)
+    if args.task is None and (args.step or args.manifest is None):
+        ap.error('--task is required, or --manifest for a worker')
     try:
         if args.worker:
-            worker(args.flow, args.workdir, args.task)
+            worker(args.flow, args.workdir, args.task, args.manifest,
+                   args.index)
         else:
             step(args.flow, args.workdir, args.task, cpus=args.cpus)
     except (SlurmError, ProcError, ActionError) as exc:

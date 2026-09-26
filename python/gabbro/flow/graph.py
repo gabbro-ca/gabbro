@@ -952,7 +952,7 @@ class Flow:
 
         return None, parts
 
-    def _reconcile(self, name, key, parts):
+    def _reconcile(self, name, key, parts, inputs=None):
         '''a pending record against the driver's own view of the task
         (review 2026-09-26, 1.3). a trusted input is never re-read
         here: the driver keys it by the digest it recorded at first
@@ -966,9 +966,19 @@ class Flow:
         which --verify=hash would have made) and stores the record
         under the key it then computes, which is the worker's. any
         other difference leaves the record as the worker wrote it,
-        which is a miss and a rebuild, as before.'''
+        which is a miss and a rebuild, as before.
+
+        only for the same file: `inputs` are the input paths the
+        worker ran on, and a record whose paths are not the driver's
+        task's is never adopted. a glob (f.fetch) that matches a new
+        file after the job ran puts another file at the same
+        position of the same task, and adopting the old file's
+        digest for it would call the old output current (review
+        2026-09-26, E25).'''
         task = self.by_name.get(name)
         if task is None or not isinstance(parts, dict):
+            return key, parts
+        if inputs != task.inputs:
             return key, parts
         try:
             mine = self._parts(task, 'stat')

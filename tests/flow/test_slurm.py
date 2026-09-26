@@ -164,6 +164,24 @@ def build(f):
 '''
 
 
+## a glob fanned through f.map and stacked whole, over a cat shim: the
+## shape whose elements a raw file appearing between submit and run
+## would shift (review 2026-09-26, E25).
+GLOBFLOW = '''
+from pathlib import Path
+from gabbro.flow import ToolInfo
+
+
+def build(f):
+    f.tool(ToolInfo(name='pass', tool_id='pass@1',
+                    binary=str(Path('pass.sh').absolute()),
+                    param_names=()))
+    raws = f.fetch('raw/*.txt')
+    f.map('out/{i}.txt', raws, pipeline=[('pass', {})], name='cp')
+    f.run('all.txt', inputs=raws, pipeline=[('pass', {})])
+'''
+
+
 def map_dir(root, tag):
     work, flowfile = fresh(root, tag)
     flowfile.write_text(MAPFLOW)
@@ -299,6 +317,17 @@ def write_flow(work, bv=1):
 def calls(stub, name):
     p = stub / f'{name}.calls'
     return p.read_text().splitlines() if p.exists() else []
+
+
+def members(manifest):
+    '''the task names of a job manifest, in element order: one json
+    object per line, the task and the input paths the driver planned
+    for it (review 2026-09-26, E25). None when a line is not that.'''
+    try:
+        return [json.loads(line)['task']
+                for line in Path(manifest).read_text().splitlines() if line]
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 def fresh(root, tag, bv=1):
@@ -590,7 +619,7 @@ def body(root):
           'SLURM_ARRAY_TASK_ID' in script and 'w@0.manifest' in script,
           script)
     check('the manifest lists the members in order',
-          Path('.gabbro/slurm/w@0.manifest').read_text().split() ==
+          members('.gabbro/slurm/w@0.manifest') ==
           ['w-0', 'w-1', 'w-2', 'w-3'])
     check('array logs land per group, element-indexed',
           f'/.gabbro/logs/w/%A_%a.out' in script and
@@ -631,8 +660,8 @@ def body(root):
                              scontrol=str(stub / 'no-such-scontrol')
                              ).max_array == 1000)
     ids  = ex.submit()
-    m0 = Path('.gabbro/slurm/w@0.manifest').read_text().split()
-    m1 = Path('.gabbro/slurm/w@1.manifest').read_text().split()
+    m0 = members('.gabbro/slurm/w@0.manifest')
+    m1 = members('.gabbro/slurm/w@1.manifest')
     check('a wide group chunks below MaxArraySize',
           m0 == ['w-0', 'w-1', 'w-2'] and m1 == ['w-3'],
           f'{m0} {m1}')
@@ -655,7 +684,7 @@ def body(root):
     check('resume submits only the missing elements',
           sorted(ids) == ['lone', 'stack', 'w-0', 'w-2'], repr(sorted(ids)))
     check('the resumed array renumbers densely',
-          Path('.gabbro/slurm/w@0.manifest').read_text().split() ==
+          members('.gabbro/slurm/w@0.manifest') ==
           ['w-0', 'w-2'] and '#SBATCH --array=0-1\n' in
           Path('.gabbro/slurm/w@0.sb').read_text())
 
@@ -763,6 +792,80 @@ def body(root):
     finally:
         cache_mod.os = saved
         cache.close()
+
+    ## the job manifest carries the planned inputs (review 2026-09-26,
+    ## E25): the worker reloads the flow on the node, where f.fetch
+    ## globs again, and a raw file that appeared since gb run shifts
+    ## every f.map element onto another input. the job refuses,
+    ## naming the task and the first differing path, and writes
+    ## nothing; an unchanged glob runs as planned.
+    work = root / 'reglob'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    env  = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    (work / 'pass.sh').write_text('#!/bin/sh\ncat "$@"\n')
+    (work / 'pass.sh').chmod(0o755)
+    (work / 'raw').mkdir()
+    for n in 'bcd':
+        (work / 'raw' / f'{n}.txt').write_text(f'shot {n}\n')
+    (work / 'flow.py').write_text(GLOBFLOW)
+    flow = load_flow(work / 'flow.py', '.gabbro')
+    ids  = SlurmArrayExecutor(flow, work / 'flow.py',
+                              sbatch=str(stub / 'sbatch'),
+                              scancel=str(stub / 'scancel')).submit()
+    check('the glob flow submits an array and a job',
+          sorted(ids) == ['all', 'cp-0', 'cp-1', 'cp-2'], repr(ids))
+    try:
+        rows = [json.loads(l) for l in
+                Path('.gabbro/slurm/cp@0.manifest').read_text().splitlines()]
+        one  = json.loads(Path('.gabbro/slurm/all.manifest').read_text())
+    except (OSError, ValueError) as exc:
+        rows, one = [], {'error': str(exc)}
+    check('the array manifest carries each element\'s planned inputs',
+          rows == [{'task': f'cp-{i}', 'inputs': [f'raw/{n}.txt']}
+                   for i, n in enumerate('bcd')], repr(rows))
+    check('a plain job carries a manifest of its own',
+          one == {'task': 'all',
+                  'inputs': ['raw/b.txt', 'raw/c.txt', 'raw/d.txt']},
+          repr(one))
+
+    def job(script, index=None):
+        e = dict(env)
+        if index is not None:
+            e['SLURM_ARRAY_TASK_ID'] = str(index)
+        return subprocess.run(['sh', script], cwd=work, env=e,
+                              capture_output=True, text=True)
+
+    def pending():
+        return sorted(Path('.gabbro/pending').glob('*.json'))
+
+    p = job('.gabbro/slurm/cp@0.sb', 0)
+    check('an element whose glob is unchanged runs as planned',
+          p.returncode == 0 and Path('out/0.txt').exists()
+          and Path('out/0.txt').read_text() == 'shot b\n', p.stderr)
+    check('and records its completion', len(pending()) == 1,
+          repr(pending()))
+    (work / 'raw' / 'a.txt').write_text('shot a\n')    # sorts first
+    p = job('.gabbro/slurm/cp@0.sb', 1)
+    check('an element whose reloaded input moved is refused',
+          p.returncode != 0 and 'task cp-1' in p.stderr
+          and 'raw/b.txt' in p.stderr and 'raw/c.txt' in p.stderr,
+          p.stderr)
+    check('the refused element writes no output',
+          not Path('out/1.txt').exists())
+    p = job('.gabbro/slurm/all.sb')
+    check('a plain job whose glob grew is refused, naming the new path',
+          p.returncode != 0 and 'task all' in p.stderr
+          and 'raw/a.txt' in p.stderr, p.stderr)
+    check('the refused job writes no output', not Path('all.txt').exists())
+    check('a refused job leaves no pending record', len(pending()) == 1,
+          repr(pending()))
+    flow  = load_flow(work / 'flow.py', '.gabbro')
+    stale = {t.name for t, need, _ in flow.plan() if need}
+    check('the next plan takes the grown glob afresh, the element '
+          'completed before it grew included',
+          stale == {'cp-0', 'cp-1', 'cp-2', 'cp-3', 'all'}, repr(stale))
 
     ## ---- the srun executor ----------------------------------------
     ## the driver inside an allocation, one srun step per task, the

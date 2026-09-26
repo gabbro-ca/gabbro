@@ -2,7 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-09-01
-**Updated:** 2026-09-26 06:20 MDT
+**Updated:** 2026-09-26 11:04 MDT
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5, sect. 8 (Phase 4), sect. 11 item 10,
 `docs/phase-4-handoff.md` sect. 5, ADR 0008, ADR 0010
@@ -133,3 +133,27 @@ site without the commands knows nothing and submits as before.
 `slurm_jobs.json` is appended to, never overwritten: `jobs` holds
 each task's newest id and `history` the ids it had before; the flat
 file of earlier versions reads as `jobs` alone.
+
+## Amendment, 2026-09-26 11:04 MDT: the job manifest carries the planned inputs
+
+The worker re-imports the flow file on the compute node, so
+`f.fetch`'s glob is expanded again there; a raw file that appeared
+between submit and run shifted every `f.map` element onto another
+input, and the jobs computed a map `gb plan` never showed (review
+2026-09-26, E25). Ruled by the maintainer
+(`docs/design/critic-review-2026-09-26.md` sect. 9a item 4): every
+job now has a manifest beside its script under `.gabbro/slurm/`, one
+json line per array element (one line for a plain job) naming the
+task and the input paths the driver planned for it, and the script
+hands the worker the manifest and its line (`--manifest`, `--index
+"$SLURM_ARRAY_TASK_ID"` for an array) in place of the `sed` lookup
+of a task name. The worker reloads the flow, compares the task's
+inputs with the planned ones, and when they differ refuses before
+anything is written: exit 1, one sentence naming the task and the
+first differing path, no output, no sidecar, no pending record. The
+next `gb run` plans the new glob afresh. The worker's pending record
+also carries the input paths it ran on, and absorption adopts a
+trusted input's digest (the amendment above) only when those paths
+are the driver's task's own: a glob that grew after a job completed
+puts another file at the same position, and adopting the old file's
+digest for it would call the old output current.
