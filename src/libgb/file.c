@@ -1351,8 +1351,15 @@ gb_file *gb_open_write(const char *path, gb_error *err)
  * cannot (a directory that allows no unlink) the bytes go instead. */
 static void remove_output(FILE *fp, const char *path)
 {
+    struct stat st;
+
     if (path == NULL) return;
     if (fp != NULL) fflush(fp);
+    /* only a file the name holds is removed: a named pipe or a device
+     * given as the output (out=/dev/null) is not the tool's, and
+     * unlinking it, as root, removes the node itself. */
+    if (lstat(path, &st) != 0 || !(S_ISREG(st.st_mode) || S_ISLNK(st.st_mode)))
+        return;
     if (unlink(path) == 0) return;
     if (fp != NULL && ftruncate(fileno(fp), 0) == 0) return;
 }
