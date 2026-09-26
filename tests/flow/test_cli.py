@@ -242,11 +242,14 @@ def seed_rsf(path):
 
 
 ## a flow whose action reaches a helper in a sibling directory and a
-## module under a site-packages directory (review 2026-09-26, E8).
+## module under a site-packages directory (review 2026-09-26, E8), and
+## reads paths made from __file__ in both its own module and the
+## helper's, which must key the same wherever the checkout sits.
 BOUNDFLOW = '''\
 import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
+DATA = HERE / 'data'
 for d in (HERE.parent / 'lib',
           HERE.parent / 'venv' / 'lib' / 'python3' / 'site-packages'):
     if str(d) not in sys.path:
@@ -256,15 +259,20 @@ from sibhelp import helper
 from envhelp import envhelp
 
 def act(inputs, output, params):
-    Path(output).write_text(str(envhelp(helper(3))))
+    Path(output).write_text(str(envhelp(helper(3))) + ' ' + DATA.name)
 
 def build(f):
     f.add(Task(name='t', tool='py', inputs=[], output='out.txt', action=act))
 '''
 
+SIBHELP = ('from pathlib import Path\n'
+           'LIBDIR = str(Path(__file__).resolve().parent)\n'
+           'def helper(x):\n'
+           '    return x * %d if LIBDIR else 0\n')
+
 BOUNDFILES = {
     'proj/flow.py':   BOUNDFLOW,
-    'lib/sibhelp.py': 'def helper(x):\n    return x * 1\n',
+    'lib/sibhelp.py': SIBHELP % 1,
     'venv/lib/python3/site-packages/envhelp.py':
         'def envhelp(x):\n    return x + 0\n',
 }
@@ -302,8 +310,7 @@ def identity_boundary(gb, env, load_flow):
         check('gb why names the environment a current task reached',
               'is up to date' in p.stdout and str(envf.resolve()) in p.stdout
               and 'not followed' in p.stdout, p.stdout)
-        (share / 'lib/sibhelp.py').write_text('def helper(x):\n'
-                                               '    return x * 2\n')
+        (share / 'lib/sibhelp.py').write_text(SIBHELP % 2)
         p = gbv('plan')
         check('a helper in a sibling directory is followed',
               '1 of 1 task(s) would run' in p.stdout, p.stdout)
@@ -313,7 +320,9 @@ def identity_boundary(gb, env, load_flow):
               p.stdout)
 
         ## the same checkout at another path keys the same: a followed
-        ## file outside the tree is named by its module, not its path.
+        ## file outside the tree is named by its module, not its path,
+        ## and a path made from __file__ relative to the tree, or to
+        ## the helper's module outside it.
         (share / 'lib/sibhelp.py').write_text(BOUNDFILES['lib/sibhelp.py'])
         envf.write_text(BOUNDFILES['venv/lib/python3/site-packages/'
                                    'envhelp.py'])

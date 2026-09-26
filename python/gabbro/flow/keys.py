@@ -56,6 +56,7 @@ import dataclasses
 import hashlib
 import inspect
 import json
+import os
 import re
 import sys
 
@@ -76,7 +77,7 @@ class Unfoldable(ValueError):
 _ADDR = re.compile(r' at 0x[0-9a-fA-F]+')
 
 
-def canonical(value, code=None, label='value'):
+def canonical(value, code=None, label='value', place=None):
     '''one value in the form the key folds it: json-clean, the same in
     every process, and blind to nothing the action can read (review
     2026-09-26, 1.1 and 1.2).
@@ -95,20 +96,30 @@ def canonical(value, code=None, label='value'):
     without it such a value is refused. what is left, a repr that
     carries an address, is refused with Unfoldable naming it: a
     refusal the user reads beats a key that differs per process.
+    place is what to make of a path, a string or an os.PathLike met
+    anywhere in the value: a stand-in, or None to fold it as it is
+    (the graph names a path inside the flow's tree relatively, so a
+    checkout that moves keys the same).
 
     Args:
         value   the parameter or constant
         code    callable(obj) -> stand-in for code met inside the
                 value; None refuses it
         label   where the value sits, for the refusal
+        place   callable(path) -> stand-in or None; None folds every
+                path as it is
 
     Returns:
         the json-clean form
     '''
-    return _fold(value, code, label, ())
+    return _fold(value, code, label, (), place)
 
 
-def _fold(v, code, label, path):
+def _fold(v, code, label, path, place=None):
+    if place is not None and isinstance(v, (str, os.PathLike)):
+        stand = place(v)
+        if stand is not None:
+            return stand
     if v is None or isinstance(v, (bool, int, float, str)):
         return v
     if isinstance(v, (bytes, bytearray)):
@@ -119,34 +130,34 @@ def _fold(v, code, label, path):
         raise Unfoldable(f'{label}: {_name(v)} refers to itself')
     path = path + (id(v),)
     if isinstance(v, (list, tuple)):
-        return [_fold(x, code, f'{label}[{i}]', path)
+        return [_fold(x, code, f'{label}[{i}]', path, place)
                 for i, x in enumerate(v)]
     if isinstance(v, dict):
         if all(isinstance(k, str) for k in v):
-            return {k: _fold(v[k], code, f'{label}[{k!r}]', path)
+            return {k: _fold(v[k], code, f'{label}[{k!r}]', path, place)
                     for k in sorted(v)}
-        pairs = [[_fold(k, code, f'{label} key {k!r}', path),
-                  _fold(x, code, f'{label}[{k!r}]', path)]
+        pairs = [[_fold(k, code, f'{label} key {k!r}', path, place),
+                  _fold(x, code, f'{label}[{k!r}]', path, place)]
                  for k, x in v.items()]
         return {'__dict__': sorted(pairs, key=repr)}
     if isinstance(v, (set, frozenset)):
-        return {'__set__': sorted((_fold(x, code, label, path) for x in v),
-                                  key=repr)}
+        return {'__set__': sorted((_fold(x, code, label, path, place)
+                                   for x in v), key=repr)}
     np = sys.modules.get('numpy')
     if np is not None and isinstance(v, np.generic):
-        return _fold(v.item(), code, label, path)
+        return _fold(v.item(), code, label, path, place)
     if np is not None and isinstance(v, np.ndarray):
         if v.dtype.hasobject:
             return {'__ndarray__': {'dtype': 'object', 'shape': list(v.shape),
                                     'items': _fold(v.tolist(), code, label,
-                                                   path)}}
+                                                   path, place)}}
         h = hashlib.blake2b(v.tobytes(), digest_size=16)
         return {'__ndarray__': {'dtype': v.dtype.str, 'shape': list(v.shape),
                                 'digest': h.hexdigest()}}
     if dataclasses.is_dataclass(v) and not isinstance(v, type):
         out = {'__dataclass__': _name(type(v)),
                'fields': {f.name: _fold(getattr(v, f.name), code,
-                                        f'{label}.{f.name}', path)
+                                        f'{label}.{f.name}', path, place)
                           for f in sorted(dataclasses.fields(v),
                                           key=lambda f: f.name)}}
         if code is not None:
@@ -172,7 +183,7 @@ def _fold(v, code, label, path):
             f'a repr without an address, make it a dataclass, or keep its '
             f'state in plain attributes')
     out = {'__object__': _name(type(v)),
-           'state': _fold(state, code, label, path)}
+           'state': _fold(state, code, label, path, place)}
     if code is not None:
         out['class'] = code(type(v))
     return out

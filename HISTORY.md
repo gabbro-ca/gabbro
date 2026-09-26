@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f6d1e99` (2026-09-26) docs: gb plan may write the work directory's cache and nothing else
 - `15d2ac0` (2026-09-26) slurm: the job manifest carries the planned inputs, and the worker holds the task to them
 - `cb83aba` (2026-09-26) orphans: --remove reads every header first, and deletes only with --yes
 - `204b7ee` (2026-09-26) flow: the identity walk follows any file that is not the environment

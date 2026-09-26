@@ -223,11 +223,44 @@ def _label(obj):
 _MISSING = object()
 
 
-def _fold(name, val, h, code):
+def _place(value, root, home=None):
+    '''a path the identity walk meets in a value, named so that the
+    same flow keys the same in two directories (a checkout moved, gb
+    repro's scratch tree): an absolute path inside the action's tree
+    by its path relative to the tree; one beside the module holding
+    the value (a shared helper reading its own __file__) by that
+    module's name and its path relative to the module's directory;
+    None for any other, which is folded as it is. an os.PathLike
+    keeps its class.'''
+    s = os.fspath(value)
+    if not isinstance(s, str) or not os.path.isabs(s):
+        return None
+    real = Path(os.path.realpath(s))
+    if real == root or root in real.parents:
+        out = {'__tree__': str(real.relative_to(root))}
+    elif home is not None and (real == home[1] or home[1] in real.parents):
+        out = {'__beside__': home[0], 'path': str(real.relative_to(home[1]))}
+    else:
+        return None
+    if not isinstance(value, str):
+        out['class'] = type(value).__name__
+    return out
+
+
+def _home(module, file):
+    '''(module name, its directory) for _place; None without a file.'''
+    if not file:
+        return None
+    return module, Path(file).resolve().parent
+
+
+def _fold(name, val, h, code, root=None, home=None):
     '''fold one named value into the digest, code inside it handed
-    to the walk; an unfoldable value is a refusal naming it.'''
+    to the walk and a path inside the tree named by _place; an
+    unfoldable value is a refusal naming it.'''
+    place = None if root is None else (lambda v: _place(v, root, home))
     try:
-        c = keys.canonical(val, code=code, label=name)
+        c = keys.canonical(val, code=code, label=name, place=place)
     except keys.Unfoldable as exc:
         raise FlowError(f'the action reaches {exc}; a task cannot be keyed '
                         f'on it') from None
@@ -246,6 +279,7 @@ def _reached(fn, h, root, code, skipped):
     names   = _co_names(fn.__code__)
     scope   = dict(fn.__globals__)
     scope.update(_closure_values(fn))
+    home    = _home(fn.__module__, fn.__globals__.get('__file__'))
     out     = []
     for name in sorted(names):
         if name not in scope:
@@ -265,9 +299,10 @@ def _reached(fn, h, root, code, skipped):
                 if _is_code(v):
                     out.append(v)
                 elif inside and not inspect.ismodule(v):
-                    _fold(f'{name}.{attr}', v, h, code)
+                    _fold(f'{name}.{attr}', v, h, code, root,
+                          _home(val.__name__, mfile))
         else:
-            _fold(name, val, h, code)
+            _fold(name, val, h, code, root, home)
     ## popped from the end: reverse so the walk reads in name order
     out.reverse()
     return out
@@ -736,7 +771,9 @@ class Flow:
         by its path relative to the callable's directory when it is
         inside that tree, and by its module name when it is outside,
         so that the same flow keys the same when the checkout moves
-        (_source_name says why). a callable with no retrievable
+        (_source_name says why); a path it reads, one made from
+        __file__ say, is folded the same way (_place). a callable
+        with no retrievable
         source, or one that reaches a value the encoder cannot fold,
         is refused at plan time. memoized per code object, closure,
         and instance state: getsource tokenizes, and a plan asks per
@@ -786,7 +823,7 @@ class Flow:
                 continue
             seen.add(id(obj))
             if isinstance(obj, functools.partial):
-                _fold('partial', (obj.args, obj.keywords), h, code)
+                _fold('partial', (obj.args, obj.keywords), h, code, root)
                 stack.append(obj.func)
             elif inspect.ismethod(obj):
                 stack.append(obj.__func__)
@@ -797,7 +834,7 @@ class Flow:
             else:
                 ## a callable instance, or the instance behind a bound
                 ## method: its state now, its class through the walk.
-                _fold('self', keys._state(obj) or {}, h, code)
+                _fold('self', keys._state(obj) or {}, h, code, root)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
         self._action_ids[memo_key] = (ident, frozenset(skipped))
@@ -833,7 +870,9 @@ class Flow:
             wrapped = getattr(obj, '__wrapped__', None)
             if wrapped is not None:
                 stack.append(wrapped)
-            _fold('defaults', (obj.__defaults__, obj.__kwdefaults__), h, code)
+            _fold('defaults', (obj.__defaults__, obj.__kwdefaults__), h,
+                  code, root, _home(obj.__module__,
+                                    obj.__globals__.get('__file__')))
             stack.extend(_reached(obj, h, root, code, skipped))
         else:
             for name, member in sorted(vars(obj).items()):
