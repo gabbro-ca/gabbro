@@ -149,7 +149,9 @@ def main():
         print(f'real_slurm: {checks} checks, {len(fails)} failed')
         return 1
 
-    ids   = json.loads((work / '.gabbro' / 'slurm_jobs.json').read_text())
+    ## the newest id per task, under jobs since the file became an
+    ## append-only record (ADR 0011's 2026-09-26 amendment).
+    ids   = json.loads((work / '.gabbro' / 'slurm_jobs.json').read_text())['jobs']
     bases = sorted({v.split('_')[0] for v in ids.values()})
     check('seven tasks ride two submissions',
           len(ids) == 7 and len(bases) == 2, f'{sorted(ids)} {bases}')
