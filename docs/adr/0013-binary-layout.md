@@ -109,3 +109,15 @@ engine), with one knob and one variable:
   because the golden texts pin `in="<name>@"`.
 - The reference's reader follows `in=`, so every layout here reads
   on both sides. Verified in the smoke suite and by hand on Wendian.
+
+## Amendment, 2026-09-25: a renamed header's binary is not an orphan
+
+`mv a.rsf b.rsf` keeps `in="a.rsf@"` inside `b.rsf`, so the binary
+at the mirror of `a.rsf` is in use at the wrong mirror path. The
+walk inverted the path only and called it an orphan, and `--remove`
+deleted it on the documented rename route (review 2026-09-25, 4.1).
+`gb orphans` now consults the headers beside the inverted path: a
+binary one of them names is reported `renamed`, with that header,
+and is never removed. `--remove` still deletes orphan and detached
+binaries and nothing else; what changed is that a renamed header's
+binary is neither.

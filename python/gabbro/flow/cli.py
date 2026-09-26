@@ -576,7 +576,8 @@ def cmd_orphans(args):
     rows  = datapath.scan(root)
     stale = [r for r in rows if r[2] in ('orphan', 'detached')]
     ok    = [r for r in rows if r[2] == 'ok']
-    other = [r for r in rows if r[2] in ('foreign', 'unreadable', 'misplaced')]
+    other = [r for r in rows if r[2] in ('foreign', 'unreadable',
+                                         'misplaced', 'renamed')]
     if args.json:
         print(json.dumps([{'binary': str(b), 'header': str(h) if h else None,
                            'status': st, 'bytes': n}
@@ -584,6 +585,7 @@ def cmd_orphans(args):
         return 0
     for b, h, st, n in stale + other:
         what = {'orphan':     'header gone:     ',
+                'renamed':    'header renamed:  ',
                 'detached':   'header elsewhere:',
                 'foreign':    'not gabbro\'s:    ',
                 'misplaced':  'work in scratch:  ',

@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-25  External code review received (`~/gabbro_critic_reviews/gabbro_review_2026-09-25.md`, off-repo; three sub-reviewers, both repos at eac8dbc and 487408f). Triage and rulings in docs/design/critic-review-2026-09-25.md. Batch 1 on branch critic-review: the task key taken before the run and recorded as taken (2.1), a python callable keyed by its source and what it reaches (2.2), --verify=hash beats trust (2.3), the header cap raised to GB_HDR_MAX (2.4), gb why names the input and the half that moved (2.8), gb orphans no longer deletes a renamed header's binary (4.1); adversarial a15 to a18; ADR 0008 reopened; the maintainer's ruling on self-authored M*.c recorded (audit rule 4) and his attestation drafted for signature.
 - 2026-09-07  Phase 5 gate passed after human review; docs/phase-5-review.md sect. 8 records the ruling on every sect. 5 deviation (the count amended to the imaging deferral, the folded names, item 7 armed, slant's adjoint, the dip family's grid slope). Phase 6 (formats and plotting) entered; docs/phase-6-handoff.md is the next agent's prompt.
 - 2026-09-06  Worktree-per-session adopted (Aaron's call, after the add -A sweeps and the attribution rewrite): a session works and commits in its own git worktree on its own branch (~/CODE/gabbro-a on work-a, ~/CODE/gabbro-b on work-b, more as needed) and merges to main when a piece is done; ~/CODE/gabbro stays the integration checkout. No session edits another's worktree, and the shared-tree explicit-paths rule still binds anywhere trees are shared.
 - 2026-09-05  The time-domain family lands, item 3 of phase 5: taper, agc, gain, clip, threshold, mutter, resamp, stretch, wavelet (ricker and ormsby), convolve, correlate, histogram, quantile, one commit each, every one held to numpy or a closed form and refusing before writing. The registry stands at 40 tools. Working note: three add -A commits had swept in the other session's in-progress window and segy edits; the range was rewritten so each commit carries only its own work (window rows= whole at 7b14857, the segy spec whole at 4454c34, end tree byte-identical), and commits in the shared tree name explicit paths from now on.
@@ -79,6 +80,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cbe1a95` (2026-09-25) flow: the four key holes of the 2026-09-25 review closed, and gb why names the input
 - `9aacc96` (2026-09-25) docs: the phase 8 handoff
 - `6a7394c` (2026-09-25) adr: accept 0018, 0019 and 0020; phase 7 closes
 - `57c7e3f` (2026-09-25) flow: load_flow compiles the source, so a same-size edit is never missed
