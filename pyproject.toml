@@ -32,8 +32,11 @@
 ## the c tools are a separate artefact and are not shipped here. a
 ## notebook user needs neither them nor a compiler.
 
+## the PEP 639 licence fields below need setuptools 77; an older
+## setuptools fails at get_requires_for_build_wheel, which is the
+## honest outcome, not a silent build under the classifier form.
 [build-system]
-requires      = ["setuptools>=68"]
+requires      = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -43,7 +46,9 @@ description     = "Reproducible multidimensional data analysis. RSF-compatible."
 readme          = "README.md"
 requires-python = ">=3.10"
 license         = "Apache-2.0"
-license-files   = ["LICENSE", "NOTICE"]
+## the MIT notice travels with the seislib translation the wheel
+## carries (python/gabbro/passive/seislib_pick.py; NOTICE names it).
+license-files   = ["LICENSE", "NOTICE", "third_party/seislib/LICENSE.txt"]
 keywords        = ["seismic", "geophysics", "rsf", "reproducibility"]
 
 ## numpy only. the flow engine is standard library by design; see

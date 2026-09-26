@@ -42,7 +42,10 @@
 ##     make checkvendor            third_party/ matches its manifests
 ##     make benchfft               time the vendored fft
 ##     make install PREFIX=<dir>   gb, the gb* links, the python package,
-##                                 the completion file, and a modulefile
+##                                 the completion file, a modulefile,
+##                                 the libgb headers and archive, and
+##                                 the licence texts (the same tree
+##                                 cmake --install lays down)
 ##     make clean
 ##
 ## -Werror is off here on purpose: this path exists to work on an
@@ -53,6 +56,7 @@ CC      ?= cc
 PYTHON  ?= python3
 BUILD   ?= build-make
 CORPUS  ?=
+RSF_IO  ?=
 WERROR  ?=
 PREFIX  ?= /usr/local
 DESTDIR ?=
@@ -115,6 +119,9 @@ BINDIR   = $(DESTDIR)$(PREFIX)/bin
 PYDIR    = $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME)/python
 COMPDIR  = $(DESTDIR)$(PREFIX)/share/bash-completion/completions
 MODDIR   = $(DESTDIR)$(PREFIX)/share/modulefiles/$(PROJ_NAME)
+INCDIR   = $(DESTDIR)$(PREFIX)/include/gb
+LIBDIR   = $(DESTDIR)$(PREFIX)/lib
+DOCDIR   = $(DESTDIR)$(PREFIX)/share/doc/$(PROJ_NAME)
 
 LIB_SRC = src/libgb/dict.c  \
           src/libgb/error.c \
@@ -228,9 +235,13 @@ asan:
 	    LDLIBS="$(LDLIBS) $(SANFLAGS)"
 
 ## the two implementations of the format must not disagree. see ADR 0009.
+## the third, outside implementation (rsf_io.py) is loaded only when
+## RSF_IO names it or its directory (make crosscheck RSF_IO=<dir>);
+## without it the run says so and covers the two in the tree.
 crosscheck: tools
 	@$(PYTHON) -B tests/io/crosscheck.py --build $(BUILD) \
-	    $(if $(CORPUS),--corpus $(CORPUS))
+	    $(if $(CORPUS),--corpus $(CORPUS)) \
+	    $(if $(RSF_IO),--rsf-io $(RSF_IO))
 
 ## the read(write(x)) == x property, PLAN sect. 7.3. needs hypothesis,
 ## which is a test dependency only: pip install -e ".[test]"
@@ -363,14 +374,25 @@ corpus: $(CORPUS_BIN)
 	@mkdir -p $(SCRATCH)/corpus
 	@DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
+## the same tree cmake --install lays down: a downstream C consumer
+## needs the headers and the archive, and NOTICE says pocketfft's BSD
+## text must travel with any binary redistribution, so both installs
+## place them. a change here belongs in CMakeLists.txt too.
 install: tools
-	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR)
+	@mkdir -p $(BINDIR) $(PYDIR) $(COMPDIR) $(MODDIR) $(INCDIR) $(LIBDIR) $(DOCDIR)
 	install -m 755 $(CLI_BIN) $(BINDIR)/$(CLI_PREFIX)
 	@for t in $(TOOL_NAMES); do ln -sf $(CLI_PREFIX) $(BINDIR)/$(CLI_PREFIX)$$t; done
 	@rm -rf $(PYDIR)/$(PROJ_NAME)
 	@cp -R python/$(PROJ_NAME) $(PYDIR)/
 	@find $(PYDIR) -name __pycache__ -type d -prune -exec rm -rf {} +
 	install -m 644 completions/$(CLI_PREFIX).bash $(COMPDIR)/$(CLI_PREFIX)
+	install -m 644 src/libgb/include/gb/*.h $(INCDIR)/
+	install -m 644 $(LIB) $(LIBDIR)/
+	install -m 644 LICENSE NOTICE $(DOCDIR)/
+	@for d in third_party/*/; do \
+	    n=$$(basename $$d); mkdir -p $(DOCDIR)/third_party/$$n; \
+	    for f in $$d/LICENSE*; do [ -f "$$f" ] && install -m 644 "$$f" $(DOCDIR)/third_party/$$n/; done; \
+	done
 	@sed -e 's|@PREFIX@|$(PREFIX)|g' -e 's|@VERSION@|$(VERSION)|g' \
 	     -e 's|@NAME@|$(PROJ_NAME)|g' meta/modulefile.in > $(MODDIR)/$(VERSION)
 	@echo "installed $(PROJ_NAME) $(VERSION) under $(PREFIX)"

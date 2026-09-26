@@ -633,6 +633,8 @@ def main():
             print(f'== a third reader reads them too '
                   f'({len(generated) + len(corpus)} files) ==')
             third_reads(ref, generated + corpus)
+    else:
+        print('third implementation: not loaded (--rsf-io not given)')
 
     print()
     print(f'crosscheck: {checks} checks, {len(fails)} failed')

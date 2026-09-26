@@ -68,11 +68,15 @@ endforeach()
 install(TARGETS gb_launcher RUNTIME DESTINATION bin)
 
 ## the same links at install time. the Makefile's install target does
-## the same by hand; a change here belongs there too.
+## the same by hand; a change here belongs there too. the prefix is
+## escaped so it is read when the install runs, not when cmake
+## configures: `cmake --install build --prefix X` overrides it then,
+## and an unescaped one put the links under the configure-time prefix
+## while bin/ under X held gb alone (the 2026-09-26 review, d01).
 foreach(t IN LISTS GB_TOOL_NAMES)
     install(CODE "execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink
         ${GB_CLI_PREFIX}
-        \$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/bin/${GB_CLI_PREFIX}${t})")
+        \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/${GB_CLI_PREFIX}${t})")
 endforeach()
 
 if(GB_BUILD_TESTS)

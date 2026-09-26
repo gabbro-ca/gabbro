@@ -98,6 +98,13 @@ jobs:
           python3 scripts/check_licenses.py --self-test
           python3 scripts/check_licenses.py
 
+      ## one version: src/cli/gbcli.h's, which the cmake and setuptools
+      ## literals are held to here (the 2026-09-26 review, p03).
+      - name: the version literals agree with gbcli.h
+        run: |
+          python3 scripts/check_version.py --self-test
+          python3 scripts/check_version.py
+
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
       ## Phase 2 generates the tool copies from tool.toml. this catches

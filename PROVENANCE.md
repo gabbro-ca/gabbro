@@ -1,5 +1,7 @@
 # Provenance log
 
+Updated 2026-09-26 07:23 MDT
+
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
 section 2 for the list of permitted sources.
@@ -483,3 +485,106 @@ Format per entry:
              and real, and the ratio to fftw. no fftw source or
              documentation beyond its public header was consulted.
 - copied?:   no. numbers only.
+
+## Phase 8 (2026-09-26): the sources of the tools not yet named here
+
+The first review of 2026-09-25 (sect. 5) found this log naming 17 of
+the 67 tools and neither the seislib translation nor pickdisp. The
+two entries and the one-line list close that; each line is what the
+tool's own tool.toml `references` cites, and a tool with none was
+written, by its header, as original work or to the RSF spec.
+
+### third_party/seislib/, python/gabbro/passive/seislib_pick.py
+- source:    seislib 1.1.4 (https://github.com/fmagrini/seislib),
+             MIT, Copyright (c) 2022 Fabrizio Magrini; the record is
+             third_party/seislib/MANIFEST.toml
+- consulted: 2026-09-16
+- by:        aaronjgirard
+- what:      the kernel-density two-station picker of seislib.an: its
+             ellipse kernels, thresholds and restart rules, which the
+             papers (Kastle et al. 2016, Magrini et al. 2022) do not
+             describe; translated onto numpy, scipy and obspy dropped
+- copied?:   no verbatim code; three routines translated under MIT,
+             whose licence text is carried at
+             third_party/seislib/LICENSE.txt and in the wheel
+
+### tools/pickdisp/, python/gabbro/passive/pickdisp.py
+- source:    Aki (1957), Kastle et al. (2016), Magrini et al. (2022),
+             the full citations in tools/pickdisp/tool.toml;
+             docs/specs/two-station-v1.md
+- consulted: 2026-09-16
+- by:        aaronjgirard
+- what:      the two-station phase-velocity picking: the ridge
+             follower of tier 1 is original, the tier 2 fallback is
+             the seislib translation above
+- copied?:   no, except the translation recorded above
+
+### the remaining tools, one line each
+
+Each line quotes the tool's own provenance header and the
+references its tool.toml cites, so the list states what the
+tree records and no more; the full citations are in the
+tool.toml.
+
+- `tools/add/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/agc/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/bandpass/`: its header reads `Provenance: original work`; its tool.toml cites Butterworth (1930).
+- `tools/beamsteer/`: its header reads `Provenance: original work`; its tool.toml cites Cole (1995); Cole et al. (1995); Neidell and Taner (1971); Girard (2019).
+- `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017).
+- `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/deburst/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
+- `tools/deco/`: its header reads `Provenance: original work`; its tool.toml cites Peacock and Treitel (1969); Robinson and Treitel (1980).
+- `tools/detrend/`: its header reads `Provenance: original work`; its tool.toml cites Boor (1978).
+- `tools/dip/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
+- `tools/dispersion/`: its header reads `Provenance: original work`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
+- `tools/dix/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955).
+- `tools/envelope/`: its header reads `Provenance: original work`; its tool.toml cites Taner et al. (1979).
+- `tools/eventmask/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
+- `tools/fft1/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
+- `tools/fft3/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
+- `tools/filter/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/gain/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/headermath/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/histogram/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/inmo/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/mask/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/math/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/mutter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/nmo/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001); Taner and Koehler (1969).
+- `tools/noise/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/offgather/`: its header reads `Provenance: original work`; its tool.toml cites Girard et al. (2024).
+- `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/pickdisp/`: its header reads `Provenance: original work`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957).
+- `tools/pickpanel/`: its header reads `Provenance: original work`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018).
+- `tools/psd/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
+- `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
+- `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002).
+- `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/raytomo/`: its header reads `Provenance: original work`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982).
+- `tools/resamp/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/reverse/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/rotate/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/scale/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/slant/`: its header reads `Provenance: original work`; its tool.toml cites Stoffa et al. (1981).
+- `tools/smooth/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/sort/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/spike/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/stack/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978).
+- `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
+- `tools/transp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
+- `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
+- `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/winselect/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020).
