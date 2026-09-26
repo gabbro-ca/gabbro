@@ -158,6 +158,29 @@ def build(f):
                output='stack.rsf', params={'v': 2}, action=mk))
 '''
 
+## a python action that raises, beside an independent chain that
+## finishes: the pool records what completed and names the failure.
+BOOMFLOW = '''\
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def ok(inputs, output, params):
+    time.sleep(0.3)
+    Path(output).write_text('ok')
+
+def bad(inputs, output, params):
+    raise RuntimeError('boom')
+
+def build(f):
+    f.add(Task(name='a', tool='py', inputs=[], output='a.txt', action=bad))
+    f.add(Task(name='b', tool='py', inputs=['a.txt'], output='b.txt',
+               action=ok))
+    f.add(Task(name='c', tool='py', inputs=[], output='c.txt', action=ok))
+    f.add(Task(name='d', tool='py', inputs=['c.txt'], output='d.txt',
+               action=ok))
+'''
+
 ## a diamond with two sinks: both children consume both roots, so the
 ## connector art needs stubs, buses, a crossing, and two v's.
 DIAMOND = '''\
@@ -730,6 +753,24 @@ def main():
     p = run('why', 'my file.rsf', '-f', 'space.py')
     check('why resolves an output path with a space',
           p.stdout.startswith('my file will rebuild'), p.stdout)
+
+    ## an action that raises (review 2026-09-26, E28): one line naming
+    ## the task, the type and the message, exit 1, no traceback; the
+    ## independent chain still completes and is recorded.
+    (work / 'boom.py').write_text(BOOMFLOW)
+    p = run('run', '--jobs', '3', '-f', 'boom.py', expect=1)
+    check('an action\'s exception is one line naming the task',
+          'error: task a: RuntimeError: boom' in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
+    check('the dependent of the failure never ran',
+          not (work / 'b.txt').exists())
+    p = run('plan', '-f', 'boom.py')
+    check('the work in flight at the failure was recorded',
+          'ok    c' in p.stdout, p.stdout)
+    p = run('run', '-f', 'boom.py', expect=1)
+    check('the serial path names the task the same way',
+          'error: task a: RuntimeError: boom' in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
 
     ## a missing flow file is a clear error, not a traceback.
     p = subprocess.run([str(gb), 'plan', '-f', 'absent.py'], cwd=work,

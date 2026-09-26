@@ -49,7 +49,7 @@ from pathlib import Path
 
 from . import lineage, viz
 from .. import datapath
-from .graph import Flow, FlowError
+from .graph import ActionError, Flow, FlowError, run_action
 from .lock import LockHeld, RunLock
 from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
                    local_budget, node_cpus, output_files, resolve)
@@ -190,7 +190,7 @@ class DispatchExecutor:
         elif task.action is not None:
             ## an action runs in-process; the lease has nowhere to
             ## go, and an action that drives a gpu manages its own.
-            task.action(task.inputs, task.output, task.params)
+            run_action(task)
         else:
             raise ProcError(f'task {task.name}: tool {task.tool!r} has '
                             f'no binary and the task has no action')
@@ -271,7 +271,7 @@ def _run(flow, args):
         done = flow.run(verify=args.verify,
                         executor=DispatchExecutor(flow, jobs=jobs,
                                                   gpus=args.gpus))
-    except (FlowError, ProcError) as exc:
+    except (FlowError, ProcError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
@@ -292,7 +292,7 @@ def _run_srun(flow, args):
     except SlurmError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    except ProcError as exc:
+    except (ProcError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     print(f'{done} task(s) ran as srun steps of job '
@@ -316,7 +316,7 @@ def _run_slurm(flow, args):
         ids = SlurmArrayExecutor(flow, args.file,
                                  throttle=args.throttle
                                  ).submit(verify=args.verify)
-    except SlurmError as exc:
+    except (SlurmError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     if not ids:

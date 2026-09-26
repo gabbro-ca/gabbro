@@ -66,6 +66,25 @@ class FlowError(ValueError):
     not at hour six.'''
 
 
+class ActionError(RuntimeError):
+    '''a python action raised: the task's name, the exception's type
+    and its message in one sentence, the way a failed tool is
+    reported, so the cli prints a line and not a traceback (review
+    2026-09-26, E28). the original is the cause.'''
+
+    def __init__(self, task, exc):
+        super().__init__(f'task {task}: {type(exc).__name__}: {exc}')
+        self.task = task
+
+
+def run_action(task):
+    '''call a task's action in-process; what it raises is named.'''
+    try:
+        task.action(task.inputs, task.output, task.params)
+    except Exception as exc:                                  # noqa: BLE001
+        raise ActionError(task.name, exc) from exc
+
+
 @dataclass
 class ToolInfo:
     '''what the engine knows about a tool, ordinarily read from
@@ -1049,7 +1068,7 @@ class Flow:
                 kw['cpus'] = cpus
             extra = executor.run(task, **kw)
             return extra if isinstance(extra, dict) else None
-        task.action(task.inputs, task.output, task.params)
+        run_action(task)
         return None
 
     def _record(self, task, parts, t0, wall_ms, extra=None):

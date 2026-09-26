@@ -82,6 +82,7 @@ import threading
 import time
 from pathlib import Path
 
+from .graph import ActionError
 from .proc import ProcError, ProcExecutor
 
 
@@ -650,7 +651,7 @@ def main(argv=None):
             worker(args.flow, args.workdir, args.task)
         else:
             step(args.flow, args.workdir, args.task, cpus=args.cpus)
-    except (SlurmError, ProcError) as exc:
+    except (SlurmError, ProcError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     return 0
