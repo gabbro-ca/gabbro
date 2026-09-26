@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 02:55 MDT
+Updated 2026-09-26 03:36 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,32 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26, merge 95d838a (branch `fix-ctools`), the numerical C tools.**
+Review 2.1 (T1 to T4), 3.1 (U1, U2), 3.2 (U3), 3.6 (U8), 3.13 (U14),
+2.8 and 3.14 (T11, U22, the owned tools), 4.8's N1 and N2, first
+review 4.6 in these tools, and the memory sentence of 2.7 and 3.14:
+LANDED. `nmo`, `inmo`, `velan`, `resamp`, `stretch`, `slant` refuse a
+non-finite axis; `offgather` and `pickpanel` refuse an empty input
+before dividing; `agc`, `dip`, `eventmask` do their window arithmetic
+in `int64_t` and refuse a window wider than the axis at every value;
+`deburst`, `eventmask`, `winselect`, `gain`, `dip`, `threshold`,
+`mutter`, `pwd`, `pwsmooth`, `psd`, `beamsteer` refuse the non-finite
+or negative parameters the review named; `histogram` drops and counts
+NaN samples; `quantile` leaves NaN and Inf out of the sort, says how
+many, and ranks the finite values (the rule is stated in its
+tool.toml); `smooth` mirrors by modular arithmetic; every message in
+the 33 owned tools goes through `gb_fmt_double`; `offgather` prints
+the snapped `doff` it stored; float-to-int conversions saturate
+explicitly in eight tools; 33 descriptions say what the tool holds in
+memory. Tests: 59 new checks in `src/cli/tests/tools_smoke.sh` (511 to
+570, each shown failing on the old sources) and two reference cases
+in `tests/tools/test_reference.py`; the review scripts t01 to t04,
+u01, u03, u08, u14, n01, n02 exit 0. Three review scripts were
+amended to the ruled behaviour (n02's quantile rule, t11's empty
+output, u22's stretch sentence). Left for the libgb branch: `attr`
+`%g` (t06), `disfil` (t11), `rotate` and `scale` on an empty axis
+(u02), `math x5` and `scale dscale`/`rscale` (u22), `gbutil.c:210`.
 
 ## 7. Batch plan for this session
 
