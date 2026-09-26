@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5243de8` (2026-09-26) Merge phase8-repro: gb repro reruns a flow in a scratch tree and holds it to its sidecars
 - `2a7b2cd` (2026-09-26) check_hardcoded_name: the temporary CLAUDE.md is allowed, as check_no_m8r allows it
 - `8af9241` (2026-09-26) docs: ADR 0021 says what a parameter names is copied, and what is only detected
 - `966d787` (2026-09-26) flow: gb repro copies what a parameter names instead of linking it
