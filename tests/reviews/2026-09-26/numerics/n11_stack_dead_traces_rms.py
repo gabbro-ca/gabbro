@@ -26,8 +26,9 @@ stack op=rms also divides by the full trace count, dead traces
 included, and there is no median or fold-aware mode. convention: a
 stack's normalisation counts live traces (Yilmaz 2001, ch. 4, the
 fold); a dead trace carries no information. exits 0 when rms over
-[1 2 3], [0 0 0], [3 2 1] at sample 0 equals sqrt((1+9)/2) or the
-tool offers a live-count mode, 1 otherwise.
+[1 2 3], [0 0 0], [3 2 1] at sample 0 equals sqrt((1+9)/2) under the
+tool's live-count mode (count=live, the ruling of 2026-09-26) and a
+median op runs, 1 otherwise.
 '''
 import argparse
 from pathlib import Path
@@ -98,11 +99,12 @@ def main():
     gb.write('s.rsf', g, [gb.axis(3), gb.axis(3)])
     got = {}
     for op in ('mean', 'rms', 'median'):
-        rc, err = gb.run('stack', f'op={op}', 's.rsf', 'st.rsf')
+        rc, err = gb.run('stack', f'op={op}', 'count=live', 's.rsf', 'st.rsf')
         got[op] = gb.read('st.rsf')[0].ravel() if rc == 0 else f'refused ({err[:30]})'
     rms_live = float(np.sqrt((1 + 9) / 2))
-    ok = isinstance(got['rms'], np.ndarray) and np.isclose(got['rms'][0], rms_live)
-    return verdict(ok, f'stack of [1 2 3], [0 0 0], [3 2 1]: mean {got["mean"]} (live-trace mean 2 2 2), rms {got["rms"]} (live-trace rms {rms_live:.4f} 2 {rms_live:.4f}), median {got["median"]}')
+    ok = (isinstance(got['rms'], np.ndarray) and np.isclose(got['rms'][0], rms_live)
+          and isinstance(got['median'], np.ndarray))
+    return verdict(ok, f'stack count=live of [1 2 3], [0 0 0], [3 2 1]: mean {got["mean"]} (live-trace mean 2 2 2), rms {got["rms"]} (live-trace rms {rms_live:.4f} 2 {rms_live:.4f}), median {got["median"]}')
 
 
 if __name__ == '__main__':
