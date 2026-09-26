@@ -47,6 +47,7 @@ import hashlib
 import importlib.util
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -56,7 +57,8 @@ sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from scenarios import Result                                  # noqa: E402
 from spec import ENV_ALLOWLIST                                # noqa: E402
-from gabbro.flow import Flow, Task, ToolInfo                  # noqa: E402
+from gabbro.flow import Flow, FlowError, ProcExecutor, Task, ToolInfo  # noqa: E402
+from gabbro.flow.cli import load_flow                         # noqa: E402
 
 
 ## ---- the engine under test ----------------------------------------------
@@ -592,22 +594,586 @@ def a17_trusted_input_replaced_under_verify_hash(eng, root):
     return Result('a17 trusted input replaced, seen by verify=hash', True)
 
 
+GB_HDR_MAX = 1 << 20    # src/libgb/hdr.h, the library's own cap, on
+                        # purpose not the engine's copy of it
+
+
 def a18_big_header_binary_swapped(eng, root):
     '''a header longer than the engine's old 64 KB cap was treated
     as self-contained and its binary never hashed (review
     2026-09-25, 2.4): the a01 hole reopened by size. a header the
-    library reads (GB_HDR_MAX, 1 MB) is a header the key follows.'''
+    library reads (GB_HDR_MAX, 1 MB) is a header the key follows, so
+    this one is one line short of the cap (review 2026-09-26, 1.10:
+    a 96 KB header passed against a cap of 128 KB).'''
     root = Path(root)
     flow = _steady(eng, root)
     seed = root / 'raw' / 'seed.rsf'
-    hist = ''.join(f'hist{i}="{"x" * 70}"\n' for i in range(1200))
-    seed.write_text(hist + f'n1=64\nesize=1\n'
-                    f'data_format="native_uchar"\nin="seed.rsf@"\n')
-    assert seed.stat().st_size > (1 << 16)
+    tail = 'n1=64\nesize=1\ndata_format="native_uchar"\nin="seed.rsf@"\n'
+    line = f'hist="{"x" * 70}"\n'
+    n    = (GB_HDR_MAX - len(tail)) // len(line) - 1
+    seed.write_text(line * n + tail)
+    size = seed.stat().st_size
+    assert GB_HDR_MAX - 2 * len(line) < size <= GB_HDR_MAX - len(line)
     eng.run(_build(eng, root))
     (root / 'raw' / 'seed.rsf@').write_bytes(bytes(range(63, -1, -1)))
-    return _cmp('a18 binary swapped behind a header over 64 KB',
-                eng.plan_set(_build(eng, root)), {'t1', 't2'})
+    return _cmp('a18 binary swapped behind a header one line under '
+                'GB_HDR_MAX', eng.plan_set(_build(eng, root)), {'t1', 't2'})
+
+
+def a15b_binary_built_while_task_runs(eng, root):
+    '''`make` finishing while `gb run` runs (review 2026-09-26,
+    1.10): the tool binary is not there when the task is decided, so
+    its identity is nothing, and a separate process writes it while
+    the action runs. the key recorded must be the one decided on. a
+    key recomputed after the run would carry the new binary's hash
+    and read the task as accounted for under a tool that never
+    produced its output; a15 cannot see that, because its binary is
+    memoized before the run and a recompute behind the memo reads
+    the old hash. here the memo never held the binary.'''
+    flow = _steady(eng, root)
+    root = Path(root)
+    tool = root / 'bin' / 'gbfilt'
+    tool.unlink()
+    inner = act('filt')
+    prog  = ('import sys\n'
+             'open(sys.argv[1], "wb").write(b"fake filt binary v2" '
+             '+ b"\\0" * 45)\n')
+
+    def build_then_act(inputs, output, params):
+        subprocess.run([sys.executable, '-c', prog, str(tool)], check=True)
+        inner(inputs, output, params)
+
+    flow2 = _build(eng, root)
+    flow2.by_name['t1'].params = {'a': 2}
+    flow2.by_name['t1'].action = build_then_act
+    eng.run(flow2)
+    flow3 = _build(eng, root)
+    flow3.by_name['t1'].params = {'a': 2}
+    return _cmp('a15b binary built by another process while the task runs',
+                eng.plan_set(flow3), {'t1', 't2'})
+
+
+def a16b_helper_source_edited(eng, root):
+    '''a16 edits the action's own body; this edits a helper the
+    action reaches by name and leaves the action's text alone
+    (review 2026-09-26, 1.10). the reaching half of the identity is
+    what rebuilds the output.'''
+    root = _fresh_root(root)
+    tpl  = ("from pathlib import Path\n"
+            "def helper():\n"
+            "    return b'algorithm v%d'\n"
+            "def action(inputs, output, params):\n"
+            "    Path(output).write_bytes(helper())\n")
+    return _edit_case('a16b helper source edited', eng, root,
+                      {'flow.py': _flow(root, 'from helpers import action',
+                                        '{}', 'action'),
+                       'helpers.py': tpl % 1},
+                      [('the helper edited', {'helpers.py': tpl % 2},
+                        'algorithm v2')],
+                      lambda r: (Path(r) / 'work' / 'out.txt').read_text())
+
+
+## ---- the identity walk (review 2026-09-26, 1.1 and 1.2) ----------------
+## each of a19 to a28 is a two-version flow built the way a16 builds
+## one: the helpers are written to disk, loaded through cli.load_flow
+## (the loader gb uses), run, edited, and planned again. the edit
+## changes what the action writes without touching the action's own
+## text, which is the blind spot each scenario exists to hold.
+
+FLOW_TPL = (
+    "from pathlib import Path\n"
+    "from gabbro.flow import Task\n"
+    "%(pre)s\n"
+    "def build(f):\n"
+    "    f.add(Task(name='t1', tool='py', inputs=[], output=%(out)r,"
+    " params=%(params)s, action=%(action)s))\n")
+
+
+def _flow(root, pre, params, action):
+    '''a one-task flow file over the helpers at root, its output
+    absolute: the suite runs the flow from its own cwd, gb from the
+    flow's.'''
+    return FLOW_TPL % dict(pre=pre, params=params, action=action,
+                           out=str(Path(root) / 'work' / 'out.txt'))
+
+
+def _write(root, files):
+    for name, text in files.items():
+        q = Path(root) / name
+        q.parent.mkdir(parents=True, exist_ok=True)
+        q.write_text(text)
+
+
+_ROOTS = set()      # every flow directory _load has imported from
+
+
+def _load(root):
+    '''the flow at root/flow.py, as gb loads it: from its own
+    directory, with every module of any case's tree imported afresh
+    (a gb process starts with none of them) and no bytecode written.'''
+    root = str(Path(root).resolve())
+    _ROOTS.add(root)
+    for name, mod in list(sys.modules.items()):
+        f = getattr(mod, '__file__', None)
+        if f and any(str(Path(f).resolve()).startswith(r + os.sep)
+                     for r in _ROOTS):
+            del sys.modules[name]
+    saved_b = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, root)
+    cwd = os.getcwd()
+    os.chdir(root)
+    try:
+        return load_flow(Path(root) / 'flow.py', Path(root) / '.flow')
+    finally:
+        os.chdir(cwd)
+        sys.path.remove(root)
+        sys.dont_write_bytecode = saved_b
+
+
+def _key_of(flow):
+    flow.cache.forget()
+    t = flow.tasks[0]
+    return flow._key(flow._parts(t, 'stat'))
+
+
+KEY_PROBE = (
+    "import os, sys\n"
+    "os.chdir(sys.argv[1]); sys.path.insert(0, os.getcwd())\n"
+    "from gabbro.flow.cli import load_flow\n"
+    "flow = load_flow('flow.py', '.flow')\n"
+    "t = flow.tasks[0]\n"
+    "print(flow._key(flow._parts(t, 'stat')))\n")
+
+
+def _key_elsewhere(root, seed):
+    '''the task's key as another process computes it, under a given
+    hash seed: what a second gb run would see.'''
+    env = dict(os.environ, PYTHONHASHSEED=str(seed),
+               PYTHONPATH=str(HERE.parent.parent / 'python'))
+    p = subprocess.run([sys.executable, '-B', '-c', KEY_PROBE, str(root)],
+                       capture_output=True, text=True, env=env)
+    if p.returncode != 0:
+        return f'ERROR: {p.stderr.strip().splitlines()[-1]}'
+    return p.stdout.strip()
+
+
+def _fresh_root(root):
+    root = Path(root)
+    if root.exists():
+        shutil.rmtree(root)
+    (root / 'work').mkdir(parents=True)
+    return root
+
+
+def _edit_case(name, eng, root, files, edits, out_of):
+    '''run the flow at version 1, then for each edit (files to
+    rewrite, the output the action now writes) plan, which must
+    rebuild t1, run, and read the output back. returns the Result
+    of the first failure, or a pass.'''
+    _write(root, files)
+    eng.run(_load(root))
+    for label, change, want in edits:
+        _write(root, change)
+        flow = _load(root)
+        got  = set(eng.plan_set(flow))
+        r = _cmp(f'{name}: {label}', got, {'t1'})
+        if not r.passed:
+            return r
+        eng.run(flow)
+        have = out_of(root)
+        if have != want:
+            return Result(f'{name}: {label}', False,
+                          f'the output is {have!r}, not {want!r}',
+                          critical=True)
+    return Result(name, True)
+
+
+def _stable_across_processes(name, root, seeds=(1, 2)):
+    '''the key must not depend on the process: no address, no hash
+    seed. a key that moves per process rebuilds forever.'''
+    ks = [_key_elsewhere(root, s) for s in seeds]
+    if len(set(ks)) != 1 or ks[0].startswith('ERROR'):
+        return Result(name, False, f'keys differ per process: {ks}')
+    return Result(name, True)
+
+
+def _out(root):
+    return (Path(root) / 'work' / 'out.txt').read_text()
+
+
+def a19_dispatch_table_of_functions(eng, root):
+    '''a dict or list of functions at module level, the way a flow
+    picks a helper by name. the repr of a function carries its
+    address, so a container folded by repr keys differently in every
+    process (perpetual rebuild), and editing a member must move the
+    key.'''
+    root  = _fresh_root(root)
+    steps = ("from pathlib import Path\n"
+             "def fa(x):\n"
+             "    return x * %d\n"
+             "def fb(x):\n"
+             "    return x + 1\n"
+             "HELPERS = {'a': fa, 'b': fb}\n"
+             "ORDER = [fa, fb]\n"
+             "def act(inputs, output, params):\n"
+             "    Path(output).write_text(str(HELPERS['a'](2)) + ':' +"
+             " str(ORDER[0](3)))\n")
+    flow  = _flow(root, 'from steps import act', '{}', 'act')
+    r = _edit_case('a19 dispatch table of functions', eng, root,
+                   {'flow.py': flow, 'steps.py': steps % 1},
+                   [('a member edited', {'steps.py': steps % 2}, '4:6')],
+                   _out)
+    if not r.passed:
+        return r
+    return _stable_across_processes('a19 dispatch table of functions', root)
+
+
+def a20_set_constants(eng, root):
+    '''a frozenset constant, a set inside a tuple, and a set-valued
+    parameter: iteration order follows the hash seed, so a set folded
+    by repr keys differently per process. sorted, it is stable, and
+    an edit to the members moves the key.'''
+    root  = _fresh_root(root)
+    steps = ("from pathlib import Path\n"
+             "KEEP = frozenset({'a', 'b', 'c', %s})\n"
+             "PAIR = ('x', {'p', 'q', 'r', 's'})\n"
+             "def act(inputs, output, params):\n"
+             "    Path(output).write_text(str(sorted(KEEP)) + "
+             "str(sorted(PAIR[1])) + str(sorted(params['keep'])))\n")
+    flow  = _flow(root, 'from steps import act',
+                  "{'keep': {'m', 'n', 'o', 'p'}}", 'act')
+    want  = "['a', 'b', 'c', '%s']['p', 'q', 'r', 's']['m', 'n', 'o', 'p']"
+    r = _edit_case('a20 set constants and a set-valued param', eng, root,
+                   {'flow.py': flow, 'steps.py': steps % "'d'"},
+                   [('a member edited', {'steps.py': steps % "'e'"},
+                     want % 'e')], _out)
+    if not r.passed:
+        return r
+    return _stable_across_processes(
+        'a20 set constants and a set-valued param', root)
+
+
+def a21_callable_instance(eng, root):
+    '''the action is a callable class instance: an attribute set in
+    __init__ from the constructor argument, and a module-level helper
+    __call__ reaches, are what it computes with. the instance's state
+    and its class are the key; the class source alone is not.'''
+    root = _fresh_root(root)
+    cls  = ("from pathlib import Path\n"
+            "def helper(x):\n"
+            "    return x * %(mult)d\n"
+            "class Scale:\n"
+            "    def __init__(self, k):\n"
+            "        self.k = k\n"
+            "    def __call__(self, inputs, output, params):\n"
+            "        Path(output).write_text(str(helper(self.k)))\n"
+            "act = Scale(%(k)d)\n")
+    flow = _flow(root, 'from steps import act', '{}', 'act')
+    return _edit_case(
+        'a21 callable instance', eng, root,
+        {'flow.py': flow, 'steps.py': cls % dict(mult=1, k=3)},
+        [('__init__ argument 3 -> 4', {'steps.py': cls % dict(mult=1, k=4)},
+          '4'),
+         ('helper __call__ reaches edited',
+          {'steps.py': cls % dict(mult=2, k=4)}, '8')], _out)
+
+
+def a22_bound_method(eng, root):
+    '''the action is a bound method reading self: the instance's
+    attribute, and a method it calls through self, both move the
+    output and must both move the key. a bound method keeps its
+    instance.'''
+    root = _fresh_root(root)
+    cls  = ("from pathlib import Path\n"
+            "class Proc:\n"
+            "    def __init__(self, k):\n"
+            "        self.k = k\n"
+            "    def inner(self):\n"
+            "        return self.k * %(mult)d\n"
+            "    def run(self, inputs, output, params):\n"
+            "        Path(output).write_text(str(self.inner()))\n"
+            "act = Proc(%(k)d).run\n")
+    flow = _flow(root, 'from steps import act', '{}', 'act')
+    return _edit_case(
+        'a22 bound method', eng, root,
+        {'flow.py': flow, 'steps.py': cls % dict(mult=1, k=3)},
+        [('self.k 3 -> 4', {'steps.py': cls % dict(mult=1, k=4)}, '4'),
+         ('self.inner() edited', {'steps.py': cls % dict(mult=2, k=4)},
+          '8')], _out)
+
+
+def a23_module_attribute_constant(eng, root):
+    '''a constant reached through a module attribute (steps.SCALE)
+    is folded like a bare global SCALE: an edit to it moves the key.'''
+    root = _fresh_root(root)
+    act  = ("from pathlib import Path\n"
+            "import steps\n"
+            "def act(inputs, output, params):\n"
+            "    Path(output).write_text(str(steps.SCALE))\n")
+    flow = _flow(root, 'from act_mod import act', '{}', 'act')
+    return _edit_case(
+        'a23 module attribute constant', eng, root,
+        {'flow.py': flow, 'act_mod.py': act, 'steps.py': 'SCALE = 3\n'},
+        [('steps.SCALE 3 -> 4', {'steps.py': 'SCALE = 4\n'}, '4')], _out)
+
+
+def a24_nonplain_constants(eng, root):
+    '''a numpy array of weights (the commonest constant a flow
+    reads), a dataclass instance, and a set constant, each edited.
+    numpy is optional here: without it the array case is a list, and
+    the scenario says so.'''
+    root = _fresh_root(root)
+    try:
+        import numpy                                          # noqa: F401
+        arr, note = 'np.array(%s)', ''
+        pre = 'import numpy as np\n'
+    except ImportError:
+        arr, note = 'list(%s)', 'numpy absent: the array case is a list'
+        pre = ''
+    steps = (pre +
+             "from dataclasses import dataclass\n"
+             "from pathlib import Path\n"
+             "TAPS = " + arr + "\n"
+             "@dataclass\n"
+             "class Cfg:\n"
+             "    k: int\n"
+             "CFG = Cfg(%s)\n"
+             "KEEP = {%s}\n"
+             "def act(inputs, output, params):\n"
+             "    Path(output).write_text(str(float(sum(TAPS))) + ':' + "
+             "str(CFG.k) + ':' + str(sorted(KEEP)))\n")
+    flow = _flow(root, 'from steps import act', '{}', 'act')
+    v1 = steps % ('[1.0, 2.0, 3.0]', '3', "'a', 'b'")
+    v2 = steps % ('[1.0, 2.0, 4.0]', '3', "'a', 'b'")
+    v3 = steps % ('[1.0, 2.0, 4.0]', '4', "'a', 'b'")
+    v4 = steps % ('[1.0, 2.0, 4.0]', '4', "'a', 'c'")
+    r = _edit_case(
+        'a24 ndarray, dataclass, and set constants', eng, root,
+        {'flow.py': flow, 'steps.py': v1},
+        [('array edited', {'steps.py': v2}, "7.0:3:['a', 'b']"),
+         ('dataclass edited', {'steps.py': v3}, "7.0:4:['a', 'b']"),
+         ('set edited', {'steps.py': v4}, "7.0:4:['a', 'c']")], _out)
+    if r.passed and note:
+        return Result(r.name, True, note)
+    return r
+
+
+def a25_wraps_decorator_body(eng, root):
+    '''an action under a functools.wraps decorator: the wrapper runs
+    on every call, and inspect.getsource follows __wrapped__ past it.
+    editing the wrapper's body must move the key.'''
+    root = _fresh_root(root)
+    deco = ("import functools\n"
+            "from pathlib import Path\n"
+            "def logged(fn):\n"
+            "    @functools.wraps(fn)\n"
+            "    def wrapper(inputs, output, params):\n"
+            "        fn(inputs, output, params)\n"
+            "        Path(output).write_text(Path(output).read_text() + "
+            "' post-%s')\n"
+            "    return wrapper\n"
+            "@logged\n"
+            "def act(inputs, output, params):\n"
+            "    Path(output).write_text('body')\n")
+    flow = _flow(root, 'from steps import act', '{}', 'act')
+    return _edit_case(
+        'a25 decorator body under functools.wraps', eng, root,
+        {'flow.py': flow, 'steps.py': deco % 'v1'},
+        [('wrapper body v1 -> v2', {'steps.py': deco % 'v2'},
+          'body post-v2')], _out)
+
+
+def a26_function_defaults(eng, root):
+    '''a default bound from a global (scale=SCALE), and a lambda
+    built in a comprehension with k=k: __defaults__ change behaviour
+    with no change to the text the key hashes, and neither name is
+    loaded by the action's own code.'''
+    root = _fresh_root(root)
+    df   = ("from pathlib import Path\n"
+            "SCALE = %s\n"
+            "def act(inputs, output, params, scale=SCALE):\n"
+            "    Path(output).write_text(str(scale))\n")
+    sub  = _fresh_root(root / 'df')
+    r = _edit_case(
+        'a26 function defaults', eng, sub,
+        {'flow.py': _flow(sub, 'from steps import act', '{}', 'act'),
+         'steps.py': df % '3'},
+        [('default bound from a global 3 -> 4', {'steps.py': df % '4'},
+          '4')], _out)
+    if not r.passed:
+        return r
+    lam  = ("from pathlib import Path\n"
+            "KS = %s\n"
+            "acts = [lambda i, o, p, k=k: Path(o).write_text(str(k))"
+            " for k in KS]\n"
+            "act = acts[0]\n")
+    sub  = _fresh_root(root / 'lam')
+    return _edit_case(
+        'a26 function defaults', eng, sub,
+        {'flow.py': _flow(sub, 'from steps import act', '{}', 'act'),
+         'steps.py': lam % '(1, 2, 3)'},
+        [('comprehension lambda k=k', {'steps.py': lam % '(9, 2, 3)'},
+          '9')], _out)
+
+
+def a27_params_through_the_encoder(eng, root):
+    '''an action-backed task's parameters go through the same
+    encoder: a 2000-element array with one element changed moves the
+    key (str abbreviates it); a dict with int and str keys plans
+    without a crash; an object-valued parameter keys the same in
+    every process, and editing its class moves the key. numpy is
+    optional here: without it the array case is a list, and the
+    scenario says so.'''
+    root = _fresh_root(root)
+    try:
+        import numpy                                          # noqa: F401
+        pre, arr, note = 'import numpy as np\n', 'np.arange(2000.0)', ''
+        alt = 'np.where(np.arange(2000) == 1000, -1.0, np.arange(2000.0))'
+    except ImportError:
+        pre, arr = '', 'list(range(2000))'
+        alt      = '[-1.0 if i == 1000 else float(i) for i in range(2000)]'
+        note     = 'numpy absent: the array case is a list'
+    steps = ("from pathlib import Path\n"
+             "class Model:\n"
+             "    tag = %s\n"
+             "def act(inputs, output, params):\n"
+             "    Path(output).write_text(str(float(sum(params['taps']))) "
+             "+ ':' + str(sorted(params['m'].items(), key=repr)) + ':' + "
+             "params['model'].tag)\n")
+    flow  = _flow(root, pre + 'from steps import act, Model',
+                  "{'taps': %s, 'm': {1: 'a', 'b': 2}, 'model': Model()}",
+                  'act')
+    want  = "%s:[('b', 2), (1, 'a')]:%s"
+    r = _edit_case(
+        'a27 params through the encoder', eng, root,
+        {'flow.py': flow % arr, 'steps.py': steps % "'one'"},
+        [('one array element changed', {'flow.py': flow % alt},
+          want % ('1997999.0', 'one')),
+         ('the object parameter\'s class edited',
+          {'steps.py': steps % "'two'"}, want % ('1997999.0', 'two'))],
+        _out)
+    if not r.passed:
+        return r
+    r = _stable_across_processes('a27 params through the encoder', root)
+    if r.passed and note:
+        return Result(r.name, True, note)
+    return r
+
+
+def a28_unfoldable_value_refused(eng, root):
+    '''a parameter the encoder cannot fold (a lock, whose repr is an
+    address) is refused at plan time with a sentence naming it, not
+    keyed by its address: a refusal the user reads beats a key that
+    differs per process.'''
+    root = _fresh_root(root)
+    act  = ("from pathlib import Path\n"
+            "def act(inputs, output, params):\n"
+            "    Path(output).write_text('x')\n")
+    flow = _flow(root, 'import threading\nfrom steps import act',
+                 "{'lock': threading.Lock()}", 'act')
+    _write(root, {'flow.py': flow, 'steps.py': act})
+    flow = _load(root)
+    try:
+        got = set(eng.plan_set(flow))
+    except FlowError as exc:
+        ok = 'lock' in str(exc) and 't1' in str(exc)
+        return Result('a28 unfoldable parameter refused', ok,
+                      '' if ok else f'the refusal names neither: {exc}')
+    return Result('a28 unfoldable parameter refused', False,
+                  f'planned {sorted(got)} instead of refusing a parameter '
+                  f'that keys by its address', critical=True)
+
+
+def a29_edges_by_normalised_path(eng, root):
+    '''the producer names `work/b.rsf`, the consumer `work/./b.rsf`:
+    one file, two spellings (review 2026-09-25, 2.5). matched by
+    string, the consumer's input has no producer, the pool runs both
+    at once, and the consumer reads a file that is not there yet or
+    is stale. the edge must hold: the consumer rebuilds with its
+    producer, why walks to it, and a pooled run works.'''
+    flow = _steady(eng, root)
+    root = Path(root)
+    flow2 = eng.new_flow(root / '.flow')
+    flow2.tool(ToolInfo(name='filt', tool_id='filt@1',
+                        binary=str(root / 'bin' / 'gbfilt')))
+    flow2.tool(ToolInfo(name='stk', tool_id='stk@1',
+                        binary=str(root / 'bin' / 'gbstk')))
+    flow2.add(Task(name='t1', tool='filt',
+                   inputs=[str(root / 'raw' / 'seed.rsf')],
+                   output=str(root / 'work' / 'b.rsf'),
+                   params={'a': 1}, action=act('filt')))
+    flow2.add(Task(name='t2', tool='stk',
+                   inputs=[f'{root}/work/./b.rsf'],
+                   output=f'{root}/work/../work/c.rsf',
+                   params={}, action=act('stk')))
+    write_pair(root / 'raw' / 'seed.rsf', bytes(range(63, -1, -1)))
+    r = _cmp('a29 edges matched by normalised path', eng.plan_set(flow2),
+             {'t1', 't2'})
+    if not r.passed:
+        return r
+    why = eng.why(flow2, 't2')
+    if 'upstream t1' not in why:
+        return Result(r.name, False, f'why does not see the producer: '
+                                     f'{why!r}')
+    try:
+        flow2.run(jobs=2)
+    except Exception as exc:                                  # noqa: BLE001
+        return Result(r.name, False, f'a pooled run died: '
+                                     f'{type(exc).__name__}: {exc}')
+    want = b'stk' + _digest_of(root, 'work/b.rsf', {})
+    ok   = read_binary(root / 'work' / 'c.rsf') == want
+    return Result(r.name, ok, '' if ok else 'the consumer read a stale '
+                                            'producer output', critical=not ok)
+
+
+def a30_map_with_a_duplicate_element(eng, root):
+    '''f.map over inputs with a duplicate (review 2026-09-25, 2.6):
+    two elements with one computation and two outputs. keyed on the
+    computation alone they shared one record, the second replacing
+    the first, and plan and run disagreed on every invocation. the
+    output path is a key component: an edit to the shared raw file
+    rebuilds both elements and the stack, and the run after it
+    leaves nothing to do.'''
+    root = _fresh_root(root)
+    (root / 'raw').mkdir()
+    for i in range(2):
+        (root / 'raw' / f's{i}.txt').write_text(f'shot {i}\n')
+    sh = root / 'pass.sh'
+    sh.write_text('#!/bin/sh\ncat "$@"\n')
+    sh.chmod(0o755)
+
+    def build():
+        flow = eng.new_flow(root / '.flow')
+        flow.tool(ToolInfo(name='pass', tool_id='pass@1', binary=str(sh),
+                           param_names=()))
+        raws  = [str(root / 'raw' / 's0.txt'), str(root / 'raw' / 's0.txt'),
+                 str(root / 'raw' / 's1.txt')]
+        shots = flow.map(str(root / 'work' / 'w-{i}.txt'), raws,
+                         pipeline=[('pass', {})])
+        flow.run(str(root / 'work' / 'stack.txt'), inputs=shots,
+                 pipeline=[('pass', {})])
+        return flow
+
+    flow = build()
+    flow.run(executor=ProcExecutor(flow))
+    (root / 'raw' / 's0.txt').write_text('shot 0, take two\n')
+    flow = build()
+    r = _cmp('a30 f.map with a duplicate element', eng.plan_set(flow),
+             {'w-0', 'w-1', 'stack'})
+    if not r.passed:
+        return r
+    ran = flow.run(executor=ProcExecutor(flow))
+    if ran != 3:
+        return Result(r.name, False, f'the run rebuilt {ran}, not 3')
+    left = set(eng.plan_set(build()))
+    if left:
+        return Result(r.name, False, f'still stale after a run: '
+                                     f'{sorted(left)}; plan and run disagree')
+    text = (root / 'work' / 'stack.txt').read_text()
+    ok   = text == 'shot 0, take two\nshot 0, take two\nshot 1\n'
+    return Result(r.name, ok, '' if ok else f'the stack holds {text!r}',
+                  critical=not ok)
 
 
 def _digest_of(root, rel, params):
@@ -637,7 +1203,21 @@ ALL = [
     a13_truncated_binary_behind_intact_header,
     a14_renamed_target_reads_up_to_date,
     a15_binary_rebuilt_while_task_runs,
+    a15b_binary_built_while_task_runs,
     a16_action_source_edited,
+    a16b_helper_source_edited,
     a17_trusted_input_replaced_under_verify_hash,
     a18_big_header_binary_swapped,
+    a19_dispatch_table_of_functions,
+    a20_set_constants,
+    a21_callable_instance,
+    a22_bound_method,
+    a23_module_attribute_constant,
+    a24_nonplain_constants,
+    a25_wraps_decorator_body,
+    a26_function_defaults,
+    a27_params_through_the_encoder,
+    a28_unfoldable_value_refused,
+    a29_edges_by_normalised_path,
+    a30_map_with_a_duplicate_element,
 ]

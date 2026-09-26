@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import keys
-from .cache import Cache, digester
+from .cache import Cache, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -64,6 +64,25 @@ class FlowError(ValueError):
     a malformed pipeline, a name collision. raised at plan time, which
     is the point (PLAN sect. 6.3): a typo fails before anything runs,
     not at hour six.'''
+
+
+class ActionError(RuntimeError):
+    '''a python action raised: the task's name, the exception's type
+    and its message in one sentence, the way a failed tool is
+    reported, so the cli prints a line and not a traceback (review
+    2026-09-26, E28). the original is the cause.'''
+
+    def __init__(self, task, exc):
+        super().__init__(f'task {task}: {type(exc).__name__}: {exc}')
+        self.task = task
+
+
+def run_action(task):
+    '''call a task's action in-process; what it raises is named.'''
+    try:
+        task.action(task.inputs, task.output, task.params)
+    except Exception as exc:                                  # noqa: BLE001
+        raise ActionError(task.name, exc) from exc
 
 
 @dataclass
@@ -94,8 +113,11 @@ class ToolInfo:
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
 
 
-_PLAIN = (int, float, str, bytes, bool, type(None), tuple, list, dict,
-          frozenset)
+def normpath(path):
+    '''a path as the graph keys it: one spelling per file, so that
+    `./work/a.txt`, `work/a.txt` and `work/../work/a.txt` name one
+    edge (review 2026-09-25, 2.5). lexical, like os.path.normpath.'''
+    return os.path.normpath(str(path))
 
 
 def _co_names(code):
@@ -122,12 +144,53 @@ def _closure_values(fn):
     return out
 
 
-def _reached(fn, h):
+def _is_code(val):
+    '''what the identity walk follows rather than folds.'''
+    return (inspect.isfunction(val) or inspect.isclass(val)
+            or inspect.ismethod(val))
+
+
+def _in_tree(file, root):
+    '''whether a source file lies in the flow's own tree.'''
+    if not file:
+        return False
+    fp = Path(file).resolve()
+    return fp.parent == root or root in fp.parents
+
+
+def _module_in_tree(mod, root):
+    return _in_tree(getattr(mod, '__file__', None), root)
+
+
+def _label(obj):
+    '''how code is named inside a folded value: the stand-in the
+    digest sees where the walk later hashes the code itself.'''
+    return {'__code__': keys._name(obj)}
+
+
+_MISSING = object()
+
+
+def _fold(name, val, h, code):
+    '''fold one named value into the digest, code inside it handed
+    to the walk; an unfoldable value is a refusal naming it.'''
+    try:
+        c = keys.canonical(val, code=code, label=name)
+    except keys.Unfoldable as exc:
+        raise FlowError(f'the action reaches {exc}; a task cannot be keyed '
+                        f'on it') from None
+    h.update(f'{name}={json.dumps(c, sort_keys=True)}\0'.encode())
+
+
+def _reached(fn, h, root, code):
     '''what a function reaches by name: the functions and classes
-    to follow, in a stable order, with the plain constants it names
-    folded into the digest as it goes. a module it names is looked
-    into for the attributes the same code loads, so `steps.helper()`
-    is followed like a bare `helper()`.'''
+    to follow, in a stable order, with every value it names folded
+    into the digest as it goes (code inside a value, a dispatch
+    table say, goes to the walk through `code`). a module it names
+    is looked into for the attributes the same code loads, so
+    `steps.helper()` is followed like a bare `helper()` and
+    `steps.SCALE` folded like a bare `SCALE`; an installed module's
+    attributes are the environment and are left alone.'''
     names   = _co_names(fn.__code__)
     scope   = dict(fn.__globals__)
     scope.update(_closure_values(fn))
@@ -136,18 +199,46 @@ def _reached(fn, h):
         if name not in scope:
             continue
         val = scope[name]
-        if inspect.isfunction(val) or inspect.isclass(val):
+        if _is_code(val):
             out.append(val)
         elif inspect.ismodule(val):
+            inside = _module_in_tree(val, root)
             for attr in sorted(names):
-                v = getattr(val, attr, None)
-                if inspect.isfunction(v) or inspect.isclass(v):
+                v = getattr(val, attr, _MISSING)
+                if v is _MISSING:
+                    continue
+                if _is_code(v):
                     out.append(v)
-        elif isinstance(val, _PLAIN):
-            h.update(f'{name}={val!r}\0'.encode())
+                elif inside and not inspect.ismodule(v):
+                    _fold(f'{name}.{attr}', v, h, code)
+        else:
+            _fold(name, val, h, code)
     ## popped from the end: reverse so the walk reads in name order
     out.reverse()
     return out
+
+
+def _unwrap_action(fn):
+    '''the function or class whose source file anchors the walk.'''
+    while isinstance(fn, functools.partial):
+        fn = fn.func
+    if inspect.ismethod(fn):
+        fn = fn.__func__
+    if not (inspect.isfunction(fn) or inspect.isclass(fn)):
+        fn = type(fn)
+    return fn
+
+
+def _instance_of(fn):
+    '''the instance an action carries: a bound method's self, or the
+    callable object itself; None for a plain function or class.'''
+    while isinstance(fn, functools.partial):
+        fn = fn.func
+    if inspect.ismethod(fn):
+        return fn.__self__
+    if inspect.isfunction(fn) or inspect.isclass(fn):
+        return None
+    return fn
 
 
 @dataclass
@@ -240,6 +331,18 @@ class Flow:
         return info
 
     def add(self, task: Task):
+        '''one task per output: two tasks naming one file would race
+        for it, and both records would vouch for whichever finished
+        last (review 2026-09-26, 1.6). refused here, naming both. the
+        task's paths are normalised first, so an edge is matched by
+        the file and not by its spelling (review 2026-09-25, 2.5):
+        `./work/a.txt` and `work/a.txt` are one file.'''
+        task.inputs = [normpath(i) for i in task.inputs]
+        task.output = normpath(task.output)
+        other = self.by_out.get(task.output)
+        if other is not None:
+            raise FlowError(f'tasks {other.name!r} and {task.name!r} both '
+                            f'produce {task.output}; one task per output')
         self.tasks.append(task)
         self.by_name[task.name] = task
         self.by_out[task.output] = task
@@ -285,7 +388,7 @@ class Flow:
             raise FlowError('remote datasets are not built yet; '
                             'fetch takes a local path or glob')
         pat  = str(pattern)
-        hits = sorted(globmod.glob(pat))
+        hits = sorted(normpath(h) for h in globmod.glob(pat))
         if not hits:
             raise FlowError(f'fetch matched nothing at {pat!r}')
         if trust == 'stat':
@@ -315,20 +418,20 @@ class Flow:
                             'output')
         group = name or (re.sub(r'\{[^}]*\}', '', Path(tmpl).stem)
                          .strip('-_.') or 'map')
-        tasks = []
+        elems = []
         for i, el in enumerate(inputs):
             ins   = list(el) if isinstance(el, (list, tuple)) else [el]
             first = ins[0]
             stem  = Path(first.output if isinstance(first, Task)
                          else str(first)).stem
-            tasks.append(self._declare(tmpl.format(stem=stem, i=i),
-                                       ins, pipeline, f'{group}-{i}',
-                                       resources, group=group, pack=pack))
-        outs = [t.output for t in tasks]
+            elems.append((tmpl.format(stem=stem, i=i), ins))
+        outs = [o for o, _ in elems]
         if len(set(outs)) != len(outs):
             raise FlowError(f'the map template {tmpl!r} renders '
                             f'duplicate outputs; add {{i}}')
-        return tasks
+        return [self._declare(out, ins, pipeline, f'{group}-{i}',
+                              resources, group=group, pack=pack)
+                for i, (out, ins) in enumerate(elems)]
 
     def result(self, name, outputs):
         '''a named group of outputs to report on (PLAN sect. 6.3):
@@ -338,7 +441,7 @@ class Flow:
         one must be produced by this flow; returns the paths.'''
         if isinstance(outputs, (str, Task)):
             outputs = [outputs]
-        outs = [str(o.output) if isinstance(o, Task) else str(o)
+        outs = [normpath(o.output if isinstance(o, Task) else o)
                 for o in outputs]
         if not outs:
             raise FlowError(f'result {name!r} names no outputs')
@@ -371,10 +474,10 @@ class Flow:
                                 'n' if v is False else v)
                             for k, v in (params or {}).items()}))
 
-        ins = [str(i.output) if isinstance(i, Task) else str(i)
-               for i in inputs]
-        if any(os.path.normpath(i) == os.path.normpath(str(target))
-               for i in ins):
+        ins    = [normpath(i.output if isinstance(i, Task) else i)
+                  for i in inputs]
+        target = normpath(target)
+        if target in ins:
             raise FlowError(f'task output {target!r} is also one of its '
                             f'inputs; a task cannot read and overwrite '
                             f'one file. give the output another name')
@@ -395,7 +498,7 @@ class Flow:
                             f'pass name= to disambiguate')
         return self.add(Task(name=tname,
                              tool='|'.join(t for t, _ in stages),
-                             inputs=ins, output=str(target),
+                             inputs=ins, output=target,
                              pipeline=stages, resources=resources,
                              group=group, pack=pack))
 
@@ -426,7 +529,7 @@ class Flow:
     ## ---- keys ------------------------------------------------------
 
     def _parts(self, task, verify):
-        '''the five components, as data, so that `why` can say which
+        '''the six components, as data, so that `why` can say which
         one moved rather than only that the key did. a pipeline task
         carries a list per stage in the tool and params slots, so that
         any stage's binary or parameter moving moves the key.'''
@@ -465,8 +568,12 @@ class Flow:
                     keys.cli_params(task.params),
                     keys.cli_params(info.defaults))
             else:
-                params_part = keys.canonical_params(task.params,
-                                                    info.defaults)
+                params_part = self._fold_params(
+                    task, keys.canonical_params(task.params, info.defaults))
+        ## the output path is a component too (review 2026-09-25,
+        ## 2.6): two tasks with the same computation and different
+        ## outputs (a duplicate element in f.map) would share one key
+        ## and one record, and plan and run would disagree forever.
         return {
             'engine_version': self.engine_version,
             'tool':   tool_part,
@@ -474,7 +581,8 @@ class Flow:
             'inputs': [self.cache.file_digest(
                            p, verify=self._verify_of(p, verify))
                        for p in task.inputs],
-            'env': keys.env_subset(self.allowlist, self.env),
+            'env':    keys.env_subset(self.allowlist, self.env),
+            'output': task.output,
         }
 
     def _verify_of(self, path, verify):
@@ -491,33 +599,66 @@ class Flow:
             return 'hash' if verify == 'hash' else 'trust'
         return verify
 
+    def _fold_params(self, task, params):
+        '''an action-backed task's parameters in canonical form: the
+        callable receives python objects, and the key sees each one
+        folded by the same encoder the identity walk uses (review
+        2026-09-26, 1.2), so an array is keyed by its bytes, a set
+        in a stable order, a function by its identity, and an object
+        that cannot be folded is refused here, naming it.'''
+        try:
+            return keys.canonical(params, code=self._code_stand_in,
+                                  label='params')
+        except keys.Unfoldable as exc:
+            raise FlowError(f'task {task.name}: {exc}') from None
+
+    def _code_stand_in(self, obj):
+        '''code met inside a parameter value: its identity when its
+        source is in reach, its name otherwise (an installed package
+        is the environment, not the flow).'''
+        try:
+            file = inspect.getsourcefile(_unwrap_action(obj))
+        except TypeError:
+            file = None
+        if not file:
+            return _label(obj)
+        return {'__code__': self._action_identity(obj)}
+
     def _action_identity(self, fn):
         '''a python callable's code identity, for the tool slot of an
-        action-backed task (PLAN sect. 6.3; review 2026-09-25, 2.2):
-        a digest of the callable's source text, its closure values,
-        and everything it reaches by name inside the flow's own code:
-        functions and classes defined in the file it lives in or in
-        that file's directory tree, followed recursively, and the
-        plain constants it names. editing the function, a helper it
-        calls, or a constant it reads rebuilds its output; editing an
-        unrelated task in the same file does not. installed packages
-        and gabbro itself are the environment, not the flow, and are
-        not followed (engine_version and the tool binaries cover
-        them). a callable with no retrievable source cannot be keyed
-        and is refused at plan time. memoized per code object and
-        closure: getsource tokenizes, and a plan asks per task.'''
-        target = fn
+        action-backed task (PLAN sect. 6.3; review 2026-09-25, 2.2;
+        review 2026-09-26, 1.1): a digest of the callable's source
+        text and of everything it reaches inside the flow's own
+        code, followed recursively: the functions and classes it
+        names, in the file it lives in or in that file's directory
+        tree; its defaults and closure; a module attribute it reads;
+        every value it names, folded by keys.canonical (a container
+        by its members, an ndarray by its bytes, a set sorted, a
+        dataclass by its fields, an instance by its state), with code
+        found inside a value followed too. a callable instance is its
+        state and its class; a bound method keeps its instance; a
+        decorator's wrapper is hashed by its own text before the
+        wrapped function is followed. editing the function, a helper
+        it calls, or a constant it reads rebuilds its output; editing
+        an unrelated task in the same file does not. installed
+        packages and gabbro itself are the environment, not the flow,
+        and are not followed (engine_version and the tool binaries
+        cover them). a callable with no retrievable source, or one
+        that reaches a value the encoder cannot fold, is refused at
+        plan time. memoized per code object, closure, and instance
+        state: getsource tokenizes, and a plan asks per task.'''
+        target = _unwrap_action(fn)
+        inst   = _instance_of(fn)
         extra  = ''
-        while isinstance(target, functools.partial):
-            extra += repr((target.args, sorted(target.keywords.items())))
-            target = target.func
-        if inspect.ismethod(target):
-            target = target.__func__
-        if not inspect.isfunction(target):
-            target = type(target)
-        closure = _closure_values(target)
+        part   = fn
+        while isinstance(part, functools.partial):
+            extra += repr((part.args, sorted(part.keywords.items())))
+            part = part.func
+        closure  = _closure_values(target)
+        state    = keys._state(inst) if inst is not None else None
         memo_key = (getattr(target, '__code__', target), extra,
-                    repr(sorted(closure.items())))
+                    repr(sorted(closure.items())),
+                    repr(sorted((state or {}).items())))
         memo = self._action_ids.get(memo_key)
         if memo is not None:
             return memo
@@ -533,34 +674,68 @@ class Flow:
             raise FlowError(
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
-        root = Path(file).resolve().parent
-        h = digester()
-        h.update(extra.encode())
+        root  = Path(file).resolve().parent
+        h     = digester()
         seen  = set()
-        stack = [target]
+        stack = [fn]
+
+        def code(obj):
+            stack.append(obj)
+            return _label(obj)
+
         while stack:
             obj = stack.pop()
             if id(obj) in seen:
                 continue
             seen.add(id(obj))
-            try:
-                f   = inspect.getsourcefile(obj)
-                src = inspect.getsource(obj)
-            except (OSError, TypeError):
-                continue
-            if not f:
-                continue
-            fp = Path(f).resolve()
-            if fp.parent != root and root not in fp.parents:
-                continue
-            ## the path relative to the flow's own tree, so the same
-            ## flow keys the same on a laptop and on the cluster.
-            h.update(f'{fp.relative_to(root)}\0{src}\0'.encode())
-            if inspect.isfunction(obj):
-                stack.extend(_reached(obj, h))
+            if isinstance(obj, functools.partial):
+                _fold('partial', (obj.args, obj.keywords), h, code)
+                stack.append(obj.func)
+            elif inspect.ismethod(obj):
+                stack.append(obj.__func__)
+                stack.append(obj.__self__)
+            elif inspect.isfunction(obj) or inspect.isclass(obj):
+                self._fold_code(obj, root, h, stack, code)
+            else:
+                ## a callable instance, or the instance behind a bound
+                ## method: its state now, its class through the walk.
+                _fold('self', keys._state(obj) or {}, h, code)
+                stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
         self._action_ids[memo_key] = ident
         return ident
+
+    @staticmethod
+    def _fold_code(obj, root, h, stack, code):
+        '''one function or class of the walk: its source when it lies
+        in the flow's tree (a wrapper's own text, never the wrapped
+        function's, which is followed instead), then what it reaches.
+        code outside the tree contributes nothing but its name.'''
+        fn = inspect.isfunction(obj)
+        try:
+            f   = inspect.getsourcefile(obj)
+            src = inspect.getsource(obj.__code__ if fn else obj)
+        except (OSError, TypeError):
+            return
+        if not _in_tree(f, root):
+            return
+        ## the path relative to the flow's own tree, so the same
+        ## flow keys the same on a laptop and on the cluster.
+        rel = Path(f).resolve().relative_to(root)
+        h.update(f'{rel}\0{src}\0'.encode())
+        if fn:
+            wrapped = getattr(obj, '__wrapped__', None)
+            if wrapped is not None:
+                stack.append(wrapped)
+            _fold('defaults', (obj.__defaults__, obj.__kwdefaults__), h, code)
+            stack.extend(_reached(obj, h, root, code))
+        else:
+            for name, member in sorted(vars(obj).items()):
+                if isinstance(member, (staticmethod, classmethod)):
+                    member = member.__func__
+                if inspect.isfunction(member):
+                    stack.append(member)
+            stack.extend(b for b in obj.__bases__ if b is not object)
 
     def _key(self, parts):
         return keys.key_of_parts(parts)
@@ -607,6 +782,18 @@ class Flow:
         '''why this task must run, or None if it need not.'''
         return self._decide(task, will_rebuild, verify)[0]
 
+    def _upstream(self, task, will_rebuild):
+        '''the first producer of the task's inputs that will rebuild,
+        or None: the one fact `why` follows, carried as a task rather
+        than recovered from the reason's prose, since a task named
+        from an output stem may hold a space (review 2026-09-26,
+        1.7).'''
+        for inp in task.inputs:
+            producer = self.by_out.get(inp)
+            if producer is not None and producer.name in will_rebuild:
+                return producer
+        return None
+
     def _decide(self, task, will_rebuild, verify):
         '''(why this task must run, or None) and the key parts that
         decided it. the parts are computed once, here, before the
@@ -616,10 +803,9 @@ class Flow:
         an input replaced while the task ran would be recorded as
         already accounted for and never rerun (review 2026-09-25,
         2.1). the parts are None when the decision needed none.'''
-        for inp in task.inputs:
-            producer = self.by_out.get(inp)
-            if producer is not None and producer.name in will_rebuild:
-                return f'upstream {producer.name} will rebuild', None
+        producer = self._upstream(task, will_rebuild)
+        if producer is not None:
+            return f'upstream {producer.name} will rebuild', None
 
         for inp in task.inputs:
             if self.by_out.get(inp) is None and not Path(inp).exists():
@@ -636,10 +822,10 @@ class Flow:
             return self._explain_miss(task, parts), parts
 
         out_path, want_hash, _old_parts, _wall = cached
-        ## the key does not contain the output path, so a renamed
-        ## target matches the old result while the newly named file
-        ## does not exist at all (adversarial a14). the recorded
-        ## result must be for this task's output, not just this key.
+        ## the recorded result must be for this task's output, not
+        ## just this key (adversarial a14). the key carries the output
+        ## path since engine version 2, so this is a check on the
+        ## record, kept because it is cheap and independent.
         if out_path != str(task.output):
             return (f'the recorded result is {out_path}, '
                     f'not {task.output}'), parts
@@ -660,9 +846,65 @@ class Flow:
 
         return None, parts
 
+    def _reconcile(self, name, key, parts):
+        '''a pending record against the driver's own view of the task
+        (review 2026-09-26, 1.3). a trusted input is never re-read
+        here: the driver keys it by the digest it recorded at first
+        sight. the sbatch worker keys it from a private empty cache,
+        which reads the file, so an input replaced on disk gives the
+        worker a key the driver never computes, and the driver
+        resubmits the task on every run until --verify=hash. when the
+        record's parts differ from the driver's in nothing but a
+        trusted input's digest, the driver adopts the worker's digest
+        as that input's fingerprint (the one re-read trust permits,
+        which --verify=hash would have made) and stores the record
+        under the key it then computes, which is the worker's. any
+        other difference leaves the record as the worker wrote it,
+        which is a miss and a rebuild, as before.'''
+        task = self.by_name.get(name)
+        if task is None or not isinstance(parts, dict):
+            return key, parts
+        try:
+            mine = self._parts(task, 'stat')
+        except (FileNotFoundError, FlowError):
+            return key, parts
+        theirs = parts.get('inputs')
+        if not (isinstance(theirs, list) and len(theirs) == len(task.inputs)
+                and {k for k in set(mine) | set(parts)
+                     if mine.get(k) != parts.get(k)} == {'inputs'}):
+            return key, parts
+        for path, have, want in zip(task.inputs, mine['inputs'], theirs):
+            if have == want:
+                continue
+            if path not in self.trusted and path not in self.trusted_stat:
+                return key, parts
+            if not self._adopt(path, want):
+                return key, parts
+        self.cache.forget()
+        mine = self._parts(task, 'stat')
+        if mine != parts:
+            return key, parts
+        return self._key(mine), mine
+
+    def _adopt(self, path, digest):
+        '''a worker's digest of a trusted input becomes the driver's
+        fingerprint of it: the header's, and its binary's when the
+        digest carries one. False when the shape does not fit.'''
+        side  = rsf_binary(path)
+        halves = str(digest).split('+')
+        files  = [path] + ([str(side)] if side is not None else [])
+        if len(halves) != len(files):
+            return False
+        try:
+            for f, d in zip(files, halves):
+                self.cache.remember(f, d)
+        except OSError:
+            return False
+        return True
+
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
-        self.cache.absorb_pending()
+        self.cache.absorb_pending(self._reconcile)
         self.cache.forget()
         out, will_rebuild = [], set()
         for t in self._toposort():
@@ -683,7 +925,7 @@ class Flow:
         if name not in self.by_name:
             return f'no task named {name}'
 
-        self.cache.absorb_pending()
+        self.cache.absorb_pending(self._reconcile)
         reasons, will_rebuild = {}, set()
         for t in self._toposort():
             r = self._reason(t, will_rebuild, verify)
@@ -702,9 +944,9 @@ class Flow:
             seen.add(cur)
             lines.append(f'{indent}{reasons[cur]}')
             nxt = None
-            r   = reasons[cur] or ''
-            if r.startswith('upstream '):
-                nxt = r.split()[1]
+            up  = self._upstream(self.by_name[cur], will_rebuild)
+            if up is not None:
+                nxt = up.name
                 lines.append(f'{indent}... which rebuilds because:')
                 indent += '  '
             cur = nxt
@@ -772,7 +1014,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
-        self.cache.absorb_pending()
+        self.cache.absorb_pending(self._reconcile)
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)
@@ -843,7 +1085,7 @@ class Flow:
                 kw['cpus'] = cpus
             extra = executor.run(task, **kw)
             return extra if isinstance(extra, dict) else None
-        task.action(task.inputs, task.output, task.params)
+        run_action(task)
         return None
 
     def _record(self, task, parts, t0, wall_ms, extra=None):

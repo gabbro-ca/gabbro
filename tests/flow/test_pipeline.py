@@ -112,7 +112,7 @@ def chatty_child(work):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
-    ap.add_argument('--workdir', default='/tmp/rsf-pipeline')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     ap.add_argument('--chatty-child', action='store_true',
                     help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -120,6 +120,9 @@ def main():
     if args.chatty_child:
         os.environ.setdefault('GB_BIN', str(Path(args.build).absolute()))
         return chatty_child(Path(args.workdir))
+    auto = args.workdir is None
+    if auto:
+        args.workdir = tempfile.mkdtemp(prefix='gb-pipeline-')
 
     build = Path(args.build).absolute()
     if not (build / 'gbspike').exists():
@@ -476,6 +479,8 @@ def main():
           f'ran {done}')
 
     print(f'\npipeline: {checks} checks, {len(fails)} failed')
+    if auto and not fails:
+        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

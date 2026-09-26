@@ -37,6 +37,7 @@ because a missing output short-circuits before any of that.
 import shutil
 import statistics
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -62,9 +63,7 @@ def median_ms(fn, iters):
 
 
 def main():
-    root = Path('/tmp/flow-bench')
-    if root.exists():
-        shutil.rmtree(root)
+    root = Path(tempfile.mkdtemp(prefix='flow-bench-'))
     adapter = FlowAdapter(flow, spec)
     ok = True
 
@@ -105,6 +104,8 @@ def main():
 
     print()
     print('PASS' if ok else 'FAIL')
+    if ok:
+        shutil.rmtree(root, ignore_errors=True)
     return 0 if ok else 1
 
 

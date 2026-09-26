@@ -42,7 +42,9 @@ work remaining.
 stdlib only. exits nonzero if anything failed.
 '''
 import argparse
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -88,14 +90,15 @@ def load_engine(name, jobs=1):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--engine', default='flow')
-    ap.add_argument('--workdir', default='/tmp/flow-scenarios')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--jobs', type=int, default=1,
                     help='run each scenario flow with this concurrency')
     args = ap.parse_args()
 
     adapter = load_engine(args.engine, jobs=args.jobs)
-    root    = Path(args.workdir)
+    auto    = args.workdir is None
+    root    = Path(args.workdir or tempfile.mkdtemp(prefix='flow-scenarios-'))
 
     passed, failed, gaps, critical = [], [], [], []
 
@@ -139,6 +142,8 @@ def main():
         for name, what in gaps:
             print(f'  {name}: {what}')
 
+    if auto and not failed:
+        shutil.rmtree(root, ignore_errors=True)
     return 1 if failed else 0
 
 

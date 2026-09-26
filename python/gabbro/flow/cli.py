@@ -37,8 +37,11 @@ adds nothing to the DSL. Stdlib only, like everything in this package.
 '''
 import argparse
 import glob
+import importlib.abc
+import importlib.machinery
 import importlib.util
 import json
+import linecache
 import os
 import shutil
 import sys
@@ -46,7 +49,7 @@ from pathlib import Path
 
 from . import lineage, viz
 from .. import datapath
-from .graph import Flow, FlowError
+from .graph import ActionError, Flow, FlowError, normpath, run_action
 from .lock import LockHeld, RunLock
 from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
                    local_budget, node_cpus, output_files, resolve)
@@ -61,12 +64,70 @@ from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
 DEFAULT_ALLOWLIST = []
 
 
+def _pin_source(path, src):
+    '''keep the text that was compiled as the text inspect reads for
+    it. the identity walk hashes the source of what runs, and a
+    helper edited after the flow loaded, before its key was taken,
+    would otherwise record the new text's key against the old code's
+    output (review 2026-09-26, E9). a linecache entry without an
+    mtime is never dropped by checkcache.'''
+    linecache.cache[str(path)] = (len(src), None, src.splitlines(True),
+                                  str(path))
+
+
+class _SourceLoader(importlib.machinery.SourceFileLoader):
+    '''a module of the flow's own tree, compiled from its source text
+    and never from __pycache__, with no bytecode written. the cache
+    validates a pyc by the source's mtime and size, so an edit that
+    changes neither, a one-character change within the same second,
+    runs the previous module and plans up to date (review
+    2026-09-26, E9). load_flow gave the flow file this treatment
+    already; its imports get the same.'''
+
+    def get_code(self, fullname):
+        path = self.get_filename(fullname)
+        data = self.get_data(path)
+        _pin_source(path, importlib.util.decode_source(data))
+        return self.source_to_code(data, path)
+
+
+class _FlowTreeFinder(importlib.abc.MetaPathFinder):
+    '''finds a module the ordinary path finder would, and hands one
+    whose source lies under the flow's directory tree to
+    _SourceLoader; anything else is left to the finders behind it.'''
+
+    def __init__(self, root):
+        self.root = root
+
+    def find_spec(self, fullname, path=None, target=None):
+        spec = importlib.machinery.PathFinder.find_spec(fullname, path,
+                                                        target)
+        if spec is None or not isinstance(
+                spec.loader, importlib.machinery.SourceFileLoader):
+            return None
+        origin = Path(spec.loader.path).resolve()
+        if origin.parent != self.root and self.root not in origin.parents:
+            return None
+        spec.loader = _SourceLoader(spec.loader.name, spec.loader.path)
+        spec.cached = None
+        return spec
+
+
+def _watch_tree(root):
+    '''one finder per flow tree, ahead of the path finder.'''
+    if not any(isinstance(f, _FlowTreeFinder) and f.root == root
+               for f in sys.meta_path):
+        sys.meta_path.insert(0, _FlowTreeFinder(root))
+    importlib.invalidate_caches()
+
+
 def load_flow(file, workdir):
     path = Path(file)
     if not path.exists():
         raise SystemExit(f'no flow file at {path}. a flow is a python '
                          f'file defining build(f); -f names one '
                          f'explicitly.')
+    _watch_tree(path.resolve().parent)
     spec = importlib.util.spec_from_file_location('gb_flowfile', path)
     mod  = importlib.util.module_from_spec(spec)
     sys.modules['gb_flowfile'] = mod
@@ -79,8 +140,11 @@ def load_flow(file, workdir):
     ## reached above the engine rather than inside it, which is why the
     ## adversarial suite cannot see it. get_source reads the file;
     ## get_code is what consults the cache. a flow file is read once per
-    ## run, so the cache buys nothing and can cost a wrong run.
+    ## run, so the cache buys nothing and can cost a wrong run. the
+    ## modules it imports from its own tree get the same through
+    ## _FlowTreeFinder.
     src = spec.loader.get_source('gb_flowfile')
+    _pin_source(path, src)
     exec(compile(src, str(path), 'exec'), mod.__dict__)
     build = getattr(mod, 'build', None)
     if not callable(build):
@@ -126,7 +190,7 @@ class DispatchExecutor:
         elif task.action is not None:
             ## an action runs in-process; the lease has nowhere to
             ## go, and an action that drives a gpu manages its own.
-            task.action(task.inputs, task.output, task.params)
+            run_action(task)
         else:
             raise ProcError(f'task {task.name}: tool {task.tool!r} has '
                             f'no binary and the task has no action')
@@ -165,8 +229,8 @@ def cmd_plan(flow, args):
 
 def cmd_why(flow, args):
     name = args.target
-    if name not in flow.by_name and name in flow.by_out:
-        name = flow.by_out[name].name
+    if name not in flow.by_name and normpath(name) in flow.by_out:
+        name = flow.by_out[normpath(name)].name
     if name not in flow.by_name:
         print(f'no task or output named {args.target!r}', file=sys.stderr)
         return 2
@@ -207,7 +271,7 @@ def _run(flow, args):
         done = flow.run(verify=args.verify,
                         executor=DispatchExecutor(flow, jobs=jobs,
                                                   gpus=args.gpus))
-    except (FlowError, ProcError) as exc:
+    except (FlowError, ProcError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     print(f'{done} task(s) ran, {len(flow.tasks) - done} up to date')
@@ -228,7 +292,7 @@ def _run_srun(flow, args):
     except SlurmError as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 2
-    except ProcError as exc:
+    except (ProcError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
     print(f'{done} task(s) ran as srun steps of job '
@@ -248,15 +312,19 @@ def _run_slurm(flow, args):
               'allocates cards from Resources.gpus', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
+    ex = SlurmArrayExecutor(flow, args.file, throttle=args.throttle)
     try:
-        ids = SlurmArrayExecutor(flow, args.file,
-                                 throttle=args.throttle
-                                 ).submit(verify=args.verify)
-    except SlurmError as exc:
+        ids = ex.submit(verify=args.verify)
+    except (SlurmError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
+    if ex.live:
+        print(f'{len(ex.live)} task(s) still queued or running, not '
+              f'resubmitted: '
+              + ' '.join(f'{t}={j}' for t, j in sorted(ex.live.items())))
     if not ids:
-        print('nothing to submit; everything is up to date')
+        print('nothing new to submit' if ex.live
+              else 'nothing to submit; everything is up to date')
         return 0
     print(f'submitted {len(ids)} job(s): '
           + ' '.join(f'{t}={j}' for t, j in ids.items()))
@@ -268,12 +336,9 @@ def _run_slurm(flow, args):
 ## ---- the cluster's reporting surface (PLAN sect. 6.5, 6.6) ----------
 
 def _jobs_of(flow):
-    '''{task: jobid} from the last submission, or {}.'''
-    p = Path(flow.workdir) / 'slurm_jobs.json'
-    try:
-        return json.loads(p.read_text())
-    except (OSError, ValueError):
-        return {}
+    '''{task: jobid}, each task's newest, or {}.'''
+    from .slurm import load_jobs
+    return load_jobs(flow.workdir)[0]
 
 
 FAILED_STATES = {'FAILED', 'CANCELLED', 'TIMEOUT', 'OUT_OF_MEMORY',
@@ -343,8 +408,14 @@ def _amend_sidecars(flow, rows):
                 if v not in (None, '') and prov.get(k) in (None, '')}
         if add:
             prov.update(add)
-            side.write_text(json.dumps(prov, sort_keys=True, indent=1,
-                                       default=str) + '\n')
+            ## written whole to a temp beside it and renamed into
+            ## place, so a reader never meets a half-written sidecar
+            ## and an interrupted status leaves the old one (review
+            ## 2026-09-25, 2.10; ADR 0012).
+            tmp = side.with_name(f'{side.name}.{os.getpid()}.tmp')
+            tmp.write_text(json.dumps(prov, sort_keys=True, indent=1,
+                                      default=str) + '\n')
+            os.replace(tmp, side)
             n += 1
     return n
 
@@ -410,8 +481,8 @@ def cmd_cancel(flow, args):
         for want in args.targets:
             if want in flow.by_name:
                 names.add(want)
-            elif want in flow.by_out:
-                names.add(flow.by_out[want].name)
+            elif normpath(want) in flow.by_out:
+                names.add(flow.by_out[normpath(want)].name)
             else:
                 print(f'no task or output named {want!r}', file=sys.stderr)
                 return 2
@@ -514,10 +585,13 @@ def _clean(flow, args):
 
     tasks = flow.tasks
     if args.targets:
-        wanted = set(args.targets)
+        wanted = {w for w in args.targets} | {normpath(w) for w in args.targets}
         tasks  = [t for t in flow.tasks
                   if t.name in wanted or t.output in wanted]
-        missed = wanted - {t.name for t in tasks} - {t.output for t in tasks}
+        missed = (set(args.targets) - {t.name for t in tasks}
+                  - {t.output for t in tasks}
+                  - {w for w in args.targets if normpath(w) in
+                     {t.output for t in tasks}})
         if missed:
             print(f'no task or output named {sorted(missed)}',
                   file=sys.stderr)
@@ -738,7 +812,13 @@ def main(argv=None):
     into = flow.trusted_stat if args.trust_by == 'stat' else flow.trusted
     for pat in args.trust_inputs:
         into.update(glob.glob(pat))
-    return args.fn(flow, args)
+    try:
+        return args.fn(flow, args)
+    except FlowError as exc:
+        ## a refusal at plan time (a value the key cannot fold, an
+        ## unreadable action): a sentence, not a traceback.
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

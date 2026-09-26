@@ -62,6 +62,22 @@ def _header_text(path):
         return None
 
 
+def _split(body):
+    '''(head, the inputs text) of one history line: split at the
+    last ` < ` whose tail reads as input names alone, so a parameter
+    value that holds ` < ` (math expr="a < b") is not read as the
+    input list (review 2026-09-26, E27). an input name never carries
+    `=` or a quote (docs/specs/rsf-v1.md, the history line); a line
+    with no such split names no input.'''
+    i = body.rfind(' < ')
+    while i >= 0:
+        tail = body[i + 3:]
+        if not any(c in tail for c in '="\''):
+            return body[:i], tail
+        i = body.rfind(' < ', 0, i)
+    return body, ''
+
+
 def _history(text):
     '''(tools, inputs) from the `# tool version params < inputs`
     lines: the tools in order, and every named input that is not the
@@ -71,7 +87,7 @@ def _history(text):
         if not line.startswith('# '):
             continue
         body = line[2:]
-        head, _, tail = body.partition(' < ')
+        head, tail = _split(body)
         tok = head.split()
         if tok:
             tools.append(tok[0])

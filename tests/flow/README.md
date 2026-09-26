@@ -1,5 +1,7 @@
 # Flow engine perturbation suite
 
+Updated 2026-09-26 07:30 MDT
+
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
 built against this, not the other way round, because the invariant at
@@ -21,7 +23,15 @@ python3 tests/flow/test_recovery.py  --build build-make      # gb orphans, gb li
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
-on a machine with nothing installed.
+on a machine with nothing installed. The suites are runners, not
+pytest tests: `pytest tests/flow` collects nothing by design, and the
+`conftest.py` here says so (one skipped module) rather than reporting
+an empty green run; `make check` runs every suite the project gates
+on, the flow suites through `make scenarios` to `make flowbench`.
+Every runner takes `--workdir`;
+without it each makes a fresh directory under the temp root (`TMPDIR`)
+and removes it when the suite passes, and a failing run leaves it for
+inspection.
 
 ## Layout
 
@@ -142,7 +152,39 @@ an unlucky filesystem or a hostile user would:
   engine's cap was a sixteenth of the library's). The key is now
   taken before the run and recorded as taken, a callable is keyed by
   its source and what it reaches in the flow's own code, `verify=hash`
-  beats trust, and the cap is `GB_HDR_MAX`.
+  beats trust, and the cap is `GB_HDR_MAX`. The internal review of
+  2026-09-26 (1.10) found three of the four passing against a broken
+  variant of their fix: a18's header now sits one line under
+  `GB_HDR_MAX` (a constant of its own, not the engine's), **a15b**
+  has the tool binary written by a separate process while the task
+  runs with nothing memoized before it, so a key recomputed after
+  the run is seen, and **a16b** edits a helper the action reaches
+  and not the action. `tests/reviews/2026-09-26/engine/e20` runs
+  the broken variants and must find every one caught.
+- **a19 to a28** the blind spots of the identity walk the internal
+  review of 2026-09-26 found (sect. 1.1 and 1.2), each a two-version
+  flow loaded through `cli.load_flow` the way `gb` loads one: a
+  dispatch table of functions (keyed by address before, a rebuild
+  per process), set constants and a set-valued parameter (keyed by
+  hash seed), a callable instance and a bound method (their state
+  and the methods they reach), a constant read through a module
+  attribute, an ndarray, a dataclass and a set constant, a
+  decorator body under `functools.wraps`, function defaults, an
+  action's parameters through the same encoder (a 2000-element
+  array with one element changed, a dict with mixed keys, an
+  object-valued parameter), and a parameter that cannot be folded,
+  which is refused at plan time with a sentence naming it. One
+  encoder, `keys.canonical`, folds every value the key sees, and
+  the walk follows code found inside a value.
+- **a29** an edge matched by the file, not its spelling (external
+  review 2026-09-25, 2.5): the producer names `work/b.rsf`, the
+  consumer `work/./b.rsf`; the consumer rebuilds with its producer,
+  `why` walks to it, and a pooled run reads a finished output.
+- **a30** `f.map` over inputs with a duplicate (external review
+  2026-09-25, 2.6): two elements with one computation and two
+  outputs. The output path is a key component (`engine_version` 2),
+  so the two have two records, an edit to the shared raw file
+  rebuilds both and the stack, and the run after it leaves nothing.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which
@@ -163,6 +205,7 @@ missing, and the engine has all five from its first commit:
 | `input_digests` | content, tiered through a stat fingerprint |
 | `env_subset` | an allowlist, never the whole environment |
 | `engine_version` | a blunt instrument for when the key's meaning changes |
+| `output` | the path written, since 2026-09-26, so one computation with two outputs is two records |
 
 Timing, from `bench.py`, against a budget of 100 ms and 2 s. The
 binary-aware digests bought correctness with about a millisecond over

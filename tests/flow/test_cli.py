@@ -37,6 +37,7 @@ as cwd and an environment that never mentions the repo.
     tests/flow/test_cli.py --build build-make
 '''
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -126,6 +127,60 @@ def build(f):
                output='f2.rsf', params={'type': 'int'}))
 '''
 
+## two tasks naming one output: refused at declaration, naming both.
+TWINFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name='first', tool='mk', inputs=[], output='same.rsf',
+               params={'v': 1}, action=mk))
+    f.add(Task(name='second', tool='mk', inputs=[], output='same.rsf',
+               params={'v': 2}, action=mk))
+'''
+
+## a task named from an output stem that holds a space, and its
+## consumer: why must follow the chain by the graph, not by prose.
+SPACEFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name=Path('my file.rsf').stem, tool='mk', inputs=[],
+               output='my file.rsf', params={'v': 1}, action=mk))
+    f.add(Task(name='stack', tool='mk', inputs=['my file.rsf'],
+               output='stack.rsf', params={'v': 2}, action=mk))
+'''
+
+## a python action that raises, beside an independent chain that
+## finishes: the pool records what completed and names the failure.
+BOOMFLOW = '''\
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def ok(inputs, output, params):
+    time.sleep(0.3)
+    Path(output).write_text('ok')
+
+def bad(inputs, output, params):
+    raise RuntimeError('boom')
+
+def build(f):
+    f.add(Task(name='a', tool='py', inputs=[], output='a.txt', action=bad))
+    f.add(Task(name='b', tool='py', inputs=['a.txt'], output='b.txt',
+               action=ok))
+    f.add(Task(name='c', tool='py', inputs=[], output='c.txt', action=ok))
+    f.add(Task(name='d', tool='py', inputs=['c.txt'], output='d.txt',
+               action=ok))
+'''
+
 ## a diamond with two sinks: both children consume both roots, so the
 ## connector art needs stubs, buses, a crossing, and two v's.
 DIAMOND = '''\
@@ -189,8 +244,11 @@ def seed_rsf(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
-    ap.add_argument('--workdir', default='/tmp/rsf-flowcli')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     args = ap.parse_args()
+    auto = args.workdir is None
+    if auto:
+        args.workdir = tempfile.mkdtemp(prefix='gb-flowcli-')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -616,6 +674,41 @@ def main():
           p.stderr)
     check('a finished run leaves no lock', not lock.exists())
 
+    ## two runs racing on a dead lock (review 2026-09-26, 1.8): each
+    ## reads the dead holder, and with unlink-then-link each linked its
+    ## own after the other's unlink, two holders. the window is widened
+    ## by a sleep inside _dead and nothing else is patched.
+    race = (
+        "import os, sys, time\n"
+        "sys.path.insert(0, sys.argv[2])\n"
+        "from gabbro.flow import lock\n"
+        "real = lock.RunLock._dead\n"
+        "def slow(self, holder):\n"
+        "    r = real(self, holder)\n"
+        "    time.sleep(1.0)\n"
+        "    return r\n"
+        "lock.RunLock._dead = slow\n"
+        "rl = lock.RunLock(sys.argv[1], 'run', argv=[])\n"
+        "try:\n"
+        "    rl.acquire()\n"
+        "    print('held', os.getpid(), flush=True)\n"
+        "    time.sleep(2.0)\n"
+        "    rl.release()\n"
+        "except lock.LockHeld:\n"
+        "    print('refused', os.getpid())\n")
+    hold(dead.pid)
+    pydir = str(Path(__file__).resolve().parents[2] / 'python')
+    procs = [subprocess.Popen([sys.executable, '-B', '-c', race,
+                               str(work / '.gabbro'), pydir],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=dict(env, PYTHONPATH=pydir))
+             for _ in range(2)]
+    outs = [q.communicate()[0].strip() for q in procs]
+    check('two runs racing on a dead lock leave exactly one holder',
+          sorted(o.split()[0] for o in outs) == ['held', 'refused'],
+          repr(outs))
+    check('the race leaves no lock behind', not lock.exists())
+
     hold(dead.pid, where='elsewhere.example')
     p = run('run', expect=2)
     check('a lock from another host is honoured',
@@ -640,6 +733,47 @@ def main():
     check('gb found via PATH finds the engine',
           p.returncode == 0 and 'task(s) would run' in p.stdout,
           f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+
+    ## two tasks with one output would race for it and both records
+    ## would vouch for whichever finished last (review 2026-09-26,
+    ## 1.6): refused when the second is added, naming both tasks.
+    (work / 'twin.py').write_text(TWINFLOW)
+    p = run('plan', '-f', 'twin.py', expect=1)
+    check('a second task naming an existing output is refused',
+          "'first'" in p.stderr and "'second'" in p.stderr
+          and 'same.rsf' in p.stderr and 'Traceback' not in p.stderr,
+          p.stderr)
+    check('the refusal builds nothing', not (work / 'same.rsf').exists())
+
+    ## a producer named 'my file' (review 2026-09-26, 1.7): why on
+    ## its consumer walks to it by the graph.
+    (work / 'space.py').write_text(SPACEFLOW)
+    p = run('why', 'stack', '-f', 'space.py')
+    check('why follows a producer whose name holds a space',
+          'upstream my file will rebuild' in p.stdout
+          and '... which rebuilds because:' in p.stdout
+          and 'not run before' in p.stdout, p.stdout + p.stderr)
+    p = run('why', 'my file.rsf', '-f', 'space.py')
+    check('why resolves an output path with a space',
+          p.stdout.startswith('my file will rebuild'), p.stdout)
+
+    ## an action that raises (review 2026-09-26, E28): one line naming
+    ## the task, the type and the message, exit 1, no traceback; the
+    ## independent chain still completes and is recorded.
+    (work / 'boom.py').write_text(BOOMFLOW)
+    p = run('run', '--jobs', '3', '-f', 'boom.py', expect=1)
+    check('an action\'s exception is one line naming the task',
+          'error: task a: RuntimeError: boom' in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
+    check('the dependent of the failure never ran',
+          not (work / 'b.txt').exists())
+    p = run('plan', '-f', 'boom.py')
+    check('the work in flight at the failure was recorded',
+          'ok    c' in p.stdout, p.stdout)
+    p = run('run', '-f', 'boom.py', expect=1)
+    check('the serial path names the task the same way',
+          'error: task a: RuntimeError: boom' in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
 
     ## a missing flow file is a clear error, not a traceback.
     p = subprocess.run([str(gb), 'plan', '-f', 'absent.py'], cwd=work,
@@ -679,10 +813,68 @@ def main():
         check('loading a flow writes no __pycache__',
               not (stale / '__pycache__').exists(),
               repr(list(stale.iterdir())))
+
+        ## the same for a helper the flow imports (review 2026-09-26,
+        ## E9): a __pycache__ entry from an earlier plain-python
+        ## import, validated by the source's mtime and size, serves
+        ## the stale module to a same-size same-second edit. the
+        ## flow's own tree is compiled from source, never from the
+        ## cache, and the cache is left as it was.
+        import py_compile
+        helper = stale / 'helper.py'
+        htpl   = ("V = %d\n"
+                  "def mk(s):\n"
+                  "    def run(inputs, output, params): pass\n"
+                  "    return run\n")
+        ftpl   = ("from gabbro.flow import Task\n"
+                  "from helper import V, mk\n"
+                  "def build(f):\n"
+                  "    f.add(Task(name='a', tool='mk', inputs=[], "
+                  "output='a.rsf', params={'v': V}, action=mk('a')))\n")
+        helper.write_text(htpl % 1)
+        ff.write_text(ftpl)
+        pyc = Path(importlib.util.cache_from_source(str(helper)))
+        py_compile.compile(str(helper), cfile=str(pyc), doraise=True)
+        stamp = helper.stat().st_mtime_ns
+        sys.path.insert(0, str(stale))
+        try:
+            first = _v()
+            helper.write_text(htpl % 2)          # same size
+            os.utime(helper, ns=(stamp, stamp))  # same second, exactly
+            sys.modules.pop('helper', None)
+            second = _v()
+            check('a same-size same-second helper edit is seen, not the '
+                  'stale pyc', (first, second) == (1, 2),
+                  f'{first} then {second}')
+            check('loading a flow leaves the helper pyc as it was',
+                  pyc.exists() and pyc.stat().st_mtime_ns >= stamp, '')
+            ## a helper edited after the flow loaded, before the key
+            ## was taken: the key describes the code that ran, and a
+            ## fresh load of the new text keys differently.
+            sys.modules.pop('helper', None)
+            flow = _load_flow(str(ff), str(stale / '.gabbro'))
+            t    = flow.tasks[0]
+            k_loaded = flow._key(flow._parts(t, 'stat'))
+            helper.write_text(htpl.replace('pass', 'print(1)') % 2)
+            os.utime(helper, ns=(stamp + 2 * 10**9, stamp + 2 * 10**9))
+            flow.cache.forget()
+            flow._action_ids.clear()
+            k_after = flow._key(flow._parts(t, 'stat'))
+            sys.modules.pop('helper', None)
+            fresh = _load_flow(str(ff), str(stale / '.gabbro'))
+            k_fresh = fresh._key(fresh._parts(fresh.tasks[0], 'stat'))
+            check('the key follows the loaded helper, not the disk',
+                  k_after == k_loaded and k_fresh != k_loaded,
+                  f'{k_loaded[:8]} {k_after[:8]} {k_fresh[:8]}')
+        finally:
+            sys.path.remove(str(stale))
+            sys.modules.pop('helper', None)
     finally:
         shutil.rmtree(stale, ignore_errors=True)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
+    if auto and not fails:
+        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

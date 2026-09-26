@@ -82,11 +82,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ff0a30` (2026-09-26) tests: e16 reports the refusal it asked for instead of reading a file
 - `b9c6c28` (2026-09-26) docs: record the libgb merge in the triage and HISTORY
 - `e442d8e` (2026-09-26) Merge fix-libgb: libgb and the CLI refuse at open, discard on failure, and hold the grammar
 - `bf63bbe` (2026-09-26) tests: spell the separator literal in octal for clang
+- `ec1619f` (2026-09-26) engine: make check runs the whole gate, and skipped checks say so
 - `49f52b3` (2026-09-26) tests: two slips in this batch's own cases
 - `59b28ad` (2026-09-26) docs: each owned tool's description says what it holds in memory
+- `599d581` (2026-09-26) engine: probe MaxArraySize, quote #SBATCH values, amend sidecars by rename
 - `3305589` (2026-09-26) disfil, math, scale: the code keeps the sentence
 - `c4eb9d3` (2026-09-26) attr, cli: max, min and the mem= refusal go through the formatter
 - `559dd5c` (2026-09-26) libgb: a token above 2^53 is its shortest digits, laid out whole
@@ -94,23 +97,36 @@ Newest entries appear at the top of each section.
 - `2f907a7` (2026-09-26) libgb: another program's history line is kept verbatim, unbound
 - `5e4433a` (2026-09-26) in: --json is utf-8 whatever bytes a label holds
 - `705cbce` (2026-09-26) libgb: the header dict answers a lookup in constant time
+- `b7d45ee` (2026-09-26) engine: gb run --executor slurm plans against the queue as well
 - `2133400` (2026-09-26) docs: record the numerical-tools merge in the triage and HISTORY
 - `95d838a` (2026-09-26) Merge fix-ctools: the numerical C tools refuse the values they cannot use
+- `dd67c7c` (2026-09-26) engine: the output path joins the task key, engine version 2
 - `318349d` (2026-09-26) tools: float-to-int conversions of a parameter or header saturate
+- `37da14c` (2026-09-26) engine: match DAG edges by normalised path
 - `2ee20ab` (2026-09-26) cli: coordinate windows refuse d=0 and nan; narrowing saturates
+- `e80c060` (2026-09-26) engine: pid in the worker's temp record, lineage splits at the last <
 - `8de960a` (2026-09-26) libgb, cli: a header value is one line, refused before writing
+- `a553575` (2026-09-26) engine: an action's exception is one line naming the task
 - `34be80a` (2026-09-26) tools: say in each description what the tool holds in memory
+- `326baa0` (2026-09-26) engine: a18 at the header cap, a15b and a16b hold their fixes
 - `4e9397a` (2026-09-26) deburst, stretch, detrend: three sentences reworded to the code
 - `b1ec76d` (2026-09-26) cli: a link named after a missing tool names the tool, not argv[1]
 - `8f80ada` (2026-09-26) pad: beg+n+end is summed in int64 and refused past the int limit
 - `6c6e6c9` (2026-09-26) cli: the expression parser refuses nesting past a cap
 - `ada97eb` (2026-09-26) psd: refuse a d1 that is not finite
 - `807eb4c` (2026-09-26) beamsteer: refuse a negative ref= by name
+- `6329674` (2026-09-26) engine: take over a dead lock by rename, so one run wins the race
 - `ec2df5c` (2026-09-26) gain, dip, threshold, mutter, pwd, pwsmooth: refuse a nan or inf parameter
+- `924045e` (2026-09-26) engine: gb why follows the producer by the graph, not by prose
 - `691d865` (2026-09-26) cli: the grammar's gaps closed, one binding path for both spellings
+- `b49b7c0` (2026-09-26) engine: refuse a second task that names an existing output
+- `12e603b` (2026-09-26) engine: gb orphans reads in= with the key's parser
+- `4082d16` (2026-09-26) engine: absorb a worker's record of a trusted input it read afresh
 - `e1d7358` (2026-09-26) tools: shapes are held to the reader's rule before the output opens
 - `947e11d` (2026-09-26) tools: every number in a message through gb_fmt_double, not %g
+- `3aff012` (2026-09-26) engine: compile the flow's own tree from source, key the loaded code
 - `c0e6698` (2026-09-26) tools: dd, cp, noise, mask, put and scale count the input
+- `503cc68` (2026-09-26) engine: one canonical encoder for key values and the identity walk
 - `36e541c` (2026-09-26) libgb: gb_discard removes a refused output, in every tool
 - `b658e74` (2026-09-26) smooth: mirror by modular arithmetic, so a wide rect returns at once
 - `3aa8459` (2026-09-26) quantile: leave nan and inf out of the sort, say how many, rank the rest

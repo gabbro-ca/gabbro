@@ -1,5 +1,7 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
+Updated 2026-09-26 07:19 MDT
+
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
 **Working project name:** `gabbro` (Python package `gabbro`, CLI namespace `gb`, C library `libgb`). This is a placeholder. It appears exactly once as a constant so it can be renamed with a single pass. See §2.4.
@@ -567,6 +569,8 @@ Notes:
 ```
 key = H( tool_identity || canonical_params || input_digests || env_subset || engine_version )
 ```
+
+*Amended 2026-09-26: the key gains the output path as a sixth component (`engine_version` 2), so two tasks with one computation and two outputs no longer share a record (review 2026-09-25, 2.6; `docs/specs/gabbro-prov-1.md`). `canonical_params` and the tool slot of a python action are folded by one encoder, `keys.canonical`, which refuses a value it cannot fold at plan time (review 2026-09-26, 1.1 and 1.2).*
 
 - `tool_identity` = tool name + tool version + a hash of the tool binary (cached by inode/mtime/size).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.

@@ -40,7 +40,9 @@ nothing.
 stdlib only. exits nonzero if anything failed.
 '''
 import argparse
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,12 +55,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--engine', default='flow',
                     choices=['flow', 'mutant-never'])
-    ap.add_argument('--workdir', default='/tmp/flow-adversarial')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     args = ap.parse_args()
 
     eng  = (adversarial.MutantNever() if args.engine == 'mutant-never'
             else adversarial.Engine())
-    root = Path(args.workdir)
+    auto = args.workdir is None
+    root = Path(args.workdir or tempfile.mkdtemp(prefix='flow-adversarial-'))
 
     passed, failed, critical = [], [], []
     for i, fn in enumerate(adversarial.ALL, 1):
@@ -88,6 +91,8 @@ def main():
         print('CRITICAL (under-rebuilt, stale output would survive):')
         for c in critical:
             print(f'  {c}')
+    if auto and not failed:
+        shutil.rmtree(root, ignore_errors=True)
     return 1 if failed else 0
 
 

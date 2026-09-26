@@ -188,6 +188,35 @@ echo $((n + 1)) > "$dir/count"
 echo "$n"
 '''
 
+## an sbatch that runs the job script to completion before it hands
+## back the jobid, so a worker's record is on disk when submit returns.
+SBATCH_RUN_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+n=$(cat "$dir/count" 2>/dev/null || echo 100)
+echo "$@" >> "$dir/sbatch.calls"
+echo $((n + 1)) > "$dir/count"
+for last; do :; done
+sh "$last" > "$dir/job.$n.log" 2>&1
+echo "$n"
+'''
+
+## a trusted raw input (f.fetch), for the key the worker takes of it.
+TRUSTFLOW = '''
+from pathlib import Path
+from gabbro.flow import Task
+
+
+def act(inputs, output, params):
+    Path(output).write_text(Path(inputs[0]).read_text() + '|'
+                            + str(params['v']))
+
+
+def build(f):
+    raw = f.fetch('raw.txt')
+    f.add(Task(name='t', tool='py', inputs=[raw], output='out.txt',
+               params={'v': %d}, action=act))
+'''
+
 SCANCEL_STUB = '''#!/bin/sh
 echo "$@" >> "$(dirname "$0")/scancel.calls"
 '''
@@ -226,6 +255,15 @@ fi
 cat "$dir/squeue.out" 2>/dev/null
 '''
 
+## scontrol show config: the probed site's cap, or what a test wrote
+## into max_array beside the stub.
+SCONTROL_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+echo "Configuration data as of 2026-09-26"
+echo "MaxArraySize            = $(cat "$dir/max_array" 2>/dev/null || echo 1001)"
+echo "MaxJobCount             = 10000"
+'''
+
 
 @contextlib.contextmanager
 def env_of(env):
@@ -243,8 +281,9 @@ def stub_bin(root):
     d = root / 'stub-bin'
     d.mkdir(parents=True)
     for name, text in (('sbatch', SBATCH_STUB), ('scancel', SCANCEL_STUB),
-                       ('srun', SRUN_STUB), ('sacct', SACCT_STUB),
-                       ('squeue', SQUEUE_STUB)):
+                       ('sbatch-run', SBATCH_RUN_STUB), ('srun', SRUN_STUB),
+                       ('sacct', SACCT_STUB), ('squeue', SQUEUE_STUB),
+                       ('scontrol', SCONTROL_STUB)):
         p = d / name
         p.write_text(text)
         p.chmod(0o755)
@@ -330,7 +369,37 @@ def body(root):
     check('log directories exist before the jobs run',
           Path('.gabbro/logs/b').is_dir() and Path('.gabbro/logs/c').is_dir())
     recorded = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
-    check('submitted jobids are recorded', recorded == ids, repr(recorded))
+    check('submitted jobids are recorded', recorded['jobs'] == ids,
+          repr(recorded))
+
+    ## the plan is read against the queue too (review 2026-09-25,
+    ## 2.7): b's job is still pending, so a second gb run submits c
+    ## alone, waiting on b's live job, and the jobs file keeps c's
+    ## earlier id under history rather than forgetting it.
+    (stub / 'squeue.out').write_text(f'{ids["b"]}|PENDING|0:00|(Priority)\n')
+    flow = load_flow(flowfile, '.gabbro')
+    ex   = SlurmSubmitExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                               scancel=str(stub / 'scancel'),
+                               sacct=str(stub / 'sacct'),
+                               squeue=str(stub / 'squeue'))
+    again = ex.submit()
+    got   = calls(stub, 'sbatch')
+    check('a task still queued is not resubmitted',
+          sorted(again) == ['c'] and ex.live == {'b': ids['b']},
+          f'{again} live={ex.live}')
+    check('one more submission on the wire', len(got) == 3, repr(got))
+    check('the resubmitted dependent waits on the live job',
+          f'--dependency=afterok:{ids["b"]}' in got[2], got[2])
+    recorded = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
+    check('the jobs file keeps the newest id per task',
+          recorded['jobs'] == {'b': ids['b'], 'c': again['c']},
+          repr(recorded))
+    check('and the earlier id under history',
+          recorded['history'] == {'c': [ids['c']]}, repr(recorded))
+    from gabbro.flow.slurm import load_jobs
+    check('load_jobs reads the newest ids',
+          load_jobs('.gabbro')[0] == recorded['jobs'])
+    (stub / 'squeue.out').unlink()
 
     ## a failing sbatch cancels what was already queued.
     write_flow(work, bv=3)
@@ -347,6 +416,28 @@ def body(root):
     check('the already-queued job is cancelled',
           any(str(n) in line for line in calls(stub, 'scancel')),
           repr(calls(stub, 'scancel')))
+
+    ## a flow directory with a space (review 2026-09-25, 2.10): every
+    ## #SBATCH value is shell-quoted, so each line parses to one token
+    ## and --chdir names the directory exactly.
+    import shlex
+    work, flowfile = fresh(root, 'flow dir')
+    stub = stub_bin(work)
+    flow = load_flow(flowfile, '.gabbro')
+    SlurmSubmitExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                        scancel=str(stub / 'scancel')).submit()
+    lines = [l for l in Path('.gabbro/slurm/b.sb').read_text().splitlines()
+             if l.startswith('#SBATCH ')]
+    toks  = [shlex.split(l[len('#SBATCH '):]) for l in lines]
+    check('every #SBATCH line parses to one token',
+          all(len(t) == 1 for t in toks), repr(lines))
+    flat = [t[0] for t in toks if t]
+    check('--chdir names the flow directory with its space',
+          f'--chdir={work}' in flat, repr(flat))
+    check('--output keeps the space and the %j',
+          any(t.startswith('--output=') and t.endswith('/flow dir/.gabbro/'
+                                                       'logs/b/%j.out')
+              for t in flat), repr(flat))
 
     ## ---- the worker and the pending records -----------------------
 
@@ -430,6 +521,51 @@ def body(root):
           not any(need for _, need, _ in flow.plan()),
           repr([(t.name, r) for t, need, r in flow.plan() if need]))
 
+    ## a trusted input replaced on disk (review 2026-09-26, 1.3): the
+    ## driver keys it by the digest it recorded at first sight, the
+    ## worker by reading the file, and the record landed under a key
+    ## the driver never computed, so every gb run --executor slurm
+    ## resubmitted the task. the driver now adopts the worker's digest
+    ## of a trusted input when the record differs in nothing else.
+    work = root / 'trusted'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    (work / 'raw.txt').write_text('version A\n')
+    trustfile = work / 'flow.py'
+    trustfile.write_text(TRUSTFLOW % 1)
+    env = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    with env_of(env):
+        flow = load_flow(trustfile, '.gabbro')
+        flow.run()                              # records the trusted digest
+        (work / 'raw.txt').write_text('version B, longer\n')
+        trustfile.write_text(TRUSTFLOW % 2)     # a param edit: a rebuild
+        flow = load_flow(trustfile, '.gabbro')
+        ids  = SlurmSubmitExecutor(flow, trustfile,
+                                   sbatch=str(stub / 'sbatch-run'),
+                                   scancel=str(stub / 'scancel')).submit()
+        check('the replaced trusted input is submitted once',
+              sorted(ids) == ['t'], repr(ids))
+        check('the worker ran the task on the new content',
+              (work / 'out.txt').read_text() == 'version B, longer\n|2',
+              repr((work / 'out.txt').read_text() if
+                   (work / 'out.txt').exists() else None))
+        flow = load_flow(trustfile, '.gabbro')
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check('the driver absorbs the record under its own key',
+              stale == set(), repr(stale))
+        from gabbro.flow import Cache
+        probe = Cache(work / 'probe.db')
+        check('the trusted fingerprint now carries the worker\'s digest',
+              flow.cache.content_hash(str(work / 'raw.txt'), verify='trust')
+              == probe.content_hash(str(work / 'raw.txt'), verify='hash'))
+        again = SlurmSubmitExecutor(flow, trustfile,
+                                    sbatch=str(stub / 'sbatch-run'),
+                                    scancel=str(stub / 'scancel')).submit()
+        check('a second gb run submits nothing', again == {}, repr(again))
+        check('verify=hash agrees',
+              not any(need for _, need, _ in flow.plan(verify='hash')))
+
     ## ---- the array executor ---------------------------------------
 
     work, flowfile = map_dir(root, 'array')
@@ -478,12 +614,22 @@ def body(root):
           '#SBATCH --array=0-3%2\n' in
           Path('.gabbro/slurm/w@0.sb').read_text())
 
-    ## a group larger than the site's MaxArraySize chunks.
+    ## a group larger than the site's MaxArraySize chunks; the cap is
+    ## read from scontrol show config, 1000 where there is no scontrol.
     work, flowfile = map_dir(root, 'chunk')
     stub = stub_bin(work)
+    (stub / 'max_array').write_text('3\n')
     flow = load_flow(flowfile, '.gabbro')
     ex   = SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
-                              scancel=str(stub / 'scancel'), max_array=3)
+                              scancel=str(stub / 'scancel'),
+                              scontrol=str(stub / 'scontrol'))
+    check('MaxArraySize is read from scontrol', ex.max_array == 3,
+          repr(ex.max_array))
+    check('without scontrol the cap falls back to 1000',
+          SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                             scancel=str(stub / 'scancel'),
+                             scontrol=str(stub / 'no-such-scontrol')
+                             ).max_array == 1000)
     ids  = ex.submit()
     m0 = Path('.gabbro/slurm/w@0.manifest').read_text().split()
     m1 = Path('.gabbro/slurm/w@1.manifest').read_text().split()
@@ -512,6 +658,30 @@ def body(root):
           Path('.gabbro/slurm/w@0.manifest').read_text().split() ==
           ['w-0', 'w-2'] and '#SBATCH --array=0-1\n' in
           Path('.gabbro/slurm/w@0.sb').read_text())
+
+    ## the worker's temp record carries its pid (review 2026-09-26,
+    ## E23): two workers with one key must never share a temp name.
+    work, flowfile = fresh(root, 'tmpname')
+    load_flow(flowfile, '.gabbro')
+    from gabbro.flow import slurm as slurm_mod
+    moved = []
+    real_replace = slurm_mod.os.replace
+
+    def spy_replace(src, dst):
+        moved.append(Path(src).name)
+        return real_replace(src, dst)
+
+    slurm_mod.os.replace = spy_replace
+    try:
+        worker(flowfile, '.gabbro', 'a')
+    finally:
+        slurm_mod.os.replace = real_replace
+    check('the worker\'s temp record name carries the pid',
+          len(moved) == 1 and moved[0].startswith('.')
+          and moved[0].endswith(f'.{os.getpid()}.tmp'), repr(moved))
+    check('the record lands under its key',
+          len(list(Path('.gabbro/pending').glob('*.json'))) == 1
+          and not list(Path('.gabbro/pending').glob('.*.tmp')))
 
     ## the module entry point, as a job script would call it.
     work, flowfile = fresh(root, 'entry')
@@ -643,7 +813,7 @@ def body(root):
     check('step logs land under .gabbro/logs/<task>/',
           list(Path('.gabbro/logs/b').glob('4242.*.out')) != [],
           repr(list(Path('.gabbro/logs').rglob('*'))))
-    jobs = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
+    jobs = json.loads(Path('.gabbro/slurm_jobs.json').read_text())['jobs']
     check('steps are recorded per task',
           sorted(jobs) == ['a', 'b', 'c', 'd'] and
           jobs['b'] == prov['slurm_job'], repr(jobs))
@@ -812,6 +982,8 @@ def body(root):
                                ).get('max_rss_mb') for i in range(4)]))
         check('a failed task gets no sidecar to amend',
               not Path('stack.rsf.prov.json').exists())
+        check('sidecars are amended by rename, no temp left beside them',
+              not list(Path('.').glob('*.prov.json.*.tmp')))
 
         rc, out = gb('status', '--json')
         try:

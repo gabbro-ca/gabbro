@@ -25,12 +25,14 @@
 the task key.
 
     key = H( tool_identity || canonical_params || input_digests
-             || env_subset || engine_version )
+             || env_subset || engine_version || output )
 
 PLAN.md sect. 6.4. All five components are here from the first commit,
 because the throwaway spike had four and the missing ones showed up as
 four failures in the Phase 3 perturbation suite before any of this was
-written. See tests/flow/scenarios.py, which is the specification.
+written. See tests/flow/scenarios.py, which is the specification. The
+sixth, the output path, joined on 2026-09-26 (review 2026-09-25, 2.6):
+two tasks with one computation and two outputs are two tasks.
 
 Each component earns its place:
 
@@ -46,13 +48,156 @@ Each component earns its place:
                    which would guarantee a permanent miss
   engine_version   a blunt instrument for when the key's own meaning
                    changes. bumping it invalidates the world
+  output           the path the task writes, so two tasks with the
+                   same computation and different outputs (a duplicate
+                   element in f.map) never share a record
 '''
+import dataclasses
 import hashlib
+import inspect
 import json
+import re
+import sys
 
 ## raise only when the meaning of a key changes, since every cached
-## result in existence stops matching.
-ENGINE_VERSION = '1'
+## result in existence stops matching. 2: the output path joined the
+## key (2026-09-26), so a record made under 1 misses cleanly.
+ENGINE_VERSION = '2'
+
+
+class Unfoldable(ValueError):
+    '''a value the key cannot fold: one whose identity is its address,
+    which no other process shares, or code met where the caller
+    expects a value. the message names the value and where it sat.'''
+
+
+## an address in a repr: the object's identity is where it sits in
+## memory, and a key built on it differs in every process
+_ADDR = re.compile(r' at 0x[0-9a-fA-F]+')
+
+
+def canonical(value, code=None, label='value'):
+    '''one value in the form the key folds it: json-clean, the same in
+    every process, and blind to nothing the action can read (review
+    2026-09-26, 1.1 and 1.2).
+
+    a plain value passes through; a tuple is a list; a dict with
+    string keys keeps them, sorted; a set, and a dict with any other
+    key, is sorted by the repr of its folded members under a tag;
+    bytes are hex; an ndarray is its dtype, shape, and the digest of
+    its bytes (numpy is never imported here, only recognized once
+    the flow has); a dataclass instance is its fields; a module its
+    name; an object with a custom repr its repr; an object with the
+    default repr its class and its state (__dict__ or __slots__).
+    code is what to make of a function, class, method, or callable
+    instance met inside a value, which is code and not a value: it
+    returns a stand-in (the graph names it here and walks it), and
+    without it such a value is refused. what is left, a repr that
+    carries an address, is refused with Unfoldable naming it: a
+    refusal the user reads beats a key that differs per process.
+
+    Args:
+        value   the parameter or constant
+        code    callable(obj) -> stand-in for code met inside the
+                value; None refuses it
+        label   where the value sits, for the refusal
+
+    Returns:
+        the json-clean form
+    '''
+    return _fold(value, code, label, ())
+
+
+def _fold(v, code, label, path):
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    if isinstance(v, (bytes, bytearray)):
+        return {'__bytes__': bytes(v).hex()}
+    if isinstance(v, complex):
+        return {'__complex__': [v.real, v.imag]}
+    if id(v) in path:
+        raise Unfoldable(f'{label}: {_name(v)} refers to itself')
+    path = path + (id(v),)
+    if isinstance(v, (list, tuple)):
+        return [_fold(x, code, f'{label}[{i}]', path)
+                for i, x in enumerate(v)]
+    if isinstance(v, dict):
+        if all(isinstance(k, str) for k in v):
+            return {k: _fold(v[k], code, f'{label}[{k!r}]', path)
+                    for k in sorted(v)}
+        pairs = [[_fold(k, code, f'{label} key {k!r}', path),
+                  _fold(x, code, f'{label}[{k!r}]', path)]
+                 for k, x in v.items()]
+        return {'__dict__': sorted(pairs, key=repr)}
+    if isinstance(v, (set, frozenset)):
+        return {'__set__': sorted((_fold(x, code, label, path) for x in v),
+                                  key=repr)}
+    np = sys.modules.get('numpy')
+    if np is not None and isinstance(v, np.generic):
+        return _fold(v.item(), code, label, path)
+    if np is not None and isinstance(v, np.ndarray):
+        if v.dtype.hasobject:
+            return {'__ndarray__': {'dtype': 'object', 'shape': list(v.shape),
+                                    'items': _fold(v.tolist(), code, label,
+                                                   path)}}
+        h = hashlib.blake2b(v.tobytes(), digest_size=16)
+        return {'__ndarray__': {'dtype': v.dtype.str, 'shape': list(v.shape),
+                                'digest': h.hexdigest()}}
+    if dataclasses.is_dataclass(v) and not isinstance(v, type):
+        out = {'__dataclass__': _name(type(v)),
+               'fields': {f.name: _fold(getattr(v, f.name), code,
+                                        f'{label}.{f.name}', path)
+                          for f in sorted(dataclasses.fields(v),
+                                          key=lambda f: f.name)}}
+        if code is not None:
+            out['class'] = code(type(v))
+        return out
+    if inspect.ismodule(v):
+        return {'__module__': v.__name__}
+    if callable(v):
+        if code is None:
+            raise Unfoldable(f'{label}: {_name(v)} is code, not a value')
+        return code(v)
+    try:
+        r = repr(v)
+    except Exception as exc:                                  # noqa: BLE001
+        raise Unfoldable(f'{label}: {_name(v)} has no repr '
+                         f'({type(exc).__name__})') from None
+    if type(v).__repr__ is not object.__repr__ and not _ADDR.search(r):
+        return {'__repr__': r}
+    state = _state(v)
+    if state is None:
+        raise Unfoldable(
+            f'{label}: {r[:80]} cannot be folded into a task key; give it '
+            f'a repr without an address, make it a dataclass, or keep its '
+            f'state in plain attributes')
+    out = {'__object__': _name(type(v)),
+           'state': _fold(state, code, label, path)}
+    if code is not None:
+        out['class'] = code(type(v))
+    return out
+
+
+def _state(v):
+    '''an object's own attributes, or None when it keeps none.'''
+    d = getattr(v, '__dict__', None)
+    if isinstance(d, dict):
+        return dict(d)
+    out = {}
+    for cls in type(v).__mro__:
+        slots = getattr(cls, '__slots__', ())
+        for s in ((slots,) if isinstance(slots, str) else slots):
+            if hasattr(v, s):
+                out[s] = getattr(v, s)
+    return out or None
+
+
+def _name(obj):
+    '''module.qualname of code or a class, the type's for anything else.'''
+    if not (inspect.isroutine(obj) or inspect.isclass(obj)):
+        obj = type(obj)
+    return f'{getattr(obj, "__module__", "?")}.' \
+           f'{getattr(obj, "__qualname__", getattr(obj, "__name__", "?"))}'
 
 
 def canonical_params(params, defaults=None):
@@ -98,20 +243,23 @@ def tool_identity(tool_id, binary_hash):
 
 
 def key_of_parts(parts):
-    '''sorted-key json so that ordering is never part of the key.'''
-    blob = json.dumps(parts, sort_keys=True, separators=(',', ':'),
-                      default=str).encode()
+    '''sorted-key json so that ordering is never part of the key. the
+    parts are json-clean by construction (canonical folds every
+    value), so nothing falls back to str, whose text may carry an
+    address.'''
+    blob = json.dumps(parts, sort_keys=True, separators=(',', ':')).encode()
     return hashlib.blake2b(blob, digest_size=16).hexdigest()
 
 
 def compute(tool_id, binary_hash, params, defaults, input_digests,
-            allowlist, env, engine_version=ENGINE_VERSION):
+            allowlist, env, engine_version=ENGINE_VERSION, output=None):
     return key_of_parts({
         'engine_version': engine_version,
         'tool':           tool_identity(tool_id, binary_hash),
-        'params':         canonical_params(params, defaults),
+        'params':         canonical(canonical_params(params, defaults)),
         'inputs':         list(input_digests),
         'env':            env_subset(allowlist, env),
+        'output':         output,
     })
 
 
@@ -177,6 +325,8 @@ def explain_difference(old_parts, new_parts, inputs=None):
         out.append('engine_version changed')
     if old_parts.get('env') != new_parts.get('env'):
         out.append('env changed')
+    if old_parts.get('output') != new_parts.get('output'):
+        out.append('the output path changed')
 
     old_t = old_parts.get('tool')
     new_t = new_parts.get('tool')

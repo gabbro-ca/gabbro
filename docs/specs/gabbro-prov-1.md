@@ -1,5 +1,7 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
+Updated 2026-09-26 05:40 MDT
+
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
 the writer, `gb status` amends (phase 4, below), and the schema is
@@ -84,3 +86,13 @@ sidecar predates them) in place and touches nothing else.
   `gabbro.prov/2`.
 - The phase 4 fields above (slurm job id, host, peak rss, per PLAN
   sect. 6.5) landed as additions, not changes, which is the rule.
+- The task key gained a sixth component on 2026-09-26, the output
+  path (`target`), so that two tasks with one computation and two
+  outputs (a duplicate element in `f.map`) are two keys and two
+  records (review 2026-09-25, 2.6); `engine_version` moved to `2`
+  so a record made under `1` misses cleanly. `key` keeps its type
+  and its meaning, the key of the run that produced the bytes; no
+  key of the sidecar changed, and `params` values are the engine's
+  canonical forms (a set sorted under `__set__`, an ndarray as its
+  dtype, shape and digest under `__ndarray__`, and so on), which
+  are additions inside an existing object.

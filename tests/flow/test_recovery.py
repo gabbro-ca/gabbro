@@ -90,8 +90,11 @@ def seed_rsf(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
-    ap.add_argument('--workdir', default='/tmp/rsf-flowrecover')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     args = ap.parse_args()
+    auto = args.workdir is None
+    if auto:
+        args.workdir = tempfile.mkdtemp(prefix='gb-flowrecover-')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -200,6 +203,36 @@ def main():
     check('the packed header is untouched', spikes.exists()
           and b'in="stdin"' in spikes.read_bytes())
 
+    ## a header the library reads is a header the walk reads (review
+    ## 2026-09-26, 1.5): in= on a line with other keys, and in= in
+    ## single quotes, both open with gbattr and are both in place,
+    ## not unreadable and not detached, which --remove would delete.
+    for label, name, rewrite in (
+            ('mid-line', 'one.rsf',
+             lambda ls: [' '.join(l for l in ls if not l.startswith('#'))]),
+            ('single-quoted', 'two.rsf',
+             lambda ls: [l.replace('in="', "in='").replace('@"', "@'")
+                         for l in ls])):
+        hdr = work / name
+        tool('spike', 'n1=10', 'pack=n', out=hdr)
+        hdr.write_text('\n'.join(rewrite(hdr.read_text().splitlines()))
+                       + '\n')
+        p = run('attr', str(hdr))
+        check(f'a header with {label} in= opens', p.returncode == 0, p.stderr)
+        p = run('orphans')
+        line = next((l for l in p.stdout.splitlines() if name in l), '')
+        check(f'a header with {label} in= is in place',
+              'stale' in p.stdout and '0 stale' in p.stdout
+              and not line.startswith(('unreadable', 'detached')),
+              p.stdout)
+        p = run('orphans', '--remove')
+        check(f'--remove leaves a header with {label} in= its binary',
+              'removed 0 stale' in p.stdout and len(binaries()) == 1,
+              p.stdout)
+        hdr.unlink()
+        run('orphans', '--remove')
+    check('the in= parsing headers are cleared away', not binaries())
+
     ## what is under the root and should not be: a header is work in
     ## scratch (misplaced), anything else is not gabbro's (foreign).
     ## neither is ever removed.
@@ -282,6 +315,20 @@ def main():
           'header history, no sidecar' in p.stdout
           and 'window' in p.stdout and 'seed.rsf' in p.stdout, p.stdout)
 
+    ## a parameter value holding ' < ' (review 2026-09-26, E27): the
+    ## input list is what follows the last ' < ' that reads as names.
+    expr = fdir / 'expr.rsf'
+    expr.write_bytes(
+        b'# math 0.0.0 expr="a < b" < seed.rsf\n'
+        b'# clip 0.0.0 clip:1 < -\n'
+        b'n1=6\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+        b'\x0c\x0c\x04' + struct.pack('<6f', *range(1, 7)))
+    p = run('lineage', 'expr.rsf', cwd=fdir)
+    heads = [l.split()[0] for l in p.stdout.splitlines()]
+    check('lineage reads the input past a parameter holding " < "',
+          heads == ['seed.rsf', 'expr.rsf'] and 'math|clip' in p.stdout,
+          p.stdout)
+
     p = run('lineage', 'seed.rsf', cwd=fdir)
     check('a raw file is one line, raw', p.stdout.strip().count('\n') == 0
           and 'raw' in p.stdout, p.stdout)
@@ -298,6 +345,8 @@ def main():
 
     shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nrecovery: {checks} checks, {len(fails)} failed')
+    if auto and not fails:
+        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

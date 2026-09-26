@@ -101,8 +101,11 @@ def build_flow(work, build, dd_params):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
-    ap.add_argument('--workdir', default='/tmp/rsf-realtool')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     args = ap.parse_args()
+    auto = args.workdir is None
+    if auto:
+        args.workdir = tempfile.mkdtemp(prefix='gb-realtool-')
 
     build = Path(args.build).absolute()
     if not (build / 'gbdd').exists():
@@ -222,6 +225,8 @@ def main():
           str(stale))
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
+    if auto and not fails:
+        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 
