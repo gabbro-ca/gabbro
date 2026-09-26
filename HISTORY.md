@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `104e3ce` (2026-09-26) segy: a word float32 cannot hold exactly is refused, never rounded
 - `22ea673` (2026-09-26) fft3: a zero centred origin is written as 0, never -0
 - `9db88ff` (2026-09-26) Merge fix-io: the python readers, the converter, the gates, ci, packaging and the stale claims
 - `0208339` (2026-09-26) tests: g04 probes gbps with an entry the stricter check_docs accepts
