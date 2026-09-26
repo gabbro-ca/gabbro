@@ -1,6 +1,6 @@
 # The software paper, draft
 
-Updated 2026-09-26 11:51 MDT
+Updated 2026-09-26 11:57 MDT
 
 This directory holds a draft of the project's software paper in the
 form the Journal of Open Source Software (JOSS) asks for: `paper.md`
@@ -64,10 +64,12 @@ Every number in the paper, and where it was checked on 2026-09-26:
   2026-09-26 11:51 MDT). A corresponding author is not yet named; Shragge's
   affiliation is ADR 0005's "Colorado School of Mines" and nothing
   more.
-- `paper.bib` entries the repository does not complete: `fomel2013`
-  (title, volume, pages, DOI and full author list absent; `PLAN.md`
-  gives "Fomel et al., *JORS* 2013"), and `slurm` and `numpy` (no
-  citation anywhere in the tree).
+- `paper.bib` is the maintainer's (2026-09-26 11:57 MDT): every entry
+  completed and checked against its publisher, DOI registry, standards
+  body or upstream repository, `fomel2013`, `slurm` and `numpy`
+  included. One entry stays marked UNVERIFIED in the file:
+  `shragge2026`, whose report number, URL and file-name spelling are
+  still to be confirmed.
 - The framing. `PLAN.md` sect. 1.5 asks that user-facing text not
   call the project a rewrite of the other package; the paper names
   it as the package whose processing model this one keeps, and the
