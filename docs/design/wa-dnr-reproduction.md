@@ -158,7 +158,10 @@ bins 131 at 50 m from 0 (`off9` against `ZZ9off`). The amplitude
 scale differs by a constant of order $10^{-6}$ (ours smaller):
 the balance (`scale axis=1`, unit peak per trace, against the
 deliverable's `tbal`) and the deconvolution's normalisation are
-where it sits; a constant, to be pinned with the full run.
+where it sits; a constant, to be pinned with the full run. (Pinned
+by the full run: 3.1e-5 with a factor-two spread across pairs, job
+1996478 of 2026-09-20; `docs/phase-7-evidence.md` sect. 4. Noted
+2026-09-25.)
 
 What the flow found on the way, each now a decision in its spec:
 the engine's named-input rule (core, landed); the two-byte SEG-Y
