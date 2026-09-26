@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6dbb016` (2026-09-26) tests: the review's independent fixtures run in make check and ci
 - `35b4436` (2026-09-26) tests: offgather gets an independent line, worked by hand
 - `4074838` (2026-09-26) Merge review-response: when the review scripts ran
 - `bef1b27` (2026-09-26) Merge review-response: the response to the internal review of 2026-09-26
