@@ -1,5 +1,7 @@
 # RSF v1 (specification, in progress)
 
+Updated 2026-09-26 02:58 MDT
+
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
 third pass on writer conventions (2026-08-17). Known gaps are
@@ -313,13 +315,59 @@ prose command line with a timestamp, whose `key=value` tokens do
 parse and are overridden by later bindings); this section describes
 gabbro's files only, and readers need no knowledge of either form.
 
+## The two readers on hostile headers (gabbro convention, 2026-09-26)
+
+Two implementations read this format, `src/libgb/` in C and
+`python/gabbro/io/rsf.py`, and `tests/io/crosscheck.py` holds them
+to each other on a corpus of hostile headers (the 2026-09-26 review,
+sect. 5.4). The rules below are what the C reader does and what the
+python reader matches; where a rule is a refusal, both sides refuse.
+
+- A line ends at `\n` and at nothing else. A carriage return, a
+  form feed, a vertical tab or the C1 NEL inside a quoted value
+  stays inside it.
+- A key is a run of `[A-Za-z0-9_]` less any leading digits, starting
+  where no key character precedes it: `9abc=5` binds `abc`,
+  `a9abc=5` binds `a9abc`. A key of 256 characters or more is prose.
+  Blanks (space, tab) may sit on either side of the `=`. A bare value
+  runs to the next C-locale whitespace.
+- The header is decoded as UTF-8, with latin-1 as the fallback for
+  bytes that are not UTF-8; both writers emit UTF-8.
+- A NUL byte anywhere in the header is a refusal by name. (The C
+  reader's strings cut the token at the NUL; its refusal by name is
+  pending on its own branch.)
+- The header is buffered in 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A
+  packed header must fit there together with its three separator
+  bytes; a split header file longer than that is parsed by the C
+  reader only up to the cap, and refused by the python reader by
+  name. (The C reader's message for the packed case still names a
+  missing key; the sentence is pending on its own branch.)
+- An `n<i>` value that is not an integer, does not fit a 32-bit
+  integer, or is negative is refused by name by the python reader.
+  The C reader does not count such a key as an axis and falls back
+  to 1, after which the size guard refuses the file.
+- `esize` is recorded and not used for reading: the data format
+  fixes the element width. A positive `esize` that disagrees with
+  the format's width is refused by name (python) or trips the size
+  guard (C, which trusts it). A non-integer or non-positive `esize`
+  is ignored by both. Which side changes is a pending ruling.
+- A binary of measurable size holds exactly the bytes the header
+  declares, neither fewer nor more; ASCII binaries are not measured.
+- The python writer refuses `data_format="ascii_float"` by name;
+  only the C tools write it.
+
 ## Remaining known gaps
 
 - `native_uchar` and other integer-byte formats.
 - `.datapath` file semantics.
-- Non-ASCII UTF-8 in string values. (Embedded quotes and backslashes
-  are covered by the section above.)
-- Binary size edge cases (empty, exactly one element, very large).
+- Non-ASCII in string values: the readers agree on UTF-8 (the
+  section above); `gbin --json` still passes a latin-1 byte through
+  unescaped, so its output is not JSON for such a label (the
+  2026-09-26 review, F17; pending on the C side).
+- A short `ascii_float` binary reads to its end in the C tools and
+  is refused by the python reader (F16; pending on the C side).
+- Binary size edge cases beyond the exact guard above (exactly one
+  element, very large).
 
 None of these are blocking a Phase 1 reader; they can be
 addressed as issues surface.
