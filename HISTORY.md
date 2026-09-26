@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3626f04` (2026-09-26) repro: empty mirror directories above a removed scratch tree go too; small docs
 - `34462ac` (2026-09-26) repro: refuse a raw input or a parameter path that climbs out of the flow directory
 - `5e6d868` (2026-09-26) repro: say the file for a file, and name the part of a split output that truly differs
 - `a505691` (2026-09-26) lineage: no plan verdict in its drawings, an aligned listing, straight edges straight
