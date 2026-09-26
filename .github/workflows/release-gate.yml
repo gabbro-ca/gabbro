@@ -1,0 +1,29 @@
+## the release gate, PLAN.md phase 10.
+##
+## tags only, and deliberately separate from ci.yml. putting this in
+## ci.yml would have run the whole suite a second time on a tree main
+## had already tested, and github's docs do not say whether that
+## workflow's paths-ignore is evaluated for a tag push, which would
+## have left the gate's behaviour on a markdown-only tag unknown.
+## nothing is filtered here, so the gate always runs.
+##
+## it checks what must not be in a tagged release. CLAUDE.md is a
+## private working aid for agent sessions while the repo is private;
+## it is not project documentation and must not ship. see PLAN.md
+## phase 10 and the banner at the top of the file itself.
+
+name: release gate
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  no-temporary-files:
+    name: no temporary files in a tagged release
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: CLAUDE.md is absent (PLAN sect. phase 10)
+        run: test ! -e CLAUDE.md
