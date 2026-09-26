@@ -8,7 +8,7 @@
 (`side=` in `ellipticity`), ADR 0054 (D2), ADR 0057 (two-station
 D2); `docs/design/critic-review-2026-09-25.md` finding 3.10
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:20 MDT
 
 Backfilled on 2026-09-26 from `docs/specs/surface-wave-v1.md` sect. 9
 D1, "RULED 2026-09-24, the maintainer: the default serves the passive
@@ -57,3 +57,8 @@ from the ellipticity consumer.
 - The external review of 2026-09-25 reports that `side=` is read as
   the lag branch and that `dispersion` ignores the time origin
   (finding 3.10, queued for work).
+- Amended 2026-09-26 11:20 MDT: the parameter is `offsets=`, the maintainer's
+  ruling of 2026-09-26 (`docs/design/critic-review-2026-09-26.md`
+  sect. 9a, item 23), since its values are the offset's sign; `side=`
+  is kept as an alias, so a flow that says `side=` works unchanged
+  and one that says both is refused as a parameter given twice.

@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-09-26 11:47 MDT
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -86,23 +86,27 @@ pass.
 
 It is wired into `make exampleflows` (part of `make check`), the
 c-core job of `ci.yml`, which runs on every push, and `nightly.yml`,
-which runs it on each toolchain every night. `make exampleflows` on
-a four-core Linux machine, after `make -j4`, printed:
+which runs it on each toolchain every night. Without numpy or
+matplotlib the gate skips out loud; the two workflows pass
+`--require-deps`, which makes that a failure, so a runner that lost
+its packages cannot pass by skipping. `make exampleflows` on a
+four-core Linux machine, after `make -j4`, printed:
 
 ```
 ok: self-test: 6 wrong commands refused, one right one accepted.
 ok: flow self-test: 5 broken examples failed at the step that catches each, one sound one passed.
-ok   deconvolution        0.9 s  (plan 0.1, run 0.2, check 0.2, idle 0.2, repro 0.2)
-ok   dip_smoothing        2.6 s  (plan 0.1, run 1.1, check 0.2, idle 0.2, repro 1.1)
-ok   fk_3d                0.8 s  (plan 0.1, run 0.2, check 0.1, idle 0.2, repro 0.2)
-ok   gain_agc             2.1 s  (plan 0.1, run 0.8, check 0.1, idle 0.2, repro 0.9)
-ok   segy_roundtrip       1.7 s  (plan 0.1, run 0.6, check 0.1, idle 0.2, repro 0.6)
-ok   shot_gather          2.2 s  (plan 0.2, run 0.8, check 0.1, idle 0.2, repro 0.9)
-ok   slant_stack          2.3 s  (plan 0.2, run 0.9, check 0.1, idle 0.2, repro 1.0)
-ok   smooth_vs_filter     2.3 s  (plan 0.1, run 0.8, check 0.2, idle 0.2, repro 0.9)
-ok   spectra              2.5 s  (plan 0.1, run 1.0, check 0.1, idle 0.2, repro 1.0)
-ok   velocity_analysis    3.4 s  (plan 0.1, run 1.4, check 0.1, idle 0.2, repro 1.5)
-flow examples: 10 run, 0 failed, 20.9 s
+ok: a missing dependency skips the flows out loud, and fails them under --require-deps.
+ok   deconvolution        1.0 s  (plan 0.2, run 0.2, check 0.1, idle 0.2, repro 0.3)
+ok   dip_smoothing        2.8 s  (plan 0.2, run 1.1, check 0.2, idle 0.2, repro 1.1)
+ok   fk_3d                0.9 s  (plan 0.2, run 0.2, check 0.1, idle 0.2, repro 0.2)
+ok   gain_agc             2.2 s  (plan 0.2, run 0.9, check 0.1, idle 0.2, repro 0.9)
+ok   segy_roundtrip       1.8 s  (plan 0.1, run 0.7, check 0.2, idle 0.2, repro 0.6)
+ok   shot_gather          2.4 s  (plan 0.2, run 0.8, check 0.2, idle 0.3, repro 0.9)
+ok   slant_stack          2.6 s  (plan 0.2, run 1.0, check 0.2, idle 0.2, repro 1.0)
+ok   smooth_vs_filter     2.2 s  (plan 0.2, run 0.8, check 0.2, idle 0.2, repro 0.9)
+ok   spectra              2.8 s  (plan 0.2, run 1.1, check 0.2, idle 0.2, repro 1.1)
+ok   velocity_analysis    3.9 s  (plan 0.2, run 1.5, check 0.2, idle 0.4, repro 1.6)
+flow examples: 10 run, 0 failed, 22.5 s
 ```
 
 ## Adding an example

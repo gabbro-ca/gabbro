@@ -534,20 +534,30 @@ def test_refusals(tmp_path):
 def test_fresh_write(tmp_path):
     ## a fresh write with no table and no text: minimal headers, a
     ## generated textual header, rev 1 stamp, and a clean read-back.
+    ## float data is code 5, IEEE, bit for bit; code 1 only when the
+    ## reel says it was read so or fmt=1 asks (F1, ruled 2026-09-26).
     data = np.arange(12, dtype=np.float32).reshape(3, 4) / 7.0
     path = tmp_path / 'fresh.sgy'
     segy.write(path, data, reel={'hdt': 2000})
     f = segy.open(path)
     check(f.revision == (1, 0), 'fresh write is not stamped rev 1')
-    check(f.format == 1, 'fresh float write is not ibm')
+    check(f.format == 5, f'fresh float write is format {f.format}, not 5')
     check(f.ns == 4 and f.ntraces == 3, 'fresh geometry wrong')
     check((f.headers[:, 0] == [1, 2, 3]).all(), 'minimal tracl wrong')
     check((f.headers[:, 38] == 4).all() and
           (f.headers[:, 39] == 2000).all(), 'minimal ns or dt wrong')
-    err = np.abs(f.data.astype(np.float64) - data.astype(np.float64))
-    check((err <= np.abs(data) * 2.0 ** -21).all(),
-          'fresh ibm write lost more than hex alignment')
+    check(np.array_equal(f.data.view(np.uint32), data.view(np.uint32)),
+          'fresh ieee write is not bit for bit')
     check('END TEXTUAL HEADER' in f.text(), 'generated text missing')
+    for how, reel, fmt in (('asked', {'hdt': 2000}, 1),
+                           ('read', {'hdt': 2000, 'format': 1}, None)):
+        ipath = tmp_path / f'fresh_ibm_{how}.sgy'
+        segy.write(ipath, data, reel=reel, fmt=fmt)
+        g   = segy.open(ipath)
+        err = np.abs(g.data.astype(np.float64) - data.astype(np.float64))
+        check(g.format == 1 and (err <= np.abs(data) * 2.0 ** -21).all(),
+              f'ibm {how}: format {g.format}, or lost more than hex '
+              f'alignment')
 
     ## int data defaults to format 2 and reads back exactly.
     idata = np.arange(-6, 6, dtype=np.int32).reshape(3, 4)

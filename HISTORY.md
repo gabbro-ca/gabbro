@@ -82,16 +82,29 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d0c0036` (2026-09-26) gates: the new self-tests remove their throwaway trees
 - `1c2975e` (2026-09-26) Merge paper-bib: the maintainer's bibliography
 - `d1bf094` (2026-09-26) docs: the paper's bibliography, completed and checked by the maintainer
+- `b2293f7` (2026-09-26) docs: the axis-ordering guide shows a failed create block leaving nothing
+- `c90fdbc` (2026-09-26) headers: GIT_AUTHOR_NAME names a new file's author too, and the tutorials give one
 - `07aa890` (2026-09-26) Merge paper-orcid: the ORCIDs and the author order
 - `0fce6f1` (2026-09-26) docs: the paper's ORCIDs and author order, from the maintainer
 - `e8dc918` (2026-09-26) docs: the triage records rulings 1 to 4 landed
+- `ddc0943` (2026-09-26) libgb: the short-binary refusal gives its counts before the binary's path
+- `e3e88d0` (2026-09-26) examples: --require-deps makes a missing numpy or matplotlib fail the flows
 - `4560d1c` (2026-09-26) Merge rulings-engine: rulings 1 to 4 (E8, E14, E19, E25) and the engine follow-ups
+- `81833af` (2026-09-26) gates: the name gate allows nightly.yml by path, like ci.yml
+- `12ebeb8` (2026-09-26) libgb: the short-binary refusal names the header file, as gbin does
+- `3779c75` (2026-09-26) io: a failed rsf.create block leaves no file of zeros behind
+- `15c0927` (2026-09-26) gates: check_no_m8r reads the files git tracks, not a run's outputs
 - `373ed6e` (2026-09-26) docs: tutorial 5, the provenance guide and the migration guide show what the engine now prints
+- `67c18f9` (2026-09-26) headers: the author is the file's own or git's, and the stamper keeps layout
 - `3626f04` (2026-09-26) repro: empty mirror directories above a removed scratch tree go too; small docs
+- `81959c5` (2026-09-26) tests: the tool count comes from the registry, so a new tool needs no edit
 - `34462ac` (2026-09-26) repro: refuse a raw input or a parameter path that climbs out of the flow directory
+- `2117927` (2026-09-26) ci: the dco job checks pushes too, merges included, and refuses AI credit
 - `5e6d868` (2026-09-26) repro: say the file for a file, and name the part of a split output that truly differs
+- `317ebcf` (2026-09-26) ci: a venv per job for every job that installs python packages
 - `a505691` (2026-09-26) lineage: no plan verdict in its drawings, an aligned listing, straight edges straight
 - `6426cc6` (2026-09-26) lineage: resolve recorded inputs against the directory the flow ran in
 - `d583658` (2026-09-26) plan: an output whose sidecar is lost is a reason to rebuild
@@ -100,22 +113,28 @@ Newest entries appear at the top of each section.
 - `13dd22f` (2026-09-26) plan: a task over several rebuilding inputs names every upstream
 - `92d3887` (2026-09-26) why: name the allowlisted variable that moved, and hide a secret's value
 - `0bd39d1` (2026-09-26) docs: the resources guide and tutorial 3 show the queue as it now reads, from a real run
+- `8986892` (2026-09-26) dispersion: offsets= names the branch, with side= kept as an alias
 - `3ec8daa` (2026-09-26) Merge adr-0049-rename: norm=whiten, as ruled
 - `4593d0f` (2026-09-26) docs: ADR 0049 records the rename of norm=coherency to norm=whiten, as ruled
 - `c436b4a` (2026-09-26) slurm: what a task's Resources states rides the sbatch command line
 - `4f30a47` (2026-09-26) docs: the stale spec records the ADR backfill found, corrected by dated notes
 - `fd86940` (2026-09-26) docs: passive main green on the card; the H5 cause and fix recorded
 - `249f551` (2026-09-26) proc: under salloc the allocation's per-node count bounds the local budget
+- `a835907` (2026-09-26) dispersion: norm=n divides by the live count too
 - `7bfed50` (2026-09-26) status: read the queue for the process's user, and expand sacct's compressed array rows
 - `ccf219b` (2026-09-26) pickdisp: unpick a column whose group arrival passes the last lag (ruling 18)
 - `242fc89` (2026-09-26) pickdisp: tier 2's early exit within half the local cycle jump (ruling 17)
 - `967e94f` (2026-09-26) clean: never walk into a subdirectory that holds another flow
+- `561130a` (2026-09-26) io: a float cube that did not come from SEG-Y is written as IEEE
 - `27f0468` (2026-09-26) pickdisp: qfloor= drops a tier 1 pair under a user-set quality floor, off by default (ruling 14)
 - `725d6fe` (2026-09-26) flow: a path the action reads inside the flow's tree keys relatively
 - `0a27fc9` (2026-09-26) docs: qc-chain D8 settled, the code's hard step at the RMS crossing is the anchor (ruling 12)
 - `f9a55f2` (2026-09-26) raytomo: epsmode=lcurve is the default (ruling 20)
+- `f4eaf24` (2026-09-26) tests/reviews: n11 holds stack's count=live mode to the live-trace rms
 - `f6d1e99` (2026-09-26) docs: gb plan may write the work directory's cache and nothing else
+- `bf4ef5d` (2026-09-26) stack: count=live leaves dead samples out of mean, rms, and median
 - `15d2ac0` (2026-09-26) slurm: the job manifest carries the planned inputs, and the worker holds the task to them
+- `cafaec3` (2026-09-26) cli: a parameter given twice is refused, naming both values
 - `cb83aba` (2026-09-26) orphans: --remove reads every header first, and deletes only with --yes
 - `204b7ee` (2026-09-26) flow: the identity walk follows any file that is not the environment
 - `2ee9144` (2026-09-26) Merge ruling-32: sign-off on merges, no AI co-authors, and --help, as ruled

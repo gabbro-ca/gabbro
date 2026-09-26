@@ -50,10 +50,13 @@ claim on its outputs and exits nonzero when the claim fails; `gb plan
 repro`, which must exit 0, every target reproduced bit for bit. The
 first step to fail fails the example, reported with its stderr, and
 its directory is kept. The examples need numpy and matplotlib, and
-the mode is skipped out loud without them, as the plot suite is.
+the mode is skipped out loud without them, as the plot suite is;
+--require-deps makes a missing one a failure instead, so a ci runner
+that lost its packages cannot pass by skipping.
 
     scripts/test_examples.py --build build-make [--tool window]
     scripts/test_examples.py --build build-make --flows examples [--only NAME]
+    scripts/test_examples.py --build build-make --flows examples --require-deps
     scripts/test_examples.py --self-test      prove both gates can fail
 '''
 import argparse
@@ -272,10 +275,17 @@ def flow_dirs(root, only=None):
     return [d for d in dirs if only is None or d.name == only]
 
 
-def run_flows(build, root, only=None, timeout=FLOW_TIMEOUT):
+def run_flows(build, root, only=None, timeout=FLOW_TIMEOUT,
+              require_deps=False, deps=FLOW_DEPS):
     '''every example under root through run_flow_example, one line
-    each, then the summary; 1 when any failed or none was found.'''
-    missing = [m for m in FLOW_DEPS if importlib.util.find_spec(m) is None]
+    each, then the summary; 1 when any failed or none was found. a
+    missing dependency skips out loud, or, under require_deps, fails.'''
+    missing = [m for m in deps if importlib.util.find_spec(m) is None]
+    if missing and require_deps:
+        print(f'flow examples: FAILED ({" and ".join(missing)} not '
+              f'installed, and --require-deps says a skip is a failure: '
+              f'pip install {" ".join(missing)})', file=sys.stderr)
+        return 1
     if missing:
         print(f'flow examples: SKIPPED ({" and ".join(missing)} not '
               f'installed; the examples read their outputs with numpy and '
@@ -413,12 +423,29 @@ def flow_self_test(build):
                        f'\n  {r["detail"]}')
     finally:
         shutil.rmtree(root, ignore_errors=True)
+    ## a missing dependency skips out loud, and fails under
+    ## --require-deps, before any example is looked for.
+    with open(os.devnull, 'w') as null:
+        out, err = sys.stdout, sys.stderr
+        sys.stdout = sys.stderr = null
+        try:
+            skip = run_flows(build, root, deps=('gb_no_such_module',))
+            need = run_flows(build, root, deps=('gb_no_such_module',),
+                             require_deps=True)
+        finally:
+            sys.stdout, sys.stderr = out, err
+    if (skip, need) != (0, 1):
+        bad.append(f'a missing dependency: exit {skip} without '
+                   f'--require-deps (want 0, a skip), {need} with it '
+                   f'(want 1)')
     for b in bad:
         print(f'FAIL flow self-test: {b}', file=sys.stderr)
     if bad:
         return 1
     print(f'ok: flow self-test: {len(FLOW_SELF_TEST) - 1} broken examples '
           f'failed at the step that catches each, one sound one passed.')
+    print('ok: a missing dependency skips the flows out loud, and fails '
+          'them under --require-deps.')
     return 0
 
 
@@ -443,6 +470,9 @@ def main():
                     metavar='S', help='with --flows: the most one step of '
                                       'one example may take (default: '
                                       '%(default)s)')
+    ap.add_argument('--require-deps', action='store_true',
+                    help='with --flows: a missing numpy or matplotlib '
+                         'fails the gate instead of skipping it')
     args = ap.parse_args()
 
     root  = Path(args.root).resolve() if args.root else repo_root
@@ -456,7 +486,7 @@ def main():
         return 1 if rc_tool or rc_flow else 0
     if args.flows:
         return run_flows(build, Path(args.flows).resolve(), args.only,
-                         args.timeout)
+                         args.timeout, args.require_deps)
 
     total = failed = 0
     for toml_path in sorted(root.glob('tools/*/tool.toml')):

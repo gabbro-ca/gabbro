@@ -30,7 +30,9 @@ dropped. Named binary reel fields ride the cube as segy_ keys, so
 nothing is lost by default; the textual headers are prose,
 dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
-writes big-endian rev 1 unless the segy_ keys say otherwise. The
+writes big-endian rev 1 unless the segy_ keys say otherwise, with
+float samples as IEEE (format 5, exact) unless the cube was read
+from SEG-Y as IBM (format 1) or format= asks for another. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
@@ -52,7 +54,7 @@ samples are converted.
 | `text=` | string | `-` | the 3,200-byte textual header as ascii text: a dump destination when reading, a source when writing |
 | `xtext=` | string | `-` | the extended textual records, 40 lines each: a dump destination when reading, a source when writing |
 | `bin=` | string | `-` | reading only: dump the binary reel header, by name, to this file |
-| `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key of the cube, else 1 (IBM) for float and 2 for int |
+| `format=` | int | `-` | writing segy: the data sample format code; unset, the segy_format key a SEG-Y read left on the cube, else 5 (IEEE, exact) for float and 2 for int; 1 (IBM) rounds a float32 no IBM word holds |
 | `endian=` | enum | `-` | reading segy: force big or little; unset, the rev 2 constant then the format code settle it |
 | `d1=` | float | `-` | reading segy: the sample interval in seconds, for a file that states none |
 | `chunk=` | string | `-` | writing zarr: samples per chunk, a comma list in RSF axis order; unset means automatic chunking, chosen by size alone. the ChunkStore spec's Choosing chunks paragraph says how to pick |
@@ -61,7 +63,7 @@ samples are converted.
 
 Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
 
-**A cube goes to SEG-Y (IBM floats) and comes back exact**
+**A cube goes to SEG-Y (IEEE floats, the default) and comes back exact**
 
 ```sh
 gbspike n1=4 n2=3 mag=2.5 pack=y > line.rsf && gbconvert from=rsf to=segy line.rsf line.sgy && gbconvert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && gbdisfil < back.rsf

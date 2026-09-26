@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-09-26 10:44 MDT
+Updated 2026-09-26 12:11 MDT
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -17,7 +17,7 @@ reference binaries show, verified black-box during development.
   `... | gbcat axis=2 - b.rsf`.
 - **`reverse` flips axis 1 by default** (`which=1`); the reference
   default is axis 2. Say `which=` explicitly when porting.
-- **`stack` takes one `op=` enum**, `op=mean|sum|rms|min|max|prod`,
+- **`stack` takes one `op=` enum**, `op=mean|sum|rms|min|max|prod|median`,
   in place of the `norm=/rms=/min=/max=/prod=` flag family. The
   default is the same mean over axis 2.
 - **`scale` refuses `dscale=` and `axis=` together**; the reference
@@ -325,10 +325,12 @@ reference binaries show, verified black-box during development.
 - **IBM floats round trip byte for byte** for every word the
   standard allows, and the reader counts and reports the words it
   had to correct (dirty zeros, unnormalized fractions) instead of
-  fixing them silently. The other direction is not exact: a fresh
-  float cube written with the default code 1 is rounded to IBM's 24
-  fraction bits after hex alignment, and the converter says so on
-  stderr; `format=5` writes IEEE and loses nothing.
+  fixing them silently. The other direction is not exact, so a
+  float cube that did not come from SEG-Y is written as code 5
+  (IEEE) by default and loses nothing; code 1 is written only for a
+  cube read as code 1 or under `format=1`, and then a value no IBM
+  word holds is rounded to IBM's 24 fraction bits after hex
+  alignment.
 - **`grey`, `wiggle`, and `graph` write picture files directly**
   (`out=fig.png`, `.pdf`, `.svg`); there is no vplot, no `sfpen`,
   and no window, ever (PLAN sect. 5.7). A call with no named

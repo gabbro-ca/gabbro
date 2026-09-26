@@ -1,6 +1,6 @@
 # SEG-Y round trips
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-09-26 11:10 MDT
 
 We convert a cube to SEG-Y and back with `convert`: IEEE floats come
 back bit for bit, IBM floats come back rounded by no more than the
@@ -30,9 +30,10 @@ magnitudes spread evenly in $\log_{10}$ over six decades, from a
 seeded generator, so the IBM conversion meets every exponent.
 `convert` reads and writes named files, never pipes, so it runs as
 plain tasks, registered once with `f.tool(resolve('convert'))`: the
-cube to SEG-Y with IBM floats (format 1, the default for fresh float
-data) and with IEEE floats (`format=5`), each back to RSF, and the
-IBM cube read back written to SEG-Y a second time.
+cube to SEG-Y with IEEE floats (format 5, the default for a cube
+that did not come from SEG-Y) and with IBM floats (`format=1`, asked
+for), each back to RSF, and the IBM cube read back written to SEG-Y
+a second time, as format 1 again because it was read so.
 
 Reading SEG-Y takes `hdr=none`, which states that the trace header
 table is dropped. A task has one output, and the table is a second
@@ -66,10 +67,11 @@ ok   SEG-Y, RSF, SEG-Y: ibm-again.sgy is ibm.sgy byte for byte: True
   binary reel headers, then per trace a 240-byte header and its
   samples, four bytes each:
   $3600 + 24 \times (240 + 4 \times 500) = 57360$ bytes.
-- **IEEE floats are exact.** Format 5 is the samples' own encoding,
-  so they come back bit for bit, and so do the axes; the cube was
-  made with the trace axis a SEG-Y read gives back ($d_2 = 1$,
-  $o_2 = 0$, per [the SEG-Y spec](../../docs/specs/segy-v1.md)).
+- **IEEE floats are exact.** Format 5 is the samples' own encoding
+  and the default, so they come back bit for bit, and so do the
+  axes; the cube was made with the trace axis a SEG-Y read gives
+  back ($d_2 = 1$, $o_2 = 0$, per
+  [the SEG-Y spec](../../docs/specs/segy-v1.md)).
 - **IBM floats round, within the format's precision.** An IBM single
   has a 24-bit fraction normalized in hexadecimal, so it keeps at
   least 21 significant bits, and the writer rounds to nearest: no

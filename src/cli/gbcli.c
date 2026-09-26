@@ -97,11 +97,36 @@ static int flag_key(gb_args *a, const char *key, const char *val,
     return 1;
 }
 
+/* an alias row (type "alias") is another name for the parameter its
+ * default slot names: it binds as that one, so the tool reads one key
+ * and the stamp carries one name. anything else is itself. */
+static const gb_param *resolve(const gb_tool *tool, const gb_param *p)
+{
+    if (p != NULL && strcmp(p->type, "alias") == 0)
+        return gb_param_find(tool, p->def);
+    return p;
+}
+
+/* the alias of key in the tool's table, when it has one. */
+static const char *alias_of(const gb_tool *tool, const char *key)
+{
+    int i;
+
+    for (i = 0; tool != NULL && i < tool->nparams; i++) {
+        const gb_param *p = &tool->params[i];
+
+        if (p->name != NULL && strcmp(p->type, "alias") == 0 &&
+            strcmp(p->def, key) == 0)
+            return p->name;
+    }
+    return NULL;
+}
+
 /* a bool parameter is a flag: it takes no value. anything else takes
  * the next argument. an unknown name is neither, and is refused. */
 static int takes_no_value(const gb_tool *tool, const char *name)
 {
-    const gb_param *p = gb_param_find(tool, name);
+    const gb_param *p = resolve(tool, gb_param_find(tool, name));
 
     return p != NULL && strcmp(p->type, "bool") == 0;
 }
@@ -116,6 +141,25 @@ static int reject_unknown(const gb_tool *tool, const char *name,
     if (gb_param_find(tool, name) != NULL) return 0;
     return gb_error_set(err, GB_E_USAGE,
                         "no option named '%s'. try --help", name);
+}
+
+/* a key bound twice is refused, naming both values: a repeat is a
+ * typo more often than an override (the 2026-09-26 review, U21). a
+ * key and its alias are one key. */
+static int set_once(gb_args *a, const gb_tool *tool, const char *key,
+                    const char *val, gb_error *err)
+{
+    const char *had   = gb_dict_get(&a->opt, key);
+    const char *alias = alias_of(tool, key);
+
+    if (had != NULL && alias != NULL)
+        return gb_error_set(err, GB_E_USAGE, "%s= is given twice, as %s "
+                            "and as %s (%s= is another name for it); say "
+                            "it once", key, had, val, alias);
+    if (had != NULL)
+        return gb_error_set(err, GB_E_USAGE, "%s= is given twice, as %s "
+                            "and as %s; say it once", key, had, val);
+    return gb_dict_set(&a->opt, key, val, 0, err);
 }
 
 /* one binding, whichever grammar spelled it: the name is held to the
@@ -134,7 +178,12 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
                             "binary separator; a value is one line", key);
     rc = flag_key(a, key, val, err);
     if (rc != 0) return rc < 0 ? -1 : 0;
-    return gb_dict_set(&a->opt, key, val, 0, err);
+    {
+        const gb_param *p = gb_param_find(tool, key);
+
+        if (p != NULL && strcmp(p->type, "alias") == 0) key = p->def;
+    }
+    return set_once(a, tool, key, val, err);
 }
 
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
@@ -179,7 +228,7 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
 
             if (i + 1 >= argc)
                 return gb_error_set(err, GB_E_USAGE, "%s needs a value", s);
-            if (gb_dict_set(&a->opt, key, argv[++i], 0, err) != 0) return -1;
+            if (set_once(a, tool, key, argv[++i], err) != 0) return -1;
             continue;
         }
         if (is_long_opt(s)) {
@@ -872,18 +921,26 @@ void gbcli_describe(const gb_tool *tool)
     fputs(",\"params\":[", stdout);
     for (i = 0; tool != NULL && i < tool->nparams; i++) {
         const gb_param *p = &tool->params[i];
+        const gb_param *t;
+        int             al;
 
         if (p->name == NULL) continue;
+        t  = resolve(tool, p);
+        al = t != p;
         if (i > 0) fputc(',', stdout);
         fputs("{\"name\":", stdout);
         json_str(p->name);
         fputs(",\"type\":", stdout);
-        json_str(p->type);
+        json_str(t != NULL ? t->type : p->type);
         fputs(",\"default\":", stdout);
-        if (p->def == NULL) fputs("null", stdout);
-        else                json_str(p->def);
+        if (p->def == NULL || al) fputs("null", stdout);
+        else                      json_str(p->def);
         fputs(",\"doc\":", stdout);
         json_str(p->doc);
+        if (al) {
+            fputs(",\"alias\":", stdout);
+            json_str(p->def);
+        }
         fputc('}', stdout);
     }
     fputs("],\"universal\":[", stdout);
@@ -956,7 +1013,7 @@ static void row_head(char *head, size_t sz, const gb_param *p,
                              p->name + pos + 1);
     else
         k = (size_t)snprintf(head, sz, "%s", p->name);
-    if (p->def != NULL && k < sz)
+    if (p->def != NULL && strcmp(p->type, "alias") != 0 && k < sz)
         snprintf(head + k, sz - k, "=%s", p->def);
 }
 
@@ -980,7 +1037,11 @@ static void usage_rows(const gb_param *params, int nparams)
         run = fam_run(params, nparams, i, &pos);
         if (params[i].name == NULL) continue;
         row_head(head, sizeof head, &params[i], run, pos);
-        fprintf(stderr, "  %-*s  [%s] ", w, head, params[i].type);
+        if (strcmp(params[i].type, "alias") == 0)
+            fprintf(stderr, "  %-*s  [alias of %s=] ", w, head,
+                    params[i].def);
+        else
+            fprintf(stderr, "  %-*s  [%s] ", w, head, params[i].type);
         /* the doc of the first member, the varying digit widened to
          * the family's range. */
         da = params[i].doc;

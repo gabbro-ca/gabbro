@@ -765,8 +765,10 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
     rowless vendor bytes survive underneath the named fields. text
     is the 3,200-byte record as bytes, or a string to encode, or
     None for a fresh header. xtext is a list of 3,200-byte records
-    or strings. fmt is the format code; None means 1 for float
-    data, 2 for signed ints, 16 for uint8.
+    or strings. fmt is the format code; None means the format the
+    reel says it was read with, else 5 (IEEE) for float data, 2 for
+    signed ints, 16 for uint8: code 1 (IBM) rounds a float32 no IBM
+    word holds, so it is written only when read or asked for.
     '''
     data = np.asarray(data)
     if data.ndim != 2:
@@ -779,12 +781,15 @@ def write(path, data, headers=None, reel=None, text=None, xtext=None,
     if fmt is None:
         named = {'uint8': 16, 'float64': 6, 'int64': 9, 'uint32': 10,
                  'uint64': 12, 'uint16': 11, 'int16': 3, 'int8': 8}
-        if data.dtype.name in named:
+        read  = (reel or {}).get('format')
+        if read in FORMATS:
+            fmt = read
+        elif data.dtype.name in named:
             fmt = named[data.dtype.name]
         elif np.issubdtype(data.dtype, np.integer):
             fmt = 2
         else:
-            fmt = 1
+            fmt = 5
     if fmt not in FORMATS:
         raise SegyError(f'format code {fmt} is not one the standard '
                         f'defines')

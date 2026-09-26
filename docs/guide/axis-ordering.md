@@ -1,6 +1,6 @@
 # Axis ordering
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 11:53 MDT
 
 This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
@@ -265,27 +265,19 @@ except ValueError as exc:
 refused: could not broadcast input array from shape (2,3,4) into shape (4,3,2)
 ```
 
-<!-- run -->
+<!-- run: refuses -->
 ```sh
 gbin wrong.rsf
-gbattr want=max wrong.rsf
-rm wrong.rsf
 ```
 
 <!-- expect -->
 ```text
-wrong.rsf:
-    in="stdin"
-    esize=4 type=float form=native 
-    n1=2           d1=1           o1=0          
-    n2=3           d2=1           o2=0          
-    n3=4           d3=1           o3=0          
-	24 elements 96 bytes
-0
+in: cannot open 'wrong.rsf'
 ```
 
-The writer does not remove the file when the block raises, so we
-removed it ourselves. The right call passes `f.axes` (or the header
+The writer removes the header and the binary it made when the block
+raises, so nothing is left behind that would read as a cube of zeros
+in the wrong shape. The right call passes `f.axes` (or the header
 order, `axes=[4, 3, 2]`). When every axis has the same length the
 assignment succeeds and the file is silently transposed, so the axes
 belong in header order from the start, not fixed by eye afterwards.

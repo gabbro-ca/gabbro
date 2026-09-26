@@ -207,6 +207,14 @@ check "cp refuses a truncated binary" "1" \
        >/dev/null 2>&1; echo $?)"
 check "attr refuses a truncated binary" "1" \
     "$("$GB"attr want=mean "$WORK/short.rsf" >/dev/null 2>&1; echo $?)"
+check "and names the file, as in does" "1" \
+    "$("$GB"attr want=mean "$WORK/short.rsf" 2>&1 >/dev/null \
+       | grep -cF "attr: $WORK/short.rsf: binary holds 8 bytes, header declares 24")"
+"$GB"spike n1=6 pack=y > "$WORK/pk_full.rsf"
+head -c $(( $(wc -c < "$WORK/pk_full.rsf") - 8 )) "$WORK/pk_full.rsf" > "$WORK/pk_short.rsf"
+check "a short packed file is named too" "1" \
+    "$("$GB"attr want=mean "$WORK/pk_short.rsf" 2>&1 >/dev/null \
+       | grep -cF "attr: $WORK/pk_short.rsf: packed binary holds 16 bytes, header declares 24")"
 check "the refusal says why" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
        2>&1 >/dev/null | grep -c 'header declares')"
@@ -440,6 +448,12 @@ check "a third positional is refused" "1" \
        | grep -c 'expected input and output, got 3 positionals')"
 check "and nothing was written" "absent" \
     "$(test -e "$WORK/pos_o.rsf" && echo present || echo absent)"
+check "a parameter given twice is refused, naming both values" "1" \
+    "$("$GB"window n1=2 n1=3 < "$WORK/a.rsf" 2>&1 >/dev/null \
+       | grep -c '^window: n1= is given twice, as 2 and as 3; say it once$')"
+check "in either grammar, and nothing was written" "1 absent" \
+    "$("$GB"window n1=2 --n1 3 "$WORK/a.rsf" "$WORK/dup_o.rsf" 2>&1 >/dev/null \
+       | grep -c 'n1= is given twice') $(test -e "$WORK/dup_o.rsf" && echo present || echo absent)"
 check "a generator refuses a second positional" "1" \
     "$("$GB"spike n1=5 "$WORK/pos_g.rsf" "$WORK/pos_g2.rsf" 2>&1 >/dev/null \
        | grep -c 'expected an output, got 2 positionals')"
@@ -1317,8 +1331,13 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "67" \
+# the registry's own count, from the tool list codegen writes beside
+# the sources, so a new tool moves it with no edit here.
+ntools=$(sed -n 's/^TOOL_NAMES = //p' "$(dirname "$0")/../tools.mk" | wc -w | tr -d ' ')
+check "list names every tool" "$ntools" \
     "$("$GB" list | wc -l | tr -d ' ')"
+check "and the registry's tool list is not empty" "yes" \
+    "$(test "$ntools" -gt 0 && echo yes || echo no)"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"
@@ -2236,6 +2255,21 @@ check "dispersion refuses two traces at one offset" "1" \
 refuses "dispersion refuses a time axis that starts before zero" \
     "dispersion: axis 1 starts at o1=-16, before zero, as a two-sided lag gather does; run window min1=0 first" \
     "$WORK/disp_lag.rsf" dispersion vmin=1 vmax=2 nv=2
+# offsets= picks the branch of a two-sided gather; side=, its name
+# before the ruling of 2026-09-26, is an alias: the same panel and
+# the same history line, and both at once are one key given twice.
+"$GB"spike n1=8 n2=6 nsp=2 k1=1,2 k2=5,6 d1=1 d2=1 o2=-3 > "$WORK/disp_two.rsf"
+check "dispersion offsets=causal aligns the positive branch at c = 1" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 offsets=causal < "$WORK/disp_two.rsf" | "$GB"disfil)"
+check "and side= is an alias of offsets=" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 side=causal < "$WORK/disp_two.rsf" | "$GB"disfil)"
+check "and stamps the history under the new name" "1" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 side=causal < "$WORK/disp_two.rsf" | grep -a '^# dispersion' | grep -c 'offsets:causal')"
+refuses "dispersion refuses side= and offsets= together" \
+    "dispersion: offsets= is given twice, as fold and as causal (side= is another name for it); say it once" \
+    "$WORK/disp_two.rsf" dispersion vmin=1 vmax=2 nv=2 side=fold offsets=causal
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \

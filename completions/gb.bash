@@ -49,7 +49,7 @@ _gb_params() {
     detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout= mem=" ;;
     dip) echo "rect1= rect2= niter= p0= pmax=" ;;
     disfil) echo "number= count=" ;;
-    dispersion) echo "vmin= vmax= nv= fmin= fmax= x= side= norm= fnorm= pad=" ;;
+    dispersion) echo "vmin= vmax= nv= fmin= fmax= x= offsets= side= norm= fnorm= pad=" ;;
     dix) echo "inv=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
@@ -88,7 +88,7 @@ _gb_params() {
     sort) echo "order= absolute=" ;;
     spike) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9= nsp= mag= k1= k2= k3= k4= k5= k6= k7= k8= k9=" ;;
     spray) echo "axis= n= d= o= label= unit=" ;;
-    stack) echo "axis= op=" ;;
+    stack) echo "axis= op= count=" ;;
     stretch) echo "rule= power= n1= inv=" ;;
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
