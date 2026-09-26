@@ -81,6 +81,12 @@ def build(f):
 '''
 
 
+## the same chain with its outputs in a subdirectory of the flow.
+SUBFLOW = FLOWFILE.replace("output='ints.rsf'", "output='sub/ints.rsf'") \
+                  .replace("inputs=['ints.rsf']", "inputs=['sub/ints.rsf']") \
+                  .replace("output='copy.rsf'", "output='sub/copy.rsf'")
+
+
 def seed_rsf(path):
     '''a 3x2 float file of the values 1..6, no writer involved.'''
     Path(f'{path}@').write_bytes(struct.pack('<6f', *range(1, 7)))
@@ -380,6 +386,21 @@ def main():
     check('lineage from a parent directory shows relative paths',
           'flow/copy.rsf' in p.stdout and 'flow/seed.rsf' in p.stdout,
           p.stdout)
+
+    ## an output in a subdirectory, asked from outside the flow: the
+    ## inputs its sidecar records are relative to the directory the
+    ## flow ran in, which the sidecar's own path less its target names
+    ## (the tutorial 5 writers' rough edge).
+    sdir = work / 'subflow'
+    sdir.mkdir()
+    seed_rsf(sdir / 'seed.rsf')
+    (sdir / 'flow.py').write_text(SUBFLOW)
+    run('run', cwd=sdir)
+    p = run('lineage', str(sdir / 'sub' / 'copy.rsf'), cwd=work)
+    check('lineage of an output in a subdirectory, from outside the '
+          'flow, finds every recorded input',
+          'missing' not in p.stdout and 'subflow/sub/ints.rsf' in p.stdout
+          and 'subflow/seed.rsf' in p.stdout, p.stdout)
 
     shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nrecovery: {checks} checks, {len(fails)} failed')

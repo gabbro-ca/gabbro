@@ -107,6 +107,21 @@ def _display(path, base):
         return str(p.resolve())
 
 
+def _run_dir(path, target):
+    '''the directory the flow ran in, from a sidecar's own place and
+    the target it records: out/stack.rsf found at /p/flow/out/stack.rsf
+    ran in /p/flow. None when the target is absolute or is not the
+    tail of the path.'''
+    if not target or Path(target).is_absolute():
+        return None
+    t = Path(target)
+    parts = Path(os.path.abspath(path)).parts
+    tail  = t.parts
+    if len(parts) <= len(tail) or parts[-len(tail):] != tail:
+        return None
+    return Path(*parts[:-len(tail)])
+
+
 def load(target):
     '''[(task, need, reason)] in dependency order plus by_out, the two
     things the viz renderers take. need is always False; reason says
@@ -115,13 +130,14 @@ def load(target):
     nodes = {}
     order = []
 
-    def visit(path, hint_dir):
+    def visit(path, dirs):
         p = Path(path)
         if not p.is_absolute():
             ## an input is recorded as the flow saw it, relative to
-            ## the flow's directory; the sidecar that names it sits
-            ## in that directory or under it.
-            cand = [hint_dir / p, Path.cwd() / p]
+            ## the directory the flow ran in, which the sidecar naming
+            ## it says (_run_dir); the file's own directory and the
+            ## cwd are the fallbacks, for a history line.
+            cand = [d / p for d in dirs] + [Path.cwd() / p]
             p = next((c for c in cand if c.exists()), cand[0])
         key = str(p.resolve())
         if key in nodes:
@@ -129,12 +145,16 @@ def load(target):
         name = _display(p, base)
         prov = Path(f'{p}.prov.json')
         tool, inputs, reason = '(raw)', [], 'raw: no record'
+        where = [p.parent]
         if prov.exists():
             try:
                 d = json.loads(prov.read_text())
                 tool   = d.get('tool') or tool
                 inputs = [i['path'] for i in d.get('inputs', ())]
                 reason = f'sidecar: task {d.get("task", "?")}'
+                run    = _run_dir(p, d.get('target'))
+                if run is not None:
+                    where = [run, p.parent]
             except (OSError, ValueError, KeyError, TypeError):
                 reason = 'sidecar unreadable'
         elif p.exists():
@@ -148,12 +168,12 @@ def load(target):
         node = Task(name=name, tool=tool, inputs=[], output=name)
         nodes[key] = node
         for inp in inputs:
-            child = visit(inp, p.parent)
+            child = visit(inp, where)
             node.inputs.append(child.output)
         order.append((node, False, reason))
         return node
 
-    visit(target, Path.cwd())
+    visit(target, [Path.cwd()])
     by_out = {t.output: t for t, _, _ in order}
     return order, by_out
 
