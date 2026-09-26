@@ -23,6 +23,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  * Decision:   docs/adr/0006-rsf-output-compatibility.md
  */
+#include <fcntl.h>
 #include <stdlib.h>
 #include <pwd.h>
 #include <string.h>
@@ -1330,6 +1331,28 @@ static void check_discard(const float *src)
     CHECK_INT(stat(path, &st), 0);
     CHECK_INT(stat(side, &st), 0);
     gb_discard(NULL);
+
+    /* a named pipe given as the output stays: a refusal had unlinked
+     * the node, and as root out=/dev/null lost the device. */
+    {
+        const char *fifo = scratch("drop.fifo");
+        int         rd;
+
+        unlink(fifo);
+        CHECK_INT(mkfifo(fifo, 0600), 0);
+        rd = open(fifo, O_RDONLY | O_NONBLOCK);
+        CHECK(rd >= 0);
+        f = gb_open_write(fifo, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            gb_discard(f);
+            CHECK_INT(gb_close(f, &e), 0);
+        }
+        CHECK_INT(lstat(fifo, &st), 0);
+        CHECK(S_ISFIFO(st.st_mode));
+        if (rd >= 0) close(rd);
+        unlink(fifo);
+    }
 }
 
 /* ---- a redirected stream still knows which file it is ------------------- */
