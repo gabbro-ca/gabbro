@@ -464,6 +464,18 @@ ln -sf "$GB" "$WORK/${PREFIX}nosuchtool"
 check "a stale link names the missing tool" "1" \
     "$("$WORK/${PREFIX}nosuchtool" n1=5 2>&1 >/dev/null | grep -c "no tool named 'nosuchtool'")"
 
+# a string value is one line: a newline in label1= wrote a header
+# whose rest bound as keys (n1=1 for an n1=4 file), the separator one
+# that ended early. both are refused before any output exists.
+check "put refuses a newline in a value" "1" \
+    "$("$GB"put label1="$(printf 'a\nn1=1\nb')" "$WORK/a.rsf" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
+check "put wrote nothing from it" "absent" \
+    "$(test -e "$WORK/nl.rsf" && echo present || echo absent)"
+check "put refuses the separator in a value" "1" \
+    "$("$GB"put label1="a${SEP}b" "$WORK/a.rsf" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
+check "spike refuses a newline in a label" "1" \
+    "$("$GB"spike n1=5 label1="$(printf 'a\nb')" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

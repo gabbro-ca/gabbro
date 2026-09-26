@@ -434,6 +434,22 @@ int main(void)
         gb_error_clear(&e);
     }
 
+    /* a value is one line: a newline would write a header whose rest
+     * binds as keys, the separator one that ends early. refused at
+     * parse, before any tool opens anything. */
+    {
+        char *v[] = { "t", "label1=a\nn1=1\nb" };
+        char *w[] = { "t", "--label1", "a\x0c\x0c\x04" "b" };
+
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "one line") != NULL);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 3, w, &e), -1);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
     /* a bare parameter name as a positional is `n1 = 10` with spaces
      * or a forgotten value, never a file. */
     {

@@ -531,6 +531,34 @@ static void check_errors(void)
         }
     }
 
+    /* a value is one line: a newline or the separator in a key, a
+     * label, or a history line is refused before anything is written. */
+    {
+        const char *path = scratch("oneline.rsf");
+
+        f = gb_open_write(path, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_put_string(f, "note", "a\nn1=1\nb", &e), -1);
+            CHECK_INT(e.code, GB_E_USAGE);
+            CHECK(strstr(gb_error_msg(&e), "one line") != NULL);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_string(f, "note", "a" GB_SEP "b", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_axis_set(f, 1, mkaxis(1, 1.0, 0.0, "a\nb", NULL), &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_axis_set(f, 1, mkaxis(1, 1.0, 0.0, NULL, "s" GB_SEP), &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_history_add(f, "# a\nb", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_history_stamp(f, "# a" GB_SEP, &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_string(f, "note", "one line", &e), 0);
+            gb_discard(f);
+            gb_close(f, &e);
+        }
+    }
+
     /* the shape is frozen once the header is on disk. */
     {
         const char *path = scratch("frozen.rsf");

@@ -258,6 +258,11 @@ int gb_axis_set(gb_file *f, int i, gb_axis ax, gb_error *err)
                             "header already written; axis %d is frozen", i);
     if (ax.n < 0)
         return gb_error_set(err, GB_E_RANGE, "axis %d has negative n %d", i, ax.n);
+    if ((ax.label != NULL && !gb_hdr_value_ok(ax.label)) ||
+        (ax.unit  != NULL && !gb_hdr_value_ok(ax.unit)))
+        return gb_error_set(err, GB_E_USAGE, "the label or unit of axis %d "
+                            "holds a newline or the binary separator; a "
+                            "header value is one line", i);
 
     snprintf(num, sizeof num, "%d", ax.n);
     axkey(key, sizeof key, "n", i);
@@ -413,6 +418,10 @@ static int put_guard(const gb_file *f, const char *key, gb_error *err)
 int gb_put_string(gb_file *f, const char *key, const char *val, gb_error *err)
 {
     if (put_guard(f, key, err) != 0) return -1;
+    if (!gb_hdr_value_ok(val))
+        return gb_error_set(err, GB_E_USAGE, "the value of '%s' holds a "
+                            "newline or the binary separator; a header "
+                            "value is one line", key);
     return gb_dict_set(&f->dict, key, val, 1, err);
 }
 
@@ -599,6 +608,9 @@ int gb_history_add(gb_file *f, const char *line, gb_error *err)
     if (f->writing && f->flushed)
         return gb_error_set(err, GB_E_USAGE,
                             "header already written; history is frozen");
+    if (!gb_hdr_value_ok(line))
+        return gb_error_set(err, GB_E_USAGE, "a history line is one line, "
+                            "without the binary separator");
     return hist_push(f, line, strlen(line), err);
 }
 
@@ -613,6 +625,9 @@ int gb_history_stamp(gb_file *f, const char *line, gb_error *err)
     if (f->flushed)
         return gb_error_set(err, GB_E_USAGE,
                             "header already written; history is frozen");
+    if (!gb_hdr_value_ok(line))
+        return gb_error_set(err, GB_E_USAGE, "a history line is one line, "
+                            "without the binary separator");
     copy = dup_str(line);
     if (copy == NULL)
         return gb_error_set(err, GB_E_NOMEM, "cannot keep history");

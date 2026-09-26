@@ -112,6 +112,15 @@ int main(void)
     parse("");
     CHECK_INT(gb_dict_count(&d), 0);
 
+    /* a value is one line: a newline would bind the rest as keys, and
+     * the separator would end the header early. */
+    CHECK_INT(gb_hdr_value_ok("Two Way Time"), 1);
+    CHECK_INT(gb_hdr_value_ok(""), 1);
+    CHECK_INT(gb_hdr_value_ok("a\nn1=1\nb"), 0);
+    CHECK_INT(gb_hdr_value_ok("a" GB_SEP "b"), 0);
+    CHECK_INT(gb_hdr_value_ok("a\x0cb"), 1);
+    CHECK_INT(gb_hdr_value_ok(NULL), 0);
+
     /* the writer escapes exactly what the reader unescapes, so a value
      * carrying both a quote and a backslash survives a full trip out
      * through the emitter and back in through the parser. */

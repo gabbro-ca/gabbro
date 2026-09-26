@@ -141,6 +141,12 @@ static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
     return 0;
 }
 
+int gb_hdr_value_ok(const char *v)
+{
+    if (v == NULL) return 0;
+    return strchr(v, '\n') == NULL && strstr(v, GB_SEP) == NULL;
+}
+
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
 {
     size_t beg = 0;

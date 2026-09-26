@@ -40,6 +40,12 @@
  * binary when the separator is missing. */
 #define GB_HDR_MAX (1u << 20)
 
+/* a value or a history line is one line of header text: 1 when v
+ * holds no newline and not the separator sequence, else 0. a value
+ * with either would write a header the reader splits somewhere else,
+ * so a writer refuses it before anything is written. */
+int gb_hdr_value_ok(const char *v);
+
 /* scan header text for key=value tokens and bind them into d. prose
  * that contains no token is ignored. later assignments win. */
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err);

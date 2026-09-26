@@ -31,6 +31,7 @@
 #include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
+#include "hdr.h"
 
 #define GB_PATH_MAX_CLI 4096
 #include "tools.h"
@@ -124,6 +125,12 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
     int rc;
 
     if (reject_unknown(tool, key, err) != 0) return -1;
+    /* a value lands in a header as one line: one holding a newline
+     * or the separator would write a header the reader splits
+     * elsewhere, so it is refused here, before anything is written. */
+    if (!gb_hdr_value_ok(val))
+        return gb_error_set(err, GB_E_USAGE, "%s= holds a newline or the "
+                            "binary separator; a value is one line", key);
     rc = flag_key(a, key, val, err);
     if (rc != 0) return rc < 0 ? -1 : 0;
     return gb_dict_set(&a->opt, key, val, 0, err);
@@ -648,8 +655,9 @@ static int sb_put(gb_sbuf *b, const char *s, int sane)
         char c = s[i];
 
         if (sane) {
-            if (c == '=')                            c = ':';
-            if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+            if (c == '=')                              c = ':';
+            if (c == '\n' || c == '\r' || c == '\t')   c = ' ';
+            if (c == '\x0c')                           c = ' ';
         }
         b->s[b->len++] = c;
     }
