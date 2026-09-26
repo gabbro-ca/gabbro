@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 10:55 MDT
+Updated 2026-09-26 11:11 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -620,10 +620,13 @@ a way to make it wrong if we do not know it:
   checked: `0 of 1 task(s) would run` under `--verify hash` after such
   an edit, `1 of 1` once the file was touched).
 - **Another flow's outputs.** `gb clean` counts every sidecar below the
-  flow's directory as the flow's own, so a second flow kept in a
-  subdirectory has its outputs listed as orphans, and `gb clean
-  --orphans` removes them. One flow per directory, and never one flow
-  inside another's directory.
+  flow's directory as the flow's own, except under a subdirectory
+  that holds another flow, a `flow.py` (or a file named as this
+  flow's `-f`), a `.gabbro` work directory, or one named as this
+  flow's `--workdir`, which it never walks. A second flow that shows
+  none of these, its work directory named otherwise, has its outputs
+  listed as orphans, and `gb clean --orphans` removes them. One flow
+  per directory keeps the question from arising.
 
 The last guarantee runs the other way: when the engine is unsure, it
 rebuilds. A lost or corrupt cache costs a full rebuild and never a

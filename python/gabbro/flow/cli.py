@@ -550,19 +550,33 @@ def cmd_resources(flow, args):
     return 0
 
 
-def _orphans(flow):
+def _other_flow(d, workdir, flowfile):
+    '''whether directory d holds a flow of its own: a flow file, a
+    .gabbro work directory, or one named as this flow's workdir.'''
+    return any((d / n).exists()
+               for n in {'flow.py', flowfile, '.gabbro', workdir})
+
+
+def _orphans(flow, flowfile='flow.py'):
     '''gabbro-made files no current task claims.
 
     a gabbro-made file is one with a .prov.json sidecar, so renaming
     a target mid-project leaves an old output this can point at; a
     file without a sidecar is somebody else's and is never touched.
-    the cache directory and dot-directories are not walked.
+    the cache directory and dot-directories are not walked, and
+    neither is a subdirectory holding another flow (a flow file, or
+    a work directory of its own): its outputs are that flow's, not
+    this one's orphans.
     '''
     claimed = {Path(t.output).resolve() for t in flow.tasks}
     suffix  = '.prov.json'
     found   = []
+    wd      = Path(flow.workdir)
     for root, dirs, files in os.walk('.'):
-        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        dirs[:] = [d for d in dirs if not d.startswith('.')
+                   and not (Path(root) / d).resolve() == wd.resolve()
+                   and not _other_flow(Path(root) / d, wd.name,
+                                       Path(flowfile).name)]
         for name in files:
             if not name.endswith(suffix):
                 continue
@@ -579,7 +593,7 @@ def cmd_clean(flow, args):
 def _clean(flow, args):
     if args.orphans:
         n = 0
-        for t in _orphans(flow):
+        for t in _orphans(flow, args.file):
             for p in output_files(t):
                 try:
                     p.unlink()
@@ -617,7 +631,7 @@ def _clean(flow, args):
         shutil.rmtree(flow.workdir, ignore_errors=True)
     print(f'removed {n} file(s)'
           + (f' and {flow.workdir}' if args.all and not args.targets else ''))
-    orphans = _orphans(flow)
+    orphans = _orphans(flow, args.file)
     if orphans:
         names = ' '.join(str(t) for t in orphans)
         print(f'{len(orphans)} orphaned output(s) no current task '

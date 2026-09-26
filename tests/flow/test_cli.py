@@ -241,6 +241,19 @@ def seed_rsf(path):
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
 
 
+## a flow of its own, kept in a subdirectory of another's.
+NESTFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('nested\\n')
+
+def build(f):
+    f.add(Task(name='n', tool='py', inputs=[], output='n.txt', action=mk))
+'''
+
+
 ## a flow whose action reaches a helper in a sibling directory and a
 ## module under a site-packages directory (review 2026-09-26, E8), and
 ## reads paths made from __file__ in both its own module and the
@@ -644,6 +657,33 @@ def main():
     check('clean --orphans leaves the seed alone',
           (work / 'seed.rsf').exists())
     (work / 'foreign.rsf').unlink()
+
+    ## a flow kept in a subdirectory is another flow, not the parent's
+    ## orphans: gb clean never descends into a directory holding a
+    ## flow.py, a .gabbro work directory, or one named as this flow's
+    ## --workdir (the tutorial writers' rough edge 2).
+    for sub, argv in (('nested', ()), ('nested2', ('-f', 'other.py'))):
+        (work / sub).mkdir()
+        (work / sub / (argv[1] if argv else 'flow.py')).write_text(NESTFLOW)
+        q = subprocess.run([str(gb), 'run', '--jobs', '1', *argv],
+                           cwd=work / sub, env=env, capture_output=True,
+                           text=True)
+        check(f'the {sub} flow runs', q.returncode == 0, q.stderr)
+    (work / 'nested3' / 'wd').mkdir(parents=True)
+    (work / 'nested3' / 'n.txt').write_text('nested\n')
+    (work / 'nested3' / 'n.txt.prov.json').write_text('{}\n')
+    p = run('clean', '--workdir', 'wd')
+    check('clean lists no nested flow\'s output as an orphan',
+          'nested' not in p.stdout, p.stdout)
+    run('clean', '--orphans', '--workdir', 'wd')
+    check('clean --orphans leaves nested flows alone',
+          all((work / sub / f).exists() for sub in ('nested', 'nested2',
+                                                    'nested3')
+              for f in ('n.txt', 'n.txt.prov.json')),
+          repr(sorted(str(q.relative_to(work)) for q in work.rglob('n.txt*'))))
+    for sub in ('nested', 'nested2', 'nested3'):
+        shutil.rmtree(work / sub)
+    shutil.rmtree(work / 'wd', ignore_errors=True)
     (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'float'})
     run('clean', '--orphans')
     run('clean')
