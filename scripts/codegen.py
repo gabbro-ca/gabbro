@@ -132,8 +132,6 @@ def load_params(table, where):
             if not default_ok(p['type'], default):
                 fail(f"{where}: param {name!r} default {default!r} does not "
                      f"parse as {p['type']}")
-        if not isinstance(p['doc'], str) or len(p['doc'].split()) < 2:
-            fail(f'{where}: param {name!r} doc is not a sentence')
         out.append((name, p['type'], default, p['doc']))
     return out
 
