@@ -214,7 +214,8 @@ static const gb_param params_beamsteer[] = {
     { "fmin",  "float",  "0",            "the lowest frequency summed, Hz" },
     { "fmax",  "float",  "nyquist",      "the highest frequency summed, Hz" },
     { "ref",   "int",    "the centroid",
-      "the reference receiver's index, 0-based; the panel does not "
+      "the reference receiver's index, 0-based, the centroid when "
+      "omitted; a negative index is refused; the panel does not "
       "depend on it" },
     { "stack", "bool",   "false",
       "sum the panels over the windows into one" },
@@ -233,8 +234,10 @@ static const char desc_beamsteer[] =
     "traces; the panel is the beam's energy over the mean trace\n"
     "energy, the semblance, one for a noise-free plane wave at its own\n"
     "slowness and less elsewhere, summed over the bins between fmin=\n"
-    "and fmax=. x_0 is the receivers' centroid, or ref= names one;\n"
-    "either way it drops out of the semblance. p points along\n"
+    "and fmax=. x_0 is the receivers' centroid, or ref= names one\n"
+    "(0-based; a negative ref= is refused, since omitting it is how\n"
+    "the centroid is asked for); either way it drops out of the\n"
+    "semblance. p points along\n"
     "propagation: a wave that reaches receiver j at t0 + p . (x_j -\n"
     "x_0) peaks at p, and its backazimuth is p reversed. Output: px on\n"
     "axis 1, py on axis 2, in s/m, one panel per window on axis 3, or\n"

@@ -23,8 +23,10 @@ frequency domain, exact for fractional delays, and sums the
 traces; the panel is the beam's energy over the mean trace
 energy, the semblance, one for a noise-free plane wave at its own
 slowness and less elsewhere, summed over the bins between fmin=
-and fmax=. x_0 is the receivers' centroid, or ref= names one;
-either way it drops out of the semblance. p points along
+and fmax=. x_0 is the receivers' centroid, or ref= names one
+(0-based; a negative ref= is refused, since omitting it is how
+the centroid is asked for); either way it drops out of the
+semblance. p points along
 propagation: a wave that reaches receiver j at t0 + p . (x_j -
 x_0) peaks at p, and its backazimuth is p reversed. Output: px on
 axis 1, py on axis 2, in s/m, one panel per window on axis 3, or
@@ -49,7 +51,7 @@ first for anything else.
 | `np=` | int | 51 | grid points per slowness axis; odd, at least 3 |
 | `fmin=` | float | 0 | the lowest frequency summed, Hz |
 | `fmax=` | float | nyquist | the highest frequency summed, Hz |
-| `ref=` | int | the centroid | the reference receiver's index, 0-based; the panel does not depend on it |
+| `ref=` | int | the centroid | the reference receiver's index, 0-based, the centroid when omitted; a negative index is refused; the panel does not depend on it |
 | `stack=` | bool | false | sum the panels over the windows into one |
 
 ## Examples

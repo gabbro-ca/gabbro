@@ -1819,6 +1819,11 @@ check "beamsteer refuses an even np=" "1" \
     "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=4 > /dev/null 2>&1; echo $?)"
 check "beamsteer refuses a missing recs=" "1" \
     "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer pmax=0.01 > /dev/null 2>&1; echo $?)"
+# a negative ref= was silently the centroid; omitting ref= is how the
+# centroid is asked for.
+"$GB"spike n1=2 n2=2 k1=1 d1=1 > "$WORK/bs_in.rsf"
+refuses "beamsteer refuses a negative ref=" "beamsteer: ref=-3 is negative; omit ref= for the centroid" \
+    "$WORK/bs_in.rsf" beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=3 ref=-3
 
 # ---- pickdisp ------------------------------------------------------
 # a pulse delayed by r/c on the causal side of one pair picks c on

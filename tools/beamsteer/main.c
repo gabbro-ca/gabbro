@@ -134,6 +134,12 @@ int gb_tool_beamsteer(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (gbcli_has(&a, "ref") && ref < 0) {
+        fprintf(stderr, "beamsteer: ref=%d is negative; omit ref= for "
+                "the centroid\n", ref);
+        rc = 1;
+        goto done;
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("beamsteer", &e); goto done; }
