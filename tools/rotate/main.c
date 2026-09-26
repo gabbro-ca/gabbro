@@ -84,6 +84,15 @@ int gb_tool_rotate(int argc, char **argv)
             goto done;
         }
     }
+    ascii = gb_format_get(in) == GB_ASCII_FLOAT;
+    esize = ascii ? sizeof(float) : gb_esize(in);
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / esize) {
+        fprintf(stderr, "rotate: the input holds nothing to rotate\n");
+        rc = 1;
+        goto done;
+    }
+
     for (ax = 1; ax <= nd; ax++) {
         char key[16];
 
@@ -93,14 +102,6 @@ int gb_tool_rotate(int argc, char **argv)
         if (rot[ax] < 0) rot[ax] += n[ax];
     }
 
-    ascii = gb_format_get(in) == GB_ASCII_FLOAT;
-    esize = ascii ? sizeof(float) : gb_esize(in);
-    total = gb_size(in);
-    if (total <= 0 || (uint64_t)total > SIZE_MAX / esize) {
-        fprintf(stderr, "rotate: the input holds nothing to rotate\n");
-        rc = 1;
-        goto done;
-    }
     src = malloc((size_t)total * esize);
     dst = malloc((size_t)total * esize);
     if (src == NULL || dst == NULL) {
