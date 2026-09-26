@@ -79,6 +79,25 @@ int main(void)
     check_token(512345.67, "512345.67");
     check_token(4712345.678, "4712345.678");
 
+    /* above 2^53 the shortest digits that round-trip are laid out
+     * positionally, the rest zeros: what python's repr says, and not
+     * the exact binary expansion (99999999999999991611392 for 1e23)
+     * whose trailing digits mean nothing. */
+    check_token(1e23, "100000000000000000000000");
+    check_token(9007199254740993.0, "9007199254740992");
+    check_token(1.2345678901234568e29, "123456789012345680000000000000");
+    check_token(12345678901234567.0, "12345678901234568");
+    check_token(1e16, "10000000000000000");
+    check_token(-1e23, "-100000000000000000000000");
+    check_token(1.5e300, "15" "00000000000000000000000000000000000000000000000000"
+                "00000000000000000000000000000000000000000000000000"
+                "00000000000000000000000000000000000000000000000000"
+                "00000000000000000000000000000000000000000000000000"
+                "00000000000000000000000000000000000000000000000000"
+                "000000000000000000000000000000000000000000000000");
+    check_roundtrip(1e23);
+    check_roundtrip(1.7976931348623157e308);
+
     /* round-tripping at precision 1 lays 100 out as 100, not 1e+02. */
     check_token(100.0,   "100");
     check_token(25.0,    "25");

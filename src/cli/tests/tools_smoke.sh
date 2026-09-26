@@ -532,6 +532,16 @@ check "put refuses o2=nope" "1" \
 check "put still takes a coordinate" "o1=2.5" \
     "$("$GB"put o1=2.5 < "$WORK/a.rsf" | grep -a '^o1=')"
 
+# a numeric token above 2^53 is the shortest digits that round-trip,
+# laid out positionally: 1e23 is a 1 and twenty-three zeros, not the
+# exact binary expansion 99999999999999991611392.
+check "a token above 2^53 is its shortest digits" "d1=100000000000000000000000" \
+    "$("$GB"put d1=1e23 < "$WORK/a.rsf" | grep -a '^d1=')"
+check "and 2^53+1 as a float is the double it became" "o1=9007199254740992" \
+    "$("$GB"put o1=9007199254740993.0 < "$WORK/a.rsf" | grep -a '^o1=')"
+check "while an integer token stays exact" "o1=9007199254740993" \
+    "$("$GB"put o1=9007199254740993 < "$WORK/a.rsf" | grep -a '^o1=')"
+
 # a header of many keys costs the key count, not its square (the
 # bound is test_dict's); twenty thousand keys is what fits under the
 # cap with their stamp, and every one comes out.

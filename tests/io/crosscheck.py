@@ -234,12 +234,18 @@ def python_writes_c_reads(build, work):
 
 ## ---- neither writes an exponent -----------------------------------------
 
-TOKEN = re.compile(r'^(?:[dno]\d)=(\S+)$', re.M)
+TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
 
 
 def _numeric_tokens(path):
     text = Path(path).read_bytes().split(b'\x0c\x0c\x04', 1)[0]
-    return TOKEN.findall(text.decode('latin-1'))
+    return [v for _k, v in TOKEN.findall(text.decode('latin-1'))]
+
+
+def _axis_tokens(path):
+    '''the axis tokens by key, as the header spells them.'''
+    text = Path(path).read_bytes().split(b'\x0c\x0c\x04', 1)[0]
+    return dict(TOKEN.findall(text.decode('latin-1')))
 
 
 def no_exponent_written(build, work):
@@ -285,6 +291,32 @@ def no_exponent_written(build, work):
     rc, _o, err = run(build, 'window', 'n1=1e2', str(path), str(work / 'no.rsf'))
     check('an int parameter refuses 1e2',
           rc != 0 and 'digits only' in err, err.strip())
+
+    ## above 2^53 both writers lay out the shortest digits that round
+    ## trip and pad with zeros, never the exact binary expansion, so a
+    ## token like 1e23 is the same bytes from either side.
+    big = {'d1': 1e23, 'o1': 9007199254740993.0, 'd2': 1.2345678901234568e29,
+           'o2': 12345678901234567.0}
+    path = work / 'py_big.rsf'
+    with rsf.create(path, axes=[rsf.Axis(3, big['d1'], big['o1'], 't', 's'),
+                                rsf.Axis(2, big['d2'], big['o2'], 'x', 'm')],
+                    pack=True) as w:
+        w.array[:] = 0.0
+    py_toks = _axis_tokens(path)
+    out = work / 'c_big.rsf'
+    rc, _o, err = run(build, 'put', 'd1=1e23', 'o1=9007199254740993.0',
+                      'd2=1.2345678901234568e29', 'o2=12345678901234567.0',
+                      'pack=y', str(path), str(out))
+    check('C accepts the large tokens', rc == 0, err.strip())
+    if rc == 0:
+        c_toks = _axis_tokens(out)
+        for key in big:
+            check(f'both write {key} above 2^53 alike',
+                  c_toks.get(key) == py_toks.get(key) and 'e' not in c_toks.get(key, 'e'),
+                  f'C {c_toks.get(key)} vs py {py_toks.get(key)}')
+            check(f'{key} above 2^53 reads back exactly',
+                  same_num(float(c_toks.get(key, 'nan')), big[key]),
+                  c_toks.get(key))
 
 
 ## ---- direction 3: both read the same file -------------------------------
