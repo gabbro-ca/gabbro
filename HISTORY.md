@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2f907a7` (2026-09-26) libgb: another program's history line is kept verbatim, unbound
 - `5e4433a` (2026-09-26) in: --json is utf-8 whatever bytes a label holds
 - `705cbce` (2026-09-26) libgb: the header dict answers a lookup in constant time
 - `2ee20ab` (2026-09-26) cli: coordinate windows refuse d=0 and nan; narrowing saturates

@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -93,11 +94,22 @@ int gb_tool_put(int argc, char **argv)
      * the input's on each axis. */
     for (i = 0; i < gb_dict_count(&a.opt); i++) {
         const char *key = gb_dict_key_at(&a.opt, i);
+        const char *val = gb_dict_val_at(&a.opt, i);
+        double      dv;
 
         if (reserved(key)) {
             fprintf(stderr,
                     "put: %s describes the binary; dd changes that\n",
                     key);
+            rc = 1;
+            goto done;
+        }
+        /* d<k> and o<k> are the axis coordinates every reader parses
+         * as numbers; a value that is not one would be written and
+         * then silently replaced by the default on every read. */
+        if ((key[0] == 'd' || key[0] == 'o') && key[1] >= '1' &&
+            key[1] <= '9' && key[2] == '\0' && !gb_parse_double(val, &dv)) {
+            fprintf(stderr, "put: %s=%s is not a number\n", key, val);
             rc = 1;
             goto done;
         }

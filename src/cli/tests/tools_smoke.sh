@@ -523,6 +523,15 @@ else
     skips=$((skips + 1))
 fi
 
+# put holds an axis coordinate to a number: d1=abc was written and then
+# silently replaced by the default on every read.
+check "put refuses d1=abc" "1" \
+    "$("$GB"put d1=abc "$WORK/a.rsf" "$WORK/put_abc.rsf" 2>&1 >/dev/null | grep -c 'd1=abc is not a number')"
+check "put refuses o2=nope" "1" \
+    "$("$GB"put o2=nope "$WORK/a.rsf" "$WORK/put_abc.rsf" 2>&1 >/dev/null | grep -c 'o2=nope is not a number')"
+check "put still takes a coordinate" "o1=2.5" \
+    "$("$GB"put o1=2.5 < "$WORK/a.rsf" | grep -a '^o1=')"
+
 # a header of many keys costs the key count, not its square (the
 # bound is test_dict's); twenty thousand keys is what fits under the
 # cap with their stamp, and every one comes out.
