@@ -111,9 +111,12 @@ static const char desc_agc[] =
     "edge sample is judged by the neighbours it has, never by mirrored\n"
     "or repeated ones. Where the window holds only zeros the output is\n"
     "zero, not inf. At least one rect must be 2 or more; a window\n"
-    "wider than its axis is refused. The whole input is held in\n"
-    "memory, with two double arrays beside it, twenty bytes per\n"
-    "sample. Float data only; run dd first for anything else.\n";
+    "wider than its axis is refused. The input streams. With rect1\n"
+    "alone it is held a block of traces at a time; a window on a\n"
+    "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
+    "with two running sums in double, twenty bytes a sample, so\n"
+    "memory grows with rectk and not with the length of axis k.\n"
+    "Float data only; run dd first for anything else.\n";
 static const char *const usage_agc[] = {
     "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",

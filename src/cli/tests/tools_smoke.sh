@@ -431,8 +431,14 @@ check "clip streams a pipe past any address space" \
 check "gain streams a pipe past any address space" \
     "1 began gain: the input ended early" \
     "$(streams 1000000,2000000000 "$GB"gain tpow=1)"
+check "agc streams a pipe past any address space, a trace at a time" \
+    "1 began agc: the input ended early" \
+    "$(streams 1000000,2000000000 "$GB"agc rect1=3)"
+check "agc streams it with a window on axis 2, a few traces held" \
+    "1 began agc: the input ended early" \
+    "$(streams 1000,2000000000,1000 "$GB"agc rect1=3 rect2=3)"
 else
-    skips=$((skips + 2))
+    skips=$((skips + 4))
 fi
 
 # a shape whose product overflows int64 is a refusal before the output
