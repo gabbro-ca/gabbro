@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5102c7e` (2026-09-26) Merge fix-engine: the key folds what python code reaches, and the engine's batch 3
 - `7ff0a30` (2026-09-26) tests: e16 reports the refusal it asked for instead of reading a file
 - `b9c6c28` (2026-09-26) docs: record the libgb merge in the triage and HISTORY
 - `e442d8e` (2026-09-26) Merge fix-libgb: libgb and the CLI refuse at open, discard on failure, and hold the grammar

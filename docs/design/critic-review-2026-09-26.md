@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 07:16 MDT
+Updated 2026-09-26 07:20 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,36 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26, the engine merge (branch `fix-engine`).** Review 1.1
+(E1 to E7), 1.2 (E10 to E12), 1.3 (E13), 1.5 (E15), 1.6 (E16), 1.7
+(E17), 1.8 (E18), 1.10 (E20), 1.12 (E23, E27, E28), and E9, plus the
+first review's 1.4, 2.5, 2.6, 2.7 and 2.10: LANDED. One canonical
+encoder, `keys.canonical`, folds every value an action's key sees
+(defaults, instance state, module attributes, ndarray by its bytes,
+dataclass fields, sorted sets, mixed-key dicts) and refuses at plan
+time a value whose identity is its address; the walk hashes a
+wrapper's own text before `__wrapped__`; the flow's own tree is
+compiled from source; the driver absorbs a worker's record of a
+trusted input it read afresh; `gb orphans` reads `in=` with the key's
+parser; a second task naming an existing output is refused; `gb why`
+follows the producer by the graph; the lock is taken over by rename;
+an action's exception is one line; DAG edges match by normalised
+path; the output path joins the key (engine version 2; PLAN.md sect.
+6.4 and `gabbro-prov-1.md` amended); `--executor slurm` plans against
+the queue and appends to `slurm_jobs.json`; `MaxArraySize` is probed,
+`#SBATCH` values quoted, sidecars amended by rename; `make check` runs
+the whole gate and a skipped check says so. Tests: adversarial a19 to
+a32 (18 to 32 scenarios, every one failing against the previous
+engine and against `mutant-never`), `test_slurm` (122 to 142),
+`test_cli` (138 to 157), `test_recovery` (62 to 81); a18 now sits one
+line under `GB_HDR_MAX`, and a15b and a16b hold the halves the review
+showed untested: `e20_broken_variants_pass_a15_a18.sh` now catches
+all five broken variants. The review scripts e01 to e07, e09 to e13,
+e15 to e18, e21, e22, e28 exit 0 (e16's script was corrected to
+report the refusal it asked for); e08, e14, e19, e25 stay 1, the four
+rulings of sect. 9. After the merge, on `main`: every flow suite, the
+C suite, reference (one skip, T7), examples and the gates pass.
 
 **2026-09-26, merge e442d8e (branch `fix-libgb`), libgb, the CLI and
 the structural tools.** Review 2.2 (T5), 2.3 (T9), 2.4 (T7), 2.5
