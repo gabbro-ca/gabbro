@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-09-26 07:23 MDT
+Updated 2026-09-26 10:52 MDT
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -12,7 +12,8 @@ Documentation is released under CC-BY-4.0 (see `LICENSE-docs`).
 
 Two lightweight legal steps are required before your PR can merge:
 
-1. A **DCO sign-off** on every commit (this section).
+1. A **DCO sign-off** on every commit, merge commits included (this
+   section).
 2. A **Contributor License Agreement (CLA)**, signed once per
    contributor, before your first PR is merged. See sect. 1b.
 
@@ -74,6 +75,18 @@ Signed-off-by: Your Name <you@example.com>
 Configure `user.name` and `user.email` in git to match a real identity
 you can be reached at. Anonymous or pseudonymous sign-offs are not
 accepted.
+
+*Ruled 2026-09-26 10:52 MDT by the maintainer.* A merge commit is a commit and
+carries a sign-off too (`git merge --signoff`, or `git commit -s` to
+conclude a conflicted one). ci checks every commit a push or a pull
+request adds, merges included; history before the ruling is not
+rechecked.
+
+No AI tool is ever named as a commit's author, committer, or
+co-author: no `Co-Authored-By` trailer names one, whatever the tool
+suggests. The human who signs off is the author of record and
+answers for the contribution under the DCO. ci refuses a commit
+that names an AI assistant in any of those places.
 
 ### 1b. CLA
 

@@ -1,5 +1,7 @@
 # Phase 2 handoff
 
+Updated 2026-09-26 10:52 MDT
+
 **Phase 2 is closed: the gate review passed 2026-08-28**
 (`docs/phase-2-review.md` sect. 8 is the record). This document
 stays as the working map of how the phase was built; the next
@@ -130,7 +132,9 @@ proves nothing about the ubuntu jobs.
   new tools consistent with both.
 - **Cleanroom:** never read Madagascar source, wiki, or selfdoc.
   Running `~/CODE/RSF4.2/bin/*` binaries as black boxes is permitted
-  fact-finding; the source tree beside them is off-limits. Every new
+  fact-finding; the source tree beside them is off-limits. *(Amended
+  2026-09-26 10:52 MDT: reading their `--help` output is permitted too, and
+  none of its text is copied; `CLEANROOM.md` sect. 2.)* Every new
   source file carries SPDX + Provenance lines. DCO sign-off
   (`git commit -s`) on every commit; no Claude attribution ever.
 - **HISTORY.md:** the post-commit hook appends; stage it with the

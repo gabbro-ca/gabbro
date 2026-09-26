@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 10:39 MDT
+Updated 2026-09-26 10:52 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -504,4 +504,4 @@ are recorded here as given, with what follows from each.
 | 29 | a zero-power bin adds nothing | as landed | RULED; no change |
 | 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED, to land (A7 gains the cell; the card is ci's) |
 | 31 | the core tag `pin-2026-09-26` | made on the remote by the maintainer | LANDED; passive `main` fast-forwarded to 8c632ae |
-| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | the maintainer asked where to look before ruling | PENDING |
+| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; the documents LANDED in both repositories, the ci checks to land (the tools and passive branches) |
