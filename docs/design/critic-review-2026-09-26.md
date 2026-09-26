@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 12:15 MDT
+Updated 2026-09-26 12:32 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,21 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26 12:32 MDT, branch `fix-review-leftovers`, two review scripts
+still failing on `main`.** U2's `rotate` and `scale` half (u02), left
+by the libgb branch: `rotate` took each shift modulo its axis before
+its guard on an empty input ran, and `scale axis=1` divided by an
+empty block after opening its output, so both died with SIGFPE and
+`scale` left a 0-byte file; `rotate` now guards first and `scale`
+refuses an empty axis in the block before the output opens (0f4d0c2).
+The readers' last disagreement (`crosscheck_hostile`, "ascii_float
+with ascii body"): the python reader reported the header's `esize=4`
+for `ascii_float`, which has no width on disk and which the C reader
+reports as 0; it now reports 0 too (b71bac4). Tests: three smoke
+checks (752 in all) and the reader crosscheck comparing every hostile
+case's element size, each shown failing on the old sources; u02 and
+`crosscheck_hostile` (61 cases) exit 0.
 
 **2026-09-26, gabbro-passive batch 2 (branch `fix-passive`, pushed as
 `claude/peaceful-archimedes-h875qv` at 8c632ae; passive `main` waits
