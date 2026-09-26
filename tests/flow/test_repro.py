@@ -568,6 +568,16 @@ def main():
     check('det: --into an empty directory leaves it empty',
           empty.is_dir() and os.listdir(empty) == [], repr(os.listdir(empty)))
 
+    ## --into through a linked parent (macOS's /var is one): the rerun
+    ## sees the same physical cwd a module's __file__ names.
+    target = work / 'linked-target'
+    target.mkdir()
+    (work / 'linked').symlink_to(target)
+    p = repro(det, '--into', str(work / 'linked' / 'r3'))
+    check('det: --into under a linked parent reproduces and removes it',
+          'repro: 7 of 7' in p.stdout and not (target / 'r3').exists(),
+          p.stdout)
+
     ## ---- target selection ----------------------------------------------
 
     p = repro(det, '--keep', 'copy')
