@@ -11,8 +11,11 @@ gbadd a.rsf b.rsf ... > out.rsf
 ```
 
 Each input becomes scale*(value+add) and the results are
-combined in order. Every input must share one shape and a
-float format; run dd first for anything else. The standard
+combined in order. Every input must share one shape, one grid
+(the same origin and interval on every axis, since inputs of one
+shape on different grids sample different points), and a float
+format; a difference is refused by name, and dd converts the
+format. The standard
 input joins only where a '-' names it. The inputs stream block
 by block; nothing is held whole.
 

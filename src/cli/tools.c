@@ -58,8 +58,11 @@ static const gb_param params_add[] = {
 };
 static const char desc_add[] =
     "Each input becomes scale*(value+add) and the results are\n"
-    "combined in order. Every input must share one shape and a\n"
-    "float format; run dd first for anything else. The standard\n"
+    "combined in order. Every input must share one shape, one grid\n"
+    "(the same origin and interval on every axis, since inputs of one\n"
+    "shape on different grids sample different points), and a float\n"
+    "format; a difference is refused by name, and dd converts the\n"
+    "format. The standard\n"
     "input joins only where a '-' names it. The inputs stream block\n"
     "by block; nothing is held whole.\n";
 static const char *const usage_add[] = {

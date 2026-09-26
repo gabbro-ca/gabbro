@@ -27,12 +27,34 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
 
 #define CHUNK 16384
 #define MAXIN 64
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* axis ax of f, or the unit axis a file without it implies */
+static gb_axis axis_or_unit(gb_file *f, int ax)
+{
+    gb_axis a;
+
+    if (ax <= gb_ndim(f)) return gb_axis_get(f, ax);
+    memset(&a, 0, sizeof a);
+    a.n = 1;
+    a.o = 0.0;
+    a.d = 1.0;
+    return a;
+}
 
 int gb_tool_add(int argc, char **argv)
 {
@@ -100,8 +122,10 @@ int gb_tool_add(int argc, char **argv)
         if (in[i] == NULL) { rc = gbcli_fail("add", &e); goto done; }
     }
 
-    /* one shape and a float format across the board, checked before
-     * the output exists. */
+    /* one shape, one grid, and a float format across the board,
+     * checked before the output exists: inputs of one shape whose
+     * origins or intervals differ sample different points (the first
+     * review of 2026-09-25, 3.12). */
     nd = gb_ndim(in[0]);
     for (i = 1; i < nin; i++)
         if (gb_ndim(in[i]) > nd) nd = gb_ndim(in[i]);
@@ -117,13 +141,24 @@ int gb_tool_add(int argc, char **argv)
             goto done;
         }
         for (ax = 1; ax <= nd; ax++) {
-            int na = ax <= gb_ndim(in[i]) ? gb_axis_get(in[i], ax).n : 1;
-            int n0 = ax <= gb_ndim(in[0]) ? gb_axis_get(in[0], ax).n : 1;
+            gb_axis ai = axis_or_unit(in[i], ax);
+            gb_axis a0 = axis_or_unit(in[0], ax);
+            char    b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
-            if (na != n0) {
+            if (ai.n != a0.n) {
                 fprintf(stderr,
                         "add: input %d has n%d=%d, the first has %d\n",
-                        i + 1, ax, na, n0);
+                        i + 1, ax, ai.n, a0.n);
+                rc = 1;
+                goto done;
+            }
+            if (ai.o != a0.o || ai.d != a0.d) {
+                const int od = ai.o != a0.o;
+
+                fprintf(stderr, "add: input %d has %c%d=%s, the first has "
+                        "%c%d=%s\n", i + 1, od ? 'o' : 'd', ax,
+                        num(b1, od ? ai.o : ai.d), od ? 'o' : 'd', ax,
+                        num(b2, od ? a0.o : a0.d));
                 rc = 1;
                 goto done;
             }

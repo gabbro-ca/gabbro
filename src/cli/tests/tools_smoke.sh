@@ -996,6 +996,17 @@ check "add refuses non-float data" "1" \
     "$("$GB"add "$WORK/a.rsf" "$WORK/ci.rsf" >/dev/null 2>&1; echo $?)"
 check "add rejects an unknown mode" "1" \
     "$("$GB"add mode=q "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# one shape is not one grid: inputs whose origins or intervals differ
+# on any axis sample different points, and are refused by name (the
+# first review's 3.12).
+"$GB"put o1=0 < "$WORK/a.rsf" > "$WORK/a_o1.rsf"
+"$GB"put d2=3 < "$WORK/a.rsf" > "$WORK/a_d2.rsf"
+refuses "add refuses inputs whose o1 differ, by name" \
+    "add: input 2 has o1=0, the first has o1=-1" \
+    "$WORK/a.rsf" add - "$WORK/a_o1.rsf"
+refuses "add refuses inputs whose d2 differ, by name" \
+    "add: input 2 has d2=3, the first has d2=2" \
+    "$WORK/a.rsf" add - "$WORK/a_d2.rsf"
 
 # ---- math ----------------------------------------------------------
 check "math arithmetic over the input" \
