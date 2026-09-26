@@ -11,10 +11,10 @@ tags:
   - ambient noise
 authors:
   - name: Aaron Girard
-    orcid: "ORCID: to be supplied"
+    orcid: 0000-0002-1455-2514
     affiliation: 1
   - name: Jeffrey Shragge
-    orcid: "ORCID: to be supplied"
+    orcid: 0000-0002-1986-0399
     affiliation: 2
 affiliations:
   - name: Center for Wave Phenomena, Colorado School of Mines
@@ -25,7 +25,7 @@ date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-09-26 09:46 MDT. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-09-26 11:51 MDT. A draft for the maintainers; see README.md. -->
 
 # Summary
 
