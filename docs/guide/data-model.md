@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-09-26 11:43 MDT
+Updated 2026-09-26 11:49 MDT
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -212,7 +212,7 @@ gbattr short.rsf
 
 <!-- expect -->
 ```text
-attr: short.rsf: the packed binary holds 28 bytes, header declares 32
+attr: short.rsf: packed binary holds 28 bytes, header declares 32
 ```
 
 The same holds for the header: it is capped at 1 MiB, and a header

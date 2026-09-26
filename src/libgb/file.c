@@ -815,17 +815,19 @@ static int binary_bytes_guard(gb_file *f, const char *path,
     if (have < 0) return 0;
     want = gb_size(f) * (int64_t)gb_esize(f);
     /* the header is named first, as in names it, so the refusal says
-     * which file of several is short. */
+     * which file of several is short; the binary's path comes last,
+     * where a message cut at its cap loses only the end of a path. */
     if (have != want && f->bin_path != NULL) {
         gb_error_set(err, GB_E_FORMAT,
-                     "%s: binary '%s' holds %lld bytes, header declares %lld",
-                     name, f->bin_path, (long long)have, (long long)want);
+                     "%s: binary holds %lld bytes, header declares %lld "
+                     "(%s)", name, (long long)have, (long long)want,
+                     f->bin_path);
         return -1;
     }
     if (have != want) {
         gb_error_set(err, GB_E_FORMAT,
-                     "%s: the packed binary holds %lld bytes, header "
-                     "declares %lld", name, (long long)have, (long long)want);
+                     "%s: packed binary holds %lld bytes, header declares "
+                     "%lld", name, (long long)have, (long long)want);
         return -1;
     }
     return 0;
