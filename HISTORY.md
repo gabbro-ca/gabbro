@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0208339` (2026-09-26) tests: g04 probes gbps with an entry the stricter check_docs accepts
 - `a7f70fb` (2026-09-26) gates: the example audit runs through the gate; mask shows its bound
 - `f43c460` (2026-09-26) ci: the adversarial mutant step requires the suite's own count
 - `5249721` (2026-09-26) gates: the m8r gate in two tiers, the project's own names allowlisted
