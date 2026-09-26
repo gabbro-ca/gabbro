@@ -31,10 +31,10 @@ given. Float data only; run dd first for anything else.
 
 Every example below runs in ci and prints what it says it prints (`scripts/test_examples.py`).
 
-**One where a value is at least 1**
+**One where a value is at least 5, the bound included**
 
 ```sh
-gbspike n1=5 k1=3 mag=5 | gbmask min=1 | gbdisfil
+gbspike n1=5 k1=3 mag=5 | gbmask min=5 | gbdisfil
 ```
 
 prints:

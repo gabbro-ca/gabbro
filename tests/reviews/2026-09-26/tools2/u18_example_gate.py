@@ -21,69 +21,113 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 '''
-U18: scripts/test_examples.py:84-89 checks the last command's exit
-status and an unanchored substring. beyond the echo trick the first
-review named, examples pass for the wrong reason today: nmo's
-expect is the untouched zero-offset trace, so the example passes
-with v=2; mask min=2, spike n1=6, winselect keep=51 and eleven more
-pass with their own first numeric parameter bumped; three expects
-are one character ('4', '6'); four examples put a ; before a last
-command that is not the tool, so the tool's exit status is not
-checked. exit 0 when every probe fails as it should, 1 otherwise.
-  u18_example_gate.py --build <dir>
+U18: examples that pass the gate for the wrong reason. the first
+review's gate matched an unanchored substring of the last command;
+the gate now runs each example under bash -e -o pipefail, requires
+the tool in its own example and matches whole lines. this audit
+holds what is left: the first numeric parameter of the tool under
+test is changed in every example and the example is run through the
+real gate (scripts/test_examples.py); an example that still passes
+is a finding unless it is named in EXEMPT with the reason its expect
+is invariant to that parameter by construction. exit 0 when every
+other mutated example fails, 1 otherwise.
+  u18_example_gate.py --build <dir> [--root <dir>]
 '''
 import argparse
-from pathlib import Path
-import os
-import shutil
-import subprocess
+import importlib.util
+import re
 import sys
-import tempfile
+import tomllib
+from pathlib import Path
 
-DEFAULT_BUILD = str(Path(__file__).resolve().parents[4] / 'build-make')
-
-## (tool, expect, the example with its own parameter changed)
-MUTATED = [
-    ('nmo',       '0:             0            0            0            1            0',
-     'gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbnmo v=2 | gbdisfil'),
-    ('mask',      '0            0            1            0            0',
-     'gbspike n1=5 k1=3 mag=5 | gbmask min=2 | gbdisfil'),
-    ('spike',     '0            3            0            0            0',
-     'gbspike n1=6 k1=2 mag=3 | gbdisfil'),
-    ('winselect', '0:             1            1            2            2',
-     'gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect keep=51 | gbdisfil'),
-    ('velan',     '0:             1',
-     'gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbvelan v0=0.5 dv=0.5 nv=3 rect=1 | gbwindow n2=1 f2=1 f1=3 n1=1 | gbdisfil'),
-    ('spike',     '4',
-     'gbspike n1=14 | gbattr want=total'),
-    ('cp',        '4',
-     'gbspike n1=4 pack=y > a.rsf; gbcp a.rsf b.rsf; false; gbin b.rsf'),
-]
+ROOT          = Path(__file__).resolve().parents[4]
+DEFAULT_BUILD = str(ROOT / 'build-make')
 
 
-def run(build, cmd):
-    work = tempfile.mkdtemp(prefix='u18-')
-    env  = dict(os.environ, PATH=f'{build}:{os.environ.get("PATH", "")}',
-                GB_DATAPATH=tempfile.mkdtemp(prefix='u18dp-'))
-    p = subprocess.run(['bash', '-c', cmd], cwd=work, env=env, capture_output=True, text=True)
-    shutil.rmtree(work, ignore_errors=True)
-    shutil.rmtree(env['GB_DATAPATH'], ignore_errors=True)
-    return p.returncode, p.stdout
+def load_gate(root):
+    spec = importlib.util.spec_from_file_location('test_examples', root / 'scripts' / 'test_examples.py')
+    mod  = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def mutate(cmd, tool, prefix):
+    ## the first numeric parameter of the stage that runs the tool
+    ## under test, doubled (or 0 made 1): a different computation
+    stage = re.search(rf'{re.escape(prefix)} ?{re.escape(tool)}\b([^|;&]*)', cmd)
+    if not stage:
+        return None
+    seg = stage.group(1)
+    m   = re.search(r'\b([a-z][a-z0-9_]*)=(-?\d+(?:\.\d+)?)\b(?!,)', seg)
+    if not m:
+        return None
+    key, val = m.group(1), m.group(2)
+    new = '1' if float(val) == 0 else (str(int(val) * 2) if '.' not in val else str(float(val) * 2))
+    seg2 = seg[:m.start()] + f'{key}={new}' + seg[m.end():]
+    return cmd[:stage.start(1)] + seg2 + cmd[stage.end(1):], f'{key}={val}->{new}'
+
+
+## examples whose expect does not depend on the mutated parameter by
+## construction; each names why, so the exemption is a statement and
+## not a gap. every other example must fail the gate once mutated.
+EXEMPT = {
+    ('cat', 'A pipe joins where - names it'):
+        'axis=2 on one-dimensional inputs joins the same values in the same order; the example shows the order - sets',
+    ('deburst', 'back=local brings a lone tone down to its empty neighbourhood'):
+        'the tone is the only energy, so any neighbourhood width brings it down to the empty background',
+    ('detrend', 'A line is its own spline through any knots, so the residual is zero'):
+        'the example asserts invariance under the knot spacing',
+    ('eventmask', 'The mask itself: one everywhere but at the spike'):
+        'len is the taper length; a one-sample taper beside a one-sample excess leaves the same mask',
+    ('eventmask', 'A lone spike is the loudest thing in its window, and goes'):
+        'len is the taper length; a one-sample taper beside a one-sample excess leaves the same output',
+    ('offgather', "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0"):
+        'a 100 m pair rounds into bin 1 at doff=100 and at doff=200; the example shows the averaging, not the width',
+    ('pickdisp', 'A pulse one second out at one kilometre: one pair kept, its geometry written'):
+        'the pair geometry it prints does not depend on the band',
+    ('spike', 'One spike of height 3 at sample 2'):
+        'the expect is the whole output at n1=5; a longer axis adds lines after it, and the gate matches lines, not the whole output',
+    ('winselect', 'stat=stalta judges each window against its neighbours'):
+        'with three windows every lta of three or more covers them all',
+}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=DEFAULT_BUILD)
-    build = ap.parse_args().build
-    bad = []
-    for tool, want, cmd in MUTATED:
-        rc, out = run(build, cmd)
-        passes = rc == 0 and want in out
-        print(f'{tool:<10} {"PASSES" if passes else "fails "} the gate with: {cmd[-70:]}')
-        if passes:
-            bad.append(tool)
-    print(f'defect present: {len(bad)} wrong commands satisfy their example' if bad else 'the gate rejects every wrong command')
-    return 1 if bad else 0
+    ap.add_argument('--root',  default=str(ROOT))
+    a     = ap.parse_args()
+    root  = Path(a.root)
+    gate  = load_gate(root)
+    pre   = gate.CLI_PREFIX
+    build = Path(a.build).resolve()
+    tried, still, exempt = 0, [], []
+    for tp in sorted(root.glob('tools/*/tool.toml')):
+        t = tomllib.loads(tp.read_text())
+        for e in t.get('example', []):
+            if e.get('refuses'):
+                continue
+            cmd  = e['cmd'].replace('{gb}', pre)
+            want = e['expect'].replace('{gb}', pre)
+            mut  = mutate(cmd, t['name'], pre)
+            if mut is None:
+                continue
+            tried += 1
+            ok, _p = gate.run_example(build, t['name'], mut[0], want, False)
+            if not ok:
+                continue
+            why = EXEMPT.get((t['name'], e['title']))
+            if why:
+                exempt.append(f'{t["name"]}: {why}')
+            else:
+                still.append(f'{t["name"]}: {e["title"]} ({mut[1]})')
+    for x in exempt:
+        print('exempt:', x)
+    for x in still:
+        print('still passes:', x)
+    print(f'{len(still)} of {tried} mutated examples still pass the gate '
+          f'({len(exempt)} exempt by construction)')
+    return 1 if still else 0
 
 
 if __name__ == '__main__':

@@ -43,8 +43,8 @@ format = "float"
 doc    = "the data; stdin when no file is named. run dd first for anything else"
 
 [[example]]
-title   = "One where a value is at least 1"
-cmd     = "{gb}spike n1=5 k1=3 mag=5 | {gb}mask min=1 | {gb}disfil"
+title   = "One where a value is at least 5, the bound included"
+cmd     = "{gb}spike n1=5 k1=3 mag=5 | {gb}mask min=5 | {gb}disfil"
 expect  = "0:             0            0            1            0            0"
 
 [[param]]

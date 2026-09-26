@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f43c460` (2026-09-26) ci: the adversarial mutant step requires the suite's own count
 - `5249721` (2026-09-26) gates: the m8r gate in two tiers, the project's own names allowlisted
 - `69c150d` (2026-09-26) docs: the claims the two reviews found stale, made true
 - `0ffecf0` (2026-09-26) build: one install tree from make and cmake, licence texts travel

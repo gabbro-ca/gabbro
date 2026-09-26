@@ -1645,8 +1645,8 @@ static const gb_input inputs_mask[] = {
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_mask[] = {
-    { "One where a value is at least 1",
-      "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=1 | " GB_CLI_PREFIX "disfil",
+    { "One where a value is at least 5, the bound included",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=5 | " GB_CLI_PREFIX "disfil",
       "0:             0            0            1            0            0", 0 },
 };
 
