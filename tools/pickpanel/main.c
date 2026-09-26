@@ -30,6 +30,7 @@
  *             and Girard and others (2024), Geophysical Journal
  *             International 239(1):17-36, doi:10.1093/gji/ggae249.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -177,6 +178,14 @@ int gb_tool_pickpanel(int argc, char **argv)
     }
 
     total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to pick from");
+        goto done;
+    }
+    if (total / ((int64_t)nk * nv) > INT_MAX) {
+        rc = fail_msg("more panels than an int can count");
+        goto done;
+    }
     npan  = (int)(total / ((int64_t)nk * nv));
     data  = malloc((size_t)total * sizeof *data);
     pick  = calloc((size_t)nk * (size_t)npan, sizeof *pick);

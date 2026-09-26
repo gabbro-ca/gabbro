@@ -23,6 +23,7 @@
  * Algorithm:  after Shragge and Girard (2026), Mxcorr_offset_gather, the
  *             maintainers' own design.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,7 +60,7 @@ int gb_tool_offgather(int argc, char **argv)
     double      doff, maxoff;
     int         nd, nlag, nr, nm, nblk, nbin, maxgap, minfold, norm;
     int         b, m, r, ib, i, rc = 0;
-    int64_t     nnz, plane;
+    int64_t     nnz, plane, total;
     size_t      per;
 
     gb_error_clear(&e);
@@ -121,7 +122,16 @@ int gb_tool_offgather(int argc, char **argv)
     nlag = ax1.n;
     nr   = gb_axis_get(in, 2).n;
     nm   = ax3.n;
-    nblk = (int)(gb_size(in) / ((int64_t)nlag * nr * nm));
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to gather");
+        goto done;
+    }
+    if (total / ((int64_t)nlag * nr * nm) > INT_MAX) {
+        rc = fail_msg("more blocks on axis 4 than an int can count");
+        goto done;
+    }
+    nblk = (int)(total / ((int64_t)nlag * nr * nm));
     if (nm != nr) {
         fprintf(stderr, "offgather: every station must be a master: n3=%d but n2=%d\n", nm, nr);
         rc = 1;

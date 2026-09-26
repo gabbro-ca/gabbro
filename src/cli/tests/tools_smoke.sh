@@ -1641,6 +1641,12 @@ check "offgather refuses a missing recs=" "1" \
     "$("$GB"spike n1=3 n2=2 n3=2 | "$GB"offgather doff=100 > /dev/null 2>&1; echo $?)"
 check "offgather refuses masters that are not every station" "1" \
     "$("$GB"spike n1=3 n2=3 n3=2 | "$GB"offgather recs="$WORK/og_recs.rsf" > /dev/null 2>&1; echo $?)"
+# an empty volume (a legal n1=0 header on a pipe) is refused before the
+# block count divides by the axes.
+printf 'n1=0\nn2=2\nn3=2\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/og_empty.rsf"
+refuses "offgather refuses an empty volume" "offgather: the input holds nothing" \
+    "$WORK/og_empty.rsf" offgather recs="$WORK/og_recs.rsf" doff=100
 
 # ---- deburst -------------------------------------------------------
 # a spike at zero has a flat spectrum of ones, so thresh=0.5 halves it;
@@ -1697,6 +1703,10 @@ check "pickpanel qmin= above the panel picks nothing" \
     "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickpanel qmin=2 | "$GB"disfil)"
 check "pickpanel refuses a panel without a velocity axis" "1" \
     "$("$GB"spike n1=3 | "$GB"pickpanel > /dev/null 2>&1; echo $?)"
+printf 'n1=0\nn2=3\nd1=1\nd2=1\no2=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/pp_empty.rsf"
+refuses "pickpanel refuses an empty panel" "pickpanel: the input holds nothing" \
+    "$WORK/pp_empty.rsf" pickpanel
 
 # ---- beamsteer -----------------------------------------------------
 # two receivers on the x axis firing together: one along px = 0, half
