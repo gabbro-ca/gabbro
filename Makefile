@@ -38,8 +38,9 @@
 ##     make test                   build and run the tests
 ##     make check                  the whole gate: test, then reference,
 ##                                 wrappers, device, examples, properties,
-##                                 crosscheck, golden, plot, segy, and every
-##                                 flow suite (scenarios through flowbench)
+##                                 crosscheck, golden, plot, segy, every
+##                                 flow suite (scenarios through flowbench),
+##                                 and the tutorials
 ##     make asan                   rebuild with asan + ubsan, then test
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
 ##     make checklink              no fftw, gsl, or readline in the link map
@@ -180,7 +181,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowbench clean
+.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowbench tutorials clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -239,7 +240,7 @@ test: all
 ## say so and skip out loud when it is absent.
 check: test reference wrappers device examples properties crosscheck \
        golden plot segy scenarios realtool adversarial flowcli flowpipe \
-       flowres flowslurm flowmap flowrecover flowbench
+       flowres flowslurm flowmap flowrecover flowbench tutorials
 	@echo "check: every suite passed"
 
 asan:
@@ -391,6 +392,13 @@ flowrecover: tools
 ## stdlib python only, no build needed.
 flowbench:
 	@$(PYTHON) -B tests/flow/bench.py
+
+## the tutorials and the guide run as written: every block they mark,
+## in order, the slurm tutorial against a stubbed scheduler, the tool
+## tutorial in a throwaway copy of the tree. needs numpy, matplotlib,
+## and a c compiler.
+tutorials: tools
+	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD)
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.
