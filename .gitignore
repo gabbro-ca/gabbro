@@ -39,6 +39,14 @@ compile_commands.json
 *.swo
 .DS_Store
 
+## what an example writes when run in place; its sources are flow.py,
+## check.py, and README.md (scripts/test_examples.py --flows runs each
+## in a copy)
+examples/**/*.rsf
+examples/**/*.prov.json
+examples/**/*.png
+examples/**/*.sgy
+
 ## project-local caches
 .hypothesis/
 .gabbro/

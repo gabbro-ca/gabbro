@@ -1,0 +1,124 @@
+# Reproducible examples
+
+Updated 2026-09-26 09:15 MDT
+
+Each directory here is a flow that makes its own small synthetic
+data, runs in a few seconds, and carries a `check.py` that holds its
+outputs to a known answer: a recovered velocity, a peak frequency, a
+dip, a byte-identical round trip. A gate runs every one of them and
+requires each to pass its own check and to reproduce bit for bit
+under `gb repro`.
+
+## The examples
+
+| example | what it shows | tools | engine features |
+|---|---|---|---|
+| [shot_gather](shot_gather/README.md) | a synthetic shot gather, windowed, filtered, and plotted; the filter passes noise as its response predicts and moves no event | spike, inmo, math, add, wavelet, convolve, noise, window, bandpass | pipelines, `f.map`, a python action drawing a png, `f.result` |
+| [velocity_analysis](velocity_analysis/README.md) | the rms velocities of three CMP gathers recovered from their semblance scans, and the gathers flattened and stacked with them | math, noise, velan, nmo, stack | `f.map`, python actions (a picker and a figure), a file read through a parameter (`vel=`) |
+| [spectra](spectra/README.md) | three tones in white noise: their frequencies, amplitudes, the noise floor, and Parseval, from `fft1` and `psd` | math, noise, fft1, psd | pipelines, a python action drawing a png |
+| [slant_stack](slant_stack/README.md) | linear events focused in the tau-p domain, and the dot-product test of the adjoint | math, slant, noise | pipelines, a python action drawing a png |
+| [fk_3d](fk_3d/README.md) | a 3-D plane wave on the line $k = -p f$ in frequency and two wavenumbers, and back | math, fft1, fft3 | one pipeline of three transforms, intermediates never on disk |
+| [gain_agc](gain_agc/README.md) | programmed gain undoing a known decay exactly, and agc flattening it without being told | math, gain, agc | pipelines, a python action drawing a png |
+| [deconvolution](deconvolution/README.md) | spiking deconvolution giving back the reflectivity under a ringing minimum-phase wavelet | spike, noise, math, convolve, deco | pipelines |
+| [smooth_vs_filter](smooth_vs_filter/README.md) | the frequency responses of triangle smoothing, a Butterworth, and a trapezoid, each equal to theory | math, smooth, bandpass, filter | pipelines, a python action drawing a png |
+| [dip_smoothing](dip_smoothing/README.md) | the slope of dipping events estimated from noisy data, and smoothing along it against across traces | math, noise, dip, pwsmooth, smooth | `f.map` over tuples of inputs, a python action drawing a png |
+| [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within $2^{-21}$, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
+
+Each example's README states what it shows, the command to run it,
+its graph as `gb plan --tree` prints it, what `check.py` asserts and
+why that is the right claim, and its figure where it makes one. The
+figures are written by the flows and are not kept in the repository.
+
+## Running one
+
+From a source checkout, after `make`:
+
+```sh
+export PATH=$PWD/build-make:$PATH     # gb and the tools
+export PYTHONPATH=$PWD/python         # the package, for check.py
+cd examples/shot_gather
+gb plan --tree                        # what would run, and why
+gb run                                # make every output
+python3 check.py                      # hold the outputs to the claim
+gb repro                              # rerun apart, compare bit for bit
+gb clean --all                        # remove the outputs and the cache
+```
+
+`gb` finds the package on its own; `check.py` is plain python, so it
+needs the package on `PYTHONPATH`. Clean up with `gb clean --all`
+before running the repository's policy scripts: `check_no_m8r.py`
+reads every file in the tree, binary outputs included, and after an
+in-place run of all ten it failed on 19 outputs whose random bytes
+happened to spell an identifier it looks for. The flows' python actions and every
+`check.py` read outputs with numpy, and seven of the flows draw with
+matplotlib. Every number an example depends on lives in the `CFG`
+dictionary at the top of its `flow.py`, and its `check.py` reads its
+known answers from there, so an example is changed, or reused, in one
+place.
+
+## The gate
+
+```sh
+scripts/test_examples.py --build build-make --flows examples [--only NAME]
+```
+
+For each directory here the gate requires `flow.py`, `README.md`,
+and `check.py`, copies the directory to a fresh one (less anything a
+run in place left behind), puts the built tools first on `PATH`, and
+gives the steps a private `GB_DATAPATH` and this tree's `python/` on
+`GB_PYTHONPATH` and `PYTHONPATH`. It then runs, in order:
+
+1. `gb plan`
+2. `gb run`
+3. `python3 check.py`, which must exit 0
+4. `gb plan --json --verify hash`, which must show nothing to run,
+   every output rehashed
+5. `gb repro`, which must exit 0, every target reproduced bit for bit
+
+The first step to fail fails the example, reported with its streams,
+and its copy is kept for inspection. `--self-test` proves the gate
+can fail: it builds throwaway examples in a temporary directory, one
+missing its `check.py`, one whose check fails, one whose run fails,
+one whose check edits an output behind an unchanged size, inode and
+mtime, and one with a nondeterministic python action, and requires
+each to fail at the step that should catch it and a sound one to
+pass.
+
+It is wired into `make exampleflows` (part of `make check`), the
+c-core job of `ci.yml`, which runs on every push, and `nightly.yml`,
+which runs it on each toolchain every night. `make exampleflows` on
+a four-core Linux machine, after `make -j4`, printed:
+
+```
+ok: self-test: 6 wrong commands refused, one right one accepted.
+ok: flow self-test: 5 broken examples failed at the step that catches each, one sound one passed.
+ok   deconvolution        0.9 s  (plan 0.1, run 0.2, check 0.2, idle 0.2, repro 0.2)
+ok   dip_smoothing        2.6 s  (plan 0.1, run 1.1, check 0.2, idle 0.2, repro 1.1)
+ok   fk_3d                0.8 s  (plan 0.1, run 0.2, check 0.1, idle 0.2, repro 0.2)
+ok   gain_agc             2.1 s  (plan 0.1, run 0.8, check 0.1, idle 0.2, repro 0.9)
+ok   segy_roundtrip       1.7 s  (plan 0.1, run 0.6, check 0.1, idle 0.2, repro 0.6)
+ok   shot_gather          2.2 s  (plan 0.2, run 0.8, check 0.1, idle 0.2, repro 0.9)
+ok   slant_stack          2.3 s  (plan 0.2, run 0.9, check 0.1, idle 0.2, repro 1.0)
+ok   smooth_vs_filter     2.3 s  (plan 0.1, run 0.8, check 0.2, idle 0.2, repro 0.9)
+ok   spectra              2.5 s  (plan 0.1, run 1.0, check 0.1, idle 0.2, repro 1.0)
+ok   velocity_analysis    3.4 s  (plan 0.1, run 1.4, check 0.1, idle 0.2, repro 1.5)
+flow examples: 10 run, 0 failed, 20.9 s
+```
+
+## Adding an example
+
+A new example is a directory here with three files:
+
+- `flow.py`, whose `build(f)` makes its own small synthetic data
+  (`spike`, `math`, `noise`, `wavelet`, or a python action writing an
+  rsf file) and keeps every parameter in one dictionary at the top;
+- `check.py`, which asserts the example's scientific claim on its
+  outputs with explicit numeric tolerances, says why each tolerance
+  is what it is, and exits nonzero when a claim fails (a check that
+  only tests that files exist does not count);
+- `README.md`, in the shape of the others, stating only what was run
+  and pasting what it printed.
+
+Run the gate on it with `--only NAME` before anything else. An
+example that needs a cluster, or more than a few seconds, is a case
+study and belongs elsewhere.
