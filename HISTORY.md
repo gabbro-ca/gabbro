@@ -82,6 +82,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3fb71dd` (2026-09-26) tests: the tutorial runner lists in byte order, whatever the runner's locale
+- `3bdd950` (2026-09-26) docs: tutorial 5 makes a result reproducible, and the guide gains provenance and gb repro
 - `dcf0747` (2026-09-26) Merge fix-ci-main: gb repro on a linked path, and tutorial 1 free of the locale
 - `0ba6a40` (2026-09-26) docs: tutorial 1 lists the one file the tool wrote
 - `88f0b91` (2026-09-26) repro: the scratch tree is addressed by its physical path
