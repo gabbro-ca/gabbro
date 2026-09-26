@@ -323,6 +323,11 @@ jobs:
       - name: tools match their numpy references
         run: python3 -B tests/tools/test_reference.py --build build-make
 
+      ## the review's fixtures: each tool against an analytic or
+      ## hand-worked answer, not a transcription of its loop.
+      - name: tools agree with the review's independent fixtures
+        run: python3 -B tests/tools/test_fixtures.py --build build-make
+
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
 
