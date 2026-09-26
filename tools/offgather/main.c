@@ -336,6 +336,7 @@ done:
     free(slab); free(xy); free(acc); free(fold); free(stk); free(dist); free(srt); free(ft);
     gb_close(in, &e);
     gb_close(rf, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(ff); gb_discard(sf); }
     gb_close(ff, &e);
     gb_close(sf, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("offgather", &e);

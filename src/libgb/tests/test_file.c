@@ -1232,6 +1232,62 @@ static void check_binary_creation_failure(void)
     rmdir(side);
 }
 
+/* ---- a discarded write leaves nothing behind ---------------------------- */
+
+static void check_discard(const float *src)
+{
+    const char *path = scratch("drop.rsf");
+    char        side[648];
+    gb_error    e;
+    gb_file    *f;
+    struct stat st;
+
+    gb_error_clear(&e);
+    snprintf(side, sizeof side, "%s@", path);
+
+    /* split, after rows were written: the header and the binary go,
+     * and close writes nothing and reports nothing. */
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+        CHECK_INT(gb_write_floats(f, src, NELEM / 2, &e), NELEM / 2);
+        CHECK_INT(stat(path, &st), 0);
+        CHECK_INT(stat(side, &st), 0);
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+        CHECK_INT(e.code, GB_OK);
+    }
+    CHECK(stat(path, &st) != 0);
+    CHECK(stat(side, &st) != 0);
+
+    /* packed and named, before any byte was written: the file the open
+     * created goes too. */
+    gb_layout_set(GB_LAYOUT_PACKED);
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+        CHECK_INT(stat(path, &st), 0);
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+    CHECK(stat(path, &st) != 0);
+    gb_layout_set(GB_LAYOUT_BESIDE);
+
+    /* a read handle and null are left alone. */
+    write_floats(path, GB_NATIVE_FLOAT, src);
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+    CHECK_INT(stat(path, &st), 0);
+    CHECK_INT(stat(side, &st), 0);
+    gb_discard(NULL);
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -1372,6 +1428,7 @@ int main(int argc, char **argv)
     check_open_guards();
     check_writer_cap();
     check_binary_creation_failure();
+    check_discard(src);
     check_stream_path_recovery();
     check_open_header(src);
     check_history(src);

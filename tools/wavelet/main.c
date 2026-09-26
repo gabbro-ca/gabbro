@@ -223,6 +223,7 @@ int gb_tool_wavelet(int argc, char **argv)
 
 done:
     free(data);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("wavelet", &e);
     gbcli_free(&a);
     return rc;

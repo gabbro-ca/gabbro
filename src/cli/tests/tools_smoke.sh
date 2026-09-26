@@ -282,6 +282,60 @@ check "the refusal names the cap and the history" "1" \
     "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y 2>&1 >/dev/null \
        | grep -c 'past the 1 MiB cap: its 16384 history lines')"
 
+# a refusal after the output was opened removes it: before this, a
+# streaming tool whose input ended early exited 1 with the truncated
+# output on disk, a whole-cube tool left an empty header, and a side
+# output that could not be created was found after the main one was
+# complete. nothing is left, whichever route.
+"$GB"spike n1=1000 n2=60 pack=y > "$WORK/trunc_full.rsf"
+head -c 100000 "$WORK/trunc_full.rsf" > "$WORK/trunc_half.rsf"
+for t in add bandpass cat cut detrend fft1 headermath pad window stack transp math; do
+    case $t in
+        bandpass)   args="fhi=60" ;;
+        cat)        args="axis=2" ;;
+        cut)        args="f1=0 n1=3" ;;
+        detrend)    args="knot=1 smooth=0" ;;
+        headermath) args="expr=N+1" ;;
+        pad)        args="end1=1" ;;
+        window)     args="f1=1 n1=2" ;;
+        stack)      args="axis=2" ;;
+        transp)     args="plane=12" ;;
+        math)       args="result=input" ;;
+        *)          args="" ;;
+    esac
+    # through cat, so the stream cannot be measured at open and the
+    # end is met only after the output exists.
+    check "$t on a half-delivered pipe exits 1" "1" \
+        "$(cat "$WORK/trunc_half.rsf" | "$GB"$t $args - pack=y -o "$WORK/trunc_$t.rsf" >/dev/null 2>&1; echo $?)"
+    check "$t says the input ended early" "1" \
+        "$(cat "$WORK/trunc_half.rsf" | "$GB"$t $args - pack=y -o "$WORK/trunc_$t.rsf" 2>&1 >/dev/null | grep -c 'ended early')"
+    check "$t left nothing behind" "absent" \
+        "$(test -e "$WORK/trunc_$t.rsf" && echo present || echo absent)"
+done
+check "a half-delivered pipe through a redirect leaves nothing" "absent" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y > "$WORK/trunc_redir.rsf" 2>/dev/null; \
+       test -e "$WORK/trunc_redir.rsf" && echo present || echo absent)"
+check "a split output discarded takes its binary too" "absent" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/trunc_split.rsf" >/dev/null 2>&1; \
+       find "$GB_DATAPATH" -name 'trunc_split*' | grep -c . | sed 's/^[1-9].*/present/; s/^0$/absent/')"
+check "clip past the cap leaves nothing" "absent" \
+    "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y >/dev/null 2>&1; \
+       test -e "$WORK/cap_out.rsf" && echo present || echo absent)"
+# a binary that cannot be created: one header, then none.
+mkdir -p "$WORK/nobin.rsf@"
+check "a binary that cannot be created is a refusal" "1" \
+    "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
+check "and its header is removed" "absent" \
+    "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# in reports a truncated packed file as truncated, not as present by
+# construction, whenever the stream can be measured.
+check "in reports a truncated packed file" "1" \
+    "$("$GB"in "$WORK/trunc_half.rsf" 2>&1 >/dev/null | grep -c 'the packed binary holds 99')"
+check "in exits nonzero on it" "1" \
+    "$("$GB"in "$WORK/trunc_half.rsf" >/dev/null 2>&1; echo $?)"
+check "in still reads a whole packed file" "0" \
+    "$("$GB"in "$WORK/trunc_full.rsf" >/dev/null 2>&1; echo $?)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

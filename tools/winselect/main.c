@@ -440,6 +440,7 @@ done:
     free(dropi);
     if (spill != NULL) fclose(spill);
     gb_close(in, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(rout); gb_discard(kout); }
     gb_close(rout, &e);
     gb_close(kout, &e);
     gb_close(df, &e);

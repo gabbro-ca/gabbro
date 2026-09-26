@@ -259,6 +259,7 @@ done:
     free(h);
     if (plan) destroy_rfft_plan(plan);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("filter", &e);
     gbcli_free(&a);
     return rc;

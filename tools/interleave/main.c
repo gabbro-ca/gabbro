@@ -192,6 +192,7 @@ int gb_tool_interleave(int argc, char **argv)
 done:
     free(blk);
     for (i = 0; i < MAXIN; i++) if (in[i] != NULL) gb_close(in[i], &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("interleave", &e);
     gbcli_free(&a);
     return rc;

@@ -206,6 +206,7 @@ done:
     free(data);
     free(res);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("resamp", &e);
     gbcli_free(&a);
     return rc;

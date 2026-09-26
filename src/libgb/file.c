@@ -61,10 +61,12 @@ struct gb_file {
 
     int       writing;
     int       flushed;          /* write: header already emitted     */
+    int       discarded;        /* write: abandoned, close writes nothing */
     int       inlined;          /* binary shares the header stream  */
 
     gb_format fmt;
 
+    char     *hdr_path;         /* write: the header file, or null  */
     char     *bin_path;         /* binary path, null when inline    */
     char     *in_val;           /* what the in= key will record      */
     int64_t   bin_off;          /* byte offset of the binary start  */
@@ -511,6 +513,7 @@ static void free_handle(gb_file *f)
     for (i = 0; i < f->nhist; i++) free(f->hist[i]);
     free(f->hist);
     free(f->stamp);
+    free(f->hdr_path);
     free(f->bin_path);
     free(f->in_val);
     free(f->push);
@@ -1251,15 +1254,23 @@ gb_file *gb_open_write(const char *path, gb_error *err)
         f->hdr_fp  = stdout;
         f->own_hdr = 0;
         /* a redirect has a file behind it, so the named-output rule
-         * applies to that file; a pipe or a terminal has none and
-         * packs, which is the only thing a stream can do. */
-        if (g_layout != GB_LAYOUT_PACKED &&
-            fd_path(fileno(stdout), redir, sizeof redir) == 0) {
-            if (plan_binary(f, redir, err) != 0) {
+         * applies to that file, and a discard can remove it whatever
+         * the layout; a pipe or a terminal has none and packs, which
+         * is the only thing a stream can do. */
+        if (fd_path(fileno(stdout), redir, sizeof redir) == 0) {
+            f->hdr_path = dup_str(redir);
+            if (f->hdr_path == NULL) {
+                gb_error_set(err, GB_E_NOMEM, "cannot keep the output path");
                 free_handle(f);
                 return NULL;
             }
-            return f;
+            if (g_layout != GB_LAYOUT_PACKED) {
+                if (plan_binary(f, redir, err) != 0) {
+                    free_handle(f);
+                    return NULL;
+                }
+                return f;
+            }
         }
         if (g_layout == GB_LAYOUT_SPLIT) {
             gb_error_set(err, GB_E_USAGE,
@@ -1284,6 +1295,12 @@ gb_file *gb_open_write(const char *path, gb_error *err)
         free_handle(f);
         return NULL;
     }
+    f->hdr_path = dup_str(path);
+    if (f->hdr_path == NULL) {
+        gb_error_set(err, GB_E_NOMEM, "cannot keep the output path");
+        free_handle(f);
+        return NULL;
+    }
     f->hdr_fp = fopen(path, "wb");
     if (f->hdr_fp == NULL) {
         gb_error_set(err, GB_E_IO, "cannot create '%s'", path);
@@ -1292,6 +1309,24 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     }
     f->own_hdr = 1;
     return f;
+}
+
+/* remove what a write left at path: the name goes, and where it
+ * cannot (a directory that allows no unlink) the bytes go instead. */
+static void remove_output(FILE *fp, const char *path)
+{
+    if (path == NULL) return;
+    if (fp != NULL) fflush(fp);
+    if (unlink(path) == 0) return;
+    if (fp != NULL && ftruncate(fileno(fp), 0) == 0) return;
+}
+
+void gb_discard(gb_file *f)
+{
+    if (f == NULL || !f->writing || f->discarded) return;
+    f->discarded = 1;
+    remove_output(f->hdr_fp, f->hdr_path);
+    if (f->bin_path != NULL) remove_output(f->bin_fp, f->bin_path);
 }
 
 /* the header text is composed whole before a byte of it is written:
@@ -1792,7 +1827,7 @@ int gb_close(gb_file *f, gb_error *err)
 
     if (f == NULL) return 0;
 
-    if (f->writing) {
+    if (f->writing && !f->discarded) {
         if (!f->flushed && gb_flush_header(f, err) != 0) rc = -1;
         if (f->fmt == GB_ASCII_FLOAT && f->acol != 0 && f->bin_fp != NULL &&
             fputc('\n', f->bin_fp) == EOF)

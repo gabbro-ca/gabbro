@@ -341,6 +341,7 @@ done:
     gb_close(in, &e);
     for (i = 0; i < GB_EXPR_MAXVARS; i++)
         if (vf[i] != NULL) gb_close(vf[i], &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("math", &e);
     gbcli_free(&a);
     return rc;

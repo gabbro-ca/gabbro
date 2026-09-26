@@ -342,6 +342,7 @@ done:
     free(pfx);
     if (plan) destroy_cfft_plan(plan);
     gb_close(in, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(mout); }
     gb_close(mout, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("eventmask", &e);
     gbcli_free(&a);

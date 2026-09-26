@@ -142,8 +142,18 @@ gb_file *gb_open_write(const char *path, gb_error *err);
  * history that took the room, and nothing is written. */
 int gb_flush_header(gb_file *f, gb_error *err);
 
+/* abandon a write: the header file (a named output, or the file behind
+ * a redirected stdout) and the planned binary (mirror or beside) are
+ * unlinked, and gb_close then writes nothing. a tool calls it on every
+ * failure after gb_open_write, so that a refusal after the output was
+ * opened (an input that ends early, a side output that cannot be
+ * created) leaves no plausible file behind. a pipe has nothing to
+ * unlink. a read handle, or null, is left alone. */
+void gb_discard(gb_file *f);
+
 /* finishes any pending write, closes owned streams, frees the handle.
- * returns -1 if a final flush failed, but frees the handle either way. */
+ * returns -1 if a final flush failed, but frees the handle either way.
+ * a discarded handle flushes nothing and returns 0. */
 int gb_close(gb_file *f, gb_error *err);
 
 /* ---- shape and format ----------------------------------------------- */

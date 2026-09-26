@@ -661,6 +661,7 @@ done:
         free(scr);
     }
     gb_close(in, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(tf); }
     gb_close(tf, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("detrend", &e);
     gbcli_free(&a);

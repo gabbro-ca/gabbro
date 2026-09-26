@@ -289,14 +289,15 @@ static int check_binary(gb_file *f, const char *name)
     int64_t     have;
     int64_t     want;
 
-    if (pay == NULL) return 0;              /* inline, present by construction */
-
     /* the two streams are buffered independently, so without this the
      * complaint can surface above the report it is complaining about. */
     fflush(stdout);
 
     have = gb_binary_bytes(f);
     if (have < 0) {
+        /* a packed binary on a pipe cannot be measured; one in a file
+         * can, and is held to the header like a binary beside it. */
+        if (pay == NULL) return 0;
         fprintf(stderr, "in: %s: cannot read binary '%s'\n", name, pay);
         return 1;
     }
@@ -304,8 +305,9 @@ static int check_binary(gb_file *f, const char *name)
     want = gb_size(f) * (int64_t)gb_esize(f);
     if (gb_format_get(f) != GB_ASCII_FLOAT && have != want) {
         fprintf(stderr,
-                "in: %s: binary '%s' holds %lld bytes, header declares %lld\n",
-                name, pay, (long long)have, (long long)want);
+                "in: %s: %s holds %lld bytes, header declares %lld\n",
+                name, pay != NULL ? pay : "the packed binary",
+                (long long)have, (long long)want);
         return 1;
     }
     return 0;

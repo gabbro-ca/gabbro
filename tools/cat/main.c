@@ -209,6 +209,7 @@ int gb_tool_cat(int argc, char **argv)
 done:
     free(buf);
     for (i = 0; i < nin; i++) if (in[i] != NULL) gb_close(in[i], &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("cat", &e);
     gbcli_free(&a);
     return rc;
