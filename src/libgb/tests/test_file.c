@@ -1440,8 +1440,8 @@ static void check_history(const float *src)
      * it verbatim ahead of ours, binds none of its tokens, and a
      * writer re-emits it as read (docs/specs/rsf-v1.md). */
     {
-        const char *fpath = scratch("foreign.rsf");
-        const char *out   = scratch("foreign_out.rsf");
+        char        fpath[640];
+        char        out[640];
         const char  text[] =
             "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1\n"
             "\tn1=35\n\tesize=4\n\tdata_format=\"native_float\"\n"
@@ -1450,7 +1450,10 @@ static void check_history(const float *src)
         FILE       *fp;
         gb_file    *w;
 
-        snprintf(side, sizeof side, "%s@", fpath);
+        /* scratch() hands out one static buffer: copy each path. */
+        snprintf(fpath, sizeof fpath, "%s", scratch("foreign.rsf"));
+        snprintf(out,   sizeof out,   "%s", scratch("foreign_out.rsf"));
+        snprintf(side,  sizeof side,  "%s@", fpath);
         fp = fopen(fpath, "wb");
         CHECK_NOT_NULL(fp);
         if (fp != NULL) { fputs(text, fp); fclose(fp); }

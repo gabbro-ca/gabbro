@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `59b28ad` (2026-09-26) docs: each owned tool's description says what it holds in memory
 - `3305589` (2026-09-26) disfil, math, scale: the code keeps the sentence
 - `c4eb9d3` (2026-09-26) attr, cli: max, min and the mem= refusal go through the formatter
 - `559dd5c` (2026-09-26) libgb: a token above 2^53 is its shortest digits, laid out whole
