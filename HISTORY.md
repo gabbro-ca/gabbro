@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `28f3896` (2026-09-26) docs: the rebuild guide expects pathlib as a module or a package
 - `f524d75` (2026-09-26) docs: the triage records rulings 6, 7, 8, 10, 22, 23 and 32 landed
 - `3f34471` (2026-09-26) Merge rulings-tools: rulings 6, 7, 8, 10, 22, 23, the sign-off check, and the tool follow-ups
 - `d0c0036` (2026-09-26) gates: the new self-tests remove their throwaway trees
