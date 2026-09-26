@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-09-26 07:19 MDT
+Updated 2026-09-26 07:39 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -681,6 +681,13 @@ For every target, alongside `out.rsf`, write `out.rsf.prov.json`:
  "elapsed_s":41.2,"max_rss_mb":1820,"slurm_job":"18234_17",
  "host":"cn0341","gabbro_version":"0.4.0"}
 ```
+
+*Amended 2026-09-26: this sketch predates the normative schema,
+`docs/specs/gabbro-prov-1.md`, which a reader should follow: there
+`tool_version` and `gabbro_version` are `tool_id` and
+`engine_version`, digests are BLAKE2b-128 hex with no algorithm
+prefix, `task` and `env` are added, and `host`, `slurm_job` and
+`max_rss_mb` are optional (the first review of 2026-09-25, sect. 5).*
 
 Additionally, append a single history line to the RSF header, in our own format, so a bare `.rsf` file remains self-describing when the sidecar is lost.
 

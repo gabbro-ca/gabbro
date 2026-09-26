@@ -241,6 +241,8 @@ int gb_tool_fft3(int argc, char **argv)
         oax.n = nfft;
         oax.d = gb_snap(dval);
         oax.o = shift ? gb_snap(-(double)half * dval) : 0.0;
+        /* one bin at zero: -(0 * d) is negative zero, printed o=-0. */
+        if (oax.o == 0.0) oax.o = 0.0;
         if (is_time(&axin)) {
             oax.label = "Frequency";
             oax.unit  = (axin.unit && strcmp(axin.unit, "s") == 0) ? "Hz" : NULL;

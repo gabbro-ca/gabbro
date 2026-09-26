@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-09-26 03:18 MDT
+Updated 2026-09-26 07:39 MDT
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -341,11 +341,15 @@ sign * fraction * 16^(exponent-64), the fraction left-justified
 fraction written only as an all-zero word (rev 1, Appendix E).
 
 - **Reading is exact.** A normalized IBM single carries 21 to 24
-  significant bits, so every one inside IEEE single range converts
-  to `native_float` without rounding. A magnitude outside IEEE
-  single range (below 2^-149 or at or above 2^128, possible only
-  for exponents no seismic amplitude reaches) is a refusal naming
-  the trace and sample.
+  significant bits, so every one in IEEE single's normal range
+  (magnitudes from 2^-126 up to 2^128) converts to `native_float`
+  without rounding. Below 2^-126 the IEEE subnormal band keeps
+  fewer bits, so a word there converts only when its value fits
+  them. A word IEEE single cannot hold exactly (in that band, below
+  it, or at or above 2^128, possible only for exponents no seismic
+  amplitude reaches) is a refusal naming the word. (Amended
+  2026-09-26: the subnormal band read with silent rounding before;
+  the first review of 2026-09-25, sect. 5.)
 - **Writing normalizes.** The writer emits the unique normalized
   IBM form, rounding to nearest (ties to even) when hex alignment
   needs more than 24 fraction bits, which cannot happen for a value

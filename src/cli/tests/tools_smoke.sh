@@ -1456,6 +1456,12 @@ check "fft3 refuses to cut" "1" \
 check "fft3 refuses n= on the inverse" "1" \
     "$("$GB"spike n1=4 n2=4 | "$GB"dd type=complex | "$GB"fft3 | "$GB"fft3 inv=y n=8 > /dev/null 2>&1; echo $?)"
 
+## a length-1 axis has one bin at zero: the centred origin is 0,
+## never the negative zero -(0 * d) would print (review 2026-09-26, S3).
+check "fft3 shift=y on a length-1 axis writes o2=0" \
+    "o2=0" \
+    "$("$GB"spike n1=4 n2=1 | "$GB"fft1 | "$GB"fft3 shift=y | "$GB"in | grep -o 'o2=[^ ]*')"
+
 # ---- taper ---------------------------------------------------------
 # a linear taper of three on a constant of ones is a ramp of
 # quarters: 1/4 2/4 3/4 1 3/4 2/4 1/4.

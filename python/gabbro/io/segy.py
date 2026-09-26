@@ -157,9 +157,11 @@ def ibm_to_ieee(words):
 
     words is a uint32 array of the raw big-endian words. A normalized
     IBM single carries at most 24 significant bits, so the float64
-    intermediate is exact and the cast to float32 rounds nothing; the
-    only inexact cases are magnitudes outside float32 range, which the
-    caller must treat as a refusal (spec, conversion rules).
+    intermediate is exact, and the cast to float32 rounds nothing for
+    a magnitude in float32's normal range. Below it the subnormal band
+    keeps fewer bits, and above it there is no float32 at all; a word
+    the cast would change is refused rather than rounded (spec,
+    conversion rules).
 
     Returns (values float32, irregular int): irregular counts words
     the standard forbids (unnormalized fractions and dirty zeros),
@@ -176,14 +178,21 @@ def ibm_to_ieee(words):
     unnorm  = nonzero & (frac < 1.0 / 16.0)
     irregular = int(np.count_nonzero(dirty | unnorm))
 
-    lost = nonzero & ((np.abs(val64) >= 2.0 ** 128) |
-                      (np.abs(val64) < 2.0 ** -149))
-    if lost.any():
-        k = int(np.flatnonzero(lost)[0])
+    big = nonzero & (np.abs(val64) >= 2.0 ** 128)
+    if big.any():
+        k = int(np.flatnonzero(big)[0])
         raise SegyError(
             f'IBM word {words.reshape(-1)[k]:#010x} is outside IEEE '
             f'single range and cannot convert without loss')
-    return val64.astype(np.float32), irregular
+    val32 = val64.astype(np.float32)
+    lost  = nonzero & (val32.astype(np.float64) != val64)
+    if lost.any():
+        k = int(np.flatnonzero(lost)[0])
+        raise SegyError(
+            f'IBM word {words.reshape(-1)[k]:#010x} is '
+            f'{float(val64.reshape(-1)[k]):.9g}, which float32 cannot hold '
+            f'exactly: its subnormal band keeps fewer than 24 bits')
+    return val32, irregular
 
 
 def ieee_to_ibm(values):
