@@ -90,8 +90,11 @@ def seed_rsf(path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
-    ap.add_argument('--workdir', default='/tmp/rsf-flowrecover')
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
     args = ap.parse_args()
+    auto = args.workdir is None
+    if auto:
+        args.workdir = tempfile.mkdtemp(prefix='gb-flowrecover-')
 
     build = Path(args.build).absolute()
     gb    = build / 'gb'
@@ -342,6 +345,8 @@ def main():
 
     shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nrecovery: {checks} checks, {len(fails)} failed')
+    if auto and not fails:
+        shutil.rmtree(work, ignore_errors=True)
     return 1 if fails else 0
 
 

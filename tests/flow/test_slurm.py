@@ -255,6 +255,15 @@ fi
 cat "$dir/squeue.out" 2>/dev/null
 '''
 
+## scontrol show config: the probed site's cap, or what a test wrote
+## into max_array beside the stub.
+SCONTROL_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+echo "Configuration data as of 2026-09-26"
+echo "MaxArraySize            = $(cat "$dir/max_array" 2>/dev/null || echo 1001)"
+echo "MaxJobCount             = 10000"
+'''
+
 
 @contextlib.contextmanager
 def env_of(env):
@@ -273,7 +282,8 @@ def stub_bin(root):
     d.mkdir(parents=True)
     for name, text in (('sbatch', SBATCH_STUB), ('scancel', SCANCEL_STUB),
                        ('sbatch-run', SBATCH_RUN_STUB), ('srun', SRUN_STUB),
-                       ('sacct', SACCT_STUB), ('squeue', SQUEUE_STUB)):
+                       ('sacct', SACCT_STUB), ('squeue', SQUEUE_STUB),
+                       ('scontrol', SCONTROL_STUB)):
         p = d / name
         p.write_text(text)
         p.chmod(0o755)
@@ -406,6 +416,28 @@ def body(root):
     check('the already-queued job is cancelled',
           any(str(n) in line for line in calls(stub, 'scancel')),
           repr(calls(stub, 'scancel')))
+
+    ## a flow directory with a space (review 2026-09-25, 2.10): every
+    ## #SBATCH value is shell-quoted, so each line parses to one token
+    ## and --chdir names the directory exactly.
+    import shlex
+    work, flowfile = fresh(root, 'flow dir')
+    stub = stub_bin(work)
+    flow = load_flow(flowfile, '.gabbro')
+    SlurmSubmitExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                        scancel=str(stub / 'scancel')).submit()
+    lines = [l for l in Path('.gabbro/slurm/b.sb').read_text().splitlines()
+             if l.startswith('#SBATCH ')]
+    toks  = [shlex.split(l[len('#SBATCH '):]) for l in lines]
+    check('every #SBATCH line parses to one token',
+          all(len(t) == 1 for t in toks), repr(lines))
+    flat = [t[0] for t in toks if t]
+    check('--chdir names the flow directory with its space',
+          f'--chdir={work}' in flat, repr(flat))
+    check('--output keeps the space and the %j',
+          any(t.startswith('--output=') and t.endswith('/flow dir/.gabbro/'
+                                                       'logs/b/%j.out')
+              for t in flat), repr(flat))
 
     ## ---- the worker and the pending records -----------------------
 
@@ -582,12 +614,22 @@ def body(root):
           '#SBATCH --array=0-3%2\n' in
           Path('.gabbro/slurm/w@0.sb').read_text())
 
-    ## a group larger than the site's MaxArraySize chunks.
+    ## a group larger than the site's MaxArraySize chunks; the cap is
+    ## read from scontrol show config, 1000 where there is no scontrol.
     work, flowfile = map_dir(root, 'chunk')
     stub = stub_bin(work)
+    (stub / 'max_array').write_text('3\n')
     flow = load_flow(flowfile, '.gabbro')
     ex   = SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
-                              scancel=str(stub / 'scancel'), max_array=3)
+                              scancel=str(stub / 'scancel'),
+                              scontrol=str(stub / 'scontrol'))
+    check('MaxArraySize is read from scontrol', ex.max_array == 3,
+          repr(ex.max_array))
+    check('without scontrol the cap falls back to 1000',
+          SlurmArrayExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                             scancel=str(stub / 'scancel'),
+                             scontrol=str(stub / 'no-such-scontrol')
+                             ).max_array == 1000)
     ids  = ex.submit()
     m0 = Path('.gabbro/slurm/w@0.manifest').read_text().split()
     m1 = Path('.gabbro/slurm/w@1.manifest').read_text().split()
@@ -940,6 +982,8 @@ def body(root):
                                ).get('max_rss_mb') for i in range(4)]))
         check('a failed task gets no sidecar to amend',
               not Path('stack.rsf.prov.json').exists())
+        check('sidecars are amended by rename, no temp left beside them',
+              not list(Path('.').glob('*.prov.json.*.tmp')))
 
         rc, out = gb('status', '--json')
         try:

@@ -408,8 +408,14 @@ def _amend_sidecars(flow, rows):
                 if v not in (None, '') and prov.get(k) in (None, '')}
         if add:
             prov.update(add)
-            side.write_text(json.dumps(prov, sort_keys=True, indent=1,
-                                       default=str) + '\n')
+            ## written whole to a temp beside it and renamed into
+            ## place, so a reader never meets a half-written sidecar
+            ## and an interrupted status leaves the old one (review
+            ## 2026-09-25, 2.10; ADR 0012).
+            tmp = side.with_name(f'{side.name}.{os.getpid()}.tmp')
+            tmp.write_text(json.dumps(prov, sort_keys=True, indent=1,
+                                      default=str) + '\n')
+            os.replace(tmp, side)
             n += 1
     return n
 

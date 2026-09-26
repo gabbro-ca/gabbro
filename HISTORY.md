@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b7d45ee` (2026-09-26) engine: gb run --executor slurm plans against the queue as well
 - `dd67c7c` (2026-09-26) engine: the output path joins the task key, engine version 2
 - `37da14c` (2026-09-26) engine: match DAG edges by normalised path
 - `e80c060` (2026-09-26) engine: pid in the worker's temp record, lineage splits at the last <

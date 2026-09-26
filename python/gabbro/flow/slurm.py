@@ -233,6 +233,22 @@ def load_jobs(workdir):
     return {k: v for k, v in d.items() if isinstance(v, str)}, {}
 
 
+def max_array_size(scontrol='scontrol', fallback=1000):
+    '''the site's MaxArraySize from `scontrol show config`: the
+    number of elements one array may hold (its indices run from 0 to
+    one less, per slurm.conf). the fallback when scontrol is absent
+    or says nothing (review 2026-09-25, 2.10).'''
+    if shutil.which(scontrol) is None:
+        return fallback
+    try:
+        p = subprocess.run([scontrol, 'show', 'config'],
+                           capture_output=True, text=True)
+    except OSError:
+        return fallback
+    m = re.search(r'^MaxArraySize\s*=\s*(\d+)', p.stdout, re.M)
+    return int(m.group(1)) if p.returncode == 0 and m else fallback
+
+
 def cancel_jobs(jobids, scancel='scancel'):
     '''scancel each id; the ids that refused, with the reason.'''
     refused = []
@@ -374,26 +390,30 @@ class SlurmSubmitExecutor:
         return self._sh(ds, [], shlex.quote(task.name))
 
     def _directives(self, jobname, res, out, err):
-        ds = [f'--job-name={jobname}',
-              f'--chdir={Path.cwd()}',
-              f'--output={out}',
-              f'--error={err}',
+        '''the #SBATCH lines; every value shell-quoted, so a flow
+        directory or a task name with a space survives sbatch's own
+        parse of the line (review 2026-09-25, 2.10).'''
+        q  = shlex.quote
+        ds = [f'--job-name={q(jobname)}',
+              f'--chdir={q(str(Path.cwd()))}',
+              f'--output={q(out)}',
+              f'--error={q(err)}',
               ## all of the budget is the node: exclusive, and the
               ## worker's OMP_NUM_THREADS is what the node holds.
               '--exclusive' if res.takes_all
               else f'--cpus-per-task={max(1, res.cpus)}',
-              f'--mem={res.mem}',
-              f'--time={res.time}',
+              f'--mem={q(str(res.mem))}',
+              f'--time={q(str(res.time))}',
               '--requeue',
               '--kill-on-invalid-dep=yes']
         if res.gpus:
-            ds.append(f'--gpus={res.gpus}')
+            ds.append(f'--gpus={q(str(res.gpus))}')
         if res.partition:
-            ds.append(f'--partition={res.partition}')
+            ds.append(f'--partition={q(str(res.partition))}')
         if res.constraint:
-            ds.append(f'--constraint={res.constraint}')
+            ds.append(f'--constraint={q(str(res.constraint))}')
         if res.account:
-            ds.append(f'--account={res.account}')
+            ds.append(f'--account={q(str(res.account))}')
         return ds
 
     def _sh(self, ds, pre, taskref):
@@ -421,19 +441,24 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
     '''grouped tasks (f.map) as one sbatch --array per chunk,
     everything else one sbatch each (PLAN sect. 6.5).
 
-    a group's chunk stays below the site's MaxArraySize (1001 on the
-    probed site, so the default 1000 fits anywhere sane), each chunk
-    carries a manifest mapping SLURM_ARRAY_TASK_ID to a task name,
-    and a resumed group renumbers densely over only the elements
-    still missing. dependencies take afterok on the array as a
-    whole; a group is submitted only after every producer of every
-    member, so a 2000-element map lands as two submissions plus
-    whatever feeds it.'''
+    a group's chunk stays within the site's MaxArraySize, read from
+    `scontrol show config` (1001 on the probed site) and 1000 where
+    scontrol is absent; each chunk carries a manifest mapping
+    SLURM_ARRAY_TASK_ID to a task name, and a resumed group
+    renumbers densely over only the elements still missing.
+    dependencies take afterok on the array as a whole; a group is
+    submitted only after every producer of every member, so a
+    2000-element map lands as two submissions plus whatever feeds
+    it.'''
 
     def __init__(self, flow, flowfile, sbatch='sbatch',
-                 scancel='scancel', throttle=None, max_array=1000):
-        super().__init__(flow, flowfile, sbatch=sbatch, scancel=scancel)
+                 scancel='scancel', throttle=None, max_array=None,
+                 scontrol='scontrol', sacct='sacct', squeue='squeue'):
+        super().__init__(flow, flowfile, sbatch=sbatch, scancel=scancel,
+                         sacct=sacct, squeue=squeue)
         self.throttle  = throttle
+        if max_array is None:
+            max_array = max_array_size(scontrol)
         self.max_array = max(1, int(max_array))
 
     def submit(self, verify='stat'):
@@ -527,7 +552,7 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
                                   self.flow.resources_of(chunk[0]),
                                   f'{logdir}/%A_%a.out',
                                   f'{logdir}/%A_%a.err')
-            ds.append(f'--array={spec}')
+            ds.append(f'--array={shlex.quote(spec)}')
             pre = ['name=$(sed -n "$((SLURM_ARRAY_TASK_ID + 1))p" '
                    + shlex.quote(str(manifest.absolute())) + ')']
             script = sdir / f'{group}@{ix}.sb'

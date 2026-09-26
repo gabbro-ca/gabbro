@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-09-01
+**Updated:** 2026-09-26 06:45 MDT
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5, sect. 6.6, sect. 8 (Phase 4), ADR 0010,
 ADR 0011, `docs/phase-4-handoff.md` sect. 4 and 5
@@ -128,3 +129,20 @@ reserves the names.
   `scancel <id>` on job, array element, and step ids; srun's
   step-level `--exclusive`. All within the slurm >= 19.05 line
   ADR 0011 proposed (PLAN sect. 11 item 10).
+
+## Amendment, 2026-09-26: a sidecar is amended by rename
+
+`gb status` amends a `done` task's sidecar with what `sacct` said.
+It wrote the file in place; a reader arriving mid-write, or a
+status interrupted there, met a truncated sidecar (review
+2026-09-25, 2.10). Each sidecar is now written whole to a temp file
+beside it and renamed into place, the same-directory rename the
+worker's pending record already relies on: a reader sees the old
+sidecar or the new one, never a half of either. The verb still
+touches nothing else. In the same review item: the job scripts'
+`#SBATCH` values are shell-quoted, so a flow directory with a space
+parses; the array executor reads `MaxArraySize` from `scontrol show
+config` and falls back to 1000 without it; log directories stay by
+task name, since the key of a task downstream of a rebuilding
+producer does not exist at submit time and a directory sbatch's
+`--output` needs cannot be named by it.

@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 05:55 MDT
+Updated 2026-09-26 07:05 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -23,7 +23,10 @@ python3 tests/flow/test_recovery.py  --build build-make      # gb orphans, gb li
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
-on a machine with nothing installed.
+on a machine with nothing installed. Every runner takes `--workdir`;
+without it each makes a fresh directory under the temp root (`TMPDIR`)
+and removes it when the suite passes, and a failing run leaves it for
+inspection.
 
 ## Layout
 
