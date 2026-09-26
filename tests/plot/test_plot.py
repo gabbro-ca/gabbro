@@ -227,6 +227,41 @@ def main():
               f'the NaN count was not reported: {err.getvalue()!r}')
         plt.close(ax.figure)
 
+        ## the shared grammar (gabbro.cliargs): --key value, --key=value,
+        ## key=value, -i and -o, and a bool taking no value, bound as
+        ## the C front end binds them, for the plot tools and the
+        ## passive ones alike (the 2026-09-26 review, U13); and the
+        ## stamp with the C tools' skip list, so pack= and binary=
+        ## never reach the history line (U20).
+        from gabbro import cliargs
+        from gabbro.passive import pickdisp, raytomo
+        opt, pos = cli.parse_args(['--clip', '0.9', '--fill', 'x.rsf',
+                                   'out=a.png', '--title=t u', '-o', 'b.png'])
+        check(opt == {'clip': '0.9', 'fill': 'y', 'out': 'a.png',
+                      'title': 't u', 'output': 'b.png'}
+              and pos == ['x.rsf'], f'plot grammar: {opt} {pos}')
+        refuses(lambda: cli.parse_args(['--nosuch', '1']),
+                'plot unknown option', 'unknown option')
+        opt, pos = pickdisp.parse_args(['recs=r.rsf', '--fmin', '1',
+                                        '--fmax=6', 'c.rsf', 'out=cv.rsf'])
+        check(opt.get('fmin') == '1' and opt.get('fmax') == '6'
+              and opt.get('recs') == 'r.rsf' and pos == ['c.rsf'],
+              f'pickdisp grammar: {opt} {pos}')
+        opt, pos = raytomo.parse_args(['--nx', '2', 'ny=1', '--pack',
+                                       'cur.rsf'])
+        check(opt.get('nx') == '2' and opt.get('pack') == 'y'
+              and pos == ['cur.rsf'], f'raytomo grammar: {opt} {pos}')
+        ver = os.environ.get('GB_TOOL_VERSION', '0.0.0')
+        line = pickdisp.stamp({'recs': 'r.rsf', 'fmin': '1', 'pack': 'y',
+                               'binary': 'beside', 'out': 'cv.rsf',
+                               'input': 'c.rsf', 'tier': 'a=b'}, ['c.rsf'])
+        check(line == f'# pickdisp {ver} recs:r.rsf fmin:1 tier:a:b < c.rsf',
+              f'pickdisp stamp: {line!r}')
+        check(raytomo.stamp({'nx': '2', 'pack': 'y'}, ['-'])
+              == f'# raytomo {ver} nx:2 < -', 'raytomo stamp')
+        check(cliargs.STAMP_SKIP == {'input', 'output', 'out', 'pack',
+                                     'binary'}, 'the stamp skip list')
+
     print(f'test_plot: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

@@ -41,6 +41,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import cliargs
 from . import rsf, segy, su, zarr_store
 
 PROG = 'convert'
@@ -71,46 +72,17 @@ def fail(msg):
 
 ## ---- the little argument grammar ------------------------------------
 
-BOOL_PARAMS = {'pack', 'verbose'}
+BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'chunk', 'binary', 'input', 'output',
-                'out'}
+                'endian', 'd1', 'chunk'}
 
 
 def parse_args(argv):
-    '''key=value and --key value into a dict, the rest positional.
-
-    The C shim already refused unknown names and printed the help;
-    this parse only has to bind what it forwarded.
-    '''
-    opt, pos = {}, []
-    k = 0
-    while k < len(argv):
-        tok = argv[k]
-        if tok == '-i' or tok == '--input':
-            k += 1
-            opt['input'] = argv[k] if k < len(argv) else fail(
-                f'{tok} needs a file')
-        elif tok == '-o' or tok == '--output':
-            k += 1
-            opt['output'] = argv[k] if k < len(argv) else fail(
-                f'{tok} needs a file')
-        elif tok.startswith('--'):
-            name = tok[2:]
-            if name in BOOL_PARAMS:
-                opt[name] = 'y'
-            elif name in VALUE_PARAMS and k + 1 < len(argv):
-                k += 1
-                opt[name] = argv[k]
-            else:
-                fail(f'unknown option {tok}')
-        elif '=' in tok and tok[0].isalpha():
-            name, _, val = tok.partition('=')
-            opt[name] = val
-        else:
-            pos.append(tok)
-        k += 1
-    return opt, pos
+    '''the C front end's grammar, bound once for every python tool
+    (gabbro.cliargs); an unknown option is refused here too, since
+    this module also runs on its own.'''
+    return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
+                              fail=fail)
 
 
 def truthy(val, name):
@@ -122,18 +94,8 @@ def truthy(val, name):
 
 
 def stamp(opt, inputs):
-    '''the history line the C tools write: params with = turned to :,
-    so nothing in the line parses as a key binding.'''
-    ver = os.environ.get('GB_TOOL_VERSION', '0.0.0')
-    parts = [f'# {PROG} {ver}']
-    for name, val in opt.items():
-        if name in ('input', 'output', 'out', 'pack'):
-            continue
-        parts.append(f'{name}:{val}'.replace('=', ':'))
-    if inputs:
-        parts.append('<')
-        parts += [str(p) for p in inputs]
-    return ' '.join(parts)
+    '''the history line the C tools write, with their skip list.'''
+    return cliargs.stamp(PROG, opt, inputs)
 
 
 ## ---- the backend-neutral sinks and sources --------------------------
