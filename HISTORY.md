@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d1bf094` (2026-09-26) docs: the paper's bibliography, completed and checked by the maintainer
 - `07aa890` (2026-09-26) Merge paper-orcid: the ORCIDs and the author order
 - `0fce6f1` (2026-09-26) docs: the paper's ORCIDs and author order, from the maintainer
 - `e8dc918` (2026-09-26) docs: the triage records rulings 1 to 4 landed
