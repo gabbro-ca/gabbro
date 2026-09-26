@@ -1107,6 +1107,15 @@ check "agc refuses a window wider than the axis" "1" \
     "$("$GB"spike n1=5 | "$GB"agc rect1=4 > /dev/null 2>&1; echo $?)"
 check "agc refuses an axis the input lacks" "1" \
     "$("$GB"spike n1=5 | "$GB"agc rect2=2 > /dev/null 2>&1; echo $?)"
+# 2 * rect - 1 is compared in 64 bits, so a rect past a thousand
+# million is still wider than the axis, not wrapped negative and
+# accepted; and one near INT_MAX never reaches the window arithmetic.
+"$GB"spike n1=8 n2=4 > "$WORK/win8.rsf"
+refuses "agc refuses a window of three thousand million on eight samples" \
+    "agc: rect1=1500000000 puts a 2999999999-sample window on an axis of 8" \
+    "$WORK/win8.rsf" agc rect1=1500000000
+refuses "agc refuses rect1=2147483647" "agc: rect1=2147483647 puts a" \
+    "$WORK/win8.rsf" agc rect1=2147483647
 
 # ---- gain ----------------------------------------------------------
 # t = 0 1 2 3 on a constant of ones: tpow=1 writes the axis itself,
@@ -1530,10 +1539,15 @@ check "pwd refuses a 1-D input" "1" \
 # reads 0.5 everywhere, and a flat event reads zero dip.
 check "dip reads the ramp's slope exactly" \
     "   0:           0.5          0.5          0.5          0.5          0.5" \
-    "$("$GB"math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"dip | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"dip rect1=2 | "$GB"disfil | sed -n 1p)"
 check "dip of a flat event is zero" \
     "   0:             0            0            0            0            0" \
-    "$("$GB"math n1=4 n2=3 d1=1 result='x1' | "$GB"dip niter=2 | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=4 n2=3 d1=1 result='x1' | "$GB"dip rect1=2 niter=2 | "$GB"disfil | sed -n 1p)"
+# the default rect1=5 is a nine-sample box, wider than four samples.
+refuses "dip refuses a box wider than the panel" "dip: rect1=5 rect2=1 puts a 9 by 1 box on a panel of 3 by 2" \
+    "$WORK/a.rsf" dip
+refuses "dip refuses rect1=2147483647" "dip: rect1=2147483647 rect2=1 puts a" \
+    "$WORK/win8.rsf" dip rect1=2147483647
 check "dip refuses a start outside the cap" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"dip p0=3 pmax=2 > /dev/null 2>&1; echo $?)"
 check "dip refuses a 1-D input" "1" \
@@ -1592,6 +1606,10 @@ check "eventmask refuses a taper longer than the window" "1" \
     "$("$GB"spike n1=8 k1=4 | "$GB"eventmask > /dev/null 2>&1; echo $?)"
 check "eventmask refuses pct+ramp of 100" "1" \
     "$("$GB"spike n1=8 k1=4 | "$GB"eventmask len=0 pct=50 ramp=50 > /dev/null 2>&1; echo $?)"
+refuses "eventmask refuses len=2147483647" "eventmask: len=2147483647 tapers 4294967294 samples" \
+    "$WORK/win8.rsf" eventmask len=2147483647 pct=25 ramp=0
+refuses "eventmask refuses rect=2147483647" "eventmask: rect=2147483647 puts a 4294967293-sample box" \
+    "$WORK/win8.rsf" eventmask len=0 rect=2147483647 pct=25 ramp=0
 
 # ---- winselect -----------------------------------------------------
 # windows of rms 1, 2, 3: the 50th percentile is 2, so two survive; an

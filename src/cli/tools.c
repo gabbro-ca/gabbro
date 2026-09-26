@@ -874,7 +874,8 @@ static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
     "sample: starting from p0=, each Gauss-Newton pass linearizes the\n"
     "destruction residual in the slope, averages the update over a\n"
-    "rect1= by rect2= box (clipped at the edges, agc's convention),\n"
+    "rect1= by rect2= box (clipped at the edges, agc's convention; a\n"
+    "box wider than its axis is refused, as agc refuses it),\n"
     "steps by at most one sample per trace per pass, and repeats\n"
     "niter= times; the result is clipped to |p| <= pmax=. The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
@@ -896,7 +897,7 @@ static const gb_input inputs_dip[] = {
 };
 static const gb_example examples_dip[] = {
     { "A ramp dipping half a sample per trace reads 0.5 everywhere",
-      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip rect1=2 | " GB_CLI_PREFIX "disfil",
       "0:           0.5          0.5          0.5          0.5          0.5", 0 },
     { "A slope cap below the start is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "dip p0=3 pmax=2",

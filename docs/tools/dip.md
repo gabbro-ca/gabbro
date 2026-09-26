@@ -13,7 +13,8 @@ gbdip rect1=10 rect2=3 < in.rsf > dip.rsf
 The slope that pwd would need to destroy the data, estimated per
 sample: starting from p0=, each Gauss-Newton pass linearizes the
 destruction residual in the slope, averages the update over a
-rect1= by rect2= box (clipped at the edges, agc's convention),
+rect1= by rect2= box (clipped at the edges, agc's convention; a
+box wider than its axis is refused, as agc refuses it),
 steps by at most one sample per trace per pass, and repeats
 niter= times; the result is clipped to |p| <= pmax=. The output
 is the input's shape, in grid slope, time samples per trace,
@@ -49,7 +50,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A ramp dipping half a sample per trace reads 0.5 everywhere**
 
 ```sh
-gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbdip | gbdisfil
+gbmath n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result="x1-0.5*x2" | gbdip rect1=2 | gbdisfil
 ```
 
 prints:

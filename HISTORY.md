@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5ef6000` (2026-09-26) offgather, pickpanel: refuse an empty input before dividing by its axes
 - `78fcd01` (2026-09-26) nmo, inmo, velan, resamp, stretch, slant: refuse a nan or inf axis
 - `5201134` (2026-09-26) docs: the internal review of 2026-09-26, with its reproduction scripts
 - `c7a1efd` (2026-09-26) tests: reproduction scripts of the 2026-09-26 review, engine, tools and numerics

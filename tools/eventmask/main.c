@@ -103,9 +103,11 @@ static void box_smooth(double *v, int n, int r, double *pfx)
     pfx[0] = 0.0;
     for (i = 0; i < n; i++) pfx[i + 1] = pfx[i] + v[i];
     for (i = 0; i < n; i++) {
-        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
-        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+        int64_t lo = (int64_t)i - r + 1;
+        int64_t hi = (int64_t)i + r - 1;
 
+        if (lo < 0)     lo = 0;
+        if (hi > n - 1) hi = n - 1;
         v[i] = (pfx[hi + 1] - pfx[lo]) / (double)(hi - lo + 1);
     }
 }
@@ -200,15 +202,15 @@ int gb_tool_eventmask(int argc, char **argv)
         rc = fail_msg("axis 1 needs at least two samples for an envelope");
         goto done;
     }
-    if (2 * len > n1) {
-        fprintf(stderr, "eventmask: len=%d tapers %d samples of a window "
-                "of %d\n", len, 2 * len, n1);
+    if ((int64_t)2 * len > n1) {
+        fprintf(stderr, "eventmask: len=%d tapers %lld samples of a window "
+                "of %d\n", len, (long long)2 * len, n1);
         rc = 1;
         goto done;
     }
-    if (2 * rect - 1 > n1) {
-        fprintf(stderr, "eventmask: rect=%d puts a %d-sample box on a "
-                "window of %d\n", rect, 2 * rect - 1, n1);
+    if ((int64_t)2 * rect - 1 > n1) {
+        fprintf(stderr, "eventmask: rect=%d puts a %lld-sample box on a "
+                "window of %d\n", rect, (long long)2 * rect - 1, n1);
         rc = 1;
         goto done;
     }
