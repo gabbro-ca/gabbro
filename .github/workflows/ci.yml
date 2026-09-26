@@ -462,7 +462,15 @@ jobs:
             grep '^  pass' /tmp/adv-mn.log >&2
             exit 1
           fi
-          echo "ok: rejected, every scenario."
+          ## a crashed run prints no pass lines either; only the suite's
+          ## own summary, every scenario failed, is a rejection.
+          if ! awk '/^adversarial: /{ if ($2 > 0 && $4 == 0 && $6 == $2) ok = 1 }
+                    END { exit !ok }' /tmp/adv-mn.log; then
+            echo "the run did not end in the suite's own summary with every scenario failed:" >&2
+            cat /tmp/adv-mn.log >&2
+            exit 1
+          fi
+          echo "ok: rejected, every scenario, by the suite's own count."
 
   ## the executors against real slurm: the runner itself becomes a
   ## one-node cluster (slurm-wlm from apt, no containers), and the
