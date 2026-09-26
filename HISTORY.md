@@ -82,6 +82,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4074838` (2026-09-26) Merge review-response: when the review scripts ran
+- `bef1b27` (2026-09-26) Merge review-response: the response to the internal review of 2026-09-26
 - `6ecc303` (2026-09-26) docs: the response says when the review scripts ran
 - `a5d180c` (2026-09-26) docs: the response to the internal review of 2026-09-26
 - `de41e7c` (2026-09-26) Merge fix-review-leftovers: rotate and scale refuse an empty axis; the readers agree on ascii's width
