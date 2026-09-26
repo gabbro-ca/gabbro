@@ -507,6 +507,22 @@ check "dd type=uchar clamps and drops nan" \
     "   0:           255            0            0            3" \
     "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=300,-5,nan,3.7 | "$GB"dd type=uchar | "$GB"disfil)"
 
+# gbin --json is utf-8 whatever bytes a label holds: a latin-1 byte
+# goes out as \u00xx and a utf-8 label passes through.
+printf 'n1=3\nlabel1="\305"\nlabel2="\303\205ngstr\303\266m"\nn2=2\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+    > "$WORK/latin.rsf"
+head -c 24 /dev/zero >> "$WORK/latin.rsf"
+check "gbin --json escapes a latin-1 byte" '\u00c5' \
+    "$("$GB"in --json "$WORK/latin.rsf" | grep -o '\\u00c5')"
+if [ -n "$PY" ]; then
+check "gbin --json parses as json and keeps a utf-8 label" "Å|Ångström" \
+    "$("$GB"in --json "$WORK/latin.rsf" | python3 -c 'import json,sys
+d = json.loads(sys.stdin.buffer.read())
+print(d["axes"][0]["label"] + "|" + d["axes"][1]["label"])')"
+else
+    skips=$((skips + 1))
+fi
+
 # a header of many keys costs the key count, not its square (the
 # bound is test_dict's); twenty thousand keys is what fits under the
 # cap with their stamp, and every one comes out.

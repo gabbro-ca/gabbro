@@ -167,18 +167,55 @@ static void report_text(gb_file *f, const char *name)
     }
 }
 
+/* the length of the well-formed utf-8 sequence starting at s (2 to 4
+ * bytes, no overlong form, no surrogate, at most U+10FFFF), or 0 when
+ * the byte does not start one. */
+static int utf8_len(const unsigned char *s)
+{
+    int n, i;
+
+    if      (s[0] >= 0xc2 && s[0] <= 0xdf) n = 2;
+    else if (s[0] >= 0xe0 && s[0] <= 0xef) n = 3;
+    else if (s[0] >= 0xf0 && s[0] <= 0xf4) n = 4;
+    else return 0;
+    for (i = 1; i < n; i++)
+        if ((s[i] & 0xc0) != 0x80) return 0;
+    if (n == 3 && s[0] == 0xe0 && s[1] < 0xa0) return 0;    /* overlong  */
+    if (n == 3 && s[0] == 0xed && s[1] >= 0xa0) return 0;   /* surrogate */
+    if (n == 4 && s[0] == 0xf0 && s[1] < 0x90) return 0;    /* overlong  */
+    if (n == 4 && s[0] == 0xf4 && s[1] >= 0x90) return 0;   /* > 10FFFF  */
+    return n;
+}
+
+/* a header value is bytes; json is utf-8. a well-formed sequence
+ * passes through, and any other byte above 0x7f (a latin-1 label)
+ * goes out as \u00xx, which names the byte and parses everywhere. */
 static void json_str(const char *s)
 {
+    const unsigned char *p = (const unsigned char *)s;
+
     fputc('"', stdout);
-    for (; *s != '\0'; s++) {
-        switch (*s) {
+    for (; *p != '\0'; p++) {
+        switch (*p) {
         case '"':  fputs("\\\"", stdout); break;
         case '\\': fputs("\\\\", stdout); break;
         case '\n': fputs("\\n",  stdout); break;
         case '\t': fputs("\\t",  stdout); break;
         default:
-            if ((unsigned char)*s < 0x20) printf("\\u%04x", (unsigned)*s);
-            else                          fputc(*s, stdout);
+            if (*p < 0x20) {
+                printf("\\u%04x", (unsigned)*p);
+            } else if (*p >= 0x80) {
+                int n = utf8_len(p);
+
+                if (n == 0) {
+                    printf("\\u%04x", (unsigned)*p);
+                } else {
+                    fwrite(p, 1, (size_t)n, stdout);
+                    p += n - 1;
+                }
+            } else {
+                fputc(*p, stdout);
+            }
         }
     }
     fputc('"', stdout);
