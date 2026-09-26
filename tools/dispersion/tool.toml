@@ -53,11 +53,11 @@ spectrum divided by its magnitude (norm=y; norm=n keeps the
 amplitudes), multiplied by exp(+i w |x| / c) for every trial phase
 velocity c, and the traces summed; the panel is the magnitude of
 that sum over the count of traces summed, one in [0, 1] where a
-mode travels at c under norm=y. Under norm=y that count is, per
-frequency, the traces whose spectrum is nonzero there, since a dead
-trace adds nothing to the sum (Park, Miller and Xia 1998); the
-fewest at any frequency is written to the output header as
-dispersion_live=. Under norm=n it is every trace. Offsets enter
+mode travels at c under norm=y. That count is, per frequency and
+under either norm=, the traces whose spectrum is nonzero there,
+since a dead trace adds nothing to the sum (Park, Miller and Xia
+1998); the fewest at any frequency is written to the output header
+as dispersion_live=. Offsets enter
 by magnitude, so either branch of a virtual-shot gather images the
 same moveout; where the offsets carry both signs, side= says which
 to image, fold, causal (positive offsets) or acausal (negative),

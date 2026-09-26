@@ -3844,6 +3844,24 @@ def test_dispersion(build, work):
                   live is not None and int(float(live)) == 24 - dead, repr(live))
         else:
             check(f'dispersion 4.3 runs with {dead} dead traces', False, p.stderr)
+        ## norm=n divides by the live count too (ruled 2026-09-26): the
+        ## live traces are one trace shifted, so at c0 their sum is the
+        ## live count times one trace's amplitude spectrum, and the panel
+        ## there is that spectrum whatever the dead count
+        p = run(build, 'dispersion', 'vmin=100', 'vmax=600', 'nv=501', 'fmin=5',
+                'fmax=30', 'norm=n', srcd, out=out)
+        check(f'dispersion norm=n runs with {dead} dead traces',
+              p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            pn   = read_output(out)
+            fr   = np.fft.rfftfreq(1024, 0.004)
+            band = (fr >= 5.0 - 1e-9) & (fr <= 30.0 + 1e-9)
+            amp  = np.abs(np.fft.rfft(rk[0].astype('=f8')))[band] * 0.004
+            check(f'dispersion norm=n with {dead} of 24 traces dead is one '
+                  f'trace\'s spectrum at c0',
+                  pn.shape[1] == amp.size
+                  and np.allclose(pn[200], amp, rtol=1e-5, atol=1e-6 * amp.max()),
+                  f'max ratio {np.max(pn[200] / amp) if pn.shape[1] == amp.size else "-"}')
 
     ## S2: the picker on this panel, then with a weaker second mode
     pk  = work / 'disp_pick.rsf'

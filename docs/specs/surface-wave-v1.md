@@ -1,6 +1,13 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-09-26 08:46 MDT
+Updated 2026-09-26 11:13 MDT
+
+**Change of 2026-09-26 11:13 MDT, the ruling on `norm=n`: the
+live count there too.** Under `norm=n` the sum was still divided
+by $n_2$, dead traces included, so the panel of a gather with
+empty offset bins read low by the dead fraction. It is now divided
+by the same $m(\omega)$ as under `norm=y` (sect. 2), so the dead
+traces no longer scale a mode down.
 
 **Change of 2026-09-26 08:46 MDT, the first review's 3.10: time
 starts at the source.** `dispersion` read `o1` nowhere, so a
@@ -104,8 +111,9 @@ $e^{+i\omega|x|/c}$; pinned here so the sign is never rediscovered.
 `norm=y` (default) divides each trace's spectrum by its magnitude,
 Park's whitening, which makes the panel a coherence in $[0, 1]$;
 `norm=n` keeps the amplitudes and the panel is then in the data's
-units, and its sum is divided by $n_2$. A bin where $|U_j| = 0$
-contributes nothing under either.
+units, and its sum is divided by the same $m(\omega)$ (changed
+2026-09-26 by the maintainer's ruling; it was $n_2$). A bin where
+$|U_j| = 0$ contributes nothing under either.
 `fnorm=y` (default n) divides each frequency row by its maximum,
 the display convention of MASWaves, for a panel to look at rather
 than to pick from (the picker wants the unnormalised one).

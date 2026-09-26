@@ -391,10 +391,11 @@ int gb_tool_dispersion(int argc, char **argv)
         }
     }
 
-    /* the transform: for each velocity undo the moveout and sum. under
-     * norm=y the sum is over the traces live at the bin, so it is
-     * divided by their count, never by n2: a dead trace adds nothing
-     * (the 2026-09-26 review, 4.3; park, miller and xia 1998). */
+    /* the transform: for each velocity undo the moveout and sum. the
+     * sum is over the traces live at the bin, so it is divided by
+     * their count, never by n2, under either norm=: a dead trace adds
+     * nothing (the 2026-09-26 review, 4.3, and its ruling on norm=n;
+     * park, miller and xia 1998). */
     live_min = n2;
     for (k = 0; k < nk; k++)
         if (live[k] < live_min) live_min = live[k];
@@ -416,7 +417,7 @@ int gb_tool_dispersion(int argc, char **argv)
                 si += re * sn + im * cs;
             }
             {
-                const int cnt = norm ? live[k - kmin] : n2;
+                const int cnt = live[k - kmin];
 
                 panel[(int64_t)iv * nk + (k - kmin)] = cnt > 0
                     ? (float)(sqrt(sr * sr + si * si) / (double)cnt)
