@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-09-18 21:30 MDT (proposed), 2026-09-25 12:39 MDT (accepted)
+**Updated:** 2026-09-26 11:14 MDT
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5 (`LocalExecutor`, `Resources`),
 ADR 0012 (the srun budget), ADR 0018 (the thread count), ADR 0019
@@ -66,3 +67,18 @@ wrong on the next machine.
 - A test can bound the probe without a cgroup or an allocation:
   `node_cpus(env=, cgroup=, procfile=, cores=)` takes every input
   by argument, and the resources suite drives each bound.
+
+## Amendment, 2026-09-26 11:14 MDT: `salloc <cmd>` is bounded by the first node's count
+
+`salloc <cmd>` runs the command on the submit host inside the
+allocation without `SLURM_CPUS_ON_NODE`, so the local budget there
+fell back to the host's cores and ignored the allocation; inside a
+step or a batch job the variable is set and the bound held (the
+tutorial writers' rough edge 5, `docs/phase-8-progress.md`). When
+`SLURM_CPUS_ON_NODE` is absent and `SLURM_JOB_ID` is set, the
+allocation now bounds the count through `SLURM_JOB_CPUS_PER_NODE`,
+the first node's count (`4`, `4(x2)`, `8,4(x2)` read as 4, 4 and 8),
+which is what the allocation granted a node, so a driver run under
+`salloc` keeps to what it was given.
+`SLURM_CPUS_ON_NODE` still wins when present, and outside a job the
+per-node list is ignored.

@@ -215,6 +215,26 @@ def body(work):
     check('an unreadable slurm count is ignored',
           node_cpus(env={'SLURM_CPUS_ON_NODE': 'lots'}, cgroup=str(nocg),
                     procfile=str(nocg), cores=32) == 32)
+    ## salloc <cmd> runs the command without SLURM_CPUS_ON_NODE: the
+    ## allocation still bounds it, through the first node's count in
+    ## SLURM_JOB_CPUS_PER_NODE, but only inside a job.
+    salloc = {'SLURM_JOB_ID': '12', 'SLURM_JOB_CPUS_PER_NODE': '4(x2)'}
+    check('under salloc the first node\'s count bounds the count',
+          node_cpus(env=salloc, cgroup=str(nocg), procfile=str(nocg),
+                    cores=32) == 4 and
+          node_cpus(env={'SLURM_JOB_ID': '12',
+                         'SLURM_JOB_CPUS_PER_NODE': '6,4(x2)'},
+                    cgroup=str(nocg), procfile=str(nocg), cores=32) == 6)
+    check('SLURM_CPUS_ON_NODE still wins over the per-node list',
+          node_cpus(env={**salloc, 'SLURM_CPUS_ON_NODE': '3'},
+                    cgroup=str(nocg), procfile=str(nocg), cores=32) == 3)
+    check('outside a job the per-node list is ignored',
+          node_cpus(env={'SLURM_JOB_CPUS_PER_NODE': '4'}, cgroup=str(nocg),
+                    procfile=str(nocg), cores=32) == 32)
+    check('an unreadable per-node list is ignored',
+          node_cpus(env={'SLURM_JOB_ID': '12',
+                         'SLURM_JOB_CPUS_PER_NODE': 'many'},
+                    cgroup=str(nocg), procfile=str(nocg), cores=32) == 32)
     procfile.write_text('0::/slurm/job_7\n')
     (cg / 'slurm' / 'job_7' / 'cpuset.cpus.effective').write_text('0-3,8,10-11\n')
     check('a cgroup v2 cpuset bounds the count',
