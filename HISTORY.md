@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2d30a4b` (2026-09-26) docs: the guide's first four sections, and a pointer to them
 - `0cb3307` (2026-09-26) docs: tutorials 1 to 4, run as written in ci
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
 - `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
