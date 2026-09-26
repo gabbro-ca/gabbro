@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `915d5ec` (2026-09-26) clip: stream a chunk at a time instead of holding the cube (T10, ruling 5)
 - `4074838` (2026-09-26) Merge review-response: when the review scripts ran
 - `bef1b27` (2026-09-26) Merge review-response: the response to the internal review of 2026-09-26
 - `6ecc303` (2026-09-26) docs: the response says when the review scripts ran

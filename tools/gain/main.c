@@ -32,6 +32,8 @@
 #include "gbutil.h"
 #include "tools.h"
 
+#define CHUNK 65536     /* floats held at a time */
+
 /* a number for a message, through the header formatter: positional,
  * never an exponent. */
 static const char *num(char *buf, double v)
@@ -57,11 +59,11 @@ int gb_tool_gain(int argc, char **argv)
     gb_error  e;
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
-    float    *data = NULL;
+    float    *buf  = NULL;
     double   *fac  = NULL;
     gb_axis   ax1;
     double    tpow, epow, gpow;
-    int64_t   total, ntr, tr;
+    int64_t   total, left, k;
     int       n1, i;
     ssize_t   got;
     int       rc = 0;
@@ -127,10 +129,9 @@ int gb_tool_gain(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    ntr  = total / n1;
-    data = malloc((size_t)total * sizeof *data);
-    fac  = malloc((size_t)n1 * sizeof *fac);
-    if (data == NULL || fac == NULL) {
+    buf = malloc(CHUNK * sizeof *buf);
+    fac = malloc((size_t)n1 * sizeof *fac);
+    if (buf == NULL || fac == NULL) {
         fprintf(stderr, "gain: out of memory\n");
         rc = 1;
         goto done;
@@ -144,28 +145,6 @@ int gb_tool_gain(int argc, char **argv)
             fac[i] *= t > 0.0 ? pow(t, tpow) : 0.0;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("gain", &e); goto done; }
-    if (got < (ssize_t)total) {
-        fprintf(stderr, "gain: the input ended early\n");
-        rc = 1;
-        goto done;
-    }
-
-    for (tr = 0; tr < ntr; tr++) {
-        float *trace = data + tr * n1;
-
-        for (i = 0; i < n1; i++) {
-            double v = (double)trace[i] * fac[i];
-
-            if (gpow != 1.0)
-                v = v > 0.0 ?  pow( v, gpow)
-                  : v < 0.0 ? -pow(-v, gpow)
-                  : 0.0;
-            trace[i] = (float)v;
-        }
-    }
-
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("gain", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("gain"), &a, 1, &e) != 0) {
@@ -176,13 +155,42 @@ int gb_tool_gain(int argc, char **argv)
         rc = gbcli_fail("gain", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
-        rc = gbcli_fail("gain", &e);
-        goto done;
+
+    /* one pass, a chunk at a time, i the sample's place on axis 1
+     * carried across chunks: a pipe cannot be measured at open, so a
+     * short stream is found here, after the output exists, and the
+     * refusal discards it. */
+    left = total;
+    i    = 0;
+    while (left > 0) {
+        size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+        got = gb_read_floats(in, buf, want, &e);
+        if (got < 0) { rc = gbcli_fail("gain", &e); goto done; }
+        if ((size_t)got < want) {
+            fprintf(stderr, "gain: the input ended early\n");
+            rc = 1;
+            goto done;
+        }
+        for (k = 0; k < got; k++) {
+            double v = (double)buf[k] * fac[i];
+
+            if (gpow != 1.0)
+                v = v > 0.0 ?  pow( v, gpow)
+                  : v < 0.0 ? -pow(-v, gpow)
+                  : 0.0;
+            buf[k] = (float)v;
+            if (++i == n1) i = 0;
+        }
+        if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
+            rc = gbcli_fail("gain", &e);
+            goto done;
+        }
+        left -= got;
     }
 
 done:
-    free(data);
+    free(buf);
     free(fac);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);

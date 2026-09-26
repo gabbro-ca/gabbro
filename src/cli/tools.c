@@ -1473,8 +1473,10 @@ static const char desc_gain[] =
     "loud and raises the quiet. Where t is zero or negative, a nonzero\n"
     "tpow gains the sample to zero rather than to inf or nan. A call\n"
     "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
-    "is an exponent that is nan or inf. The whole input is held in\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "is an exponent that is nan or inf. The input streams through\n"
+    "65536 samples at a time, beside one trace's factors, so it may\n"
+    "be larger than memory. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",

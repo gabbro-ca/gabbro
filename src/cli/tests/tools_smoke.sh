@@ -428,8 +428,11 @@ print(p.returncode, "began" if 0 <= sep < len(out) - 3 else "silent",
 check "clip streams a pipe past any address space" \
     "1 began clip: the input ended early" \
     "$(streams 1000000,2000000000 "$GB"clip clip=0.5)"
+check "gain streams a pipe past any address space" \
+    "1 began gain: the input ended early" \
+    "$(streams 1000000,2000000000 "$GB"gain tpow=1)"
 else
-    skips=$((skips + 1))
+    skips=$((skips + 2))
 fi
 
 # a shape whose product overflows int64 is a refusal before the output
