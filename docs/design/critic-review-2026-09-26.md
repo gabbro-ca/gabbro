@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 09:23 MDT
+Updated 2026-09-26 10:37 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -465,3 +465,43 @@ One line each, with the recommendation; nothing here was acted on.
 - **The device's float32 subnormal denominator** can give an infinite reciprocal where the host does not. Recommendation: check on a card with the zero-power cell of the xcorr anchors (A7).
 - **The core tag `pin-2026-09-26`** could not be pushed from the session (the git proxy answers 403 to a tag push). Recommendation: create it on the remote at 199eb2d with the message of the local tag, then fast-forward gabbro-passive `main` to `claude/peaceful-archimedes-h875qv`.
 - **First review 5,** the DCO on merges and the AI co-author trailer policy, and the three documents on m8r `--help`: the maintainers'.
+
+### 9a. Rulings of 2026-09-26 10:37 MDT
+
+The maintainer ruled on the list above in its order; the rulings
+are recorded here as given, with what follows from each.
+
+| # | item | ruling | status |
+|---|---|---|---|
+| 1 | E8, the identity walk's tree boundary | follow any file that is not under an installed package or gabbro itself (a site-packages test), and say in gb why when a reached file was skipped | RULED, to land |
+| 2 | E14, a header moved to another directory | `--remove` indexes every header's `in=` under the current working tree first and prints what would go, and deletes only with `--yes`; a binary any readable header names is never removed | RULED, to land |
+| 3 | E19, `gb plan` writes files | the ruling given repeats item 4's text word for word; asked again | PENDING |
+| 4 | E25, the worker re-globs `f.fetch` | the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ | RULED, to land |
+| 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites queued in that order |
+| 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED, to land |
+| 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED, to land |
+| 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED, to land |
+| 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED, to land |
+| 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs to land, the required checks are a repository setting |
+| 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED, the rename to land |
+| 12 | first review 3.8, `eventmask` under D8 | the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes | RULED, to land |
+| 13 | first review 4.9, `esize` versus `data_format` | refuse the disagreement on both sides | RULED; LANDED (both readers refuse it by name, checked 2026-09-26) |
+| 14 | D6's floor, a noise pair at the default `jump=` | not dropped automatically: a user-set parameter rather than a hard 0.5 | RULED (against the recommendation), to land |
+| 15 | `pickdisp`'s quality window | keep it fixed | RULED; no change |
+| 16 | `sigmin=50` | keep the default; a flow with an accurate reference lowers it | RULED; no change |
+| 17 | tier 2's early exit at 0.4 km/s RMS | scale it to half the local cycle jump | RULED, to land |
+| 18 | no gate compares the group arrival with the lag axis | unpick a column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said | RULED, to land |
+| 19 | `bandpass` and `filter` default to `pad=n` | keep the default; flows set `pad=y` after `detrend` | RULED; no change |
+| 20 | `raytomo`'s default `epsmode` | make `lcurve` the default now that the sweep reaches the corner | RULED, to land |
+| 21 | `hitsout=`'s flag for a clamped cell | keep it | RULED; no change |
+| 22 | `dispersion norm=n` divides by $n_2$ | the live count there too | RULED, to land |
+| 23 | `dispersion side=`'s name | `offsets=`, with `side=` kept as an alias | RULED, to land |
+| 24 | `hvsr`'s unsmoothed `lnstd` | keep it so | RULED; no change |
+| 25 | `hvsr`'s STA/LTA start-up | keep the held window | RULED; no change |
+| 26 | `xcorr`'s $\pm n/2$ lag | leave it out, so no flow's shapes change | RULED; no change |
+| 27 | coincident receivers under `rotate=y` | keep the refusal | RULED; no change |
+| 28 | `hvsr combine=`'s default | keep it | RULED; no change |
+| 29 | a zero-power bin adds nothing | as landed | RULED; no change |
+| 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED, to land (A7 gains the cell; the card is ci's) |
+| 31 | the core tag `pin-2026-09-26` | made on the remote by the maintainer | LANDED; passive `main` fast-forwarded to 8c632ae |
+| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | the maintainer asked where to look before ruling | PENDING |
