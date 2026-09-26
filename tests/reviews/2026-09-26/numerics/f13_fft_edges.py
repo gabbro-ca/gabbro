@@ -97,13 +97,13 @@ def main():
         x = 0.5 * np.arange(1, n + 1)[None, :]
         gb.write('x.rsf', x, [gb.axis(n, 0.004, 0.7, 'Time', 's'), gb.axis(1)])
         for norm in ('backward', 'ortho', 'forward'):
-            rc, err = gb.run('fft1', f'norm={norm}', 'x.rsf', 'X.rsf')
+            rc, err = gb.run('fft1', f'norm={norm}', 'x.rsf', 'xf.rsf')
             if rc:
                 bad.append(f'fft1 n={n} {norm}: {err[:40]}')
                 continue
-            X, f = gb.read('X.rsf')
+            X, f = gb.read('xf.rsf')
             worst = max(worst, float(np.abs(X - np.fft.rfft(x, axis=-1, norm=norm)).max()))
-            rc, err = gb.run('fft1', 'inv=y', f'norm={norm}', 'X.rsf', 'y.rsf')
+            rc, err = gb.run('fft1', 'inv=y', f'norm={norm}', 'xf.rsf', 'y.rsf')
             y, g = gb.read('y.rsf')
             worst = max(worst, float(np.abs(y - x).max()))
             ax = g.axes[0]
@@ -114,11 +114,11 @@ def main():
         gb.write('z.rsf', z, [gb.axis(1, 0.004, 0.0, 'Time', 's'), gb.axis(n, 12.5, 100.0, 'Offset', 'm'), gb.axis(1)], fmt='native_complex')
         for norm in ('backward', 'ortho', 'forward'):
             for shift in ('y', 'n'):
-                rc, err = gb.run('fft3', f'norm={norm}', f'shift={shift}', 'z.rsf', 'Z.rsf')
+                rc, err = gb.run('fft3', f'norm={norm}', f'shift={shift}', 'z.rsf', 'zf.rsf')
                 if rc:
                     bad.append(f'fft3 n={n} {norm} shift={shift}: {err[:40]}')
                     continue
-                Z, f = gb.read('Z.rsf')
+                Z, f = gb.read('zf.rsf')
                 ref = np.fft.fft(z, axis=1, norm=norm)
                 if shift == 'y':
                     ref = np.fft.fftshift(ref, axes=1)
@@ -126,7 +126,7 @@ def main():
                 want_o = -(n // 2) / (n * 12.5) if shift == 'y' else 0.0
                 if abs(f.axes[1].o - want_o) > 1e-12 or abs(f.axes[1].d - 1 / (n * 12.5)) > 1e-12:
                     bad.append(f'fft3 n={n} shift={shift} axis {f.axes[1]}')
-                gb.run('fft3', 'inv=y', f'norm={norm}', 'Z.rsf', 'w.rsf')
+                gb.run('fft3', 'inv=y', f'norm={norm}', 'zf.rsf', 'w.rsf')
                 w, g = gb.read('w.rsf')
                 worst = max(worst, float(np.abs(w - z).max()))
                 ax = g.axes[1]
