@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -46,6 +47,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "eventmask: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -163,14 +172,19 @@ int gb_tool_eventmask(int argc, char **argv)
     mpath = gbcli_str  (&a, "maskout", NULL);
 
     if (!(pct > 0.0 && pct < 100.0)) {
-        fprintf(stderr, "eventmask: pct=%g must lie strictly between 0 "
-                "and 100; pct=0 would mask nothing\n", pct);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "eventmask: pct=%s must lie strictly between 0 "
+                "and 100; pct=0 would mask nothing\n", num(b1, pct));
         rc = 1;
         goto done;
     }
     if (!(ramp >= 0.0 && pct + ramp < 100.0)) {
-        fprintf(stderr, "eventmask: ramp=%g must not be negative and "
-                "pct+ramp=%g must stay below 100\n", ramp, pct + ramp);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "eventmask: ramp=%s must not be negative and "
+                "pct+ramp=%s must stay below 100\n", num(b1, ramp),
+                num(b2, pct + ramp));
         rc = 1;
         goto done;
     }

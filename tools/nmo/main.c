@@ -113,7 +113,9 @@ int gb_tool_nmo(int argc, char **argv)
         goto done;
     }
     if (have_v && !(vconst > 0.0)) {
-        fprintf(stderr, "nmo: v=%g is not a velocity\n", vconst);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: v=%s is not a velocity\n", num(b1, vconst));
         rc = 1;
         goto done;
     }
@@ -123,8 +125,10 @@ int gb_tool_nmo(int argc, char **argv)
         goto done;
     }
     if (str != 0.0 && str <= 1.0) {
-        fprintf(stderr, "nmo: str=%g must be above 1 (0 mutes "
-                "nothing)\n", str);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: str=%s must be above 1 (0 mutes "
+                "nothing)\n", num(b1, str));
         rc = 1;
         goto done;
     }
@@ -163,8 +167,10 @@ int gb_tool_nmo(int argc, char **argv)
         goto done;
     }
     if (!(ax1.o >= 0.0)) {
-        fprintf(stderr, "nmo: the time axis starts at o1=%g; moveout "
-                "wants zero-offset time, at or after zero\n", ax1.o);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: the time axis starts at o1=%s; moveout "
+                "wants zero-offset time, at or after zero\n", num(b1, ax1.o));
         rc = 1;
         goto done;
     }
@@ -202,8 +208,10 @@ int gb_tool_nmo(int argc, char **argv)
         }
         for (i = 0; i < n1; i++) {
             if (!(vtr[i] > 0.0f)) {
-                fprintf(stderr, "nmo: vel= holds %g at sample %d, "
-                        "not a velocity\n", (double)vtr[i], i + 1);
+                char b1[GB_NUM_MAX];
+
+                fprintf(stderr, "nmo: vel= holds %s at sample %d, "
+                        "not a velocity\n", num(b1, vtr[i]), i + 1);
                 free(vtr);
                 rc = 1;
                 goto done;

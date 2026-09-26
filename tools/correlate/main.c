@@ -37,6 +37,14 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 static int float_format(const gb_file *f)
 {
     gb_format fmt = gb_format_get(f);
@@ -112,8 +120,10 @@ int gb_tool_correlate(int argc, char **argv)
         goto done;
     }
     if (axb.d != axa.d) {
-        fprintf(stderr, "correlate: the second input's d1=%g is not the "
-                "first's d1=%g\n", axb.d, axa.d);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "correlate: the second input's d1=%s is not the "
+                "first's d1=%s\n", num(b1, axb.d), num(b2, axa.d));
         rc = 1;
         goto done;
     }

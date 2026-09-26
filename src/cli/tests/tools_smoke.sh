@@ -1267,6 +1267,11 @@ check "wavelet refuses a missing n1=" "1" \
     "$("$GB"wavelet d1=0.004 > /dev/null 2>&1; echo $?)"
 check "wavelet refuses freq= under type=ormsby" "1" \
     "$("$GB"wavelet n1=5 type=ormsby f=1,2,3,4 d1=0.004 freq=25 > /dev/null 2>&1; echo $?)"
+# the numbers in a message go through the header formatter: positional,
+# never 1e+07 and 5e+06.
+refuses "wavelet says its numbers positionally, never as an exponent" \
+    "wavelet: freq=10000000 is at or past the Nyquist 1/(2 d1) = 5000000" \
+    "$WORK/a.rsf" wavelet n1=10 d1=0.0000001 freq=10000000
 
 # ---- convolve ------------------------------------------------------
 # a delta at sample 3 against the two-tap filter (1, 2): the filter
@@ -1711,6 +1716,14 @@ printf 'n1=0\nn2=2\nn3=2\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\
     > "$WORK/og_empty.rsf"
 refuses "offgather refuses an empty volume" "offgather: the input holds nothing" \
     "$WORK/og_empty.rsf" offgather recs="$WORK/og_recs.rsf" doff=100
+# the derived doff is said as the header holds it, snapped and through
+# the formatter, so retyping the printed value gives the same bins:
+# 123.456789 typed into recs= is the float 123.456787109375.
+"$GB"spike n1=2 n2=3 nsp=3 k1=1,1,1 k2=1,2,3 mag=0,123.456789,1000 > "$WORK/og_recs3.rsf"
+"$GB"spike n1=3 n2=3 n3=3 | "$GB"offgather recs="$WORK/og_recs3.rsf" > "$WORK/og3.rsf" 2> "$WORK/og3.err"
+check "offgather says the doff the header holds" \
+    "offgather: doff=123.456787109375, the 10th percentile of the pair distances d3=123.456787109375" \
+    "$(head -n 1 "$WORK/og3.err") $("$GB"in "$WORK/og3.rsf" | grep -o 'd3=[0-9.]*')"
 
 # ---- deburst -------------------------------------------------------
 # a spike at zero has a flat spectrum of ones, so thresh=0.5 halves it;

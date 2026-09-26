@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -35,6 +36,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "convolve: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 static int float_format(const gb_file *f)
@@ -117,16 +126,20 @@ int gb_tool_convolve(int argc, char **argv)
         goto done;
     }
     if (axf.d != ax1.d) {
-        fprintf(stderr, "convolve: the filter's d1=%g is not the "
-                "data's d1=%g\n", axf.d, ax1.d);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "convolve: the filter's d1=%s is not the "
+                "data's d1=%s\n", num(b1, axf.d), num(b2, ax1.d));
         rc = 1;
         goto done;
     }
     lag = axf.o / ax1.d;
     lag0 = (int)floor(lag + 0.5);
     if (fabs(lag - (double)lag0) > 1e-6) {
-        fprintf(stderr, "convolve: the filter's o1=%g does not land on "
-                "the data's grid of d1=%g\n", axf.o, ax1.d);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "convolve: the filter's o1=%s does not land on "
+                "the data's grid of d1=%s\n", num(b1, axf.o), num(b2, ax1.d));
         rc = 1;
         goto done;
     }

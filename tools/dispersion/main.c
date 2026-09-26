@@ -52,6 +52,14 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 int gb_tool_dispersion(int argc, char **argv)
 {
     gb_args     a;
@@ -115,8 +123,10 @@ int gb_tool_dispersion(int argc, char **argv)
     norm  = gbcli_bool (&a, "norm",  1);
     fnorm = gbcli_bool (&a, "fnorm", 0);
     if (!(vmin > 0.0) || !(vmax > vmin)) {
-        fprintf(stderr, "dispersion: need 0 < vmin=%g < vmax=%g\n",
-                vmin, vmax);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "dispersion: need 0 < vmin=%s < vmax=%s\n",
+                num(b1, vmin), num(b2, vmax));
         rc = 1;
         goto done;
     }
@@ -126,7 +136,10 @@ int gb_tool_dispersion(int argc, char **argv)
         goto done;
     }
     if (fmin < 0.0) {
-        fprintf(stderr, "dispersion: fmin=%g must not be negative\n", fmin);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "dispersion: fmin=%s must not be negative\n",
+                num(b1, fmin));
         rc = 1;
         goto done;
     }
@@ -156,7 +169,10 @@ int gb_tool_dispersion(int argc, char **argv)
         goto done;
     }
     if (!(ax1.d > 0.0)) {
-        fprintf(stderr, "dispersion: d1=%g must be positive\n", ax1.d);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "dispersion: d1=%s must be positive\n",
+                num(b1, ax1.d));
         rc = 1;
         goto done;
     }
@@ -172,7 +188,10 @@ int gb_tool_dispersion(int argc, char **argv)
     fmax = gbcli_has(&a, "fmax") ? gbcli_float(&a, "fmax", 0.0)
                                  : 0.5 / ax1.d;
     if (fmax < fmin) {
-        fprintf(stderr, "dispersion: fmax=%g is below fmin=%g\n", fmax, fmin);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "dispersion: fmax=%s is below fmin=%s\n",
+                num(b1, fmax), num(b2, fmin));
         rc = 1;
         goto done;
     }
@@ -286,8 +305,10 @@ int gb_tool_dispersion(int argc, char **argv)
     for (j = 0; j < n2; j++)
         for (i = j + 1; i < n2; i++)
             if (xoff[j] == xoff[i]) {
+                char b1[GB_NUM_MAX];
+
                 fprintf(stderr, "dispersion: traces %d and %d sit at the "
-                        "same offset %g\n", j, i, xoff[j]);
+                        "same offset %s\n", j, i, num(b1, xoff[j]));
                 rc = 1;
                 goto done;
             }

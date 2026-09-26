@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -34,6 +35,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "deco: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 /* solve the symmetric toeplitz system sum_k p[k] r[|j-k|] = g[j],
@@ -158,7 +167,10 @@ int gb_tool_deco(int argc, char **argv)
         goto done;
     }
     if (eps < 0.0) {
-        fprintf(stderr, "deco: eps=%g must not be negative\n", eps);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "deco: eps=%s must not be negative\n",
+                num(b1, eps));
         rc = 1;
         goto done;
     }

@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -45,6 +46,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "pickpanel: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 /* the index of the largest panel value at bin k among velocities
@@ -134,12 +143,18 @@ int gb_tool_pickpanel(int argc, char **argv)
     qmin  = gbcli_float(&a, "qmin", 0.0);
     qpath = gbcli_str  (&a, "qout", NULL);
     if (corr < 0.0) {
-        fprintf(stderr, "pickpanel: corr=%g must not be negative\n", corr);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "pickpanel: corr=%s must not be negative\n",
+                num(b1, corr));
         rc = 1;
         goto done;
     }
     if (qmin < 0.0) {
-        fprintf(stderr, "pickpanel: qmin=%g must not be negative\n", qmin);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "pickpanel: qmin=%s must not be negative\n",
+                num(b1, qmin));
         rc = 1;
         goto done;
     }

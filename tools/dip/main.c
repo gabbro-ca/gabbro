@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -35,6 +36,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "dip: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *numstr(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 /* one line of clipped box sums via a prefix sum, as agc does. */
@@ -127,8 +136,10 @@ int gb_tool_dip(int argc, char **argv)
         goto done;
     }
     if (fabs(p0) > pmax) {
-        fprintf(stderr, "dip: p0=%g starts outside |p| <= pmax=%g\n",
-                p0, pmax);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "dip: p0=%s starts outside |p| <= pmax=%s\n",
+                numstr(b1, p0), numstr(b2, pmax));
         rc = 1;
         goto done;
     }

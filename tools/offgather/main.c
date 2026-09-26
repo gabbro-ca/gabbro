@@ -41,6 +41,14 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 static int cmp_double(const void *pa, const void *pb)
 {
     double a = *(const double *)pa, b = *(const double *)pb;
@@ -168,11 +176,14 @@ int gb_tool_offgather(int argc, char **argv)
     if (gbcli_has(&a, "doff")) {
         doff = gbcli_float(&a, "doff", 0.0);
     } else {
-        double pos = 0.10 * (double)(nnz - 1);
-        int64_t lo = (int64_t)floor(pos);
+        double  pos = 0.10 * (double)(nnz - 1);
+        int64_t lo  = (int64_t)floor(pos);
+        char    b1[GB_NUM_MAX];
 
-        doff = lo >= nnz - 1 ? srt[nnz - 1] : srt[lo] + (pos - (double)lo) * (srt[lo + 1] - srt[lo]);
-        fprintf(stderr, "offgather: doff=%g, the 10th percentile of the pair distances\n", doff);
+        /* snapped before it bins, so the value said is the value used
+         * and the one the header carries: retyping it gives the same bins */
+        doff = gb_snap(lo >= nnz - 1 ? srt[nnz - 1] : srt[lo] + (pos - (double)lo) * (srt[lo + 1] - srt[lo]));
+        fprintf(stderr, "offgather: doff=%s, the 10th percentile of the pair distances\n", num(b1, doff));
     }
     maxoff = gbcli_has(&a, "maxoff") ? gbcli_float(&a, "maxoff", 0.0) : srt[nnz - 1];
     if (!(maxoff > 0.0)) {

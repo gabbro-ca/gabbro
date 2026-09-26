@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -45,6 +46,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "deburst: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -289,20 +298,28 @@ int gb_tool_deburst(int argc, char **argv)
         goto done;
     }
     if (local && !(ratio > 0.0)) {
-        fprintf(stderr, "deburst: ratio=%g must be positive\n", ratio);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "deburst: ratio=%s must be positive\n",
+                num(b1, ratio));
         rc = 1;
         goto done;
     }
     if (!local) rect = 0;
 
     if (!(pct > 0.0 && pct < 100.0)) {
-        fprintf(stderr, "deburst: pct=%g must lie strictly between 0 and "
-                "100\n", pct);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "deburst: pct=%s must lie strictly between 0 and "
+                "100\n", num(b1, pct));
         rc = 1;
         goto done;
     }
     if (has_thr && !(thr >= 0.0)) {
-        fprintf(stderr, "deburst: thresh=%g must not be negative\n", thr);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "deburst: thresh=%s must not be negative\n",
+                num(b1, thr));
         rc = 1;
         goto done;
     }
@@ -312,7 +329,10 @@ int gb_tool_deburst(int argc, char **argv)
         goto done;
     }
     if (!(tol >= 0.0)) {
-        fprintf(stderr, "deburst: tol=%g must not be negative\n", tol);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "deburst: tol=%s must not be negative\n",
+                num(b1, tol));
         rc = 1;
         goto done;
     }

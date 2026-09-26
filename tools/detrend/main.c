@@ -35,6 +35,7 @@
 #endif
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -50,6 +51,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "detrend: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 /* the gaussian-weighted mean of v around sample c with standard
@@ -472,8 +481,10 @@ int gb_tool_detrend(int argc, char **argv)
         nk = (int)floor(span / knot + 1e-9) + 1;
         if (span - (double)(nk - 1) * knot > 1e-9 * knot) nk++;      /* the end knot */
         if (nk < 2 || span < knot) {
-            fprintf(stderr, "detrend: a trace of %g is shorter than two knots at "
-                    "knot=%g\n", span, knot);
+            char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "detrend: a trace of %s is shorter than two knots at "
+                    "knot=%s\n", num(b1, span), num(b2, knot));
             rc = 1;
             goto done;
         }

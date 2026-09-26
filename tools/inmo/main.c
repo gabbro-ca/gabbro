@@ -114,7 +114,9 @@ int gb_tool_inmo(int argc, char **argv)
         goto done;
     }
     if (have_v && !(vconst > 0.0)) {
-        fprintf(stderr, "inmo: v=%g is not a velocity\n", vconst);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "inmo: v=%s is not a velocity\n", num(b1, vconst));
         rc = 1;
         goto done;
     }
@@ -153,8 +155,10 @@ int gb_tool_inmo(int argc, char **argv)
         goto done;
     }
     if (!(ax1.o >= 0.0)) {
-        fprintf(stderr, "inmo: the time axis starts at o1=%g; moveout "
-                "wants zero-offset time, at or after zero\n", ax1.o);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "inmo: the time axis starts at o1=%s; moveout "
+                "wants zero-offset time, at or after zero\n", num(b1, ax1.o));
         rc = 1;
         goto done;
     }
@@ -196,8 +200,10 @@ int gb_tool_inmo(int argc, char **argv)
         }
         for (i = 0; i < n1; i++) {
             if (!(vtr[i] > 0.0f)) {
-                fprintf(stderr, "inmo: vel= holds %g at sample %d, "
-                        "not a velocity\n", (double)vtr[i], i + 1);
+                char b1[GB_NUM_MAX];
+
+                fprintf(stderr, "inmo: vel= holds %s at sample %d, "
+                        "not a velocity\n", num(b1, vtr[i]), i + 1);
                 free(vtr);
                 rc = 1;
                 goto done;
@@ -241,9 +247,11 @@ int gb_tool_inmo(int argc, char **argv)
 
             tmap[i] = sqrt(t0 * t0 + xv * xv);
             if (i > 0 && !(tmap[i] > tmap[i - 1])) {
+                char b1[GB_NUM_MAX];
+
                 fprintf(stderr, "inmo: the velocity makes the moveout "
-                        "non-monotone at offset %g; that cannot be "
-                        "inverted\n", x);
+                        "non-monotone at offset %s; that cannot be "
+                        "inverted\n", num(b1, x));
                 rc = 1;
                 goto done;
             }

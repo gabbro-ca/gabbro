@@ -50,6 +50,14 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 int gb_tool_beamsteer(int argc, char **argv)
 {
     gb_args     a;
@@ -119,7 +127,10 @@ int gb_tool_beamsteer(int argc, char **argv)
         goto done;
     }
     if (fmin < 0.0) {
-        fprintf(stderr, "beamsteer: fmin=%g must not be negative\n", fmin);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "beamsteer: fmin=%s must not be negative\n",
+                num(b1, fmin));
         rc = 1;
         goto done;
     }
@@ -156,7 +167,10 @@ int gb_tool_beamsteer(int argc, char **argv)
         goto done;
     }
     if (!(ax1.d > 0.0)) {
-        fprintf(stderr, "beamsteer: d1=%g must be positive\n", ax1.d);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "beamsteer: d1=%s must be positive\n",
+                num(b1, ax1.d));
         rc = 1;
         goto done;
     }

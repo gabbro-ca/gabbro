@@ -26,6 +26,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -37,6 +38,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "filter: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 static int count_list(const char *s)
@@ -190,8 +199,11 @@ int gb_tool_filter(int argc, char **argv)
     }
     nyq = 1.0 / (2.0 * ax1.d);
     if (fp[np - 1] > nyq) {
-        fprintf(stderr, "filter: f=%g is past the Nyquist 1/(2 d1) = "
-                "%g, a frequency the data cannot hold\n", fp[np - 1], nyq);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "filter: f=%s is past the Nyquist 1/(2 d1) = "
+                "%s, a frequency the data cannot hold\n",
+                num(b1, fp[np - 1]), num(b2, nyq));
         rc = 1;
         goto done;
     }

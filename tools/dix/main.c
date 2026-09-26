@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -35,6 +36,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "dix: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 int gb_tool_dix(int argc, char **argv)
@@ -95,9 +104,11 @@ int gb_tool_dix(int argc, char **argv)
                       "put d1= first");
         goto done;
     }
-    if (ax1.o < 0.0) {
-        fprintf(stderr, "dix: the time axis starts at o1=%g; Dix wants "
-                "zero-offset time, at or after zero\n", ax1.o);
+    if (!(ax1.o >= 0.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "dix: the time axis starts at o1=%s; Dix wants "
+                "zero-offset time, at or after zero\n", num(b1, ax1.o));
         rc = 1;
         goto done;
     }
@@ -123,9 +134,11 @@ int gb_tool_dix(int argc, char **argv)
 
         for (i = 0; i < n1; i++) {
             if (!(v[i] > 0.0f)) {
-                fprintf(stderr, "dix: trace %lld holds %g at sample "
+                char b1[GB_NUM_MAX];
+
+                fprintf(stderr, "dix: trace %lld holds %s at sample "
                         "%d, not a velocity\n", (long long)(tr + 1),
-                        (double)v[i], i + 1);
+                        num(b1, v[i]), i + 1);
                 rc = 1;
                 goto done;
             }

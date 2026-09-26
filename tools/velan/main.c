@@ -158,8 +158,10 @@ int gb_tool_velan(int argc, char **argv)
         goto done;
     }
     if (!(ax1.o >= 0.0)) {
-        fprintf(stderr, "velan: the time axis starts at o1=%g; moveout "
-                "wants zero-offset time, at or after zero\n", ax1.o);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "velan: the time axis starts at o1=%s; moveout "
+                "wants zero-offset time, at or after zero\n", num(b1, ax1.o));
         rc = 1;
         goto done;
     }

@@ -31,6 +31,7 @@
 #endif
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -40,6 +41,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "bandpass: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 /* the amplitude response at frequency f, both cuts multiplied. a
@@ -147,8 +156,10 @@ int gb_tool_bandpass(int argc, char **argv)
         goto done;
     }
     if (flo > 0.0 && fhi > 0.0 && flo >= fhi) {
-        fprintf(stderr, "bandpass: flo=%g is at or above fhi=%g, an "
-                "empty band\n", flo, fhi);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "bandpass: flo=%s is at or above fhi=%s, an "
+                "empty band\n", num(b1, flo), num(b2, fhi));
         rc = 1;
         goto done;
     }
@@ -177,8 +188,10 @@ int gb_tool_bandpass(int argc, char **argv)
     }
     nyq = 1.0 / (2.0 * ax1.d);
     if (flo >= nyq || fhi >= nyq) {
+        char b1[GB_NUM_MAX];
+
         fprintf(stderr, "bandpass: a corner at or past the Nyquist "
-                "1/(2 d1) = %g cuts nothing\n", nyq);
+                "1/(2 d1) = %s cuts nothing\n", num(b1, nyq));
         rc = 1;
         goto done;
     }

@@ -100,7 +100,10 @@ int gb_tool_resamp(int argc, char **argv)
         goto done;
     }
     if (!(dnew > 0.0)) {
-        fprintf(stderr, "resamp: d1=%g is not a positive interval\n", dnew);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "resamp: d1=%s is not a positive interval\n",
+                num(b1, dnew));
         rc = 1;
         goto done;
     }
@@ -146,8 +149,10 @@ int gb_tool_resamp(int argc, char **argv)
         goto done;
     }
     if (!(onew >= ax1.o - eps && onew <= tend + eps)) {
-        fprintf(stderr, "resamp: o1=%g lies outside the input's axis, "
-                "%g to %g\n", onew, ax1.o, tend);
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+
+        fprintf(stderr, "resamp: o1=%s lies outside the input's axis, "
+                "%s to %s\n", num(b1, onew), num(b2, ax1.o), num(b3, tend));
         rc = 1;
         goto done;
     }
@@ -159,9 +164,12 @@ int gb_tool_resamp(int argc, char **argv)
             goto done;
         }
         if (!(onew + (double)(nnew - 1) * dnew <= tend + eps)) {
-            fprintf(stderr, "resamp: n1=%d at d1=%g reaches past the "
-                    "input, whose axis ends at %g: resamp interpolates, "
-                    "it never extrapolates\n", nnew, dnew, tend);
+            char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "resamp: n1=%d at d1=%s reaches past the "
+                    "input, whose axis ends at %s: resamp interpolates, "
+                    "it never extrapolates\n", nnew, num(b1, dnew),
+                    num(b2, tend));
             rc = 1;
             goto done;
         }

@@ -27,9 +27,18 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
 
 int gb_tool_mutter(int argc, char **argv)
 {
@@ -98,7 +107,10 @@ int gb_tool_mutter(int argc, char **argv)
         slope = gbcli_float(&a, "slope", 0.0);
     }
     if (tlen < 0.0) {
-        fprintf(stderr, "mutter: tlen=%g must not be negative\n", tlen);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "mutter: tlen=%s must not be negative\n",
+                num(b1, tlen));
         rc = 1;
         goto done;
     }
