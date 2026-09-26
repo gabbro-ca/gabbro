@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e687dc5` (2026-09-26) deburst: stream a block of traces instead of holding the cube (T10, ruling 5)
 - `00909c6` (2026-09-26) eventmask: stream a window at a time, a file read twice (T10, ruling 5)
 - `f257c9e` (2026-09-26) agc: stream a block of traces, or a sliding slab, not the cube (T10, ruling 5)
 - `033ff07` (2026-09-26) gain: stream a chunk at a time instead of holding the cube (T10, ruling 5)
