@@ -241,6 +241,50 @@ def seed_rsf(path):
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
 
 
+## a task keyed on two allowlisted variables, one named as a secret.
+ENVFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.allowlist += ['GB_SITE_SWITCH', 'GB_SITE_TOKEN']
+    f.add(Task(name='t', tool='py', inputs=[], output='t.txt', action=mk))
+'''
+
+
+def why_env(gb, env):
+    '''gb why names the allowlisted variable that moved, with its old
+    and new values, and only its name when the name says it holds a
+    secret (the tutorial writers' rough edge 11).'''
+    work = Path(tempfile.mkdtemp(prefix='gb-whyenv-'))
+    try:
+        (work / 'flow.py').write_text(ENVFLOW)
+
+        def gbv(*argv, **extra):
+            e = {k: v for k, v in env.items()
+                 if k not in ('GB_SITE_SWITCH', 'GB_SITE_TOKEN')}
+            e.update(extra)
+            return subprocess.run([str(gb), *argv], cwd=work, env=e,
+                                  capture_output=True, text=True)
+
+        gbv('run', '--jobs', '1', GB_SITE_SWITCH='a', GB_SITE_TOKEN='s3cr1t')
+        p = gbv('why', 't', GB_SITE_SWITCH='b', GB_SITE_TOKEN='n3wval')
+        check('why names the variable and its values',
+              'env GB_SITE_SWITCH changed (a -> b)' in p.stdout, p.stdout)
+        check('why names a secret-looking variable and hides its values',
+              'env GB_SITE_TOKEN changed' in p.stdout
+              and 's3cr1t' not in p.stdout and 'n3wval' not in p.stdout,
+              p.stdout)
+        p = gbv('why', 't', GB_SITE_TOKEN='s3cr1t')
+        check('why says a variable was unset, with what it was',
+              'env GB_SITE_SWITCH unset (was a)' in p.stdout, p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a flow of its own, kept in a subdirectory of another's.
 NESTFLOW = '''\
 from pathlib import Path
@@ -1054,6 +1098,7 @@ def main():
         shutil.rmtree(stale, ignore_errors=True)
 
     identity_boundary(gb, env, _load_flow)
+    why_env(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     if auto and not fails:

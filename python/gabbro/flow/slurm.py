@@ -37,14 +37,17 @@ digest (Cache.absorb_pending). Killing the driver mid-run therefore
 loses no work, and resuming skips completed tasks.
 
 Resources map to #SBATCH directives in a per-task script under
-<workdir>/slurm/, which a user can read and resubmit by hand; only
-the dependency wiring rides the sbatch argv, since it is
-submission-specific. Beside each script is its job manifest, one
-json line per array element (one line for a plain job): the task and
-the input paths gb run planned for it. The worker reloads the flow on
-the compute node, and a glob (f.fetch) matching differently there
-would hand the task other inputs than the plan showed, so it refuses
-when they differ (review 2026-09-26, E25). Jobs requeue on NODE_FAIL and PREEMPTED (the
+<workdir>/slurm/, which a user can read and resubmit by hand; the
+dependency wiring rides the sbatch argv, since it is
+submission-specific, and so does every value a task's Resources
+states (sbatch_options), since the command line beats the site's
+SBATCH_* environment and the #SBATCH lines do not. Beside each script
+is its job manifest, one json line per array element (one line for a
+plain job): the task and the input paths gb run planned for it. The
+worker reloads the flow on the compute node, and a glob (f.fetch)
+matching differently there would hand the task other inputs than the
+plan showed, so it refuses when they differ (review 2026-09-26,
+E25). Jobs requeue on NODE_FAIL and PREEMPTED (the
 --requeue directive) and never on their own nonzero exit;
 --kill-on-invalid-dep reaps dependents of a cancelled producer even
 on sites without kill_invalid_depend. stdout and stderr land in

@@ -294,6 +294,30 @@ def _param_diff(old_p, new_p):
     return out
 
 
+## a variable whose name says it holds a secret: `why` names it and
+## never prints its value
+_SECRET = re.compile(r'SECRET|TOKEN|PASSW|KEY|CRED|AUTH|PRIVATE|COOKIE', re.I)
+
+
+def _env_diff(old_e, new_e):
+    '''one phrase per allowlisted variable that moved, by name, with
+    its old and new values unless the name says it holds a secret.'''
+    out = []
+    for k in sorted(set(old_e) | set(new_e)):
+        o, n = old_e.get(k), new_e.get(k)
+        if o == n:
+            continue
+        hide = _SECRET.search(k) is not None
+        if k not in new_e:
+            what, vals = 'unset', f' (was {_fmt(o)})'
+        elif k not in old_e:
+            what, vals = 'set', f' ({_fmt(n)})'
+        else:
+            what, vals = 'changed', f' ({_fmt(o)} -> {_fmt(n)})'
+        out.append(f'env {k} {what}' + ('' if hide else vals))
+    return out
+
+
 def _stage_label(tool_entry, i):
     tid = (tool_entry or {}).get('id', '')
     base = tid.split('@')[0]
@@ -322,7 +346,9 @@ def _moved(old, new):
 def explain_difference(old_parts, new_parts, inputs=None):
     '''which component of a key changed, for `why`. returns a list of
     short phrases, not a diff, because the useful answer is "param j1
-    changed" rather than forty lines of json. `inputs` are the task's
+    changed" rather than forty lines of json; an allowlisted variable
+    is named, with its values unless its name says it holds a secret.
+    `inputs` are the task's
     input paths in key order, so a moved input is named with both
     digests (PLAN sect. 6.4; review 2026-09-25, 2.8) rather than
     reported as "an input changed".
@@ -334,8 +360,14 @@ def explain_difference(old_parts, new_parts, inputs=None):
     out = []
     if old_parts.get('engine_version') != new_parts.get('engine_version'):
         out.append('engine_version changed')
-    if old_parts.get('env') != new_parts.get('env'):
-        out.append('env changed')
+    old_e = old_parts.get('env')
+    new_e = new_parts.get('env')
+    if old_e != new_e:
+        ## each variable by name, a secret's value never printed (the
+        ## tutorial writers' rough edge 11)
+        both = isinstance(old_e, dict) and isinstance(new_e, dict)
+        out.extend((_env_diff(old_e, new_e) if both else [])
+                   or ['env changed'])
     if old_parts.get('output') != new_parts.get('output'):
         out.append('the output path changed')
 

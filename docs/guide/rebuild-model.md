@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 11:11 MDT
+Updated 2026-09-26 11:22 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -228,8 +228,9 @@ wind will rebuild because:
 ```
 <!-- expect: input raw.rsf changed (binary -->
 
-**An allowlisted variable changed** reads as the environment, without
-naming the variable:
+**An allowlisted variable changed** is named, with its old and new
+values (only its name when the name says it holds a secret, `TOKEN`,
+`KEY`, `PASSWORD` and the like); here it was unset when `wind` ran:
 
 <!-- run -->
 ```sh
@@ -239,7 +240,7 @@ GB_SITE_SWITCH=b gb why wind.rsf
 <!-- expect -->
 ```text
 wind will rebuild because:
-  env changed
+  env GB_SITE_SWITCH set (b)
 ```
 
 **An output corrupted** after it was recorded, or **deleted**. The
@@ -600,7 +601,7 @@ a way to make it wrong if we do not know it:
 - **The environment at large.** Only the allowlist is keyed, and it
   is empty by default; a site variable that changes a tool's output
   has to be appended to `f.allowlist` in `build()`, and `gb why` then
-  says "env changed" without naming it.
+  names it when it moves.
 - **Files a task reads without declaring them.** The engine digests
   the `inputs=` of a task and nothing else. A file a tool reads through
   a parameter (`winselect drop=idx.rsf`) must also be listed in
