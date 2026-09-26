@@ -75,13 +75,6 @@ static ssize_t read_block(gb_file *f, gb_complex *buf, size_t n, gb_error *err)
     }
 }
 
-static double clampd(double v, double lo, double hi)
-{
-    if (v < lo) return lo;
-    if (v > hi) return hi;
-    return v;
-}
-
 static ssize_t write_block(gb_file *f, const gb_complex *buf, size_t n,
                            gb_error *err)
 {
@@ -93,14 +86,13 @@ static ssize_t write_block(gb_file *f, const gb_complex *buf, size_t n,
     if (fmt == GB_NATIVE_INT) {
         int32_t tmp[CHUNK];
 
-        for (i = 0; i < n; i++) tmp[i] = (int32_t)buf[i].re;
+        for (i = 0; i < n; i++) tmp[i] = gb_sat_int32((double)buf[i].re);
         return gb_write_ints(f, tmp, n, err);
     }
     if (fmt == GB_NATIVE_UCHAR) {
         uint8_t tmp[CHUNK];
 
-        for (i = 0; i < n; i++)
-            tmp[i] = (uint8_t)clampd((double)buf[i].re, 0.0, 255.0);
+        for (i = 0; i < n; i++) tmp[i] = gb_sat_uchar((double)buf[i].re);
         return gb_write_uchars(f, tmp, n, err);
     }
     {

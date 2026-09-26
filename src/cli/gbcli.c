@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -403,6 +404,41 @@ int gbcli_device_select(const gb_args *a, gb_device *dev)
  * still selects it. */
 #define COORD_EPS 1e-9
 
+/* the sample index a coordinate bound names on an axis, rounded up
+ * (a lower bound) or down (an upper one), saturated to int so that a
+ * bound far past the axis reads as its end on every architecture. -1
+ * with a message when the bound is not a number or the axis has no
+ * coordinate to place it by. */
+static int coord_index(const gb_args *a, const char *prog, int ax,
+                       const char *key, gb_axis in, int up, int *idx)
+{
+    const char *tok = gbcli_str(a, key, "");
+    double      c   = gbcli_float(a, key, 0.0);
+    double      t;
+
+    if (in.d == 0.0) {
+        fprintf(stderr, "%s: %s= on axis %d, whose d%d=0 gives no "
+                "coordinate to select by; use f%d= and n%d=\n",
+                prog, key, ax, ax, ax, ax);
+        return -1;
+    }
+    if (!(c == c)) {
+        fprintf(stderr, "%s: %s=%s is not a coordinate\n", prog, key, tok);
+        return -1;
+    }
+    t = (c - in.o) / in.d;
+    if (!(t == t)) {
+        fprintf(stderr, "%s: %s=%s cannot be placed on axis %d\n",
+                prog, key, tok, ax);
+        return -1;
+    }
+    t = up ? ceil(t - COORD_EPS) : floor(t + COORD_EPS);
+    if (t >= 2147483647.0)       *idx = INT_MAX;
+    else if (t <= -2147483648.0) *idx = INT_MIN;
+    else                         *idx = (int)t;
+    return 0;
+}
+
 int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
                       gb_axis in, gb_win *w)
 {
@@ -422,7 +458,9 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     }
 
     /* the coordinate bounds turn into indices; which bound sets the
-     * start depends on the sign of d. an explicit f or n wins. */
+     * start depends on the sign of d. an explicit f or n wins. an
+     * axis with d = 0 has no coordinates, so a bound on it is refused
+     * rather than ignored. */
     w->f = 0;
     if (gbcli_has(a, fkey)) {
         w->f = gbcli_int(a, fkey, 0);
@@ -432,13 +470,13 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
                 prog, ax, gbcli_int(a, fkey, 0), in.n);
             return -1;
         }
-    } else if (in.d != 0.0) {
-        const char *key = in.d > 0.0 ? minkey : maxkey;
+    } else {
+        const char *key = in.d >= 0.0 ? minkey : maxkey;
 
         if (gbcli_has(a, key)) {
-            double t = (gbcli_float(a, key, 0.0) - in.o) / in.d;
-            int    lo = (int)ceil(t - COORD_EPS);
+            int lo;
 
+            if (coord_index(a, prog, ax, key, in, 1, &lo) != 0) return -1;
             if (lo > last) {
                 fprintf(stderr, "%s: %s selects nothing on axis %d\n",
                         prog, key, ax);
@@ -462,21 +500,19 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
             return -1;
         }
     } else {
-        if (in.d != 0.0) {
-            const char *key = in.d > 0.0 ? maxkey : minkey;
+        const char *key = in.d >= 0.0 ? maxkey : minkey;
 
-            if (gbcli_has(a, key)) {
-                double t  = (gbcli_float(a, key, 0.0) - in.o) / in.d;
-                int    hi = (int)floor(t + COORD_EPS);
+        if (gbcli_has(a, key)) {
+            int hi;
 
-                if (hi < w->f) {
-                    fprintf(stderr,
-                            "%s: %s selects nothing on axis %d\n",
-                            prog, key, ax);
-                    return -1;
-                }
-                if (hi < last) last = hi;
+            if (coord_index(a, prog, ax, key, in, 0, &hi) != 0) return -1;
+            if (hi < w->f) {
+                fprintf(stderr,
+                        "%s: %s selects nothing on axis %d\n",
+                        prog, key, ax);
+                return -1;
             }
+            if (hi < last) last = hi;
         }
         w->n = (last - w->f) / w->j + 1;
     }

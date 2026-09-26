@@ -23,6 +23,7 @@
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
 #include <inttypes.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -107,6 +108,22 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd)
         idx[i - 1] = (int)(pos % n) + 1;
         pos       /= n;
     }
+}
+
+int32_t gb_sat_int32(double v)
+{
+    if (v != v)                 return 0;
+    if (v >= 2147483647.0)      return INT32_MAX;
+    if (v <= -2147483648.0)     return INT32_MIN;
+    return (int32_t)v;
+}
+
+uint8_t gb_sat_uchar(double v)
+{
+    if (v != v)      return 0;
+    if (v >= 255.0)  return 255;
+    if (v <= 0.0)    return 0;
+    return (uint8_t)v;
 }
 
 /* ---- the python seam ------------------------------------------------ */

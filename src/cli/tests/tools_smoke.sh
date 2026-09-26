@@ -476,6 +476,37 @@ check "put refuses the separator in a value" "1" \
 check "spike refuses a newline in a label" "1" \
     "$("$GB"spike n1=5 label1="$(printf 'a\nb')" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
 
+# a coordinate window on an axis with d=0 was silently ignored, a
+# min1=nan zeroed or kept the whole axis, and a bound far past the
+# axis turned into an index by an undefined cast that x86-64 and arm64
+# answer differently. refused, refused, and saturated.
+for t in window cut; do
+    check "$t refuses min1= on an axis with d1=0" "1" \
+        "$("$GB"spike n1=5 d1=0 | "$GB"$t min1=5 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
+    check "$t refuses max1= on an axis with d1=0" "1" \
+        "$("$GB"spike n1=5 d1=0 | "$GB"$t max1=-1 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
+    check "$t refuses min1=nan" "1" \
+        "$("$GB"$t min1=nan < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'min1=nan is not a coordinate')"
+    check "$t refuses max1=nan" "1" \
+        "$("$GB"$t max1=nan < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'max1=nan is not a coordinate')"
+done
+check "window min1 far past the axis selects nothing" "1" \
+    "$("$GB"window min1=1e308 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'selects nothing')"
+check "window max1 far past the axis keeps it whole" "3" \
+    "$("$GB"window max1=1e308 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+check "window min1 far below the axis keeps it whole" "3" \
+    "$("$GB"window min1=-1e308 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+check "window still honours a coordinate window" "2" \
+    "$("$GB"window min1=-0.5 max1=0 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+# dd's narrowing saturates: past int it is the limit, nan is 0, and a
+# uchar clamps the same way.
+check "dd type=int saturates a value past int" \
+    "   0:    2147483647  -2147483648            0            3" \
+    "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=1e10,-1e10,nan,3.7 | "$GB"dd type=int | "$GB"disfil)"
+check "dd type=uchar clamps and drops nan" \
+    "   0:           255            0            0            3" \
+    "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=300,-5,nan,3.7 | "$GB"dd type=uchar | "$GB"disfil)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
