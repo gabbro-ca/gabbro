@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `81959c5` (2026-09-26) tests: the tool count comes from the registry, so a new tool needs no edit
 - `2117927` (2026-09-26) ci: the dco job checks pushes too, merges included, and refuses AI credit
 - `317ebcf` (2026-09-26) ci: a venv per job for every job that installs python packages
 - `8986892` (2026-09-26) dispersion: offsets= names the branch, with side= kept as an alias

@@ -135,9 +135,13 @@ jobs:
         run: python3 scripts/check_docs.py
 
       ## every source file carries the uniform header of
-      ## scripts/gbheader.py, its months true to git history.
+      ## scripts/gbheader.py, its months true to git history. the
+      ## self-test stamps a throwaway repository first: its author from
+      ## git, a shebang kept on line 1, no banner said twice.
       - name: every source file carries the header, months true to git
-        run: python3 scripts/stamp_headers.py --check
+        run: |
+          python3 scripts/stamp_headers.py --self-test
+          python3 scripts/stamp_headers.py --check
 
       - name: rename script self-test
         run: |

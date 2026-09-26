@@ -40,6 +40,14 @@ lines after it are kept as they are.
                                           (the pre-commit hook)
     scripts/stamp_headers.py FILE ...     stamp just these
     scripts/stamp_headers.py --root DIR --check   a sibling tree (ADR 0014)
+    scripts/stamp_headers.py --author NAME ...    name NAME on new headers
+    scripts/stamp_headers.py --self-test  the stamper on a throwaway repo
+
+A header already on a file keeps its author; a new one names --author,
+else git's user.name. A shebang stays line 1; a purpose taken from a
+banner comment leaves the banner, so it is not said twice; and a
+header is its own block, a blank line between it and what follows
+unless that is a python docstring or C.
 
 Generated files (src/cli/tools.c and the rest codegen writes) get
 their header from codegen through the same module and are skipped
@@ -49,6 +57,7 @@ import argparse
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -152,6 +161,36 @@ def derive_purpose(path, rest, style):
     return None
 
 
+DOCSTRING = ("'''", '"""')
+
+
+def drop_sentence(body, sentence):
+    '''the body without the first sentence of its leading comment,
+    which a derived purpose line now carries, so the header does not
+    repeat the banner below it; the banner's other lines stay as they
+    are, and a banner that was that one sentence goes.'''
+    words = sentence.split()
+    lines = body.split('\n')
+    k = 0
+    while k < len(lines) and not lines[k].strip():
+        k += 1
+    while words and k < len(lines):
+        m = re.match(r'^(##|#)\s?(.*)$', lines[k])
+        if not m:
+            break
+        toks = m.group(2).split()
+        n = 0
+        while n < len(toks) and words and toks[n] == words[0]:
+            n += 1
+            words.pop(0)
+        if n == len(toks):
+            del lines[k]
+            continue
+        lines[k] = m.group(1) + ' ' + ' '.join(toks[n:])
+        break
+    return '\n'.join(lines).lstrip('\n')
+
+
 def stamp(path, check=False, now=None):
     '''returns None when the file is right, 'stale' or 'missing'
     when it is not, and writes the header unless checking.'''
@@ -162,6 +201,7 @@ def stamp(path, check=False, now=None):
         ## a leading comment that is not a header is the file's own
         ## banner; it stays, below the header, and names the purpose.
         rest, head = head + rest, ''
+    fresh = not head
     purpose, prov, extra, banner = (H.fields(head, style) if head
                                     else (None, None, [], []))
     body = rest if head else text[len(shebang):]
@@ -169,14 +209,27 @@ def stamp(path, check=False, now=None):
         ## the description an old header carried after its SPDX lines
         ## returns to the body as the file's banner comment.
         body = H.render(banner, style) + body
+    if purpose is None:
+        purpose = derive_purpose(path, body, style)
+        ## a purpose taken from the banner leaves it, so the header
+        ## does not say it twice (a docstring keeps its first line).
+        if (purpose is not None and style in ('#', '##')
+                and Path(path).name != 'tool.toml'
+                and not body.lstrip('\n').startswith(DOCSTRING)):
+            body = drop_sentence(body, purpose)
+    if purpose is None:
+        return 'no purpose line: add a first comment line saying what the file is for'
     if style != 'c' and body.startswith(style):
         ## a blank line keeps the header a block of its own, so the
         ## banner below it is never read back as part of it.
         body = '\n' + body
-    if purpose is None:
-        purpose = derive_purpose(path, body, style)
-    if purpose is None:
-        return 'no purpose line: add a first comment line saying what the file is for'
+    elif (fresh and style != 'c' and body.strip()
+          and not body.startswith(('\n',) + DOCSTRING)):
+        ## and sets it apart from code, a tool.toml's name = among it;
+        ## a python docstring follows its header directly.
+        body = '\n' + body
+    if check and (not head or 'Written by' not in head):
+        return 'missing'
     want = H.header(path, purpose, prov or 'original work.', extra, style, now)
     if head == want:
         return None
@@ -184,6 +237,78 @@ def stamp(path, check=False, now=None):
         return 'missing' if not head or 'Written by' not in head else 'stale'
     path.write_text(shebang + want + body)
     return 'stamped'
+
+
+SELF_TEST_FILES = {
+    'scripts/new.py':      '#!/usr/bin/env python3\n"""\nnew: a new script.\n"""\nimport sys\n',
+    'scripts/banner.sh':   '#!/bin/sh\n## banner: builds a thing. it needs\n## make and nothing else.\n\nset -eu\n',
+    'scripts/one.sh':      '## one: a one-sentence banner.\n\nset -eu\n',
+    'tools/foo/tool.toml': 'name    = "foo"\nsummary = "Do foo."\n',
+    'scripts/theirs.py':   '"""\ntheirs: someone else\'s script.\n"""\n',
+}
+
+
+def self_test():
+    '''the stamper on a throwaway repository: a new file names git's
+    user.name, or --author, and a restamp keeps it; a shebang stays
+    line 1 over a docstring and over a banner of the other marker; a
+    banner's first sentence is not repeated below the header it went
+    into; a tool.toml gets a blank line before name =; and the result
+    passes --check.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-headers-'))
+
+    def git(*args):
+        subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
+                        '-c', 'commit.gpgsign=false', *args],
+                       cwd=work, check=True, capture_output=True)
+
+    git('init', '-q')
+    git('config', 'user.name', 'Pat Newcomer')
+    git('config', 'user.email', 'pat@example.org')
+    H.set_root(work)
+    for rel, text in SELF_TEST_FILES.items():
+        (work / rel).parent.mkdir(parents=True, exist_ok=True)
+        (work / rel).write_text(text)
+        if rel != 'scripts/theirs.py':
+            stamp(work / rel)
+    H.set_author('Robin Override')
+    stamp(work / 'scripts/theirs.py')
+    H.set_author(None)
+    git('add', '-A')
+    git('commit', '-q', '-m', 'stamped')
+    stamp(work / 'scripts/theirs.py')
+    got  = {rel: (work / rel).read_text() for rel in SELF_TEST_FILES}
+    new  = got['scripts/new.py']
+    sh   = got['scripts/banner.sh']
+    one  = got['scripts/one.sh']
+    toml = got['tools/foo/tool.toml']
+    cases = [
+        ("a new file names git's user.name",
+         '# Written by Pat Newcomer, ' in new),
+        ('--author names its author, and a restamp keeps it',
+         '# Written by Robin Override, ' in got['scripts/theirs.py']),
+        ('a shebang over a docstring stays line 1',
+         new.startswith('#!/usr/bin/env python3\n# new: a new script.\n')
+         and '# Provenance: original work.\n"""\nnew: a new script.' in new),
+        ("a shebang over a banner stays line 1, the banner's the purpose",
+         sh.startswith('#!/bin/sh\n# banner: builds a thing.\n')),
+        ('the banner is not repeated below the header',
+         sh.count('builds a thing') == 1
+         and ('# Provenance: original work.\n\n## it needs\n'
+              '## make and nothing else.\n\nset -eu\n') in sh),
+        ('a one-sentence banner goes into the header whole',
+         one.count('a one-sentence banner') == 1
+         and '# Provenance: original work.\n\nset -eu\n' in one),
+        ('a tool.toml has a blank line before name =',
+         '# Provenance: original work.\n\nname    = "foo"\n' in toml),
+        ('the stamped files pass --check',
+         all(stamp(work / rel, check=True) is None
+             for rel in SELF_TEST_FILES)),
+    ]
+    for name, ok in cases:
+        print(f'{"ok  " if ok else "FAIL"} {name}')
+    H.set_root(H.repo_root)
+    return 0 if all(ok for _, ok in cases) else 1
 
 
 def staged_files():
@@ -201,7 +326,18 @@ def main():
     ap.add_argument('--root', default=None, metavar='DIR',
                     help='stamp or check a sibling tree (ADR 0014): its '
                          'files, its git history, the same header')
+    ap.add_argument('--author', default=None, metavar='NAME',
+                    help='the author a new header names; unset, git '
+                         'config user.name. a header already on a file '
+                         'keeps its own')
+    ap.add_argument('--self-test', action='store_true',
+                    help='stamp a throwaway repository and hold the '
+                         'result to what this script promises')
     args = ap.parse_args()
+    if args.author:
+        H.set_author(args.author)
+    if args.self_test:
+        return self_test()
 
     if args.root:
         global repo_root

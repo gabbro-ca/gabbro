@@ -36,7 +36,10 @@ files it generates, through this module, so the two cannot differ.
 
 The attribution is the maintainer's ruling of 2026-09-04 (name and
 group on every file, the copyright holder unchanged until counsel
-has ruled on ownership).
+has ruled on ownership). The name is whoever wrote the file: the one
+its header already gives, else the --author a caller passes, else
+git's user.name, never a literal, so a new contributor's file
+carries their own.
 '''
 import datetime
 import re
@@ -50,7 +53,6 @@ import tomllib
 with open(repo_root / 'meta/project.toml', 'rb') as _fp:
     _PROJECT = tomllib.load(_fp)['project']['name']
 
-AUTHOR    = 'Aaron Girard'
 INSTITUTE = 'Center for Wave Phenomena, Colorado School of Mines'
 HOLDER    = f'The {_PROJECT} authors'
 LICENSE   = 'Apache-2.0'
@@ -120,10 +122,55 @@ def months(path, now=None):
     return written, updated
 
 
-def body_lines(purpose, written, updated, provenance, extra=()):
+## the author a new header names, when a caller says (--author);
+## otherwise git's user.name in the tree being stamped.
+_author = None
+
+
+def set_author(name):
+    global _author
+    _author = name
+
+
+def current_author():
+    '''the author of a file being written now: the override, else
+    git config user.name, else a refusal naming both.'''
+    if _author:
+        return _author
+    name = _git('config', 'user.name').strip()
+    if not name:
+        raise SystemExit('gbheader: no author for a new header: set git '
+                         'config user.name, or pass --author')
+    return name
+
+
+def author_in(head, style):
+    '''the name an existing header gives as its author, or None.'''
+    text = ' '.join(strip_markers(head, style))
+    m = re.search(r'Written by (.+?), ' + re.escape(INSTITUTE.split(', ')[0])
+                  + ',', text)
+    return m.group(1) if m else None
+
+
+def author_for(path, style=None):
+    '''who a header for path names: the author the file's own header
+    already gives, so a restamp or a regenerated file keeps it, else
+    the author of a file being written now.'''
+    p = Path(path)
+    style = style or style_of(p)
+    if style and p.is_file():
+        _, head, _ = split(p.read_text(), style)
+        name = author_in(head, style) if head else None
+        if name:
+            return name
+    return current_author()
+
+
+def body_lines(purpose, written, updated, provenance, extra=(),
+               author=None):
     '''the header's lines, without comment markers.'''
     out = [purpose, '']
-    out.append(f'Written by {AUTHOR}, {INSTITUTE.split(", ")[0]},')
+    out.append(f'Written by {author}, {INSTITUTE.split(", ")[0]},')
     out.append(f'{INSTITUTE.split(", ", 1)[1]}, {written}.')
     if updated != written:
         out.append(f'Updated {updated}.')
@@ -145,11 +192,12 @@ def render(lines, style):
 
 
 def header(path, purpose, provenance='original work.', extra=(), style=None,
-           now=None):
+           now=None, author=None):
     '''the complete header text for path.'''
     written, updated = months(path, now)
-    return render(body_lines(purpose, written, updated, provenance, extra),
-                  style or style_of(path))
+    style = style or style_of(path)
+    return render(body_lines(purpose, written, updated, provenance, extra,
+                             author or author_for(path, style)), style)
 
 
 ## ---- reading a header back -------------------------------------------
@@ -163,11 +211,16 @@ HEADER_RE = {
 
 def split(text, style):
     '''(shebang, header, rest): the leading comment block a file
-    carries, whatever its shape, so it can be replaced whole.'''
+    carries, whatever its shape, so it can be replaced whole. a
+    shebang is its own part even with no comment block after it (a
+    docstring, a banner of another marker), so it stays line 1.'''
     m = HEADER_RE[style].match(text)
-    if not m:
-        return '', '', text
-    return m.group('shebang') or '', m.group('head'), text[m.end():]
+    if m:
+        return m.group('shebang') or '', m.group('head'), text[m.end():]
+    if style != 'c' and text.startswith('#!'):
+        end = text.find('\n') + 1 or len(text)
+        return text[:end], '', text[end:]
+    return '', '', text
 
 
 def strip_markers(head, style):

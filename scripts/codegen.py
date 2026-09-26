@@ -815,7 +815,13 @@ def main():
                          'the universal params and the cli prefix stay '
                          "the core's, and python wrappers and "
                          'completions are not generated there')
+    ap.add_argument('--author', default=None, metavar='NAME',
+                    help='the author a new generated file names; unset, '
+                         'git config user.name. a file already written '
+                         'keeps its own')
     args = ap.parse_args()
+    if args.author:
+        H.set_author(args.author)
 
     out_root  = Path(args.root).resolve() if args.root else repo_root
     check_verbs(repo_root)
