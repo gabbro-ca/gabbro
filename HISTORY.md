@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4789f20` (2026-09-26) deburst, eventmask: refuse pct=nan and ramp=nan
 - `0245bd3` (2026-09-26) agc, dip, eventmask: window arithmetic in int64_t, wider than the axis refused
 - `5ef6000` (2026-09-26) offgather, pickpanel: refuse an empty input before dividing by its axes
 - `78fcd01` (2026-09-26) nmo, inmo, velan, resamp, stretch, slant: refuse a nan or inf axis

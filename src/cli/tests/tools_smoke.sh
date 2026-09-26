@@ -1633,6 +1633,12 @@ check "winselect refuses an unknown stat" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect stat=median > /dev/null 2>&1; echo $?)"
 check "winselect refuses keep=0" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect keep=0 > /dev/null 2>&1; echo $?)"
+# keep= indexes the sorted rms values; a nan there would be
+# (int)floor(nan).
+refuses "winselect refuses keep=nan" "winselect: keep=nan is not finite" \
+    "$WORK/win8.rsf" winselect keep=nan
+refuses "winselect refuses thresh=nan" "winselect: thresh=nan is not finite" \
+    "$WORK/win8.rsf" winselect thresh=nan
 "$GB"spike n1=1 mag=0 | "$GB"dd type=int > "$WORK/ws_drop.rsf"
 check "winselect drop= excludes a window before the level is set" \
     "   0:             2            2            3            3" \
