@@ -1033,6 +1033,12 @@ class Flow:
             return (f'output {out_path} does not match the cached result',
                     parts)
 
+        ## the sidecar is the record that travels with the data (PLAN
+        ## sect. 6.7); one lost from a current output would never come
+        ## back, so its loss is a rebuild, the safe direction.
+        if not Path(f'{out_path}.prov.json').exists():
+            return f'output {out_path}: its sidecar is missing', parts
+
         return None, parts
 
     def _reconcile(self, name, key, parts, inputs=None):

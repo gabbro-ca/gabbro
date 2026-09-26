@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 11:22 MDT
+Updated 2026-09-26 11:26 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -269,6 +269,28 @@ smooth will rebuild because:
   output smooth.rsf is missing
 local pool: 2 cpus (--jobs)
 1 task(s) ran, 1 up to date
+```
+
+**A sidecar lost** from a current output rebuilds it, the safe
+direction: the sidecar is the record that travels with the data
+(`docs/guide/provenance.md`), and one gone would otherwise never come
+back:
+
+<!-- run -->
+```sh
+rm smooth.rsf.prov.json
+gb why smooth.rsf
+gb run --jobs 2
+ls smooth.rsf.prov.json
+```
+
+<!-- expect -->
+```text
+smooth will rebuild because:
+  output smooth.rsf: its sidecar is missing
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+smooth.rsf.prov.json
 ```
 
 **A stage added to a pipeline** changes its shape, and the per-stage

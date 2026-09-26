@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13dd22f` (2026-09-26) plan: a task over several rebuilding inputs names every upstream
 - `92d3887` (2026-09-26) why: name the allowlisted variable that moved, and hide a secret's value
 - `0bd39d1` (2026-09-26) docs: the resources guide and tutorial 3 show the queue as it now reads, from a real run
 - `c436b4a` (2026-09-26) slurm: what a task's Resources states rides the sbatch command line

@@ -677,6 +677,22 @@ def main():
     check('why on a current target says so', 'up to date' in p.stdout,
           p.stdout)
 
+    ## a sidecar lost from a current output: the output is rebuilt,
+    ## the safe direction, and the sidecar comes back (the tutorial 5
+    ## writers' rough edge).
+    (work / 'copy.rsf.prov.json').unlink()
+    p = run('plan')
+    check('a lost sidecar is a reason to rebuild, said in plan',
+          'run   copy' in p.stdout and 'its sidecar is missing' in p.stdout
+          and '1 of 2 task(s) would run' in p.stdout, p.stdout)
+    p = run('why', 'copy')
+    check('and in why', 'its sidecar is missing' in p.stdout, p.stdout)
+    run('run')
+    p = run('plan')
+    check('the rebuild brings the sidecar back',
+          (work / 'copy.rsf.prov.json').exists()
+          and '0 of 2 task(s) would run' in p.stdout, p.stdout)
+
     ## a parameter change: plan and why must both tell the story, and
     ## why must accept an output path as well as a task name.
     (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'float'})
