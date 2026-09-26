@@ -38,23 +38,50 @@ in order; an example marked `refuses = true` must exit nonzero with
 in its own command. A substring, a stray `; echo`, or a failing
 middle command no longer passes (the 2026-09-26 review, U18).
 
+--flows runs the reproducible examples instead (PLAN.md sect. 7.5.5):
+each directory under the named one is a flow, and must hold flow.py,
+README.md, and check.py. It is copied to a fresh directory, less
+anything a run of it left behind, with the built tools first on PATH,
+a private GB_DATAPATH, and GB_PYTHONPATH (and PYTHONPATH, for
+check.py) on this tree's python/. There the gate runs, in order:
+`gb plan`; `gb run`; `python3 check.py`, which asserts the example's
+claim on its outputs and exits nonzero when the claim fails; `gb plan
+--json --verify hash`, which must show nothing to run; and `gb
+repro`, which must exit 0, every target reproduced bit for bit. The
+first step to fail fails the example, reported with its stderr, and
+its directory is kept. The examples need numpy and matplotlib, and
+the mode is skipped out loud without them, as the plot suite is.
+
     scripts/test_examples.py --build build-make [--tool window]
-    scripts/test_examples.py --self-test      prove the gate can fail
+    scripts/test_examples.py --build build-make --flows examples [--only NAME]
+    scripts/test_examples.py --self-test      prove both gates can fail
 '''
 import argparse
+import importlib.util
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
 from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
 
 with open(repo_root / 'meta/project.toml', 'rb') as _fp:
-    CLI_PREFIX = tomllib.load(_fp)['project']['cli_prefix']
+    _META = tomllib.load(_fp)['project']
+CLI_PREFIX = _META['cli_prefix']
+
+## the flow mode: what an example directory holds, what the gate
+## leaves out of its copy (the engine's work directory, byte-code
+## caches), and how long one step may take.
+FLOW_FILES   = ('flow.py', 'README.md', 'check.py')
+FLOW_SKIP    = (f'.{_META["name"]}', '__pycache__')
+FLOW_DEPS    = ('numpy', 'matplotlib')
+FLOW_TIMEOUT = 300          # [s] one step of one example
 
 
 def norm(line):
@@ -131,6 +158,270 @@ def self_test(build):
     return 0
 
 
+## ---- flow examples (PLAN.md sect. 7.5.5) ------------------------------
+
+def made_by_a_run(src, names):
+    '''the names copytree leaves out of an example: the engine's work
+    directory, byte-code caches, and every file a flow made (one with
+    a .prov.json sidecar beside it) with its sidecar, so a run made in
+    place never reaches the copy.'''
+    made = {n for n in names if n in FLOW_SKIP or n.endswith('.prov.json')}
+    return made | {n for n in names if f'{n}.prov.json' in names}
+
+
+def flow_env(build, datapath):
+    '''the environment of every step: the built tools first on PATH,
+    a private GB_DATAPATH, and this tree's python/ for gb
+    (GB_PYTHONPATH) and for check.py (PYTHONPATH).'''
+    pkg = str(repo_root / 'python')
+    old = os.environ.get('PYTHONPATH', '')
+    return dict(os.environ,
+                PATH=f'{build}:{os.environ.get("PATH", "")}',
+                GB_DATAPATH=datapath,
+                GB_PYTHONPATH=pkg,
+                PYTHONPATH=f'{pkg}:{old}' if old else pkg)
+
+
+def flow_steps(build):
+    '''(step, argv) in the order the gate runs them; argv[0] is
+    shown as its basename in a report.'''
+    gb = str(build / CLI_PREFIX)
+    return [('plan',  [gb, 'plan']),
+            ('run',   [gb, 'run']),
+            ('check', [sys.executable, 'check.py']),
+            ('idle',  [gb, 'plan', '--json', '--verify', 'hash']),
+            ('repro', [gb, 'repro'])]
+
+
+def shown(argv):
+    '''a command line as a report prints it.'''
+    return ' '.join([Path(argv[0]).name] + argv[1:])
+
+
+def idle_problem(stdout):
+    '''why a plan after the run and the check is not idle, or None.'''
+    try:
+        rows = json.loads(stdout)
+    except ValueError:
+        return 'gb plan --json printed no json'
+    busy = [f'{r["task"]} ({r["reason"]})' for r in rows if r.get('rebuild')]
+    return f'would run again: {"; ".join(busy)}' if busy else None
+
+
+def tail(text, nlines=15):
+    '''the last lines of a stream, indented for the report.'''
+    lines = text.strip().splitlines()[-nlines:]
+    return '\n'.join(f'    {x}' for x in lines) if lines else '    (empty)'
+
+
+def run_flow_example(build, src, timeout=FLOW_TIMEOUT, keep=True):
+    '''one example directory through the five steps, in a copy.
+
+    Args:
+        build   : directory holding gb and the built tools
+        src     : the example directory
+        timeout : [s] the most one step may take
+        keep    : keep the copy for inspection when a step fails
+
+    Returns:
+        dict with step (the step that failed, None when all passed),
+        detail (why, with the step's streams), times (step to
+        seconds), and work (the copy, when kept)
+    '''
+    out = {'step': None, 'detail': '', 'times': {}, 'work': None}
+    missing = [n for n in FLOW_FILES if not (src / n).is_file()]
+    if missing:
+        out.update(step='layout', detail=f'missing {", ".join(missing)}')
+        return out
+    scratch  = tempfile.mkdtemp(prefix='gb-flow-')
+    datapath = tempfile.mkdtemp(prefix='gb-datapath-')
+    work     = Path(scratch) / src.name
+    shutil.copytree(src, work, ignore=made_by_a_run)
+    env = flow_env(build, datapath)
+    for step, argv in flow_steps(build):
+        t0 = time.monotonic()
+        try:
+            p = subprocess.run(argv, cwd=work, env=env, capture_output=True,
+                               text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            out.update(step=step, detail=f'timed out after {timeout} s\n'
+                                         f'  $ {shown(argv)}')
+            break
+        out['times'][step] = time.monotonic() - t0
+        why = f'exit {p.returncode}' if p.returncode != 0 else None
+        if why is None and step == 'idle':
+            why = idle_problem(p.stdout)
+        if why is not None:
+            out.update(step=step, detail=f'{why}\n  $ {shown(argv)}\n'
+                                         f'  stderr:\n{tail(p.stderr)}\n'
+                                         f'  stdout:\n{tail(p.stdout)}')
+            break
+    if out['step'] is not None and keep:
+        out['work'] = str(work)
+    else:
+        shutil.rmtree(scratch, ignore_errors=True)
+    shutil.rmtree(datapath, ignore_errors=True)
+    return out
+
+
+def flow_dirs(root, only=None):
+    '''the example directories under root, sorted; hidden ones and
+    byte-code caches are not examples.'''
+    dirs = sorted(d for d in root.iterdir() if d.is_dir()
+                  and not d.name.startswith('.') and d.name not in FLOW_SKIP)
+    return [d for d in dirs if only is None or d.name == only]
+
+
+def run_flows(build, root, only=None, timeout=FLOW_TIMEOUT):
+    '''every example under root through run_flow_example, one line
+    each, then the summary; 1 when any failed or none was found.'''
+    missing = [m for m in FLOW_DEPS if importlib.util.find_spec(m) is None]
+    if missing:
+        print(f'flow examples: SKIPPED ({" and ".join(missing)} not '
+              f'installed; the examples read their outputs with numpy and '
+              f'draw with matplotlib: pip install {" ".join(missing)})')
+        return 0
+    dirs = flow_dirs(root, only)
+    if not dirs:
+        print(f'no example directory {"named " + only + " " if only else ""}'
+              f'under {root}', file=sys.stderr)
+        return 1
+    width  = max(len(d.name) for d in dirs)
+    failed = 0
+    t0     = time.monotonic()
+    for d in dirs:
+        r     = run_flow_example(build, d, timeout)
+        total = sum(r['times'].values())
+        steps = ', '.join(f'{k} {v:.1f}' for k, v in r['times'].items())
+        if r['step'] is None:
+            print(f'ok   {d.name:<{width}}  {total:5.1f} s  ({steps})')
+            continue
+        failed += 1
+        print(f'FAIL {d.name:<{width}}  at {r["step"]}: {r["detail"]}')
+        if r['work']:
+            print(f'  kept: {r["work"]}')
+    print(f'flow examples: {len(dirs)} run, {failed} failed, '
+          f'{time.monotonic() - t0:.1f} s')
+    return 1 if failed else 0
+
+
+## broken examples the flow gate must fail, each at the step that
+## should catch it, and one sound example it must pass. stdlib and
+## the built tools only, so the self-test needs neither numpy nor
+## matplotlib.
+_PKG = _META['name']
+
+FLOW_GOOD = f'''\
+from {_PKG} import tools as T
+
+
+def build(f):
+    f.run('twos.rsf', pipeline=[T.spike(n1=8, mag=2)])
+'''
+
+FLOW_FAILS = f'''\
+from {_PKG} import tools as T
+
+
+def build(f):
+    f.run('twos.rsf', pipeline=[T.spike(n1=8, mag=2), T.window(n1=20)])
+'''
+
+FLOW_NOISY = f'''\
+import os
+from pathlib import Path
+
+from {_PKG}.flow import Task
+
+
+def noisy(inputs, output, params):
+    Path(output).write_bytes(os.urandom(16))
+
+
+def build(f):
+    f.add(Task(name='noisy', tool='py', inputs=[], output='noisy.bin',
+               action=noisy))
+'''
+
+CHECK_MAX = f'''\
+import subprocess
+import sys
+
+out = subprocess.run(['{CLI_PREFIX}', 'attr', 'want=max', 'twos.rsf'],
+                     capture_output=True, text=True, check=True).stdout
+sys.exit(0 if abs(float(out) - {{want}}) < 1e-6 else 1)
+'''
+
+## keeps size, inode and mtime: only a plan that rehashes can see it
+CHECK_TAMPER = '''\
+import os
+from pathlib import Path
+
+p    = Path('twos.rsf')
+st   = p.stat()
+b    = bytearray(p.read_bytes())
+b[-1] ^= 1
+with open(p, 'r+b') as fp:
+    fp.write(b)
+os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+'''
+
+CHECK_SIZE = '''\
+import sys
+from pathlib import Path
+
+sys.exit(0 if Path('noisy.bin').stat().st_size == 16 else 1)
+'''
+
+README = '# a throwaway example for the self-test\n'
+
+FLOW_SELF_TEST = [
+    ('a missing check.py', 'layout',
+     {'flow.py': FLOW_GOOD, 'README.md': README}),
+    ('a check whose claim fails', 'check',
+     {'flow.py': FLOW_GOOD, 'README.md': README,
+      'check.py': CHECK_MAX.format(want=3)}),
+    ('a flow whose run fails', 'run',
+     {'flow.py': FLOW_FAILS, 'README.md': README,
+      'check.py': CHECK_MAX.format(want=2)}),
+    ('a check that edits an output behind its stat', 'idle',
+     {'flow.py': FLOW_GOOD, 'README.md': README, 'check.py': CHECK_TAMPER}),
+    ('a nondeterministic python action', 'repro',
+     {'flow.py': FLOW_NOISY, 'README.md': README, 'check.py': CHECK_SIZE}),
+    ('a sound example', None,
+     {'flow.py': FLOW_GOOD, 'README.md': README,
+      'check.py': CHECK_MAX.format(want=2)}),
+]
+
+
+def flow_self_test(build):
+    '''each broken example fails at its own step, the sound one passes.'''
+    bad  = []
+    root = Path(tempfile.mkdtemp(prefix='gb-flow-self-'))
+    try:
+        for i, (title, want, files) in enumerate(FLOW_SELF_TEST):
+            src = root / f'case{i}'
+            src.mkdir()
+            for name, text in files.items():
+                (src / name).write_text(text)
+            r = run_flow_example(build, src, keep=False)
+            if r['step'] == want:
+                continue
+            got = 'passed' if r['step'] is None else f'failed at {r["step"]}'
+            bad.append(f'{title}: {got}, wanted '
+                       f'{"a pass" if want is None else "a failure at " + want}'
+                       f'\n  {r["detail"]}')
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    for b in bad:
+        print(f'FAIL flow self-test: {b}', file=sys.stderr)
+    if bad:
+        return 1
+    print(f'ok: flow self-test: {len(FLOW_SELF_TEST) - 1} broken examples '
+          f'failed at the step that catches each, one sound one passed.')
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default='build-make')
@@ -141,16 +432,31 @@ def main():
                          'directory whose binaries are on PATH')
     ap.add_argument('--verbose', action='store_true')
     ap.add_argument('--self-test', action='store_true',
-                    help='the wrong commands the old gate passed must fail')
+                    help='the wrong commands the old gate passed must fail, '
+                         'and so must broken flow examples')
+    ap.add_argument('--flows', default=None, metavar='DIR',
+                    help='run every flow example under DIR instead of the '
+                         'tool.toml examples')
+    ap.add_argument('--only', default=None, metavar='NAME',
+                    help='with --flows: only this example')
+    ap.add_argument('--timeout', type=float, default=FLOW_TIMEOUT,
+                    metavar='S', help='with --flows: the most one step of '
+                                      'one example may take (default: '
+                                      '%(default)s)')
     args = ap.parse_args()
 
     root  = Path(args.root).resolve() if args.root else repo_root
     build = Path(args.build).resolve()
-    if not args.root and not (build / CLI_PREFIX).exists():
+    if (args.flows or not args.root) and not (build / CLI_PREFIX).exists():
         print(f'no {CLI_PREFIX} in {build}; run make first', file=sys.stderr)
         return 77
     if args.self_test:
-        return self_test(build)
+        rc_tool = self_test(build)
+        rc_flow = flow_self_test(build)
+        return 1 if rc_tool or rc_flow else 0
+    if args.flows:
+        return run_flows(build, Path(args.flows).resolve(), args.only,
+                         args.timeout)
 
     total = failed = 0
     for toml_path in sorted(root.glob('tools/*/tool.toml')):
