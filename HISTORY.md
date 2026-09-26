@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `49f52b3` (2026-09-26) tests: two slips in this batch's own cases
 - `59b28ad` (2026-09-26) docs: each owned tool's description says what it holds in memory
 - `3305589` (2026-09-26) disfil, math, scale: the code keeps the sentence
 - `c4eb9d3` (2026-09-26) attr, cli: max, min and the mem= refusal go through the formatter

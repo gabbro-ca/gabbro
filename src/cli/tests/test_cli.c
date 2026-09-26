@@ -439,7 +439,7 @@ int main(void)
      * parse, before any tool opens anything. */
     {
         char *v[] = { "t", "label1=a\nn1=1\nb" };
-        char *w[] = { "t", "--label1", "a\x0c\x0c\x04" "b" };
+        char *w[] = { "t", "--label1", "a\014\014\004b" };
 
         CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
         CHECK(strstr(gb_error_msg(&e), "one line") != NULL);
