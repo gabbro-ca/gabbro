@@ -544,8 +544,8 @@ def _write_hostile(work, k, hdr, binary, split):
 
 
 def _c_verdict(build, path):
-    '''((shape, labels), '') when the C reader reads the file through
-    its size guard, else (None, why).'''
+    '''((shape, labels, esize), '') when the C reader reads the file
+    through its size guard, else (None, why).'''
     rc, _o, err = run(build, 'attr', 'want=total', str(path))
     if rc != 0:
         return None, err.strip()
@@ -555,7 +555,8 @@ def _c_verdict(build, path):
     except ValueError as exc:
         return 'unparseable', f'gbin --json is not JSON: {exc}'
     return (tuple(a['n'] for a in meta['axes']),
-            tuple(a.get('label') for a in meta['axes'])), ''
+            tuple(a.get('label') for a in meta['axes']),
+            meta['esize']), ''
 
 
 def _py_verdict(path):
@@ -564,12 +565,12 @@ def _py_verdict(path):
         f.array
     except (rsf.RsfError, ValueError, OSError) as exc:
         return None, f'{type(exc).__name__}: {exc}'
-    return (f.rsf_shape, tuple(a.label for a in f.axes)), ''
+    return (f.rsf_shape, tuple(a.label for a in f.axes), f.esize), ''
 
 
 def hostile_headers(build, work):
     '''the readers must agree on every hostile header: both refuse, or
-    both read the same shape and labels. the two long headers are
+    both read the same shape, labels and element size. the two long headers are
     also timed, since the python tokenizer was quadratic once.'''
     work.mkdir(parents=True, exist_ok=True)
     for k, (name, hdr, binary, split, note) in enumerate(hostile_cases()):
