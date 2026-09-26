@@ -2238,16 +2238,18 @@ refuses "beamsteer refuses a negative ref=" "beamsteer: ref=-3 is negative; omit
     "$WORK/bs_in.rsf" beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=3 ref=-3
 
 # ---- pickdisp ------------------------------------------------------
-# a pulse delayed by r/c on the causal side of one pair picks c on
-# every grid column; the reference curve and recs= are required.
+# a pulse delayed by r/c = 1 s on the causal side of one pair carries
+# no far-field pi/4, which tier 1 undoes, so it picks r/(r/c + 1/(8f)):
+# 889, 941, 960, 970, 976 and 980 m/s at 1 to 6 Hz, mean 952.5. the
+# reference curve and recs= are required.
 if [ -n "$PY" ]; then
 "$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/pd_recs.rsf"
 "$GB"spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > "$WORK/pd_ref.rsf"
 check "pickdisp keeps the pair and writes its geometry" \
     "   0:             0            1            0            0         1000" \
     "$("$GB"spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | "$GB"bandpass fhi=8 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out="$WORK/pd_curves.rsf" pairout="$WORK/pd_pairs.rsf" 2>/dev/null && "$GB"disfil "$WORK/pd_pairs.rsf" | head -1)"
-check "pickdisp picks the pulse's velocity within one percent" "1" \
-    "$("$GB"attr < "$WORK/pd_curves.rsf" 2>/dev/null | grep -c 'mean *= *\(99[0-9]\|100[0-9]\)')"
+check "pickdisp picks the pulse at r/(r/c + 1/(8f)) within one percent" "1" \
+    "$("$GB"attr < "$WORK/pd_curves.rsf" 2>/dev/null | grep -c 'mean *= *\(94[3-9]\|95[0-9]\|96[0-2]\)')"
 check "pickdisp refuses a missing ref=" "1" \
     "$("$GB"spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
 check "pickdisp refuses a volume whose masters are not every station" "1" \

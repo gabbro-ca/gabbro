@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `25e74ec` (2026-09-26) pickdisp: keep the description within C99's string literal limit
 - `6c0e1c8` (2026-09-26) pickdisp: fold the branches; tier 1's quality is not one for noise
 - `1db6b41` (2026-09-26) pickdisp: tier 1's image carries the far-field pi/4
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
