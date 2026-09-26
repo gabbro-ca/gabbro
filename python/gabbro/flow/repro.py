@@ -192,10 +192,15 @@ def _scratch(into, workdir):
     '''(root, made): the scratch tree's directory, --into or a fresh
     repro-<time> under the work directory, and whether it was made
     here (a made one is removed whole, a given empty one emptied).'''
+    ## the physical path, as os.getcwd() reports it once the rerun
+    ## is in there: a module's __file__ and the cwd then agree inside
+    ## the tree as they do in the flow directory (macOS's /var and
+    ## any linked parent would otherwise part them).
     if into is not None:
-        root = Path(os.path.abspath(into))
-        if root.is_symlink() or (root.exists() and not root.is_dir()):
+        given = Path(os.path.abspath(into))
+        if given.is_symlink() or (given.exists() and not given.is_dir()):
             raise Refusal(f'--into {into} is not a directory')
+        root = Path(os.path.realpath(given))
         if root.exists():
             if any(root.iterdir()):
                 raise Refusal(f'--into {into} is not empty; gb repro '
@@ -204,7 +209,7 @@ def _scratch(into, workdir):
             return root, False
         root.mkdir(parents=True)
         return root, True
-    base  = Path(os.path.abspath(workdir))
+    base  = Path(os.path.realpath(workdir))
     base.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime('%Y%m%d-%H%M%S')
     for n in range(1, 100):

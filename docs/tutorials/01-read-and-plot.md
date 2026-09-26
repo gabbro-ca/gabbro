@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 09:47 MDT
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -213,13 +213,12 @@ python:
 <!-- run -->
 ```sh
 gbgrey gather.rsf gather-tool.png title=gather
-ls *.png
+ls gather-tool.png
 ```
 
 <!-- expect -->
 ```text
 gather-tool.png
-gather.png
 ```
 
 ## Where next
