@@ -214,11 +214,13 @@ exactly that layer. The four are fixed on branch `critic-review`
 with adversarial scenarios a15 to a18 that fail against the engine
 as it stood and against `mutant-never`.
 
-**Ruling: PENDING** the maintainers (ADR 0005). The question is the
-one this ADR asked in August: keep the bespoke core, or rescope onto
-a library. The session's recommendation is to keep it, to retire the
-line count as a trigger (it has been moved three times and measured
-nothing the review found), to keep the exit-criterion trigger, and
-to replace the "after 1.0" trigger with: **any false-negative rebuild
-found by anyone, before or after 1.0, reopens this ADR**, with the
-finding and its adversarial scenario recorded here.
+**Ruled 2026-09-25 20:40 MDT, Aaron Girard: keep the bespoke core.** The
+question was the one this ADR asked in August: keep the bespoke
+core, or rescope onto a library. With the ruling, the triggers are
+rewritten as the session recommended: the line count is retired as
+a trigger (it was moved three times and measured nothing the review
+found); the exit-criterion trigger stands; and the "after 1.0"
+trigger becomes **any false-negative rebuild found by anyone, before
+or after 1.0, reopens this ADR**, with the finding and its
+adversarial scenario recorded here. The 2026-09-25 findings and
+a15 to a18 are the first entry under it.

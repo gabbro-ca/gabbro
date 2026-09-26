@@ -1,6 +1,6 @@
 # The external review of 2026-09-25: triage, rulings, and what landed
 
-Updated 2026-09-25 19:33 MDT
+Updated 2026-09-25 20:40 MDT
 
 The review is `~/gabbro_critic_reviews/gabbro_review_2026-09-25.md`
 (594 lines, off-repo; three sub-reviewers; gabbro at `eac8dbc`,
@@ -31,11 +31,11 @@ review says.
 
 | # | finding | status | record |
 |---|---|---|---|
-| 1.1 | the clean room binds the agent, not the author; no maintainer attestation | RULED / PENDING signature | audit rule 4 (`cwp-cteam-audit.md`): a self-authored `M*.c` is clean and may be read; unpublished ones are the maintainer's and put to gabbro, prior projects cited only where necessary. `docs/design/maintainer-attestation.md` is drafted for his signature; its sect. 1 bracketed sentence is his to confirm. Ownership stays with counsel (sect. 3 there). |
+| 1.1 | the clean room binds the agent, not the author; no maintainer attestation | RULED, attestation SIGNED 2026-09-25 | audit rule 4 (`cwp-cteam-audit.md`): a self-authored `M*.c` is clean and may be read; unpublished ones are the maintainer's and put to gabbro, prior projects cited only where necessary. `docs/design/maintainer-attestation.md` is drafted for his signature; its sect. 1 bracketed sentence is his to confirm. Ownership stays with counsel (sect. 3 there). |
 | 1.1 | hvsr provenance headers name a document never fetched | BATCH 3 (gabbro-passive) | the header should name the maintainer's programs read under rule 4 |
 | 1.1 | the `cullenyoung/` reading ruled no incident | NOTE | stands as recorded; the review disputes the framing, not the facts |
-| 1.2 | ADR 0008's trigger rewritten each time it fired | LANDED (reopened) / PENDING ruling | ADR 0008 "Reopened, 2026-09-25": the record is broken, the ADR reopens on its own terms; recommendation written, ruling for the maintainers |
-| 1.3 | phase 7 exit signed against superseded wording; evidence off-repo; amplitude constant unpinned | PENDING | see the note below this table |
+| 1.2 | ADR 0008's trigger rewritten each time it fired | RULED: keep the bespoke core; triggers rewritten | ADR 0008 "Reopened, 2026-09-25": the record is broken, the ADR reopens on its own terms; recommendation written, ruling for the maintainers |
+| 1.3 | phase 7 exit signed against superseded wording; evidence off-repo; amplitude constant unpinned | RULED and LANDED: `docs/phase-7-review.md` rewritten to the amended clause with a dated correction; `docs/phase-7-evidence.md` commits the hashed summary; the constant was pinned at 3.1e-5 by the full run | see the note below this table |
 | 1.4 | `make test` does not run the reference suite | BATCH 3 | a `make check` umbrella, or `test:` gaining `reference:`; the Makefile's headline target should be the gate the prompt names |
 | 1.4 | `pytest tests/flow` collects nothing, exit 5 | BATCH 3 | a one-line `conftest.py` or README sentence; the suites are stdlib runners by design |
 | 1.4 | `test_threads` cannot fail under clang without libomp | NOTE | the gcc ci leg is where the contract is tested; a skip message on the clang build is BATCH 3 |
@@ -57,8 +57,7 @@ is committed nowhere, so nobody can check it. Two ways to settle
 it: (a) rewrite the phase 7 review to quote the amended clause and
 commit a summary of the evidence with hashes; or (b) leave the
 review as signed and add a dated note saying the exit was judged
-on the amended clause and the evidence is off-repo by design. The
-agent cannot pick; it changes what the closure claims.
+on the amended clause and the evidence is off-repo by design. The maintainer picked (a) on 2026-09-25, and it landed the same evening.
 
 ## 2. The rebuild model
 

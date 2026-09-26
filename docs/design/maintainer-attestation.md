@@ -1,30 +1,28 @@
 # Maintainer attestation: Madagascar exposure, self-authored programs, ownership
 
-Updated 2026-09-25 19:31 MDT
+Updated 2026-09-25 20:40 MDT
 
-**Status: DRAFT for Aaron Girard's signature.** Drafted by the agent
+**Status: signed by Aaron Girard, 2026-09-25 20:40 MDT.** Drafted by the agent
 from the maintainer's rulings of 2026-09-25 in response to the
-external review's sect. 1.1 (`docs/design/critic-review-2026-09-25.md`).
-The bracketed sentence in sect. 1 is a factual claim only the
-maintainer can make; he confirms or strikes it, replaces this status
-line with a signed and dated one, and the file is then the record
-`CONTRIBUTING.md` sect. 2 asks for. Until then it is a draft and
-binds nothing.
+external review's sect. 1.1 (`docs/design/critic-review-2026-09-25.md`);
+the maintainer confirmed the factual sentence in sect. 1 and directed
+that it be signed in the same session. This is the record
+`CONTRIBUTING.md` sect. 2 asks for.
 
 ## 1. Exposure, in the form CONTRIBUTING.md sect. 2 prescribes
 
 > I have written programs against the Madagascar API (`rsf.h`) within
 > the last 12 months, and read programs of my own that do the same:
 > the `hvsr_DRHO` port of 2026-05-07 and the eleven WA DNR programs
-> (`docs/design/wa-dnr-reproduction.md`). [I have not read the
+> (`docs/design/wa-dnr-reproduction.md`). I have not read the
 > implementation of Madagascar's library (`librsf`, `api/`) or the
-> source of programs other than my own in that window.] My
+> source of programs other than my own in that window. My
 > contributions cover every part of this tree, `src/libgb/` and
 > `python/gabbro/io/rsf*` included. The reading above is of the API's
 > parameter vocabulary, which `CLEANROOM.md` sect. 2 permits, and of
 > my own code, which sect. 2 below rules on.
 >
-> Aaron Girard, [date]
+> Aaron Girard, 2026-09-25
 
 ## 2. Ruling: a Madagascar program the maintainer wrote himself is clean
 

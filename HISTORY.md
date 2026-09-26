@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-09-25  Rulings on the external review, evening: ADR 0008 ruled (keep the bespoke core; any false negative found by anyone reopens it); the maintainer's attestation signed (docs/design/maintainer-attestation.md); the phase 7 review rewritten to quote the amended exit clause with a dated correction, and docs/phase-7-evidence.md commits the hashed summary of the off-repo packet (runs, output digests, the 3.1e-5 amplitude constant, a 53-file manifest). critic-review merged to main.
 - 2026-09-25  External code review received (`~/gabbro_critic_reviews/gabbro_review_2026-09-25.md`, off-repo; three sub-reviewers, both repos at eac8dbc and 487408f). Triage and rulings in docs/design/critic-review-2026-09-25.md. Batch 1 on branch critic-review: the task key taken before the run and recorded as taken (2.1), a python callable keyed by its source and what it reaches (2.2), --verify=hash beats trust (2.3), the header cap raised to GB_HDR_MAX (2.4), gb why names the input and the half that moved (2.8), gb orphans no longer deletes a renamed header's binary (4.1); adversarial a15 to a18; ADR 0008 reopened; the maintainer's ruling on self-authored M*.c recorded (audit rule 4) and his attestation drafted for signature.
 - 2026-09-07  Phase 5 gate passed after human review; docs/phase-5-review.md sect. 8 records the ruling on every sect. 5 deviation (the count amended to the imaging deferral, the folded names, item 7 armed, slant's adjoint, the dip family's grid slope). Phase 6 (formats and plotting) entered; docs/phase-6-handoff.md is the next agent's prompt.
 - 2026-09-06  Worktree-per-session adopted (Aaron's call, after the add -A sweeps and the attribution rewrite): a session works and commits in its own git worktree on its own branch (~/CODE/gabbro-a on work-a, ~/CODE/gabbro-b on work-b, more as needed) and merges to main when a piece is done; ~/CODE/gabbro stays the integration checkout. No session edits another's worktree, and the shared-tree explicit-paths rule still binds anywhere trees are shared.
@@ -80,6 +81,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0042345` (2026-09-25) docs: the phase 7 review quotes the amended clause, and the packet's hashed summary is committed
 - `8e5a302` (2026-09-25) docs: the 2026-09-25 review triaged, ADR 0008 reopened, the maintainer's ruling on self-authored M*.c
 - `0228f63` (2026-09-25) gb orphans: a renamed header's binary is reported renamed, never removed
 - `cbe1a95` (2026-09-25) flow: the four key holes of the 2026-09-25 review closed, and gb why names the input
