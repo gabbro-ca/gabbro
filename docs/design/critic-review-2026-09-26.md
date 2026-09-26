@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 03:36 MDT
+Updated 2026-09-26 07:16 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,39 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26, merge e442d8e (branch `fix-libgb`), libgb, the CLI and
+the structural tools.** Review 2.2 (T5), 2.3 (T9), 2.4 (T7), 2.5
+(T8), 2.6 (T6), 3.3 to 3.5 (U4, U5, U6, U7), 3.7 (U9), 3.8 (U10),
+3.9 (U11, U23), 3.12's U21 first half, 5.4's C side (F12, F14's
+message, F16, F17), 5.5 (F18, F19), T12, and the first review's 4.2,
+4.4, 4.5, 4.6 (dd, window, cut), 4.8, 4.9's C items and 4.10's C
+items: LANDED. The reader refuses at open, by name, a negative or
+malformed `n`, an overflowing shape, an `esize` that disagrees with
+the format, a NUL byte, and a header past 1 MiB; the ascii reader
+refuses a short body; `gbcli_output_named` holds every secondary
+output to the same-file rule; the writer composes its header whole
+and refuses past the cap before a byte is written, and writes it
+once; `gb_discard` removes a refused output at the `done:` label of
+all 58 tools that open one; `dd`, `cp`, `noise`, `mask`, `put`,
+`scale` refuse a short and a long stream; shapes are held to the
+reader's product before the output opens; booleans, the flag
+parameters, `--`, a third positional, the expression depth, a
+newline or separator in a value, coordinate windows on `d = 0`,
+float-to-int saturation, the dictionary's cost, `--json` escaping,
+foreign history lines kept verbatim and unbound, `put d1=abc`, and
+tokens above 2^53 laid out positionally. Tests: `test_file`
+(511 to 616), `test_cli` (to 192), `test_fmt`, `test_dict`,
+`test_hdr`, 177 smoke checks, `crosscheck.py` (232 to 259), each
+shown failing without its fix; the review scripts t05 to t09, u04 to
+u07, u09 to u11, f12, f16 to f19 exit 0. The merge's two conflicts
+(the secondary-output lines of `detrend` and `pickpanel`, beside the
+numerical branch's finite checks) keep both changes. After the
+merge, on `main`: the C suite (tools_smoke 732 checks), cmake plus
+ctest, crosscheck, golden, reference, wrappers, device, examples,
+the formats and plot suites, every flow suite, properties, and every
+policy gate pass. Left: U21's repeated key (sect. 9), F14's python
+cap (the I/O branch).
 
 **2026-09-26, merge 95d838a (branch `fix-ctools`), the numerical C tools.**
 Review 2.1 (T1 to T4), 3.1 (U1, U2), 3.2 (U3), 3.6 (U8), 3.13 (U14),

@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e442d8e` (2026-09-26) Merge fix-libgb: libgb and the CLI refuse at open, discard on failure, and hold the grammar
 - `bf63bbe` (2026-09-26) tests: spell the separator literal in octal for clang
 - `49f52b3` (2026-09-26) tests: two slips in this batch's own cases
 - `59b28ad` (2026-09-26) docs: each owned tool's description says what it holds in memory
