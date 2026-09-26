@@ -1,6 +1,6 @@
 # ADR 0049: The correlator gains a coherency estimator as `norm=coherency`, with `decon=y` kept as a synonym for `norm=decon`
 
-**Status:** accepted; a ruling on its name is pending (see Consequences)
+**Status:** accepted; renamed `norm=whiten` on 2026-09-26 (the amendment below)
 **Date:** 2026-09-23
 **Deciders:** not named in the source (the spec says "decided 2026-09-23, 17:00 MDT"); committed under aaronjgirard's sign-off, gabbro-passive `652c8b8`
 **Related:** `gabbro-passive/docs/specs/xcorr-v1.md` sect. 2
@@ -9,7 +9,7 @@
 `docs/design/critic-review-2026-09-25.md` findings 3.6 and 3.7;
 ADR 0040
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:20 MDT
 
 Backfilled on 2026-09-26 from `xcorr-v1.md` sect. 11 item 5, "The
 coherency estimator, decided 2026-09-23, 17:00 MDT", and the
@@ -64,3 +64,25 @@ is a config key.
 - Both `norm=decon` and `norm=coherency` divide by a single-window
   periodogram; whether to smooth that denominator is `xcorr-v1.md`
   sect. 11 item 6, raised on 2026-09-24 and not decided.
+
+## Amendment (2026-09-26 11:20 MDT): the estimator is renamed `norm=whiten`
+
+The maintainer ruled on the name (`docs/design/critic-review-2026-09-26.md`
+sect. 9a, item 11): "rename, and add the ensemble estimator as
+`norm=prieto` when wanted". What this ADR admitted as `norm=coherency`
+divides each window's cross-spectrum by that window's own amplitude
+product before the stack. That is the spectral whitening of Bensen and
+others (2007), per pair and window, not the coherency of Prieto,
+Lawrence and Beroza (2009), which normalizes the ensemble
+cross-spectrum by ensemble powers (the external review of 2026-09-25,
+finding 3.7). The two agree in phase and not in amplitude, so the
+like-for-like comparison of Context compared two estimators. The
+estimator is now `norm=whiten` (gabbro-passive `5ba4ff3`). The formula,
+the water level, the symmetry shortcut and every sample are unchanged,
+and the header records `xcorr_norm=whiten`. `norm=coherency` is not an
+alias: `xcorr` refuses it by name, before any output, with a sentence
+giving the new name. `ellipticity` refuses a volume carrying
+`xcorr_norm=whiten`, and one carrying `xcorr_norm=coherency` from before
+the rename. `norm=prieto` is reserved for Prieto and others' ensemble
+estimator and is not built. `gabbro-passive/docs/specs/xcorr-v1.md`
+sect. 3 carries the amendment.
