@@ -1,6 +1,6 @@
 # Velocity analysis of CMP gathers of known velocity
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-09-26 15:33 MDT
 
 We recover the rms velocity of three synthetic CMP gathers from their
 semblance scans, correct each gather's moveout with the picked
@@ -43,6 +43,28 @@ single highest sample instead, and measured that it sits two or three
 samples off $t_0$ on a tilted ridge of the scan; at the farthest
 offset that left up to 1.14 samples of residual moveout, where the
 centroid leaves at most 0.27 over the five noise seeds we ran.
+
+That offset is the method's, not an off-by-one in `velan`. Semblance
+(Neidell and Taner 1971) is a ratio of energies over a window, so a
+window centred a few samples off $t_0$ still finds the wavelet aligned
+across offsets, at a slightly different velocity: the scan's maximum
+is a ridge that tilts to lower velocities as time increases, not a
+point. Moveout also stretches the far traces' wavelet (Dunkin and
+Levin 1973), which lowers the semblance at $t_0$ and the true velocity
+below the ridge's on either side. Without noise, on the first gather
+at $t_0 = 0.6$ s, the scan holds 0.966 at $t_0$ and the true velocity
+and 0.979 three samples before or after it; on a finer velocity grid
+the ridge there reaches 0.994, 0.010 km/s above the true velocity
+before $t_0$ and as much below it after. At 1.8 s the stretch is small
+and the ridge nearly flat, 0.9994 at $t_0$ and 0.9996 three samples
+off. The noise decides where on that ridge the highest sample falls:
+two or three samples after $t_0$ for 7 of the 12 reflections and
+before it for 5, at most one scan step off in velocity. A semblance
+computed with numpy from the analytic Ricker hyperbolas, with no
+interpolation, agrees with `velan`'s scan to 0.016 wherever its window
+holds energy, and a flat pair of spikes scores one over exactly the
+five samples centred on them at `rect=3`, so the window is centred as
+the tool says.
 
 `gb plan --tree` on a fresh copy:
 
@@ -133,3 +155,10 @@ semblance scan with the picked velocity (line) and the true ones
 (circles), and the gather after moveout correction.
 
 ![a CMP gather, its semblance scan with picks, and the corrected gather](velan.png)
+
+## References
+
+- Dunkin, J. W., and Levin, F. K., 1973, Effect of normal moveout on a
+  seismic pulse: Geophysics, 38, 635-642.
+- Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency
+  measures for multichannel data: Geophysics, 36, 482-497.

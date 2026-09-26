@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-09-26 07:23 MDT
+Updated 2026-09-26 15:36 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -588,3 +588,19 @@ tool.toml.
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
 - `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
 - `tools/winselect/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020).
+
+### examples/velocity_analysis/README.md (why the scan's highest sample sits off $t_0$)
+- source:    Neidell and Taner (1971), Geophysics 36, 482-497, which
+             tools/velan/tool.toml already cites, for the windowed
+             semblance; Dunkin and Levin (1973), Geophysics 38,
+             635-642, for the stretch of a pulse under moveout. Both
+             cited for the effect they are known for, neither opened
+             in this session.
+- consulted: 2026-09-26, 15:10 MDT
+- by:        aaronjgirard, through an agentic session
+- what:      the explanation of the observation; every number in it is
+             the session's own (velan on the flow's gathers with and
+             without noise, a numpy semblance of the analytic Ricker
+             hyperbolas, a flat spike pair through velan).
+- copied?:   no; no Madagascar source, selfdoc, wiki or binary was
+             consulted.
