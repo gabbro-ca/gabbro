@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 15:57 MDT
+Updated 2026-09-26 17:48 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -570,9 +570,9 @@ are recorded here as given, with what follows from each.
 | 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED; LANDED (cafaec3) |
 | 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED; LANDED (bf4ef5d) |
 | 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED; LANDED (561130a) |
-| 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED, to land |
+| 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED; LANDED (gabbro-passive c8d387d, `meta/CORE_PIN` the tag and its sha, held by `make core-pin`; now `pin-2026-09-26c` at 48e0317) |
 | 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs LANDED (317ebcf in the core, 935c809 in gabbro-passive); the required checks are a repository setting, the maintainer's |
-| 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED, the rename to land |
+| 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED; LANDED (gabbro-passive 5ba4ff3, `norm=whiten` with the old name refused; ADR 0049 amended in 3ec8daa) |
 | 12 | first review 3.8, `eventmask` under D8 | the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes | RULED; LANDED (0a27fc9) |
 | 13 | first review 4.9, `esize` versus `data_format` | refuse the disagreement on both sides | RULED; LANDED (both readers refuse it by name, checked 2026-09-26) |
 | 14 | D6's floor, a noise pair at the default `jump=` | not dropped automatically: a user-set parameter rather than a hard 0.5 | RULED; LANDED (27f0468) |
@@ -591,9 +591,9 @@ are recorded here as given, with what follows from each.
 | 27 | coincident receivers under `rotate=y` | keep the refusal | RULED; no change |
 | 28 | `hvsr combine=`'s default | keep it | RULED; no change |
 | 29 | a zero-power bin adds nothing | as landed | RULED; no change |
-| 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED, to land (A7 gains the cell; the card is ci's) |
+| 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED; LANDED (gabbro-passive fe86649, A7's zero-power cell, and 93bcdd9, the card divides by the denominator; passive ci run 30's cuda job passed A7 and H5 on the card) |
 | 31 | the core tag `pin-2026-09-26` | made on the remote by the maintainer | LANDED; passive `main` fast-forwarded to 8c632ae |
-| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; LANDED: the documents in both repositories, the sign-off and AI-credit check in the core (2117927) and in gabbro-passive (9cb1a40, inline until its pin carries the core script) |
+| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; LANDED: the documents in both repositories, the sign-off and AI-credit check in the core (2117927) and in gabbro-passive (9cb1a40, since bda033d the core's script run at the pin) |
 
 ### 9b. Rulings requested after the response, 2026-09-26 15:48 MDT
 

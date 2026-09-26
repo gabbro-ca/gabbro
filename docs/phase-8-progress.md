@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 15:57 MDT
+Updated 2026-09-26 17:48 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,22 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 17:48 MDT: gabbro-passive at pin-2026-09-26c, the card green
+
+- The maintainer created the core tag `pin-2026-09-26c` at 48e0317 and
+  fast-forwarded gabbro-passive `main` to 54e4afb. Its ci run 30:
+  the cuda job passed A7, with the zero-power cell, and H5 on the
+  card, so ruling 30 landed as verified; the dco job, now the core's
+  `check_commits.py` at the pin, passed; the policy gates passed.
+- The anchors job failed in the ci contract alone: D2 ran the core's
+  script by the relative `--core build-core` from inside its scratch
+  repository (10 of 56 checks). Fixed on the designated branch at
+  1633efb (the path resolved first; 10 failed before, 0 after, with
+  `--core build-core` as ci passes it); passive `main` takes it with
+  the next fast-forward.
+- The triage marks rulings 9, 11 and 30 landed.
+- `/dev/null` in this container is a device again.
 
 ## 2026-09-26 15:57 MDT: the streaming rewrites merged
 
