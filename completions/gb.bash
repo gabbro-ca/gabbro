@@ -71,7 +71,7 @@ _gb_params() {
     noise) echo "seed= type= var= range= mean= rep=" ;;
     offgather) echo "recs= doff= maxoff= maxgap= minfold= norm= foldout= stackout=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
-    pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= tier= xstep= nstep= maxiter= minpicks= block= qout= tierout= pairout= zcout=" ;;
+    pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= tier= xstep= nstep= maxiter= minpicks= block= qout= qfloor= tierout= pairout= zcout=" ;;
     pickpanel) echo "f0= corr= qmin= vmin= vmax= qout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;

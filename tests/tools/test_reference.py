@@ -4205,6 +4205,26 @@ def test_pickdisp(build, work):
     else:
         check('pickdisp 3.2 a noise-only pair is dropped or picked with a quality',
               p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    ## two-station D6's floor, ruled 2026-09-26 (ruling 14): qfloor= is the
+    ## user's, off unless given. the noise pair above is picked without
+    ## it and dropped and named under it; T1's clean pair is kept
+    check('pickdisp D6 without qfloor= the noise-only pair is picked',
+          p.returncode == 0 and 'qfloor' not in p.stderr, p.stderr[-200:])
+    p = run(build, 'pickdisp', f'recs={recsn}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', 'qfloor=0.5', srcn,
+            out=out)
+    check('pickdisp D6 qfloor= drops a noise-only pair and names it',
+          p.returncode != 0 and 'pair 0 1 at 3000 m dropped, its mean tier 1 '
+          'quality' in p.stderr and 'under qfloor=0.5' in p.stderr,
+          p.stderr[-300:])
+    p = run(build, 'pickdisp', *args, 'qfloor=0.5', src, out=out)
+    check('pickdisp D6 qfloor= keeps a clean pair',
+          p.returncode == 0 and cur1 is not None
+          and np.array_equal(read_output(out), cur1)
+          and 'qfloor' not in p.stderr, p.stderr[-300:])
+    p = run(build, 'pickdisp', *args, 'qfloor=1.5', src, out=out)
+    check('pickdisp D6 refuses a qfloor= outside [-1, 1]',
+          p.returncode != 0 and '-1 <= qfloor <= 1' in p.stderr, p.stderr[-200:])
     ## an acausal-only field, energy on the negative lags alone (a one-way
     ## source distribution): after the fold it picks T1's curve
     vola = read_output(src)

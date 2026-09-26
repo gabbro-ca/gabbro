@@ -1,6 +1,23 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 08:48 MDT
+Updated 2026-09-26 11:10 MDT
+
+**Changed 2026-09-26 11:10 MDT, D6's floor ruled: `qfloor=`, the user's,
+off by default.** Ruling 14 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a) went against
+its recommendation, which was to drop a pair whose mean tier 1
+quality is under 0.5. The maintainer: "I don't want to drop that
+automatically. It needs a user-set parameter rather than a hard
+0.5." `qfloor=` (sect. 2) drops a tier 1 pair whose mean quality
+over its picks (sect. 3 item 8) is under it, names the pair and that
+mean on stderr, counts the pairs so dropped in a line of their own
+and in the tally, and does not hand the pair to the fallback, whose
+flat sweeps can pick a curve out of noise (sect. 3b). Unset, it
+drops nothing; a value outside $[-1, 1]$, the range of $q$, refuses.
+The triage's measurements, noise-only pairs 0.03 to 0.43 and signal
+pairs 0.93 and above, are in the parameter's documentation as
+guidance, not as a default. T4 gains the checks (sect. 4); D6
+records the ruling (sect. 8).
 
 **Changed 2026-09-26 08:27 MDT, the 2026-09-26 review's 4.2 (N7,
 N8): the width's floor never above a cycle, and a column the
@@ -123,7 +140,9 @@ length, default `n1`), `nv=` (velocity samples of the image, 300),
 500 and 50; the floor never above the local cycle jump, changed
 2026-09-26), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
 mute's cosine roll-on as a fraction of the mute length, 0.2),
-`minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`.
+`minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`,
+`qfloor=` (the floor on a tier 1 pair's mean quality, off unless
+given; added 2026-09-26, D6).
 
 Outputs: the curves, float, `n1` = frequency (`o1 = fmin`,
 `d1 = df`), `n2` = pairs that passed the distance gate and the
@@ -234,6 +253,9 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    the columns of six noise-only pairs, the columns being
    correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
    percent of its peak). A floor on $q$ is D6's and stays deferred.
+   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is `qfloor=`, set by
+   the user and off by default; a tier 1 pair whose mean $q$ over its
+   picks is under it is dropped and named (D6).*
 
 ## 3b. Tier 2, pinned
 
@@ -338,7 +360,10 @@ arithmetic the reference repeats, exact where it moves values:
   $c(f)$ and refuses, and says, those above 5 Hz, where a cycle is
   narrower than `sigmin=`; and two coincident stations of three are
   one pair dropped and named, the tally reading "2 pairs picked (0
-  by the fallback), 1 dropped".
+  by the fallback), 1 dropped". Added 2026-09-26 11:10 MDT (ruling 14):
+  without `qfloor=` the noise-only pair is picked; under `qfloor=0.5`
+  it is dropped and named with its mean quality, T1's pair is kept
+  unchanged, and `qfloor=1.5` refuses.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
@@ -601,6 +626,19 @@ sweeps are the maintainer's own.
   is no basis for one yet. Choosing a number now would be
   inventing a constant tuned to nothing, which D2 and D4 both
   refused.
+
+  **The floor, ruled 2026-09-26 11:10 MDT (ruling 14 of the 2026-09-26
+  triage), against the recommendation.** Once tier 1's quality
+  separated noise from signal (sect. 3 item 8), the triage
+  recommended dropping a pair whose mean tier 1 quality is under 0.5,
+  noise-only pairs having measured 0.03 to 0.43 and signal pairs 0.93
+  and above. The maintainer: "I don't want to drop that
+  automatically. It needs a user-set parameter rather than a hard
+  0.5." Built the same day as `qfloor=`, off unless given: a threshold
+  stays policy, now the user's, and the measured ranges travel in its
+  documentation as guidance. It applies to tier 1 alone, since tier
+  2's kernel-density amplitude is not comparable with $q$, and a pair
+  it drops is not handed to the fallback.
 
   **Correction of 2026-09-24, on the scope.** This item was
   argued on the premise that tier 1 already emits a quality and

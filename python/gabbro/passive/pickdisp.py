@@ -509,6 +509,11 @@ def main(argv):
             fail('need positive xstep, nstep and maxiter at least 1')
         if nv < 3 or minpicks < 2 or sigma <= 0 or sigmin <= 0 or jump <= 0:
             fail('need nv >= 3, minpicks >= 2, and positive sigma, sigmin, jump')
+        ## the floor on a tier 1 pair's mean quality (two-station D6,
+        ## ruled 2026-09-26: the user's to set, off unless given)
+        qfloor = getf(opt, 'qfloor') if 'qfloor' in opt else None
+        if qfloor is not None and not (-1.0 <= qfloor <= 1.0):
+            fail('need -1 <= qfloor <= 1, the range of the tier 1 quality')
 
         with tempfile.TemporaryDirectory(prefix='gb-pickdisp-') as scratch:
             vol = _open_input(files[0] if files else None, scratch)
@@ -565,7 +570,8 @@ def main(argv):
             lam = np.interp(fcols, ref_f, ref_v) / np.maximum(fcols, 1e-12)   # [m]
 
             curves, geom, zcs, dropped, tiers = [], [], [], 0, []
-            quals = []
+            quals  = []
+            nfloor = 0
             for m in range(n2):
                 for rr in range(m + 1, n2):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
@@ -619,6 +625,18 @@ def main(argv):
                     cq  = ridge_quality(spec_c, freqs, r, fcols, curve, ref_f, ref_v,
                                         nsym * dt) if curve is not None else None
                     how = 'tier 1'
+                    ## qfloor= drops a tier 1 pair whose mean quality is
+                    ## under it, and the fallback is not tried on it, since
+                    ## its flat sweeps can pick a curve out of noise
+                    if qfloor is not None and curve is not None:
+                        qm = float(cq[curve > 0].mean())
+                        if qm < qfloor:
+                            dropped += 1
+                            nfloor  += 1
+                            print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m dropped, '
+                                  f'its mean tier 1 quality {qm:.2f} under '
+                                  f'qfloor={rsf._fmt(qfloor)}', file=sys.stderr)
+                            continue
                     if curve is None and run2:
                         t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
                                          vmin, vmax, fcols, xstep, nstep, maxiter)
@@ -687,6 +705,9 @@ def main(argv):
                                 dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = zz
             n2t = sum(1 for t in tiers if t == 'tier 2')
+            if nfloor:
+                print(f'{PROG}: {nfloor} pair{"" if nfloor == 1 else "s"} under '
+                      f'qfloor={rsf._fmt(qfloor)} dropped', file=sys.stderr)
             print(f'{PROG}: {len(curves)} pairs picked ({n2t} by the fallback), {dropped} dropped',
                   file=sys.stderr)
         return 0

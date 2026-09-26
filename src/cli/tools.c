@@ -2203,6 +2203,14 @@ static const gb_param params_pickdisp[] = {
       "moved along ref='s shape, near one on a ridge and 1/9 for "
       "noise; tier 2: the kernel-density amplitude; the two are not "
       "comparable, so read tierout= alongside" },
+    { "qfloor",   "float",  "off",
+      "drop a tier 1 pair whose mean quality over its picks (qout=) "
+      "is under this, named on stderr, without trying the fallback "
+      "on it; between -1 and 1. There is no default floor: on the "
+      "synthetics of docs/design/critic-review-2026-09-26.md, "
+      "noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 "
+      "and above, which is guidance for choosing one, not a value "
+      "to copy" },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
       "for the fallback, one value per pair" },
