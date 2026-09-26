@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c38885b` (2026-09-26) ci: the example flows run per push, nightly, and in make check
 - `b150cd7` (2026-09-26) examples: ten reproducible flows on synthetic data, each with its check
 - `4701a4f` (2026-09-26) test_examples: --flows runs each example flow, checks it, and reproduces it
 - `cef5e90` (2026-09-26) docs: ADR 0021 for gb repro; PLAN 6.6 amended; the prov spec names its consumer
