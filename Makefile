@@ -182,7 +182,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
+.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference fixtures wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -239,7 +239,7 @@ test: all
 ## its own line below, so a single suite can be rerun alone. the
 ## suites needing numpy (reference, golden, segy, plot, properties)
 ## say so and skip out loud when it is absent.
-check: test reference wrappers device examples properties crosscheck \
+check: test reference fixtures wrappers device examples properties crosscheck \
        golden plot segy scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
        exampleflows
@@ -293,6 +293,11 @@ golden: tools
 ## tool exit criterion of PLAN sect. 5.5. needs numpy.
 reference: tools
 	@$(PYTHON) -B tests/tools/test_reference.py --build $(BUILD)
+
+## the review's independent fixtures (2026-09-26 review sect. 4.9): each
+## tool against an analytic or hand-worked answer. needs numpy.
+fixtures: tools
+	@$(PYTHON) -B tests/tools/test_fixtures.py --build $(BUILD)
 
 ## the generated python wrappers against the registry, stdlib only.
 wrappers: tools

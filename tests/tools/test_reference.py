@@ -3296,6 +3296,76 @@ def test_offgather(build, work):
               f'{got.shape} vs {acc2.shape}')
 
 
+
+def test_offgather_hand(build, work):
+    ## the independent line: three stations at x = 0, 100 and 300 m, so
+    ## the pair distances are 100, 200 and 300 m and doff = 100 puts
+    ## them in bins 1, 2 and 3; master m's trace at receiver r is the
+    ## constant 10 m + r + 1 (block 2 is -2 times block 1), and every
+    ## value below is worked by hand from the spec (chain-tools-v1
+    ## sect. 4), not from a loop.
+    xy = np.array([[0, 0], [100, 0], [300, 0]], dtype='=f4')
+    recs = work / 'ogh_recs.rsf'
+    write_input(recs, xy, [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                           rsf.Axis(3, 1.0, 0.0, 'Station', None)])
+    val = np.array([[1, 2, 3], [11, 12, 13], [21, 22, 23]], dtype='=f4')
+    c   = np.empty((2, 3, 3, 4), dtype='=f4')
+    c[0] = val[:, :, None]
+    c[1] = -2 * val[:, :, None]
+    src = work / 'ogh_in.rsf'
+    write_input(src, c, [rsf.Axis(4, 0.1, -0.2, 'Lag', 's'),
+                         rsf.Axis(3, 1.0, 0.0, 'Receiver', None),
+                         rsf.Axis(3, 1.0, 0.0, 'Master', None),
+                         rsf.Axis(2, 1.0, 0.0, 'Block', None)])
+    ## gather[bin][receiver], block 1, without gap filling
+    gather = np.array([[ 1, 12, 23],
+                       [11,  2,  0],
+                       [ 0, 22, 13],
+                       [21,  0,  3]], dtype='=f4')
+    ## fold[bin][receiver], as foldout= reads back
+    fold   = np.array([[1, 1, 1],
+                       [1, 1, 0],
+                       [0, 1, 1],
+                       [1, 0, 1]], dtype='=f4')
+    ## receiver 0's empty bin 2 lies between bins 1 and 3: (11 + 21)/2;
+    ## receiver 2's empty bin 1 between bins 0 and 2: (23 + 13)/2;
+    ## receiver 1's empty bin 3 is at the end and stays empty
+    filled       = gather.copy()
+    filled[2, 0] = 16
+    filled[1, 2] = 18
+    ## the stack: each bin's live traces summed, over their count
+    stack = np.array([(1 + 12 + 23) / 3, (11 + 2) / 2, (22 + 13) / 2,
+                      (21 + 3) / 2], dtype='=f4')
+
+    for gap, want in ((0, gather), (1, filled)):
+        out, fout, sout = (work / f'ogh_out{gap}.rsf',
+                           work / f'ogh_fold{gap}.rsf',
+                           work / f'ogh_stack{gap}.rsf')
+        p = run(build, 'offgather', f'recs={recs}', 'doff=100',
+                'maxoff=300', f'maxgap={gap}', f'foldout={fout}',
+                f'stackout={sout}', src, out=out)
+        check(f'offgather by hand, maxgap={gap}: runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        exp = np.stack([np.repeat(want[:, :, None], 4, axis=2),
+                        np.repeat(-2 * want[:, :, None], 4, axis=2)])
+        check(f'offgather by hand, maxgap={gap}: the gather',
+              got.shape == exp.shape and np.allclose(got, exp, atol=1e-6),
+              f'{got[0, :, :, 0] if got.ndim == 4 else got.shape}')
+        check(f'offgather by hand, maxgap={gap}: the fold, fill left at zero',
+              np.array_equal(read_output(fout), fold),
+              f'{read_output(fout)}')
+        if gap == 0:
+            sg  = read_output(sout)
+            exs = np.stack([np.repeat(stack[:, None], 4, axis=1),
+                            np.repeat(-2 * stack[:, None], 4, axis=1)])
+            ok  = sg.size == exs.size and \
+                np.allclose(sg.reshape(exs.shape), exs, atol=1e-6)
+            check('offgather by hand: the stack is each bin\'s live mean',
+                  ok, f'{sg.reshape(-1)[:16]}')
+
 def deburst_time_ref(x, pct, niter, tol, thresh=None):
     x = x.astype('=f8').copy()
     R = None
@@ -4919,6 +4989,7 @@ def main():
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)
+        test_offgather_hand(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '

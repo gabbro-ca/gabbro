@@ -84,6 +84,9 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `8e8a316` (2026-09-26) Merge fix-discard-device: a refused output that is a pipe or a device is left in place
 - `4ac3c0a` (2026-09-26) libgb: a refused output that is a pipe or a device is left in place
+- `2a7a305` (2026-09-26) reviews: the codegen probes run in a scratch worktree, never the tree given
+- `6dbb016` (2026-09-26) tests: the review's independent fixtures run in make check and ci
+- `35b4436` (2026-09-26) tests: offgather gets an independent line, worked by hand
 - `4074838` (2026-09-26) Merge review-response: when the review scripts ran
 - `bef1b27` (2026-09-26) Merge review-response: the response to the internal review of 2026-09-26
 - `6ecc303` (2026-09-26) docs: the response says when the review scripts ran
