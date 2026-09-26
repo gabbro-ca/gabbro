@@ -45,6 +45,8 @@ typedef struct {
     gb_kv *items;
     int    count;
     int    cap;
+    int   *slots;               /* open-addressed index into items, or null */
+    int    nslots;              /* a power of two, at least twice count      */
 } gb_dict;
 
 void gb_dict_init(gb_dict *d);

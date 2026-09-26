@@ -22,6 +22,8 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <time.h>
+
 #include "dict.h"
 #include "gbtest.h"
 
@@ -78,6 +80,41 @@ int main(void)
 
     gb_dict_free(&d);
     CHECK_INT(gb_dict_count(&d), 0);
+
+    /* a header of many keys costs the key count, not its square: a
+     * put of ten thousand keys and a header table with a name per row
+     * are real, and the linear scan took seventeen seconds at sixty
+     * thousand. two hundred thousand keys in, every one found, and a
+     * removal in the middle keeps the rest findable. */
+    {
+        clock_t t0 = clock();
+        double  secs;
+        int     bad = 0;
+
+        gb_dict_init(&d);
+        for (i = 0; i < 200000; i++) {
+            char key[32];
+
+            snprintf(key, sizeof key, "key%d", i);
+            if (gb_dict_set(&d, key, "v", 0, &e) != 0) bad++;
+        }
+        for (i = 0; i < 200000; i++) {
+            char key[32];
+
+            snprintf(key, sizeof key, "key%d", i);
+            if (gb_dict_index(&d, key) != i) bad++;
+        }
+        CHECK_INT(bad, 0);
+        CHECK_INT(gb_dict_count(&d), 200000);
+        CHECK_INT(gb_dict_del(&d, "key100000"), 1);
+        CHECK_NULL(gb_dict_get(&d, "key100000"));
+        CHECK_INT(gb_dict_index(&d, "key100001"), 100000);
+        CHECK_INT(gb_dict_index(&d, "key199999"), 199998);
+        CHECK_INT(gb_dict_index(&d, "key0"), 0);
+        secs = (double)(clock() - t0) / CLOCKS_PER_SEC;
+        CHECK(secs < 5.0);
+        gb_dict_free(&d);
+    }
 
     GBT_REPORT("test_dict");
 }

@@ -507,6 +507,13 @@ check "dd type=uchar clamps and drops nan" \
     "   0:           255            0            0            3" \
     "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=300,-5,nan,3.7 | "$GB"dd type=uchar | "$GB"disfil)"
 
+# a header of many keys costs the key count, not its square (the
+# bound is test_dict's); twenty thousand keys is what fits under the
+# cap with their stamp, and every one comes out.
+many=$(awk 'BEGIN { for (i = 0; i < 20000; i++) printf "k%d=%d ", i, i }')
+check "put with twenty thousand keys writes every one" "20000" \
+    "$("$GB"put $many < "$WORK/a.rsf" | grep -ac '^k[0-9]*=')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2ee20ab` (2026-09-26) cli: coordinate windows refuse d=0 and nan; narrowing saturates
 - `8de960a` (2026-09-26) libgb, cli: a header value is one line, refused before writing
 - `b1ec76d` (2026-09-26) cli: a link named after a missing tool names the tool, not argv[1]
 - `8f80ada` (2026-09-26) pad: beg+n+end is summed in int64 and refused past the int limit
