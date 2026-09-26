@@ -27,7 +27,8 @@ the tutorials run as written: every block they mark, in order.
 A tutorial is a claim about behaviour, so each one under
 docs/tutorials/ is executed here rather than trusted (the phase 8
 handoff, sect. 5), and so is every page of docs/guide/ that marks a
-block, after the tutorials. A page marks what runs with an HTML
+block, after the tutorials, and then every page of docs/migrating/
+but its README. A page marks what runs with an HTML
 comment on the line before a fenced block, which renders as nothing:
 
     <!-- run -->            run the block, sh or bash under bash -e -o
@@ -87,6 +88,7 @@ HERE  = Path(__file__).resolve().parent
 ROOT  = HERE.parent.parent
 TUTS  = ROOT / 'docs' / 'tutorials'
 GUIDE = ROOT / 'docs' / 'guide'
+MIGR  = ROOT / 'docs' / 'migrating'
 
 TIMEOUT  = 900          # [s] one block, a real queue included
 SHELLS   = {'sh', 'bash', 'shell'}
@@ -489,9 +491,10 @@ def main():
                     help='write each tutorial\'s blocks and outputs to '
                          'DIR/<name>.json')
     ap.add_argument('tutorials', nargs='*',
-                    help='file names under docs/tutorials or docs/guide '
-                         '(default: every tutorial in order, then every '
-                         'guide page)')
+                    help='file names under docs/tutorials, docs/guide, '
+                         'or docs/migrating (default: every tutorial in '
+                         'order, then every guide page, then every '
+                         'migration page)')
     args = ap.parse_args()
 
     args.build = Path(args.build).resolve()
@@ -500,10 +503,12 @@ def main():
         return 77
     paths = sorted(TUTS.glob('[0-9][0-9]-*.md'))
     paths += sorted(p for p in GUIDE.glob('*.md') if p.name != 'README.md')
+    paths += sorted(p for p in MIGR.glob('*.md') if p.name != 'README.md')
     if args.tutorials:
-        paths = [TUTS / Path(t).name if (TUTS / Path(t).name).exists()
-                 else GUIDE / Path(t).name for t in args.tutorials]
-    check(f'pages to run under {TUTS} and {GUIDE}', bool(paths)
+        paths = [next((d / Path(t).name for d in (TUTS, MIGR)
+                       if (d / Path(t).name).exists()), GUIDE / Path(t).name)
+                 for t in args.tutorials]
+    check(f'pages to run under {TUTS}, {GUIDE}, and {MIGR}', bool(paths)
           and all(p.exists() for p in paths),
           ' '.join(str(p) for p in paths if not p.exists()))
     paths = [p for p in paths if p.exists()]
