@@ -58,6 +58,7 @@ allow_files = {
     '.github/workflows/ci.yml',
     '.github/workflows/release-gate.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
+    'CLAUDE.md',               # temporary agent notes, deleted before release
 }
 allow_dirs = {
     ## documentation discusses the project by name throughout; every
