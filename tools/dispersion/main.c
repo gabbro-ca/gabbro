@@ -207,6 +207,19 @@ int gb_tool_dispersion(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    /* time runs from the source: a two-sided lag gather, as offgather
+     * writes one, starts before zero, and the transform would take
+     * its acausal lags for arrivals (the first review of 2026-09-25,
+     * 3.10). side= picks offsets by sign, not a lag branch. */
+    if (ax1.o < 0.0) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "dispersion: axis 1 starts at o1=%s, before zero, "
+                "as a two-sided lag gather does; run window min1=0 "
+                "first\n", num(b1, ax1.o));
+        rc = 1;
+        goto done;
+    }
     nfft = gbcli_has(&a, "pad") ? gbcli_int(&a, "pad", nin) : nin;
     if (nfft < nin) {
         fprintf(stderr, "dispersion: pad=%d is shorter than n1=%d\n",

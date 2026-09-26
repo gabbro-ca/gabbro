@@ -13,7 +13,11 @@ gbdispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf
 The phase-shift transform of Park, Miller and Xia (1998), the
 panel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The
 input is a shot or virtual-shot gather, time on axis 1 and traces
-at offsets on axis 2, the offsets from o2 and d2 or from x=, a
+at offsets on axis 2. Time runs from the source, so a gather whose
+axis 1 starts before zero is refused: a two-sided lag gather, as
+offgather writes one, would have its acausal lags taken for
+arrivals, so window min1=0 first. The offsets come from o2 and d2
+or from x=, a
 float file of one offset per trace, so an irregular gather needs
 no resampling. Each trace is transformed along time, its
 spectrum divided by its magnitude (norm=y; norm=n keeps the
@@ -24,8 +28,12 @@ mode travels at c under norm=y. Under norm=y that count is, per
 frequency, the traces whose spectrum is nonzero there, since a dead
 trace adds nothing to the sum (Park, Miller and Xia 1998); the
 fewest at any frequency is written to the output header as
-dispersion_live=. Under norm=n it is every trace. Offsets enter by magnitude, so either branch
-of a virtual-shot gather images the same moveout. In a
+dispersion_live=. Under norm=n it is every trace. Offsets enter
+by magnitude, so either branch of a virtual-shot gather images the
+same moveout; where the offsets carry both signs, side= says which
+to image, fold, causal (positive offsets) or acausal (negative),
+and those names are the offset's sign, not a correlation's lag
+branch, which is why a lag axis before zero is refused. In a
 directional noise field the two branches can differ in
 amplitude and in apparent moveout, the source distribution
 being asymmetric rather than the structure, and the fold
@@ -80,7 +88,7 @@ first for anything else.
 | `fmin=` | float | 0 | the lowest frequency kept, in cycles per time unit |
 | `fmax=` | float | nyquist | the highest frequency kept |
 | `x=` | string | `-` | a float file of one offset per trace, in place of o2 and d2 |
-| `side=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; required when the offsets carry both signs, ignored when they do not |
+| `side=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not |
 | `norm=` | bool | true | divide each trace's spectrum by its magnitude before summing, so the panel is a coherence |
 | `fnorm=` | bool | false | divide each frequency row of the panel by its maximum, for display |
 | `pad=` | int | n1 | transform length; longer than n1 zero-pads for a finer frequency axis |

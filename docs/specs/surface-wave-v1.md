@@ -1,10 +1,21 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-09-26 08:30 MDT
+Updated 2026-09-26 08:46 MDT
 
-**Change of 2026-09-26 08:30 MDT, the 2026-09-26 review's 4.3 (N13): the
-coherence is over the traces present.** `dispersion` divided the
-whitened sum by $n_2$ with dead traces included, so a gather with
+**Change of 2026-09-26 08:46 MDT, the first review's 3.10: time
+starts at the source.** `dispersion` read `o1` nowhere, so a
+two-sided lag gather
+(`offgather` writes lags from $-\tau_{\max}$) was transformed whole,
+its acausal lags taken for arrivals; the WA DNR flow guarded with
+`window min1=0`, the tool with nothing. A gather whose axis 1 starts
+before zero is now refused, the message naming `window min1=0`, and
+the description says that `side=` picks offsets by sign, not a lag
+branch. Renaming `side=` is the maintainer's.
+
+**Change of 2026-09-26 08:30 MDT, the 2026-09-26 review's 4.3
+(N13): the coherence is over the traces present.** `dispersion`
+divided the whitened sum by $n_2$ with dead traces included, so a
+gather with
 empty offset bins could not reach one: 0.5 with 12 of 24 traces
 dead, 0.167 with 20, and 0.115 on the WA DNR synthetic's 15 filled
 bins of 131. Under `norm=y` it now divides by the traces whose
@@ -60,7 +71,11 @@ Magrini and others 2022) is handoff item 5, not this one.
 ## 2. `dispersion`, the phase-shift transform
 
 Input: a gather, float, `n1` = time ($\Delta t = d_1$), `n2` =
-traces at offsets $x_j$. Offsets come from axis 2 (`o2`, `d2`) or,
+traces at offsets $x_j$. Time runs from the source: a gather whose
+axis 1 starts before zero ($o_1 < 0$, a two-sided lag gather) is
+refused, naming `window min1=0` (added 2026-09-26, the first
+review's 3.10); `side=` (D1) picks offsets by sign, not a
+correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
 when `x=` names a float file of `n1` = `n2` values, from that file,
 so an irregular virtual-shot gather from the correlator's
 `offset_gather` line needs no resampling. Offsets are taken as

@@ -2205,6 +2205,13 @@ check "dispersion refuses a missing nv=" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 > /dev/null 2>&1; echo $?)"
 check "dispersion refuses two traces at one offset" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=0 | "$GB"dispersion vmin=1 vmax=2 nv=2 > /dev/null 2>&1; echo $?)"
+# a two-sided lag gather puts its time axis before zero, and the
+# transform would read the acausal lags as arrivals (the first
+# review's 3.10); the refusal names the window that fixes it.
+"$GB"spike n1=33 n2=4 d1=1 o1=-16 d2=1 o2=1 > "$WORK/disp_lag.rsf"
+refuses "dispersion refuses a time axis that starts before zero" \
+    "dispersion: axis 1 starts at o1=-16, before zero, as a two-sided lag gather does; run window min1=0 first" \
+    "$WORK/disp_lag.rsf" dispersion vmin=1 vmax=2 nv=2
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \

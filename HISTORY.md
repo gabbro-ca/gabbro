@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5af971c` (2026-09-26) detrend: extend each end along its line before smoothing
 - `aba2011` (2026-09-26) bandpass, filter: pad= for the linear convolution; say it's circular
 - `802c4a9` (2026-09-26) dispersion: norm=y divides by the traces live at each frequency
 - `db12f35` (2026-09-26) pickdisp: the width's floor never above a cycle; refuse, don't walk

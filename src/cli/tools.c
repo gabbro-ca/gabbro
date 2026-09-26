@@ -1003,8 +1003,9 @@ static const gb_param params_dispersion[] = {
     { "side",  "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
-      "required when the offsets carry both signs, ignored when "
-      "they do not" },
+      "the branches are of offset sign, not of lag (a lag axis "
+      "before zero is refused); required when the offsets carry "
+      "both signs, ignored when they do not" },
     { "norm",  "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence" },
@@ -1019,7 +1020,11 @@ static const char desc_dispersion[] =
     "The phase-shift transform of Park, Miller and Xia (1998), the\n"
     "panel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\n"
     "input is a shot or virtual-shot gather, time on axis 1 and traces\n"
-    "at offsets on axis 2, the offsets from o2 and d2 or from x=, a\n"
+    "at offsets on axis 2. Time runs from the source, so a gather whose\n"
+    "axis 1 starts before zero is refused: a two-sided lag gather, as\n"
+    "offgather writes one, would have its acausal lags taken for\n"
+    "arrivals, so window min1=0 first. The offsets come from o2 and d2\n"
+    "or from x=, a\n"
     "float file of one offset per trace, so an irregular gather needs\n"
     "no resampling. Each trace is transformed along time, its\n"
     "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
@@ -1030,8 +1035,12 @@ static const char desc_dispersion[] =
     "frequency, the traces whose spectrum is nonzero there, since a dead\n"
     "trace adds nothing to the sum (Park, Miller and Xia 1998); the\n"
     "fewest at any frequency is written to the output header as\n"
-    "dispersion_live=. Under norm=n it is every trace. Offsets enter by magnitude, so either branch\n"
-    "of a virtual-shot gather images the same moveout. In a\n"
+    "dispersion_live=. Under norm=n it is every trace. Offsets enter\n"
+    "by magnitude, so either branch of a virtual-shot gather images the\n"
+    "same moveout; where the offsets carry both signs, side= says which\n"
+    "to image, fold, causal (positive offsets) or acausal (negative),\n"
+    "and those names are the offset's sign, not a correlation's lag\n"
+    "branch, which is why a lag axis before zero is refused. In a\n"
     "directional noise field the two branches can differ in\n"
     "amplitude and in apparent moveout, the source distribution\n"
     "being asymmetric rather than the structure, and the fold\n"
