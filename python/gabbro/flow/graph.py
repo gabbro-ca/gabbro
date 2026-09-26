@@ -50,6 +50,7 @@ import json
 import platform
 import os
 import re
+import sysconfig
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -158,8 +159,59 @@ def _in_tree(file, root):
     return fp.parent == root or root in fp.parents
 
 
-def _module_in_tree(mod, root):
-    return _in_tree(getattr(mod, '__file__', None), root)
+## the environment, which the identity walk names and never follows
+## (review 2026-09-26, E8): an installed package sits under a
+## site-packages or dist-packages directory, a virtualenv's included;
+## the standard library under the interpreter's own directories; and
+## gabbro itself is covered by engine_version and the tool binaries.
+_ENV_PARTS = frozenset(('site-packages', 'dist-packages'))
+
+
+def _env_roots():
+    '''the directories that are the environment as a whole: gabbro's
+    own package and the interpreter's standard library.'''
+    paths = sysconfig.get_paths()
+    roots = {Path(__file__).resolve().parents[1]}
+    for k in ('stdlib', 'platstdlib'):
+        if paths.get(k):
+            roots.add(Path(paths[k]).resolve())
+    return tuple(sorted(roots))
+
+
+_ENV_ROOTS = _env_roots()
+
+
+@functools.lru_cache(maxsize=None)
+def in_environment(file):
+    '''whether a source file is the environment rather than the flow:
+    under a site-packages or dist-packages directory, under the
+    standard library, or inside gabbro. a module with no file (a
+    builtin) is the environment too. every other file is the flow's
+    code, wherever it sits, and the identity walk follows it.'''
+    if not file:
+        return True
+    fp = Path(file).resolve()
+    if _ENV_PARTS & set(fp.parts):
+        return True
+    return any(r == fp or r in fp.parents for r in _ENV_ROOTS)
+
+
+def _source_name(obj, file, root):
+    '''how a followed file is named in the digest, beside its source
+    text. a file in the action's own tree is named by its path
+    relative to that tree, as it always was, so the same flow keys
+    the same on a laptop and on the cluster. a file outside the tree
+    is named by the module its code was defined in: its absolute
+    path moves with every checkout, and its path relative to the
+    tree moves whenever the shared code sits elsewhere relative to
+    the flow (a lab library on PYTHONPATH, a sibling directory on
+    one machine and a site directory on another), while the module
+    name is fixed by the flow's own imports, and the source text
+    beside it says what the code is.'''
+    fp = Path(file).resolve()
+    if fp.parent == root or root in fp.parents:
+        return str(fp.relative_to(root))
+    return f'module {getattr(obj, "__module__", "?")}'
 
 
 def _label(obj):
@@ -182,15 +234,15 @@ def _fold(name, val, h, code):
     h.update(f'{name}={json.dumps(c, sort_keys=True)}\0'.encode())
 
 
-def _reached(fn, h, root, code):
+def _reached(fn, h, root, code, skipped):
     '''what a function reaches by name: the functions and classes
     to follow, in a stable order, with every value it names folded
     into the digest as it goes (code inside a value, a dispatch
     table say, goes to the walk through `code`). a module it names
     is looked into for the attributes the same code loads, so
     `steps.helper()` is followed like a bare `helper()` and
-    `steps.SCALE` folded like a bare `SCALE`; an installed module's
-    attributes are the environment and are left alone.'''
+    `steps.SCALE` folded like a bare `SCALE`; a module of the
+    environment keeps its attributes, and its file joins `skipped`.'''
     names   = _co_names(fn.__code__)
     scope   = dict(fn.__globals__)
     scope.update(_closure_values(fn))
@@ -202,7 +254,10 @@ def _reached(fn, h, root, code):
         if _is_code(val):
             out.append(val)
         elif inspect.ismodule(val):
-            inside = _module_in_tree(val, root)
+            mfile  = getattr(val, '__file__', None)
+            inside = not in_environment(mfile)
+            if mfile and not inside:
+                skipped.add(str(Path(mfile).resolve()))
             for attr in sorted(names):
                 v = getattr(val, attr, _MISSING)
                 if v is _MISSING:
@@ -315,7 +370,11 @@ class Flow:
         self.trusted_stat   = set()
         ## an action-backed task's code identity, memoized per code
         ## object: getsource tokenizes, and a plan asks per task.
+        ## each entry is (identity, the files of the environment the
+        ## walk reached and did not follow); _skipped collects the
+        ## latter while environment_of asks for them.
         self._action_ids    = {}
+        self._skipped       = None
         ## callable(tool_name) -> ToolInfo, for pipelines naming tools
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
@@ -615,38 +674,73 @@ class Flow:
     def _code_stand_in(self, obj):
         '''code met inside a parameter value: its identity when its
         source is in reach, its name otherwise (an installed package
-        is the environment, not the flow).'''
+        is the environment, not the flow, and is named, not followed).'''
         try:
             file = inspect.getsourcefile(_unwrap_action(obj))
         except TypeError:
             file = None
         if not file:
             return _label(obj)
+        if in_environment(file):
+            if self._skipped is not None:
+                self._skipped.add(str(Path(file).resolve()))
+            return _label(obj)
         return {'__code__': self._action_identity(obj)}
+
+    def environment_of(self, task):
+        '''the files of the environment an action-backed task's
+        identity walk reached and did not follow, sorted: what `gb
+        why` names so that a user sees which code the key leaves to
+        engine_version and the installed packages (review
+        2026-09-26, E8). () for a task backed by a tool binary.'''
+        info = self._tool_of(task)
+        if (task.pipeline or task.action is None or info.binary is not None
+                or info.binary_hash is not None):
+            return ()
+        self._skipped = set()
+        try:
+            self._action_identity(task.action)
+            self._fold_params(task, keys.canonical_params(task.params,
+                                                          info.defaults))
+            return tuple(sorted(self._skipped))
+        finally:
+            self._skipped = None
 
     def _action_identity(self, fn):
         '''a python callable's code identity, for the tool slot of an
         action-backed task (PLAN sect. 6.3; review 2026-09-25, 2.2;
         review 2026-09-26, 1.1): a digest of the callable's source
-        text and of everything it reaches inside the flow's own
-        code, followed recursively: the functions and classes it
-        names, in the file it lives in or in that file's directory
-        tree; its defaults and closure; a module attribute it reads;
-        every value it names, folded by keys.canonical (a container
-        by its members, an ndarray by its bytes, a set sorted, a
-        dataclass by its fields, an instance by its state), with code
-        found inside a value followed too. a callable instance is its
-        state and its class; a bound method keeps its instance; a
-        decorator's wrapper is hashed by its own text before the
-        wrapped function is followed. editing the function, a helper
-        it calls, or a constant it reads rebuilds its output; editing
-        an unrelated task in the same file does not. installed
-        packages and gabbro itself are the environment, not the flow,
-        and are not followed (engine_version and the tool binaries
-        cover them). a callable with no retrievable source, or one
-        that reaches a value the encoder cannot fold, is refused at
-        plan time. memoized per code object, closure, and instance
-        state: getsource tokenizes, and a plan asks per task.'''
+        text and of everything it reaches in the flow's own code,
+        followed recursively: the functions and classes it names,
+        wherever their files sit; its defaults and closure; a module
+        attribute it reads; every value it names, folded by
+        keys.canonical (a container by its members, an ndarray by its
+        bytes, a set sorted, a dataclass by its fields, an instance
+        by its state), with code found inside a value followed too. a
+        callable instance is its state and its class; a bound method
+        keeps its instance; a decorator's wrapper is hashed by its
+        own text before the wrapped function is followed. editing the
+        function, a helper it calls, or a constant it reads rebuilds
+        its output; editing an unrelated task in the same file does
+        not.
+
+        the boundary is the environment, not a directory (review
+        2026-09-26, E8): a helper in a sibling directory shared by
+        two flows is the flows' code and is followed, while a file
+        under a site-packages or dist-packages directory, the
+        standard library, and gabbro itself are the environment and
+        are named, not followed (in_environment; engine_version and
+        the tool binaries cover gabbro, and `gb why` lists the files
+        of the environment a task reached). the callable's own text
+        is always hashed. a followed file is named beside its text
+        by its path relative to the callable's directory when it is
+        inside that tree, and by its module name when it is outside,
+        so that the same flow keys the same when the checkout moves
+        (_source_name says why). a callable with no retrievable
+        source, or one that reaches a value the encoder cannot fold,
+        is refused at plan time. memoized per code object, closure,
+        and instance state: getsource tokenizes, and a plan asks per
+        task.'''
         target = _unwrap_action(fn)
         inst   = _instance_of(fn)
         extra  = ''
@@ -661,7 +755,9 @@ class Flow:
                     repr(sorted((state or {}).items())))
         memo = self._action_ids.get(memo_key)
         if memo is not None:
-            return memo
+            if self._skipped is not None:
+                self._skipped.update(memo[1])
+            return memo[0]
         try:
             file = inspect.getsourcefile(target)
             inspect.getsource(target)
@@ -674,10 +770,11 @@ class Flow:
             raise FlowError(
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
-        root  = Path(file).resolve().parent
-        h     = digester()
-        seen  = set()
-        stack = [fn]
+        root    = Path(file).resolve().parent
+        h       = digester()
+        seen    = set()
+        skipped = set()
+        stack   = [fn]
 
         def code(obj):
             stack.append(obj)
@@ -695,40 +792,49 @@ class Flow:
                 stack.append(obj.__func__)
                 stack.append(obj.__self__)
             elif inspect.isfunction(obj) or inspect.isclass(obj):
-                self._fold_code(obj, root, h, stack, code)
+                self._fold_code(obj, root, h, stack, code, skipped,
+                                obj is target)
             else:
                 ## a callable instance, or the instance behind a bound
                 ## method: its state now, its class through the walk.
                 _fold('self', keys._state(obj) or {}, h, code)
                 stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
-        self._action_ids[memo_key] = ident
+        self._action_ids[memo_key] = (ident, frozenset(skipped))
+        if self._skipped is not None:
+            self._skipped.update(skipped)
         return ident
 
     @staticmethod
-    def _fold_code(obj, root, h, stack, code):
-        '''one function or class of the walk: its source when it lies
-        in the flow's tree (a wrapper's own text, never the wrapped
+    def _fold_code(obj, root, h, stack, code, skipped, anchor=False):
+        '''one function or class of the walk: its source named by
+        _source_name (a wrapper's own text, never the wrapped
         function's, which is followed instead), then what it reaches.
-        code outside the tree contributes nothing but its name.'''
+        code of the environment contributes nothing and its file
+        joins `skipped`; the anchor, the callable the task names, is
+        always hashed, so two installed callables never share an
+        identity.'''
         fn = inspect.isfunction(obj)
         try:
-            f   = inspect.getsourcefile(obj)
+            f = inspect.getsourcefile(obj)
+        except TypeError:
+            return
+        if not f:
+            return
+        if not anchor and in_environment(f):
+            skipped.add(str(Path(f).resolve()))
+            return
+        try:
             src = inspect.getsource(obj.__code__ if fn else obj)
         except (OSError, TypeError):
             return
-        if not _in_tree(f, root):
-            return
-        ## the path relative to the flow's own tree, so the same
-        ## flow keys the same on a laptop and on the cluster.
-        rel = Path(f).resolve().relative_to(root)
-        h.update(f'{rel}\0{src}\0'.encode())
+        h.update(f'{_source_name(obj, f, root)}\0{src}\0'.encode())
         if fn:
             wrapped = getattr(obj, '__wrapped__', None)
             if wrapped is not None:
                 stack.append(wrapped)
             _fold('defaults', (obj.__defaults__, obj.__kwdefaults__), h, code)
-            stack.extend(_reached(obj, h, root, code))
+            stack.extend(_reached(obj, h, root, code, skipped))
         else:
             for name, member in sorted(vars(obj).items()):
                 if isinstance(member, (staticmethod, classmethod)):
@@ -921,7 +1027,11 @@ class Flow:
 
     def why(self, name, verify='stat'):
         '''the causal chain, not just the verdict. PLAN sect. 6.4 makes
-        this a feature rather than a debugging aid.'''
+        this a feature rather than a debugging aid. for a task backed
+        by a python action it ends with the files of the environment
+        the action reached and the key does not follow (review
+        2026-09-26, E8), named, so a user knows which code an edit
+        to would rebuild nothing.'''
         if name not in self.by_name:
             return f'no task named {name}'
 
@@ -933,8 +1043,14 @@ class Flow:
             if r is not None:
                 will_rebuild.add(t.name)
 
+        env  = self.environment_of(self.by_name[name])
+        tail = []
+        if env:
+            tail = ['reached and not followed, the environment '
+                    '(installed packages, the standard library, gabbro):']
+            tail += [f'  {f}' for f in env]
         if reasons.get(name) is None:
-            return f'{name} is up to date'
+            return '\n'.join([f'{name} is up to date'] + tail)
 
         lines  = [f'{name} will rebuild because:']
         indent = '  '
@@ -950,7 +1066,7 @@ class Flow:
                 lines.append(f'{indent}... which rebuilds because:')
                 indent += '  '
             cur = nxt
-        return '\n'.join(lines)
+        return '\n'.join(lines + tail)
 
     ## ---- execution ---------------------------------------------------
 

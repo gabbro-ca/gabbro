@@ -49,7 +49,8 @@ from pathlib import Path
 
 from . import lineage, repro, viz
 from .. import datapath
-from .graph import ActionError, Flow, FlowError, normpath, run_action
+from .graph import (ActionError, Flow, FlowError, in_environment,
+                    normpath, run_action)
 from .lock import LockHeld, RunLock
 from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
                    local_budget, node_cpus, output_files, resolve)
@@ -93,8 +94,11 @@ class _SourceLoader(importlib.machinery.SourceFileLoader):
 
 class _FlowTreeFinder(importlib.abc.MetaPathFinder):
     '''finds a module the ordinary path finder would, and hands one
-    whose source lies under the flow's directory tree to
-    _SourceLoader; anything else is left to the finders behind it.'''
+    whose source lies under the flow's directory tree, or anywhere
+    the identity walk follows (any file that is not the environment,
+    review 2026-09-26, E8), to _SourceLoader, so the text the key
+    hashes is the text that runs; anything else is left to the
+    finders behind it.'''
 
     def __init__(self, root):
         self.root = root
@@ -106,7 +110,8 @@ class _FlowTreeFinder(importlib.abc.MetaPathFinder):
                 spec.loader, importlib.machinery.SourceFileLoader):
             return None
         origin = Path(spec.loader.path).resolve()
-        if origin.parent != self.root and self.root not in origin.parents:
+        inside = origin.parent == self.root or self.root in origin.parents
+        if not inside and in_environment(str(origin)):
             return None
         spec.loader = _SourceLoader(spec.loader.name, spec.loader.path)
         spec.cached = None
@@ -141,7 +146,8 @@ def load_flow(file, workdir):
     ## adversarial suite cannot see it. get_source reads the file;
     ## get_code is what consults the cache. a flow file is read once per
     ## run, so the cache buys nothing and can cost a wrong run. the
-    ## modules it imports from its own tree get the same through
+    ## modules it imports from its own tree, and from anywhere else
+    ## that is not the environment, get the same through
     ## _FlowTreeFinder.
     src = spec.loader.get_source('gb_flowfile')
     _pin_source(path, src)

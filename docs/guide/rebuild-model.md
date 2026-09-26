@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 10:55 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -459,10 +459,14 @@ A task can run a python function instead of a tool,
 `f.add(Task(..., action=fn))`, with `fn(inputs, output, params)`.
 There is no binary to digest, so the tool slot of its key is the
 function's code identity: its source, and the source of what it
-reaches in the flow's own directory tree, helper functions, classes,
-module constants, followed through imports of the flow's own modules.
-Code from installed packages is the environment and is not followed.
-We keep a helper in a module beside the flow:
+reaches, helper functions, classes, module constants, followed
+through imports into any file that is not the environment: a module
+beside the flow and a library in a sibling directory that two flows
+share alike. The environment, a module under a `site-packages` or
+`dist-packages` directory, the standard library, and gabbro itself,
+is named and not followed, and `gb why` on such a task ends by
+listing the files of the environment its action reached. We keep a
+helper in a module beside the flow:
 
 <!-- run -->
 ```sh
@@ -499,7 +503,8 @@ def build(f):
 
 Editing the constant in the helper module the flow imports, which
 the action reaches only through `steps.summary`, rebuilds the task;
-the change shows as the tool:
+the change shows as the tool, and the action's `Path` is the standard
+library's, reached and not followed:
 
 <!-- run -->
 ```sh
@@ -511,17 +516,25 @@ gb run --jobs 1
 cat report.txt
 ```
 
-<!-- expect -->
+<!-- output -->
 ```text
 local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 2.0 a
 report will rebuild because:
   tool changed
+reached and not followed, the environment (installed packages, the standard library, gabbro):
+  /usr/lib/python3.11/pathlib.py
 local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 3.0 a
 ```
+<!-- expect: peak 2.0 a -->
+<!-- expect: report will rebuild because: -->
+<!-- expect:   tool changed -->
+<!-- expect: reached and not followed, the environment (installed packages, the standard library, gabbro): -->
+<!-- expect: /pathlib.py -->
+<!-- expect: peak 3.0 a -->
 
 The parameters of an action are keyed as the python values the
 function receives, folded by one encoder into a stable form (a set

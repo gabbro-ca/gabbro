@@ -56,7 +56,7 @@ elif which == 'record_after_with_forget':
     g.write_text(s)
 elif which == 'identity_no_reach':
     s = g.read_text()
-    old = "            stack.extend(_reached(obj, h, root, code))\n"
+    old = "            stack.extend(_reached(obj, h, root, code, skipped))\n"
     assert old in s
     g.write_text(s.replace(old, ""))
 elif which == 'trust_beats_hash':

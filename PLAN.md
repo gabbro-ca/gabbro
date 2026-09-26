@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-09-26 08:16 MDT
+Updated 2026-09-26 10:52 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -571,6 +571,8 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 ```
 
 *Amended 2026-09-26: the key gains the output path as a sixth component (`engine_version` 2), so two tasks with one computation and two outputs no longer share a record (review 2026-09-25, 2.6; `docs/specs/gabbro-prov-1.md`). `canonical_params` and the tool slot of a python action are folded by one encoder, `keys.canonical`, which refuses a value it cannot fold at plan time (review 2026-09-26, 1.1 and 1.2).*
+
+*Amended 2026-09-26 10:52 MDT: the tool slot of a python action follows every file its code reaches that is not the environment; the boundary was the action's own directory tree (review 2026-09-26, E8, ruled in `docs/design/critic-review-2026-09-26.md` sect. 9a item 1). A file under a `site-packages` or `dist-packages` directory, the standard library, and gabbro itself are the environment, named and not followed, and `gb why` lists the files of the environment an action reached. A followed file is hashed with its source text and named by its path relative to the action's directory inside that tree, by its module name outside it, so the same flow keys the same when the checkout moves; the record is the docstring of `Flow._action_identity`.*
 
 - `tool_identity` = tool name + tool version + a hash of the tool binary (cached by inode/mtime/size).
 - `canonical_params` = params serialized in sorted-key JSON, with defaults *resolved and included*. Two flows that differ only by an explicit default must produce the same key.

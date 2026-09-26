@@ -241,6 +241,138 @@ def seed_rsf(path):
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
 
 
+## a flow whose action reaches a helper in a sibling directory and a
+## module under a site-packages directory (review 2026-09-26, E8).
+BOUNDFLOW = '''\
+import sys
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+for d in (HERE.parent / 'lib',
+          HERE.parent / 'venv' / 'lib' / 'python3' / 'site-packages'):
+    if str(d) not in sys.path:
+        sys.path.insert(0, str(d))
+from gabbro.flow import Task
+from sibhelp import helper
+from envhelp import envhelp
+
+def act(inputs, output, params):
+    Path(output).write_text(str(envhelp(helper(3))))
+
+def build(f):
+    f.add(Task(name='t', tool='py', inputs=[], output='out.txt', action=act))
+'''
+
+BOUNDFILES = {
+    'proj/flow.py':   BOUNDFLOW,
+    'lib/sibhelp.py': 'def helper(x):\n    return x * 1\n',
+    'venv/lib/python3/site-packages/envhelp.py':
+        'def envhelp(x):\n    return x + 0\n',
+}
+
+
+def identity_boundary(gb, env, load_flow):
+    '''the identity walk's boundary is the environment, not the flow
+    file's directory (review 2026-09-26, E8): a helper in a sibling
+    directory is followed and a same-size edit to it is seen, a
+    module under a site-packages directory is never followed and gb
+    why names it, and the same flow keys the same when the checkout
+    moves.'''
+    share = Path(tempfile.mkdtemp(prefix='gb-share-'))
+    moved = Path(tempfile.mkdtemp(prefix='gb-moved-'))
+    try:
+        for name, text in BOUNDFILES.items():
+            (share / name).parent.mkdir(parents=True, exist_ok=True)
+            (share / name).write_text(text)
+
+        def gbv(*argv, where=share):
+            p = subprocess.run([str(gb), *argv], cwd=where / 'proj', env=env,
+                               capture_output=True, text=True)
+            check(f'gb {" ".join(argv)} exits 0 (E8)', p.returncode == 0,
+                  p.stderr.strip() or p.stdout.strip())
+            return p
+
+        gbv('run', '--jobs', '1')
+        key = json.loads((share / 'proj/out.txt.prov.json').read_text())['key']
+        envf = share / 'venv/lib/python3/site-packages/envhelp.py'
+        envf.write_text('def envhelp(x):\n    return x + 1\n')
+        p = gbv('plan')
+        check('a module under site-packages is not followed',
+              '0 of 1 task(s) would run' in p.stdout, p.stdout)
+        p = gbv('why', 't')
+        check('gb why names the environment a current task reached',
+              'is up to date' in p.stdout and str(envf.resolve()) in p.stdout
+              and 'not followed' in p.stdout, p.stdout)
+        (share / 'lib/sibhelp.py').write_text('def helper(x):\n'
+                                               '    return x * 2\n')
+        p = gbv('plan')
+        check('a helper in a sibling directory is followed',
+              '1 of 1 task(s) would run' in p.stdout, p.stdout)
+        p = gbv('why', 't')
+        check('gb why names the environment on a rebuild too',
+              'tool changed' in p.stdout and str(envf.resolve()) in p.stdout,
+              p.stdout)
+
+        ## the same checkout at another path keys the same: a followed
+        ## file outside the tree is named by its module, not its path.
+        (share / 'lib/sibhelp.py').write_text(BOUNDFILES['lib/sibhelp.py'])
+        envf.write_text(BOUNDFILES['venv/lib/python3/site-packages/'
+                                   'envhelp.py'])
+        for name, text in BOUNDFILES.items():
+            (moved / name).parent.mkdir(parents=True, exist_ok=True)
+            (moved / name).write_text(text)
+        gbv('run', '--jobs', '1', where=moved)
+        there = json.loads((moved / 'proj/out.txt.prov.json').read_text())
+        check('the same flow keys the same when the checkout moves',
+              there['key'] == key, f'{key} and {there["key"]}')
+
+        ## a same-size edit within one second to the sibling helper is
+        ## seen (review 2026-09-26, E9): what the walk follows is loaded
+        ## from its source, never from a stale __pycache__ entry.
+        import py_compile
+        helper = share / 'lib/outhelp.py'
+        htpl   = ("V = %d\n"
+                  "def mk(s):\n"
+                  "    def run(inputs, output, params): pass\n"
+                  "    return run\n")
+        ff     = share / 'proj/stale.py'
+        ff.write_text("import sys\n"
+                      "from pathlib import Path\n"
+                      "LIB = str(Path(__file__).resolve().parent.parent"
+                      " / 'lib')\n"
+                      "if LIB not in sys.path:\n"
+                      "    sys.path.insert(0, LIB)\n"
+                      "from gabbro.flow import Task\n"
+                      "from outhelp import V, mk\n"
+                      "def build(f):\n"
+                      "    f.add(Task(name='a', tool='mk', inputs=[], "
+                      "output='a.rsf', params={'v': V}, action=mk('a')))\n")
+        helper.write_text(htpl % 1)
+        pyc = Path(importlib.util.cache_from_source(str(helper)))
+        py_compile.compile(str(helper), cfile=str(pyc), doraise=True)
+        stamp = helper.stat().st_mtime_ns
+
+        def v_of():
+            sys.modules.pop('outhelp', None)
+            flow = load_flow(str(ff), str(share / 'proj/.stale'))
+            return flow.tasks[0].params['v']
+
+        try:
+            first = v_of()
+            helper.write_text(htpl % 2)
+            os.utime(helper, ns=(stamp, stamp))
+            second = v_of()
+        finally:
+            sys.modules.pop('outhelp', None)
+            lib = str((share / 'lib').resolve())
+            while lib in sys.path:
+                sys.path.remove(lib)
+        check('a same-size same-second edit to a sibling helper is seen',
+              (first, second) == (1, 2), f'{first} then {second}')
+    finally:
+        shutil.rmtree(share, ignore_errors=True)
+        shutil.rmtree(moved, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -871,6 +1003,8 @@ def main():
             sys.modules.pop('helper', None)
     finally:
         shutil.rmtree(stale, ignore_errors=True)
+
+    identity_boundary(gb, env, _load_flow)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     if auto and not fails:
