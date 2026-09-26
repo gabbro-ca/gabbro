@@ -305,6 +305,13 @@ class Flow:
         return info
 
     def add(self, task: Task):
+        '''one task per output: two tasks naming one file would race
+        for it, and both records would vouch for whichever finished
+        last (review 2026-09-26, 1.6). refused here, naming both.'''
+        other = self.by_out.get(task.output)
+        if other is not None:
+            raise FlowError(f'tasks {other.name!r} and {task.name!r} both '
+                            f'produce {task.output}; one task per output')
         self.tasks.append(task)
         self.by_name[task.name] = task
         self.by_out[task.output] = task
@@ -380,20 +387,20 @@ class Flow:
                             'output')
         group = name or (re.sub(r'\{[^}]*\}', '', Path(tmpl).stem)
                          .strip('-_.') or 'map')
-        tasks = []
+        elems = []
         for i, el in enumerate(inputs):
             ins   = list(el) if isinstance(el, (list, tuple)) else [el]
             first = ins[0]
             stem  = Path(first.output if isinstance(first, Task)
                          else str(first)).stem
-            tasks.append(self._declare(tmpl.format(stem=stem, i=i),
-                                       ins, pipeline, f'{group}-{i}',
-                                       resources, group=group, pack=pack))
-        outs = [t.output for t in tasks]
+            elems.append((tmpl.format(stem=stem, i=i), ins))
+        outs = [o for o, _ in elems]
         if len(set(outs)) != len(outs):
             raise FlowError(f'the map template {tmpl!r} renders '
                             f'duplicate outputs; add {{i}}')
-        return tasks
+        return [self._declare(out, ins, pipeline, f'{group}-{i}',
+                              resources, group=group, pack=pack)
+                for i, (out, ins) in enumerate(elems)]
 
     def result(self, name, outputs):
         '''a named group of outputs to report on (PLAN sect. 6.3):

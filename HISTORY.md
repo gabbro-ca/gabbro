@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `12e603b` (2026-09-26) engine: gb orphans reads in= with the key's parser
 - `4082d16` (2026-09-26) engine: absorb a worker's record of a trusted input it read afresh
 - `3aff012` (2026-09-26) engine: compile the flow's own tree from source, key the loaded code
 - `503cc68` (2026-09-26) engine: one canonical encoder for key values and the identity walk

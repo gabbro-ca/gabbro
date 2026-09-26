@@ -127,6 +127,21 @@ def build(f):
                output='f2.rsf', params={'type': 'int'}))
 '''
 
+## two tasks naming one output: refused at declaration, naming both.
+TWINFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name='first', tool='mk', inputs=[], output='same.rsf',
+               params={'v': 1}, action=mk))
+    f.add(Task(name='second', tool='mk', inputs=[], output='same.rsf',
+               params={'v': 2}, action=mk))
+'''
+
 ## a diamond with two sinks: both children consume both roots, so the
 ## connector art needs stubs, buses, a crossing, and two v's.
 DIAMOND = '''\
@@ -641,6 +656,17 @@ def main():
     check('gb found via PATH finds the engine',
           p.returncode == 0 and 'task(s) would run' in p.stdout,
           f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+
+    ## two tasks with one output would race for it and both records
+    ## would vouch for whichever finished last (review 2026-09-26,
+    ## 1.6): refused when the second is added, naming both tasks.
+    (work / 'twin.py').write_text(TWINFLOW)
+    p = run('plan', '-f', 'twin.py', expect=1)
+    check('a second task naming an existing output is refused',
+          "'first'" in p.stderr and "'second'" in p.stderr
+          and 'same.rsf' in p.stderr and 'Traceback' not in p.stderr,
+          p.stderr)
+    check('the refusal builds nothing', not (work / 'same.rsf').exists())
 
     ## a missing flow file is a clear error, not a traceback.
     p = subprocess.run([str(gb), 'plan', '-f', 'absent.py'], cwd=work,
