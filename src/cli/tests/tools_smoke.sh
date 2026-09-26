@@ -446,6 +446,19 @@ check "smooth rejects an axis the input lacks" "1" \
     "$("$GB"smooth rect5=2 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "smooth rejects rect below one" "1" \
     "$("$GB"smooth rect1=0 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# a rect far wider than the axis returns at once: the fold is modular
+# in the period 2n, not one axis length per step, and a constant is
+# still exactly constant under it. a watchdog stands in for
+# timeout(1), which macOS lacks; a run it has to kill exits 143.
+"$GB"spike n1=5 | "$GB"smooth rect1=1000000 > "$WORK/sm_wide.rsf" 2>/dev/null &
+sm_pid=$!
+( sleep 10; kill "$sm_pid" 2>/dev/null ) &
+sm_dog=$!
+wait "$sm_pid"
+sm_rc=$?
+kill "$sm_dog" 2>/dev/null
+check "smooth returns at once on a rect far wider than the axis" "0 1" \
+    "$sm_rc $("$GB"attr want=max < "$WORK/sm_wide.rsf" 2>/dev/null)"
 
 # ---- cat -----------------------------------------------------------
 # two copies of the fixture: totals and orders are arithmetic.

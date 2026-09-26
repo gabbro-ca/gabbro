@@ -31,29 +31,32 @@
 #include "gbutil.h"
 #include "tools.h"
 
-/* mirror an index into 0..n-1, folding as often as the overhang
- * needs. the fold is about the half-sample outside each end, so
- * -1 maps to 0 and n maps to n-1. */
-static int reflect(int i, int n)
+/* mirror an index into 0..n-1. the fold is about the half-sample
+ * outside each end, so -1 maps to 0 and n maps to n-1; the mirrored
+ * line repeats with period 2n, so an index any number of axis
+ * lengths away lands in one step rather than one fold per length. */
+static int reflect(int64_t i, int n)
 {
-    for (;;) {
-        if (i < 0)       i = -1 - i;
-        else if (i >= n) i = 2 * n - 1 - i;
-        else             return i;
-    }
+    int64_t p = 2 * (int64_t)n;
+    int64_t m = i % p;
+
+    if (m < 0) m += p;
+    return (int)(m < n ? m : p - 1 - m);
 }
 
 /* one triangle pass along the lines that start at base and step by
- * stride, reading from src and writing to dst. */
+ * stride, reading from src and writing to dst. the lag is int64_t so
+ * a rect near INT_MAX cannot wrap it. */
 static void smooth_line(const float *src, float *dst, int64_t base,
                         int64_t stride, int n, int r, const double *w)
 {
-    int i, l;
+    int     i;
+    int64_t l;
 
     for (i = 0; i < n; i++) {
         double acc = 0.0;
 
-        for (l = -(r - 1); l <= r - 1; l++)
+        for (l = -((int64_t)r - 1); l <= r - 1; l++)
             acc += w[l < 0 ? -l : l] *
                    (double)src[base + (int64_t)reflect(i + l, n) * stride];
         dst[base + (int64_t)i * stride] = (float)acc;

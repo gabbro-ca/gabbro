@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3aa8459` (2026-09-26) quantile: leave nan and inf out of the sort, say how many, rank the rest
 - `0239c1b` (2026-09-26) histogram: drop and count nan samples, refuse a nan or inf min= or max=
 - `3313774` (2026-09-26) winselect: refuse keep=nan and thresh=nan
 - `4789f20` (2026-09-26) deburst, eventmask: refuse pct=nan and ramp=nan
