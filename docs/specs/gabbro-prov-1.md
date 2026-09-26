@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-09-26 05:40 MDT
+Updated 2026-09-26 08:16 MDT
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -77,6 +77,18 @@ absent one as unknown:
 `gb status` is the first consumer, and the only writer besides the
 engine: it amends `max_rss_mb` (and `slurm_job`, `host` when a
 sidecar predates them) in place and touches nothing else.
+
+## gb repro (added 2026-09-26 08:16 MDT)
+
+`gb repro` (ADR 0021) is a consumer and never a writer of the
+sidecars beside a flow's outputs. It reads the sidecars of the
+targets it is given and of everything upstream of them, reruns the
+flow in a scratch tree, and compares each fresh sidecar with the
+recorded one: by `output_hash`, then by `key` and the keys that make
+it up (`tool_id`, `tool_hash`, `params`, `stages`, `inputs`, `env`,
+`engine_version`). The fresh sidecars are the engine's own, written
+only inside the scratch tree. `host`, `started`, `elapsed_s`, and the
+phase 4 fields are not compared.
 
 ## Rules for growth
 

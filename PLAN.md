@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-09-26 07:39 MDT
+Updated 2026-09-26 08:16 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -665,6 +665,17 @@ gb repro <flow.py>                     # run from a lockfile, verify output hash
 gb graph --html                        # interactive DAG
 gb resources suggest                   # from prior sacct data
 ```
+
+*Amended 2026-09-26 08:16 MDT: `gb repro` is built and spelled
+`gb repro [-f flow.py]`, with `--into`, `--keep`, `--json`, and
+targets: it reruns the flow in a scratch tree of links and holds every
+output to its recorded sidecar (ADR 0021). `gb lock` is not built: the
+sidecar tree is the lock, recording tool ids and digests, parameters,
+and input and output digests (ADR 0021). `gb graph --html` is struck:
+`graph` is a shipped tool, and ADR 0010's reserved-name rule means a
+verb can never take a tool's name. `gb plan --dot | dot -Tsvg` and
+`gb plan --boxy` serve the interactive-DAG need today, and
+`gb plan --html` is the spelling if one is ever built.*
 
 `gb plan --dot | dot -Tsvg` must work. It is the single most useful debugging tool you will ship.
 

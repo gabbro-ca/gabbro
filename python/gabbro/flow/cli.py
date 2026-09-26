@@ -47,7 +47,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import lineage, viz
+from . import lineage, repro, viz
 from .. import datapath
 from .graph import ActionError, Flow, FlowError, normpath, run_action
 from .lock import LockHeld, RunLock
@@ -637,6 +637,12 @@ def cmd_lineage(args):
     return 0
 
 
+def cmd_repro(args):
+    '''rerun the flow in a scratch tree and hold every output to its
+    sidecar (ADR 0021). the rerun is _run, gb run's own local path.'''
+    return repro.repro(args, load_flow, _run)
+
+
 def cmd_orphans(args):
     '''walk GB_DATAPATH, invert every mirrored binary to its header, and
     say which are stale. no flow file: the mirror is the record.'''
@@ -688,7 +694,8 @@ def cmd_orphans(args):
 def main(argv=None):
     ap = argparse.ArgumentParser(
         prog='gb', description='flow verbs: plan, why, run, clean, '
-                               'status, cancel, resources, lineage, orphans')
+                               'status, cancel, resources, lineage, '
+                               'orphans, repro')
     sub = ap.add_subparsers(dest='verb', required=True)
 
     def common(p):
@@ -802,7 +809,33 @@ def main(argv=None):
     p.add_argument('--json', action='store_true')
     p.set_defaults(fn=cmd_orphans)
 
+    p = sub.add_parser('repro', help='rerun the flow in a scratch tree and '
+                                     'compare every output with its sidecar')
+    p.add_argument('-f', '--file', default='flow.py',
+                   help='the flow file (default: flow.py)')
+    p.add_argument('--workdir', default='.gabbro',
+                   help='cache directory; the scratch tree goes under it '
+                        'unless --into names one (default: .gabbro)')
+    p.add_argument('--jobs', type=int, default=None, metavar='N',
+                   help='the rerun\'s cpu budget, as for gb run (default: '
+                        'the usable cpus less 2)')
+    p.add_argument('--into', default=None, metavar='DIR',
+                   help='build the scratch tree in DIR, which must be '
+                        'absent or empty (default: a fresh '
+                        '<workdir>/repro-<time>)')
+    p.add_argument('--keep', action='store_true',
+                   help='keep the scratch tree even when every target '
+                        'reproduced; it is always kept when one did not')
+    p.add_argument('--json', action='store_true',
+                   help='one record per target on stdout')
+    p.add_argument('targets', nargs='*', metavar='T',
+                   help='task names or output paths, rerun with '
+                        'everything upstream of them (default: every task)')
+    p.set_defaults(fn=cmd_repro)
+
     args = ap.parse_args(argv)
+    if args.verb == 'repro':
+        return cmd_repro(args)
     if args.verb == 'lineage':
         return cmd_lineage(args)
     if args.verb == 'orphans':

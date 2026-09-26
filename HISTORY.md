@@ -83,10 +83,15 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `2a7b2cd` (2026-09-26) check_hardcoded_name: the temporary CLAUDE.md is allowed, as check_no_m8r allows it
+- `8af9241` (2026-09-26) docs: ADR 0021 says what a parameter names is copied, and what is only detected
+- `966d787` (2026-09-26) flow: gb repro copies what a parameter names instead of linking it
 - `202d20d` (2026-09-26) tests/reviews: n04 accepts the coincident pair refused by name
 - `b2addd5` (2026-09-26) docs: phase 8 progress opens; record the ADR merge in HISTORY
 - `2348603` (2026-09-26) Merge phase8-adr: forty-four ADRs backfilled from phases 0 to 7 and their inventory
 - `44548ca` (2026-09-26) docs: backfill ADRs 0022 to 0065 and their inventory
+- `cef5e90` (2026-09-26) docs: ADR 0021 for gb repro; PLAN 6.6 amended; the prov spec names its consumer
+- `612b893` (2026-09-26) tests: gb repro through the launcher, the flow directory digested around every call
+- `c30d7a6` (2026-09-26) flow: gb repro reruns a flow in a scratch tree and holds it to its sidecars
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
 - `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
 - `daf3d53` (2026-09-26) docs: PLAN.md sect. 6.7's sketch points at the normative sidecar schema

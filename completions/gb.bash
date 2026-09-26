@@ -108,7 +108,7 @@ _gb_complete() {
 
     if [ "$base" = "$tool" ] || [ -z "$tool" ]; then
         if [ "$COMP_CWORD" -eq 1 ]; then
-            COMPREPLY=($(compgen -W "$_gb_tools cancel clean doc find lineage list orphans plan resources run status why" -- "$cur"))
+            COMPREPLY=($(compgen -W "$_gb_tools cancel clean doc find lineage list orphans plan repro resources run status why" -- "$cur"))
             return
         fi
         tool=${COMP_WORDS[1]}
