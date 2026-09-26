@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 09:11 MDT
+Updated 2026-09-26 09:23 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -89,16 +89,16 @@ without the fix landed beside it.
 
 | # | finding | status | record |
 |---|---|---|---|
-| 4.1 | `xcorr rotate=y sym=y` signs a colocated pair wrongly; an undefined azimuth rotated (N4, N12) | BATCH 2 | refuse duplicated coordinates between distinct receivers (the safer of the two fixes); the same on the device |
+| 4.1 | `xcorr rotate=y sym=y` signs a colocated pair wrongly; an undefined azimuth rotated (N4, N12) | LANDED (passive branch) | refuse duplicated coordinates between distinct receivers (the safer of the two fixes); the same on the device |
 | 4.2 | `pickdisp` cycle walk at quality one (N7); a coincident pair skipped silently (N8) | LANDED / PENDING | `sigmin` a fraction of the local cycle jump; refuse an unseparated column; count and name the pair; landed in 75782d2 for tier 1, tier 2's walk is sect. 9 |
 | 4.3 | `dispersion` divides by dead traces (N13) | LANDED | divide by the live count; write it |
-| 4.4 | `hvsr`'s STA/LTA blind to the first `lta - sta` seconds (N3) | BATCH 2 | start the sweep at `sta_n` with the LTA clipped |
-| 4.5 | Konno-Ohmachi truncated at the band edge (N6) | BATCH 2 | smooth every bin, cut afterwards |
-| 4.6 | `hvsr` taper counts unchecked (N5); `lnstd` centred on the smoothed mean (N10) | BATCH 2 | refuse `ntaper > 2nw - 1` and `2nw >= n1`; centre on the per-window log-mean |
-| 4.7 | `xcorr` writes no window count; caps `maxlag` silently (N9) | BATCH 2 | `xcorr_nwin=`; say the cap |
+| 4.4 | `hvsr`'s STA/LTA blind to the first `lta - sta` seconds (N3) | LANDED (passive branch) | start the sweep at `sta_n` with the LTA clipped |
+| 4.5 | Konno-Ohmachi truncated at the band edge (N6) | LANDED (passive branch) | smooth every bin, cut afterwards |
+| 4.6 | `hvsr` taper counts unchecked (N5); `lnstd` centred on the smoothed mean (N10) | LANDED (passive branch) | refuse `ntaper > 2nw - 1` and `2nw >= n1`; centre on the per-window log-mean |
+| 4.7 | `xcorr` writes no window count; caps `maxlag` silently (N9) | LANDED (passive branch) | `xcorr_nwin=`; say the cap |
 | 4.8 | `histogram` and `quantile` on a NaN (N1, N2); `stack op=rms` divides by dead traces (N11) | BATCH 3 / PENDING | N1 with 2.1; N2 partitions NaN out and says so; N11's fold-aware mode is a feature, in sect. 9 |
 | 4.9 | 22 references transcribe the C loop; 23 independent fixtures | LANDED | the fixtures join `tests/tools/test_reference.py` as the independent line of each affected test |
-| 4.10 | the wa_dnr synthetic map is not the synthetic's curve | BATCH 2 | re-derived after 4.1 to 4.7 land (sect. 8) |
+| 4.10 | the wa_dnr synthetic map is not the synthetic's curve | LANDED in part | re-derived after 4.1 to 4.7 land (sect. 8) |
 | 4.11 | cuda by inspection (S1); `ellipticity` ignores `o1` (S2); `fft3` writes `o=-0` (S3) | NOTE / BATCH 2 / BATCH 3 | S1 needs a card; S2 refuses `o1 != 0` under `side=`; S3 is one `+ 0.0` |
 
 ## 5. The I/O boundary (review sect. 5)
@@ -118,6 +118,79 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26, gabbro-passive batch 2 (branch `fix-passive`, pushed as
+`claude/peaceful-archimedes-h875qv` at 8c632ae; passive `main` waits
+on the core tag, below).** The first review's 3.5, 3.6 with S2,
+3.11, the passive half of 3.12, 1.1, and this review's 4.1, 4.4 to
+4.7 and the passive 4.10 items: LANDED on the branch, each shown
+failing first. `xcorr` adds nothing for a zero-power bin under
+`decon` and `coherency` (3.5, 032eefd; 9072 non-finite samples in
+the E1 synthetic before), refuses two receivers at one point under
+`rotate=y` (4.1, 1633f95), writes `xcorr_nwin=` and says a capped
+`maxlag=` (4.7, a54fd26 and 0e48563), states its circular
+correlation and the lags it writes (3.11, 85b157a), and pins the
+transverse handedness $T = Z \times R$ with an anchor (3.12,
+f4e4161). `ellipticity` refuses a coherency volume and a nonzero
+`o1` under `side=` (3.6 and S2, 8c99b54 and a4c66fe). `hvsr` starts
+its STA/LTA sweep at the first full STA and rejects a window holding
+a NaN or Inf (4.4, bc1fbc4 and 2d4bd33), smooths over the whole
+spectrum and cuts to the band after (4.5, 5e4d1e4, 16k bins from 22
+s to 0.9 s), refuses impossible taper counts and centres `lnstd` on
+the windows' own log-mean (4.6, c87df21 and e706ac8), and
+documents `combine=nakamura` as the vector sum (33c8db0). Shape
+products go through the core's checked count and float-to-int
+conversions saturate (0eede96, d462c21; `maxlag=1e300` segfaulted).
+The hvsr headers name the programs read, the CC-BY text is carried
+in `third_party/hvsr/` and NOTICE attributes it (1.1, f7350b0 to
+0374f49). The `.cu` edits are by inspection only (no card, no nvcc),
+syntax-checked by clang in CUDA mode. The launcher's banner no
+longer spells the project name (2e209e7), and the core's name gate
+allows the temporary `CLAUDE.md` (2a7b2cd), so the passive ci's
+name gate passes.
+
+The core was tagged `pin-2026-09-26` at 199eb2d and the passive
+`meta/CORE_PIN` moved to it (2f086fd). The tag exists locally only:
+the session's git proxy refuses a tag push (HTTP 403) where it
+accepts a branch, so it must be created on the remote by hand before
+passive `main` takes the branch, or the ci's cross-repo checkout will
+find no ref. The ci's two jobs were run by hand as written, in a
+fresh clone with the core cloned at the tag into `build-core/`:
+all six policy gates, `make check`, `make WERROR=1` (no warnings),
+`make test` (xcorr anchors 173, ellipticity 56, hvsr 67, 0 failed;
+A7 and H5 skipped, no cuda) and `make examples` (7 run, 0 failed)
+pass. The cuda job was not run.
+
+**The wa_dnr map re-derived (4.10).** The 64-window, 8-station
+synthetic of `make_synthetic.py --nt 3000 --nwin 64 --nsta 8`, whose
+curve is $c(f) = 800 + 1200\, e^{-f/2}$ m/s everywhere, ran through
+all 119 tasks with the pre-batch-2 builds (core f3f1fa7, passive
+c07e705) and again at the tag with the branch. The core's new `add`
+refusal stopped the fold (`sym9`: the reversal's lag axis starts at
++29.96 s where the stack's starts at -29.96 s), so the flow now flips
+with `reverse opt=n` on the stack's own grid (8c632ae); in both runs
+`sym9` equals $\frac{1}{2}(s(t) + s(-t))$ exactly. Of 117 outputs, 8
+are byte-identical, 107 moved and 2 changed shape (one more pair
+kept, 27 against 26). Against the true curve:
+
+| quantity | before | after |
+|---|---:|---:|
+| picks, median relative error | +65.7 % | +12.6 % |
+| picks, rms relative error | 104.0 % | 39.2 % |
+| picks within 5 % of $c(f)$, 0.5 to 1.5 Hz | 5 % | 33 % |
+| picks within 5 %, 3.5 to 5 Hz | 3 % | 15 % |
+| map bias, mean over 46 frequencies | 72.8 % | 29.8 % |
+| map bias at 0.5, 1, 2, 4 Hz | +36, +41, +50, +95 % | -3, +7, +17, +46 % |
+| map lateral spread, mean | 20.5 % | 11.9 % |
+
+The reference curve did not move (median -2.6 %). The QC stages moved
+by 1 to 4 percent of their maxima (the detrend ends), the dispersion
+panels by a factor of about 4.7 (the live count of 4.3), and the
+picks and map as above: the map now follows the curve below about 2
+Hz and is still biased high above it, by +36 to +51 percent at 3 to
+5 Hz. 4.10 is therefore LANDED in part; the residue sits in the
+picks above 2 Hz, where the rulings on tier 2's tolerance and on the
+group-arrival gate (sect. 9) are the next candidates.
 
 **2026-09-26, merge 75782d2 (branch `fix-numerics`), batch 2 in the
 core.** The first review's 3.1 to 3.4, 3.9, 3.10 and the core half
@@ -390,4 +463,5 @@ One line each, with the recommendation; nothing here was acted on.
 - **`hvsr combine=`'s default, `nakamura`,** now documented as the vector sum whose peak can differ. Recommendation: keep it.
 - **A zero-power bin adds nothing to the stack**, which stays a sum. Recommendation: as landed.
 - **The device's float32 subnormal denominator** can give an infinite reciprocal where the host does not. Recommendation: check on a card with the zero-power cell of the xcorr anchors (A7).
+- **The core tag `pin-2026-09-26`** could not be pushed from the session (the git proxy answers 403 to a tag push). Recommendation: create it on the remote at 199eb2d with the message of the local tag, then fast-forward gabbro-passive `main` to `claude/peaceful-archimedes-h875qv`.
 - **First review 5,** the DCO on merges and the AI co-author trailer policy, and the three documents on m8r `--help`: the maintainers'.

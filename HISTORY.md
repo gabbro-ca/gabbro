@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bc18c9a` (2026-09-26) Merge phase8-examples: ten reproducible example flows, each checked and reproduced by the gate
 - `c38885b` (2026-09-26) ci: the example flows run per push, nightly, and in make check
 - `b150cd7` (2026-09-26) examples: ten reproducible flows on synthetic data, each with its check
 - `c4b4eb1` (2026-09-26) docs: the triage records batch 2 in the core, three corrections, and its rulings
