@@ -64,7 +64,7 @@ def main():
         last = (r.stdout + r.stderr).strip().splitlines()[-1:] or ['']
         if r.returncode != 0:
             fails.append(p.name)
-            print(f'  FAIL {p.name}: {last[0][:160]}', file=sys.stderr)
+            print(f'  FAIL {p.name}: {last[0]}', file=sys.stderr)
     print(f'fixtures: {len(names)} run, {len(fails)} failed', file=sys.stderr)
     return 1 if fails or not names else 0
 
