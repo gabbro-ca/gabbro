@@ -351,6 +351,13 @@ jobs:
       - name: orphans and lineage answer without a flow file
         run: python3 -B tests/flow/test_recovery.py --build build-make
 
+      ## gb repro through the launcher (ADR 0021): the flow rerun in a
+      ## scratch tree of links and every output held to its sidecar;
+      ## nondeterminism, a moved input, and a rebuilt tool are named,
+      ## and the flow directory is digested before and after each call.
+      - name: gb repro reruns apart and holds outputs to their sidecars
+        run: python3 -B tests/flow/test_repro.py --build build-make
+
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
         run: |

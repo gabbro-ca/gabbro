@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c30d7a6` (2026-09-26) flow: gb repro reruns a flow in a scratch tree and holds it to its sidecars
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
 - `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
 - `daf3d53` (2026-09-26) docs: PLAN.md sect. 6.7's sketch points at the normative sidecar schema

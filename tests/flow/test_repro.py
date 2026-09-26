@@ -1,0 +1,746 @@
+#!/usr/bin/env python3
+# gb repro, driven through the built gb binary.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, September 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+gb repro, driven through the built gb binary.
+
+ADR 0021: gb repro reruns a flow in a scratch tree of links and holds
+every output to the sidecar a real run left beside it. This suite
+holds it to its verdicts (reproduced, differs with the half and the
+key part that moved, not recorded), its refusals, its target
+selection, and above all to the rule that the flow directory is never
+written: every gb repro here runs between two digests of the whole
+tree (content and mtime of every file), which must agree whatever the
+outcome. Every call goes through the launcher, so the C dispatch is
+exercised each time; the flows drive real tools from the build.
+
+    tests/flow/test_repro.py --build build-make
+'''
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+## where split-layout outputs put their binaries during this run
+GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
+os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
+
+fails  = []
+checks = 0
+
+
+def check(name, ok, detail=''):
+    global checks
+    checks += 1
+    if not ok:
+        fails.append(name)
+        print(f'  FAIL {name}: {detail}')
+
+
+## tools, a pipeline, a python action from a helper module, an output
+## in a subdirectory, and a split layout with a consumer. the action
+## writes whether its module was imported from the cwd, so a helper
+## that did not resolve through the scratch tree's links differs.
+DETFLOW = '''\
+import os
+from gabbro import tools as T
+from gabbro.flow import Task, describe
+from helper import summarize
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def build(f):
+    f.tool(describe(BUILD + '/gbdd'))
+    f.tool(describe(BUILD + '/gbcp'))
+    f.add(Task(name='convert', tool='dd', inputs=['seed.rsf'],
+               output='ints.rsf', params={'type': 'int'}))
+    f.add(Task(name='copy', tool='cp', inputs=['ints.rsf'],
+               output='copy.rsf'))
+    wind = f.run('wind.rsf', pipeline=[T.spike(n1=100, n2=10),
+                                       T.window(n1=40, j1=2)])
+    f.run('out/sm.rsf', inputs=[wind], pipeline=[T.smooth(rect1=3)])
+    f.add(Task(name='stats', tool='py', inputs=['wind.rsf'],
+               output='stats.txt', action=summarize))
+    f.run('split.rsf', inputs=[wind], pipeline=[T.smooth(rect1=2)],
+          pack=False)
+    f.run('after.rsf', inputs=['split.rsf'], pipeline=[T.smooth(rect1=2)])
+'''
+
+HELPER = '''\
+import hashlib
+from pathlib import Path
+
+def summarize(inputs, output, params):
+    h = hashlib.sha256(Path(inputs[0]).read_bytes()).hexdigest()
+    Path(output).write_text(f'{h} {Path(__file__).parent == Path.cwd()}\\n')
+'''
+
+## an action that writes new bytes every time, a consumer of it, and
+## an honest neighbour.
+NOISYFLOW = '''\
+import os
+from pathlib import Path
+from gabbro.flow import Task
+
+def noisy(inputs, output, params):
+    Path(output).write_bytes(os.urandom(32))
+
+def relay(inputs, output, params):
+    Path(output).write_bytes(Path(inputs[0]).read_bytes())
+
+def steady(inputs, output, params):
+    Path(output).write_text('steady\\n')
+
+def build(f):
+    f.add(Task(name='noisy', tool='py', inputs=[], output='noisy.bin',
+               action=noisy))
+    f.add(Task(name='relay', tool='py', inputs=['noisy.bin'],
+               output='relay.bin', action=relay))
+    f.add(Task(name='steady', tool='py', inputs=[], output='steady.txt',
+               action=steady))
+'''
+
+## two tools in a chain from one raw input.
+CHAINFLOW = '''\
+import os
+from gabbro.flow import Task, describe
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def build(f):
+    f.tool(describe(BUILD + '/gbdd'))
+    f.tool(describe(BUILD + '/gbcp'))
+    f.add(Task(name='convert', tool='dd', inputs=['seed.rsf'],
+               output='ints.rsf', params={'type': 'int'}))
+    f.add(Task(name='copy', tool='cp', inputs=['ints.rsf'],
+               output='copy.rsf'))
+'''
+
+## a tool registered from a wrapper outside the flow directory, which
+## the suite rewrites between the record and the rerun.
+TOOLFLOW = '''\
+import os
+from gabbro.flow import Task, describe
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def build(f):
+    f.tool(describe(os.environ['GB_TEST_WRAP']))
+    f.tool(describe(BUILD + '/gbcp'))
+    f.add(Task(name='scale', tool='scale', inputs=['seed.rsf'],
+               output='scaled.rsf', params={'dscale': 2}))
+    f.add(Task(name='copy', tool='cp', inputs=['scaled.rsf'],
+               output='copy.rsf'))
+'''
+
+WRAP_SAME = '#!/bin/sh\nexec "{build}/gbscale" "$@"\n'
+WRAP_NOTE = '#!/bin/sh\n# rebuilt, same behaviour\nexec "{build}/gbscale" "$@"\n'
+WRAP_MOVE = '''\
+#!/bin/sh
+## rebuilt, and now it scales by three whatever it is asked
+for a in "$@"; do
+    shift
+    case "$a" in dscale=*) a=dscale=3 ;; esac
+    set -- "$@" "$a"
+done
+exec "{build}/gbscale" "$@"
+'''
+
+## a chain and an independent task, for target selection.
+PICKFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    text = ''.join(Path(i).read_text() for i in inputs)
+    Path(output).write_text(text + params['tag'] + '\\n')
+
+def build(f):
+    f.add(Task(name='a', tool='mk', inputs=[], output='a.txt',
+               params={'tag': 'a'}, action=mk))
+    f.add(Task(name='b', tool='mk', inputs=['a.txt'], output='b.txt',
+               params={'tag': 'b'}, action=mk))
+    f.add(Task(name='c', tool='mk', inputs=['b.txt'], output='c.txt',
+               params={'tag': 'c'}, action=mk))
+    f.add(Task(name='d', tool='mk', inputs=[], output='d.txt',
+               params={'tag': 'd'}, action=mk))
+'''
+
+## raw data found by f.fetch globs, content-trusted and stat-trusted,
+## each fanned out by f.map.
+FETCHFLOW = '''\
+from gabbro import tools as T
+
+def build(f):
+    raw  = f.fetch('raw/*.rsf')
+    slow = f.fetch('big/*.rsf', trust='stat')
+    f.map('maps/{stem}-w.rsf', raw, pipeline=[T.window(n1=2)])
+    f.map('maps/{stem}-s.rsf', slow, pipeline=[T.window(n1=3)],
+          name='slow')
+'''
+
+## outputs that cannot be kept inside a scratch tree.
+ABSFLOW = '''\
+import os
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x\\n')
+
+def build(f):
+    f.add(Task(name='far', tool='mk', inputs=[],
+               output=os.environ['GB_TEST_OUTSIDE'] + '/far.txt', action=mk))
+'''
+
+UPFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x\\n')
+
+def build(f):
+    f.add(Task(name='up', tool='mk', inputs=[], output='../escaped.txt',
+               action=mk))
+'''
+
+FILEFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x\\n')
+
+def build(f):
+    f.add(Task(name='anchored', tool='mk', inputs=[],
+               output=str(Path(__file__).resolve().parent / 'anchored.txt'),
+               action=mk))
+'''
+
+## a build that globs its own outputs: another graph in a tree where
+## the outputs are absent.
+GLOBFLOW = '''\
+import glob
+from pathlib import Path
+from gabbro.flow import Task
+
+def relay(inputs, output, params):
+    Path(output).write_text(Path(inputs[0]).read_text())
+
+def build(f):
+    for p in sorted(glob.glob('parts/*.txt')):
+        f.add(Task(name=Path(p).stem, tool='py', inputs=[p],
+                   output=p[:-4] + '.x.txt', action=relay))
+'''
+
+## an output below a regular file: the one parent the shadow tree
+## cannot make real, so the way to the output in the scratch tree is
+## a link to the original, which the scratch-side check must refuse.
+LINKFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x\\n')
+
+def build(f):
+    f.add(Task(name='under', tool='mk', inputs=[], output='plain/x.txt',
+               action=mk))
+'''
+
+## an action that writes a file it never declared.
+LEAKFLOW = '''\
+import time
+from pathlib import Path
+from gabbro.flow import Task
+
+def leaky(inputs, output, params):
+    Path('side.log').write_text(f'{time.time_ns()}\\n')
+    Path(output).write_text('ok\\n')
+
+def build(f):
+    f.add(Task(name='leaky', tool='py', inputs=[], output='leaky.txt',
+               action=leaky))
+'''
+
+
+def seed_rsf(path, values=range(1, 7)):
+    '''a 3x2 float file of the given values, no writer involved.'''
+    Path(f'{path}@').write_bytes(struct.pack('<6f', *values))
+    Path(path).write_text(
+        'n1=3\nd1=0.5\no1=-1\nn2=2\nd2=2\no2=0\n'
+        f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
+
+
+def snapshot(root):
+    '''every file and link under root: a file by the digest of its
+    content and its mtime, a link by its target. the scratch trees gb
+    repro keeps under .gabbro are its own and are left out.'''
+    out = {}
+    for d, dirs, files in os.walk(root):
+        rel = os.path.relpath(d, root)
+        keep = []
+        for x in dirs:
+            if rel == '.gabbro' and x.startswith('repro-'):
+                continue
+            if os.path.islink(os.path.join(d, x)):
+                files.append(x)
+            else:
+                keep.append(x)
+        dirs[:] = keep
+        for x in files:
+            p = os.path.join(d, x)
+            r = os.path.relpath(p, root)
+            if os.path.islink(p):
+                out[r] = ('link', os.readlink(p))
+            else:
+                h = hashlib.sha256(Path(p).read_bytes()).hexdigest()
+                out[r] = (h, os.stat(p).st_mtime_ns)
+    return out
+
+
+def changed(a, b):
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+def scratches(root):
+    return sorted((Path(root) / '.gabbro').glob('repro-*'))
+
+
+def kept(stdout_or_err):
+    m = re.search(r'scratch tree kept at (\S+)', stdout_or_err)
+    return Path(m.group(1)) if m else None
+
+
+def line(stdout, verdict, task):
+    '''the report line for one task, or empty.'''
+    n = len(verdict.split())
+    for ln in stdout.splitlines():
+        f = ln.split()
+        if ln.startswith(verdict) and len(f) > n and f[n] == task:
+            return ln
+    return ''
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
+    ap.add_argument('--workdir', default=None, help='the work directory (default: a fresh one under the temp root, removed when the suite passes)')
+    args = ap.parse_args()
+    auto = args.workdir is None
+    if auto:
+        args.workdir = tempfile.mkdtemp(prefix='gb-flowrepro-')
+
+    build = Path(args.build).absolute()
+    gb    = build / 'gb'
+    if not gb.exists():
+        print(f'no gb in {build}; run make first', file=sys.stderr)
+        return 77
+
+    work = Path(args.workdir)
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+
+    ## the environment the verbs get: no PYTHONPATH, no hint of the
+    ## repo beyond what the binary can discover from its own path.
+    env = {k: v for k, v in os.environ.items() if k != 'PYTHONPATH'}
+    env['GB_TEST_BUILD'] = str(build)
+    env['GB_DATAPATH']   = GB_DATAPATH_DIR
+
+    def gb_run(cwd, *argv, expect=0):
+        p = subprocess.run([str(gb), *argv], cwd=cwd, env=env,
+                           capture_output=True, text=True)
+        check(f'{cwd.name}: gb {" ".join(argv)} exits {expect}',
+              p.returncode == expect,
+              f'exit {p.returncode}: {p.stderr.strip() or p.stdout.strip()}')
+        return p
+
+    def repro(cwd, *argv, expect=0, untouched=True):
+        '''gb repro between two digests of the flow directory.'''
+        before = snapshot(cwd)
+        p      = gb_run(cwd, 'repro', *argv, expect=expect)
+        after  = snapshot(cwd)
+        if untouched:
+            check(f'{cwd.name}: gb repro {" ".join(argv)} leaves every file '
+                  f'under the flow directory as it was',
+                  before == after, repr(changed(before, after)))
+        p.moved = changed(before, after)
+        return p
+
+    def flowdir(name, text, seed=True):
+        d = work / name
+        d.mkdir()
+        if seed:
+            seed_rsf(d / 'seed.rsf')
+        (d / 'flow.py').write_text(text)
+        return d
+
+    ## ---- the launcher --------------------------------------------------
+
+    p = subprocess.run([str(gb), 'repro', '--help'], env=env, cwd=work,
+                       capture_output=True, text=True)
+    check('gb repro --help exits 0 through the launcher', p.returncode == 0,
+          p.stderr)
+    check('gb repro --help names its options',
+          all(o in p.stdout for o in ('--into', '--keep', '--json',
+                                      '--jobs', 'task names or output '
+                                      'paths')), p.stdout)
+    p = subprocess.run([str(gb)], env=env, cwd=work, capture_output=True,
+                       text=True)
+    check('the launcher usage lists repro', 'repro' in p.stderr, p.stderr)
+
+    ## ---- a deterministic flow reproduces -------------------------------
+
+    det = flowdir('det', DETFLOW)
+    (det / 'helper.py').write_text(HELPER)
+    gb_run(det, 'run', '--jobs', '2')
+    check('the helper saw its own directory as the cwd in the real run',
+          (det / 'stats.txt').read_text().split()[1] == 'True',
+          (det / 'stats.txt').read_text())
+
+    p = repro(det)
+    for t in ('convert', 'copy', 'wind', 'sm', 'stats', 'split', 'after'):
+        check(f'det: {t} reproduced', line(p.stdout, 'reproduced', t) != '',
+              p.stdout)
+    check('det: the tally', 'repro: 7 of 7 reproduced' in p.stdout, p.stdout)
+    check('det: a split layout reproduces modulo its in= line',
+          'in= line' in line(p.stdout, 'reproduced', 'split'), p.stdout)
+    check('det: the scratch tree is removed when everything reproduced',
+          scratches(det) == [] and kept(p.stdout) is None,
+          repr(scratches(det)))
+    left = [q for q in Path(GB_DATAPATH_DIR).rglob('*@')
+            if '/.gabbro/repro-' in str(q)]
+    check('det: the scratch split binary leaves the GB_DATAPATH mirror too',
+          left == [], repr(left))
+
+    p = repro(det, '--json', '--jobs', '2')
+    try:
+        rows = json.loads(p.stdout)
+        check('det: --json is a list of records, one per task',
+              [r['task'] for r in rows] ==
+              ['convert', 'copy', 'wind', 'sm', 'stats', 'split', 'after'],
+              p.stdout)
+        check('det: --json says reproduced for each',
+              all(r['verdict'] == 'reproduced' for r in rows), p.stdout)
+        split = [r for r in rows if r['task'] == 'split'][0]
+        check('det: --json marks the in= only header', split['in_line'],
+              repr(split))
+        check('det: --json carries both digests',
+              split['recorded']['output_hash'] != split['rerun']['output_hash']
+              and '+' in split['recorded']['output_hash'], repr(split))
+    except ValueError as exc:
+        check('det: --json is json', False, f'{exc}: {p.stdout[:200]}')
+
+    p = repro(det, '--keep')
+    r = kept(p.stdout)
+    check('det: --keep keeps the tree and says where',
+          r is not None and r.is_dir(), p.stdout)
+    if r is not None and r.is_dir():
+        check('det: raw inputs, the flow, and the helper are links',
+              all((r / n).is_symlink() for n in
+                  ('seed.rsf', 'seed.rsf@', 'flow.py', 'helper.py')),
+              repr(sorted(os.listdir(r))))
+        check('det: outputs and sidecars are real files in the tree',
+              all((r / n).is_file() and not (r / n).is_symlink() for n in
+                  ('ints.rsf', 'ints.rsf.prov.json', 'out/sm.rsf',
+                   'stats.txt')), repr(sorted(os.listdir(r))))
+        check('det: a directory holding an output is real',
+              (r / 'out').is_dir() and not (r / 'out').is_symlink())
+        check('det: the scratch flow has its own work directory',
+              (r / '.gabbro' / 'cache.db').is_file()
+              and not (r / '.gabbro').is_symlink())
+        check('det: the helper ran from the scratch tree',
+              (r / 'stats.txt').read_text() == (det / 'stats.txt').read_text())
+        kept_bin = [q for q in Path(GB_DATAPATH_DIR).rglob('*@')
+                    if '/.gabbro/repro-' in str(q)]
+        check('det: a kept tree keeps its split binary in the mirror',
+              len(kept_bin) == 1, repr(kept_bin))
+        for q in kept_bin:
+            q.unlink()
+        shutil.rmtree(r)
+
+    ## --into: a directory outside the flow, absent or empty; never a
+    ## full one.
+    into = work / 'elsewhere' / 'r1'
+    p = repro(det, '--into', str(into))
+    check('det: --into a fresh directory reproduces and removes it',
+          'repro: 7 of 7' in p.stdout and not into.exists(), p.stdout)
+    check('det: --into makes nothing under the flow directory',
+          scratches(det) == [], repr(scratches(det)))
+    full = work / 'full'
+    full.mkdir()
+    (full / 'keepme').write_text('mine\n')
+    p = repro(det, '--into', str(full), expect=2)
+    check('det: --into a non-empty directory is refused',
+          'not empty' in p.stderr and (full / 'keepme').read_text() == 'mine\n'
+          and sorted(os.listdir(full)) == ['keepme'], p.stderr)
+    empty = work / 'empty'
+    empty.mkdir()
+    p = repro(det, '--into', str(empty))
+    check('det: --into an empty directory leaves it empty',
+          empty.is_dir() and os.listdir(empty) == [], repr(os.listdir(empty)))
+
+    ## ---- target selection ---------------------------------------------
+
+    p = repro(det, '--keep', 'copy')
+    r = kept(p.stdout)
+    check('targets: one line for the one target',
+          'repro: 1 of 1 reproduced' in p.stdout
+          and line(p.stdout, 'reproduced', 'copy') != ''
+          and line(p.stdout, 'reproduced', 'convert') == '', p.stdout)
+    if r is not None:
+        check('targets: the upstream closure ran',
+              (r / 'ints.rsf').is_file() and (r / 'copy.rsf').is_file())
+        check('targets: nothing outside the closure ran',
+              not any((r / n).exists() for n in
+                      ('wind.rsf', 'stats.txt', 'out/sm.rsf', 'split.rsf')),
+              repr(sorted(os.listdir(r))))
+        shutil.rmtree(r)
+    p = repro(det, 'out/sm.rsf')
+    check('targets: an output path names its task',
+          'repro: 1 of 1 reproduced' in p.stdout
+          and line(p.stdout, 'reproduced', 'sm') != '', p.stdout)
+    p = repro(det, 'nosuch', expect=2)
+    check('targets: an unknown target is refused by name',
+          'nosuch' in p.stderr and scratches(det) == [], p.stderr)
+
+    ## ---- not recorded --------------------------------------------------
+
+    side = det / 'copy.rsf.prov.json'
+    held = side.read_bytes()
+    side.unlink()
+    p = repro(det, expect=1)
+    check('not recorded: a missing sidecar is named',
+          'no sidecar at copy.rsf.prov.json'
+          in line(p.stdout, 'not recorded', 'copy'), p.stdout)
+    check('not recorded: the rest still reproduce',
+          'repro: 6 of 7 reproduced' in p.stdout, p.stdout)
+    r = kept(p.stdout)
+    check('not recorded: the scratch tree is kept',
+          r is not None and r.is_dir(), p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    side.write_bytes(held)
+    side = det / 'ints.rsf.prov.json'
+    held = side.read_bytes()
+    side.unlink()
+    p = repro(det, 'copy', expect=1)
+    check('not recorded: an unrecorded upstream of a target is a failure',
+          line(p.stdout, 'not recorded', 'convert') != ''
+          and line(p.stdout, 'reproduced', 'copy') != ''
+          and 'repro: 1 of 2 reproduced' in p.stdout, p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    side.write_bytes(held)
+
+    ## ---- nondeterminism ------------------------------------------------
+
+    noisy = flowdir('noisy', NOISYFLOW, seed=False)
+    gb_run(noisy, 'run')
+    p = repro(noisy, expect=1)
+    ln = line(p.stdout, 'differs', 'noisy')
+    check('noisy: the random action differs with the same key',
+          'same key, different bytes: the computation is nondeterministic'
+          in ln, p.stdout)
+    check('noisy: its consumer points at it, not at itself',
+          'upstream noisy differed first' in line(p.stdout, 'differs', 'relay')
+          and 'nondeterministic' not in line(p.stdout, 'differs', 'relay'),
+          p.stdout)
+    check('noisy: the honest task reproduced',
+          line(p.stdout, 'reproduced', 'steady') != '', p.stdout)
+    check('noisy: the tally', 'repro: 1 of 3 reproduced' in p.stdout,
+          p.stdout)
+    r = kept(p.stdout)
+    check('noisy: the scratch tree is kept for inspection',
+          r is not None and (r / 'noisy.bin').is_file(), p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    p = repro(noisy, '--json', expect=1)
+    try:
+        rows = {r['task']: r for r in json.loads(p.stdout)}
+        check('noisy: --json flags the nondeterminism',
+              rows['noisy']['nondeterministic'] and
+              rows['noisy']['differs'] == 'file' and
+              rows['noisy']['recorded']['key'] == rows['noisy']['rerun']['key'],
+              repr(rows['noisy']))
+        check('noisy: --json names the root cause upstream',
+              rows['relay']['upstream'] == 'noisy'
+              and not rows['relay']['nondeterministic'], repr(rows['relay']))
+        check('noisy: --json keeps stdout pure json',
+              'scratch tree kept' in p.stderr, p.stderr)
+        r = kept(p.stderr)
+        if r is not None:
+            shutil.rmtree(r)
+    except (ValueError, KeyError) as exc:
+        check('noisy: --json is json', False, f'{exc}: {p.stdout[:200]}')
+
+    ## ---- a raw input changed after the record --------------------------
+
+    chain = flowdir('chain', CHAINFLOW)
+    gb_run(chain, 'run')
+    (chain / 'seed.rsf@').write_bytes(struct.pack('<6f', *range(7, 13)))
+    p = repro(chain, expect=1)
+    ln = line(p.stdout, 'differs', 'convert')
+    check('input: the changed raw input is named as the cause',
+          'input seed.rsf: a raw input changed on disk since the record' in ln
+          and 'binary' in ln, p.stdout)
+    check('input: not called nondeterministic',
+          'nondeterministic' not in p.stdout, p.stdout)
+    check('input: the descendant points at the root cause',
+          'upstream convert differed first' in line(p.stdout, 'differs',
+                                                    'copy'), p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+    seed_rsf(chain / 'seed.rsf')
+    (chain / 'flow.py').write_text(CHAINFLOW.replace("'int'", "'float'"))
+    p = repro(chain, expect=1)
+    check('params: a parameter changed since the record is named',
+          'param type changed (int -> float)'
+          in line(p.stdout, 'differs', 'convert'), p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+
+    ## ---- a tool binary changed after the record ------------------------
+
+    wrap = work / 'wrap' / 'gbscale'
+    wrap.parent.mkdir()
+    wrap.write_text(WRAP_SAME.format(build=build))
+    wrap.chmod(0o755)
+    env['GB_TEST_WRAP'] = str(wrap)
+    tool = flowdir('tool', TOOLFLOW)
+    gb_run(tool, 'run')
+    wrap.write_text(WRAP_NOTE.format(build=build))
+    p = repro(tool)
+    ln = line(p.stdout, 'reproduced', 'scale')
+    check('tool: a rebuilt binary with the same bytes out reproduces, and '
+          'says the key moved',
+          'the bytes agree although the key moved' in ln
+          and 'tool_hash' in ln and 'scale binary changed' in ln, p.stdout)
+    wrap.write_text(WRAP_MOVE.format(build=build))
+    p = repro(tool, expect=1)
+    ln = line(p.stdout, 'differs', 'scale')
+    check('tool: a rebuilt binary that moves the bytes is the named cause',
+          'tool_hash' in ln and 'the scale binary changed since the record'
+          in ln and 'nondeterministic' not in ln, p.stdout)
+    check('tool: its consumer points upstream',
+          'upstream scale differed first' in line(p.stdout, 'differs', 'copy'),
+          p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+
+    ## ---- f.fetch globs find raw data through the links -----------------
+
+    fetch = flowdir('fetch', FETCHFLOW, seed=False)
+    for sub, n in (('raw', 3), ('big', 2)):
+        (fetch / sub).mkdir()
+        for i in range(n):
+            seed_rsf(fetch / sub / f'{sub}{i}.rsf',
+                     [float(i + k) for k in range(6)])
+    gb_run(fetch, 'run')
+    p = repro(fetch, '--keep')
+    check('fetch: every mapped element reproduces through the globs',
+          'repro: 5 of 5 reproduced' in p.stdout, p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        check('fetch: the raw directories are links',
+              (r / 'raw').is_symlink() and (r / 'big').is_symlink()
+              and not (r / 'maps').is_symlink(),
+              repr(sorted(os.listdir(r))))
+        shutil.rmtree(r)
+
+    ## ---- refusals: exit 2, nothing written ------------------------------
+
+    outside = work / 'outside'
+    outside.mkdir()
+    env['GB_TEST_OUTSIDE'] = str(outside)
+    for name, text, what, gone in (
+            ('abs', ABSFLOW, 'far', outside / 'far.txt'),
+            ('up', UPFLOW, 'up', work / 'escaped.txt'),
+            ('anchored', FILEFLOW, 'anchored', work / 'anchored' /
+             'anchored.txt')):
+        d = flowdir(name, text, seed=False)
+        p = repro(d, expect=2)
+        check(f'refuse {name}: the task and the path are named',
+              f'task {what} writes' in p.stderr
+              and 'Traceback' not in p.stderr, p.stderr)
+        check(f'refuse {name}: nothing written anywhere',
+              not gone.exists() and not (d / '.gabbro').exists()
+              and os.listdir(outside) == [], repr(os.listdir(d)))
+
+    p = repro(det, '-f', 'nosuch.py', expect=2)
+    check('refuse: a flow file that is not there is a usage error',
+          'no flow file' in p.stderr and scratches(det) == [], p.stderr)
+
+    link = flowdir('link', LINKFLOW, seed=False)
+    (link / 'plain').write_text('a file, not a directory\n')
+    (link / '.gabbro').mkdir()
+    p = repro(link, expect=2)
+    check('refuse link: an output reached through a link is refused by the '
+          'scratch-side check', 'task under would write plain/x.txt'
+          in p.stderr and 'outside the scratch tree' in p.stderr, p.stderr)
+    check('refuse link: the scratch tree is removed',
+          scratches(link) == [], repr(scratches(link)))
+
+    glob_ = flowdir('glob', GLOBFLOW, seed=False)
+    (glob_ / 'parts').mkdir()
+    (glob_ / 'parts' / 'a.txt').write_text('a\n')
+    gb_run(glob_, 'run')
+    p = repro(glob_, expect=2)
+    check('refuse glob: a build that reads its own outputs is refused',
+          'another graph' in p.stderr and scratches(glob_) == [], p.stderr)
+
+    ## ---- an undeclared write is caught, not prevented -------------------
+
+    leak = flowdir('leak', LEAKFLOW, seed=False)
+    gb_run(leak, 'run')
+    p = repro(leak, expect=1, untouched=False)
+    check('leak: the file written through a link is named',
+          'side.log' in p.stderr and 'never declared' in p.stderr, p.stderr)
+    check('leak: that file and nothing else moved', p.moved == ['side.log'],
+          repr(p.moved))
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
+
+    shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
+    print(f'\nflow_repro: {checks} checks, {len(fails)} failed')
+    if auto and not fails:
+        shutil.rmtree(work, ignore_errors=True)
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

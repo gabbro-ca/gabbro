@@ -180,7 +180,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowbench clean
+.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -239,7 +239,7 @@ test: all
 ## say so and skip out loud when it is absent.
 check: test reference wrappers device examples properties crosscheck \
        golden plot segy scenarios realtool adversarial flowcli flowpipe \
-       flowres flowslurm flowmap flowrecover flowbench
+       flowres flowslurm flowmap flowrecover flowrepro flowbench
 	@echo "check: every suite passed"
 
 asan:
@@ -386,6 +386,11 @@ flowmap: tools
 ## GB_DATAPATH mirror, gb lineage reads the sidecars (ADR 0013).
 flowrecover: tools
 	@$(PYTHON) -B tests/flow/test_recovery.py --build $(BUILD)
+
+## gb repro through the launcher: a rerun in a scratch tree of links,
+## held to the sidecars, the flow directory never written (ADR 0021).
+flowrepro: tools
+	@$(PYTHON) -B tests/flow/test_repro.py --build $(BUILD)
 
 ## the planning-time budgets of PLAN sect. 6.2, printed and asserted.
 ## stdlib python only, no build needed.
