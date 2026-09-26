@@ -26,14 +26,17 @@
 #             Boschi and Meier (2016), Geophysical Journal International
 #             207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair
 #             image after Girard (2026), unpublished design, and Aki
-#             (1957), Bull. Earthq. Res. Inst. 35:415-456.
+#             (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field
+#             phase after Lin, Moschetti and Ritzwoller (2008),
+#             Geophysical Journal International 173(1):281-298,
+#             doi:10.1111/j.1365-246X.2008.03720.x.
 '''
 the pickdisp tool: docs/specs/two-station-v1.md, tier 1.
 
 The C shim (tools/pickdisp) validates the call against the registry
 and execs this module. Per station pair the causal half of the
 correlation is transformed, the per-pair image
-Re[S/|S| exp(+i 2 pi f r / c)] is built on a velocity grid, and its
+Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on a velocity grid, and its
 ridge is followed against a reference curve; the symmetric trace's
 zero crossings and their Bessel branches are written as a
 diagnostic, and tier 2, the maintainer's sweeps around seislib's
@@ -162,12 +165,16 @@ def velocity_filter(us, dt, r, vfmin, vfmax, p=0.05):
 
 
 def pair_image(spec_c, freqs, r, kcols, vgrid):
-    '''Re[S/|S| exp(+i 2 pi f r / c)] on the grid columns kcols.'''
+    '''Re[S/|S| exp(+i (2 pi f r / c - pi/4))] on the grid columns kcols.
+    the causal branch of a diffuse-field correlation has the far-field
+    phase -(k r - pi/4) (Yao and others 2006; Lin, Moschetti and
+    Ritzwoller 2008), so the ridge sits at c(f) and not 1/(8 r/lambda)
+    above it.'''
     S = spec_c[kcols]
     mag = np.abs(S)
     unit = np.where(mag > 0, S / np.where(mag > 0, mag, 1.0), 0.0)
     f = freqs[kcols]
-    ph = np.exp(1j * 2 * np.pi * f[None, :] * r / vgrid[:, None])
+    ph = np.exp(1j * (2 * np.pi * f[None, :] * r / vgrid[:, None] - np.pi / 4))
     img = np.real(unit[None, :] * ph)
     return np.clip(img, -1.0, 1.0)                 # (nv, ncols)
 

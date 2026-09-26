@@ -2174,9 +2174,14 @@ static const char desc_pickdisp[] =
     "with distance r between dmin= and dmax=, the correlation is muted\n"
     "inside |lag| < r/vfmax= with a cosine roll-on of mute= times that\n"
     "length, its causal half is padded to pad= and transformed, and the\n"
-    "image Re[S/|S| exp(+i 2 pi f r / c)] is built on nv= velocities\n"
-    "from vmin= to vmax= and the frequency grid fmin= to fmax= step df=\n"
-    "(default the transform's bin). Column by column the local maxima\n"
+    "image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on nv=\n"
+    "velocities from vmin= to vmax= and the frequency grid fmin= to\n"
+    "fmax= step df= (default the transform's bin). The pi/4 is the\n"
+    "far-field phase of the causal branch of a diffuse-field\n"
+    "correlation (Lin, Moschetti and Ritzwoller 2008), so a pair a few\n"
+    "wavelengths long picks c(f) and not 1/(8 r/lambda) above it;\n"
+    "nearer than about a wavelength the far-field form fails, which is\n"
+    "what minlam= gates. Column by column the local maxima\n"
     "above amin= of the column's maximum are scored by their value\n"
     "times a Gaussian around the predicted velocity, the reference at\n"
     "first and then the last pick plus the reference's change, with\n"
@@ -2231,6 +2236,9 @@ static const char *const refs_pickdisp[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
     "Kastle, E., Soomro, R., Weemstra, C., Boschi, L., and Meier, T., 2016, Two-receiver measurements of phase velocity: cross-validation of ambient-noise and earthquake-based observations: Geophysical Journal International, 207, 1493-1512, doi:10.1093/gji/ggw341.",
     "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.",
+    "Yao, H., van der Hilst, R. D., and de Hoop, M. V., 2006, Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis: I. Phase velocity maps: Geophysical Journal International, 166, 732-744, doi:10.1111/j.1365-246X.2006.03028.x.",
+    "Lin, F.-C., Moschetti, M. P., and Ritzwoller, M. H., 2008, Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps: Geophysical Journal International, 173, 281-298, doi:10.1111/j.1365-246X.2008.03720.x.",
+    "Boschi, L., Weemstra, C., Verbeke, J., Ekstrom, G., Zunino, A., and Giardini, D., 2013, On measuring surface wave phase velocity from station-station cross-correlation of ambient signal: Geophysical Journal International, 192, 346-358, doi:10.1093/gji/ggs023.",
 };
 
 static const gb_param params_pickpanel[] = {

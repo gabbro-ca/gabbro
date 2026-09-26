@@ -3576,10 +3576,23 @@ def pd_volume(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.0, seed=1):
     return src, recs, f, w
 
 
-def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
+def j0_ref(x):
+    '''J0 from scipy when it imports, else pickdisp's own series, whose
+    zeros T3 holds to scipy's; tier 1 evaluates no Bessel function, so
+    either way the fixture shares nothing with the image.'''
+    try:
+        from scipy.special import j0
+        return j0(x)
+    except ImportError:
+        return pickdisp_module().bessel_j0(x)
+
+
+def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2,
+                 name='pd_vol_j0.rsf'):
     '''a diffuse-field pair: the symmetric correlation whose spectrum is
-    w(f) J0(2 pi f r / c(f)), the Bessel picture the fallback assumes.'''
-    pd = pickdisp_module()
+    w(f) J0(2 pi f r / c(f)) (Aki 1957), the physics both tiers read. its
+    causal branch carries the far-field phase -(k r - pi/4) (Lin,
+    Moschetti and Ritzwoller 2008), which a delayed pulse does not.'''
     rng = np.random.default_rng(seed)
     o1 = -(n1 // 2) * dt
     f = np.fft.rfftfreq(n1, dt)
@@ -3587,7 +3600,7 @@ def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
     m = (f >= band[0]) & (f <= band[1])
     w[m] = np.sin(np.pi * (f[m] - band[0]) / (band[1] - band[0])) ** 2
     c = cfun(f)
-    S = w * pd.bessel_j0(2 * np.pi * f * r / np.where(c > 0, c, 1.0))
+    S = w * j0_ref(2 * np.pi * f * r / np.where(c > 0, c, 1.0))
     S = S + noise * rng.standard_normal(len(f))
     u = np.fft.irfft(S, n1)                          # symmetric about index 0
     i0 = n1 // 2
@@ -3597,12 +3610,16 @@ def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
     vol = np.zeros((2, 2, n1), dtype='=f4')
     vol[0, 1] = tr
     vol[1, 0] = tr[::-1]
-    src = work / 'pd_vol_j0.rsf'
+    src = work / name
     write_input(src, vol, [
         rsf.Axis(n1, dt, o1, 'Lag', 's'),
         rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
         rsf.Axis(2, 1.0, 0.0, 'Master', None)])
-    return src
+    recs = work / 'pd_recs.rsf'
+    write_input(recs, np.array([[0.0, 0.0], [r, 0.0]], dtype='=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(2, 1.0, 0.0, 'Receiver', None)])
+    return src, recs, f, w
 
 
 def pd_ref(work, fr, vr, name='pd_ref.rsf'):
@@ -3617,7 +3634,17 @@ def test_pickdisp(build, work):
     pd = pickdisp_module()
     n1, dt, r = 2001, 0.004, 3000.0
     c0 = 1500.0
-    src, recs, f, w = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
+    ## T1 and T2 read the diffuse-field volume, whose causal branch has
+    ## the far-field phase -(k r - pi/4); the delayed pulse they read
+    ## before has none, so it agreed with an image that left the pi/4
+    ## out (first review 3.1). the tolerance stays one image sample: the
+    ## far-field form's next term (the Hankel expansion, Abramowitz and
+    ## Stegun 1964 sect. 9.2) leaves a phase of 1/(8x), x = 2 pi f r/c,
+    ## so a miss of c/(8x^2), under 0.1 m/s at 2 Hz and r = 3 km; the
+    ## band edge adds 0.3 m/s (measured); the pi/4 left out is c/(8 r f/c),
+    ## 45 m/s at 2 Hz, nine samples.
+    src, recs, f, w = pd_volume_j0(work, n1, dt, r, lambda f: np.full_like(f, c0),
+                                   noise=0.0, name='pd_vol_t1.rsf')
     ref = pd_ref(work, [1.0, 8.0], [c0, c0])
     out, po, zo = work / 'pd_out.rsf', work / 'pd_pairs.rsf', work / 'pd_zc.rsf'
     qo, to = work / 'pd_q.rsf', work / 'pd_tier.rsf'
@@ -3673,7 +3700,8 @@ def test_pickdisp(build, work):
 
     ## T2: dispersive, reference off by ten percent; then a full cycle off
     cf = lambda f: 1800.0 - 60.0 * f
-    src2, recs2, _, _ = pd_volume(work, n1, dt, r, cf)
+    src2, recs2, _, _ = pd_volume_j0(work, n1, dt, r, cf, noise=0.0,
+                                     name='pd_vol_t2.rsf')
     ref2 = pd_ref(work, [1.0, 8.0], [1.1 * cf(1.0), 1.1 * cf(8.0)], 'pd_ref2.rsf')
     p = run(build, 'pickdisp', f'recs={recs2}', f'ref={ref2}', 'fmin=2',
             'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', src2, out=out)
@@ -3749,9 +3777,8 @@ def test_pickdisp(build, work):
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
     ## D7: the distance in wavelengths, per frequency. r = 3000 m and
     ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
-    ## nothing for tier 1, while minlam2=1 lets the fallback in.
-    ## the T4 noise case rewrote the volume file; the clean one back.
-    src, recs, _, _ = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
+    ## nothing for tier 1, while minlam2=1 lets the fallback in, on
+    ## T1's diffuse-field volume.
     p = run(build, 'pickdisp', *args, 'minlam=6', src, out=out)
     if p.returncode == 0:
         got = read_output(out)[0]
@@ -3775,7 +3802,7 @@ def test_pickdisp(build, work):
 
     ## T6: the fallback forced on a diffuse-field (J0) pair, the picture
     ## the Bessel picker assumes; the one-sided T1 fixture is not one
-    srcj = pd_volume_j0(work, 8192, dt, r, cf)
+    srcj, _, _, _ = pd_volume_j0(work, 8192, dt, r, cf)
     refj = pd_ref(work, [1.0, 8.0], [1.05 * cf(1.0), 1.05 * cf(8.0)], 'pd_refj.rsf')
     p = run(build, 'pickdisp', f'recs={recs}', f'ref={refj}', 'fmin=2',
             'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=2', srcj,

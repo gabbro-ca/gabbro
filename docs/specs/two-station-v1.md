@@ -1,5 +1,23 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
+Updated 2026-09-26 07:56 MDT
+
+**Changed 2026-09-26 07:56 MDT, the first review's 3.1: tier 1's
+image carries the far-field $\pi/4$.** The causal branch of a
+diffuse-field correlation has the far-field phase $-(kr - \pi/4)$
+(Yao and others 2006; Lin, Moschetti and Ritzwoller 2008; Boschi
+and others 2013), and the image of sect. 3 item 3 modelled it as a
+pure delay, so every tier 1 pick sat $1/(8 r/\lambda)$ above $c(f)$:
+9 percent at $r/\lambda = 1.4$, 3 at 4, 0.2 at 54 (`n07` of the
+2026-09-26 review). The image now carries the term, and T1 and T2
+(sect. 4) read the diffuse-field $J_0$ volume in place of the
+delayed pulse, which had no $\pi/4$ and so agreed with the
+omission. On that volume the picks sit within 0.3 m/s of $c(f)$ at
+$r = 3$ km over 2 to 7 Hz; the residual is the next term of the
+Hankel expansion, a phase of $1/(8x)$ with $x = 2\pi f r / c$, so a
+velocity miss of $c/(8x^2)$, and grows toward a wavelength, where
+`minlam=` is the gate (D7).
+
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule, with real data holding the veto. **Later
 the same day: tier 1 landed; then, after the Wendian audit, tier 2
@@ -105,12 +123,15 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
    $$I(f, c) = \mathrm{Re}\!\left[\frac{S_c(f)}{|S_c(f)|}\,
-   e^{+i 2\pi f r / c}\right] \in [-1, 1],$$
+   e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
-   or above each grid point). A mode at $c(f)$ is a ridge of value
-   one; cycle-skipped aliases are ridges beside it, one cycle apart
-   in $1/c$.
+   or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
+   first review's 3.1) undoes the far-field phase of the causal
+   branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
+   at $c(f)$ is a ridge of value one at $c(f)$ and not
+   $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
+   beside it, one cycle apart in $1/c$.
 4. **The cycle jump** at $(f, v)$:
    $\Delta v = \big|v - 1/(1/(r f) + 1/v)\big|$, the velocity
    difference of one cycle in $r f / c$.
@@ -203,12 +224,17 @@ and a `qout=`-style quality for the fallback's picks is a follow-up
 Numpy constructions from sect. 3, `rtol=1e-6` where the tool does
 arithmetic the reference repeats, exact where it moves values:
 
-- **T1, a non-dispersive pair**: a band-limited pulse delayed by
-  $r/c_0$ on the causal side, mirrored acausally, through the tool
-  with a flat reference at $c_0$: the curve equals $c_0$ within one
-  velocity sample of the image across the band; `pairout=` holds
-  the pair's indices and coordinates exactly; the image the tool
-  built (recomputed in numpy) has a ridge of one at $c_0$.
+- **T1, a non-dispersive pair** (fixture changed 2026-09-26, the
+  first review's 3.1): the diffuse-field correlation whose
+  symmetric spectrum is $w(f)\,J_0(2\pi f r / c_0)$ (Aki 1957),
+  whose causal branch carries the far-field $\pi/4$ a delayed pulse
+  lacks, through the tool with a flat reference at $c_0$: the curve
+  equals $c_0$ within one velocity sample of the image across the
+  band, which holds because the residual of the far-field form,
+  $c/(8x^2)$, is under 0.1 m/s there and the band edge adds 0.3,
+  while the $\pi/4$ left out would miss by nine samples; `pairout=`
+  holds the pair's indices and coordinates exactly; the image the
+  tool built (recomputed in numpy) has a ridge near one at $c_0$.
 - **T2, a dispersive pair**: the same with $c(f)$ linear in $f$ and
   the reference offset by 10 percent: the curve tracks $c(f)$
   within two velocity samples; a reference offset by a full cycle
@@ -230,9 +256,9 @@ arithmetic the reference repeats, exact where it moves values:
   block name the header lacks refuse.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
-  noise (the Bessel picture the picker assumes; T1's one-sided
-  pulse is not one, its cosine zeros sit an eighth of a cycle off
-  the Bessel zeros) through `tier=2` with a reference 5 percent
+  noise (the Bessel picture the picker assumes; a one-sided
+  delayed pulse is not one, its cosine zeros sit an eighth of a
+  cycle off the Bessel zeros) through `tier=2` with a reference 5 percent
   off: the curve is within 2 percent of $c(f)$ wherever picked and
   covers at least a third of the band (the picker's early exit
   keeps the first curve that matches the reference's shape, which
@@ -274,7 +300,10 @@ tomography that consumes the curves (item 5).
                 1493-1512, doi:10.1093/gji/ggw341;
                 the per-pair image after Girard (2026), unpublished
                 design, and Aki (1957), Bull. Earthq. Res. Inst.
-                35:415-456.
+                35:415-456; its far-field phase after Lin, Moschetti
+                and Ritzwoller (2008), Geophysical Journal
+                International 173(1):281-298,
+                doi:10.1111/j.1365-246X.2008.03720.x.
 
 That is tier 1's and the tool's header. Tier 2's picker carries
 
@@ -288,16 +317,31 @@ sweeps are the maintainer's own.
 
 ## 7. Papers
 
+- Abramowitz, M. and Stegun, I. A. (1964). Handbook of Mathematical
+  Functions. National Bureau of Standards, sect. 9.2 (the Hankel
+  asymptotic expansion).
 - Aki, K. (1957). Space and time spectra of stationary stochastic
   waves, with special reference to microtremors. Bull. Earthq. Res.
   Inst. 35, 415-456.
+- Boschi, L., Weemstra, C., Verbeke, J., Ekström, G., Zunino, A. and
+  Giardini, D. (2013). On measuring surface wave phase velocity from
+  station-station cross-correlation of ambient signal. GJI 192(1),
+  346-358. doi:10.1093/gji/ggs023.
 - Kästle, E., Soomro, R., Weemstra, C., Boschi, L. and Meier, T.
   (2016). Two-receiver measurements of phase velocity:
   cross-validation of ambient-noise and earthquake-based
   observations. GJI 207(3), 1493-1512. doi:10.1093/gji/ggw341.
+- Lin, F.-C., Moschetti, M. P. and Ritzwoller, M. H. (2008). Surface
+  wave tomography of the western United States from ambient seismic
+  noise: Rayleigh and Love wave phase velocity maps. GJI 173(1),
+  281-298. doi:10.1111/j.1365-246X.2008.03720.x.
 - Magrini, F., Lauro, S., Kästle, E. and Boschi, L. (2022).
   Surface-wave tomography using SeisLib. GJI 231(2), 1011-1030.
   doi:10.1093/gji/ggac236.
+- Yao, H., van der Hilst, R. D. and de Hoop, M. V. (2006).
+  Surface-wave array tomography in SE Tibet from ambient seismic
+  noise and two-station analysis: I. Phase velocity maps. GJI
+  166(2), 732-744. doi:10.1111/j.1365-246X.2006.03028.x.
 
 ## 8. Decisions taken here, and what is flagged
 
