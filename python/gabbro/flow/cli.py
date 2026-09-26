@@ -651,7 +651,17 @@ def cmd_repro(args):
 
 def cmd_orphans(args):
     '''walk GB_DATAPATH, invert every mirrored binary to its header, and
-    say which are stale. no flow file: the mirror is the record.'''
+    say which are stale. no flow file: the mirror is the record.
+
+    --remove never trusts the mirror alone (ADR 0013, amendment of
+    2026-09-26; review 2026-09-26, E14): it first reads every header
+    under the current working tree for its in=, keeps any stale
+    binary one of them names (a header moved to another directory
+    keeps an absolute in= and still reads its binary), and prints
+    what would go; only --yes deletes it.'''
+    if args.yes and not args.remove:
+        print('--yes confirms --remove; give both', file=sys.stderr)
+        return 2
     root = Path(args.root) if args.root else datapath.root()
     if root is None:
         print('no GB_DATAPATH set and no --root given', file=sys.stderr)
@@ -681,17 +691,42 @@ def cmd_orphans(args):
     tot = sum(n for _, _, _, n in stale)
     print(f'{len(ok)} binaries in place, {len(stale)} stale '
           f'({datapath.human(tot)}), {len(other)} other, under {root}')
-    if args.remove:
-        n = 0
-        for b, _, _, _ in stale:
-            try:
-                b.unlink()
-                n += 1
-            except OSError as exc:
-                print(f'cannot remove {b}: {exc}', file=sys.stderr)
-        print(f'removed {n} stale binaries')
-    elif stale:
-        print('gb orphans --remove deletes the stale ones and nothing else')
+    if not args.remove:
+        if stale:
+            print('gb orphans --remove lists what would go, and --remove '
+                  '--yes deletes it')
+        return 0
+    here         = Path.cwd()
+    named, count = datapath.named_binaries(here)
+    print(f'read {count} header(s) under {here} for their in=')
+    doomed = []
+    for b, _, _, n in stale:
+        try:
+            hdr = named.get(b.resolve())
+        except OSError:
+            hdr = None
+        if hdr is None:
+            doomed.append((b, n))
+            continue
+        print(f'{"kept":10s} {datapath.human(n):>8s}  {b}')
+        print(f'{"":10s} {"":8s}  {"named by:":17s} {hdr}')
+    size = datapath.human(sum(n for _, n in doomed))
+    if not args.yes:
+        for b, n in doomed:
+            print(f'{"would go":10s} {datapath.human(n):>8s}  {b}')
+        print(f'{len(doomed)} stale binaries would be removed ({size}); '
+              f'gb orphans --remove --yes removes them')
+        return 0
+    gone = 0
+    for b, n in doomed:
+        try:
+            b.unlink()
+        except OSError as exc:
+            print(f'cannot remove {b}: {exc}', file=sys.stderr)
+            continue
+        gone += 1
+        print(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
+    print(f'removed {gone} stale binaries')
     return 0
 
 
@@ -811,7 +846,12 @@ def main(argv=None):
     p.add_argument('--root', default=None,
                    help='the mirror root (default: $GB_DATAPATH)')
     p.add_argument('--remove', action='store_true',
-                   help='delete the stale binaries, and only those')
+                   help='list the stale binaries no header under the '
+                        'current directory names, which --yes deletes; '
+                        'a binary any readable header names is kept')
+    p.add_argument('--yes', action='store_true',
+                   help='with --remove: delete what it lists, and only '
+                        'that')
     p.add_argument('--json', action='store_true')
     p.set_defaults(fn=cmd_orphans)
 

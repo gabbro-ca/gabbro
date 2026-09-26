@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-26 10:13 MDT
+Updated 2026-09-26 10:59 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -479,8 +479,10 @@ orphan         1.6K  $GB_DATAPATH$PWD/.gabbro/repro-20260926-155027/out/stack.rs
 ```
 <!-- expect: header gone: -->
 
-`gb orphans --remove` deletes them, with every other stale binary
-under `GB_DATAPATH` (`docs/guide/data-model.md`).
+`gb orphans --remove` lists them, with every other stale binary
+under `GB_DATAPATH` that no header under the current directory
+names, and `gb orphans --remove --yes` deletes what it lists
+(`docs/guide/data-model.md`).
 
 ### Containment
 

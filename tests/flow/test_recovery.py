@@ -31,7 +31,9 @@ stale: orphan (header gone), detached (header now names another
 binary), plus what is under the root and should not be (a header:
 misplaced; anything else: foreign), and what is in use at the wrong
 mirror path (renamed: a header beside the inverted path names the
-binary). --remove deletes the stale ones and only those. gb lineage draws the ancestry of one file from its
+binary). --remove lists the stale ones no header under the working
+tree names, and --remove --yes deletes those and only those. gb
+lineage draws the ancestry of one file from its
 provenance sidecars, falling back to the header's history line, with
 the same renderers gb plan uses.
 
@@ -156,7 +158,8 @@ def main():
           p.stdout)
 
     ## the header goes: the binary is an orphan, named with its size
-    ## and the header it belonged to; --remove takes it and only it.
+    ## and the header it belonged to; --remove lists it, and --remove
+    ## --yes takes it and only it (review 2026-09-26, E14).
     spikes.unlink()
     p = run('orphans')
     check('a binary whose header is gone is an orphan',
@@ -166,8 +169,43 @@ def main():
     check('orphans says how to remove', '--remove' in p.stdout, p.stdout)
     check('orphans without --remove removes nothing', len(binaries()) == 1)
     p = run('orphans', '--remove')
-    check('orphans --remove takes the orphan',
+    check('orphans --remove without --yes is a dry run naming what '
+          'would go', 'would go' in p.stdout and str(mirrored[0]) in p.stdout
+          and '--yes' in p.stdout and len(binaries()) == 1, p.stdout)
+    run('orphans', '--yes', expect=2)
+    check('--yes alone removes nothing', len(binaries()) == 1)
+    p = run('orphans', '--remove', '--yes')
+    check('orphans --remove --yes takes the orphan',
           'removed 1 stale' in p.stdout and not binaries(), p.stdout)
+
+    ## a split header moved to another directory keeps its absolute
+    ## in= and reads its binary, which the mirror calls an orphan: the
+    ## index of every header under the working tree names it, so
+    ## --remove --yes keeps it (review 2026-09-26, E14), in a
+    ## dot-directory too.
+    (work / 'a').mkdir()
+    (work / 'b' / '.deep').mkdir(parents=True)
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'a' / 'x.rsf')
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'a' / 'y.rsf')
+    (work / 'a' / 'x.rsf').rename(work / 'b' / 'x.rsf')
+    (work / 'a' / 'y.rsf').rename(work / 'b' / '.deep' / 'y.rsf')
+    p = run('orphans')
+    check('the mirror alone calls a moved header\'s binary an orphan',
+          '2 stale' in p.stdout, p.stdout)
+    p = run('orphans', '--remove', '--yes')
+    check('--remove --yes keeps a binary a moved header names',
+          'removed 0 stale' in p.stdout and len(binaries()) == 2
+          and p.stdout.count('named by') == 2
+          and str((work / 'b' / 'x.rsf').resolve()) in p.stdout, p.stdout)
+    for hdr in (work / 'b' / 'x.rsf', work / 'b' / '.deep' / 'y.rsf'):
+        p = run('attr', str(hdr))
+        check(f'the moved header {hdr.name} still reads its binary',
+              p.returncode == 0, p.stderr)
+    shutil.rmtree(work / 'a')
+    shutil.rmtree(work / 'b')
+    p = run('orphans', '--remove', '--yes')
+    check('with the moved headers gone their binaries go',
+          'removed 2 stale' in p.stdout and not binaries(), p.stdout)
 
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong
@@ -180,13 +218,13 @@ def main():
           'renamed' in p.stdout and 'header renamed' in p.stdout
           and str(moved.resolve()) in p.stdout and '0 stale' in p.stdout,
           p.stdout)
-    p = run('orphans', '--remove')
+    p = run('orphans', '--remove', '--yes')
     check('orphans --remove leaves a renamed header\'s binary alone',
           'removed 0 stale' in p.stdout and len(binaries()) == 1, p.stdout)
     p = run('in', str(moved))
     check('the renamed header still opens', p.returncode == 0, p.stderr)
     moved.unlink()
-    run('orphans', '--remove')
+    run('orphans', '--remove', '--yes')
     check('after the rename is undone the binary is gone', not binaries())
 
     ## the header is rewritten packed: the old binary is detached,
@@ -197,7 +235,7 @@ def main():
     check('a binary its header no longer names is detached',
           'detached' in p.stdout and 'header elsewhere' in p.stdout
           and '1 stale' in p.stdout, p.stdout)
-    p = run('orphans', '--remove')
+    p = run('orphans', '--remove', '--yes')
     check('orphans --remove takes the detached binary',
           'removed 1 stale' in p.stdout and not binaries(), p.stdout)
     check('the packed header is untouched', spikes.exists()
@@ -225,12 +263,12 @@ def main():
               'stale' in p.stdout and '0 stale' in p.stdout
               and not line.startswith(('unreadable', 'detached')),
               p.stdout)
-        p = run('orphans', '--remove')
+        p = run('orphans', '--remove', '--yes')
         check(f'--remove leaves a header with {label} in= its binary',
               'removed 0 stale' in p.stdout and len(binaries()) == 1,
               p.stdout)
         hdr.unlink()
-        run('orphans', '--remove')
+        run('orphans', '--remove', '--yes')
     check('the in= parsing headers are cleared away', not binaries())
 
     ## what is under the root and should not be: a header is work in
@@ -251,7 +289,7 @@ def main():
     check('the in-place binary is still counted',
           '1 binaries in place, 0 stale' in p.stdout and '2 other' in p.stdout,
           p.stdout)
-    p = run('orphans', '--remove')
+    p = run('orphans', '--remove', '--yes')
     check('--remove with nothing stale removes nothing',
           'removed 0 stale' in p.stdout and (root / 'notes.txt').exists()
           and (root / 'work.rsf').exists(), p.stdout)

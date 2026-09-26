@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-09-26 09:58 MDT
+Updated 2026-09-26 10:59 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
@@ -150,10 +150,13 @@ This is the practice the layout exists for. Four points:
    questions.** `gbin x.rsf` says where one file's binary is (`in=`).
    `gb orphans` walks `GB_DATAPATH`, inverts every binary to the
    header it belongs to, and lists the ones whose header is gone or
-   now points elsewhere, with sizes; `gb orphans --remove` deletes
-   those and nothing else. `gb lineage x.rsf` says how a file was
-   made, from its provenance sidecars. None of the three needs a
-   flow file.
+   now points elsewhere, with sizes; `gb orphans --remove` first
+   reads every header under the current directory for its `in=`,
+   keeps any binary one of them names (a header moved to another
+   directory still reads its binary), and lists what would go;
+   `gb orphans --remove --yes` deletes that and nothing else.
+   `gb lineage x.rsf` says how a file was made, from its provenance
+   sidecars. None of the three needs a flow file.
 
 `binary=beside` is the rare escape for a header and binary that
 must sit side by side; a packed file is the better answer whenever
