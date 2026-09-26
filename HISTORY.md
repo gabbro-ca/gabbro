@@ -82,6 +82,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `36a31bb` (2026-09-26) Merge fix-slurm-real: the real-slurm suite reads the jobs file as it now is
+- `a3ad504` (2026-09-26) tests: the real-slurm suite reads the jobs file's jobs, not the whole record
 - `96b640b` (2026-09-26) docs: phase 8 progress records gb repro and its run on the WA DNR synthetic
 - `5243de8` (2026-09-26) Merge phase8-repro: gb repro reruns a flow in a scratch tree and holds it to its sidecars
 - `2a7b2cd` (2026-09-26) check_hardcoded_name: the temporary CLAUDE.md is allowed, as check_no_m8r allows it
