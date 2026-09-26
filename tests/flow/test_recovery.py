@@ -312,6 +312,20 @@ def main():
           'header history, no sidecar' in p.stdout
           and 'window' in p.stdout and 'seed.rsf' in p.stdout, p.stdout)
 
+    ## a parameter value holding ' < ' (review 2026-09-26, E27): the
+    ## input list is what follows the last ' < ' that reads as names.
+    expr = fdir / 'expr.rsf'
+    expr.write_bytes(
+        b'# math 0.0.0 expr="a < b" < seed.rsf\n'
+        b'# clip 0.0.0 clip:1 < -\n'
+        b'n1=6\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+        b'\x0c\x0c\x04' + struct.pack('<6f', *range(1, 7)))
+    p = run('lineage', 'expr.rsf', cwd=fdir)
+    heads = [l.split()[0] for l in p.stdout.splitlines()]
+    check('lineage reads the input past a parameter holding " < "',
+          heads == ['seed.rsf', 'expr.rsf'] and 'math|clip' in p.stdout,
+          p.stdout)
+
     p = run('lineage', 'seed.rsf', cwd=fdir)
     check('a raw file is one line, raw', p.stdout.strip().count('\n') == 0
           and 'raw' in p.stdout, p.stdout)

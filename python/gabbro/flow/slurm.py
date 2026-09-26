@@ -619,9 +619,13 @@ def worker(flowfile, workdir, task_name):
                'wall_ms':     wall_ms,
                'started':     time.strftime('%Y-%m-%dT%H:%M:%SZ',
                                             time.gmtime(t0))}
+        ## the temp name carries the pid: two workers with one key (a
+        ## resubmission racing its predecessor) must not interleave
+        ## their writes into one file the driver then discards as
+        ## invalid, losing both completions (review 2026-09-26, E23).
         pend = workdir / 'pending'
         pend.mkdir(parents=True, exist_ok=True)
-        tmpf = pend / f'.{rec["key"]}.tmp'
+        tmpf = pend / f'.{rec["key"]}.{os.getpid()}.tmp'
         tmpf.write_text(json.dumps(rec, sort_keys=True, indent=1,
                                    default=str) + '\n')
         os.replace(tmpf, pend / f'{rec["key"]}.json')

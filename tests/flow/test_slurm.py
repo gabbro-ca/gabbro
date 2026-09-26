@@ -587,6 +587,30 @@ def body(root):
           ['w-0', 'w-2'] and '#SBATCH --array=0-1\n' in
           Path('.gabbro/slurm/w@0.sb').read_text())
 
+    ## the worker's temp record carries its pid (review 2026-09-26,
+    ## E23): two workers with one key must never share a temp name.
+    work, flowfile = fresh(root, 'tmpname')
+    load_flow(flowfile, '.gabbro')
+    from gabbro.flow import slurm as slurm_mod
+    moved = []
+    real_replace = slurm_mod.os.replace
+
+    def spy_replace(src, dst):
+        moved.append(Path(src).name)
+        return real_replace(src, dst)
+
+    slurm_mod.os.replace = spy_replace
+    try:
+        worker(flowfile, '.gabbro', 'a')
+    finally:
+        slurm_mod.os.replace = real_replace
+    check('the worker\'s temp record name carries the pid',
+          len(moved) == 1 and moved[0].startswith('.')
+          and moved[0].endswith(f'.{os.getpid()}.tmp'), repr(moved))
+    check('the record lands under its key',
+          len(list(Path('.gabbro/pending').glob('*.json'))) == 1
+          and not list(Path('.gabbro/pending').glob('.*.tmp')))
+
     ## the module entry point, as a job script would call it.
     work, flowfile = fresh(root, 'entry')
     load_flow(flowfile, '.gabbro')

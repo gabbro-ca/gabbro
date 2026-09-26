@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a553575` (2026-09-26) engine: an action's exception is one line naming the task
 - `326baa0` (2026-09-26) engine: a18 at the header cap, a15b and a16b hold their fixes
 - `6329674` (2026-09-26) engine: take over a dead lock by rename, so one run wins the race
 - `924045e` (2026-09-26) engine: gb why follows the producer by the graph, not by prose
