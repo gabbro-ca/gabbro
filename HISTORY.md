@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7ff0a30` (2026-09-26) tests: e16 reports the refusal it asked for instead of reading a file
 - `ec1619f` (2026-09-26) engine: make check runs the whole gate, and skipped checks say so
 - `599d581` (2026-09-26) engine: probe MaxArraySize, quote #SBATCH values, amend sidecars by rename
 - `b7d45ee` (2026-09-26) engine: gb run --executor slurm plans against the queue as well
