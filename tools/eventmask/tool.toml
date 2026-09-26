@@ -52,8 +52,11 @@ multiplies every trace of the window, and maskout= writes it, one
 trace per window, so a panel can show what went. A quiet window
 loses its loudest pct= percent like any other; that is the
 published method. pct=0 and a window shorter than twice len= are
-refused. The whole volume is held in memory, and the masks
-beside it. Float data only; run dd first for anything else.
+refused. The input streams a window at a time: a file is read
+twice, a block of traces each time, once for the stack and once
+for the mask, so only a few traces are in memory; a pipe, which
+cannot be read twice, holds one window whole in memory. Float
+data only; run dd first for anything else.
 """
 
 references = [

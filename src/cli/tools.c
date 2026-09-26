@@ -111,9 +111,12 @@ static const char desc_agc[] =
     "edge sample is judged by the neighbours it has, never by mirrored\n"
     "or repeated ones. Where the window holds only zeros the output is\n"
     "zero, not inf. At least one rect must be 2 or more; a window\n"
-    "wider than its axis is refused. The whole input is held in\n"
-    "memory, with two double arrays beside it, twenty bytes per\n"
-    "sample. Float data only; run dd first for anything else.\n";
+    "wider than its axis is refused. The input streams. With rect1\n"
+    "alone it is held a block of traces at a time; a window on a\n"
+    "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
+    "with two running sums in double, twenty bytes a sample, so\n"
+    "memory grows with rectk and not with the length of axis k.\n"
+    "Float data only; run dd first for anything else.\n";
 static const char *const usage_agc[] = {
     "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",
@@ -336,7 +339,8 @@ static const char desc_clip[] =
     "other side untouched. One grammar per call: clip= with lower= or\n"
     "upper= is refused, as is a lower above the upper, and a call with\n"
     "neither says nothing and is refused. Float data only; run dd\n"
-    "first for anything else. The whole input is held in memory.\n";
+    "first for anything else. The input streams through 65536\n"
+    "samples at a time, so it may be larger than memory.\n";
 static const char *const usage_clip[] = {
     "" GB_CLI_PREFIX "clip clip=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "clip lower=... [upper=...] < in.rsf > out.rsf",
@@ -750,8 +754,9 @@ static const char desc_deburst[] =
     "magnitude of the trace's real-to-complex spectrum, gains each bin,\n"
     "and transforms back with the phase untouched; one pass is exact\n"
     "there, and niter= is ignored. domain= must be given. Axis 1\n"
-    "needs at least two samples. The whole input is held in memory.\n"
-    "Float data only; run dd first for anything else.\n";
+    "needs at least two samples. Traces stream through a block at\n"
+    "a time, so the input may be larger than memory. Float data\n"
+    "only; run dd first for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
@@ -1221,8 +1226,11 @@ static const char desc_eventmask[] =
     "trace per window, so a panel can show what went. A quiet window\n"
     "loses its loudest pct= percent like any other; that is the\n"
     "published method. pct=0 and a window shorter than twice len= are\n"
-    "refused. The whole volume is held in memory, and the masks\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "refused. The input streams a window at a time: a file is read\n"
+    "twice, a block of traces each time, once for the stack and once\n"
+    "for the mask, so only a few traces are in memory; a pipe, which\n"
+    "cannot be read twice, holds one window whole in memory. Float\n"
+    "data only; run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
@@ -1472,8 +1480,10 @@ static const char desc_gain[] =
     "loud and raises the quiet. Where t is zero or negative, a nonzero\n"
     "tpow gains the sample to zero rather than to inf or nan. A call\n"
     "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
-    "is an exponent that is nan or inf. The whole input is held in\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "is an exponent that is nan or inf. The input streams through\n"
+    "65536 samples at a time, beside one trace's factors, so it may\n"
+    "be larger than memory. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",

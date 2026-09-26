@@ -16,7 +16,8 @@ asymmetric range or a one-sided one; either alone leaves the
 other side untouched. One grammar per call: clip= with lower= or
 upper= is refused, as is a lower above the upper, and a call with
 neither says nothing and is refused. Float data only; run dd
-first for anything else. The whole input is held in memory.
+first for anything else. The input streams through 65536
+samples at a time, so it may be larger than memory.
 
 ## Inputs
 

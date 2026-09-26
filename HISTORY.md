@@ -82,6 +82,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e687dc5` (2026-09-26) deburst: stream a block of traces instead of holding the cube (T10, ruling 5)
+- `00909c6` (2026-09-26) eventmask: stream a window at a time, a file read twice (T10, ruling 5)
+- `f257c9e` (2026-09-26) agc: stream a block of traces, or a sliding slab, not the cube (T10, ruling 5)
+- `033ff07` (2026-09-26) gain: stream a chunk at a time instead of holding the cube (T10, ruling 5)
 - `8520357` (2026-09-26) Merge records-followups: the follow-ups recorded, rulings 33 to 39 asked
 - `6a9145c` (2026-09-26) docs: the triage and the progress log record the follow-ups and rulings 33 to 39
 - `715a725` (2026-09-26) Merge observe-fixes: velocity_analysis says why the scan's highest sample sits off t0
@@ -89,6 +93,7 @@ Newest entries appear at the top of each section.
 - `c5968ca` (2026-09-26) Merge fixtures-suite: offgather's independent line, the review fixtures in make check, the codegen probes in a scratch tree
 - `8e8a316` (2026-09-26) Merge fix-discard-device: a refused output that is a pipe or a device is left in place
 - `4ac3c0a` (2026-09-26) libgb: a refused output that is a pipe or a device is left in place
+- `915d5ec` (2026-09-26) clip: stream a chunk at a time instead of holding the cube (T10, ruling 5)
 - `2a7a305` (2026-09-26) reviews: the codegen probes run in a scratch worktree, never the tree given
 - `6dbb016` (2026-09-26) tests: the review's independent fixtures run in make check and ci
 - `35b4436` (2026-09-26) tests: offgather gets an independent line, worked by hand
