@@ -122,6 +122,14 @@ int gb_tool_scale(int argc, char **argv)
         goto done;
     }
 
+    for (ax = 1; ax <= axis; ax++) {
+        if (gb_axis_get(in, ax).n == 0) {
+            fprintf(stderr, "scale: axis %d is empty, so there is no block to normalize\n", ax);
+            rc = 1;
+            goto done;
+        }
+    }
+
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("scale", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("scale"), &a, 1, &e) != 0) {

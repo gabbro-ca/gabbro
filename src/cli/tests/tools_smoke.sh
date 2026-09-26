@@ -988,6 +988,11 @@ check "scale refuses a constant and a normalization together" "1" \
     "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "scale rejects an axis the input lacks" "1" \
     "$("$GB"scale axis=5 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# an empty axis inside the block is refused before the output opens.
+printf 'n1=0\nn2=3\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/sc_empty.rsf"
+refuses "scale axis=1 refuses an empty axis 1" "scale: axis 1 is empty" \
+    "$WORK/sc_empty.rsf" scale axis=1
 
 # ---- add -----------------------------------------------------------
 check "add sums element by element" \
@@ -1125,6 +1130,15 @@ check "rotate leaves the header alone" \
     "$("$GB"rotate rot1=1 < "$WORK/a.rsf" | "$GB"in | sed -n 4p)"
 check "rotate rejects an axis the input lacks" "1" \
     "$("$GB"rotate rot5=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# an empty axis is refused before the wrap takes its modulus.
+printf 'n1=0\nn2=3\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/rot_empty1.rsf"
+printf 'n1=3\nn2=0\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/rot_empty2.rsf"
+refuses "rotate refuses an empty axis 1" "rotate: the input holds nothing" \
+    "$WORK/rot_empty1.rsf" rotate rot1=1
+refuses "rotate refuses an empty axis 2" "rotate: the input holds nothing" \
+    "$WORK/rot_empty2.rsf" rotate rot1=1
 
 # ---- sort ----------------------------------------------------------
 # input-4 makes the values -3..2, so magnitude and sign differ.

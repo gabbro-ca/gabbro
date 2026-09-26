@@ -259,7 +259,10 @@ class RsfFile:
             raise RsfError(f'{path}: esize={stated} disagrees with '
                            f'{self.data_format}, {self.dtype.itemsize} bytes '
                            f'per element')
-        self.esize = stated if stated and stated > 0 else self.dtype.itemsize
+        if self.data_format == 'ascii_float':
+            self.esize = 0
+        else:
+            self.esize = stated if stated and stated > 0 else self.dtype.itemsize
 
         self._inline_offset = inline
         self._binary_path  = None if inline is not None else self._binary_file()

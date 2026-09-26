@@ -82,6 +82,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b5b2472` (2026-09-26) docs: the triage records u02 and the ascii esize fixed
+- `b71bac4` (2026-09-26) rsf: the python reader gives ascii_float no element width, as the C reader does
+- `0f4d0c2` (2026-09-26) rotate, scale: refuse an empty axis before dividing by it (u02)
 - `e66bf33` (2026-09-26) Merge progress-rulings: the progress record after the rulings
 - `bc179a7` (2026-09-26) docs: progress records the rulings merged and the guide fix
 - `5bd1e8e` (2026-09-26) Merge fix-guide-pathlib: the rebuild guide passes under python 3.13
