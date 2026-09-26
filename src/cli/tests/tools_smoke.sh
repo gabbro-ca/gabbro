@@ -391,6 +391,47 @@ check "dd through a redirect exits nonzero on a short pipe" "1" \
 check "and leaves nothing" "absent" \
     "$(test -e "$WORK/rz_redir.rsf" && echo present || echo absent)"
 
+# the tools that read the whole cube before the first output byte
+# (the internal review of 2026-09-26, T10; ruling 5) now stream. each
+# is fed a pipe declaring 2e15 floats, past any address space, of
+# which 4 MiB arrive: a whole-cube tool says "out of memory" at once
+# and writes nothing, a streaming one writes what arrived and then
+# refuses the short stream. the tool runs under a 1 GiB address-space
+# cap wherever the build starts under one; a sanitizer build reserves
+# terabytes of shadow, cannot, and runs uncapped.
+if [ -n "$PY" ]; then
+streams() {
+    # streams <n1,n2,...> <tool> [args...]: the exit status, whether
+    # output began before the refusal, and the refusal's first line.
+    "$PY" -c '
+import resource, subprocess, sys
+dims, argv = sys.argv[1].split(","), sys.argv[2:]
+keys = "".join("n%d=%s\n" % (i + 1, n) for i, n in enumerate(dims))
+head = (keys + "esize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n\n").encode()
+cap  = 1 << 30
+def capped():
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    except (ValueError, OSError):
+        pass
+fits = subprocess.run([argv[0], "--version"], capture_output=True,
+                      preexec_fn=capped).returncode == 0
+p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                     stderr=subprocess.PIPE, preexec_fn=capped if fits else None)
+out, err = p.communicate(head + b"\x0c\x0c\x04" + bytes(4 << 20))
+sep = out.find(b"\x0c\x0c\x04")
+err = err.decode().splitlines()
+print(p.returncode, "began" if 0 <= sep < len(out) - 3 else "silent",
+      err[0] if err else "")
+' "$@"
+}
+check "clip streams a pipe past any address space" \
+    "1 began clip: the input ended early" \
+    "$(streams 1000000,2000000000 "$GB"clip clip=0.5)"
+else
+    skips=$((skips + 1))
+fi
+
 # a shape whose product overflows int64 is a refusal before the output
 # exists, not a header the reader computes as -1 over whatever was
 # written; a grown axis past INT_MAX likewise; an empty axis keeps its
