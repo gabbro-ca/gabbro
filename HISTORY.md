@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2133400` (2026-09-26) docs: record the numerical-tools merge in the triage and HISTORY
 - `95d838a` (2026-09-26) Merge fix-ctools: the numerical C tools refuse the values they cannot use
 - `318349d` (2026-09-26) tools: float-to-int conversions of a parameter or header saturate
 - `34be80a` (2026-09-26) tools: say in each description what the tool holds in memory
