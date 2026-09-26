@@ -49,6 +49,17 @@ static const char *num(char *buf, double v)
     return buf;
 }
 
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "threshold: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
 int gb_tool_threshold(int argc, char **argv)
 {
     gb_args   a;
@@ -98,6 +109,10 @@ int gb_tool_threshold(int argc, char **argv)
         goto done;
     }
     value = gbcli_float(&a, "value", 0.0);
+    if (need_finite("value", value)) {
+        rc = 1;
+        goto done;
+    }
     if (value < 0.0) {
         char b1[GB_NUM_MAX];
 

@@ -1148,6 +1148,11 @@ check "gain tpow zeroes nonpositive t" \
     "$("$GB"spike n1=3 o1=-1 d1=1 | "$GB"gain tpow=2 | "$GB"disfil)"
 check "gain refuses a gain of nothing" "1" \
     "$("$GB"spike n1=4 | "$GB"gain > /dev/null 2>&1; echo $?)"
+# a nan exponent passed "changes nothing" and wrote an all-nan output.
+refuses "gain refuses tpow=nan" "gain: tpow=nan is not finite" \
+    "$WORK/a.rsf" gain tpow=nan
+refuses "gain refuses epow=inf" "gain: epow=inf is not finite" \
+    "$WORK/a.rsf" gain epow=inf
 
 # ---- clip ----------------------------------------------------------
 # the ramp 0 1 2 3 (gain tpow=1 on ones) against each grammar.
@@ -1183,6 +1188,8 @@ check "threshold refuses value=0" "1" \
     "$("$GB"spike n1=3 | "$GB"threshold value=0 > /dev/null 2>&1; echo $?)"
 check "threshold refuses a missing value=" "1" \
     "$("$GB"spike n1=3 | "$GB"threshold mode=soft > /dev/null 2>&1; echo $?)"
+refuses "threshold refuses value=nan" "threshold: value=nan is not finite" \
+    "$WORK/a.rsf" threshold value=nan
 
 # ---- mutter --------------------------------------------------------
 # t = 0 1 2 3 down, x = 0 1 2 across, all ones: the line t = x kills
@@ -1203,6 +1210,11 @@ check "mutter refuses a 1-D input" "1" \
     "$("$GB"spike n1=4 | "$GB"mutter t0=1 > /dev/null 2>&1; echo $?)"
 check "mutter refuses slope= with v0=" "1" \
     "$("$GB"spike n1=4 n2=2 | "$GB"mutter slope=1 v0=2 > /dev/null 2>&1; echo $?)"
+# a nan line muted everything (t - nan is never at or after zero).
+refuses "mutter refuses t0=nan" "mutter: t0=nan is not finite" \
+    "$WORK/a.rsf" mutter t0=nan
+refuses "mutter refuses v0=inf" "mutter: v0=inf is not finite" \
+    "$WORK/a.rsf" mutter v0=inf
 
 # ---- resamp --------------------------------------------------------
 # the ramp 0 1 2 at half the interval: linear interpolation fills
@@ -1572,6 +1584,8 @@ check "pwd refuses two slopes" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"pwd p=1 dip=x.rsf > /dev/null 2>&1; echo $?)"
 check "pwd refuses a 1-D input" "1" \
     "$("$GB"spike n1=6 | "$GB"pwd p=1 > /dev/null 2>&1; echo $?)"
+refuses "pwd refuses p=nan" "pwd: p=nan is not finite" \
+    "$WORK/win8.rsf" pwd p=nan
 
 # ---- dip -----------------------------------------------------------
 # on the ramp t - 0.5 x the gauss-newton step is exact: one pass
@@ -1587,6 +1601,9 @@ refuses "dip refuses a box wider than the panel" "dip: rect1=5 rect2=1 puts a 9 
     "$WORK/a.rsf" dip
 refuses "dip refuses rect1=2147483647" "dip: rect1=2147483647 rect2=1 puts a" \
     "$WORK/win8.rsf" dip rect1=2147483647
+# p0=nan passed "outside |p| <= pmax" and wrote an all-nan slope field.
+refuses "dip refuses p0=nan" "dip: p0=nan is not finite" \
+    "$WORK/win8.rsf" dip rect1=2 p0=nan
 check "dip refuses a start outside the cap" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"dip p0=3 pmax=2 > /dev/null 2>&1; echo $?)"
 check "dip refuses a 1-D input" "1" \
@@ -1606,6 +1623,8 @@ check "pwsmooth refuses a smoother with no slope" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"pwsmooth > /dev/null 2>&1; echo $?)"
 check "pwsmooth refuses rect=1" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"pwsmooth p=0 rect=1 > /dev/null 2>&1; echo $?)"
+refuses "pwsmooth refuses p=nan" "pwsmooth: p=nan is not finite" \
+    "$WORK/win8.rsf" pwsmooth p=nan
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \

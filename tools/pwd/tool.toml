@@ -77,7 +77,7 @@ refuses = true
 name = "p"
 type = "float"
 default = "none"
-doc  = "one grid slope for the whole panel, in time samples per trace"
+doc  = "one grid slope for the whole panel, in time samples per trace; nan or inf is refused"
 
 [[param]]
 name = "dip"

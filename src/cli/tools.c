@@ -884,7 +884,9 @@ static const char desc_dip[] =
     "has no residual of its own and carries its neighbour's slope.\n"
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
-    "method; p0= is where to say what you know. Axes beyond the\n"
+    "method; p0= is where to say what you know. A start outside\n"
+    "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
+    "Axes beyond the\n"
     "second index panels. Float data only; run dd first for anything\n"
     "else.\n";
 static const char *const usage_dip[] = {
@@ -1371,8 +1373,9 @@ static const char desc_gain[] =
     "usual spherical-divergence correction, gpow=0.5 compresses the\n"
     "loud and raises the quiet. Where t is zero or negative, a nonzero\n"
     "tpow gains the sample to zero rather than to inf or nan. A call\n"
-    "with tpow=0 epow=0 gpow=1 changes nothing and is refused. Float\n"
-    "data only; run dd first for anything else.\n";
+    "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
+    "is an exponent that is nan or inf. Float data only; run dd first\n"
+    "for anything else.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
@@ -1782,7 +1785,8 @@ static const char desc_mutter[] =
     "it. tlen= widens the cut into a linear taper over that much of\n"
     "the time axis, from zero on the line to one tlen past it. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
-    "is an input without an axis 2 to carry offsets. Float data only;\n"
+    "is an input without an axis 2 to carry offsets, and so is a t0=,\n"
+    "x0=, slope=, v0=, or tlen= that is nan or inf. Float data only;\n"
     "run dd first for anything else.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
@@ -2335,7 +2339,7 @@ static const gb_example examples_put[] = {
 static const gb_param params_pwd[] = {
     { "p",   "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace" },
+      "trace; nan or inf is refused" },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
       "and axes" },
@@ -2383,7 +2387,7 @@ static const gb_param params_pwsmooth[] = {
       "nothing and is refused" },
     { "p",    "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace" },
+      "trace; nan or inf is refused" },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
       "and axes" },
@@ -3112,9 +3116,10 @@ static const char desc_threshold[] =
     "rest as they are; a sample exactly at the threshold survives.\n"
     "mode=soft also shrinks what survives toward zero by the\n"
     "threshold, out = sgn(x) (|x| - value), which is the estimator of\n"
-    "Donoho's de-noising. value= must be given and must not be\n"
+    "Donoho's de-noising. value= must be given, finite, and not\n"
     "negative; value=0 changes nothing under either mode and is\n"
-    "refused. Float data only; run dd first for anything else.\n";
+    "refused, and so is a nan or inf value. Float data only; run dd\n"
+    "first for anything else.\n";
 static const char *const usage_threshold[] = {
     "" GB_CLI_PREFIX "threshold value=... [mode=hard] in.rsf out.rsf",
     "" GB_CLI_PREFIX "threshold value=0.1 mode=soft < in.rsf > out.rsf",

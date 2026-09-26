@@ -27,9 +27,29 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "gain: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
 
 int gb_tool_gain(int argc, char **argv)
 {
@@ -71,6 +91,11 @@ int gb_tool_gain(int argc, char **argv)
     tpow = gbcli_float(&a, "tpow", 0.0);
     epow = gbcli_float(&a, "epow", 0.0);
     gpow = gbcli_float(&a, "gpow", 1.0);
+    if (need_finite("tpow", tpow) || need_finite("epow", epow) ||
+        need_finite("gpow", gpow)) {
+        rc = 1;
+        goto done;
+    }
     if (tpow == 0.0 && epow == 0.0 && gpow == 1.0) {
         fprintf(stderr, "gain: tpow=0 epow=0 gpow=1 changes nothing\n");
         rc = 1;

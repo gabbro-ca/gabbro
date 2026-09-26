@@ -14,9 +14,10 @@ mode=hard zeroes every value with |x| below value= and keeps the
 rest as they are; a sample exactly at the threshold survives.
 mode=soft also shrinks what survives toward zero by the
 threshold, out = sgn(x) (|x| - value), which is the estimator of
-Donoho's de-noising. value= must be given and must not be
+Donoho's de-noising. value= must be given, finite, and not
 negative; value=0 changes nothing under either mode and is
-refused. Float data only; run dd first for anything else.
+refused, and so is a nan or inf value. Float data only; run dd
+first for anything else.
 
 ## Inputs
 

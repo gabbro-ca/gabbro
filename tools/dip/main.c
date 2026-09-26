@@ -46,6 +46,17 @@ static const char *numstr(char *buf, double v)
     return buf;
 }
 
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "dip: %s=%s is not finite\n", key, numstr(b, v));
+    return 1;
+}
+
 /* one line of clipped box sums via a prefix sum, as agc does. */
 static void box_line(double *v, int64_t base, int64_t stride, int n,
                      int r, double *pfx)
@@ -131,11 +142,15 @@ int gb_tool_dip(int argc, char **argv)
         rc = fail_msg("niter= must be at least 1");
         goto done;
     }
+    if (need_finite("p0", p0) || need_finite("pmax", pmax)) {
+        rc = 1;
+        goto done;
+    }
     if (!(pmax > 0.0)) {
         rc = fail_msg("pmax= must be positive");
         goto done;
     }
-    if (fabs(p0) > pmax) {
+    if (!(fabs(p0) <= pmax)) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
         fprintf(stderr, "dip: p0=%s starts outside |p| <= pmax=%s\n",

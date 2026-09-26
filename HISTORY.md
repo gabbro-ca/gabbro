@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `947e11d` (2026-09-26) tools: every number in a message through gb_fmt_double, not %g
 - `b658e74` (2026-09-26) smooth: mirror by modular arithmetic, so a wide rect returns at once
 - `3aa8459` (2026-09-26) quantile: leave nan and inf out of the sort, say how many, rank the rest
 - `0239c1b` (2026-09-26) histogram: drop and count nan samples, refuse a nan or inf min= or max=

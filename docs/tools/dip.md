@@ -23,7 +23,9 @@ ramp one pass lands the exact answer. The last trace of a panel
 has no residual of its own and carries its neighbour's slope.
 The start must lie within about a sample per trace of the truth
 for the linearization to pull the right way, as with any local
-method; p0= is where to say what you know. Axes beyond the
+method; p0= is where to say what you know. A start outside
+|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
+Axes beyond the
 second index panels. Float data only; run dd first for anything
 else.
 
