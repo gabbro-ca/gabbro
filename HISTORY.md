@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `715a725` (2026-09-26) Merge observe-fixes: velocity_analysis says why the scan's highest sample sits off t0
 - `e582797` (2026-09-26) examples: velocity_analysis says why the scan's highest sample sits off t0
 - `c5968ca` (2026-09-26) Merge fixtures-suite: offgather's independent line, the review fixtures in make check, the codegen probes in a scratch tree
 - `8e8a316` (2026-09-26) Merge fix-discard-device: a refused output that is a pipe or a device is left in place
