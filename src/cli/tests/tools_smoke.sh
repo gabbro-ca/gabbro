@@ -458,6 +458,12 @@ check "pad refuses padding past the int limit" "1" \
 check "pad refuses n1out past the int limit by the same rule" "1" \
     "$("$GB"pad beg1=2147483647 n1out=2147483647 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'holds less than the axis')"
 
+# a link named after a tool that does not exist names itself, not
+# its first argument.
+ln -sf "$GB" "$WORK/${PREFIX}nosuchtool"
+check "a stale link names the missing tool" "1" \
+    "$("$WORK/${PREFIX}nosuchtool" n1=5 2>&1 >/dev/null | grep -c "no tool named 'nosuchtool'")"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

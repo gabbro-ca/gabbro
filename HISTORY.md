@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8f80ada` (2026-09-26) pad: beg+n+end is summed in int64 and refused past the int limit
 - `6c6e6c9` (2026-09-26) cli: the expression parser refuses nesting past a cap
 - `691d865` (2026-09-26) cli: the grammar's gaps closed, one binding path for both spellings
 - `e1d7358` (2026-09-26) tools: shapes are held to the reader's rule before the output opens

@@ -202,7 +202,9 @@ int main(int argc, char **argv)
 
     gbcli_set_argv0(argv[0]);
 
-    /* argv[0] dispatch: <prefix>in resolves to the `in` tool. */
+    /* argv[0] dispatch: <prefix>in resolves to the `in` tool. a link
+     * named after no tool (stale, from a removed one) says so, rather
+     * than falling through to the launcher and blaming argv[1]. */
     if (strncmp(base, GB_CLI_PREFIX, plen) == 0 && base[plen] != '\0') {
         tool = gb_tool_find(base + plen);
         if (tool != NULL) {
@@ -210,6 +212,9 @@ int main(int argc, char **argv)
                 return run_lineage(argc - 1, argv + 1);
             return tool->run(argc, argv);
         }
+        fprintf(stderr, "%s: no tool named '%s' (this link is stale). "
+                "try `%s list`.\n", GB_CLI_PREFIX, base + plen, GB_CLI_PREFIX);
+        return 1;
     }
 
     if (argc > 1) {
