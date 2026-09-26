@@ -1,5 +1,7 @@
 # Clean-room contribution policy
 
+Updated 2026-09-26 10:52 MDT
+
 These rules are binding on every contributor and on any agentic tool
 operating in this repository. Violating them can void the legal argument
 that lets this project exist at all. See `PLAN.md` sect. 1 and sect. 3.
@@ -14,8 +16,9 @@ You MUST NOT:
   this repo.
 - Read, `cat`, `view`, `grep`, or open any file from a Madagascar source
   distribution while working on this repo.
-- Read Madagascar's wiki, selfdoc HTML, or reference manual and paste any
-  portion of it into a file, docstring, commit message, or design doc.
+- Read Madagascar's wiki, selfdoc HTML, or reference manual, or paste any
+  portion of any of its text (an installed binary's `--help` output
+  included, sect. 2) into a file, docstring, commit message, or design doc.
 - Copy code from any GPL, LGPL, AGPL, or other copyleft project into
   `src/` or `python/`.
 - Accept a contribution whose provenance you cannot state.
@@ -27,6 +30,13 @@ You MUST NOT:
   Running a binary on data you own and observing its output is
   fact-finding, not copying. Program output is not covered by the
   program's copyright (GPLv2 sect. 0).
+- The `--help` output of an installed Madagascar binary, read only,
+  to learn a parameter's name, type, and default. Its text is never
+  copied: a parameter's meaning is written in our own words. This
+  and black-box comparison hold as long as the GPL-licensed code
+  itself is never touched: no source, no selfdoc HTML, no wiki, no
+  reference manual (ruled by the maintainer, 2026-09-26 10:52 MDT; `PLAN.md`
+  sect. 3.2 and `CLAUDE.md` say the same).
 - Real `.rsf` files.
 - Seismic Un*x source, subject to sect. 4 below.
 - Any Apache-2.0, BSD, MIT, ISC, Zlib, BSL, Unlicense, or CC0 project.

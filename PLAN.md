@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-09-26 10:44 MDT
+Updated 2026-09-26 10:52 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -62,6 +62,8 @@ Three independent arguments, any one of which suffices:
 - Vendor `libvplot`, `rsf.proj`, or any m8r Python module.
 
 **Grey zone, which we avoid by policy:** using m8r's `--help` output to learn a parameter name is arguably fact extraction, but the selfdoc *prose* is expressive. Policy: parameter names and semantics may be recorded as a bare table (name, type, default, one-line meaning written in our own words). No selfdoc text is copied into the repo, into a commit message, or into an agent's context.
+
+*Amended 2026-09-26 10:52 MDT, the maintainer's ruling: as long as the GPL2-licensed code is never touched, black-box comparison and reading an installed binary's `--help` output are both permitted; names, types, and defaults may be recorded, meanings only in our own words, and no `--help` text enters the repository, a commit message, or a document. "Into an agent's context" above is superseded for `--help` alone. `CLEANROOM.md` sect. 2 is the rule.*
 
 ### 1.3 Seismic Un*x: usable, but audit before you touch it
 
@@ -198,7 +200,7 @@ The agent MUST NOT:
 ### 3.2 Permitted sources of knowledge
 
 - Published papers, textbooks, and standards. Cite them. (Claerbout, *Earth Soundings Analysis*; Yilmaz, *Seismic Data Analysis*; Fomel's journal articles; the SEG-Y rev 1/rev 2 standard; SEG's SU format description.)
-- **The behavior of installed m8r binaries, as a black box.** Running `sfwindow` on data you own and recording the bytes it produces is fact-finding, not copying. Output is not covered by the GPL (§1.2b). This is the sanctioned way to derive the RSF spec.
+- **The behavior of installed m8r binaries, as a black box.** Running `sfwindow` on data you own and recording the bytes it produces is fact-finding, not copying. Output is not covered by the GPL (§1.2b). This is the sanctioned way to derive the RSF spec. *(Amended 2026-09-26 10:52 MDT: so is reading an installed binary's `--help` output, per sect. 1.2's amended grey zone and `CLEANROOM.md` sect. 2.)*
 - Real `.rsf` files.
 - Seismic Un*x source, subject to §3.3.
 - Any Apache-2.0 / BSD / MIT / ISC / Zlib / BSL / Unlicense / CC0 project.
