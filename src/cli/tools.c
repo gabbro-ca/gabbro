@@ -711,8 +711,8 @@ static const char desc_deburst[] =
     "not exist, so the default is one and more are a choice. domain=freq takes the amplitude as the\n"
     "magnitude of the trace's real-to-complex spectrum, gains each bin,\n"
     "and transforms back with the phase untouched; one pass is exact\n"
-    "there, and niter= is ignored. domain= must be given. Any length\n"
-    "of axis 1 is accepted. Float data only; run dd first for\n"
+    "there, and niter= is ignored. domain= must be given. Axis 1\n"
+    "needs at least two samples. Float data only; run dd first for\n"
     "anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
@@ -819,8 +819,12 @@ static const gb_param params_detrend[] = {
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "traces it detrends in parallel (each thread holds three "
-      "double copies of a trace); the default is 70 percent of the "
-      "tightest of the cgroup, SLURM, and node limits" },
+      "double copies of a trace, plus five doubles per knot under "
+      "type=spline, or under type=gauss four copies of the "
+      "transform length, the power of two at or above twice the "
+      "trace, so eleven to nineteen trace copies in all); the "
+      "default is 70 percent of the tightest of the cgroup, SLURM, "
+      "and node limits" },
 };
 static const char desc_detrend[] =
     "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
@@ -3021,11 +3025,12 @@ static const char desc_stretch[] =
     "The forward records the axis it replaced and the rule as\n"
     "stretch_ keys; inv=y reads them, restores the recorded grid as\n"
     "typed, and leaves no stretch_ key behind. A spectrum-less inverse\n"
-    "(no recorded keys) needs rule=, power=, and n1= said again, and\n"
-    "an inverse whose parameters contradict the recorded ones is\n"
-    "refused. Interpolation is linear both ways, so a round trip is\n"
-    "close, not bit-exact. Float data only; run dd first for anything\n"
-    "else.\n";
+    "(no recorded keys) needs n1= said again; rule= and power= then\n"
+    "default to pow and 2 as the forward's do, so say them whenever\n"
+    "the forward did. An inverse whose parameters contradict the\n"
+    "recorded ones is refused. Interpolation is linear both ways, so a\n"
+    "round trip is close, not bit-exact. Float data only; run dd first\n"
+    "for anything else.\n";
 static const char *const usage_stretch[] = {
     "" GB_CLI_PREFIX "stretch [rule=pow] [power=2] [n1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stretch inv=y < stretched.rsf > trace.rsf",

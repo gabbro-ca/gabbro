@@ -39,8 +39,8 @@ by its neighbours alone, the passes chase a fixed point that need
 not exist, so the default is one and more are a choice. domain=freq takes the amplitude as the
 magnitude of the trace's real-to-complex spectrum, gains each bin,
 and transforms back with the phase untouched; one pass is exact
-there, and niter= is ignored. domain= must be given. Any length
-of axis 1 is accepted. Float data only; run dd first for
+there, and niter= is ignored. domain= must be given. Axis 1
+needs at least two samples. Float data only; run dd first for
 anything else.
 
 ## Inputs

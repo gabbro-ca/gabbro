@@ -24,7 +24,11 @@
 U22: sentences in tool.toml that the code does not keep.
   stretch: "A spectrum-less inverse (no recorded keys) needs rule=,
     power=, and n1= said again": only n1= is required, rule and
-    power silently take pow and 2 (main.c:261-278).
+    power silently take pow and 2 (main.c:261-278). the sentence
+    was reworded to the code on 2026-09-26 (only n1= is needed;
+    rule= and power= default to the forward's pow and 2), so the
+    case now holds the description to that: an inverse with n1=
+    alone must run.
   math: "x1..x9 the coordinates": a coordinate past the frame's
     last axis is silently 0 (main.c:325).
   threshold: "value=0 changes nothing under either mode and is
@@ -48,7 +52,7 @@ DEFAULT_BUILD = str(Path(__file__).resolve().parents[4] / 'build-make')
 CASES = [
     ('stretch inverse without rule= power=',
      'gbspike n1=4 d1=1 o1=1 | gbstretch | gbwindow | gbput stretch_n=4 | gbstretch inv=y n1=4 | gbin',
-     lambda rc, out, err: rc == 0),
+     lambda rc, out, err: rc != 0),
     ('math x5 on a 2-D frame',
      'gbspike n1=3 n2=2 | gbmath result="x5+7" | gbdisfil',
      lambda rc, out, err: rc == 0 and '7' in out),
