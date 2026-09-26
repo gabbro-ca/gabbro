@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a7495f0` (2026-09-26) docs: the records the ADR backfill found stale, corrected by dated notes
 - `3ef8872` (2026-09-26) docs: the triage records ruling 3, the recommendation taken
 - `e402ad2` (2026-09-26) docs: the triage records the maintainer's rulings on its thirty-two items
 - `f1f42d6` (2026-09-26) docs: the provenance guide's watch example no longer names the report
