@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 10:52 MDT
+Updated 2026-09-26 11:34 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -47,6 +47,7 @@ inspection.
 | `test_cli.py` | `gb plan / why / run / clean` through the built launcher |
 | `test_pipeline.py` | the pipeline DSL (PLAN sect. 6.3) at the engine level |
 | `test_recovery.py` | `gb orphans` and `gb lineage` through the built launcher (ADR 0013) |
+| `test_repro.py` | `gb repro` through the built launcher: a rerun in a scratch tree, held to the sidecars (ADR 0021) |
 | `bench.py` | the planning-time budgets, printed and asserted |
 
 Nothing in `spec.py` or `scenarios.py` imports an engine. The same

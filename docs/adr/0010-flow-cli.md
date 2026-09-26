@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-08-29
+**Updated:** 2026-09-26 11:34 MDT
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.6, sect. 8 (Phase 3 exit criterion 3),
 ADR 0008, `docs/phase-3-handoff.md` sect. 3
@@ -96,3 +97,14 @@ no flow file and loads none. `gbin --tree|--boxy|--dot FILE` is the
 same call from the tool side: the launcher routes it to the verb.
 There is no run-together spelling for any verb (`gblineage`, like
 `gbplan`, does not exist).
+
+## Addendum (2026-09-26 11:34 MDT): the reserved names are every verb
+
+The reserved-name rule above lists the verbs of 2026-08-29. The verbs
+added since are reserved on the same terms, since the launcher
+dispatches every one of them before it looks for a tool: `status`,
+`cancel` and `resources` (ADR 0012), `lineage` and `orphans` (ADR
+0013 and the addendum above), and `repro` (ADR 0021).
+`scripts/codegen.py` holds the one list (`FLOW_VERBS` and
+`DISCOVERY_VERBS`), checks `src/cli/main.c` against it, and rejects a
+`tool.toml` that takes any of them.

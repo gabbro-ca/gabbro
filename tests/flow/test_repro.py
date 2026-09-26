@@ -442,6 +442,18 @@ def changed(a, b):
     return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
 
 
+def mirror_dir(d):
+    '''the GB_DATAPATH mirror of directory d, as ADR 0013 lays it out.'''
+    import pwd
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+    d    = Path(d).resolve()
+    try:
+        sub = Path('myhome') / d.relative_to(home)
+    except ValueError:
+        sub = Path(*d.parts[1:])
+    return Path(GB_DATAPATH_DIR).resolve() / sub
+
+
 def scratches(root):
     return sorted((Path(root) / '.gabbro').glob('repro-*'))
 
@@ -552,6 +564,10 @@ def main():
             if '/.gabbro/repro-' in str(q)]
     check('det: the scratch split binary leaves the GB_DATAPATH mirror too',
           left == [], repr(left))
+    check('det: the empty mirror directories above the scratch tree go too',
+          mirror_dir(det).is_dir()
+          and not (mirror_dir(det) / '.gabbro').exists(),
+          repr(sorted(str(q) for q in mirror_dir(det).rglob('*'))))
 
     p = repro(det, '--json', '--jobs', '2')
     try:

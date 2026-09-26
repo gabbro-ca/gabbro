@@ -473,7 +473,10 @@ def _clear(root, made):
     the scratch tree, which nothing else writes. a copied header whose
     binary is the original's mirrors the flow directory, not the
     scratch tree, and its binary stays; nothing reached through a
-    link is ever removed.'''
+    link is ever removed. the mirror directories a removed binary
+    leaves empty go with it, the scratch tree's and the ones above it
+    (the work directory's mirror, say), up to the mirror root and never
+    it: only those on the binary's way up, and only while empty.'''
     mroot = datapath.root()
     real  = os.path.realpath(root)
     for p in (list(_mirrored(root)) if mroot is not None else ()):
@@ -487,14 +490,9 @@ def _clear(root, made):
         if not _inside(hdr, real):
             continue
         Path(side).unlink(missing_ok=True)
-        d = Path(side).parent
-        while True:
-            try:
-                hdir = datapath.invert(d / 'x@', mroot).parent
-            except ValueError:
-                break
-            if not _inside(hdir, real):
-                break
+        top = Path(os.path.realpath(mroot))
+        d   = Path(os.path.realpath(Path(side).parent))
+        while d != top and top in d.parents:
             try:
                 d.rmdir()
             except OSError:

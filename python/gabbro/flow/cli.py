@@ -23,7 +23,8 @@
 # Provenance: original work.
 '''
 the command-line face of the flow engine: plan, why, run, clean,
-and the cluster's reporting verbs status, cancel, resources.
+the cluster's reporting verbs status, cancel and resources, and the
+recovery verbs lineage, orphans and repro, which need no flow file.
 
 The `gb` binary execs this module (ADR 0010), so `gb plan` and
 `python3 -m gabbro.flow.cli plan` are the same command. The flow is a
