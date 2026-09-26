@@ -116,6 +116,17 @@ def cycle_jump(f, v, r):
     return np.abs(v - 1.0 / (1.0 / (r * f) + 1.0 / v))
 
 
+def group_delay(f, ref_f, ref_v, r):
+    '''r d(f/c_ref)/df at f, the reference curve's group arrival over
+    the distance r, with c_ref linear between its points and held
+    beyond them, as np.interp reads it.'''
+    c  = np.interp(f, ref_f, ref_v)
+    k  = np.clip(np.searchsorted(ref_f, f, side='right') - 1, 0, len(ref_f) - 2)
+    dc = np.where((f >= ref_f[0]) & (f <= ref_f[-1]),
+                  np.diff(ref_v)[k] / np.diff(ref_f)[k], 0.0)
+    return r * (c - f * dc) / c ** 2
+
+
 def zero_lag_mute(u, i0, dt, r, vfmax, frac):
     '''zero |tau| < r/vfmax and roll on with a cosine of frac times
     that length on each side; returns a copy.'''
@@ -541,6 +552,7 @@ def main(argv):
             i0 = int(round(-ax[0].o / dt))
             if not (0 <= i0 < n1):
                 fail('the zero lag lies outside axis 1')
+            tlast = (min(i0 + 1, n1 - i0) - 1) * dt  # [s] the last lag the fold holds
             names = vol.header.get('xcorr_blocks')
             names = [s.strip() for s in names.split(',')] if names else None
             blk = opt.get('block', 'ZZ' if names else '0')
@@ -594,10 +606,21 @@ def main(argv):
                         continue
                     if r < dmin or r > dmax:
                         continue
-                    far1 = (r >= minlam * lam) & (fcols > 0)
-                    far2 = (r >= minlam2 * lam) & (fcols > 0)
-                    run1 = tier != '2' and far1.sum() >= minpicks
-                    run2 = tier != '1' and far2.sum() >= minpicks
+                    ## a column whose group arrival r d(f/c_ref)/df lies past
+                    ## the fold's last lag holds no arrival to pick: unpicked
+                    ## in both tiers, counted, and said (ruling 18 of the
+                    ## 2026-09-26 triage)
+                    late  = group_delay(fcols, ref_f, ref_v, r) > tlast
+                    nlate = int(late.sum())
+                    far1  = (r >= minlam * lam) & (fcols > 0) & ~late
+                    far2  = (r >= minlam2 * lam) & (fcols > 0) & ~late
+                    run1  = tier != '2' and far1.sum() >= minpicks
+                    run2  = tier != '1' and far2.sum() >= minpicks
+                    if nlate:
+                        print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: {nlate} '
+                              f'column{"" if nlate == 1 else "s"} unpicked, the '
+                              "reference's group arrival r d(f/c_ref)/df past the "
+                              f'last lag, {rsf._fmt(tlast)} s', file=sys.stderr)
                     if not (run1 or run2):
                         continue
                     u = zero_lag_mute(data[m, rr], i0, dt, r, vfmax, mute)
@@ -610,6 +633,7 @@ def main(argv):
                     us[:nsym] = 0.5 * (u[i0:i0 + nsym] + u[i0::-1][:nsym])
                     spec_c = np.fft.rfft(us)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
+                    img[:, late] = 0.0                     # a zero column is never picked
                     if not run1:
                         picked, vel, qual, ok, nref = (np.zeros(len(fcols), bool),
                                                        np.zeros(len(fcols)),

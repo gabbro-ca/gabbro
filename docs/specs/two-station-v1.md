@@ -1,6 +1,24 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 11:11 MDT
+Updated 2026-09-26 11:12 MDT
+
+**Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
+of the 2026-09-26 triage: "unpick a column whose arrival
+$r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag,
+counted and said". Past the last lag the fold holds no arrival, and
+what the image finds there is not the mode: on `n07`'s 10.5 km pair,
+whose arrival passes the fixture's 8 s above 4.38 Hz, tier 1 under
+`sigmin=10` kept 89 columns, 43 of them past it and the worst 11.3
+percent high, and tier 2 kept two columns past it, 8.0 percent off.
+Per pair, a column whose group delay from the reference exceeds the
+fold's last lag is now unpicked by both tiers and the count said
+(sect. 3 item 9): there, the 43 columns above 4.38 Hz, tier 1
+keeping 46 within 0.75 percent. This settles the first of the two
+findings the 08:27 note left flagged. On T4's 10.5 km fixture, the
+same 8 s volume at the default `sigmin=`, the gate now unpicks the
+columns above 4.38 Hz before the width can refuse them, and the
+width refuses two just below; that check's assertions hold as
+written (sect. 4).
 
 **Changed 2026-09-26 11:11 MDT, tier 2's early exit scaled to the cycle.**
 Ruling 17 of the 2026-09-26 triage: "scale it to half the local cycle
@@ -284,6 +302,20 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is `qfloor=`, set by
    the user and off by default; a tier 1 pair whose mean $q$ over its
    picks is under it is dropped and named (D6).*
+9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
+   2026-09-26 triage), per pair and before either tier: a column
+   whose group arrival from the reference curve,
+   $$\tau_g(f) = r\, \frac{\mathrm{d}}{\mathrm{d}f}\!\left(\frac{f}{c_\mathrm{ref}(f)}\right)
+   = r\, \frac{c_\mathrm{ref}(f) - f\, c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+   with $c_\mathrm{ref}$ linear between the points of `ref=` and held
+   beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
+   the fold holds, $(n_s - 1)\, d_1$ with $n_s = \min(i_0 + 1,\,
+   n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
+   on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
+   column there is zeroed, so the ridge never picks it, and both
+   tiers' curves are cut there as `minlam=` cuts (D7); a tier left
+   with fewer than `minpicks=` columns is not tried. The count per
+   pair is said on stderr.
 
 ## 3b. Tier 2, pinned
 
@@ -338,7 +370,9 @@ The input to tier 2 is the symmetric, velocity-filtered trace's
 spectrum (sect. 3 item 2), the diffuse-field cross-spectrum the
 Bessel picture assumes; tier 1 reads the same fold unfiltered
 (changed 2026-09-26; it read the causal half alone). A pair that
-neither tier picks is dropped and said. The fallback is looser
+neither tier picks is dropped and said. Its curve is cut at the
+group-arrival gate of sect. 3 item 9 as tier 1's is (added
+2026-09-26 11:12 MDT, ruling 18); the picker's input is unchanged. The fallback is looser
 than the ridge: its flat-velocity sweeps with the last presets
 (pick threshold zero) can return a curve from a noise-only pair,
 as seislib's picker itself can; `tier=1` is the strict setting,
@@ -394,7 +428,11 @@ arithmetic the reference repeats, exact where it moves values:
   by the fallback), 1 dropped". Added 2026-09-26 11:10 MDT (ruling 14):
   without `qfloor=` the noise-only pair is picked; under `qfloor=0.5`
   it is dropped and named with its mean quality, T1's pair is kept
-  unchanged, and `qfloor=1.5` refuses.
+  unchanged, and `qfloor=1.5` refuses. Added 2026-09-26 11:12 MDT (ruling
+  18): on the same 10.5 km volume, under `tier=1 sigmin=10` and under
+  `tier=2`, no column above 4.38 Hz, where the arrival passes the 8 s
+  of lag, is kept, and stderr says the 43 unpicked; the columns tier
+  1 keeps sit within one percent of $c(f)$.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided

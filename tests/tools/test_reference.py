@@ -4423,6 +4423,32 @@ def test_pickdisp(build, work):
     else:
         check('pickdisp 4.2 a long pair is picked or dropped and said',
               'dropped' in p.stderr, p.stderr[-300:])
+    ## ruling 18 of the 2026-09-26 triage: on the same pair the group
+    ## arrival r d(f/c)/df = r 1800/c^2 passes the 8 s lag axis above fg.
+    ## with sigmin=10 the width refuses nothing there and the image past
+    ## the axis walked 11 percent high; each such column is now unpicked
+    ## by either tier, counted and said
+    fg = (1800.0 - np.sqrt(rl * 1800.0 / (2000 * dt))) / 60.0      # [Hz] 4.38
+    for tag, extra in (('tier 1', ['tier=1', 'sigmin=10']), ('tier 2', ['tier=2'])):
+        p = run(build, 'pickdisp', f'recs={recsl}', f'ref={refl}', 'fmin=1.5',
+                'fmax=7', 'vmin=800', 'vmax=2500', 'nv=681', *extra, srcl,
+                out=out)
+        gl = read_output(out)[0] if p.returncode == 0 else None
+        fq = rsf.RsfFile(out).axes[0] if gl is not None else None
+        fl = fq.o + fq.d * np.arange(fq.n) if gl is not None else None
+        nl = int(np.sum(fl > fg)) if gl is not None else 0
+        check(f'pickdisp 18 {tag} unpicks every column whose arrival passes the last lag',
+              gl is not None and not np.any(gl[fl > fg] > 0)
+              and f'pair 0 1 at 10500 m: {nl} columns unpicked, the reference\'s '
+                  'group arrival r d(f/c_ref)/df past the last lag, 8 s' in p.stderr,
+              p.stderr[-300:] if gl is None else
+              f'{int(np.sum(gl[fl > fg] > 0))} kept past {fg:.2f} Hz; {p.stderr[-200:]}')
+        if tag == 'tier 1' and gl is not None:
+            kept = gl > 0
+            miss = np.abs(gl[kept] - cf(fl[kept])) / cf(fl[kept])
+            check('pickdisp 18 tier 1 keeps the columns before it within one percent',
+                  kept.any() and miss.max() <= 0.01,
+                  f'{int(kept.sum())} kept, worst {miss.max() if kept.any() else 0:.4f}')
     ## N8: two stations at one coordinate are a pair of zero distance,
     ## dropped, counted, and named
     vol3 = np.zeros((3, 3, n1), dtype='=f4')

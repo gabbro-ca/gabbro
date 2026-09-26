@@ -49,7 +49,9 @@ width half the local cycle jump clamped to sigmin= and sigma=, its
 floor never above one jump; a column whose next alias also lies
 within the width is refused and said; a pick further than jump=
 widths from the last is skipped; fewer than minpicks= picks, or
-two stations at one point, drop the pair, said on stderr. The picks are
+two stations at one point, drop the pair, said on stderr. A column
+whose group arrival on ref=, r d(f/c)/df, passes the fold's last
+lag is unpicked, counted. The picks are
 smoothed by the seven-point quadratic Savitzky-Golay filter and
 written on the grid, linear between picked columns and zero
 outside the picked span. The fallback runs the symmetric,
@@ -64,14 +66,13 @@ on axis 1, one column
 per kept pair on axis 2, in (master, receiver) order with receiver
 above master. qout= writes each pick's quality on the curves'
 axes, zero where there is no pick: for tier 1 the image averaged
-within 4/T of the pick, T the fold's length (see qout=), near one
+around the pick, near one
 on a ridge, 1/9 for noise; for tier 2 the fallback's
-kernel-density amplitude. Those two are not
-the same quantity and are not
+kernel-density amplitude. The two are not
 comparable, so tierout= says which tier made each pair's curve, 1
 or 2, one value per pair. Read them together before weighting or
 thresholding anything, and note that tier=auto calls the fallback
-precisely on the pairs the ridge could not follow.
+on the pairs the ridge could not follow.
 pairout= writes n1 = 6 (master, receiver, master x,
 y, receiver x, y) per pair; zcout= writes the symmetric trace's
 zero crossings and their Bessel branches (Kastle and others 2016),

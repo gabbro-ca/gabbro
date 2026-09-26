@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `242fc89` (2026-09-26) pickdisp: tier 2's early exit within half the local cycle jump (ruling 17)
 - `27f0468` (2026-09-26) pickdisp: qfloor= drops a tier 1 pair under a user-set quality floor, off by default (ruling 14)
 - `0a27fc9` (2026-09-26) docs: qc-chain D8 settled, the code's hard step at the RMS crossing is the anchor (ruling 12)
 - `f9a55f2` (2026-09-26) raytomo: epsmode=lcurve is the default (ruling 20)
