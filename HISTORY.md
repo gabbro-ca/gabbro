@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `686e877` (2026-09-25) docs: the WA DNR memory and parallelism note of 2026-09-17 moves into docs/design
 - `8000156` (2026-09-25) Merge remote-tracking branch 'origin/main'
 - `16a3f44` (2026-09-25) docs: record the continuous multicomponent SEG-Y de-interleave requirement
 - `9aacc96` (2026-09-25) docs: the phase 8 handoff
