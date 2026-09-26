@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 11:51 MDT
+Updated 2026-09-26 12:15 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -499,11 +499,11 @@ are recorded here as given, with what follows from each.
 | 3 | E19, `gb plan` writes files | amend the rule to name the cache directory as the one exception, and keep absorbing (the maintainer's clarification: the recommendation taken) | RULED; LANDED (f6d1e99) |
 | 4 | E25, the worker re-globs `f.fetch` | the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ | RULED; LANDED (15d2ac0) |
 | 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites queued in that order |
-| 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED, to land |
-| 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED, to land |
-| 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED, to land |
+| 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED; LANDED (cafaec3) |
+| 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED; LANDED (bf4ef5d) |
+| 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED; LANDED (561130a) |
 | 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED, to land |
-| 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs to land, the required checks are a repository setting |
+| 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs LANDED (317ebcf in the core, 935c809 in gabbro-passive); the required checks are a repository setting, the maintainer's |
 | 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED, the rename to land |
 | 12 | first review 3.8, `eventmask` under D8 | the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes | RULED; LANDED (0a27fc9) |
 | 13 | first review 4.9, `esize` versus `data_format` | refuse the disagreement on both sides | RULED; LANDED (both readers refuse it by name, checked 2026-09-26) |
@@ -515,8 +515,8 @@ are recorded here as given, with what follows from each.
 | 19 | `bandpass` and `filter` default to `pad=n` | keep the default; flows set `pad=y` after `detrend` | RULED; no change |
 | 20 | `raytomo`'s default `epsmode` | make `lcurve` the default now that the sweep reaches the corner | RULED; LANDED (f9a55f2) |
 | 21 | `hitsout=`'s flag for a clamped cell | keep it | RULED; no change |
-| 22 | `dispersion norm=n` divides by $n_2$ | the live count there too | RULED, to land |
-| 23 | `dispersion side=`'s name | `offsets=`, with `side=` kept as an alias | RULED, to land |
+| 22 | `dispersion norm=n` divides by $n_2$ | the live count there too | RULED; LANDED (a835907) |
+| 23 | `dispersion side=`'s name | `offsets=`, with `side=` kept as an alias | RULED; LANDED (8986892) |
 | 24 | `hvsr`'s unsmoothed `lnstd` | keep it so | RULED; no change |
 | 25 | `hvsr`'s STA/LTA start-up | keep the held window | RULED; no change |
 | 26 | `xcorr`'s $\pm n/2$ lag | leave it out, so no flow's shapes change | RULED; no change |
@@ -525,4 +525,4 @@ are recorded here as given, with what follows from each.
 | 29 | a zero-power bin adds nothing | as landed | RULED; no change |
 | 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED, to land (A7 gains the cell; the card is ci's) |
 | 31 | the core tag `pin-2026-09-26` | made on the remote by the maintainer | LANDED; passive `main` fast-forwarded to 8c632ae |
-| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; the documents LANDED in both repositories, the ci checks to land (the tools and passive branches) |
+| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; LANDED: the documents in both repositories, the sign-off and AI-credit check in the core (2117927) and in gabbro-passive (9cb1a40, inline until its pin carries the core script) |
