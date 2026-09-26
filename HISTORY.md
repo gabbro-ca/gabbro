@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e402ad2` (2026-09-26) docs: the triage records the maintainer's rulings on its thirty-two items
 - `f1f42d6` (2026-09-26) docs: the provenance guide's watch example no longer names the report
 - `1a2c2de` (2026-09-26) Merge fix-repro-edges: gb repro reads a layout change and a redirected report rightly
 - `eb1cb8f` (2026-09-26) repro: a changed layout is not nondeterminism, and a redirected report is not a write
