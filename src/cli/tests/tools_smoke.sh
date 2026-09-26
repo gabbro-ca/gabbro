@@ -549,6 +549,17 @@ many=$(awk 'BEGIN { for (i = 0; i < 20000; i++) printf "k%d=%d ", i, i }')
 check "put with twenty thousand keys writes every one" "20000" \
     "$("$GB"put $many < "$WORK/a.rsf" | grep -ac '^k[0-9]*=')"
 
+# every number a tool prints goes through the formatter: attr want=max
+# printed 1.23457e+06 for 1234567, and a mem= refusal echoed 1e-05.
+check "attr want=max is positional" "1234567" \
+    "$("$GB"spike n1=6 k1=3 mag=1234567 | "$GB"attr want=max)"
+check "attr want=max keeps every digit" "0.00001234" \
+    "$("$GB"spike n1=6 k1=3 mag=0.00001234 | "$GB"attr want=max)"
+check "attr want=min is positional" "-1234567" \
+    "$("$GB"spike n1=6 k1=3 mag=-1234567 | "$GB"attr want=min)"
+check "a mem= refusal is positional" "1" \
+    "$("$GB"transp mem=-0.00001 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'mem=-0.00001 must be positive')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
@@ -913,7 +924,7 @@ check "scale accepts the older spelling" \
 check "scale axis=1 normalizes per trace" \
     "   0:    0.33333334    0.6666667            1    0.6666667    0.8333333" \
     "$("$GB"scale axis=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
-check "scale axis=2 normalizes the pane" "0.166667" \
+check "scale axis=2 normalizes the pane" "0.16666667" \
     "$("$GB"scale axis=2 < "$WORK/a.rsf" | "$GB"attr want=min)"
 check "scale refuses a constant and a normalization together" "1" \
     "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"

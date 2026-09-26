@@ -242,13 +242,11 @@ static int report_one(const gb_file *f, const stats *s, const char *want)
     else if (strcmp(want, "stddev")   == 0) printf("%s\n", num(b1, sqrt(st_var(s))));
     else if (strcmp(want, "nonzero")  == 0) printf("%lld\n", (long long)s->nonzero);
     else if (strcmp(want, "total")    == 0) printf("%lld\n", (long long)s->n);
-    else if (strcmp(want, "max") == 0) {
-        if (s->complex) printf("%g\n", s->re_at_max_re);
-        else            printf("%g\n", s->vmax);
-    } else if (strcmp(want, "min") == 0) {
-        if (s->complex) printf("%g\n", s->re_at_min_re);
-        else            printf("%g\n", s->vmin);
-    } else {
+    else if (strcmp(want, "max") == 0)
+        printf("%s\n", num(b1, s->complex ? s->re_at_max_re : s->vmax));
+    else if (strcmp(want, "min") == 0)
+        printf("%s\n", num(b1, s->complex ? s->re_at_min_re : s->vmin));
+    else {
         fprintf(stderr, "attr: no statistic named '%s'\n", want);
         return 1;
     }

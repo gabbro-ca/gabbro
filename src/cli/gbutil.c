@@ -30,6 +30,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 
@@ -224,8 +225,11 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
         double gb = gbcli_float(a, "mem", 0.0);
 
         if (!(gb > 0.0)) {
-            fprintf(stderr, "%s: mem=%g must be positive, in gigabytes\n",
-                    prog, gb);
+            char num[GB_NUM_MAX];
+
+            gb_fmt_double(num, sizeof num, gb);
+            fprintf(stderr, "%s: mem=%s must be positive, in gigabytes\n",
+                    prog, num);
             return -1;
         }
         return (int64_t)(gb * 1073741824.0);
