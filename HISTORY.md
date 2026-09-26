@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4f30a47` (2026-09-26) docs: the stale spec records the ADR backfill found, corrected by dated notes
 - `ccf219b` (2026-09-26) pickdisp: unpick a column whose group arrival passes the last lag (ruling 18)
 - `242fc89` (2026-09-26) pickdisp: tier 2's early exit within half the local cycle jump (ruling 17)
 - `27f0468` (2026-09-26) pickdisp: qfloor= drops a tier 1 pair under a user-set quality floor, off by default (ruling 14)
