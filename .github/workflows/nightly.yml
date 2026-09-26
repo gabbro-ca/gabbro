@@ -55,7 +55,8 @@ jobs:
 
       ## the examples read their outputs with numpy and draw with
       ## matplotlib; without either the gate skips out loud, so both
-      ## are installed here and the gate never skips.
+      ## are installed here, and --require-deps below makes a skip a
+      ## failure, so the gate never skips green.
       - name: install numpy and matplotlib
         run: sh scripts/ci_venv.sh numpy matplotlib
 
@@ -67,7 +68,7 @@ jobs:
         run: |
           set -o pipefail
           python3 -B scripts/test_examples.py --build build-make \
-              --flows examples | tee "$RUNNER_TEMP/flows.txt"
+              --flows examples --require-deps | tee "$RUNNER_TEMP/flows.txt"
 
       - name: record the night's timings
         if: always()

@@ -342,10 +342,12 @@ jobs:
       ## check.py, plans idle, and reproduces bit for bit under gb
       ## repro. the self-test first proves both gates can fail. about
       ## 25 s in all; nightly.yml runs the same gate on a schedule.
+      ## --require-deps: a venv that lost numpy or matplotlib fails
+      ## here instead of skipping green.
       - name: every example flow runs, checks its claim, and reproduces
         run: |
           python3 -B scripts/test_examples.py --build build-make --self-test
-          python3 -B scripts/test_examples.py --build build-make --flows examples
+          python3 -B scripts/test_examples.py --build build-make --flows examples --require-deps
 
       - name: install hypothesis
         run: sh scripts/ci_venv.sh hypothesis
