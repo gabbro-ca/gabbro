@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2ee9144` (2026-09-26) Merge ruling-32: sign-off on merges, no AI co-authors, and --help, as ruled
 - `697f19c` (2026-09-26) docs: the maintainer's rulings on sign-off, AI co-authors and --help, said alike everywhere
 - `32208aa` (2026-09-26) docs: phase 8 progress records the rulings in flight and how each follow-up was disposed
 - `fc1a873` (2026-09-26) Merge followup-docs: the stale records corrected by dated notes
