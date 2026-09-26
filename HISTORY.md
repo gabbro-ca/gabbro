@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `06081cb` (2026-09-26) tests: an independent line for every transcribed core reference
 - `d97bc89` (2026-09-26) winselect: state the lta= box exactly; f07 joins the reference
 - `c86e544` (2026-09-26) add: refuse inputs whose origin or interval differ, by name
 - `a31ba23` (2026-09-26) resamp: say when it downsamples unfiltered, and name bandpass
