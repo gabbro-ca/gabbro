@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 10:52 MDT
+Updated 2026-09-26 11:14 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -160,6 +160,18 @@ all six policy gates, `make check`, `make WERROR=1` (no warnings),
 `make test` (xcorr anchors 173, ellipticity 56, hvsr 67, 0 failed;
 A7 and H5 skipped, no cuda) and `make examples` (7 run, 0 failed)
 pass. The cuda job was not run.
+
+*Added 2026-09-26 11:14 MDT: after the maintainer created the tag, passive `main`
+was fast-forwarded to 8c632ae and its ci ran the cross-repo checkout at
+the tag: the policy gates, the build and anchors, and the examples
+passed, and the cuda job failed H5 on the card. A diagnostic
+(d5ffbd1) showed the disagreement in the log std row alone (1.3e-4
+small, 3.7e-4 wide, 5.4e-4 wide unsmoothed, against 1e-4; every
+smoothed row within about 2e-6): batch 2 made that row the spread of
+the unsmoothed per-window ratios, and the card's float32 transforms
+carried their rounding into it. The card's taper products,
+transforms and ratios are now double precision (50d1e20); ci is
+green on all four jobs, the card's included.*
 
 **The wa_dnr map re-derived (4.10).** The 64-window, 8-station
 synthetic of `make_synthetic.py --nt 3000 --nwin 64 --nsta 8`, whose

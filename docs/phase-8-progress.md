@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 10:44 MDT
+Updated 2026-09-26 11:14 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,20 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 11:14 MDT: gabbro-passive main green on the card
+
+- Passive `main` carries batch 2 at the tag `pin-2026-09-26`: 8c632ae
+  (the fast-forward), d5ffbd1 (an H5 report naming the row, receiver
+  and frequency of a disagreement, and unsmoothed variants), 50d1e20
+  (the card's hvsr transforms and ratios in double precision, since
+  the unsmoothed log std row carried float32 rounding past H5's 1e-4).
+  ci run 29 is green on all four jobs, the cuda agreement gate on the
+  card included.
+- The passive examples (32e8ed2) and the item-32 documents (e16d76b)
+  are on the designated branch, not on passive `main`: the examples'
+  gate needs the core's `--flows` mode, which landed after the tag, so
+  passive `main` takes them with the next core tag.
 
 ## 2026-09-26 10:44 MDT: rulings in progress, and the follow-ups disposed
 
