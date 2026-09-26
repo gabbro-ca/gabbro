@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c86e544` (2026-09-26) add: refuse inputs whose origin or interval differ, by name
 - `a31ba23` (2026-09-26) resamp: say when it downsamples unfiltered, and name bandpass
 - `88aaecd` (2026-09-26) docs: two-station-v1's zero-crossing parity reads as the code does
 - `a332d09` (2026-09-26) dispersion: refuse a time axis before zero; side= is the offset sign

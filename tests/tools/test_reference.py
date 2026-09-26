@@ -2775,6 +2775,32 @@ def test_winselect(build, work):
     p = run(build, 'winselect', 'stat=stalta', 'lta=0', src, out=out)
     check('winselect refuses lta=0 with stat=stalta', p.returncode != 0)
 
+    ## independent of the box's loop (the 2026-09-26 review's F07): seven
+    ## windows of set rms, the ratio by hand from each window's own rms
+    ## over the box the description states, [w - (lta-1)//2, w + lta//2]
+    ## clipped: centred for lta=3, one more after than before for lta=4
+    rng7 = np.random.default_rng(4)
+    rmsw = np.array([1.0, 2.0, 4.0, 1.0, 1.0, 3.0, 1.0])
+    arr7 = np.stack([g * v / np.sqrt(np.mean(g ** 2))
+                     for g, v in zip(rng7.standard_normal((7, 2, 20)), rmsw)]).astype('=f4')
+    src7 = work / 'ws_f07.rsf'
+    write_input(src7, arr7, [rsf.Axis(20, 0.1, 0.0, 'Time', 's'),
+                             rsf.Axis(2, 1.0, 0.0, None, None),
+                             rsf.Axis(7, 1.0, 0.0, 'Window', None)])
+    rms7 = np.sqrt(np.mean(arr7.astype('=f8') ** 2, axis=(1, 2)))
+    for lta7 in (3, 4):
+        hand = np.array([rms7[i] / rms7[max(0, i - (lta7 - 1) // 2):
+                                        min(7, i + lta7 // 2 + 1)].mean()
+                         for i in range(7)])
+        ro7 = work / 'ws_f07_ratio.rsf'
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta7}', 'keep=100',
+                f'rmsout={ro7}', src7, out=out)
+        check(f'winselect stat=stalta lta={lta7} is the hand ratio over the stated box',
+              p.returncode == 0 and np.allclose(read_output(ro7).reshape(-1), hand,
+                                                rtol=1e-6, atol=0),
+              p.stderr if p.returncode else
+              f'{np.abs(read_output(ro7).reshape(-1) - hand).max():.2e}')
+
     rout2 = work / 'ws_rms2.rsf'
     p = run(build, 'winselect', 'thresh=0.5', f'rmsout={rout2}', src,
             out=out)

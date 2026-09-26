@@ -2103,6 +2103,11 @@ check "winselect refuses keeping nothing" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect thresh=0.5 > /dev/null 2>&1; echo $?)"
 check "winselect stat=stalta judges a window against its neighbours" "n3=2" \
     "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect stat=stalta lta=3 thresh=1 | "$GB"in | grep -o 'n3=2')"
+# the lta= box is [w - (lta-1)/2, w + lta/2] in integers: centred for
+# an odd lta, one more window after than before for an even one, and
+# the description says which (the first review's 3.12).
+check "winselect's description states the even lta= box" "1" \
+    "$("$GB"winselect --describe | grep -c 'one more window after than before')"
 check "winselect refuses an unknown stat" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect stat=median > /dev/null 2>&1; echo $?)"
 check "winselect refuses keep=0" "1" \
