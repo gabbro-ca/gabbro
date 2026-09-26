@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bc179a7` (2026-09-26) docs: progress records the rulings merged and the guide fix
 - `5bd1e8e` (2026-09-26) Merge fix-guide-pathlib: the rebuild guide passes under python 3.13
 - `28f3896` (2026-09-26) docs: the rebuild guide expects pathlib as a module or a package
 - `f524d75` (2026-09-26) docs: the triage records rulings 6, 7, 8, 10, 22, 23 and 32 landed

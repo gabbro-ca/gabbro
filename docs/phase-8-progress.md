@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 11:14 MDT
+Updated 2026-09-26 12:20 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,31 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 12:20 MDT: the core rulings merged, a core tag wanted
+
+- The core's rulings are on `main`: `rulings-picks` (c80a59e: rulings
+  12, 14, 17, 18, 20 and the stale spec records), `rulings-engine`
+  (4560d1c: rulings 1 to 4 and the engine follow-ups),
+  `rulings-tools` (3f34471: rulings 6, 7, 8, 22, 23, 10's venvs, the
+  sign-off and AI-credit check of ruling 32, and the tool follow-ups),
+  and the paper's ORCIDs, author order and the maintainer's
+  bibliography (07aa890, 1c2975e). Sect. 9a of the triage marks each
+  row landed with its commit (e8dc918, f524d75).
+- ci run 188 on 293cf8f was red on one leg, ubuntu24's tutorials: its
+  python 3.13 makes `pathlib` a package, so the rebuild guide's
+  `/pathlib.py` expectation never matched. Reproduced under a local
+  3.13, fixed in 28f3896 (merge 5bd1e8e), and every tutorial and guide
+  page passes under 3.11 and 3.13 (385 checks).
+- Passive rulings 9, 11, 30 and 10's venvs, the passive examples, the
+  item-32 documents and the xcorr stack kernel's quotient fix wait
+  together on the passive designated branch (aa33f03). They need the
+  core's `--flows` gate and the sign-off script, which landed after
+  `pin-2026-09-26`, so they reach passive `main` with the next core
+  tag and the pin moved to it.
+- Next: a core tag at a green `main`, the maintainer's to push (the
+  session's proxy refuses tag pushes); then the pin, the passive
+  gates at that tag, and passive `main` fast-forwarded.
 
 ## 2026-09-26 11:14 MDT: gabbro-passive main green on the card
 
