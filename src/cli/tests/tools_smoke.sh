@@ -452,6 +452,12 @@ check "a formula nested under the cap still runs" "6" \
 check "headermath refuses the same" "1" \
     "$("$GB"headermath expr="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
 
+# pad's beg+n+end wrapped in int; it is refused past the int limit.
+check "pad refuses padding past the int limit" "1" \
+    "$("$GB"pad end1=2147483647 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'past the int limit')"
+check "pad refuses n1out past the int limit by the same rule" "1" \
+    "$("$GB"pad beg1=2147483647 n1out=2147483647 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'holds less than the axis')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
