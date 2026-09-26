@@ -140,13 +140,14 @@ def load_params(table, where):
 ## dispatches verbs before tool lookup, so the collision would shadow
 ## the tool silently. ADR 0010 reserves the flow verbs alongside the
 ## discovery verbs that predate it; ADR 0012 adds the cluster's
-## reporting verbs; lineage and orphans joined the launcher later.
+## reporting verbs; lineage and orphans joined the launcher later,
+## and repro after them (ADR 0021).
 ## this is the one list: src/cli/main.c's flow_verbs table is held
 ## to FLOW_VERBS by check_verbs, and the completion's verb list comes
 ## from RESERVED, so a verb added in one place fails the build until
 ## it is in the other.
 FLOW_VERBS      = ('plan', 'why', 'run', 'clean', 'status', 'cancel',
-                   'resources', 'lineage', 'orphans')
+                   'resources', 'lineage', 'orphans', 'repro')
 DISCOVERY_VERBS = ('list', 'doc', 'find')
 RESERVED        = set(FLOW_VERBS) | set(DISCOVERY_VERBS)
 

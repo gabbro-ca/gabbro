@@ -118,11 +118,11 @@ static int find_tools(const char *pattern)
 /* the flow verbs (ADR 0010): gb plan/why/run/clean exec the python
  * engine, which owns the task-key semantics and the why chain; the
  * cluster's reporting verbs status/cancel/resources (ADR 0012) ride
- * the same seam. the launcher's whole job is to find the interpreter
- * and the package. */
+ * the same seam, and so does repro (ADR 0021). the launcher's whole
+ * job is to find the interpreter and the package. */
 static const char *const flow_verbs[] = { "plan", "why", "run", "clean",
                                           "status", "cancel", "resources",
-                                          "lineage", "orphans" };
+                                          "lineage", "orphans", "repro" };
 
 static int is_flow_verb(const char *name)
 {
@@ -187,10 +187,12 @@ static int usage(void)
             "  %s lineage <file>    where a file came from, from its sidecars\n"
             "                       (also %sin --tree|--boxy|--dot <file>)\n"
             "  %s orphans           binaries under GB_DATAPATH whose header is gone\n"
+            "  %s repro             rerun ./flow.py in a scratch tree, compare\n"
+            "                       every output with its sidecar\n"
             "  %s --version\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
-            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
     return 1;
 }
 
