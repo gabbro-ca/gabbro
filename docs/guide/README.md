@@ -1,0 +1,25 @@
+# Guide
+
+Updated 2026-09-26 08:47 MDT
+
+The guide explains how the pieces work and why, one topic per page,
+for a reader who has done the tutorials (`docs/tutorials/`) or does
+not need them. It explains and links; the normative statements live
+in `docs/specs/`, the decisions in `docs/adr/`, and the reference for
+each tool in `docs/tools/`, generated from its `tool.toml`.
+
+| page | what it covers |
+|---|---|
+| [data-model.md](data-model.md) | the header and the binary, element types, packed and split layouts and `GB_DATAPATH`, history lines, the provenance sidecar, `gabbro.io.rsf` |
+| [axis-ordering.md](axis-ordering.md) | axis 1 fastest, seen from the header, from C, and from numpy, and the bugs each side invites |
+| [rebuild-model.md](rebuild-model.md) | when a task runs, the six parts of the task key, the verification tiers, python actions, what `gb why` says for each kind of change, and what the engine does not track |
+| [resources-and-executors.md](resources-and-executors.md) | `Resources`, the local budget and the thread count, the run lock, SLURM submit-and-exit and arrays, srun steps, `gb status`, `gb cancel`, `gb resources suggest`, and their limits |
+
+A page on provenance and `gb repro` follows when that verb exists.
+
+Every page here marks the blocks it runs, and
+`tests/docs/run_tutorials.py` runs them with the tutorials (`make
+tutorials`, and ci), so an example that stops working fails the
+build. The outputs shown are pasted from real runs; the SLURM outputs
+come from a real one-node cluster, and ci runs those blocks against a
+stubbed scheduler.

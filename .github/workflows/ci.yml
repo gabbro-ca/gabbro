@@ -29,7 +29,10 @@ concurrency:
 ## docs-only pushes skip ci, except the generated manuals under
 ## docs/tools/, which codegen --check holds to the tool.toml files: a
 ## hand edit there must not land green (the 2026-09-26 review, c02).
-## paths with negations is how github expresses an exception.
+## the tutorials and the guide are the same kind of exception: their
+## marked blocks run in tests/docs/run_tutorials.py, so an edit to one
+## is an edit to a test. paths with negations is how github expresses
+## an exception.
 on:
   push:
     branches: [main]
@@ -37,6 +40,8 @@ on:
       - '**'
       - '!docs/**'
       - 'docs/tools/**'
+      - 'docs/tutorials/**'
+      - 'docs/guide/**'
       - '!*.md'
   pull_request:
     branches: [main]
@@ -357,6 +362,15 @@ jobs:
       ## and the flow directory is digested before and after each call.
       - name: gb repro reruns apart and holds outputs to their sidecars
         run: python3 -B tests/flow/test_repro.py --build build-make
+
+      ## the tutorials and the guide, run as written: every block they
+      ## mark, in order, each output they hold checked. the slurm
+      ## tutorial runs against a stubbed scheduler (a real one is the
+      ## slurm job's), and the tool tutorial builds in a throwaway copy
+      ## of the tree, so it needs this job's compiler as well as its
+      ## numpy and matplotlib.
+      - name: the tutorials and the guide run as written
+        run: python3 -B tests/docs/run_tutorials.py --build build-make
 
       ## the two build systems must produce the same working tools.
       - name: the launcher works under both builds
