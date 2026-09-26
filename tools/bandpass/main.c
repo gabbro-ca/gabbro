@@ -21,6 +21,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,10 @@
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 static int fail_msg(const char *msg)
 {
@@ -67,6 +72,41 @@ static double response(double f, double flo, double fhi,
     return h;
 }
 
+/* the next length at or above n with no prime factor beyond 11: the
+ * ones pocketfft has a codelet for. */
+static int good_size(int n)
+{
+    for (;;) {
+        int m = n;
+        int p;
+        static const int primes[] = { 2, 3, 5, 7, 11 };
+
+        for (p = 0; p < 5; p++)
+            while (m % primes[p] == 0) m /= primes[p];
+        if (m == 1) return n;
+        n++;
+    }
+}
+
+/* pad=y: the samples past which the impulse response is negligible.
+ * the magnitude's singularities nearest the real frequency axis sit
+ * fc sin(pi/(2 n)) from it, so the response decays as
+ * exp(-2 pi fc sin(pi/(2 n)) |t|), and ln(1e6) of those is a
+ * millionth. an odd low-cut order has |f|^n at zero frequency, a kink
+ * whose tail falls only as a power of t: never less than the trace. */
+static double effective_len(double flo, double fhi, int nlo, int nhi,
+                            double d, int n)
+{
+    double rate = HUGE_VAL, len;
+
+    if (flo > 0.0) rate = flo * sin(M_PI / (2.0 * (double)nlo));
+    if (fhi > 0.0 && fhi * sin(M_PI / (2.0 * (double)nhi)) < rate)
+        rate = fhi * sin(M_PI / (2.0 * (double)nhi));
+    len = ceil(log(1e6) / (2.0 * M_PI * rate * d));
+    if (flo > 0.0 && nlo % 2 != 0 && len < (double)n) len = (double)n;
+    return len;
+}
+
 /* fftpack's half-complex order, r0 r1 i1 r2 i2 ... (r_{n/2}): scale
  * the bin holding frequency k/(n d) by h[k]. */
 static void scale_half(double *hc, const double *h, int n)
@@ -81,17 +121,19 @@ static void scale_half(double *hc, const double *h, int n)
     if (n % 2 == 0) hc[n - 1] *= h[n / 2];
 }
 
-/* one trace filtered in place: transform, scale the bins, transform
- * back. hc is this thread's scratch. */
+/* one trace filtered in place: zero-padded to nfft (nfft = nin when
+ * pad=n), transformed, the bins scaled, transformed back, and the
+ * first nin samples kept. hc is this thread's scratch. */
 static int filter_trace(float *trace, const double *h, double *hc,
-                        rfft_plan plan, int nin)
+                        rfft_plan plan, int nin, int nfft)
 {
     int i;
 
-    for (i = 0; i < nin; i++) hc[i] = trace[i];
+    for (i = 0; i < nin; i++)  hc[i] = trace[i];
+    for (i = nin; i < nfft; i++) hc[i] = 0.0;
     if (rfft_forward(plan, hc, 1.0) != 0) return -1;
-    scale_half(hc, h, nin);
-    if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) return -1;
+    scale_half(hc, h, nfft);
+    if (rfft_backward(plan, hc, 1.0 / (double)nfft) != 0) return -1;
     for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
     return 0;
 }
@@ -108,7 +150,7 @@ int gb_tool_bandpass(int argc, char **argv)
     rfft_plan *plan = NULL;
     gb_axis    ax1;
     double     flo, fhi, nyq;
-    int        nlo, nhi, nin, nc, k, nthr, nblk, t;
+    int        nlo, nhi, nin, nfft, nc, k, nthr, nblk, t, pad;
     int64_t    total, ntr, tr;
     ssize_t    got;
     int        rc = 0;
@@ -143,6 +185,7 @@ int gb_tool_bandpass(int argc, char **argv)
     fhi = gbcli_float(&a, "fhi", 0.0);
     nlo = gbcli_int(&a, "nlo", 4);
     nhi = gbcli_int(&a, "nhi", 4);
+    pad = gbcli_bool(&a, "pad", 0);
     if (gbcli_has(&a, "flo") && !(flo > 0.0)) {
         rc = fail_msg("flo= must be a positive frequency");
         goto done;
@@ -201,11 +244,29 @@ int gb_tool_bandpass(int argc, char **argv)
         rc = fail_msg("the input holds nothing to filter");
         goto done;
     }
+    /* pad=y: the transform reaches past the trace by the filter's
+     * effective length, so its end no longer wraps onto its start */
+    nfft = nin;
+    if (pad) {
+        double len = effective_len(flo, fhi, nlo, nhi, ax1.d, nin);
+
+        if (!(len <= (double)(INT_MAX / 2 - nin))) {
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "bandpass: pad=y needs a transform of %s "
+                    "samples, more than an int counts\n",
+                    num(b1, len + (double)nin));
+            rc = 1;
+            goto done;
+        }
+        nfft = good_size(nin + (int)len);
+    }
+
     /* a block of traces in memory at a time, a few per thread (a raw
      * day of a dense array is larger than the node it runs on),
      * filtered in parallel with a plan and a scratch row per thread. */
     ntr  = total / nin;
-    nc   = nin / 2 + 1;
+    nc   = nfft / 2 + 1;
     nthr = 1;
 #ifdef _OPENMP
     nthr = omp_get_max_threads();
@@ -213,7 +274,7 @@ int gb_tool_bandpass(int argc, char **argv)
     nblk = 4 * nthr;
     if (nblk > ntr) nblk = (int)ntr;
     data = malloc((size_t)nblk * (size_t)nin * sizeof *data);
-    hc   = malloc((size_t)nthr * (size_t)nin * sizeof *hc);
+    hc   = malloc((size_t)nthr * (size_t)nfft * sizeof *hc);
     h    = malloc((size_t)nc * sizeof *h);
     plan = calloc((size_t)nthr, sizeof *plan);
     if (data == NULL || hc == NULL || h == NULL || plan == NULL) {
@@ -221,12 +282,12 @@ int gb_tool_bandpass(int argc, char **argv)
         goto done;
     }
     for (t = 0; t < nthr; t++) {
-        plan[t] = make_rfft_plan((size_t)nin);
+        plan[t] = make_rfft_plan((size_t)nfft);
         if (plan[t] == NULL) { rc = fail_msg("out of memory"); goto done; }
     }
 
     for (k = 0; k < nc; k++)
-        h[k] = response((double)k / ((double)nin * ax1.d),
+        h[k] = response((double)k / ((double)nfft * ax1.d),
                         flo, fhi, nlo, nhi);
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
@@ -261,8 +322,8 @@ int gb_tool_bandpass(int argc, char **argv)
             th = omp_get_thread_num();
 #endif
             if (filter_trace(data + (size_t)b * (size_t)nin, h,
-                             hc + (size_t)th * (size_t)nin, plan[th],
-                             nin) != 0)
+                             hc + (size_t)th * (size_t)nfft, plan[th],
+                             nin, nfft) != 0)
                 bad = 1;
         }
         if (bad) {

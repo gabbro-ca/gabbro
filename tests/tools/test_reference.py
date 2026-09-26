@@ -1633,6 +1633,41 @@ def bandpass_ref(arr, d, flo=None, fhi=None, nlo=4, nhi=4):
     return np.fft.irfft(np.fft.rfft(arr.astype('=f8')) * h, n)
 
 
+def bandpass_ref_h(f, flo=None, fhi=None, nlo=4, nhi=4):
+    '''the Butterworth amplitude response of the description.'''
+    h = np.ones_like(f)
+    if flo is not None:
+        with np.errstate(divide='ignore'):
+            h = h * np.where(f > 0, 1.0 / np.sqrt(1.0 + (flo / np.where(
+                f > 0, f, 1.0)) ** (2 * nlo)), 0.0)
+    if fhi is not None:
+        h = h * (1.0 / np.sqrt(1.0 + (f / fhi) ** (2 * nhi)))
+    return h
+
+
+def drift_case(build, work, tool, args, resp):
+    '''noise on a drift from 0 to 5 counts, 4096 samples at 4 ms: the
+    linear convolution with resp (a transform 256 traces long) and the
+    tool's output with pad=y and without.'''
+    n, d = 4096, 0.004
+    rng = np.random.default_rng(20260926)
+    x = (rng.standard_normal(n) + 5.0 * np.arange(n) / (n - 1)).astype('=f4')
+    src = work / f'{tool}_drift.rsf'
+    write_input(src, x[None, :], [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                                  rsf.Axis(1, 1.0, 0.0, None, None)])
+    m = 256 * n
+    lin = np.fft.irfft(np.fft.rfft(x.astype('=f8'), m) * resp(np.fft.rfftfreq(m, d)), m)[:n]
+    rms = float(np.sqrt(np.mean(lin[n // 4:-n // 4] ** 2)))
+    outs = []
+    for extra in (['pad=y'], []):
+        out = work / f'{tool}_drift_out.rsf'
+        p = run(build, tool, *args, *extra, src, out=out)
+        check(f'{tool} {" ".join(args + extra)} runs on the drifting trace',
+              p.returncode == 0, p.stderr)
+        outs.append(read_output(out).reshape(-1).astype('=f8') if p.returncode == 0 else None)
+    return x, rms, lin, outs[0], outs[1]
+
+
 def test_bandpass(build, work):
     rng = np.random.default_rng(20260917)
     arr = rng.standard_normal((4, 64)).astype('=f4')
@@ -1662,6 +1697,25 @@ def test_bandpass(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'bandpass {" ".join(args)} matches numpy', ok, detail)
+
+    ## the first review's 3.4: the product is circular. a trace that
+    ## drifts from 0 to 5 counts under the chain's flo=0.5, against the
+    ## linear convolution (the same response on a transform 256 traces
+    ## long, where nothing wraps): pad=y equals it to 1e-5 of its peak
+    ## (the pole's decay to a millionth is 2873 samples here), and the
+    ## default circular product misses it at the start by more than the
+    ## filtered rms, the end wrapped onto the start
+    dr, rms, lin, got_pad, got_circ = drift_case(build, work, 'bandpass',
+                                                 ['flo=0.5'],
+                                                 lambda f: bandpass_ref_h(f, flo=0.5))
+    if got_pad is not None:
+        check('bandpass 3.4 pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 1e-5 * np.abs(lin).max(),
+              f'max diff {np.abs(got_pad - lin).max() / rms:.2e} rms')
+    if got_circ is not None:
+        check('bandpass 3.4 the default is circular: the start bursts past the filtered rms',
+              np.abs(got_circ - lin)[:425].max() > rms,
+              f'{np.abs(got_circ - lin)[:425].max() / rms:.2f} rms')
 
 
 ## ---- filter --------------------------------------------------------
@@ -1700,6 +1754,23 @@ def test_filter(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'filter {" ".join(args)} matches numpy', ok, detail)
+
+    ## the first review's 3.4 for filter: a trapezoid on the drifting
+    ## trace. its response has breaks, so its impulse response falls
+    ## only as 1/t^2 and no pad is exact; n + max(n, 16/df) leaves 4.7e-4
+    ## of the output rms (measured), held here to 2e-3, while the
+    ## default circular product misses the start by more than the rms
+    dr, rms, lin, got_pad, got_circ = drift_case(
+        build, work, 'filter', ['f=0.5,1,15,20', 'a=0,1,1,0'],
+        lambda f: np.interp(f, [0.5, 1, 15, 20], [0, 1, 1, 0]))
+    if got_pad is not None:
+        check('filter 3.4 pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 2e-3 * rms,
+              f'max diff {np.abs(got_pad - lin).max() / rms:.2e} rms')
+    if got_circ is not None:
+        check('filter 3.4 the default is circular: the start bursts past the filtered rms',
+              np.abs(got_circ - lin)[:425].max() > rms,
+              f'{np.abs(got_circ - lin)[:425].max() / rms:.2f} rms')
 
 
 ## ---- envelope ------------------------------------------------------

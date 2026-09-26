@@ -167,7 +167,11 @@ static const gb_param params_bandpass[] = {
       "d1)" },
     { "nlo", "int",   "4",
       "order of the low cut; steeper is closer to a wall" },
-    { "nhi", "int",   "4",    "order of the high cut" },
+    { "nhi", "int",   "4",     "order of the high cut" },
+    { "pad", "bool",  "false",
+      "zero-pad each trace to a fast length at least n plus the "
+      "filter's effective length and trim back: the linear "
+      "convolution, where the default is circular" },
 };
 static const char desc_bandpass[] =
     "Each trace's spectrum is scaled by a Butterworth amplitude\n"
@@ -182,12 +186,25 @@ static const char desc_bandpass[] =
     "flo at or above fhi is refused.\n"
     "\n"
     "The response multiplies the trace's own discrete spectrum, which\n"
-    "is a circular convolution in time: a very sharp filter on a trace\n"
-    "that ends loud can wrap; taper first when that matters. Traces\n"
+    "is a circular convolution in time: the trace's end wraps onto its\n"
+    "start. That is not a corner case. Under the chain's own flo=0.5 a\n"
+    "4096-sample window that drifts by 5 counts bursts at its start to\n"
+    "2.5 times the filtered rms, and any trace that ends away from\n"
+    "where it starts does the same. pad=y is the remedy for the wrap: it\n"
+    "zero-pads each trace to a fast length at least n plus the filter's\n"
+    "effective length L and trims back, so the product is the linear\n"
+    "convolution. L is the time the slowest corner's envelope,\n"
+    "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
+    "magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real\n"
+    "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
+    "frequency leaves a tail falling only as a power of t. The linear\n"
+    "convolution of a trace that starts or ends away from zero still has\n"
+    "an edge transient from that truncation; detrend or taper first for\n"
+    "that. pad=n, the default, keeps the circular product. Traces\n"
     "stream through block by block, so the input may be larger than\n"
     "memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_bandpass[] = {
-    "" GB_CLI_PREFIX "bandpass flo=... fhi=... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "bandpass flo=... fhi=... [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
 };
 static const gb_input inputs_bandpass[] = {
@@ -1355,12 +1372,16 @@ static const char *const refs_fft3[] = {
 };
 
 static const gb_param params_filter[] = {
-    { "f", "string", "none",
+    { "f",   "string", "none",
       "breakpoint frequencies, comma-separated, strictly ascending, "
       "at or below Nyquist" },
-    { "a", "string", "none",
+    { "a",   "string", "none",
       "breakpoint amplitudes, comma-separated, one per frequency, "
       "none negative" },
+    { "pad", "bool",   "false",
+      "zero-pad each trace to a fast length at least n plus the "
+      "response's effective length and trim back: the linear "
+      "convolution, where the default is circular" },
 };
 static const char desc_filter[] =
     "f= and a= are matched lists of breakpoints: at frequency f[k] the\n"
@@ -1373,11 +1394,23 @@ static const char desc_filter[] =
     "the amplitudes must not be negative, the lists must match in\n"
     "length with at least two points, and a response that is one\n"
     "constant everywhere is refused: that is a scale, and scale does\n"
-    "it without a transform. The multiplication is circular in time;\n"
-    "taper first when edge wrap matters. The whole input is held in\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "it without a transform. The multiplication is circular in time:\n"
+    "the trace's end wraps onto its start, and a trace that drifts, or\n"
+    "ends away from where it starts, bursts at its start under any\n"
+    "response that cuts low frequencies, not only under a sharp one.\n"
+    "pad=y is the remedy for the wrap: it zero-pads each trace to a\n"
+    "fast length at least n plus an effective length L and trims back.\n"
+    "A piecewise-linear response has no exponential decay, since each\n"
+    "break leaves a tail falling as 1/t^2 on the time scale 1/df of the\n"
+    "narrowest interval, so L is 16/df and never less than n, and the\n"
+    "result is the linear convolution to a residue under a thousandth\n"
+    "of the output's rms. A trace that starts or ends away from zero still has an\n"
+    "edge transient from its truncation; detrend or taper first for\n"
+    "that. pad=n, the default, keeps the circular product. The whole\n"
+    "input is held in memory. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_filter[] = {
-    "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "filter f=... a=... < in.rsf > out.rsf",
 };
 static const gb_input inputs_filter[] = {

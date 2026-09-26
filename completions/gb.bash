@@ -34,7 +34,7 @@ _gb_params() {
     add) echo "mode= scale= add=" ;;
     agc) echo "level= rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9=" ;;
     attr) echo "want= json=" ;;
-    bandpass) echo "flo= fhi= nlo= nhi=" ;;
+    bandpass) echo "flo= fhi= nlo= nhi= pad=" ;;
     beamsteer) echo "recs= pmax= np= fmin= fmax= ref= stack=" ;;
     cat) echo "axis=" ;;
     clip) echo "clip= lower= upper=" ;;
@@ -55,7 +55,7 @@ _gb_params() {
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
-    filter) echo "f= a=" ;;
+    filter) echo "f= a= pad=" ;;
     gain) echo "tpow= epow= gpow=" ;;
     graph) echo "out= title= width= height= dpi=" ;;
     grey) echo "out= clip= cmap= title= width= height= dpi=" ;;

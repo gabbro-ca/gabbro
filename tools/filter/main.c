@@ -21,6 +21,8 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -73,6 +75,37 @@ static double response(double f, const double *fp, const double *ap,
     return ap[np - 1];
 }
 
+/* the next length at or above n with no prime factor beyond 11: the
+ * ones pocketfft has a codelet for. */
+static int good_size(int n)
+{
+    for (;;) {
+        int m = n;
+        int p;
+        static const int primes[] = { 2, 3, 5, 7, 11 };
+
+        for (p = 0; p < 5; p++)
+            while (m % primes[p] == 0) m /= primes[p];
+        if (m == 1) return n;
+        n++;
+    }
+}
+
+/* pad=y: a piecewise-linear response has no exponential decay; each
+ * break leaves an impulse-response tail falling as 1/t^2 on a time
+ * scale of the narrowest interval, 1/df. sixteen of those, and never
+ * less than the trace, puts the wrap past where that tail matters. */
+static double effective_len(const double *fp, int np, double d, int n)
+{
+    double dfmin = HUGE_VAL, len;
+    int    k;
+
+    for (k = 1; k < np; k++)
+        if (fp[k] - fp[k - 1] < dfmin) dfmin = fp[k] - fp[k - 1];
+    len = ceil(16.0 / (dfmin * d));
+    return len < (double)n ? (double)n : len;
+}
+
 /* fftpack's half-complex order, r0 r1 i1 r2 i2 ... (r_{n/2}): scale
  * the bin holding frequency k/(n d) by h[k]. */
 static void scale_half(double *hc, const double *h, int n)
@@ -100,7 +133,7 @@ int gb_tool_filter(int argc, char **argv)
     gb_axis   ax1;
     double    fp[MAX_PTS], ap[MAX_PTS];
     double    nyq;
-    int       np, na, nin, nc, k, i, constant;
+    int       np, na, nin, nfft, nc, k, i, constant, pad;
     int64_t   total, ntr, tr;
     ssize_t   got;
     int       rc = 0;
@@ -213,19 +246,37 @@ int gb_tool_filter(int argc, char **argv)
         rc = fail_msg("the input holds nothing to filter");
         goto done;
     }
+    /* pad=y: the transform reaches past the trace by the filter's
+     * effective length, so its end no longer wraps onto its start */
+    pad  = gbcli_bool(&a, "pad", 0);
+    nfft = nin;
+    if (pad) {
+        double len = effective_len(fp, np, ax1.d, nin);
+
+        if (!(len <= (double)(INT_MAX / 2 - nin))) {
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "filter: pad=y needs a transform of %s "
+                    "samples, more than an int counts\n",
+                    num(b1, len + (double)nin));
+            rc = 1;
+            goto done;
+        }
+        nfft = good_size(nin + (int)len);
+    }
     ntr  = total / nin;
-    nc   = nin / 2 + 1;
+    nc   = nfft / 2 + 1;
     data = malloc((size_t)total * sizeof *data);
-    hc   = malloc((size_t)nin * sizeof *hc);
+    hc   = malloc((size_t)nfft * sizeof *hc);
     h    = malloc((size_t)nc * sizeof *h);
-    plan = make_rfft_plan((size_t)nin);
+    plan = make_rfft_plan((size_t)nfft);
     if (data == NULL || hc == NULL || h == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
 
     for (k = 0; k < nc; k++)
-        h[k] = response((double)k / ((double)nin * ax1.d), fp, ap, np);
+        h[k] = response((double)k / ((double)nfft * ax1.d), fp, ap, np);
 
     got = gb_read_floats(in, data, (size_t)total, &e);
     if (got < 0) { rc = gbcli_fail("filter", &e); goto done; }
@@ -237,13 +288,14 @@ int gb_tool_filter(int argc, char **argv)
     for (tr = 0; tr < ntr; tr++) {
         float *trace = data + tr * nin;
 
-        for (i = 0; i < nin; i++) hc[i] = trace[i];
+        for (i = 0; i < nin; i++)  hc[i] = trace[i];
+        for (i = nin; i < nfft; i++) hc[i] = 0.0;
         if (rfft_forward(plan, hc, 1.0) != 0) {
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
-        scale_half(hc, h, nin);
-        if (rfft_backward(plan, hc, 1.0 / (double)nin) != 0) {
+        scale_half(hc, h, nfft);
+        if (rfft_backward(plan, hc, 1.0 / (double)nfft) != 0) {
             rc = fail_msg("the transform failed (out of memory)");
             goto done;
         }
