@@ -2806,6 +2806,16 @@ def test_eventmask(build, work):
             ## the rms rather than a fixed fraction (D8)
             check(f'eventmask window {w} zeroes everything above the rms',
                   0 < nzero < 0.2 * n1, f'{nzero} zeroed of {n1}')
+            ## ruling 12 of the 2026-09-26 triage names this the anchor: a
+            ## hard step at the rms crossing, no sample ramped, a sample
+            ## zeroed exactly where the tapered positive excess is above zero
+            stk = analytic_env(arr[w]).mean(axis=0)
+            ex  = np.maximum(stk - np.sqrt(np.mean(stk ** 2)), 0.0) * hann_ends(n1, L)
+            check(f'eventmask window {w} is a hard step at the rms crossing (D8)',
+                  plo == 0.0 and np.all((gotm[w] == 0.0) | (gotm[w] == 1.0))
+                  and np.array_equal(gotm[w] == 0.0, ex > 0.0),
+                  f'plo {plo}, {int(np.sum((gotm[w] > 0) & (gotm[w] < 1)))} ramped, '
+                  f'{int(np.sum((gotm[w] == 0.0) != (ex > 0.0)))} off the crossing')
         if w == 1:
             check('eventmask taper leaves a quiet window\'s ends at one',
                   plo > 0.0 and gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,

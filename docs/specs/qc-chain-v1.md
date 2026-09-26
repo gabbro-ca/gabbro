@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-09-26 08:53 MDT
+Updated 2026-09-26 11:08 MDT
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -8,6 +8,17 @@ four tools are held to, and real data holds the veto.
 **2026-09-16, later the same day: the four tools are built, Q1 to
 Q5 are green in the reference suite, and the real-data anchor Q6
 waits on the dataset.**
+
+**Change of 2026-09-26 11:08 MDT, D8 settled: the code's hard step is the
+anchor.** Ruling 12 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a, on the first
+review's 3.8): "the code's behaviour (a hard step at the RMS
+crossing) is the anchor; the spec's "exactly zero" ends sentence
+goes". Q1's sentence that an event-dominated window's ends are
+exactly zero is struck (sect. 7), and D8 records what the anchor is
+(sect. 10). The note below that the tool has not been rebuilt is
+stale: `eventmask` has clipped the excess at zero since 01974bb
+(2026-09-25 11:05 MDT).
 
 **Change of 2026-09-24 21:58 MDT, D8 ruled.** `eventmask` now
 clips the excess at zero before tapering, $S_1^{+} = \max(S_1, 0)$,
@@ -391,10 +402,22 @@ commit (build the gate first).
   samples are exactly zero; the count of zeroed samples is `pct`
   percent of $n_1$ within one in both windows (the quiet window
   masks its loudest 20 percent all the same: the method's own
-  behaviour, pinned so nobody "fixes" it); the quiet window's
-  first and last samples are exactly one and the event-dominated
-  window's are exactly zero (correction 2); `pct=0` and
+  behaviour, pinned so nobody "fixes" it); `pct=0` and
   `pct+ramp=100` refuse.
+  *Amended 2026-09-26 11:08 MDT, ruling 12 of the 2026-09-26 triage: "the
+  code's behaviour (a hard step at the RMS crossing) is the anchor;
+  the spec's "exactly zero" ends sentence goes". Struck from this
+  item: "the quiet window's first and last samples are exactly one
+  and the event-dominated window's are exactly zero (correction 2)",
+  which described v1's literal taper and contradicted D8 once it was
+  ruled. The anchor is the code: in the event-dominated window fewer
+  than `pct` + `ramp` percent of the samples exceed the stack's RMS,
+  so both percentiles of $S_1^{+}$ are zero and the mask is a hard
+  step at the RMS crossing, every sample above it zeroed and none
+  ramped, and its ends, clipped to no excess, stay at one as the
+  quiet window's do. `test_eventmask` asserts that step and those
+  ends; the count of `pct` percent above holds for the quiet window
+  only, the event-dominated one zeroing what lies above the RMS.*
 - **Q2, `winselect`**: windows scaled to prescribed RMS values;
   `keep=60` keeps exactly the survivors numpy's percentile rule
   names, including a deliberate tie at the threshold; survivors are
@@ -572,6 +595,24 @@ dated note at the top of this spec, the correlator's tradition.
   is updated and Q-anchor coverage is added for an
   event-dominated window's ends.
   One line in the tool and in Q1's reference if chosen.
+
+  **Settled 2026-09-26 11:08 MDT (ruling 12 of the 2026-09-26 triage, on
+  the first review's 3.8):** "the code's behaviour (a hard step at
+  the RMS crossing) is the anchor; the spec's "exactly zero" ends
+  sentence goes". The paragraph above, "The code has not been
+  changed", is stale: `eventmask` clips the excess at zero before
+  the taper since 01974bb (2026-09-25 11:05 MDT), and Q1's reference
+  test covers an event-dominated window's ends. What the clip does
+  where the tool matters most was not spelled out when D8 was ruled:
+  in a window where fewer than `pct` + `ramp` percent of the samples
+  exceed the stack's RMS, the ordinary case for a compact event that
+  dominates it, both percentiles of $S_1^{+}$ are zero and step 7's
+  ramp collapses to a hard step at the RMS crossing, so `pct=` and
+  `ramp=` set nothing there and what is zeroed is everything above
+  the RMS (the first review's 3.8: a 3 percent event zeroed 0.089 of
+  its window and ramped none, where a broad one zeroed 0.200 and
+  ramped 0.100). That behaviour is the anchor. Q1's sentence that the event-dominated window's ends are
+  exactly zero is struck (sect. 7).
 - **The mask is a mean over receivers, not a sum**, so `maskout=`
   and `thresh=`-style parameters stay in the data's units.
 - **A quiet window still loses its loudest `pct` percent** under
