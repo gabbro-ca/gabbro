@@ -46,13 +46,13 @@ max = 2 at 3
 **One statistic, bare, for a script**
 
 ```sh
-gbspike n1=6 | gbattr want=total
+gbspike n1=6 k1=3 | gbattr want=rms
 ```
 
 prints:
 
 ```
-6
+0.4082483
 ```
 
 Every tool also takes the universal options (`gbattr --help` lists them); `gbattr --describe` emits this whole reference as json, `gb doc attr` prints it.

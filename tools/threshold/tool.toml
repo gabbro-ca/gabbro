@@ -57,7 +57,7 @@ expect  = "0:             0            0            0            1"
 [[example]]
 title   = "A threshold of nothing is refused"
 cmd     = "{gb}spike n1=4 | {gb}threshold value=0"
-expect  = "value=0 changes nothing"
+expect  = "threshold: value=0 changes nothing"
 refuses = true
 
 [[param]]

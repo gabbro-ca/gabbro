@@ -81,17 +81,17 @@ expect  = "0:             1            1            2            2"
 [[example]]
 title   = "An absolute level keeps only what sits below it"
 cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect thresh=1.5 | {gb}in"
-expect  = "n3=1"
+expect  = "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\""
 
 [[example]]
 title   = "stat=stalta judges each window against its neighbours"
 cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect stat=stalta lta=3 thresh=1 | {gb}in"
-expect  = "n3=2"
+expect  = "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\""
 
 [[example]]
 title   = "Keeping nothing is refused"
 cmd     = "{gb}spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | {gb}winselect thresh=0.5"
-expect  = "no window has rms at or below 0.5"
+expect  = "winselect: no window has rms at or below 0.5; the quietest is 1"
 refuses = true
 
 [[param]]

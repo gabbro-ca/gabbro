@@ -109,7 +109,7 @@ gbspike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; gbspike n1=1 n2=1 mag=100
 refuses with:
 
 ```
-nx= must be given
+raytomo: nx= must be given
 ```
 
 ## References

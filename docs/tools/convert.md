@@ -104,7 +104,7 @@ gbspike n1=4 n2=3 pack=y > line2.rsf && gbconvert from=rsf to=segy line2.rsf lin
 refuses with:
 
 ```
-name a header table destination with hdr=table.rsf
+convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped
 ```
 
 ## References

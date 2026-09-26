@@ -49,8 +49,8 @@ expect  = "max = 2 at 3"
 
 [[example]]
 title   = "One statistic, bare, for a script"
-cmd     = "{gb}spike n1=6 | {gb}attr want=total"
-expect  = "6"
+cmd     = "{gb}spike n1=6 k1=3 | {gb}attr want=rms"
+expect  = "0.4082483"
 
 [[param]]
 name = "want"

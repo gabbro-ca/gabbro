@@ -44,7 +44,7 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Flip axis 1"
 cmd     = "{gb}spike n1=4 k1=1 | {gb}reverse which=1 | {gb}disfil"
-expect  = "0            0            0            1"
+expect  = "0:             0            0            0            1"
 
 [[param]]
 name = "which"

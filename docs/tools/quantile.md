@@ -58,7 +58,7 @@ gbspike n1=5 | gbquantile pct=150
 refuses with:
 
 ```
-pct=150 is not between 0 and 100
+quantile: pct=150 is not between 0 and 100
 ```
 
 Every tool also takes the universal options (`gbquantile --help` lists them); `gbquantile --describe` emits this whole reference as json, `gb doc quantile` prints it.

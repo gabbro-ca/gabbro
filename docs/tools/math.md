@@ -97,7 +97,7 @@ gbmath n1=4 d1=1 result="x1*2" | gbdisfil
 prints:
 
 ```
-0            2            4            6
+0:             0            2            4            6
 ```
 
 **Bind a second file to a name**
@@ -109,7 +109,7 @@ gbspike n1=3 mag=5 > y.rsf; gbspike n1=3 | gbmath y=y.rsf result="input+y" | gbd
 prints:
 
 ```
-6            6            6
+0:             6            6            6
 ```
 
 **An unbound name is refused, not read from stdin**
@@ -121,7 +121,7 @@ gbspike n1=3 | gbmath result="input+z"
 refuses with:
 
 ```
-'z' in the expression is not the input, a coordinate, or pi
+math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf
 ```
 
 Every tool also takes the universal options (`gbmath --help` lists them); `gbmath --describe` emits this whole reference as json, `gb doc math` prints it.

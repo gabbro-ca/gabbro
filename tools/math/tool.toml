@@ -63,17 +63,17 @@ doc    = "a file bound to a name the expression uses; any name that is not input
 [[example]]
 title   = "Generate a ramp from the coordinate"
 cmd     = "{gb}math n1=4 d1=1 result=\"x1*2\" | {gb}disfil"
-expect  = "0            2            4            6"
+expect  = "0:             0            2            4            6"
 
 [[example]]
 title   = "Bind a second file to a name"
 cmd     = "{gb}spike n1=3 mag=5 > y.rsf; {gb}spike n1=3 | {gb}math y=y.rsf result=\"input+y\" | {gb}disfil"
-expect  = "6            6            6"
+expect  = "0:             6            6            6"
 
 [[example]]
 title   = "An unbound name is refused, not read from stdin"
 cmd     = "{gb}spike n1=3 | {gb}math result=\"input+z\""
-expect  = "'z' in the expression is not the input, a coordinate, or pi"
+expect  = "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf"
 refuses = true
 
 [[param]]

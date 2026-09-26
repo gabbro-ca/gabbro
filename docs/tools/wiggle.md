@@ -47,13 +47,13 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A spike gather becomes wiggles**
 
 ```sh
-gbspike n1=30 n2=6 k1=15 | gbwiggle out=w.png && ls w.png
+gbspike n1=30 n2=6 k1=15 | gbwiggle out=gather.png && ls gather.png
 ```
 
 prints:
 
 ```
-w.png
+gather.png
 ```
 
 **Every skip-th trace must still be at least every trace**
@@ -65,7 +65,7 @@ gbspike n1=30 n2=6 | gbwiggle skip=0 out=w.png
 refuses with:
 
 ```
-skip= draws every skip-th trace
+wiggle: skip= draws every skip-th trace and must be 1 or more, not 0
 ```
 
 Every tool also takes the universal options (`gbwiggle --help` lists them); `gbwiggle --describe` emits this whole reference as json, `gb doc wiggle` prints it.

@@ -89,7 +89,7 @@ expect  = "0:             2            2            2"
 [[example]]
 title   = "A panel needs a velocity axis"
 cmd     = "{gb}spike n1=3 | {gb}pickpanel"
-expect  = "a panel needs phase velocity on axis 2"
+expect  = "pickpanel: a panel needs phase velocity on axis 2"
 refuses = true
 
 [[param]]

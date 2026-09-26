@@ -62,7 +62,7 @@ gbspike n1=8 d1=1 | gbfilter f=0,0.25,0.5 a=1,0
 refuses with:
 
 ```
-f= holds 3 breakpoints and a= holds 2
+filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency
 ```
 
 Every tool also takes the universal options (`gbfilter --help` lists them); `gbfilter --describe` emits this whole reference as json, `gb doc filter` prints it.

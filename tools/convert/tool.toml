@@ -85,7 +85,7 @@ expect  = "0:             3            3            3            3            3"
 [[example]]
 title   = "Dropping trace headers is a choice, not an accident"
 cmd     = "{gb}spike n1=4 n2=3 pack=y > line2.rsf && {gb}convert from=rsf to=segy line2.rsf line2.sgy && {gb}convert from=segy to=rsf line2.sgy back2.rsf"
-expect  = "name a header table destination with hdr=table.rsf"
+expect  = "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped"
 refuses = true
 
 [[param]]

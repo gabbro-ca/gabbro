@@ -46,12 +46,12 @@ doc    = "the files to combine, in order; stdin joins only where a - names it"
 [[example]]
 title   = "Subtract one file from another"
 cmd     = "{gb}spike n1=4 mag=1 > a.rsf; {gb}spike n1=4 mag=2 > b.rsf; {gb}add scale=1,-1 a.rsf b.rsf | {gb}disfil"
-expect  = "-1           -1           -1           -1"
+expect  = "0:            -1           -1           -1           -1"
 
 [[example]]
 title   = "Shapes that differ are refused"
 cmd     = "{gb}spike n1=4 > a.rsf; {gb}spike n1=5 > b.rsf; {gb}add a.rsf b.rsf"
-expect  = "input 2 has n1=5, the first has 4"
+expect  = "add: input 2 has n1=5, the first has 4"
 refuses = true
 
 [[param]]

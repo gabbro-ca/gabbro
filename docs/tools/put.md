@@ -40,7 +40,7 @@ gbspike n1=6 | gbput n1=3 n2=2 label1=Time | gbin
 prints:
 
 ```
-n1=3
+n1=3           d1=0.004       o1=0          label1="Time" unit1="s"
 ```
 
 **A reshape that changes the element count is refused**
@@ -52,7 +52,7 @@ gbspike n1=6 | gbput n1=4
 refuses with:
 
 ```
-put never resizes
+put: the axes multiply to 4 elements but the binary holds 6; put never resizes
 ```
 
 Every tool also takes the universal options (`gbput --help` lists them); `gbput --describe` emits this whole reference as json, `gb doc put` prints it.

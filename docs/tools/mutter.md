@@ -63,7 +63,7 @@ gbspike n1=4 n2=3 | gbmutter
 refuses with:
 
 ```
-no t0=, slope=, or v0= names a mute line
+mutter: no t0=, slope=, or v0= names a mute line
 ```
 
 ## References

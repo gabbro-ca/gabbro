@@ -65,7 +65,7 @@ expect  = "0:             3"
 [[example]]
 title   = "A stack with no slope axis is refused"
 cmd     = "{gb}spike n1=6 n2=3 | {gb}slant"
-expect  = "p0=, dp=, and np= lay out the slope axis"
+expect  = "slant: p0=, dp=, and np= lay out the slope axis; all three are needed"
 refuses = true
 
 [[param]]

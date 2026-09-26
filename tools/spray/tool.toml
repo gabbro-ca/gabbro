@@ -44,7 +44,7 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Copy a trace three times along a new axis"
 cmd     = "{gb}spike n1=2 | {gb}spray axis=2 n=3 | {gb}in"
-expect  = "n2=3"
+expect  = "n2=3           d2=1           o2=0"
 
 [[param]]
 name = "axis"

@@ -124,7 +124,7 @@ gbspike n1=8 k1=4 | gbdeburst pct=70
 refuses with:
 
 ```
-domain= must be time or freq
+deburst: domain= must be time or freq
 ```
 
 ## References

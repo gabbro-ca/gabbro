@@ -50,11 +50,11 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Convert float data to int"
 cmd     = "{gb}spike n1=3 | {gb}dd type=int | {gb}in"
-expect  = "type=int"
+expect  = "esize=4 type=int form=native"
 
 [[example]]
 title   = "Write the values as text"
-cmd     = "{gb}spike n1=3 mag=2.5 | {gb}dd form=ascii | tail -1"
+cmd     = "{gb}spike n1=3 mag=2.5 | {gb}dd form=ascii | tr -d '\\014\\004'"
 expect  = "2.5 2.5 2.5"
 
 [[param]]

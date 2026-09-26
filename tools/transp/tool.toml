@@ -52,7 +52,7 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Swap the first two axes"
 cmd     = "{gb}spike n1=2 n2=3 | {gb}transp plane=12 | {gb}in"
-expect  = "n1=3"
+expect  = "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\""
 
 [[param]]
 name = "plane"

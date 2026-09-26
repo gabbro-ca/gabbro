@@ -66,7 +66,7 @@ gbspike n1=8 | gbbandpass
 refuses with:
 
 ```
-no flo= or fhi= names a corner
+bandpass: no flo= or fhi= names a corner
 ```
 
 ## References

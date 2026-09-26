@@ -40,7 +40,7 @@ gbspike n1=2 n2=3 mag=2 | gbstack axis=2 op=sum | gbdisfil
 prints:
 
 ```
-6            6
+0:             6            6
 ```
 
 Every tool also takes the universal options (`gbstack --help` lists them); `gbstack --describe` emits this whole reference as json, `gb doc stack` prints it.

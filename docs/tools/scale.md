@@ -41,7 +41,7 @@ gbspike n1=3 | gbscale dscale=2.5 | gbdisfil
 prints:
 
 ```
-2.5          2.5          2.5
+0:           2.5          2.5          2.5
 ```
 
 **Normalize each trace by its own peak**
@@ -53,7 +53,7 @@ gbspike n1=3 k1=2 mag=4 | gbscale axis=1 | gbdisfil
 prints:
 
 ```
-0            1            0
+0:             0            1            0
 ```
 
 Every tool also takes the universal options (`gbscale --help` lists them); `gbscale --describe` emits this whole reference as json, `gb doc scale` prints it.

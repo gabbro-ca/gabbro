@@ -62,7 +62,7 @@ expect  = "0:             0            0            0            1            0"
 [[example]]
 title   = "A lag past any overlap is refused"
 cmd     = "{gb}spike n1=3 d1=1 > a.rsf; {gb}spike n1=3 d1=1 | {gb}correlate a.rsf - maxlag=5"
-expect  = "past any overlap"
+expect  = "correlate: maxlag=5 is past any overlap of 3 and 3 samples"
 refuses = true
 
 [[param]]

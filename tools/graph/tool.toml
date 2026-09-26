@@ -47,13 +47,13 @@ doc    = "the curve or curves to draw; stdin when no file is named"
 
 [[example]]
 title   = "A wavelet becomes a curve"
-cmd     = "{gb}wavelet n1=50 freq=25 d1=0.004 | {gb}graph out=r.png && ls r.png"
-expect  = "r.png"
+cmd     = "{gb}wavelet n1=50 freq=25 d1=0.004 | {gb}graph out=trace.png && ls trace.png"
+expect  = "trace.png"
 
 [[example]]
 title   = "The picture is the product and must be named"
 cmd     = "{gb}spike n1=9 | {gb}graph"
-expect  = "a picture file is the product"
+expect  = "graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)"
 refuses = true
 
 [[param]]

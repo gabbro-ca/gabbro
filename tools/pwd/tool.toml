@@ -70,7 +70,7 @@ expect  = "0:             0            0            0            0            0"
 [[example]]
 title   = "A destructor with no dip is refused"
 cmd     = "{gb}spike n1=6 n2=3 | {gb}pwd"
-expect  = "no p= or dip= names the slope"
+expect  = "pwd: no p= or dip= names the slope"
 refuses = true
 
 [[param]]

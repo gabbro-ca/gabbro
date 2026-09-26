@@ -69,7 +69,7 @@ gbspike n1=6 n2=3 | gbslant
 refuses with:
 
 ```
-p0=, dp=, and np= lay out the slope axis
+slant: p0=, dp=, and np= lay out the slope axis; all three are needed
 ```
 
 ## References

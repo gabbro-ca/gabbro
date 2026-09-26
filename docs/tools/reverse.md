@@ -39,7 +39,7 @@ gbspike n1=4 k1=1 | gbreverse which=1 | gbdisfil
 prints:
 
 ```
-0            0            0            1
+0:             0            0            0            1
 ```
 
 Every tool also takes the universal options (`gbreverse --help` lists them); `gbreverse --describe` emits this whole reference as json, `gb doc reverse` prints it.

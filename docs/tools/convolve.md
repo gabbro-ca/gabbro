@@ -53,7 +53,7 @@ gbspike n1=5 d1=1 k1=3 > a.rsf; gbspike n1=2 d1=1 o1=0.5 | gbconvolve a.rsf -
 refuses with:
 
 ```
-does not land on the data's grid
+convolve: the filter's o1=0.5 does not land on the data's grid of d1=1
 ```
 
 Every tool also takes the universal options (`gbconvolve --help` lists them); `gbconvolve --describe` emits this whole reference as json, `gb doc convolve` prints it.

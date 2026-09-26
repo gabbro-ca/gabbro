@@ -47,13 +47,13 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A spike section becomes a png**
 
 ```sh
-gbspike n1=20 n2=8 | gbgrey out=g.png && ls g.png
+gbspike n1=20 n2=8 | gbgrey out=stack.png && ls stack.png
 ```
 
 prints:
 
 ```
-g.png
+stack.png
 ```
 
 **The picture is the product and must be named**
@@ -65,7 +65,7 @@ gbspike n1=20 n2=8 | gbgrey
 refuses with:
 
 ```
-a picture file is the product
+grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)
 ```
 
 Every tool also takes the universal options (`gbgrey --help` lists them); `gbgrey --describe` emits this whole reference as json, `gb doc grey` prints it.

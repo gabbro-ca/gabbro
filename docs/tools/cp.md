@@ -27,13 +27,13 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **Copy, and the copy states its own binary**
 
 ```sh
-gbspike n1=4 > a.rsf; gbcp a.rsf b.rsf; gbattr want=total b.rsf
+gbspike n1=4 > a.rsf; gbcp a.rsf b.rsf; gbin b.rsf
 ```
 
 prints:
 
 ```
-4
+n1=4           d1=0.004       o1=0          label1="Time" unit1="s"
 ```
 
 Every tool also takes the universal options (`gbcp --help` lists them); `gbcp --describe` emits this whole reference as json, `gb doc cp` prints it.

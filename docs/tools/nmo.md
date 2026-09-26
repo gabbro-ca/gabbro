@@ -56,7 +56,7 @@ gbspike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | gbnmo v=1 | gbdisfil
 prints:
 
 ```
-0:             0            0            0            1            0
+10:    0.47213596            1   0.34314576            0            0
 ```
 
 **A gather with no velocity is refused**
@@ -68,7 +68,7 @@ gbspike n1=8 n2=2 | gbnmo
 refuses with:
 
 ```
-no v= or vel= names a velocity
+nmo: no v= or vel= names a velocity
 ```
 
 ## References

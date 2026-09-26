@@ -74,7 +74,7 @@ expect  = "0:             0            0            0            0            0"
 [[example]]
 title   = "A trace needs two knots"
 cmd     = "{gb}spike n1=10 d1=1 | {gb}detrend knot=20 smooth=0"
-expect  = "shorter than two knots"
+expect  = "detrend: a trace of 9 is shorter than two knots at knot=20"
 refuses = true
 
 [[param]]

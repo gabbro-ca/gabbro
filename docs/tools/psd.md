@@ -66,7 +66,7 @@ gbspike n1=8 d1=0.5 | gbpsd | gbin
 prints:
 
 ```
-n1=5
+n1=5           d1=0.25        o1=0          label1="Frequency" unit1="Hz"
 ```
 
 **A taper must be hann or none**
@@ -78,7 +78,7 @@ gbspike n1=8 | gbpsd taper=tukey
 refuses with:
 
 ```
-taper=tukey is not hann or none
+psd: taper=tukey is not hann or none
 ```
 
 ## References

@@ -80,7 +80,7 @@ expect  = "0:             0            0            0            0            0"
 [[example]]
 title   = "The default taper needs a window of at least 300 samples"
 cmd     = "{gb}spike n1=8 k1=4 | {gb}eventmask"
-expect  = "len=150 tapers 300 samples of a window of 8"
+expect  = "eventmask: len=150 tapers 300 samples of a window of 8"
 refuses = true
 
 [[param]]

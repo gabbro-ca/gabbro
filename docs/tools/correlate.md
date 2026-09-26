@@ -59,7 +59,7 @@ gbspike n1=3 d1=1 > a.rsf; gbspike n1=3 d1=1 | gbcorrelate a.rsf - maxlag=5
 refuses with:
 
 ```
-past any overlap
+correlate: maxlag=5 is past any overlap of 3 and 3 samples
 ```
 
 Every tool also takes the universal options (`gbcorrelate --help` lists them); `gbcorrelate --describe` emits this whole reference as json, `gb doc correlate` prints it.

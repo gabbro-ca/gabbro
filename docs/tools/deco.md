@@ -66,7 +66,7 @@ gbspike n1=4 | gbdeco
 refuses with:
 
 ```
-no nf= says how many taps
+deco: no nf= says how many taps the filter has
 ```
 
 ## References

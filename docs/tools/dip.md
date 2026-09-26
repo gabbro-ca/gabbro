@@ -67,7 +67,7 @@ gbspike n1=4 n2=3 | gbdip p0=3 pmax=2
 refuses with:
 
 ```
-p0=3 starts outside |p| <= pmax=2
+dip: p0=3 starts outside |p| <= pmax=2
 ```
 
 ## References

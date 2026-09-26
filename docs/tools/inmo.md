@@ -62,7 +62,7 @@ gbspike n1=8 n2=2 | gbinmo
 refuses with:
 
 ```
-no v= or vel= names a velocity
+inmo: no v= or vel= names a velocity
 ```
 
 ## References

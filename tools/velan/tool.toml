@@ -62,7 +62,7 @@ expect  = "0:             1"
 [[example]]
 title   = "A scan with no velocity axis is refused"
 cmd     = "{gb}spike n1=8 n2=2 | {gb}velan"
-expect  = "v0=, dv=, and nv= lay out the velocity axis"
+expect  = "velan: v0=, dv=, and nv= lay out the velocity axis; all three are needed"
 refuses = true
 
 [[param]]

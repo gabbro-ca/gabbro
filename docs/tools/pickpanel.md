@@ -82,7 +82,7 @@ gbspike n1=3 | gbpickpanel
 refuses with:
 
 ```
-a panel needs phase velocity on axis 2
+pickpanel: a panel needs phase velocity on axis 2
 ```
 
 ## References

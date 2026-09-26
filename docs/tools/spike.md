@@ -95,19 +95,19 @@ gbspike n1=5 k1=2 mag=3 | gbdisfil
 prints:
 
 ```
-0            3            0            0            0
+0:             0            3            0            0            0
 ```
 
 **Plain spike is all ones**
 
 ```sh
-gbspike n1=4 | gbattr want=total
+gbspike n1=4 | gbdisfil
 ```
 
 prints:
 
 ```
-4
+0:             1            1            1            1
 ```
 
 Every tool also takes the universal options (`gbspike --help` lists them); `gbspike --describe` emits this whole reference as json, `gb doc spike` prints it.

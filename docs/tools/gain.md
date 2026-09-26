@@ -58,7 +58,7 @@ gbspike n1=4 | gbgain
 refuses with:
 
 ```
-tpow=0 epow=0 gpow=1 changes nothing
+gain: tpow=0 epow=0 gpow=1 changes nothing
 ```
 
 ## References

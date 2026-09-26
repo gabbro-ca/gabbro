@@ -104,7 +104,7 @@ gbspike n1=8 n2=2 d1=1 d2=1 | gbdispersion vmin=1 vmax=2
 refuses with:
 
 ```
-nv= must be given
+dispersion: nv= must be given, the count of phase velocities
 ```
 
 **A two-sided gather must say what to do with its branches**
@@ -116,7 +116,7 @@ gbspike n1=32 n2=5 d1=1 d2=1 o2=-2 | gbdispersion vmin=1 vmax=2 nv=4
 refuses with:
 
 ```
-side= must be given
+dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative
 ```
 
 ## References

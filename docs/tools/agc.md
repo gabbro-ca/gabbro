@@ -66,7 +66,7 @@ gbspike n1=5 | gbagc
 refuses with:
 
 ```
-no rect= is 2 or more, so the window is one sample
+agc: no rect= is 2 or more, so the window is one sample and the output would be all level=
 ```
 
 ## References

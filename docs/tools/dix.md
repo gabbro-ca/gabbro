@@ -59,7 +59,7 @@ gbspike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | gbdix
 refuses with:
 
 ```
-negative squared interval velocity
+dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there
 ```
 
 ## References

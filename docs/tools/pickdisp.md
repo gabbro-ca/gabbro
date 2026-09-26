@@ -140,7 +140,7 @@ gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=401 n2=2 n3=2 
 refuses with:
 
 ```
-ref= must be given
+pickdisp: ref= must be given
 ```
 
 ## References

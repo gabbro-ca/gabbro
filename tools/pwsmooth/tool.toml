@@ -71,7 +71,7 @@ expect  = "0:             0            1            2            3         -0.5"
 [[example]]
 title   = "A smoother with no slope is refused"
 cmd     = "{gb}spike n1=4 n2=3 | {gb}pwsmooth"
-expect  = "no p= or dip= names the slope"
+expect  = "pwsmooth: no p= or dip= names the slope"
 refuses = true
 
 [[param]]

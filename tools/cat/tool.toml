@@ -47,12 +47,12 @@ doc    = "the files to join; every axis but the one named must agree. stdin join
 [[example]]
 title   = "Join two traces side by side on a new axis"
 cmd     = "{gb}spike n1=3 > a.rsf; {gb}spike n1=3 mag=2 > b.rsf; {gb}cat axis=2 a.rsf b.rsf | {gb}in"
-expect  = "n2=2"
+expect  = "n2=2           d2=1           o2=0"
 
 [[example]]
 title   = "A pipe joins where - names it"
 cmd     = "{gb}spike n1=3 mag=2 > b.rsf; {gb}spike n1=3 | {gb}cat axis=1 - b.rsf | {gb}disfil"
-expect  = "1            1            1            2            2"
+expect  = "0:             1            1            1            2            2"
 
 [[param]]
 name = "axis"

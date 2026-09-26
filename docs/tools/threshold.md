@@ -56,7 +56,7 @@ gbspike n1=4 | gbthreshold value=0
 refuses with:
 
 ```
-value=0 changes nothing
+threshold: value=0 changes nothing
 ```
 
 ## References

@@ -75,7 +75,7 @@ expect  = "0:             1            1            1            1"
 [[example]]
 title   = "The coordinates must be named"
 cmd     = "{gb}spike n1=3 n2=2 n3=2 | {gb}offgather doff=100"
-expect  = "recs= must be given"
+expect  = "offgather: recs= must be given, the station coordinates"
 refuses = true
 
 [[param]]

@@ -58,7 +58,7 @@ expect  = "0:             0            1            2            3"
 [[example]]
 title   = "A gain of nothing is refused"
 cmd     = "{gb}spike n1=4 | {gb}gain"
-expect  = "tpow=0 epow=0 gpow=1 changes nothing"
+expect  = "gain: tpow=0 epow=0 gpow=1 changes nothing"
 refuses = true
 
 [[param]]

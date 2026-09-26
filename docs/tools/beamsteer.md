@@ -77,7 +77,7 @@ gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; gbspike n1=2 n2=2 k1=1 d1=
 refuses with:
 
 ```
-np=4 must be odd
+beamsteer: np=4 must be odd and at least 3, so the grid has a centre
 ```
 
 ## References

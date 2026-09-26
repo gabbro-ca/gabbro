@@ -61,7 +61,7 @@ expect  = "0:             1            2"
 [[example]]
 title   = "An rms profile that falls too fast is refused"
 cmd     = "{gb}spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | {gb}dix"
-expect  = "negative squared interval velocity"
+expect  = "dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there"
 refuses = true
 
 [[param]]

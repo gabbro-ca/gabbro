@@ -53,7 +53,7 @@ expect  = "0:             0            1            2            2"
 [[example]]
 title   = "The two grammars do not mix"
 cmd     = "{gb}spike n1=4 | {gb}clip clip=1 upper=2"
-expect  = "clip= and lower=/upper= are two grammars; use one"
+expect  = "clip: clip= and lower=/upper= are two grammars; use one"
 refuses = true
 
 [[param]]

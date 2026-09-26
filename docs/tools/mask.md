@@ -40,7 +40,7 @@ gbspike n1=5 k1=3 mag=5 | gbmask min=1 | gbdisfil
 prints:
 
 ```
-0            0            1            0            0
+0:             0            0            1            0            0
 ```
 
 Every tool also takes the universal options (`gbmask --help` lists them); `gbmask --describe` emits this whole reference as json, `gb doc mask` prints it.
