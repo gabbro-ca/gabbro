@@ -58,6 +58,9 @@ def gb(*argv):
 
 rc0, r0 = gb('plan')
 refused = rc0 != 0
+if refused:
+    print(f'plan refused the flow: {r0[-1]!r}')
+    sys.exit(0)
 gb('run', '--jobs', '2')
 gb('run', '--jobs', '2')
 o1 = (WORK / 'out.txt').read_text()
