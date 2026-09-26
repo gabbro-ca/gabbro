@@ -42,6 +42,7 @@ git's user.name, never a literal, so a new contributor's file
 carries their own.
 '''
 import datetime
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -123,7 +124,8 @@ def months(path, now=None):
 
 
 ## the author a new header names, when a caller says (--author);
-## otherwise git's user.name in the tree being stamped.
+## otherwise git's own choice for a commit's author: GIT_AUTHOR_NAME,
+## then user.name in the tree being stamped.
 _author = None
 
 
@@ -134,10 +136,12 @@ def set_author(name):
 
 def current_author():
     '''the author of a file being written now: the override, else
-    git config user.name, else a refusal naming both.'''
+    GIT_AUTHOR_NAME, else git config user.name, else a refusal naming
+    both.'''
     if _author:
         return _author
-    name = _git('config', 'user.name').strip()
+    name = os.environ.get('GIT_AUTHOR_NAME', '').strip() or \
+        _git('config', 'user.name').strip()
     if not name:
         raise SystemExit('gbheader: no author for a new header: set git '
                          'config user.name, or pass --author')

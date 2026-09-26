@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-09-26 11:33 MDT
+Updated 2026-09-26 11:53 MDT
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -276,7 +276,7 @@ head -n 24 tools/runsum/main.c
 stamped 2 of 2 files
 /* the runsum tool: a running sum along axis 1, trace by trace.
  *
- * Written by Aaron Girard, Center for Wave Phenomena,
+ * Written by A Contributor, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
  *
  * Copyright 2026 The gabbro authors
@@ -304,11 +304,13 @@ stamped 2 of 2 files
 <!-- expect:  * Provenance: original work. -->
 
 The stamp keeps our first line below the header as the file's banner.
-Two things in the header are not ours to choose. The attribution line
-is the same on every file in the tree, by the maintainer's ruling of
-2026-09-04 recorded in `scripts/gbheader.py`, and the months come
-from git history, which is why `make headers` (the whole tree) and the
-pre-commit hook keep them true. The line that is ours is the last:
+The attribution names us, the author of a new file, from git's
+`user.name` (or `--author`), in the form the maintainer's ruling of
+2026-09-04 gives every file (`scripts/gbheader.py`); a file that
+already has a header keeps its author. The months are not ours to
+choose: they come from git history, which is why `make headers` (the
+whole tree) and the pre-commit hook keep them true. The line that is
+ours to write is the last:
 `Provenance: original work.`, which the stamp writes for a new file
 and keeps as we leave it afterwards. For a tool derived from a paper
 we would add `Algorithm:` with the citation under it.

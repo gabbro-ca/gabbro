@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ddc0943` (2026-09-26) libgb: the short-binary refusal gives its counts before the binary's path
 - `e3e88d0` (2026-09-26) examples: --require-deps makes a missing numpy or matplotlib fail the flows
 - `81833af` (2026-09-26) gates: the name gate allows nightly.yml by path, like ci.yml
 - `12ebeb8` (2026-09-26) libgb: the short-binary refusal names the header file, as gbin does

@@ -44,7 +44,7 @@ lines after it are kept as they are.
     scripts/stamp_headers.py --self-test  the stamper on a throwaway repo
 
 A header already on a file keeps its author; a new one names --author,
-else git's user.name. A shebang stays line 1; a purpose taken from a
+else GIT_AUTHOR_NAME, else git's user.name. A shebang stays line 1; a purpose taken from a
 banner comment leaves the banner, so it is not said twice; and a
 header is its own block, a blank line between it and what follows
 unless that is a python docstring or C.
@@ -54,6 +54,7 @@ their header from codegen through the same module and are skipped
 here.
 '''
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -256,6 +257,8 @@ def self_test():
     into; a tool.toml gets a blank line before name =; and the result
     passes --check.'''
     work = Path(tempfile.mkdtemp(prefix='gb-headers-'))
+    ## git's own override would outrank the repository's user.name
+    was  = os.environ.pop('GIT_AUTHOR_NAME', None)
 
     def git(*args):
         subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
@@ -305,6 +308,14 @@ def self_test():
          all(stamp(work / rel, check=True) is None
              for rel in SELF_TEST_FILES)),
     ]
+    os.environ['GIT_AUTHOR_NAME'] = 'Sam Envname'
+    (work / 'scripts/env.sh').write_text('## env: named by git.\n\nset -eu\n')
+    stamp(work / 'scripts/env.sh')
+    cases.append(("GIT_AUTHOR_NAME outranks user.name, as git has it",
+                  '# Written by Sam Envname, ' in (work / 'scripts/env.sh').read_text()))
+    os.environ.pop('GIT_AUTHOR_NAME')
+    if was is not None:
+        os.environ['GIT_AUTHOR_NAME'] = was
     for name, ok in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
     H.set_root(H.repo_root)

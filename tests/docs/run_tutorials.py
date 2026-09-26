@@ -522,6 +522,10 @@ def main():
                GB_DATAPATH=str(home / '.scratch'),
                PATH=f'{args.build}{os.pathsep}{env.get("PATH", "")}')
     env.setdefault('USER', getpass.getuser())
+    ## HOME is the run's own, so no git identity reaches the pages'
+    ## shell, and the tool tutorial stamps new files whose header
+    ## names their author: the reader gets one, as a contributor has.
+    env.setdefault('GIT_AUTHOR_NAME', 'A Contributor')
     env.setdefault('PYTHONUSERBASE', site.getuserbase())
     env.pop('PYTHONPATH', None)
     ## the listings the pages show are in byte order: a runner's
