@@ -1,0 +1,168 @@
+# The internal review of 2026-09-26: triage, what landed, and the rulings needed
+
+Updated 2026-09-26 02:55 MDT
+
+The review is `docs/design/reviews/2026-09-26-internal.md` (five
+sub-reviewers in separate worktrees; gabbro at `5d49867`,
+gabbro-passive at `c07e705`; every suite green before a finding was
+sought; no Madagascar source, selfdoc or binary consulted). Its
+scripts are `tests/reviews/2026-09-26/<area>/`, one per finding,
+each exiting 1 while its defect is present. This file is the record
+in the tree, in the scheme of `critic-review-2026-09-25.md`: every
+finding by the review's own number, its status, and where the fix or
+the ruling is recorded. The first review's own batches 2 and 3 are
+worked here too (sect. 8), because the maintainer's order for this
+session is: the plain defects of this review, then batch 3, then
+batch 2, then the map re-derived.
+
+Verification here means the script reproduced the finding on the
+tree before the fix and passes after it, and a suite test that fails
+without the fix landed beside it.
+
+## Status vocabulary
+
+| status | meaning |
+|---|---|
+| LANDED | fixed on `main`, with the test named |
+| RULED | the maintainer ruled; the ruling is recorded where named |
+| PENDING | needs a ruling the agent cannot make; listed in sect. 9 |
+| BATCH 2 | passive numerics, worked after batch 3 in this session |
+| BATCH 3 | C, I/O boundary, CLI, docs, gates, engine hygiene; worked first |
+| NOTE | recorded; no action proposed, with the reason |
+
+## 1. The engine and the six fixes (review sect. 1)
+
+| # | finding | status | record |
+|---|---|---|---|
+| 1.1 | the action identity walk: containers of functions keyed by address (E1), sets by hash seed (E2), instances and bound methods (E3), module attributes (E4), ndarray, dataclass, set constants (E5), decorators under `wraps` (E6), `__defaults__` (E7) | BATCH 3 | one canonical encoder in `graph.py`: fold what is plain, follow what is code, refuse the rest at plan time with a sentence |
+| 1.1 | a helper outside the flow file's tree (E8) | PENDING | the tree boundary is a design choice; recommendation in sect. 9 |
+| 1.1 | a helper module's stale `__pycache__` (E9) | BATCH 3 | the flow's own tree loads with bytecode writing off and a source-mtime check; the triage's 2.2 residual, now reproduced |
+| 1.2 | action params through `json.dumps(default=str)` (E10, E11, E12) | BATCH 3 | the same encoder, in `keys.py` |
+| 1.3 | a trusted input replaced resubmits forever under sbatch (E13) | BATCH 3 | the driver refreshes its trusted fingerprint from a record whose parts differ only there |
+| 1.4 | `gb orphans --remove` deletes a moved header's binary (E14) | PENDING | ADR 0013's amendment documents it; the policy is the maintainer's; recommendation in sect. 9 |
+| 1.5 | `datapath._in_value` narrower than the library (E15) | BATCH 3 | share `cache.rsf_binary`'s parser |
+| 1.6 | two tasks, one output, accepted (E16) | BATCH 3 | refuse at `Flow.add` |
+| 1.7 | `gb why` crashes on a task name with a space (E17) | BATCH 3 | carry the producer beside the reason |
+| 1.8 | the lock's takeover race (E18) | BATCH 3 | rename the stale lock to a unique name before linking |
+| 1.9 | `gb plan` writes `cache.db` and consumes pending records (E19) | PENDING | the rule or the code; recommendation in sect. 9 |
+| 1.10 | a15, a16, a18 pass against a broken variant (E20) | BATCH 3 | a18 at the cap, a15b from a separate process, a16b editing a helper; `tests/reviews/2026-09-26/engine/e20` stays as the inversion |
+| 1.11 | the worker re-globs `f.fetch` (E25) | PENDING | pinning the planned inputs in the job is a design change; recommendation in sect. 9 |
+| 1.12 | a python action's exception is a bare traceback (E28) | BATCH 3 | `cli._run` catches it and names the task |
+| 1.12 | same-key workers share a temp name (E23); the cancelled-producer path (E24); the throttle is per chunk (E26); `lineage` splits at the first ` < ` (E27) | NOTE, SUSPECTED | E23 and E27 are cheap and land with 1.3 and 1.7; E24 needs a scheduler; E26 is documented behaviour |
+
+## 2. The core tools, `add` to `interleave`, and OpenMP (review sect. 2)
+
+| # | finding | status | record |
+|---|---|---|---|
+| 2.1 | seven tools segfault on NaN or `INT_MAX` (T1 to T4) | BATCH 3 | range checks false for NaN, `int64_t` window arithmetic, non-finite refused up front |
+| 2.2 | a secondary output truncates the input (T5) | BATCH 3 | `gbcli_output_named` runs the same-file check at all seven sites |
+| 2.3 | the writer never checks `GB_HDR_MAX` (T9) | BATCH 3 | size the header before emitting; refuse past the cap naming the history length |
+| 2.4 | partial outputs on an early end, empty headers on a negative `n` (T7) | BATCH 3 | `gb_discard(f)` in libgb; metadata copied before the output opens |
+| 2.5 | `in` prints a negative count with exit 0 on a pipe (T8) | BATCH 3 | `gb_open_read` and `gb_open_header` refuse a negative `n` or an overflowing product by name |
+| 2.6 | `attr want=max` prints `%g`; `%g` on stderr in 22 tools (T6) | BATCH 3 | `gb_fmt_double` everywhere the phase 5 rule names |
+| 2.7 | sixteen whole-cube tools say nothing about memory (T10) | PENDING | streaming rewrites are features; the sentence in each description lands in BATCH 3; recommendation in sect. 9 |
+| 2.8 | tool.toml sentences the code does not keep (T11) | BATCH 3 | the checks, one each; `deburst`'s sentence reworded to the code |
+| 2.9 | `cat` and `interleave` grow an axis in `int` (T12); the python tools read what C refuses (T13) | BATCH 3 | refuse `nsum > INT_MAX`; T13 is 5.4's python fixes |
+| OpenMP | byte identical at every thread count | NOTE | held; nothing to do |
+
+## 3. The core tools, `mask` to `winselect`, codegen and the contract (review sect. 3)
+
+| # | finding | status | record |
+|---|---|---|---|
+| 3.1 | five tools segfault on a non-finite axis value; four divide by an empty axis (U1, U2) | BATCH 3 | with 2.1 |
+| 3.2 | five tools index memory from a parameter at its boundary (U3) | BATCH 3 | with 2.1 |
+| 3.3 | `spike`, `math`, `pad` write an overflowing shape (U4) | BATCH 3 | the reader's product on the write handle before `gb_open_write` |
+| 3.4 | `window` squeeze drops an empty axis; `stack` over an empty axis (U5, U6) | BATCH 3 | keep `n == 0` in the squeeze; refuse `na == 0` |
+| 3.5 | `window min=`/`max=` ignored on `d = 0` (U7) | BATCH 3 | refuse a coordinate window on a degenerate axis, `cut` too |
+| 3.6 | `smooth rect` wider than the axis hangs (U8) | BATCH 3 | reflect by modular arithmetic |
+| 3.7 | nothing unlinks a refused output (U9) | BATCH 3 | with 2.4 |
+| 3.8 | `put` and `scale` read until zero; four tools write more than they declare (U10) | BATCH 3 | the `clip` pattern, short and long |
+| 3.9 | raw copies change `esize` (U11, U23) | BATCH 3 | refuse the disagreement at open; does not wait on the 4.9 ruling, since a copy must not change the answer whichever wins |
+| 3.10 | the python header tokenizer is quadratic (U12, F15) | BATCH 3 | tokenize by `split()`, then match |
+| 3.11 | `pickdisp` and `raytomo` do not parse `--key value` (U13) | BATCH 3 | share `plot/cli.py`'s parser |
+| 3.12 | codegen: `lineage` and `orphans` not reserved (U15); names and defaults unchecked (U16); `\|` in docs (U17); the example gate passes wrong commands (U18); wrappers untyped and without the universal options (U19); python `pack:` in the stamp (U20); a third positional and a repeated key (U21); `check_docs.py`'s claim (U24) | BATCH 3 | U18 is the gate the maintainer ordered fixed first for phase 8 (`scripts/test_examples.py`); U21's repeated key is PENDING (last wins or refuse) |
+| 3.13 | `%g` in 28 messages of 11 tools (U14) | BATCH 3 | with 2.6 |
+| 3.14 | five descriptions the code does not keep (U22) | BATCH 3 | the checks or the sentences, one each |
+| 3.15 | unbounded requests hang or fill the disk (U25) | NOTE, SUSPECTED | a `mem=`-style ceiling is a feature |
+
+## 4. Numerics and geophysics (review sect. 4; the passive items are BATCH 2)
+
+| # | finding | status | record |
+|---|---|---|---|
+| 4.1 | `xcorr rotate=y sym=y` signs a colocated pair wrongly; an undefined azimuth rotated (N4, N12) | BATCH 2 | refuse duplicated coordinates between distinct receivers (the safer of the two fixes); the same on the device |
+| 4.2 | `pickdisp` cycle walk at quality one (N7); a coincident pair skipped silently (N8) | BATCH 2 | `sigmin` a fraction of the local cycle jump; refuse an unseparated column; count and name the pair |
+| 4.3 | `dispersion` divides by dead traces (N13) | BATCH 2 | divide by the live count; write it |
+| 4.4 | `hvsr`'s STA/LTA blind to the first `lta - sta` seconds (N3) | BATCH 2 | start the sweep at `sta_n` with the LTA clipped |
+| 4.5 | Konno-Ohmachi truncated at the band edge (N6) | BATCH 2 | smooth every bin, cut afterwards |
+| 4.6 | `hvsr` taper counts unchecked (N5); `lnstd` centred on the smoothed mean (N10) | BATCH 2 | refuse `ntaper > 2nw - 1` and `2nw >= n1`; centre on the per-window log-mean |
+| 4.7 | `xcorr` writes no window count; caps `maxlag` silently (N9) | BATCH 2 | `xcorr_nwin=`; say the cap |
+| 4.8 | `histogram` and `quantile` on a NaN (N1, N2); `stack op=rms` divides by dead traces (N11) | BATCH 3 / PENDING | N1 with 2.1; N2 partitions NaN out and says so; N11's fold-aware mode is a feature, in sect. 9 |
+| 4.9 | 22 references transcribe the C loop; 23 independent fixtures | BATCH 3 | the fixtures join `tests/tools/test_reference.py` as the independent line of each affected test |
+| 4.10 | the wa_dnr synthetic map is not the synthetic's curve | BATCH 2 | re-derived after 4.1 to 4.7 land (sect. 8) |
+| 4.11 | cuda by inspection (S1); `ellipticity` ignores `o1` (S2); `fft3` writes `o=-0` (S3) | NOTE / BATCH 2 / BATCH 3 | S1 needs a card; S2 refuses `o1 != 0` under `side=`; S3 is one `+ 0.0` |
+
+## 5. The I/O boundary (review sect. 5)
+
+| # | finding | status | record |
+|---|---|---|---|
+| 5.1 | the default SEG-Y write is IBM and lossy (F1) | PENDING | a default change; recommendation in sect. 9; the spec table is corrected in BATCH 3 whichever way |
+| 5.2 | `hdr=` clobbers the cube (F2); `dt=0` written and `dt=40000` refused (F3); `o1` rounded to milliseconds (F4); `d1 <= 0` written (F5); the byte order never said (F6); the SU tie list (F10) | BATCH 3 | F3's unsigned decode goes with the triaged `ns` sign (4.9); F10 gets the second signal 4.3 asked for |
+| 5.3 | a missing zarr chunk reads as zeros (F7); a group or a non-string attribute tracebacks (F8); one NaN collapses the plot scale (F9) | BATCH 3 | |
+| 5.4 | the readers: the one-sided guard (F11), NUL (F12), `splitlines` (F13), the cap (F14), the quadratic regex (F15), a short ascii body (F16), `--json` not JSON (F17) | BATCH 3 | python changes for F11, F13, F14, F15; both refuse for F12; C for F14's message, F16, F17 |
+| 5.5 | a stale link becomes the launcher (F18); no `--` terminator (F19) | BATCH 3 | |
+| 5.6 | `cmake --install` lays down no links (d01); the CLA sentence (d04); ADR 0006's marker (d05); ADR 0014's claim and the passive gates (c03, c04) | BATCH 3 | c03 lands in the passive ci; c04's sha print too; the tag-versus-sha pin is PENDING |
+| 5.7 | three version sources (p03) | BATCH 3 | `p03` joins the policy gates |
+| 5.8 | the mutant steps accept any failure (c01); docs-only pushes skip `codegen --check` (c02); bare `pip install` (c05); pinned runners | BATCH 3 / NOTE | c01 and c02 land; c05 and the runners are infrastructure, sect. 9 |
+| 5.9 | the gates: `check_no_m8r` (g01), `check_provenance` (g02), `check_third_party` (g03), `check_docs` (g04), `stamp_headers` (g05) | BATCH 3 | |
+
+## 6. What landed
+
+Filled in as each batch lands, newest first, with the test named.
+
+## 7. Batch plan for this session
+
+1. **Batch 3 first** (the maintainer's order): this review's plain
+   defects in sect. 1 to 5 above, then the first review's sect. 4
+   and 5 (4.2 to 4.10, the gate and claims list), 2.5, 2.6, 2.7,
+   2.10, and the 1.4 items (`make check`, the pytest sentence, the
+   clang skip message, T7's "skipped").
+2. **Batch 2**, the passive numerics: the first review's 3.1, 3.2,
+   3.3, 3.5, 3.6, then 3.4, 3.7 to 3.12, then this review's 4.1 to
+   4.7 and S2; the phase 7 map re-derived on the wa_dnr synthetic
+   after it, with what moved recorded in sect. 6.
+3. The core tagged, `CORE_PIN` moved, the passive ci's cross-repo
+   checkout checked.
+
+## 8. The first review's batches 2 and 3, worked here
+
+Status by the first review's numbering; the record is in
+`critic-review-2026-09-25.md` until it lands, then here.
+
+| # | status | record |
+|---|---|---|
+| 1.4 | BATCH 3 | |
+| 2.5, 2.6, 2.7, 2.10 | BATCH 3 | |
+| 3.1, 3.2, 3.3, 3.5, 3.6 | BATCH 2 | in that order |
+| 3.4, 3.7, 3.8, 3.9, 3.10, 3.11, 3.12 | BATCH 2 | 3.7 and 3.8 need a ruling each (the name of `norm=coherency`; D8), sect. 9 |
+| 4.2 to 4.8, 4.10 | BATCH 3 | |
+| 4.9 | BATCH 3, one ruling | `esize` versus `data_format` stays PENDING; the rest are bugs |
+| 5 (gates, claims, provenance entries, licence texts, the `--rsf-io` message) | BATCH 3 | the DCO and AI-trailer policy and the m8r `--help` documents stay PENDING |
+
+## 9. Rulings needed
+
+One line each, with the recommendation; nothing here was acted on.
+
+- **E8, the identity walk's tree boundary.** A helper outside the flow file's directory tree is not followed. Recommendation: follow any file that is not under an installed package or gabbro itself (a `site-packages` test), and say in `gb why` when a reached file was skipped.
+- **E14, a header moved to another directory.** ADR 0013's amendment leaves its binary an orphan. Recommendation: `--remove` indexes every header's `in=` under the current working tree first and prints what would go, and deletes only with `--yes`; a binary any readable header names is never removed.
+- **E19, `gb plan` writes files.** The phase 4 rule says never; `plan` absorbs pending records and inserts fingerprint rows. Recommendation: amend the rule to name the cache directory as the one exception, and keep absorbing (a read-only plan would report queued work as missing).
+- **E25, the worker re-globs `f.fetch`.** Recommendation: the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ.
+- **T10 and U22's memory sentences.** Sixteen whole-cube tools are per-trace or per-element. Recommendation: the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order.
+- **U21, a parameter given twice.** Recommendation: refuse in `gbcli_parse`; a repeat is a typo more often than an override.
+- **N11, a fold-aware `stack`.** Recommendation: a `count=live` option for `mean` and `rms` and a `median` op, as one feature.
+- **F1, the default SEG-Y sample format.** Recommendation: code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way.
+- **c04, the core pin.** Recommendation: pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job.
+- **c05 and the pinned runners.** Infrastructure: a venv per job, and every job a required check.
+- **First review 3.7,** the name of `norm=coherency`: rename to what is built (per-window whitening) or re-derive Prieto's ensemble estimator. Recommendation: rename, and add the ensemble estimator as `norm=prieto` when wanted.
+- **First review 3.8,** `eventmask` under D8: settle the spec's sentence first. Recommendation: the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes.
+- **First review 4.9,** `esize` versus `data_format`: which side changes. Recommendation: refuse the disagreement on both sides (this review's 3.9 makes a copy refuse it regardless).
+- **First review 5,** the DCO on merges and the AI co-author trailer policy, and the three documents on m8r `--help`: the maintainers'.
