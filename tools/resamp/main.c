@@ -21,15 +21,47 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "resamp: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
+}
 
 int gb_tool_resamp(int argc, char **argv)
 {
@@ -74,8 +106,15 @@ int gb_tool_resamp(int argc, char **argv)
         goto done;
     }
     dnew = gbcli_float(&a, "d1", 0.0);
+    if (need_finite("d1", dnew)) {
+        rc = 1;
+        goto done;
+    }
     if (!(dnew > 0.0)) {
-        fprintf(stderr, "resamp: d1=%g is not a positive interval\n", dnew);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "resamp: d1=%s is not a positive interval\n",
+                num(b1, dnew));
         rc = 1;
         goto done;
     }
@@ -105,6 +144,10 @@ int gb_tool_resamp(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (need_finite("d1", ax1.d) || need_finite("o1", ax1.o)) {
+        rc = 1;
+        goto done;
+    }
 
     /* the input's last coordinate, with a hair of tolerance so a grid
      * that lands exactly on the end is inside, not past it. */
@@ -112,9 +155,15 @@ int gb_tool_resamp(int argc, char **argv)
     eps  = 1e-9 * ax1.d;
 
     onew = gbcli_float(&a, "o1", ax1.o);
-    if (onew < ax1.o - eps || onew > tend + eps) {
-        fprintf(stderr, "resamp: o1=%g lies outside the input's axis, "
-                "%g to %g\n", onew, ax1.o, tend);
+    if (need_finite("o1", onew)) {
+        rc = 1;
+        goto done;
+    }
+    if (!(onew >= ax1.o - eps && onew <= tend + eps)) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+
+        fprintf(stderr, "resamp: o1=%s lies outside the input's axis, "
+                "%s to %s\n", num(b1, onew), num(b2, ax1.o), num(b3, tend));
         rc = 1;
         goto done;
     }
@@ -125,15 +174,28 @@ int gb_tool_resamp(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (onew + (double)(nnew - 1) * dnew > tend + eps) {
-            fprintf(stderr, "resamp: n1=%d at d1=%g reaches past the "
-                    "input, whose axis ends at %g: resamp interpolates, "
-                    "it never extrapolates\n", nnew, dnew, tend);
+        if (!(onew + (double)(nnew - 1) * dnew <= tend + eps)) {
+            char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "resamp: n1=%d at d1=%s reaches past the "
+                    "input, whose axis ends at %s: resamp interpolates, "
+                    "it never extrapolates\n", nnew, num(b1, dnew),
+                    num(b2, tend));
             rc = 1;
             goto done;
         }
     } else {
-        nnew = (int)floor((tend - onew) / dnew + 1e-9) + 1;
+        double nd = floor((tend - onew) / dnew + 1e-9) + 1.0;
+
+        if (nd > (double)INT_MAX) {
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "resamp: more samples than an int can count: "
+                    "d1=%s across the input's span\n", num(b1, dnew));
+            rc = 1;
+            goto done;
+        }
+        nnew = sat_int(nd);
         if (nnew < 1) nnew = 1;
     }
 
@@ -144,6 +206,12 @@ int gb_tool_resamp(int argc, char **argv)
         goto done;
     }
     ntr  = total / nin;
+    if ((uint64_t)nnew > SIZE_MAX / sizeof(float) / (uint64_t)ntr) {
+        fprintf(stderr, "resamp: an output of n1=%d samples over %lld "
+                "traces is too large to allocate\n", nnew, (long long)ntr);
+        rc = 1;
+        goto done;
+    }
     data = malloc((size_t)total * sizeof *data);
     res  = malloc((size_t)ntr * (size_t)nnew * sizeof *res);
     if (data == NULL || res == NULL) {

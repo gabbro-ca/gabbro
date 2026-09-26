@@ -39,6 +39,7 @@
 #endif
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -46,6 +47,26 @@
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "winselect: %s\n", msg);
+    return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "winselect: %s=%s is not finite\n", key, num(b, v));
     return 1;
 }
 
@@ -167,14 +188,25 @@ int gb_tool_winselect(int argc, char **argv)
         goto done;
     }
 
-    if (keep <= 0.0 || keep > 100.0) {
-        fprintf(stderr, "winselect: keep=%g must lie in (0, 100]\n", keep);
+    if (need_finite("keep", keep) ||
+        (gbcli_has(&a, "thresh") &&
+         need_finite("thresh", gbcli_float(&a, "thresh", 0.0)))) {
         rc = 1;
         goto done;
     }
-    if (gbcli_has(&a, "thresh") && gbcli_float(&a, "thresh", 0.0) < 0.0) {
-        fprintf(stderr, "winselect: thresh=%g must not be negative\n",
-                gbcli_float(&a, "thresh", 0.0));
+    if (!(keep > 0.0 && keep <= 100.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "winselect: keep=%s must lie in (0, 100]\n",
+                num(b1, keep));
+        rc = 1;
+        goto done;
+    }
+    if (gbcli_has(&a, "thresh") && !(gbcli_float(&a, "thresh", 0.0) >= 0.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "winselect: thresh=%s must not be negative\n",
+                num(b1, gbcli_float(&a, "thresh", 0.0)));
         rc = 1;
         goto done;
     }
@@ -360,11 +392,12 @@ int gb_tool_winselect(int argc, char **argv)
         if (!drop[w] && stt[w] <= level) idx[kept++] = w;
     if (kept == 0) {
         double quiet = stt[0];
+        char   b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
         for (w = 1; w < nwin; w++) if (stt[w] < quiet) quiet = stt[w];
-        fprintf(stderr, "winselect: no window has %s at or below %g; "
-                "the quietest is %g\n", stalta ? "rms/lta" : "rms",
-                level, quiet);
+        fprintf(stderr, "winselect: no window has %s at or below %s; "
+                "the quietest is %s\n", stalta ? "rms/lta" : "rms",
+                num(b1, level), num(b2, quiet));
         rc = 1;
         goto done;
     }

@@ -23,6 +23,7 @@
  * Algorithm:  after Shragge and Girard (2026), Mxcorr_offset_gather, the
  *             maintainers' own design.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,36 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "offgather: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes an index from when it is nan or
+ * inf: every range test is false for nan, and the index would
+ * saturate to an end the user did not ask for. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "offgather: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -59,7 +90,7 @@ int gb_tool_offgather(int argc, char **argv)
     double      doff, maxoff;
     int         nd, nlag, nr, nm, nblk, nbin, maxgap, minfold, norm;
     int         b, m, r, ib, i, rc = 0;
-    int64_t     nnz, plane;
+    int64_t     nnz, plane, total;
     size_t      per;
 
     gb_error_clear(&e);
@@ -98,6 +129,13 @@ int gb_tool_offgather(int argc, char **argv)
         rc = fail_msg("need maxgap not negative and minfold at least 1");
         goto done;
     }
+    if ((gbcli_has(&a, "doff") &&
+         need_finite("doff", gbcli_float(&a, "doff", 0.0))) ||
+        (gbcli_has(&a, "maxoff") &&
+         need_finite("maxoff", gbcli_float(&a, "maxoff", 0.0)))) {
+        rc = 1;
+        goto done;
+    }
     if (gbcli_has(&a, "doff") && !(gbcli_float(&a, "doff", 0.0) > 0.0)) {
         rc = fail_msg("doff= must be positive");
         goto done;
@@ -121,7 +159,16 @@ int gb_tool_offgather(int argc, char **argv)
     nlag = ax1.n;
     nr   = gb_axis_get(in, 2).n;
     nm   = ax3.n;
-    nblk = (int)(gb_size(in) / ((int64_t)nlag * nr * nm));
+    total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to gather");
+        goto done;
+    }
+    if (total / ((int64_t)nlag * nr * nm) > INT_MAX) {
+        rc = fail_msg("more blocks on axis 4 than an int can count");
+        goto done;
+    }
+    nblk = (int)(total / ((int64_t)nlag * nr * nm));
     if (nm != nr) {
         fprintf(stderr, "offgather: every station must be a master: n3=%d but n2=%d\n", nm, nr);
         rc = 1;
@@ -142,6 +189,12 @@ int gb_tool_offgather(int argc, char **argv)
         rc = fail_msg("recs= ended early");
         goto done;
     }
+    for (m = 0; m < nr; m++)
+        if (!isfinite(xy[2 * m]) || !isfinite(xy[2 * m + 1])) {
+            fprintf(stderr, "offgather: recs= holds a coordinate that is nan or inf at station %d\n", m);
+            rc = 1;
+            goto done;
+        }
     nnz = 0;
     for (m = 0; m < nr; m++)
         for (r = 0; r < nr; r++) {
@@ -158,21 +211,37 @@ int gb_tool_offgather(int argc, char **argv)
     if (gbcli_has(&a, "doff")) {
         doff = gbcli_float(&a, "doff", 0.0);
     } else {
-        double pos = 0.10 * (double)(nnz - 1);
-        int64_t lo = (int64_t)floor(pos);
+        double  pos = 0.10 * (double)(nnz - 1);
+        int64_t lo  = (int64_t)floor(pos);
+        char    b1[GB_NUM_MAX];
 
-        doff = lo >= nnz - 1 ? srt[nnz - 1] : srt[lo] + (pos - (double)lo) * (srt[lo + 1] - srt[lo]);
-        fprintf(stderr, "offgather: doff=%g, the 10th percentile of the pair distances\n", doff);
+        /* snapped before it bins, so the value said is the value used
+         * and the one the header carries: retyping it gives the same bins */
+        doff = gb_snap(lo >= nnz - 1 ? srt[nnz - 1] : srt[lo] + (pos - (double)lo) * (srt[lo + 1] - srt[lo]));
+        fprintf(stderr, "offgather: doff=%s, the 10th percentile of the pair distances\n", num(b1, doff));
     }
     maxoff = gbcli_has(&a, "maxoff") ? gbcli_float(&a, "maxoff", 0.0) : srt[nnz - 1];
     if (!(maxoff > 0.0)) {
         rc = fail_msg("maxoff= must be positive");
         goto done;
     }
-    nbin = (int)floor(maxoff / doff + 0.5) + 1;         /* the bin maxoff rounds to */
+    if (floor(maxoff / doff + 0.5) + 1.0 > (double)INT_MAX) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "offgather: more offset bins than an int can count: maxoff=%s over doff=%s\n",
+                num(b1, maxoff), num(b2, doff));
+        rc = 1;
+        goto done;
+    }
+    nbin = sat_int(floor(maxoff / doff + 0.5) + 1.0);   /* the bin maxoff rounds to */
 
     per   = (size_t)nlag * (size_t)nr;                  /* one master slice */
     plane = (int64_t)nlag * nr * nbin;                  /* one block's gather */
+    if ((uint64_t)plane > SIZE_MAX / sizeof(float) / (uint64_t)nblk) {
+        fprintf(stderr, "offgather: a gather of %d offset bins is too large to allocate\n", nbin);
+        rc = 1;
+        goto done;
+    }
     slab  = malloc(per * sizeof *slab);
     acc   = calloc((size_t)plane * (size_t)nblk, sizeof *acc);
     fold  = calloc((size_t)nr * (size_t)nbin, sizeof *fold);
@@ -190,7 +259,7 @@ int gb_tool_offgather(int argc, char **argv)
                 float *dst;
 
                 if (d > maxoff) continue;
-                ib = (int)floor(d / doff + 0.5);
+                ib = sat_int(floor(d / doff + 0.5));
                 if (ib >= nbin) continue;
                 dst = acc + (size_t)b * (size_t)plane + ((size_t)ib * (size_t)nr + (size_t)r) * (size_t)nlag;
                 for (i = 0; i < nlag; i++) dst[i] += slab[(size_t)r * (size_t)nlag + (size_t)i];

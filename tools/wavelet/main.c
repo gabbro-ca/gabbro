@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "tools.h"
 
@@ -61,6 +62,14 @@ static double ormsby(const double *f, double t)
          - (M_PI * f[2] * f[2] / (f[3] - f[2])) * sinc2(pt * f[2])
          - (M_PI * f[1] * f[1] / (f[1] - f[0])) * sinc2(pt * f[1])
          + (M_PI * f[0] * f[0] / (f[1] - f[0])) * sinc2(pt * f[0]);
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 int gb_tool_wavelet(int argc, char **argv)
@@ -116,7 +125,10 @@ int gb_tool_wavelet(int argc, char **argv)
     }
     d1 = gbcli_float(&a, "d1", 0.004);
     if (!(d1 > 0.0)) {
-        fprintf(stderr, "wavelet: d1=%g is not a positive interval\n", d1);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "wavelet: d1=%s is not a positive interval\n",
+                num(b1, d1));
         rc = 1;
         goto done;
     }
@@ -134,13 +146,18 @@ int gb_tool_wavelet(int argc, char **argv)
         }
         freq = gbcli_float(&a, "freq", 25.0);
         if (!(freq > 0.0)) {
-            fprintf(stderr, "wavelet: freq=%g is not a frequency\n", freq);
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "wavelet: freq=%s is not a frequency\n",
+                    num(b1, freq));
             rc = 1;
             goto done;
         }
         if (freq >= nyq) {
-            fprintf(stderr, "wavelet: freq=%g is at or past the Nyquist "
-                    "1/(2 d1) = %g\n", freq, nyq);
+            char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "wavelet: freq=%s is at or past the Nyquist "
+                    "1/(2 d1) = %s\n", num(b1, freq), num(b2, nyq));
             rc = 1;
             goto done;
         }
@@ -168,8 +185,10 @@ int gb_tool_wavelet(int argc, char **argv)
             goto done;
         }
         if (f[3] >= nyq) {
-            fprintf(stderr, "wavelet: f4=%g is at or past the Nyquist "
-                    "1/(2 d1) = %g\n", f[3], nyq);
+            char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "wavelet: f4=%s is at or past the Nyquist "
+                    "1/(2 d1) = %s\n", num(b1, f[3]), num(b2, nyq));
             rc = 1;
             goto done;
         }

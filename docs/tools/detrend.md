@@ -49,7 +49,7 @@ Float data only; run dd first for anything else.
 | `taper=` | float | 0 | cosine taper at both ends, in axis-1 units, on the copy the trend is estimated from |
 | `subtract=` | bool | true | y writes the residual, n the trend |
 | `trendout=` | string | `-` | where to write the trend beside the residual |
-| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds three double copies of a trace); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
+| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds three double copies of a trace, plus five doubles per knot under type=spline, or under type=gauss four copies of the transform length, the power of two at or above twice the trace, so eleven to nineteen trace copies in all); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
 
 ## Examples
 

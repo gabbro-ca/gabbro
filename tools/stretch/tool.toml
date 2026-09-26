@@ -42,11 +42,13 @@ at or after t=0, log after it; power must be positive.
 The forward records the axis it replaced and the rule as
 stretch_ keys; inv=y reads them, restores the recorded grid as
 typed, and leaves no stretch_ key behind. A spectrum-less inverse
-(no recorded keys) needs rule=, power=, and n1= said again, and
-an inverse whose parameters contradict the recorded ones is
-refused. Interpolation is linear both ways, so a round trip is
-close, not bit-exact. Float data only; run dd first for anything
-else.
+(no recorded keys) needs n1= said again; rule= and power= then
+default to pow and 2 as the forward's do, so say them whenever
+the forward did. An inverse whose parameters contradict the
+recorded ones is refused. Interpolation is linear both ways, so a
+round trip is close, not bit-exact. The whole input is held in
+memory, and the output beside it. Float data only; run dd first
+for anything else.
 """
 
 references = [

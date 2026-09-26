@@ -30,12 +30,14 @@
  *             and Girard and others (2024), Geophysical Journal
  *             International 239(1):17-36, doi:10.1093/gji/ggae249.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -44,6 +46,36 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "pickpanel: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes an index from when it is nan or
+ * inf: every range test is false for nan, and the index would
+ * saturate to an end the user did not ask for. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "pickpanel: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
 }
 
 /* the index of the largest panel value at bin k among velocities
@@ -72,8 +104,8 @@ static void walk(const float *panel, int nk, int nv, double o2, double d2,
 
     for (k = k0 + dir; k >= 0 && k < nk; k += dir) {
         double vlo = prev * (1.0 - corr), vhi = prev * (1.0 + corr);
-        int    lo  = (int)ceil ((vlo - o2) / d2 - 1e-9);
-        int    hi  = (int)floor((vhi - o2) / d2 + 1e-9);
+        int    lo  = sat_int(ceil ((vlo - o2) / d2 - 1e-9));
+        int    hi  = sat_int(floor((vhi - o2) / d2 + 1e-9));
         float  val;
         int    iv;
 
@@ -132,13 +164,23 @@ int gb_tool_pickpanel(int argc, char **argv)
     corr  = gbcli_float(&a, "corr", 0.2);
     qmin  = gbcli_float(&a, "qmin", 0.0);
     qpath = gbcli_str  (&a, "qout", NULL);
-    if (corr < 0.0) {
-        fprintf(stderr, "pickpanel: corr=%g must not be negative\n", corr);
+    if (need_finite("corr", corr) || need_finite("qmin", qmin)) {
         rc = 1;
         goto done;
     }
-    if (qmin < 0.0) {
-        fprintf(stderr, "pickpanel: qmin=%g must not be negative\n", qmin);
+    if (!(corr >= 0.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "pickpanel: corr=%s must not be negative\n",
+                num(b1, corr));
+        rc = 1;
+        goto done;
+    }
+    if (!(qmin >= 0.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "pickpanel: qmin=%s must not be negative\n",
+                num(b1, qmin));
         rc = 1;
         goto done;
     }
@@ -160,6 +202,11 @@ int gb_tool_pickpanel(int argc, char **argv)
     ax2 = gb_axis_get(in, 2);
     nk  = ax1.n;
     nv  = ax2.n;
+    if (need_finite("o1", ax1.o) || need_finite("d1", ax1.d) ||
+        need_finite("o2", ax2.o) || need_finite("d2", ax2.d)) {
+        rc = 1;
+        goto done;
+    }
     if (!(ax2.d > 0.0) || !(ax2.o + (nv - 1) * ax2.d > 0.0)) {
         rc = fail_msg("the velocity axis must increase and end positive");
         goto done;
@@ -167,8 +214,12 @@ int gb_tool_pickpanel(int argc, char **argv)
     vmin = gbcli_has(&a, "vmin") ? gbcli_float(&a, "vmin", 0.0) : ax2.o;
     vmax = gbcli_has(&a, "vmax") ? gbcli_float(&a, "vmax", 0.0)
                                  : ax2.o + (nv - 1) * ax2.d;
-    blo  = (int)ceil ((vmin - ax2.o) / ax2.d - 1e-9);
-    bhi  = (int)floor((vmax - ax2.o) / ax2.d + 1e-9);
+    if (need_finite("vmin", vmin) || need_finite("vmax", vmax)) {
+        rc = 1;
+        goto done;
+    }
+    blo  = sat_int(ceil ((vmin - ax2.o) / ax2.d - 1e-9));
+    bhi  = sat_int(floor((vmax - ax2.o) / ax2.d + 1e-9));
     if (blo < 0) blo = 0;
     if (bhi > nv - 1) bhi = nv - 1;
     if (bhi < blo) {
@@ -177,6 +228,14 @@ int gb_tool_pickpanel(int argc, char **argv)
     }
 
     total = gb_size(in);
+    if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
+        rc = fail_msg("the input holds nothing to pick from");
+        goto done;
+    }
+    if (total / ((int64_t)nk * nv) > INT_MAX) {
+        rc = fail_msg("more panels than an int can count");
+        goto done;
+    }
     npan  = (int)(total / ((int64_t)nk * nv));
     data  = malloc((size_t)total * sizeof *data);
     pick  = calloc((size_t)nk * (size_t)npan, sizeof *pick);
@@ -208,7 +267,11 @@ int gb_tool_pickpanel(int argc, char **argv)
         qcut = qmin * (double)gmax;
         if (gbcli_has(&a, "f0")) {
             f0 = gbcli_float(&a, "f0", 0.0);
-            k0 = (int)floor((f0 - ax1.o) / ax1.d + 0.5);
+            if (need_finite("f0", f0)) {
+                rc = 1;
+                goto done;
+            }
+            k0 = sat_int(floor((f0 - ax1.o) / ax1.d + 0.5));
             if (k0 < 0) k0 = 0;
             if (k0 > nk - 1) k0 = nk - 1;
         } else {

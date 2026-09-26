@@ -36,9 +36,17 @@ the value between two order statistics is linearly interpolated,
 as numpy.percentile does by default. abs=y takes the percentiles
 of |x| instead, which is how a clip for the loudest one percent
 is found: quantile pct=99 abs=y, then clip. The output is one
-float per requested percentile on a bare index axis. A
-percentile outside 0 to 100 is refused. Float data only; run dd
-first for anything else.
+float per requested percentile on a bare index axis. A value
+that is nan or inf is not an order statistic: every such value
+is left out before the sort, how many were left out is said on
+stderr, and the percentiles are those of the finite values.
+numpy.percentile propagates nan instead; this tool does not,
+because a QC flow sets a clip or a threshold from it, and a
+level of nan is no level at all, where the finite statistics
+with the count are what that flow needs. A percentile outside 0
+to 100 (nan included) is refused, and so is an input with no
+finite value. The whole input is held in memory and sorted in
+place. Float data only; run dd first for anything else.
 """
 
 [[input]]

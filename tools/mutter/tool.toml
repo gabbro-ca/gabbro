@@ -38,8 +38,10 @@ sample exactly on it survives), inner=y zeroes every sample after
 it. tlen= widens the cut into a linear taper over that much of
 the time axis, from zero on the line to one tlen past it. A call
 that names no line (neither t0=, slope=, nor v0=) is refused, as
-is an input without an axis 2 to carry offsets. Float data only;
-run dd first for anything else.
+is an input without an axis 2 to carry offsets, and so is a t0=,
+x0=, slope=, v0=, or tlen= that is nan or inf. The whole input
+is held in memory. Float data only; run dd first for anything
+else.
 """
 
 references = [

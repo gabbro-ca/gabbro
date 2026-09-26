@@ -53,6 +53,14 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
 /* one trace to its one-sided density: taper, transform, and the
  * bins squared under welch's scale. hc is this thread's scratch. */
 static int psd_trace(const float *trace, float *p, const double *w,
@@ -143,9 +151,11 @@ int gb_tool_psd(int argc, char **argv)
         rc = fail_msg("axis 1 needs at least two samples for a spectrum");
         goto done;
     }
-    if (!(ax1.d > 0.0)) {
-        fprintf(stderr, "psd: d1=%g must be positive to give a frequency "
-                "axis\n", ax1.d);
+    if (!(ax1.d > 0.0) || !isfinite(ax1.d)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "psd: d1=%s must be finite and positive to give a "
+                "frequency axis\n", num(b1, ax1.d));
         rc = 1;
         goto done;
     }

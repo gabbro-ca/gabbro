@@ -21,8 +21,8 @@ the amplitudes must not be negative, the lists must match in
 length with at least two points, and a response that is one
 constant everywhere is refused: that is a scale, and scale does
 it without a transform. The multiplication is circular in time;
-taper first when edge wrap matters. Float data only; run dd first
-for anything else.
+taper first when edge wrap matters. The whole input is held in
+memory. Float data only; run dd first for anything else.
 
 ## Inputs
 

@@ -42,9 +42,11 @@ static void box_line(double *v, int64_t base, int64_t stride, int n,
     for (i = 0; i < n; i++)
         pfx[i + 1] = pfx[i] + v[base + (int64_t)i * stride];
     for (i = 0; i < n; i++) {
-        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
-        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+        int64_t lo = (int64_t)i - r + 1;
+        int64_t hi = (int64_t)i + r - 1;
 
+        if (lo < 0)     lo = 0;
+        if (hi > n - 1) hi = n - 1;
         v[base + (int64_t)i * stride] = pfx[hi + 1] - pfx[lo];
     }
 }
@@ -129,9 +131,10 @@ int gb_tool_agc(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (2 * rect[ax] - 1 > n[ax]) {
-            fprintf(stderr, "agc: %s=%d puts a %d-sample window on an "
-                    "axis of %d\n", key, rect[ax], 2 * rect[ax] - 1, n[ax]);
+        if ((int64_t)2 * rect[ax] - 1 > n[ax]) {
+            fprintf(stderr, "agc: %s=%d puts a %lld-sample window on an "
+                    "axis of %d\n", key, rect[ax],
+                    (long long)2 * rect[ax] - 1, n[ax]);
             rc = 1;
             goto done;
         }

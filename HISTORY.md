@@ -82,6 +82,21 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `318349d` (2026-09-26) tools: float-to-int conversions of a parameter or header saturate
+- `34be80a` (2026-09-26) tools: say in each description what the tool holds in memory
+- `4e9397a` (2026-09-26) deburst, stretch, detrend: three sentences reworded to the code
+- `ada97eb` (2026-09-26) psd: refuse a d1 that is not finite
+- `807eb4c` (2026-09-26) beamsteer: refuse a negative ref= by name
+- `ec2df5c` (2026-09-26) gain, dip, threshold, mutter, pwd, pwsmooth: refuse a nan or inf parameter
+- `947e11d` (2026-09-26) tools: every number in a message through gb_fmt_double, not %g
+- `b658e74` (2026-09-26) smooth: mirror by modular arithmetic, so a wide rect returns at once
+- `3aa8459` (2026-09-26) quantile: leave nan and inf out of the sort, say how many, rank the rest
+- `0239c1b` (2026-09-26) histogram: drop and count nan samples, refuse a nan or inf min= or max=
+- `3313774` (2026-09-26) winselect: refuse keep=nan and thresh=nan
+- `4789f20` (2026-09-26) deburst, eventmask: refuse pct=nan and ramp=nan
+- `0245bd3` (2026-09-26) agc, dip, eventmask: window arithmetic in int64_t, wider than the axis refused
+- `5ef6000` (2026-09-26) offgather, pickpanel: refuse an empty input before dividing by its axes
+- `78fcd01` (2026-09-26) nmo, inmo, velan, resamp, stretch, slant: refuse a nan or inf axis
 - `995d950` (2026-09-26) docs: triage of the 2026-09-26 review, the batch plan and the rulings needed
 - `5201134` (2026-09-26) docs: the internal review of 2026-09-26, with its reproduction scripts
 - `c7a1efd` (2026-09-26) tests: reproduction scripts of the 2026-09-26 review, engine, tools and numerics

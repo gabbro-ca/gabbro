@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -34,6 +35,25 @@
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "dip: %s\n", msg);
+    return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *numstr(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "dip: %s=%s is not finite\n", key, numstr(b, v));
     return 1;
 }
 
@@ -47,9 +67,11 @@ static void box_line(double *v, int64_t base, int64_t stride, int n,
     for (i = 0; i < n; i++)
         pfx[i + 1] = pfx[i] + v[base + (int64_t)i * stride];
     for (i = 0; i < n; i++) {
-        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
-        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+        int64_t lo = (int64_t)i - r + 1;
+        int64_t hi = (int64_t)i + r - 1;
 
+        if (lo < 0)     lo = 0;
+        if (hi > n - 1) hi = n - 1;
         v[base + (int64_t)i * stride] = pfx[hi + 1] - pfx[lo];
     }
 }
@@ -120,13 +142,19 @@ int gb_tool_dip(int argc, char **argv)
         rc = fail_msg("niter= must be at least 1");
         goto done;
     }
+    if (need_finite("p0", p0) || need_finite("pmax", pmax)) {
+        rc = 1;
+        goto done;
+    }
     if (!(pmax > 0.0)) {
         rc = fail_msg("pmax= must be positive");
         goto done;
     }
-    if (fabs(p0) > pmax) {
-        fprintf(stderr, "dip: p0=%g starts outside |p| <= pmax=%g\n",
-                p0, pmax);
+    if (!(fabs(p0) <= pmax)) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "dip: p0=%s starts outside |p| <= pmax=%s\n",
+                numstr(b1, p0), numstr(b2, pmax));
         rc = 1;
         goto done;
     }
@@ -157,6 +185,13 @@ int gb_tool_dip(int argc, char **argv)
     if (n2 < 2) {
         rc = fail_msg("axis 2 needs at least two traces to predict "
                       "between");
+        goto done;
+    }
+    if ((int64_t)2 * rect1 - 1 > n1 || (int64_t)2 * rect2 - 1 > n2) {
+        fprintf(stderr, "dip: rect1=%d rect2=%d puts a %lld by %lld box "
+                "on a panel of %d by %d\n", rect1, rect2,
+                (long long)2 * rect1 - 1, (long long)2 * rect2 - 1, n1, n2);
+        rc = 1;
         goto done;
     }
     w = n2 - 1;

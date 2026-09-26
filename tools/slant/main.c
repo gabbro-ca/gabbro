@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -40,6 +41,26 @@
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "slant: %s\n", msg);
+    return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "slant: %s=%s is not finite\n", key, num(b, v));
     return 1;
 }
 
@@ -107,6 +128,10 @@ int gb_tool_slant(int argc, char **argv)
     p0 = gbcli_float(&a, "p0", 0.0);
     dp = gbcli_float(&a, "dp", 0.0);
     np = gbcli_int(&a, "np", 0);
+    if (!inverse && (need_finite("p0", p0) || need_finite("dp", dp))) {
+        rc = 1;
+        goto done;
+    }
     if (!inverse && (!(dp > 0.0) || np < 1)) {
         rc = fail_msg("dp= must be positive and np= at least 1");
         goto done;
@@ -138,6 +163,11 @@ int gb_tool_slant(int argc, char **argv)
     if (!(ax1.d > 0.0)) {
         rc = fail_msg("axis 1 has no positive sampling interval (d1); "
                       "put d1= first");
+        goto done;
+    }
+    if (need_finite("d1", ax1.d) || need_finite("d2", ax2.d) ||
+        need_finite("o2", ax2.o)) {
+        rc = 1;
         goto done;
     }
 
@@ -186,6 +216,10 @@ int gb_tool_slant(int argc, char **argv)
         } else {
             rc = fail_msg("inv=y needs dx= when the header does not "
                           "record it");
+            goto done;
+        }
+        if (need_finite("x0", x0) || need_finite("dx", dx)) {
+            rc = 1;
             goto done;
         }
         if (nx < 1 || dx == 0.0) {

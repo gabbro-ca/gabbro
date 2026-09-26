@@ -22,7 +22,9 @@ sweet range is about a sample per trace, and a much steeper dip
 aliases rather than erring loudly, as Fomel's construction it
 follows. The last trace of each panel has no right neighbour to
 predict and is written as zero. Axes beyond the second index
-panels. Float data only; run dd first for anything else.
+panels. The whole input is held in memory, with the output and
+any dip= field beside it. Float data only; run dd first for
+anything else.
 
 ## Inputs
 
@@ -35,7 +37,7 @@ panels. Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `p=` | float | none | one grid slope for the whole panel, in time samples per trace |
+| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
 | `dip=` | string | none | a dip file: grid slope per sample, the input's exact shape and axes |
 
 ## Examples

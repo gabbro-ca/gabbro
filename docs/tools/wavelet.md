@@ -18,6 +18,7 @@ sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,
 scaled so the peak is mag=. The frequencies must fit the trace:
 freq= (or f4) at or past the Nyquist 1/(2 d1) is refused, as is
 an f= list that is not strictly ascending from zero or more.
+The trace is built in memory and written whole.
 
 ## Inputs
 

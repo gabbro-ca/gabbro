@@ -56,7 +56,8 @@ each frequency row by its maximum for display; pick from the
 unnormalised panel. Fewer than two traces, two traces at one
 offset, an empty band, or a missing vmin=, vmax=, or nv= is
 refused. The tool never gains, mutes, or filters; do that first.
-Float data only; run dd first for anything else.
+The gather is held whole in memory. Float data only; run dd
+first for anything else.
 
 ## Inputs
 

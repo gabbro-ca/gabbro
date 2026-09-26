@@ -20,7 +20,8 @@ v= or vel=, a single trace on the input's exact time axis, one of
 them and not both. A velocity that makes the moveout non-monotone
 at some offset cannot be inverted and is refused. nmo then inmo
 is close, not bit-exact: both directions interpolate. The time
-axis must start at or after zero. Float data only; run dd first
+axis must start at or after zero. The whole input is held in
+memory, and the output beside it. Float data only; run dd first
 for anything else.
 
 ## Inputs

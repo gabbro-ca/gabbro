@@ -79,6 +79,26 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "stretch: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
 int gb_tool_stretch(int argc, char **argv)
 {
     gb_args     a;
@@ -127,6 +147,10 @@ int gb_tool_stretch(int argc, char **argv)
         goto done;
     }
     power = gbcli_float(&a, "power", 2.0);
+    if (need_finite("power", power)) {
+        rc = 1;
+        goto done;
+    }
     if (rule == RULE_LOG && gbcli_has(&a, "power")) {
         rc = fail_msg("power= means nothing under rule=log");
         goto done;
@@ -158,6 +182,10 @@ int gb_tool_stretch(int argc, char **argv)
                       "put d1= first");
         goto done;
     }
+    if (need_finite("d1", ax1.d) || need_finite("o1", ax1.o)) {
+        rc = 1;
+        goto done;
+    }
 
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
@@ -175,7 +203,7 @@ int gb_tool_stretch(int argc, char **argv)
             rc = fail_msg("rule=log needs an axis that starts after t=0");
             goto done;
         }
-        if (rule == RULE_POW && t0 < 0.0) {
+        if (rule == RULE_POW && !(t0 >= 0.0)) {
             rc = fail_msg("rule=pow needs an axis that starts at or "
                           "after t=0");
             goto done;
@@ -190,6 +218,15 @@ int gb_tool_stretch(int argc, char **argv)
         s0 = gb_snap(map_fwd(rule, power, t0));
         s1 = map_fwd(rule, power, t1);
         ds = gb_snap((s1 - s0) / (double)(nout - 1));
+        if (!isfinite(s0) || !isfinite(s1) || !isfinite(ds)) {
+            char b[GB_NUM_MAX];
+
+            fprintf(stderr, "stretch: power=%s maps the axis past the "
+                    "largest double; the stretched interval is not "
+                    "finite\n", num(b, power));
+            rc = 1;
+            goto done;
+        }
 
         data = malloc((size_t)total * sizeof *data);
         res  = malloc((size_t)ntr * (size_t)nout * sizeof *res);
@@ -274,6 +311,11 @@ int gb_tool_stretch(int argc, char **argv)
                               "forward recorded");
                 goto done;
             }
+            if (!(dval > 0.0) || !isfinite(dval)) {
+                rc = fail_msg("the recorded stretch_power is not a "
+                              "positive finite number");
+                goto done;
+            }
             power = dval;
         }
         if (gb_get_int(in, KEY_N, &ival)) {
@@ -313,8 +355,9 @@ int gb_tool_stretch(int argc, char **argv)
             td = gb_snap((map_inv(rule, power, s1) - t0)
                          / (double)(nout - 1));
         }
-        if (!(td > 0.0)) {
-            rc = fail_msg("the grid to restore has no positive interval");
+        if (!isfinite(t0) || !(td > 0.0) || !isfinite(td)) {
+            rc = fail_msg("the grid to restore has no finite origin and "
+                          "positive finite interval");
             goto done;
         }
 

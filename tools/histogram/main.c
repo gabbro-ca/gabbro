@@ -21,6 +21,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,26 @@
 #include "fmt.h"
 #include "gbcli.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "histogram: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
 
 int gb_tool_histogram(int argc, char **argv)
 {
@@ -39,8 +60,9 @@ int gb_tool_histogram(int argc, char **argv)
     float    *data = NULL;
     int32_t  *cnt  = NULL;
     gb_axis   oax;
+    char      b1[GB_NUM_MAX], b2[GB_NUM_MAX];
     double    lo, hi, width;
-    int64_t   total, i, dropped;
+    int64_t   total, i, dropped, nnan;
     int       nbin, k;
     ssize_t   got;
     int       rc = 0;
@@ -107,37 +129,56 @@ int gb_tool_histogram(int argc, char **argv)
         goto done;
     }
 
+    /* the extremes over the values that are not nan: a nan is neither
+     * below nor above anything, so it is counted here and left out of
+     * the range and of the count below. */
+    nnan = 0;
+    lo   = HUGE_VAL;
+    hi   = -HUGE_VAL;
+    for (i = 0; i < total; i++) {
+        double v = data[i];
+
+        if (isnan(v)) { nnan++; continue; }
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    }
+    if (nnan == total) {
+        fprintf(stderr, "histogram: every value is nan; nothing to count\n");
+        rc = 1;
+        goto done;
+    }
     if (gbcli_has(&a, "min")) {
         lo = gbcli_float(&a, "min", 0.0);
-    } else {
-        lo = data[0];
-        for (i = 1; i < total; i++)
-            if (data[i] < lo) lo = data[i];
+        if (need_finite("min", lo)) { rc = 1; goto done; }
     }
     if (gbcli_has(&a, "max")) {
         hi = gbcli_float(&a, "max", 0.0);
-    } else {
-        hi = data[0];
-        for (i = 1; i < total; i++)
-            if (data[i] > hi) hi = data[i];
+        if (need_finite("max", hi)) { rc = 1; goto done; }
     }
-    if (lo >= hi) {
+    if (!(lo < hi)) {
         if (gbcli_has(&a, "min") || gbcli_has(&a, "max"))
-            fprintf(stderr, "histogram: min=%g is not below max=%g\n",
-                    lo, hi);
+            fprintf(stderr, "histogram: min=%s is not below max=%s\n",
+                    num(b1, lo), num(b2, hi));
         else
-            fprintf(stderr, "histogram: the data is constant at %g; "
-                    "give min= and max= to bin it\n", lo);
+            fprintf(stderr, "histogram: the data is constant at %s; "
+                    "give min= and max= to bin it\n", num(b1, lo));
         rc = 1;
         goto done;
     }
     width = (hi - lo) / (double)nbin;
+    if (!isfinite(width)) {
+        fprintf(stderr, "histogram: the range %s to %s is too wide to "
+                "bin; give min= and max=\n", num(b1, lo), num(b2, hi));
+        rc = 1;
+        goto done;
+    }
 
     dropped = 0;
     for (i = 0; i < total; i++) {
         double v = data[i];
 
-        if (v < lo || v > hi) {
+        if (isnan(v)) continue;
+        if (!(v >= lo && v <= hi)) {
             dropped++;
             continue;
         }
@@ -146,8 +187,11 @@ int gb_tool_histogram(int argc, char **argv)
         cnt[k]++;
     }
     if (dropped > 0)
-        fprintf(stderr, "histogram: %lld values outside [%g, %g] "
-                "dropped\n", (long long)dropped, lo, hi);
+        fprintf(stderr, "histogram: %lld values outside [%s, %s] "
+                "dropped\n", (long long)dropped, num(b1, lo), num(b2, hi));
+    if (nnan > 0)
+        fprintf(stderr, "histogram: %lld nan values dropped\n",
+                (long long)nnan);
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("histogram", &e); goto done; }

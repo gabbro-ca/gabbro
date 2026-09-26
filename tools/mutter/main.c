@@ -27,9 +27,29 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "mutter: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
 
 int gb_tool_mutter(int argc, char **argv)
 {
@@ -85,9 +105,18 @@ int gb_tool_mutter(int argc, char **argv)
     x0    = gbcli_float(&a, "x0", 0.0);
     tlen  = gbcli_float(&a, "tlen", 0.0);
     inner = gbcli_bool(&a, "inner", 0);
+    if (need_finite("t0", t0) || need_finite("x0", x0) ||
+        need_finite("tlen", tlen)) {
+        rc = 1;
+        goto done;
+    }
     if (have_v0) {
         double v0 = gbcli_float(&a, "v0", 0.0);
 
+        if (need_finite("v0", v0)) {
+            rc = 1;
+            goto done;
+        }
         if (v0 == 0.0) {
             fprintf(stderr, "mutter: v0=0 is not a velocity\n");
             rc = 1;
@@ -96,9 +125,16 @@ int gb_tool_mutter(int argc, char **argv)
         slope = 1.0 / v0;
     } else {
         slope = gbcli_float(&a, "slope", 0.0);
+        if (need_finite("slope", slope)) {
+            rc = 1;
+            goto done;
+        }
     }
     if (tlen < 0.0) {
-        fprintf(stderr, "mutter: tlen=%g must not be negative\n", tlen);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "mutter: tlen=%s must not be negative\n",
+                num(b1, tlen));
         rc = 1;
         goto done;
     }

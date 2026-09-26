@@ -21,11 +21,13 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -33,6 +35,25 @@
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "pwd: %s\n", msg);
+    return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "pwd: %s=%s is not finite\n", key, num(b, v));
     return 1;
 }
 
@@ -120,6 +141,10 @@ int gb_tool_pwd(int argc, char **argv)
         goto done;
     }
     pconst = gbcli_float(&a, "p", 0.0);
+    if (have_p && need_finite("p", pconst)) {
+        rc = 1;
+        goto done;
+    }
 
     in = gb_open_read(gbcli_input(&a, 0), &e);
     if (in == NULL) { rc = gbcli_fail("pwd", &e); goto done; }

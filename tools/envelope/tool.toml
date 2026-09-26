@@ -39,8 +39,8 @@ amplitude of Taner's complex trace analysis; hilbert=y writes the
 quadrature trace H(x) instead, the input rotated ninety degrees
 in phase with no lag and no filter length to choose. The
 construction is the trace's own discrete transform, circular in
-time; taper first when edge wrap matters. Float data only; run dd
-first for anything else.
+time; taper first when edge wrap matters. The whole input is
+held in memory. Float data only; run dd first for anything else.
 """
 
 references = [

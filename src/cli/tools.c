@@ -107,8 +107,9 @@ static const char desc_agc[] =
     "edge sample is judged by the neighbours it has, never by mirrored\n"
     "or repeated ones. Where the window holds only zeros the output is\n"
     "zero, not inf. At least one rect must be 2 or more; a window\n"
-    "wider than its axis is refused. Float data only; run dd first for\n"
-    "anything else.\n";
+    "wider than its axis is refused. The whole input is held in\n"
+    "memory, with two double arrays beside it, twenty bytes per\n"
+    "sample. Float data only; run dd first for anything else.\n";
 static const char *const usage_agc[] = {
     "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",
@@ -180,8 +181,9 @@ static const char desc_bandpass[] =
     "\n"
     "The response multiplies the trace's own discrete spectrum, which\n"
     "is a circular convolution in time: a very sharp filter on a trace\n"
-    "that ends loud can wrap; taper first when that matters. Float\n"
-    "data only; run dd first for anything else.\n";
+    "that ends loud can wrap; taper first when that matters. Traces\n"
+    "stream through block by block, so the input may be larger than\n"
+    "memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_bandpass[] = {
     "" GB_CLI_PREFIX "bandpass flo=... fhi=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
@@ -214,7 +216,8 @@ static const gb_param params_beamsteer[] = {
     { "fmin",  "float",  "0",            "the lowest frequency summed, Hz" },
     { "fmax",  "float",  "nyquist",      "the highest frequency summed, Hz" },
     { "ref",   "int",    "the centroid",
-      "the reference receiver's index, 0-based; the panel does not "
+      "the reference receiver's index, 0-based, the centroid when "
+      "omitted; a negative index is refused; the panel does not "
       "depend on it" },
     { "stack", "bool",   "false",
       "sum the panels over the windows into one" },
@@ -233,16 +236,18 @@ static const char desc_beamsteer[] =
     "traces; the panel is the beam's energy over the mean trace\n"
     "energy, the semblance, one for a noise-free plane wave at its own\n"
     "slowness and less elsewhere, summed over the bins between fmin=\n"
-    "and fmax=. x_0 is the receivers' centroid, or ref= names one;\n"
-    "either way it drops out of the semblance. p points along\n"
+    "and fmax=. x_0 is the receivers' centroid, or ref= names one\n"
+    "(0-based; a negative ref= is refused, since omitting it is how\n"
+    "the centroid is asked for); either way it drops out of the\n"
+    "semblance. p points along\n"
     "propagation: a wave that reaches receiver j at t0 + p . (x_j -\n"
     "x_0) peaks at p, and its backazimuth is p reversed. Output: px on\n"
     "axis 1, py on axis 2, in s/m, one panel per window on axis 3, or\n"
     "stack=y sums the panels into one, the cumulative dip spectrum of\n"
     "the hour. The polar picture, apparent velocity 1/|p| and\n"
     "backazimuth, is the plot's. Each window's own circular transform\n"
-    "is used; taper first when wrap matters. Float data only; run dd\n"
-    "first for anything else.\n";
+    "is used; taper first when wrap matters. The whole input is held\n"
+    "in memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_beamsteer[] = {
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=... [np=51] [fmin=0] [fmax=nyquist] [ref=centroid] [stack=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=5e-4 stack=y < win.rsf > pwds.rsf",
@@ -421,7 +426,8 @@ static const char desc_convolve[] =
     "centred with a negative o1 is zero phase. The output stays on the\n"
     "input's grid; what the sum needs outside the input is zero (the\n"
     "transient convention), and nothing is trimmed. The filter must\n"
-    "share the data's d1 exactly and hold a single trace. Float data\n"
+    "share the data's d1 exactly and hold a single trace. The whole\n"
+    "input is held in memory, and the output beside it. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_convolve[] = {
     "" GB_CLI_PREFIX "convolve in.rsf flt.rsf out.rsf",
@@ -457,7 +463,9 @@ static const char desc_correlate[] =
     "autocorrelation of a file with itself peaks at lag zero. maxlag=\n"
     "is in samples and covers the full overlap of the two lengths\n"
     "unless said; one past any overlap is refused. The intervals must\n"
-    "match exactly. Float data only; run dd first for anything else.\n";
+    "match exactly. Both inputs are held whole in memory, and the\n"
+    "output beside them. Float data only; run dd first for anything\n"
+    "else.\n";
 static const char *const usage_correlate[] = {
     "" GB_CLI_PREFIX "correlate a.rsf b.rsf [maxlag=...] out.rsf",
     "" GB_CLI_PREFIX "correlate - wav.rsf < data.rsf > cc.rsf",
@@ -708,9 +716,9 @@ static const char desc_deburst[] =
     "not exist, so the default is one and more are a choice. domain=freq takes the amplitude as the\n"
     "magnitude of the trace's real-to-complex spectrum, gains each bin,\n"
     "and transforms back with the phase untouched; one pass is exact\n"
-    "there, and niter= is ignored. domain= must be given. Any length\n"
-    "of axis 1 is accepted. Float data only; run dd first for\n"
-    "anything else.\n";
+    "there, and niter= is ignored. domain= must be given. Axis 1\n"
+    "needs at least two samples. The whole input is held in memory.\n"
+    "Float data only; run dd first for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
@@ -768,8 +776,9 @@ static const char desc_deco[] =
     "autocorrelation of every trace and applies it to all, for data\n"
     "whose wavelet is shared. A dead trace stays dead. The filter is\n"
     "applied causally with zeros before the trace starts, so the\n"
-    "output sits on the input's own grid. Float data only; run dd\n"
-    "first for anything else.\n";
+    "output sits on the input's own grid. The whole input is held in\n"
+    "memory, and the output beside it. Float data only; run dd first\n"
+    "for anything else.\n";
 static const char *const usage_deco[] = {
     "" GB_CLI_PREFIX "deco nf=... [gap=1] [eps=0.001] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deco nf=80 gap=12 ensemble=y < in.rsf > out.rsf",
@@ -816,8 +825,12 @@ static const gb_param params_detrend[] = {
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "traces it detrends in parallel (each thread holds three "
-      "double copies of a trace); the default is 70 percent of the "
-      "tightest of the cgroup, SLURM, and node limits" },
+      "double copies of a trace, plus five doubles per knot under "
+      "type=spline, or under type=gauss four copies of the "
+      "transform length, the power of two at or above twice the "
+      "trace, so eleven to nineteen trace copies in all); the "
+      "default is 70 percent of the tightest of the cgroup, SLURM, "
+      "and node limits" },
 };
 static const char desc_detrend[] =
     "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
@@ -874,7 +887,8 @@ static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
     "sample: starting from p0=, each Gauss-Newton pass linearizes the\n"
     "destruction residual in the slope, averages the update over a\n"
-    "rect1= by rect2= box (clipped at the edges, agc's convention),\n"
+    "rect1= by rect2= box (clipped at the edges, agc's convention; a\n"
+    "box wider than its axis is refused, as agc refuses it),\n"
     "steps by at most one sample per trace per pass, and repeats\n"
     "niter= times; the result is clipped to |p| <= pmax=. The output\n"
     "is the input's shape, in grid slope, time samples per trace,\n"
@@ -883,9 +897,12 @@ static const char desc_dip[] =
     "has no residual of its own and carries its neighbour's slope.\n"
     "The start must lie within about a sample per trace of the truth\n"
     "for the linearization to pull the right way, as with any local\n"
-    "method; p0= is where to say what you know. Axes beyond the\n"
-    "second index panels. Float data only; run dd first for anything\n"
-    "else.\n";
+    "method; p0= is where to say what you know. A start outside\n"
+    "|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\n"
+    "Axes beyond the\n"
+    "second index panels. The whole input is held in memory, and the\n"
+    "slope field beside it. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_dip[] = {
     "" GB_CLI_PREFIX "dip [rect1=5] [rect2=1] [niter=5] in.rsf dip.rsf",
     "" GB_CLI_PREFIX "dip rect1=10 rect2=3 < in.rsf > dip.rsf",
@@ -896,7 +913,7 @@ static const gb_input inputs_dip[] = {
 };
 static const gb_example examples_dip[] = {
     { "A ramp dipping half a sample per trace reads 0.5 everywhere",
-      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result=\"x1-0.5*x2\" | " GB_CLI_PREFIX "dip rect1=2 | " GB_CLI_PREFIX "disfil",
       "0:           0.5          0.5          0.5          0.5          0.5", 0 },
     { "A slope cap below the start is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "dip p0=3 pmax=2",
@@ -1005,7 +1022,8 @@ static const char desc_dispersion[] =
     "unnormalised panel. Fewer than two traces, two traces at one\n"
     "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
     "refused. The tool never gains, mutes, or filters; do that first.\n"
-    "Float data only; run dd first for anything else.\n";
+    "The gather is held whole in memory. Float data only; run dd\n"
+    "first for anything else.\n";
 static const char *const usage_dispersion[] = {
     "" GB_CLI_PREFIX "dispersion vmin=... vmax=... nv=... [fmin=0] [fmax=nyquist] [x=offsets.rsf] [norm=y] [fnorm=n] [pad=n1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "dispersion vmin=0.2 vmax=2 nv=181 < vsg.rsf > panel.rsf",
@@ -1046,8 +1064,8 @@ static const char desc_dix[] =
     "zero, and an rms profile that falls fast enough to make a squared\n"
     "interval velocity negative is refused by name of the sample,\n"
     "never clamped into something that looks plausible. Each trace of\n"
-    "a multi-trace input is treated on its own. Float data only; run\n"
-    "dd first for anything else.\n";
+    "a multi-trace input is treated on its own. The whole input is\n"
+    "held in memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_dix[] = {
     "" GB_CLI_PREFIX "dix vrms.rsf vint.rsf",
     "" GB_CLI_PREFIX "dix inv=y < vint.rsf > vrms.rsf",
@@ -1082,8 +1100,8 @@ static const char desc_envelope[] =
     "quadrature trace H(x) instead, the input rotated ninety degrees\n"
     "in phase with no lag and no filter length to choose. The\n"
     "construction is the trace's own discrete transform, circular in\n"
-    "time; taper first when edge wrap matters. Float data only; run dd\n"
-    "first for anything else.\n";
+    "time; taper first when edge wrap matters. The whole input is\n"
+    "held in memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_envelope[] = {
     "" GB_CLI_PREFIX "envelope in.rsf out.rsf",
     "" GB_CLI_PREFIX "envelope hilbert=y < in.rsf > quad.rsf",
@@ -1137,7 +1155,8 @@ static const char desc_eventmask[] =
     "trace per window, so a panel can show what went. A quiet window\n"
     "loses its loudest pct= percent like any other; that is the\n"
     "published method. pct=0 and a window shorter than twice len= are\n"
-    "refused. Float data only; run dd first for anything else.\n";
+    "refused. The whole volume is held in memory, and the masks\n"
+    "beside it. Float data only; run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
@@ -1335,8 +1354,8 @@ static const char desc_filter[] =
     "length with at least two points, and a response that is one\n"
     "constant everywhere is refused: that is a scale, and scale does\n"
     "it without a transform. The multiplication is circular in time;\n"
-    "taper first when edge wrap matters. Float data only; run dd first\n"
-    "for anything else.\n";
+    "taper first when edge wrap matters. The whole input is held in\n"
+    "memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_filter[] = {
     "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 in.rsf out.rsf",
     "" GB_CLI_PREFIX "filter f=... a=... < in.rsf > out.rsf",
@@ -1370,8 +1389,9 @@ static const char desc_gain[] =
     "usual spherical-divergence correction, gpow=0.5 compresses the\n"
     "loud and raises the quiet. Where t is zero or negative, a nonzero\n"
     "tpow gains the sample to zero rather than to inf or nan. A call\n"
-    "with tpow=0 epow=0 gpow=1 changes nothing and is refused. Float\n"
-    "data only; run dd first for anything else.\n";
+    "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
+    "is an exponent that is nan or inf. The whole input is held in\n"
+    "memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
@@ -1512,10 +1532,14 @@ static const char desc_histogram[] =
     "the top bin. With an explicit range, values outside it are\n"
     "dropped from the count, and the tally printed on stderr says how\n"
     "many. The output is one axis of n1 int counts whose coordinates\n"
-    "are the bin centres. A range with min at or above max is refused,\n"
-    "and so is a constant input with no explicit range, whose bins\n"
-    "would all be one point. Float data only; run dd first for\n"
-    "anything else.\n";
+    "are the bin centres. A nan value is neither below nor above any\n"
+    "range: it is dropped from the count, and how many were dropped is\n"
+    "said on stderr; an input of nothing but nan is refused. A range\n"
+    "with min at or above max is refused, and so is a nan or inf min=\n"
+    "or max=, a range too wide for its width to be finite, and a\n"
+    "constant input with no explicit range, whose bins would all be\n"
+    "one point. The whole input is held in memory. Float data only;\n"
+    "run dd first for anything else.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",
@@ -1581,7 +1605,8 @@ static const char desc_inmo[] =
     "them and not both. A velocity that makes the moveout non-monotone\n"
     "at some offset cannot be inverted and is refused. nmo then inmo\n"
     "is close, not bit-exact: both directions interpolate. The time\n"
-    "axis must start at or after zero. Float data only; run dd first\n"
+    "axis must start at or after zero. The whole input is held in\n"
+    "memory, and the output beside it. Float data only; run dd first\n"
     "for anything else.\n";
 static const char *const usage_inmo[] = {
     "" GB_CLI_PREFIX "inmo v=... flat.rsf out.rsf",
@@ -1778,8 +1803,10 @@ static const char desc_mutter[] =
     "it. tlen= widens the cut into a linear taper over that much of\n"
     "the time axis, from zero on the line to one tlen past it. A call\n"
     "that names no line (neither t0=, slope=, nor v0=) is refused, as\n"
-    "is an input without an axis 2 to carry offsets. Float data only;\n"
-    "run dd first for anything else.\n";
+    "is an input without an axis 2 to carry offsets, and so is a t0=,\n"
+    "x0=, slope=, v0=, or tlen= that is nan or inf. The whole input\n"
+    "is held in memory. Float data only; run dd first for anything\n"
+    "else.\n";
 static const char *const usage_mutter[] = {
     "" GB_CLI_PREFIX "mutter t0=... slope=... [tlen=0] [inner=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mutter t0=0.1 v0=1500 < gather.rsf > muted.rsf",
@@ -1827,7 +1854,8 @@ static const char desc_nmo[] =
     "corner that moveout would smear goes with it; str must be above\n"
     "1, and 0 (the default) mutes nothing. The time axis must start at\n"
     "or after zero, the offset axis must exist, and every velocity\n"
-    "must be positive. Float data only; run dd first for anything\n"
+    "must be positive. The whole input is held in memory, and the\n"
+    "output beside it. Float data only; run dd first for anything\n"
     "else.\n";
 static const char *const usage_nmo[] = {
     "" GB_CLI_PREFIX "nmo v=... [str=...] gather.rsf out.rsf",
@@ -1927,8 +1955,9 @@ static const char desc_offgather[] =
     "metres), blocks on axis 4. foldout= writes the fold (n1 =\n"
     "receivers, n2 = bins); stackout= the gather summed over receivers\n"
     "and divided by the count of receivers with a nonzero fold in each\n"
-    "bin (lag, bins, blocks). Float data only; run dd first for\n"
-    "anything else.\n";
+    "bin (lag, bins, blocks). The input is read one master slice at a\n"
+    "time; the whole output gather is held in memory. Float data\n"
+    "only; run dd first for anything else.\n";
 static const char *const usage_offgather[] = {
     "" GB_CLI_PREFIX "offgather recs=recs.rsf [doff=...] [maxoff=...] [maxgap=0] [minfold=1] [norm=n] [foldout=fold.rsf] [stackout=stack.rsf] c.rsf gathers.rsf",
     "" GB_CLI_PREFIX "offgather recs=recs.rsf doff=50 maxoff=6500 maxgap=3 stackout=off.rsf < c.rsf > gathers.rsf",
@@ -2226,8 +2255,8 @@ static const char desc_pickpanel[] =
     "search would do better at mode jumps, at crossing modes, and\n"
     "wherever the panel is weak enough that the maximum wanders.\n"
     "Read the curve with that in mind, and check it against the\n"
-    "panel it came from. Float data only; run dd first for anything\n"
-    "else.\n";
+    "panel it came from. The whole input is held in memory. Float\n"
+    "data only; run dd first for anything else.\n";
 static const char *const usage_pickpanel[] = {
     "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",
@@ -2271,8 +2300,9 @@ static const char desc_psd[] =
     "gives one spectrum per receiver per window and the recording-time\n"
     "panel of the thesis is the transpose of that. The tool never\n"
     "overlaps or segments; one input window is one spectrum. A d1 of\n"
-    "zero or less is refused. Float data only; run dd first for\n"
-    "anything else.\n";
+    "zero or less, or one that is not finite, is refused. Traces\n"
+    "stream through block by block, so the input may be larger than\n"
+    "memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_psd[] = {
     "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
     "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",
@@ -2331,7 +2361,7 @@ static const gb_example examples_put[] = {
 static const gb_param params_pwd[] = {
     { "p",   "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace" },
+      "trace; nan or inf is refused" },
     { "dip", "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
       "and axes" },
@@ -2349,7 +2379,9 @@ static const char desc_pwd[] =
     "aliases rather than erring loudly, as Fomel's construction it\n"
     "follows. The last trace of each panel has no right neighbour to\n"
     "predict and is written as zero. Axes beyond the second index\n"
-    "panels. Float data only; run dd first for anything else.\n";
+    "panels. The whole input is held in memory, with the output and\n"
+    "any dip= field beside it. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_pwd[] = {
     "" GB_CLI_PREFIX "pwd p=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwd dip=dip.rsf < in.rsf > residual.rsf",
@@ -2379,7 +2411,7 @@ static const gb_param params_pwsmooth[] = {
       "nothing and is refused" },
     { "p",    "float",  "none",
       "one grid slope for the whole panel, in time samples per "
-      "trace" },
+      "trace; nan or inf is refused" },
     { "dip",  "string", "none",
       "a dip file: grid slope per sample, the input's exact shape "
       "and axes" },
@@ -2398,8 +2430,9 @@ static const char desc_pwsmooth[] =
     "through unchanged wherever the data is linear along the walk.\n"
     "Each step from trace j to j+1 adds the slope of trace j at the\n"
     "walked position, and the step back subtracts it, the same pairing\n"
-    "pwd destroys. Axes beyond the second index panels. Float data\n"
-    "only; run dd first for anything else.\n";
+    "pwd destroys. Axes beyond the second index panels. The whole\n"
+    "input is held in memory, with the output and any dip= field\n"
+    "beside it. Float data only; run dd first for anything else.\n";
 static const char *const usage_pwsmooth[] = {
     "" GB_CLI_PREFIX "pwsmooth dip=dip.rsf [rect=3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pwsmooth p=0.5 rect=4 < in.rsf > out.rsf",
@@ -2434,9 +2467,17 @@ static const char desc_quantile[] =
     "as numpy.percentile does by default. abs=y takes the percentiles\n"
     "of |x| instead, which is how a clip for the loudest one percent\n"
     "is found: quantile pct=99 abs=y, then clip. The output is one\n"
-    "float per requested percentile on a bare index axis. A\n"
-    "percentile outside 0 to 100 is refused. Float data only; run dd\n"
-    "first for anything else.\n";
+    "float per requested percentile on a bare index axis. A value\n"
+    "that is nan or inf is not an order statistic: every such value\n"
+    "is left out before the sort, how many were left out is said on\n"
+    "stderr, and the percentiles are those of the finite values.\n"
+    "numpy.percentile propagates nan instead; this tool does not,\n"
+    "because a QC flow sets a clip or a threshold from it, and a\n"
+    "level of nan is no level at all, where the finite statistics\n"
+    "with the count are what that flow needs. A percentile outside 0\n"
+    "to 100 (nan included) is refused, and so is an input with no\n"
+    "finite value. The whole input is held in memory and sorted in\n"
+    "place. Float data only; run dd first for anything else.\n";
 static const char *const usage_quantile[] = {
     "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
     "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
@@ -2595,7 +2636,8 @@ static const char desc_resamp[] =
     "Interpolation is not protection: sampling coarser than the data's\n"
     "bandwidth aliases, exactly as it would in the field. Nothing here\n"
     "filters first; run a lowpass before decimating once the spectral\n"
-    "family provides one. Float data only; run dd first for anything\n"
+    "family provides one. The whole input is held in memory, and the\n"
+    "output beside it. Float data only; run dd first for anything\n"
     "else.\n";
 static const char *const usage_resamp[] = {
     "" GB_CLI_PREFIX "resamp d1=... [o1=...] [n1=...] in.rsf out.rsf",
@@ -2736,7 +2778,8 @@ static const char desc_slant[] =
     "approximate inverse is wanted). The forward records the offset\n"
     "axis it replaced as slant_ keys and inv=y restores it as typed,\n"
     "or takes x0=/dx=/nx= when the keys are absent; a contradiction is\n"
-    "refused. Float data only; run dd first for anything else.\n";
+    "refused. The whole input is held in memory, and the output\n"
+    "beside it. Float data only; run dd first for anything else.\n";
 static const char *const usage_slant[] = {
     "" GB_CLI_PREFIX "slant p0=... dp=... np=... gather.rsf taup.rsf",
     "" GB_CLI_PREFIX "slant inv=y < taup.rsf > gather.rsf",
@@ -2790,7 +2833,8 @@ static const gb_param params_smooth[] = {
 static const char desc_smooth[] =
     "rect=r averages with the weights (r-|lag|)/r^2 over lags\n"
     "-(r-1)..r-1, one axis at a time. The edges mirror, so a\n"
-    "constant stays exactly constant. Float data only; run dd\n"
+    "constant stays exactly constant. The whole input is held in\n"
+    "memory, and a working copy beside it. Float data only; run dd\n"
     "first for anything else.\n";
 static const char *const usage_smooth[] = {
     "" GB_CLI_PREFIX "smooth rect1=... [rect2=...] in.rsf out.rsf",
@@ -3003,11 +3047,13 @@ static const char desc_stretch[] =
     "The forward records the axis it replaced and the rule as\n"
     "stretch_ keys; inv=y reads them, restores the recorded grid as\n"
     "typed, and leaves no stretch_ key behind. A spectrum-less inverse\n"
-    "(no recorded keys) needs rule=, power=, and n1= said again, and\n"
-    "an inverse whose parameters contradict the recorded ones is\n"
-    "refused. Interpolation is linear both ways, so a round trip is\n"
-    "close, not bit-exact. Float data only; run dd first for anything\n"
-    "else.\n";
+    "(no recorded keys) needs n1= said again; rule= and power= then\n"
+    "default to pow and 2 as the forward's do, so say them whenever\n"
+    "the forward did. An inverse whose parameters contradict the\n"
+    "recorded ones is refused. Interpolation is linear both ways, so a\n"
+    "round trip is close, not bit-exact. The whole input is held in\n"
+    "memory, and the output beside it. Float data only; run dd first\n"
+    "for anything else.\n";
 static const char *const usage_stretch[] = {
     "" GB_CLI_PREFIX "stretch [rule=pow] [power=2] [n1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stretch inv=y < stretched.rsf > trace.rsf",
@@ -3069,8 +3115,8 @@ static const char desc_taper[] =
     "of every tapered axis alone (both at once taper nothing and are\n"
     "refused). A length may reach the axis length, and the two ends\n"
     "then overlap by multiplying; a longer one is refused before\n"
-    "anything is written. Float data only; run dd first for anything\n"
-    "else.\n";
+    "anything is written. The whole input is held in memory. Float\n"
+    "data only; run dd first for anything else.\n";
 static const char *const usage_taper[] = {
     "" GB_CLI_PREFIX "taper len1=... [len2=...] [type=hann] [beg=y] [end=y] in.rsf out.rsf",
     "" GB_CLI_PREFIX "taper len1=20 < in.rsf > out.rsf",
@@ -3101,9 +3147,10 @@ static const char desc_threshold[] =
     "rest as they are; a sample exactly at the threshold survives.\n"
     "mode=soft also shrinks what survives toward zero by the\n"
     "threshold, out = sgn(x) (|x| - value), which is the estimator of\n"
-    "Donoho's de-noising. value= must be given and must not be\n"
+    "Donoho's de-noising. value= must be given, finite, and not\n"
     "negative; value=0 changes nothing under either mode and is\n"
-    "refused. Float data only; run dd first for anything else.\n";
+    "refused, and so is a nan or inf value. The whole input is held\n"
+    "in memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_threshold[] = {
     "" GB_CLI_PREFIX "threshold value=... [mode=hard] in.rsf out.rsf",
     "" GB_CLI_PREFIX "threshold value=0.1 mode=soft < in.rsf > out.rsf",
@@ -3178,7 +3225,8 @@ static const char desc_velan[] =
     "velocity axis and must all be given, positive; rect= is 5 unless\n"
     "said. The gather's grammar is nmo's: time on axis 1 starting at\n"
     "or after zero, offset on axis 2; a third axis means one panel per\n"
-    "gather. Float data only; run dd first for anything else.\n";
+    "gather. The whole gather is held in memory, and the panel beside\n"
+    "it. Float data only; run dd first for anything else.\n";
 static const char *const usage_velan[] = {
     "" GB_CLI_PREFIX "velan v0=... dv=... nv=... gather.rsf panel.rsf",
     "" GB_CLI_PREFIX "velan v0=1400 dv=25 nv=60 rect=5 < gather.rsf > panel.rsf",
@@ -3224,7 +3272,8 @@ static const char desc_wavelet[] =
     "sinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,\n"
     "scaled so the peak is mag=. The frequencies must fit the trace:\n"
     "freq= (or f4) at or past the Nyquist 1/(2 d1) is refused, as is\n"
-    "an f= list that is not strictly ascending from zero or more.\n";
+    "an f= list that is not strictly ascending from zero or more.\n"
+    "The trace is built in memory and written whole.\n";
 static const char *const usage_wavelet[] = {
     "" GB_CLI_PREFIX "wavelet n1=... d1=... freq=25 > wav.rsf",
     "" GB_CLI_PREFIX "wavelet n1=101 d1=0.004 type=ormsby f=5,10,40,50 out.rsf",
@@ -3488,7 +3537,10 @@ static const char desc_winselect[] =
     "input order, before any refusal, so the diagnostic outlives a run\n"
     "that keeps nothing; keeping nothing is refused. An axis beyond 3 with\n"
     "more than one index is refused; put the windows on axis 3 first.\n"
-    "Float data only; run dd first for anything else.\n";
+    "A file input is read twice and never held whole, a few windows\n"
+    "at a time in the ranking pass and one in the copying pass; a\n"
+    "piped input is held whole within mem= and spilled to a scratch\n"
+    "file past it. Float data only; run dd first for anything else.\n";
 static const char *const usage_winselect[] = {
     "" GB_CLI_PREFIX "winselect [keep=60] [thresh=...] [stat=rms] [lta=120] [drop=idx.rsf] [keepout=idx.rsf] [rmsout=rms.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "winselect keep=60 < win.rsf > kept.rsf",

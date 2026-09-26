@@ -23,8 +23,9 @@ constant stays constant; a plane wave at the given dip passes
 through unchanged wherever the data is linear along the walk.
 Each step from trace j to j+1 adds the slope of trace j at the
 walked position, and the step back subtracts it, the same pairing
-pwd destroys. Axes beyond the second index panels. Float data
-only; run dd first for anything else.
+pwd destroys. Axes beyond the second index panels. The whole
+input is held in memory, with the output and any dip= field
+beside it. Float data only; run dd first for anything else.
 
 ## Inputs
 
@@ -38,7 +39,7 @@ only; run dd first for anything else.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `rect=` | int | 3 | triangle half-width plus one across traces; 1 changes nothing and is refused |
-| `p=` | float | none | one grid slope for the whole panel, in time samples per trace |
+| `p=` | float | none | one grid slope for the whole panel, in time samples per trace; nan or inf is refused |
 | `dip=` | string | none | a dip file: grid slope per sample, the input's exact shape and axes |
 
 ## Examples

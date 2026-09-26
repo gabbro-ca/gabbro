@@ -25,6 +25,7 @@
  *             after Shragge (2026), MdetrendSpline, a maintainer's
  *             program.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +36,7 @@
 #endif
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -52,6 +54,36 @@ static int fail_msg(const char *msg)
     return 1;
 }
 
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes an index from when it is nan or
+ * inf: every range test is false for nan, and the index would
+ * saturate to an end the user did not ask for. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "detrend: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
+}
+
 /* the gaussian-weighted mean of v around sample c with standard
  * deviation sig samples, truncated at three, normalized over the
  * samples present */
@@ -61,13 +93,13 @@ static double gauss_mean_at(const double *v, int n, double c, double sig)
     double ws = 0.0, vs = 0.0;
 
     if (sig <= 0.0) {
-        i = (int)floor(c + 0.5);
+        i = sat_int(floor(c + 0.5));
         if (i < 0) i = 0;
         if (i > n - 1) i = n - 1;
         return v[i];
     }
-    lo = (int)floor(c - 3.0 * sig);
-    hi = (int)ceil (c + 3.0 * sig);
+    lo = sat_int(floor(c - 3.0 * sig));
+    hi = sat_int(ceil (c + 3.0 * sig));
     if (lo < 0) lo = 0;
     if (hi > n - 1) hi = n - 1;
     for (i = lo; i <= hi; i++) {
@@ -129,7 +161,7 @@ static int gauss_running(const double *v, int n, double sig, double *out,
                          double *bufa, double *bufb, double *bufk,
                          rfft_plan plan, int nfft)
 {
-    int    i, half = (int)ceil(3.0 * sig), k;
+    int    i, half = sat_int(ceil(3.0 * sig)), k;
     double s;
 
     if (half > n - 1) half = n - 1;
@@ -194,8 +226,8 @@ static void ktab_free(struct ktab *t)
 /* the window of knot c: the samples within three widths, clipped */
 static void knot_window(double c, double sig, int n, int *lo, int *hi)
 {
-    *lo = (int)floor(c - 3.0 * sig);
-    *hi = (int)ceil (c + 3.0 * sig);
+    *lo = sat_int(floor(c - 3.0 * sig));
+    *hi = sat_int(ceil (c + 3.0 * sig));
     if (*lo < 0) *lo = 0;
     if (*hi > n - 1) *hi = n - 1;
 }
@@ -421,6 +453,10 @@ int gb_tool_detrend(int argc, char **argv)
     taper    = gbcli_float(&a, "taper", 0.0);
     subtract = gbcli_bool (&a, "subtract", 1);
     tpath    = gbcli_str  (&a, "trendout", NULL);
+    if (need_finite("conv", conv) || need_finite("taper", taper)) {
+        rc = 1;
+        goto done;
+    }
     if (type == TYPE_SPLINE) {
         if (!gbcli_has(&a, "knot")) {
             rc = fail_msg("type=spline needs knot=, the knot spacing");
@@ -428,19 +464,28 @@ int gb_tool_detrend(int argc, char **argv)
         }
         knot   = gbcli_float(&a, "knot", 0.0);
         smooth = gbcli_has(&a, "smooth") ? gbcli_float(&a, "smooth", 0.0) : 0.5 * knot;
-        if (!(knot > 0.0) || smooth < 0.0) {
+        if (need_finite("knot", knot) || need_finite("smooth", smooth)) {
+            rc = 1;
+            goto done;
+        }
+        if (!(knot > 0.0) || !(smooth >= 0.0)) {
             rc = fail_msg("need knot= positive and smooth= not negative");
             goto done;
         }
     } else {
         knot = 0.0;
+        if (gbcli_has(&a, "smooth") &&
+            need_finite("smooth", gbcli_float(&a, "smooth", 0.0))) {
+            rc = 1;
+            goto done;
+        }
         if (!gbcli_has(&a, "smooth") || !(gbcli_float(&a, "smooth", 0.0) > 0.0)) {
             rc = fail_msg("type=gauss needs smooth= positive, the running mean's width");
             goto done;
         }
         smooth = gbcli_float(&a, "smooth", 0.0);
     }
-    if (npass < 1 || conv < 0.0 || taper < 0.0) {
+    if (npass < 1 || !(conv >= 0.0) || !(taper >= 0.0)) {
         rc = fail_msg("need npass at least 1, conv and taper not negative");
         goto done;
     }
@@ -461,19 +506,27 @@ int gb_tool_detrend(int argc, char **argv)
         goto done;
     }
     ntr  = gb_size(in) / nin;
-    ntap = (int)floor(taper / dt);
-    if (2 * ntap > nin) {
+    ntap = sat_int(floor(taper / dt));
+    if ((int64_t)2 * ntap > nin) {
         rc = fail_msg("taper= covers more than the trace");
         goto done;
     }
     if (type == TYPE_SPLINE) {
         double span = (double)(nin - 1) * dt;
+        double nkd  = floor(span / knot + 1e-9) + 1.0;
 
-        nk = (int)floor(span / knot + 1e-9) + 1;
-        if (span - (double)(nk - 1) * knot > 1e-9 * knot) nk++;      /* the end knot */
+        if (span - (nkd - 1.0) * knot > 1e-9 * knot) nkd += 1.0;      /* the end knot */
+        if (nkd > (double)(INT_MAX - 1)) {
+            rc = fail_msg("knot= puts more knots on the trace than an int "
+                          "can count");
+            goto done;
+        }
+        nk = (int)nkd;
         if (nk < 2 || span < knot) {
-            fprintf(stderr, "detrend: a trace of %g is shorter than two knots at "
-                    "knot=%g\n", span, knot);
+            char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+            fprintf(stderr, "detrend: a trace of %s is shorter than two knots at "
+                    "knot=%s\n", num(b1, span), num(b2, knot));
             rc = 1;
             goto done;
         }

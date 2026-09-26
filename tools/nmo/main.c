@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -34,6 +35,26 @@
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "nmo: %s\n", msg);
+    return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "nmo: %s=%s is not finite\n", key, num(b, v));
     return 1;
 }
 
@@ -87,15 +108,27 @@ int gb_tool_nmo(int argc, char **argv)
         goto done;
     }
     vconst = gbcli_float(&a, "v", 0.0);
+    if (have_v && need_finite("v", vconst)) {
+        rc = 1;
+        goto done;
+    }
     if (have_v && !(vconst > 0.0)) {
-        fprintf(stderr, "nmo: v=%g is not a velocity\n", vconst);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: v=%s is not a velocity\n", num(b1, vconst));
         rc = 1;
         goto done;
     }
     str = gbcli_float(&a, "str", 0.0);
+    if (need_finite("str", str)) {
+        rc = 1;
+        goto done;
+    }
     if (str != 0.0 && str <= 1.0) {
-        fprintf(stderr, "nmo: str=%g must be above 1 (0 mutes "
-                "nothing)\n", str);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: str=%s must be above 1 (0 mutes "
+                "nothing)\n", num(b1, str));
         rc = 1;
         goto done;
     }
@@ -128,9 +161,16 @@ int gb_tool_nmo(int argc, char **argv)
                       "put d1= first");
         goto done;
     }
-    if (ax1.o < 0.0) {
-        fprintf(stderr, "nmo: the time axis starts at o1=%g; moveout "
-                "wants zero-offset time, at or after zero\n", ax1.o);
+    if (need_finite("d1", ax1.d) || need_finite("o1", ax1.o) ||
+        need_finite("d2", ax2.d) || need_finite("o2", ax2.o)) {
+        rc = 1;
+        goto done;
+    }
+    if (!(ax1.o >= 0.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "nmo: the time axis starts at o1=%s; moveout "
+                "wants zero-offset time, at or after zero\n", num(b1, ax1.o));
         rc = 1;
         goto done;
     }
@@ -168,8 +208,10 @@ int gb_tool_nmo(int argc, char **argv)
         }
         for (i = 0; i < n1; i++) {
             if (!(vtr[i] > 0.0f)) {
-                fprintf(stderr, "nmo: vel= holds %g at sample %d, "
-                        "not a velocity\n", (double)vtr[i], i + 1);
+                char b1[GB_NUM_MAX];
+
+                fprintf(stderr, "nmo: vel= holds %s at sample %d, "
+                        "not a velocity\n", num(b1, vtr[i]), i + 1);
                 free(vtr);
                 rc = 1;
                 goto done;

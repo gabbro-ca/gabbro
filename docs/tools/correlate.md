@@ -19,7 +19,9 @@ carries the true time lag, origins included, and the
 autocorrelation of a file with itself peaks at lag zero. maxlag=
 is in samples and covers the full overlap of the two lengths
 unless said; one past any overlap is refused. The intervals must
-match exactly. Float data only; run dd first for anything else.
+match exactly. Both inputs are held whole in memory, and the
+output beside them. Float data only; run dd first for anything
+else.
 
 ## Inputs
 

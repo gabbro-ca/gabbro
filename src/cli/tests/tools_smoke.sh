@@ -80,6 +80,21 @@ check() {
     fi
 }
 
+refuses() {
+    # refuses <name> <first words> <input> <tool> [args...]: the tool
+    # on the input exits 1, leaves no output behind, and its message
+    # starts with the words.
+    _name=$1; _words=$2; _in=$3; _tool=$4
+    shift 4
+    rm -f "$WORK/refused.rsf"
+    "$GB$_tool" "$@" out="$WORK/refused.rsf" < "$_in" \
+        > /dev/null 2> "$WORK/refused.err"
+    _rc=$?
+    if [ -e "$WORK/refused.rsf" ]; then _left=left; else _left=absent; fi
+    check "$_name" "1 absent $_words" \
+        "$_rc $_left $(head -n 1 "$WORK/refused.err" | cut -c 1-${#_words})"
+}
+
 
 # a 3x2 file of known values, written by hand so the expectations below
 # are arithmetic and not another program's opinion. the binary is the
@@ -431,6 +446,19 @@ check "smooth rejects an axis the input lacks" "1" \
     "$("$GB"smooth rect5=2 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "smooth rejects rect below one" "1" \
     "$("$GB"smooth rect1=0 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# a rect far wider than the axis returns at once: the fold is modular
+# in the period 2n, not one axis length per step, and a constant is
+# still exactly constant under it. a watchdog stands in for
+# timeout(1), which macOS lacks; a run it has to kill exits 143.
+"$GB"spike n1=5 | "$GB"smooth rect1=1000000 > "$WORK/sm_wide.rsf" 2>/dev/null &
+sm_pid=$!
+( sleep 10; kill "$sm_pid" 2>/dev/null ) &
+sm_dog=$!
+wait "$sm_pid"
+sm_rc=$?
+kill "$sm_dog" 2>/dev/null
+check "smooth returns at once on a rect far wider than the axis" "0 1" \
+    "$sm_rc $("$GB"attr want=max < "$WORK/sm_wide.rsf" 2>/dev/null)"
 
 # ---- cat -----------------------------------------------------------
 # two copies of the fixture: totals and orders are arithmetic.
@@ -1092,6 +1120,15 @@ check "agc refuses a window wider than the axis" "1" \
     "$("$GB"spike n1=5 | "$GB"agc rect1=4 > /dev/null 2>&1; echo $?)"
 check "agc refuses an axis the input lacks" "1" \
     "$("$GB"spike n1=5 | "$GB"agc rect2=2 > /dev/null 2>&1; echo $?)"
+# 2 * rect - 1 is compared in 64 bits, so a rect past a thousand
+# million is still wider than the axis, not wrapped negative and
+# accepted; and one near INT_MAX never reaches the window arithmetic.
+"$GB"spike n1=8 n2=4 > "$WORK/win8.rsf"
+refuses "agc refuses a window of three thousand million on eight samples" \
+    "agc: rect1=1500000000 puts a 2999999999-sample window on an axis of 8" \
+    "$WORK/win8.rsf" agc rect1=1500000000
+refuses "agc refuses rect1=2147483647" "agc: rect1=2147483647 puts a" \
+    "$WORK/win8.rsf" agc rect1=2147483647
 
 # ---- gain ----------------------------------------------------------
 # t = 0 1 2 3 on a constant of ones: tpow=1 writes the axis itself,
@@ -1111,6 +1148,11 @@ check "gain tpow zeroes nonpositive t" \
     "$("$GB"spike n1=3 o1=-1 d1=1 | "$GB"gain tpow=2 | "$GB"disfil)"
 check "gain refuses a gain of nothing" "1" \
     "$("$GB"spike n1=4 | "$GB"gain > /dev/null 2>&1; echo $?)"
+# a nan exponent passed "changes nothing" and wrote an all-nan output.
+refuses "gain refuses tpow=nan" "gain: tpow=nan is not finite" \
+    "$WORK/a.rsf" gain tpow=nan
+refuses "gain refuses epow=inf" "gain: epow=inf is not finite" \
+    "$WORK/a.rsf" gain epow=inf
 
 # ---- clip ----------------------------------------------------------
 # the ramp 0 1 2 3 (gain tpow=1 on ones) against each grammar.
@@ -1146,6 +1188,8 @@ check "threshold refuses value=0" "1" \
     "$("$GB"spike n1=3 | "$GB"threshold value=0 > /dev/null 2>&1; echo $?)"
 check "threshold refuses a missing value=" "1" \
     "$("$GB"spike n1=3 | "$GB"threshold mode=soft > /dev/null 2>&1; echo $?)"
+refuses "threshold refuses value=nan" "threshold: value=nan is not finite" \
+    "$WORK/a.rsf" threshold value=nan
 
 # ---- mutter --------------------------------------------------------
 # t = 0 1 2 3 down, x = 0 1 2 across, all ones: the line t = x kills
@@ -1166,6 +1210,11 @@ check "mutter refuses a 1-D input" "1" \
     "$("$GB"spike n1=4 | "$GB"mutter t0=1 > /dev/null 2>&1; echo $?)"
 check "mutter refuses slope= with v0=" "1" \
     "$("$GB"spike n1=4 n2=2 | "$GB"mutter slope=1 v0=2 > /dev/null 2>&1; echo $?)"
+# a nan line muted everything (t - nan is never at or after zero).
+refuses "mutter refuses t0=nan" "mutter: t0=nan is not finite" \
+    "$WORK/a.rsf" mutter t0=nan
+refuses "mutter refuses v0=inf" "mutter: v0=inf is not finite" \
+    "$WORK/a.rsf" mutter v0=inf
 
 # ---- resamp --------------------------------------------------------
 # the ramp 0 1 2 at half the interval: linear interpolation fills
@@ -1185,6 +1234,17 @@ check "resamp refuses a missing d1=" "1" \
     "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
 check "resamp refuses an origin outside the axis" "1" \
     "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
+# the sample count saturates at INT_MAX rather than wrapping to
+# INT_MIN (and one sample, exit 0) as (int) of 2e300 does on x86-64.
+"$GB"spike n1=3 d1=1 o1=0 > "$WORK/rs_three.rsf"
+refuses "resamp refuses an interval that puts more samples than an int counts" \
+    "resamp: more samples than an int can count" \
+    "$WORK/rs_three.rsf" resamp d1=1e-300
+# a nan or inf axis value passes every range test and would be indexed
+# with; it is refused by name before anything is read.
+"$GB"spike n1=8 d1=1 | "$GB"put o1=nan > "$WORK/rs_onan.rsf"
+refuses "resamp refuses a nan origin in the header" "resamp: o1=nan is not finite" \
+    "$WORK/rs_onan.rsf" resamp d1=0.5
 
 # ---- stretch -------------------------------------------------------
 # the ramp t on t = 1..4 under t^2: s = 1 6 11 16, so the values are
@@ -1204,6 +1264,9 @@ check "stretch rule=log refuses an axis from t=0" "1" \
     "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"stretch rule=log > /dev/null 2>&1; echo $?)"
 check "stretch inverse refuses a contradicting rule" "1" \
     "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"stretch | "$GB"stretch inv=y rule=log > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=4 d1=1 o1=1 | "$GB"put d1=inf > "$WORK/st_dinf.rsf"
+refuses "stretch refuses an inf interval in the header" "stretch: d1=inf is not finite" \
+    "$WORK/st_dinf.rsf" stretch
 
 # ---- wavelet -------------------------------------------------------
 # ricker on three samples, peak at the middle by default: the ends
@@ -1222,6 +1285,11 @@ check "wavelet refuses a missing n1=" "1" \
     "$("$GB"wavelet d1=0.004 > /dev/null 2>&1; echo $?)"
 check "wavelet refuses freq= under type=ormsby" "1" \
     "$("$GB"wavelet n1=5 type=ormsby f=1,2,3,4 d1=0.004 freq=25 > /dev/null 2>&1; echo $?)"
+# the numbers in a message go through the header formatter: positional,
+# never 1e+07 and 5e+06.
+refuses "wavelet says its numbers positionally, never as an exponent" \
+    "wavelet: freq=10000000 is at or past the Nyquist 1/(2 d1) = 5000000" \
+    "$WORK/a.rsf" wavelet n1=10 d1=0.0000001 freq=10000000
 
 # ---- convolve ------------------------------------------------------
 # a delta at sample 3 against the two-tap filter (1, 2): the filter
@@ -1235,6 +1303,11 @@ check "convolve honours the filter's origin as a lag" \
     "$("$GB"spike n1=2 d1=1 o1=-1 nsp=2 k1=1,2 mag=1,2 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
 check "convolve refuses a filter off the grid" "1" \
     "$("$GB"spike n1=2 d1=1 o1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
+# a nan origin passed the grid test (fabs(nan - lag0) > 1e-6 is false)
+# and (int) of nan started the sum from INT_MIN.
+"$GB"spike n1=2 d1=1 | "$GB"put o1=nan > "$WORK/cnv_onan.rsf"
+refuses "convolve refuses a filter whose origin is nan" "convolve: the filter's o1=nan is not finite" \
+    "$WORK/cnv_onan.rsf" convolve "$WORK/cnv_in.rsf" -
 check "convolve refuses a mismatched interval" "1" \
     "$("$GB"spike n1=2 d1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
 check "convolve refuses a filter of more than one trace" "1" \
@@ -1280,6 +1353,16 @@ check "histogram refuses a constant with no range" "1" \
     "$("$GB"spike n1=4 | "$GB"histogram > /dev/null 2>&1; echo $?)"
 check "histogram refuses an empty range" "1" \
     "$("$GB"spike n1=4 | "$GB"histogram n1=2 min=3 max=1 > /dev/null 2>&1; echo $?)"
+# a nan is neither below nor above the range: it is dropped, counted,
+# and said; a nan edge is refused by name.
+"$GB"spike n1=4 k1=2 mag=nan > "$WORK/hs_nan.rsf"
+check "histogram drops a nan sample" \
+    "   0:             3            0" \
+    "$("$GB"histogram n1=2 min=0 max=1 < "$WORK/hs_nan.rsf" 2>/dev/null | "$GB"disfil)"
+check "histogram says how many nan it dropped" "histogram: 1 nan values dropped" \
+    "$("$GB"histogram n1=2 min=0 max=1 < "$WORK/hs_nan.rsf" 2>&1 > /dev/null)"
+refuses "histogram refuses min=nan" "histogram: min=nan is not finite" \
+    "$WORK/a.rsf" histogram n1=4 min=nan max=1
 
 # ---- quantile ------------------------------------------------------
 # the ramp 0 1 2 3 4: the ends and the median read straight off the
@@ -1295,6 +1378,17 @@ check "quantile abs=y ranks magnitudes" \
     "$("$GB"spike n1=3 mag=-2 | "$GB"quantile pct=50 abs=y | "$GB"disfil)"
 check "quantile refuses a percentile past 100" "1" \
     "$("$GB"spike n1=5 | "$GB"quantile pct=150 > /dev/null 2>&1; echo $?)"
+# [1 nan 3 2 nan 0]: the finite values 0..3 give 0, 1.5 and 3, and the
+# two left out are said; a nan percentile is refused like any other.
+"$GB"spike n1=6 nsp=6 k1=1,2,3,4,5,6 mag=1,nan,3,2,nan,0 > "$WORK/qn_nan.rsf"
+check "quantile ranks the finite values when a nan is present" \
+    "   0:             0          1.5            3" \
+    "$("$GB"quantile pct=0,50,100 < "$WORK/qn_nan.rsf" 2>/dev/null | "$GB"disfil)"
+check "quantile says how many values it left out" \
+    "quantile: 2 nan or inf values left out; the percentiles are of the 4 finite values" \
+    "$("$GB"quantile pct=50 < "$WORK/qn_nan.rsf" 2>&1 > /dev/null)"
+refuses "quantile refuses pct=nan" "quantile: pct=nan is not between 0 and 100" \
+    "$WORK/a.rsf" quantile pct=nan
 
 # ---- bandpass ------------------------------------------------------
 # a lowpass keeps a constant exactly, a highpass zeroes it, and a
@@ -1388,6 +1482,13 @@ check "nmo refuses a 1-D input" "1" \
     "$("$GB"spike n1=8 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
 check "nmo refuses a time axis before zero" "1" \
     "$("$GB"spike n1=8 n2=2 o1=-1 d1=1 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
+# a nan origin passes "before zero" and would be indexed with.
+"$GB"spike n1=8 n2=2 d1=1 | "$GB"put o1=nan > "$WORK/mo_onan.rsf"
+"$GB"spike n1=8 n2=2 d1=1 | "$GB"put d2=inf > "$WORK/mo_d2inf.rsf"
+refuses "nmo refuses a nan time origin in the header" "nmo: o1=nan is not finite" \
+    "$WORK/mo_onan.rsf" nmo v=1
+refuses "nmo refuses an inf offset interval in the header" "nmo: d2=inf is not finite" \
+    "$WORK/mo_d2inf.rsf" nmo v=1
 
 # ---- inmo ----------------------------------------------------------
 # the 3-4-5 triangle backwards: a flat spike at t0=3 goes out to
@@ -1406,6 +1507,8 @@ check "inmo refuses two velocities" "1" \
 "$GB"math n1=8 d1=1 o1=0 result='1+10*x1' > "$WORK/inm_v.rsf"
 check "inmo refuses a non-monotone moveout" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
+refuses "inmo refuses a nan time origin in the header" "inmo: o1=nan is not finite" \
+    "$WORK/mo_onan.rsf" inmo v=1
 
 # ---- velan ---------------------------------------------------------
 # the 3-4-5 spike gather scanned at v = 0.5 and 1: semblance is 1
@@ -1421,6 +1524,8 @@ check "velan refuses a scan with no velocity axis" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"velan > /dev/null 2>&1; echo $?)"
 check "velan refuses a zero starting velocity" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"velan v0=0 dv=1 nv=2 > /dev/null 2>&1; echo $?)"
+refuses "velan refuses a nan time origin in the header" "velan: o1=nan is not finite" \
+    "$WORK/mo_onan.rsf" velan v0=0.5 dv=0.5 nv=2
 
 # ---- dix -----------------------------------------------------------
 # two layers by hand on t = 1, 2: vrms = 1 and sqrt(5/2) give
@@ -1456,6 +1561,9 @@ check "slant refuses a stack with no slope axis" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"slant > /dev/null 2>&1; echo $?)"
 check "slant refuses a contradicted offset count" "1" \
     "$("$GB"spike n1=6 n2=3 d1=1 | "$GB"slant p0=0 dp=1 np=2 | "$GB"slant inv=y nx=4 > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=6 n2=3 d1=1 | "$GB"put o2=nan > "$WORK/sl_o2nan.rsf"
+refuses "slant refuses a nan offset origin in the header" "slant: o2=nan is not finite" \
+    "$WORK/sl_o2nan.rsf" slant p0=0 dp=1 np=2
 
 # ---- math grammar: result= is the expression, -o the destination --
 check "math result= computes" \
@@ -1487,16 +1595,26 @@ check "pwd refuses two slopes" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"pwd p=1 dip=x.rsf > /dev/null 2>&1; echo $?)"
 check "pwd refuses a 1-D input" "1" \
     "$("$GB"spike n1=6 | "$GB"pwd p=1 > /dev/null 2>&1; echo $?)"
+refuses "pwd refuses p=nan" "pwd: p=nan is not finite" \
+    "$WORK/win8.rsf" pwd p=nan
 
 # ---- dip -----------------------------------------------------------
 # on the ramp t - 0.5 x the gauss-newton step is exact: one pass
 # reads 0.5 everywhere, and a flat event reads zero dip.
 check "dip reads the ramp's slope exactly" \
     "   0:           0.5          0.5          0.5          0.5          0.5" \
-    "$("$GB"math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"dip | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=4 n2=3 d1=1 o1=0 d2=1 o2=0 result='x1-0.5*x2' | "$GB"dip rect1=2 | "$GB"disfil | sed -n 1p)"
 check "dip of a flat event is zero" \
     "   0:             0            0            0            0            0" \
-    "$("$GB"math n1=4 n2=3 d1=1 result='x1' | "$GB"dip niter=2 | "$GB"disfil | sed -n 1p)"
+    "$("$GB"math n1=4 n2=3 d1=1 result='x1' | "$GB"dip rect1=2 niter=2 | "$GB"disfil | sed -n 1p)"
+# the default rect1=5 is a nine-sample box, wider than four samples.
+refuses "dip refuses a box wider than the panel" "dip: rect1=5 rect2=1 puts a 9 by 1 box on a panel of 3 by 2" \
+    "$WORK/a.rsf" dip
+refuses "dip refuses rect1=2147483647" "dip: rect1=2147483647 rect2=1 puts a" \
+    "$WORK/win8.rsf" dip rect1=2147483647
+# p0=nan passed "outside |p| <= pmax" and wrote an all-nan slope field.
+refuses "dip refuses p0=nan" "dip: p0=nan is not finite" \
+    "$WORK/win8.rsf" dip rect1=2 p0=nan
 check "dip refuses a start outside the cap" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"dip p0=3 pmax=2 > /dev/null 2>&1; echo $?)"
 check "dip refuses a 1-D input" "1" \
@@ -1516,6 +1634,8 @@ check "pwsmooth refuses a smoother with no slope" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"pwsmooth > /dev/null 2>&1; echo $?)"
 check "pwsmooth refuses rect=1" "1" \
     "$("$GB"spike n1=4 n2=3 | "$GB"pwsmooth p=0 rect=1 > /dev/null 2>&1; echo $?)"
+refuses "pwsmooth refuses p=nan" "pwsmooth: p=nan is not finite" \
+    "$WORK/win8.rsf" pwsmooth p=nan
 
 # ---- what a typed value must be, and what an output must not be ---
 check "a fraction for an int is refused" "1" \
@@ -1555,6 +1675,16 @@ check "eventmask refuses a taper longer than the window" "1" \
     "$("$GB"spike n1=8 k1=4 | "$GB"eventmask > /dev/null 2>&1; echo $?)"
 check "eventmask refuses pct+ramp of 100" "1" \
     "$("$GB"spike n1=8 k1=4 | "$GB"eventmask len=0 pct=50 ramp=50 > /dev/null 2>&1; echo $?)"
+refuses "eventmask refuses len=2147483647" "eventmask: len=2147483647 tapers 4294967294 samples" \
+    "$WORK/win8.rsf" eventmask len=2147483647 pct=25 ramp=0
+refuses "eventmask refuses rect=2147483647" "eventmask: rect=2147483647 puts a 4294967293-sample box" \
+    "$WORK/win8.rsf" eventmask len=0 rect=2147483647 pct=25 ramp=0
+# a nan percent passes "at or below 0 or at or above 100" and would
+# index the sorted excess; the range tests are written to fail it.
+refuses "eventmask refuses pct=nan" "eventmask: pct=nan must lie strictly between 0 and 100" \
+    "$WORK/win8.rsf" eventmask len=0 pct=nan ramp=0
+refuses "eventmask refuses ramp=nan" "eventmask: ramp=nan must not be negative" \
+    "$WORK/win8.rsf" eventmask len=0 pct=25 ramp=nan
 
 # ---- winselect -----------------------------------------------------
 # windows of rms 1, 2, 3: the 50th percentile is 2, so two survive; an
@@ -1572,6 +1702,12 @@ check "winselect refuses an unknown stat" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect stat=median > /dev/null 2>&1; echo $?)"
 check "winselect refuses keep=0" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect keep=0 > /dev/null 2>&1; echo $?)"
+# keep= indexes the sorted rms values; a nan there would be
+# (int)floor(nan).
+refuses "winselect refuses keep=nan" "winselect: keep=nan is not finite" \
+    "$WORK/win8.rsf" winselect keep=nan
+refuses "winselect refuses thresh=nan" "winselect: thresh=nan is not finite" \
+    "$WORK/win8.rsf" winselect thresh=nan
 "$GB"spike n1=1 mag=0 | "$GB"dd type=int > "$WORK/ws_drop.rsf"
 check "winselect drop= excludes a window before the level is set" \
     "   0:             2            2            3            3" \
@@ -1590,6 +1726,13 @@ check "detrend type=gauss takes a constant out to roundoff" \
     "$("$GB"math n1=10 d1=1 result="3" | "$GB"detrend type=gauss smooth=2 | "$GB"math result="floor(abs(input)*1e6)" | "$GB"disfil | head -1)"
 check "detrend refuses a trace shorter than two knots" "1" \
     "$("$GB"spike n1=10 d1=1 | "$GB"detrend knot=20 smooth=0 > /dev/null 2>&1; echo $?)"
+# taper=1e300 wrapped (int)floor(1e300) to INT_MIN on x86-64, so
+# 2 * ntap was 0 and "covers more than the trace" passed.
+"$GB"spike n1=10 d1=1 > "$WORK/dt_ten.rsf"
+refuses "detrend refuses a taper past any int" "detrend: taper= covers more than the trace" \
+    "$WORK/dt_ten.rsf" detrend knot=2 taper=1e300
+refuses "detrend refuses smooth=nan" "detrend: smooth=nan is not finite" \
+    "$WORK/dt_ten.rsf" detrend type=gauss smooth=nan
 
 # ---- offgather -----------------------------------------------------
 # two stations 100 m apart: bin 0 holds each self-pair (1 for station
@@ -1604,6 +1747,24 @@ check "offgather refuses a missing recs=" "1" \
     "$("$GB"spike n1=3 n2=2 n3=2 | "$GB"offgather doff=100 > /dev/null 2>&1; echo $?)"
 check "offgather refuses masters that are not every station" "1" \
     "$("$GB"spike n1=3 n2=3 n3=2 | "$GB"offgather recs="$WORK/og_recs.rsf" > /dev/null 2>&1; echo $?)"
+# an empty volume (a legal n1=0 header on a pipe) is refused before the
+# block count divides by the axes.
+printf 'n1=0\nn2=2\nn3=2\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/og_empty.rsf"
+refuses "offgather refuses an empty volume" "offgather: the input holds nothing" \
+    "$WORK/og_empty.rsf" offgather recs="$WORK/og_recs.rsf" doff=100
+# the derived doff is said as the header holds it, snapped and through
+# the formatter, so retyping the printed value gives the same bins:
+# 123.456789 typed into recs= is the float 123.456787109375.
+"$GB"spike n1=2 n2=3 nsp=3 k1=1,1,1 k2=1,2,3 mag=0,123.456789,1000 > "$WORK/og_recs3.rsf"
+"$GB"spike n1=3 n2=3 n3=3 | "$GB"offgather recs="$WORK/og_recs3.rsf" > "$WORK/og3.rsf" 2> "$WORK/og3.err"
+# maxoff=1e300 wrapped the bin count negative on x86-64; it saturates.
+"$GB"spike n1=3 n2=2 n3=2 > "$WORK/og_in.rsf"
+refuses "offgather refuses a maxoff past any int of bins" "offgather: more offset bins than an int can count" \
+    "$WORK/og_in.rsf" offgather recs="$WORK/og_recs.rsf" doff=1 maxoff=1e300
+check "offgather says the doff the header holds" \
+    "offgather: doff=123.456787109375, the 10th percentile of the pair distances d3=123.456787109375" \
+    "$(head -n 1 "$WORK/og3.err") $("$GB"in "$WORK/og3.rsf" | grep -o 'd3=[0-9.]*')"
 
 # ---- deburst -------------------------------------------------------
 # a spike at zero has a flat spectrum of ones, so thresh=0.5 halves it;
@@ -1628,6 +1789,10 @@ check "deburst refuses a missing domain" "1" \
     "$("$GB"spike n1=5 k1=3 | "$GB"deburst > /dev/null 2>&1; echo $?)"
 check "deburst refuses an unknown domain" "1" \
     "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=lag > /dev/null 2>&1; echo $?)"
+refuses "deburst refuses pct=nan in the time domain" "deburst: pct=nan must lie strictly between 0 and 100" \
+    "$WORK/win8.rsf" deburst domain=time pct=nan
+refuses "deburst refuses pct=nan in the frequency domain" "deburst: pct=nan must lie strictly between 0 and 100" \
+    "$WORK/win8.rsf" deburst domain=freq pct=nan
 
 # ---- psd -----------------------------------------------------------
 # a spike's spectrum is flat: 2 d1/n1 per bin, half at bin 0 (and at
@@ -1639,6 +1804,10 @@ check "psd puts frequency on axis 1" "1" \
     "$("$GB"spike n1=8 d1=0.5 | "$GB"psd | "$GB"in | grep -c 'n1=5 .*d1=0.25 .*label1="Frequency"')"
 check "psd refuses an unknown taper" "1" \
     "$("$GB"spike n1=8 | "$GB"psd taper=tukey > /dev/null 2>&1; echo $?)"
+# d1=inf passed "zero or less" and wrote a frequency axis of d1=0.
+"$GB"spike n1=8 | "$GB"put d1=inf > "$WORK/psd_dinf.rsf"
+refuses "psd refuses an inf interval in the header" "psd: d1=inf must be finite and positive" \
+    "$WORK/psd_dinf.rsf" psd
 
 # ---- dispersion ----------------------------------------------------
 # two spikes one sample apart at unit offset: coherence one at c = 1,
@@ -1660,6 +1829,10 @@ check "pickpanel qmin= above the panel picks nothing" \
     "$("$GB"math n1=3 n2=4 d1=1 d2=1 o2=1 result='exp(-(x2-2)^2)' | "$GB"pickpanel qmin=2 | "$GB"disfil)"
 check "pickpanel refuses a panel without a velocity axis" "1" \
     "$("$GB"spike n1=3 | "$GB"pickpanel > /dev/null 2>&1; echo $?)"
+printf 'n1=0\nn2=3\nd1=1\nd2=1\no2=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/pp_empty.rsf"
+refuses "pickpanel refuses an empty panel" "pickpanel: the input holds nothing" \
+    "$WORK/pp_empty.rsf" pickpanel
 
 # ---- beamsteer -----------------------------------------------------
 # two receivers on the x axis firing together: one along px = 0, half
@@ -1672,6 +1845,11 @@ check "beamsteer refuses an even np=" "1" \
     "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=4 > /dev/null 2>&1; echo $?)"
 check "beamsteer refuses a missing recs=" "1" \
     "$("$GB"spike n1=2 n2=2 k1=1 d1=1 | "$GB"beamsteer pmax=0.01 > /dev/null 2>&1; echo $?)"
+# a negative ref= was silently the centroid; omitting ref= is how the
+# centroid is asked for.
+"$GB"spike n1=2 n2=2 k1=1 d1=1 > "$WORK/bs_in.rsf"
+refuses "beamsteer refuses a negative ref=" "beamsteer: ref=-3 is negative; omit ref= for the centroid" \
+    "$WORK/bs_in.rsf" beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=3 ref=-3
 
 # ---- pickdisp ------------------------------------------------------
 # a pulse delayed by r/c on the causal side of one pair picks c on

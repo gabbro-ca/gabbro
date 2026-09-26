@@ -27,6 +27,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
@@ -38,6 +39,25 @@ static int parse_mode(const char *s)
     if (strcmp(s, "hard") == 0) return MODE_HARD;
     if (strcmp(s, "soft") == 0) return MODE_SOFT;
     return -1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool computes with when it is nan or inf: it
+ * would write a nan output with exit 0, or index with it. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "threshold: %s=%s is not finite\n", key, num(b, v));
+    return 1;
 }
 
 int gb_tool_threshold(int argc, char **argv)
@@ -89,9 +109,15 @@ int gb_tool_threshold(int argc, char **argv)
         goto done;
     }
     value = gbcli_float(&a, "value", 0.0);
+    if (need_finite("value", value)) {
+        rc = 1;
+        goto done;
+    }
     if (value < 0.0) {
-        fprintf(stderr, "threshold: value=%g is negative; the threshold "
-                "is on |x|\n", value);
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "threshold: value=%s is negative; the threshold "
+                "is on |x|\n", num(b1, value));
         rc = 1;
         goto done;
     }

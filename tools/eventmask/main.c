@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "pocketfft/pocketfft.h"
@@ -46,6 +47,14 @@ static int fail_msg(const char *msg)
 {
     fprintf(stderr, "eventmask: %s\n", msg);
     return 1;
+}
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
 }
 
 static int cmp_double(const void *pa, const void *pb)
@@ -103,9 +112,11 @@ static void box_smooth(double *v, int n, int r, double *pfx)
     pfx[0] = 0.0;
     for (i = 0; i < n; i++) pfx[i + 1] = pfx[i] + v[i];
     for (i = 0; i < n; i++) {
-        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
-        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
+        int64_t lo = (int64_t)i - r + 1;
+        int64_t hi = (int64_t)i + r - 1;
 
+        if (lo < 0)     lo = 0;
+        if (hi > n - 1) hi = n - 1;
         v[i] = (pfx[hi + 1] - pfx[lo]) / (double)(hi - lo + 1);
     }
 }
@@ -160,15 +171,20 @@ int gb_tool_eventmask(int argc, char **argv)
     rect  = gbcli_int  (&a, "rect", 1);
     mpath = gbcli_str  (&a, "maskout", NULL);
 
-    if (pct <= 0.0 || pct >= 100.0) {
-        fprintf(stderr, "eventmask: pct=%g must lie strictly between 0 "
-                "and 100; pct=0 would mask nothing\n", pct);
+    if (!(pct > 0.0 && pct < 100.0)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "eventmask: pct=%s must lie strictly between 0 "
+                "and 100; pct=0 would mask nothing\n", num(b1, pct));
         rc = 1;
         goto done;
     }
-    if (ramp < 0.0 || pct + ramp >= 100.0) {
-        fprintf(stderr, "eventmask: ramp=%g must not be negative and "
-                "pct+ramp=%g must stay below 100\n", ramp, pct + ramp);
+    if (!(ramp >= 0.0 && pct + ramp < 100.0)) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
+
+        fprintf(stderr, "eventmask: ramp=%s must not be negative and "
+                "pct+ramp=%s must stay below 100\n", num(b1, ramp),
+                num(b2, pct + ramp));
         rc = 1;
         goto done;
     }
@@ -200,15 +216,15 @@ int gb_tool_eventmask(int argc, char **argv)
         rc = fail_msg("axis 1 needs at least two samples for an envelope");
         goto done;
     }
-    if (2 * len > n1) {
-        fprintf(stderr, "eventmask: len=%d tapers %d samples of a window "
-                "of %d\n", len, 2 * len, n1);
+    if ((int64_t)2 * len > n1) {
+        fprintf(stderr, "eventmask: len=%d tapers %lld samples of a window "
+                "of %d\n", len, (long long)2 * len, n1);
         rc = 1;
         goto done;
     }
-    if (2 * rect - 1 > n1) {
-        fprintf(stderr, "eventmask: rect=%d puts a %d-sample box on a "
-                "window of %d\n", rect, 2 * rect - 1, n1);
+    if ((int64_t)2 * rect - 1 > n1) {
+        fprintf(stderr, "eventmask: rect=%d puts a %lld-sample box on a "
+                "window of %d\n", rect, (long long)2 * rect - 1, n1);
         rc = 1;
         goto done;
     }

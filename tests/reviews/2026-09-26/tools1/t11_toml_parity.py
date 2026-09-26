@@ -77,7 +77,7 @@ def main():
     rc, out, err = e.run([e.gb('dip'), 'p0=nan', 'pack=y'], stdin=spk)
     rc2, txt, _ = e.run([e.gb('disfil')], stdin=out)
     bad += common.verdict(rc == 0 and b'nan' in txt,
-                          f'dip p0=nan: rc={rc}, output {txt.decode().strip().splitlines()[0]!r}')
+                          f'dip p0=nan: rc={rc}, output {(txt.decode().strip().splitlines() or [""])[0]!r}')
     return 1 if bad else 0
 
 

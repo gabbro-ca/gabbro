@@ -1518,6 +1518,28 @@ def test_histogram(build, work):
               np.isclose(f.axes[0].d, w) and
               np.isclose(f.axes[0].o, lo + w / 2), repr(f.axes[0]))
 
+    ## a nan is dropped from the count and said on stderr: the counts
+    ## are numpy's over the finite values alone.
+    arrn = arr.copy()
+    arrn[0, 5] = np.nan
+    arrn[3, 7] = np.nan
+    srcn = work / 'hst_nan.rsf'
+    write_input(srcn, arrn, [
+        rsf.Axis(200, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(6, 0.1, 0.0, None, None)])
+    out = work / 'hst_nan_out.rsf'
+    p = run(build, 'histogram', 'n1=20', 'min=-2', 'max=2', srcn, out=out)
+    check('histogram runs on a nan input', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        fin = arrn[np.isfinite(arrn)].astype('=f8')
+        ref, _ = np.histogram(fin, bins=20, range=(-2.0, 2.0))
+        got = read_output(out)
+        check('histogram on a nan input counts the finite values',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'{got[:5]} vs {ref[:5]}')
+        check('histogram says how many nan it dropped',
+              '2 nan values dropped' in p.stderr, p.stderr)
+
 
 ## ---- quantile ------------------------------------------------------
 ## the sorted reads against numpy.percentile's default linear
@@ -1550,6 +1572,38 @@ def test_quantile(build, work):
             got, ref, rtol=1e-6, atol=1e-7)
         check(f'quantile {" ".join(args)} matches numpy.percentile', ok,
               f'{got} vs {ref}')
+
+    ## a nan or inf is left out and said (the tool's rule, against
+    ## numpy's propagation: a QC flow wants the finite statistics and
+    ## the count), so the reference is numpy over the finite values.
+    arrn = arr.copy()
+    arrn[0, 3]  = np.nan
+    arrn[2, 40] = np.nan
+    arrn[4, 7]  = np.inf
+    srcn = work / 'qnt_nan.rsf'
+    write_input(srcn, arrn, [
+        rsf.Axis(300, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, pcts, use_abs in [
+        (['pct=0,50,100'],        [0.0, 50.0, 100.0],  False),
+        (['pct=5,95', 'abs=y'],   [5.0, 95.0],         True),
+    ]:
+        out = work / 'qnt_nan_out.rsf'
+        p = run(build, 'quantile', *args, srcn, out=out)
+        check(f'quantile {" ".join(args)} runs on a nan input',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        fin = arrn[np.isfinite(arrn)].astype('=f8')
+        base = np.abs(fin) if use_abs else fin
+        ref = np.percentile(base, pcts)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        check(f'quantile {" ".join(args)} on a nan input ranks the '
+              f'finite values', ok, f'{got} vs {ref}')
+        check(f'quantile {" ".join(args)} says how many it left out',
+              '3 nan or inf values left out' in p.stderr, p.stderr)
 
 
 ## ---- bandpass ------------------------------------------------------

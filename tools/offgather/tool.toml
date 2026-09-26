@@ -53,8 +53,9 @@ receivers on axis 2, offset bins on axis 3 (from 0 by doff, in
 metres), blocks on axis 4. foldout= writes the fold (n1 =
 receivers, n2 = bins); stackout= the gather summed over receivers
 and divided by the count of receivers with a nonzero fold in each
-bin (lag, bins, blocks). Float data only; run dd first for
-anything else.
+bin (lag, bins, blocks). The input is read one master slice at a
+time; the whole output gather is held in memory. Float data
+only; run dd first for anything else.
 """
 
 references = [
