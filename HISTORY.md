@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `88f0b91` (2026-09-26) repro: the scratch tree is addressed by its physical path
 - `9dc7604` (2026-09-26) docs: phase 8 progress records the example flows and batch 2's landing
 - `26f3ced` (2026-09-26) docs: the triage records passive batch 2, the core tag, and the wa_dnr map re-derived
 - `bc18c9a` (2026-09-26) Merge phase8-examples: ten reproducible example flows, each checked and reproduced by the gate
