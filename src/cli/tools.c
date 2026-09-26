@@ -1513,10 +1513,13 @@ static const char desc_histogram[] =
     "the top bin. With an explicit range, values outside it are\n"
     "dropped from the count, and the tally printed on stderr says how\n"
     "many. The output is one axis of n1 int counts whose coordinates\n"
-    "are the bin centres. A range with min at or above max is refused,\n"
-    "and so is a constant input with no explicit range, whose bins\n"
-    "would all be one point. Float data only; run dd first for\n"
-    "anything else.\n";
+    "are the bin centres. A nan value is neither below nor above any\n"
+    "range: it is dropped from the count, and how many were dropped is\n"
+    "said on stderr; an input of nothing but nan is refused. A range\n"
+    "with min at or above max is refused, and so is a nan or inf min=\n"
+    "or max=, a range too wide for its width to be finite, and a\n"
+    "constant input with no explicit range, whose bins would all be\n"
+    "one point. Float data only; run dd first for anything else.\n";
 static const char *const usage_histogram[] = {
     "" GB_CLI_PREFIX "histogram n1=101 in.rsf out.rsf",
     "" GB_CLI_PREFIX "histogram n1=... [min=...] [max=...] < in.rsf > counts.rsf",

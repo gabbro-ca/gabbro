@@ -1518,6 +1518,28 @@ def test_histogram(build, work):
               np.isclose(f.axes[0].d, w) and
               np.isclose(f.axes[0].o, lo + w / 2), repr(f.axes[0]))
 
+    ## a nan is dropped from the count and said on stderr: the counts
+    ## are numpy's over the finite values alone.
+    arrn = arr.copy()
+    arrn[0, 5] = np.nan
+    arrn[3, 7] = np.nan
+    srcn = work / 'hst_nan.rsf'
+    write_input(srcn, arrn, [
+        rsf.Axis(200, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(6, 0.1, 0.0, None, None)])
+    out = work / 'hst_nan_out.rsf'
+    p = run(build, 'histogram', 'n1=20', 'min=-2', 'max=2', srcn, out=out)
+    check('histogram runs on a nan input', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        fin = arrn[np.isfinite(arrn)].astype('=f8')
+        ref, _ = np.histogram(fin, bins=20, range=(-2.0, 2.0))
+        got = read_output(out)
+        check('histogram on a nan input counts the finite values',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'{got[:5]} vs {ref[:5]}')
+        check('histogram says how many nan it dropped',
+              '2 nan values dropped' in p.stderr, p.stderr)
+
 
 ## ---- quantile ------------------------------------------------------
 ## the sorted reads against numpy.percentile's default linear

@@ -1312,6 +1312,16 @@ check "histogram refuses a constant with no range" "1" \
     "$("$GB"spike n1=4 | "$GB"histogram > /dev/null 2>&1; echo $?)"
 check "histogram refuses an empty range" "1" \
     "$("$GB"spike n1=4 | "$GB"histogram n1=2 min=3 max=1 > /dev/null 2>&1; echo $?)"
+# a nan is neither below nor above the range: it is dropped, counted,
+# and said; a nan edge is refused by name.
+"$GB"spike n1=4 k1=2 mag=nan > "$WORK/hs_nan.rsf"
+check "histogram drops a nan sample" \
+    "   0:             3            0" \
+    "$("$GB"histogram n1=2 min=0 max=1 < "$WORK/hs_nan.rsf" 2>/dev/null | "$GB"disfil)"
+check "histogram says how many nan it dropped" "histogram: 1 nan values dropped" \
+    "$("$GB"histogram n1=2 min=0 max=1 < "$WORK/hs_nan.rsf" 2>&1 > /dev/null)"
+refuses "histogram refuses min=nan" "histogram: min=nan is not finite" \
+    "$WORK/a.rsf" histogram n1=4 min=nan max=1
 
 # ---- quantile ------------------------------------------------------
 # the ramp 0 1 2 3 4: the ends and the median read straight off the
