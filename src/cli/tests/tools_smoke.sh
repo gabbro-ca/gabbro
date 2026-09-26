@@ -1620,6 +1620,14 @@ check "resamp refuses a missing d1=" "1" \
     "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
 check "resamp refuses an origin outside the axis" "1" \
     "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
+# resamp only interpolates: sampling coarser than the input, it says
+# no anti-alias filter ran and names the bandpass that would (the
+# first review's 3.12); sampling finer, it says nothing.
+check "resamp says it filters nothing when it downsamples, and names the remedy" \
+    "resamp: d1=0.01 is coarser than the input's d1=0.002 and no anti-alias filter is applied: energy above the new Nyquist, 50, aliases; run bandpass fhi= at or below 50 first" \
+    "$("$GB"spike n1=11 d1=0.002 | "$GB"resamp d1=0.01 2>&1 >/dev/null)"
+check "resamp says nothing when it upsamples" "" \
+    "$("$GB"spike n1=3 d1=1 | "$GB"resamp d1=0.5 2>&1 >/dev/null)"
 # the sample count saturates at INT_MAX rather than wrapping to
 # INT_MIN (and one sample, exit 0) as (int) of 2e300 does on x86-64.
 "$GB"spike n1=3 d1=1 o1=0 > "$WORK/rs_three.rsf"

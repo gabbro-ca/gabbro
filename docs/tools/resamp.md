@@ -19,8 +19,10 @@ that reaches outside is refused before anything is written.
 
 Interpolation is not protection: sampling coarser than the data's
 bandwidth aliases, exactly as it would in the field. Nothing here
-filters first; run a lowpass before decimating once the spectral
-family provides one. The whole input is held in memory, and the
+filters first, and whenever the output samples coarser than the
+input stderr says so and names the remedy: run bandpass fhi= at or
+below the new Nyquist, 1/(2 d1), before resampling. The whole
+input is held in memory, and the
 output beside it. Float data only; run dd first for anything
 else.
 
