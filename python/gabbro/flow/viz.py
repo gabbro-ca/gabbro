@@ -60,7 +60,9 @@ def _children(plan, by_out):
     return kids
 
 
-def tree(plan, by_out):
+def tree(plan, by_out, verdicts=True):
+    '''the plan as an ascii tree, verdict and reason on every row;
+    verdicts=False leaves the verdict out (a lineage is not a plan).'''
     kids  = _children(plan, by_out)
     info  = {t.name: (need, reason) for t, need, reason in plan}
     roots = [t for t, _, _ in plan
@@ -88,11 +90,16 @@ def tree(plan, by_out):
     for r in roots:
         walk(r, '', '')
     w = max((len(label) for label, _, _ in rows), default=0)
+    if not verdicts:
+        return '\n'.join(f'{label:<{w}}  {reason}'.rstrip()
+                         for label, _, reason in rows)
     return '\n'.join(f'{label:<{w}}  {verdict:<4} {reason}'.rstrip()
                      for label, verdict, reason in rows)
 
 
-def boxy(plan, by_out, width=None):
+def boxy(plan, by_out, width=None, verdicts=True):
+    '''the plan as layered boxes, each naming its task and verdict;
+    verdicts=False leaves the verdict out (a lineage is not a plan).'''
     if width is None:
         width = shutil.get_terminal_size((80, 24)).columns
 
@@ -114,11 +121,10 @@ def boxy(plan, by_out, width=None):
         layers[d].append(t.name)
 
     def box(name):
-        w = max(len(name), len(verdict[name]))
-        return [f'+-{"-" * w}-+',
-                f'| {name:<{w}} |',
-                f'| {verdict[name]:<{w}} |',
-                f'+-{"-" * w}-+']
+        w    = max(len(name), len(verdict[name]) if verdicts else 0)
+        line = [f'| {verdict[name]:<{w}} |'] if verdicts else []
+        return ([f'+-{"-" * w}-+', f'| {name:<{w}} |'] + line
+                + [f'+-{"-" * w}-+'])
 
     def pack(names):
         '''visual rows of (name, start column), wrapped to the width.'''
@@ -153,8 +159,13 @@ def boxy(plan, by_out, width=None):
         for n, s in cur_row:
             ps = sorted([px[u] for u in parents[n] if u in px]
                         + arrives.get(n, []))
+            ## one edge landing inside the child's top edge is drawn
+            ## straight down there, not jogged over to the centre
+            cx = center(n, s)
+            if len(ps) == 1 and s < ps[0] < s + len(box(n)[0]) - 1:
+                cx = ps[0]
             if ps:
-                eds.append((center(n, s), ps))
+                eds.append((cx, ps))
         buses    = [(cx, ps) for cx, ps in eds
                     if not (len(ps) == 1 and ps[0] == cx)]
         straight = {cx for cx, ps in eds if len(ps) == 1 and ps[0] == cx}

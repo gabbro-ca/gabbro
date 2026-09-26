@@ -181,6 +181,7 @@ def load(target):
 def describe(target):
     '''one line per ancestor, for a plain listing.'''
     order, _ = load(target)
-    w = max((len(t.name) for t, _, _ in order), default=0)
-    return '\n'.join(f'{t.name:<{w}}  {t.tool:<20} {reason}'
+    w  = max((len(t.name) for t, _, _ in order), default=0)
+    tw = max((len(t.tool) for t, _, _ in order), default=0)
+    return '\n'.join(f'{t.name:<{w}}  {t.tool:<{tw}}  {reason}'
                      for t, _, reason in order)

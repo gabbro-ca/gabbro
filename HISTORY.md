@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6426cc6` (2026-09-26) lineage: resolve recorded inputs against the directory the flow ran in
 - `d583658` (2026-09-26) plan: an output whose sidecar is lost is a reason to rebuild
 - `13dd22f` (2026-09-26) plan: a task over several rebuilding inputs names every upstream
 - `92d3887` (2026-09-26) why: name the allowlisted variable that moved, and hide a secret's value

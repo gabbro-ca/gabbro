@@ -42,6 +42,7 @@ the same renderers gb plan uses.
 import argparse
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -349,6 +350,42 @@ def main():
           p.stdout.startswith('digraph')
           and '"ints.rsf" -> "copy.rsf"' in p.stdout
           and '"seed.rsf" -> "ints.rsf"' in p.stdout, p.stdout)
+
+    ## a lineage is not a plan: no verdict on a row or in a box (the
+    ## tutorial 5 writers' rough edge).
+    p = run('lineage', '--tree', 'copy.rsf', cwd=fdir)
+    check('lineage --tree prints no plan verdict',
+          not any(re.search(r'\s(ok|run)\s', l + ' ')
+                  for l in p.stdout.splitlines()), p.stdout)
+    p = run('lineage', '--boxy', 'copy.rsf', cwd=fdir)
+    check('lineage --boxy prints no plan verdict',
+          '| ok' not in p.stdout and '| run' not in p.stdout, p.stdout)
+
+    ## a straight edge between boxes whose centres are a column apart
+    ## is a straight arrow, not a ++ jog.
+    tool('window', 'n1=2', 'pack=y', str(fdir / 'seed.rsf'),
+         out=fdir / 'hand10.rsf')
+    p = run('lineage', '--boxy', 'hand10.rsf', cwd=fdir)
+    check('lineage --boxy draws a straight edge without a jog',
+          '++' not in p.stdout and '| hand10.rsf' in p.stdout, p.stdout)
+
+    ## a tool chain longer than twenty characters keeps the reasons in
+    ## one column.
+    chain = fdir / 'chain.rsf'
+    chain.write_bytes(
+        b'# math 0.0.0 n1:6 < seed.rsf\n'
+        b'# noise 0.0.0 seed:3 < -\n'
+        b'# window 0.0.0 n1:6 < -\n'
+        b'# bandpass 0.0.0 flo:1 < -\n'
+        b'n1=6\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+        b'\x0c\x0c\x04' + struct.pack('<6f', *range(1, 7)))
+    p = run('lineage', 'chain.rsf', cwd=fdir)
+    rows = p.stdout.splitlines()
+    cols = [l.find(r) for l, r in zip(rows, ('raw: no record',
+                                             'header history'))]
+    check('the plain listing aligns past a twenty-character tool chain',
+          len(rows) == 2 and -1 not in cols and cols[0] == cols[1],
+          p.stdout)
 
     ## a file made by hand has no sidecar; the header's history line
     ## still says which tool and which input.

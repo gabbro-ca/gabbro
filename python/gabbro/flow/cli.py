@@ -649,9 +649,9 @@ def cmd_lineage(args):
     if args.dot:
         print(viz.dot(plan, by_out))
     elif args.boxy:
-        print(viz.boxy(plan, by_out))
+        print(viz.boxy(plan, by_out, verdicts=False))
     elif args.tree:
-        print(viz.tree(plan, by_out))
+        print(viz.tree(plan, by_out, verdicts=False))
     else:
         print(lineage.describe(args.file))
     return 0
