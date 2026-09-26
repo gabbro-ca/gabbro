@@ -204,6 +204,29 @@ def main():
         check(rc == 1 and 'no such file' in err,
               f'missing input: {err.strip()!r}')
 
+        ## one NaN or inf must not collapse the scale: it is left out
+        ## of the quantile and the sign test and counted on stderr
+        ## (the 2026-09-26 review, F9).
+        nan_vals = (np.sin(np.arange(200)) * 1e-6).astype(np.float32)
+        nan_vals = nan_vals.reshape(4, 50)
+        nan_vals[1, 7] = np.nan
+        nan_vals[2, 9] = np.inf
+
+        class Cube:
+            axes  = (rsf.Axis(50, 0.004, 0.0, 'Time', 's'),
+                     rsf.Axis(4, 10.0, 0.0, 'Offset', 'm'))
+            array = nan_vals
+
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            ax = plot.grey(Cube())
+        lo, hi = ax.images[0].get_clim()
+        check(hi < 2e-6 and lo == -hi,
+              f'a NaN collapsed the grey scale: clim=({lo}, {hi})')
+        check('2 of 200' in err.getvalue(),
+              f'the NaN count was not reported: {err.getvalue()!r}')
+        plt.close(ax.figure)
+
     print(f'test_plot: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

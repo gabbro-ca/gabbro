@@ -1,5 +1,7 @@
 # Where the tools differ from their Madagascar counterparts
 
+Updated 2026-09-26 03:17 MDT
+
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
 each is in `docs/phase-2-review.md` sect. 5 and the review that
@@ -323,7 +325,10 @@ reference binaries show, verified black-box during development.
 - **IBM floats round trip byte for byte** for every word the
   standard allows, and the reader counts and reports the words it
   had to correct (dirty zeros, unnormalized fractions) instead of
-  fixing them silently.
+  fixing them silently. The other direction is not exact: a fresh
+  float cube written with the default code 1 is rounded to IBM's 24
+  fraction bits after hex alignment, and the converter says so on
+  stderr; `format=5` writes IEEE and loses nothing.
 - **`grey`, `wiggle`, and `graph` write picture files directly**
   (`out=fig.png`, `.pdf`, `.svg`); there is no vplot, no `sfpen`,
   and no window, ever (PLAN sect. 5.7). A call with no named

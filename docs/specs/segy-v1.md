@@ -1,5 +1,7 @@
 # SEG-Y header convention (specification, in progress)
 
+Updated 2026-09-26 03:18 MDT
+
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
 (`PLAN.md` sect. 5.6). Byte layout and value descriptions follow the
@@ -118,8 +120,8 @@ the standard.
 | 36 | 109-110 | `delrt`  | delay recording time, ms, source initiation to start of recording |
 | 37 | 111-112 | `muts`   | mute time, start |
 | 38 | 113-114 | `mute`   | mute time, end |
-| 39 | 115-116 | `ns`     | number of samples in this trace |
-| 40 | 117-118 | `dt`     | sample interval, microseconds, this trace |
+| 39 | 115-116 | `ns`     | number of samples in this trace; unsigned (rev 2 sect. 7, and SU's published header declares `unsigned short ns`) |
+| 40 | 117-118 | `dt`     | sample interval, microseconds, this trace; unsigned (rev 2 sect. 7, SU's `unsigned short dt`) |
 | 41 | 119-120 | `gain`   | gain type of field instruments: 1 = fixed, 2 = binary, 3 = floating point |
 | 42 | 121-122 | `igc`    | instrument gain constant |
 | 43 | 123-124 | `igi`    | instrument early or initial gain, dB |
@@ -212,9 +214,9 @@ header occupies bytes 1-3200).
 | 3  | 3209-3212 | `reno`   | reel number |
 | 4  | 3213-3214 | `ntrpr`  | number of data traces per record |
 | 5  | 3215-3216 | `nart`   | number of auxiliary traces per record |
-| 6  | 3217-3218 | `hdt`    | sample interval, microseconds, this file (reel) |
+| 6  | 3217-3218 | `hdt`    | sample interval, microseconds, this file (reel); unsigned, as `dt` |
 | 7  | 3219-3220 | `dto`    | sample interval, microseconds, original field recording |
-| 8  | 3221-3222 | `hns`    | number of samples per data trace, this file (reel) |
+| 8  | 3221-3222 | `hns`    | number of samples per data trace, this file (reel); unsigned, as `ns` |
 | 9  | 3223-3224 | `nso`    | number of samples per data trace, original field recording |
 | 10 | 3225-3226 | `format` | data sample format code: 1 = float 4 bytes, 2 = fixed 4 bytes, 3 = fixed 2 bytes, 4 = fixed with gain code |
 | 11 | 3227-3228 | `fold`   | CDP fold |
@@ -291,9 +293,12 @@ rev 2 `endian` constant is honoured when present (16909060 read
 straight; 67305985 means the file is byte-reversed and is read so);
 when the field is absent or zero, a little-endian file is detected
 by an implausible big-endian reading (a `format` outside 1-16 whose
-byte-swap is inside, backed by `hns`/`hdt`), and the reader says
-which order it settled on. `endian=` on the converter forces the
-choice. Pair-swapped files (33620995 in the constant) are refused.
+byte-swap is inside), and the converter prints one stderr line
+naming the order it settled on and that the format code settled it,
+since every rev 0 and rev 1 file lacks the constant and the answer
+is then a reading, not a statement in the file. `endian=` on the
+converter forces the choice. Pair-swapped files (33620995 in the
+constant) are refused.
 
 ### Sample formats
 
@@ -303,7 +308,7 @@ follows. The original code is recorded on the RSF cube as
 
 | code | SEG-Y meaning | RSF | rule |
 |------|---------------|-----|------|
-| 1  | 4-byte IBM float      | `native_float` | exact both ways; see below |
+| 1  | 4-byte IBM float      | `native_float` | exact for normalized IBM words; IEEE to IBM rounds; see below |
 | 2  | 4-byte two's complement | `native_int` | exact both ways |
 | 3  | 2-byte two's complement | `native_int` | widened; write-back refuses a value outside int16 |
 | 4  | 4-byte fixed point with gain | refused | obsolete since rev 1; no lossless meaning |
@@ -320,6 +325,10 @@ follows. The original code is recorded on the RSF cube as
 
 A fresh SEG-Y write (a cube with no `segy_format=` key) defaults to
 code 1 for float data and code 2 for int data; `format=` overrides.
+Code 1 rounds fresh float32 data (the IBM section below), so the
+converter says so on stderr and names `format=5`, the exact one, on
+every such write. Whether the default itself moves to code 5 is a
+pending ruling (the 2026-09-26 review, F1).
 The writer stamps rev 1 (`rmajor=1`, `rminor=0`) unless the cube
 carries `segy_rmajor=`/`segy_rminor=` keys from a read.
 
@@ -356,7 +365,10 @@ fraction written only as an all-zero word (rev 1, Appendix E).
   table above: reading SEG-Y demands a destination for the table
   (or an explicit statement that it be dropped), and writing SEG-Y
   demands the table (or builds the minimal one: trace numbers,
-  `ns`, `dt`, `delrt` from the cube's axes). Rows are written back
+  `ns`, `dt`, and `delrt` with the `tscal` that carries `o1`
+  exactly, the coarsest of 0, -10, -100, -1000, -10000 under which
+  the millisecond count is whole; an origin none of them carries is
+  a refusal, never a rounding). Rows are written back
   to their bytes by name; a table row whose name is not in the
   table above is a refusal.
 - **The binary reel header** always converts, in two layers.
@@ -407,8 +419,10 @@ Before any output exists, the reader refuses, by name:
 
 The writer refuses value overflow on narrow formats (the table
 above), NaN and infinity under code 1, a header table whose trace
-count disagrees with the cube, and a table row named outside the
-trace header table.
+count disagrees with the cube, a table row named outside the
+trace header table, a `d1` that is zero or negative (the file it
+would make reads back as "no sample interval"), and an `hdr=` that
+names the input or the output cube (the table is its own file).
 
 ### SU files
 
@@ -420,8 +434,13 @@ conversion rules specialize as follows:
 - The sample count comes from the `ns` row of the first trace
   header; every trace must agree (varying lengths refuse, as
   above). The byte order is settled by which reading of `ns`
-  divides the file into whole trace records; when both do, host
-  order wins, and `endian=` forces the choice. The order read is
+  divides the file into whole trace records; when both do (fifteen
+  sample counts collide at every trace count, 2048 among them, and
+  576 at some count), the second trace decides: the order under
+  which its `ns` equals the first trace's and its `tracl` does not
+  go backwards is taken, and a tie that survives that (a one-trace
+  file, or one where both or neither reading passes) is refused
+  until `endian=` forces the choice. The order read is
   recorded on the RSF cube as `su_endian=`, and the writer honours
   it (host order for a fresh cube), so the round trip is
   byte-identical.
@@ -429,9 +448,12 @@ conversion rules specialize as follows:
   the table above, including rows 72-92, whose bytes SU tools may
   use for their own local values; an int32 row carries any such
   bytes losslessly, and the write-back is byte-exact either way.
-- The sample interval is the uniform `dt` row (microseconds);
-  `delrt` and `tscal` give `o1` as above. A file whose `dt` rows
-  are zero or disagree needs `d1=`.
+- The sample interval is the uniform `dt` row (microseconds,
+  unsigned, so 40000 is 40 ms); `delrt` and `tscal` give `o1` as
+  above. A file whose `dt` rows are zero or disagree needs `d1=`.
+  On write, `dt` is an unsigned two-byte row and SU has no wider
+  field, so a `d1` whose microsecond count is not a whole number
+  from 1 to 65535 is refused by name, never written as 0.
 - Writing SU takes float data only (`native_float`); run `dd`
   first for anything else. There is no reel header to carry, so
   `segy_` keys are ignored and no text dump applies.

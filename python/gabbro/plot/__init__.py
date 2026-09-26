@@ -40,6 +40,8 @@ units come from the store when there is one.
     ax = gp.grey(gabbro.open('stack.rsf'), clip=0.98)
     ax.figure.savefig('stack.png')
 '''
+import sys
+
 import numpy as np
 
 from ..io.rsf import Axis, RsfError
@@ -97,12 +99,25 @@ def _label(a, fallback):
     return f'{a.label} ({a.unit})' if a.unit else a.label
 
 
-def _clip_value(arr, clip):
+def _finite(arr):
+    '''the finite samples, flat, with the rest counted on stderr: a
+    NaN in a quantile is NaN, so one dead sample would otherwise
+    collapse the scale to the fallback and draw a blank picture.'''
+    mask = np.isfinite(arr)
+    nbad = arr.size - int(np.count_nonzero(mask))
+    if nbad:
+        print(f'{nbad} of {arr.size} samples are NaN or infinite and are '
+              f'left out of the amplitude scale', file=sys.stderr)
+    return arr[mask]
+
+
+def _clip_value(vals, clip):
+    '''the clip= quantile of the finite amplitudes (from _finite).'''
     if not 0 < clip <= 1:
         raise RsfError(f'clip= is a fraction of the amplitude '
                        f'distribution, above 0 and at most 1, '
                        f'not {clip}')
-    c = float(np.quantile(np.abs(arr), clip)) if arr.size else 0.0
+    c = float(np.quantile(np.abs(vals), clip)) if vals.size else 0.0
     return c if c > 0 else 1.0
 
 
@@ -117,8 +132,9 @@ def grey(f, ax=None, clip=0.99, cmap='gray_r', title=None):
     arr, axes = _data_axes(f)
     arr, axes = _squeeze(arr, axes, 2, 'grey')
     a1, a2 = axes[0], axes[1]
-    c = _clip_value(arr, clip)
-    lo = -c if (arr.size and arr.min() < 0 and arr.max() > 0) else 0.0
+    vals = _finite(arr)
+    c  = _clip_value(vals, clip)
+    lo = -c if (vals.size and vals.min() < 0 and vals.max() > 0) else 0.0
     if ax is None:
         ax = plt.figure().add_subplot()
     ax.imshow(arr.T, cmap=cmap, vmin=lo, vmax=c, aspect='auto',
@@ -145,7 +161,7 @@ def wiggle(f, ax=None, clip=0.99, xcur=1.0, skip=1, fill=True,
     if skip < 1:
         raise RsfError(f'skip= draws every skip-th trace and must be '
                        f'1 or more, not {skip}')
-    c = _clip_value(arr, clip)
+    c = _clip_value(_finite(arr), clip)
     spacing = abs(a2.d) * skip if a2.d != 0 else 1.0
     scale = xcur * spacing / c
     t = _coord(a1)

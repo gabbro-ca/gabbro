@@ -78,20 +78,50 @@ def _axes_meta(axes):
     return out
 
 
-def _axes_from_meta(shape, meta):
+def _axes_from_meta(path, shape, meta):
     '''axes in RSF order from the reversed shape and the attribute
-    entries; a bare array gets the RSF defaults (spec).'''
+    entries; a bare array gets the RSF defaults (spec). an entry that
+    does not parse is a refusal by name, not a traceback.'''
     ns = tuple(reversed(shape))
     entries = (meta or {}).get('axes', [])
     axes = []
     for i, n in enumerate(ns):
         e = entries[i] if i < len(entries) else {}
-        axes.append(Axis(n=int(n),
-                         d=float(e.get('d', 1.0)),
-                         o=float(e.get('o', 0.0)),
-                         label=e.get('label'),
-                         unit=e.get('unit')))
+        try:
+            axes.append(Axis(n=int(n),
+                             d=float(e.get('d', 1.0)),
+                             o=float(e.get('o', 0.0)),
+                             label=e.get('label'),
+                             unit=e.get('unit')))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise RsfError(f'{path}: axis {i + 1} of the {PKG} attribute '
+                           f'does not parse ({exc}); not a store this '
+                           f'reader wrote') from None
     return tuple(axes)
+
+
+def _keys_from_meta(path, meta):
+    '''the free keys, each a string (spec); anything else is a
+    refusal by name, since the RSF header it would go to holds
+    strings and numbers only.'''
+    keys = (meta or {}).get('keys', {})
+    if not isinstance(keys, dict):
+        raise RsfError(f'{path}: the {PKG} attribute keys is not a '
+                       f'mapping; not a store this reader wrote')
+    for k, v in keys.items():
+        if not isinstance(v, str):
+            raise RsfError(f'{path}: key {k}= holds a {type(v).__name__}, '
+                           f'not a string; not a store this reader wrote')
+    return dict(keys)
+
+
+def _history_from_meta(path, meta):
+    lines = (meta or {}).get('history', [])
+    if not isinstance(lines, list) or not all(isinstance(x, str)
+                                              for x in lines):
+        raise RsfError(f'{path}: the {PKG} attribute history is not a '
+                       f'list of lines; not a store this reader wrote')
+    return list(lines)
 
 
 class ChunkStore:
@@ -104,10 +134,25 @@ class ChunkStore:
             self._arr = zarr.open_array(str(self.path), mode='r')
         except FileNotFoundError:
             raise RsfError(f'{path}: no store there') from None
+        except zarr.errors.BaseZarrError as exc:
+            raise RsfError(f'{path}: not a zarr array this reader can '
+                           f'open: {exc}') from None
+        ## a chunk never written reads as the fill value, so a partial
+        ## copy or an object-store loss would convert to a cube of the
+        ## right shape with zeros where the chunk was. the spec promises
+        ## the values bit for bit, so an incomplete store is refused.
+        have, want = self._arr.nchunks_initialized, self._arr.nchunks
+        if have < want:
+            raise RsfError(f'{path}: {want - have} of {want} chunks are '
+                           f'missing; the store is incomplete and would '
+                           f'read as zeros there')
         meta = self._arr.attrs.get(PKG)
-        self.axes = _axes_from_meta(self._arr.shape, meta)
-        self.header = dict((meta or {}).get('keys', {}))
-        self.history = list((meta or {}).get('history', []))
+        if meta is not None and not isinstance(meta, dict):
+            raise RsfError(f'{path}: the {PKG} attribute is not a mapping; '
+                           f'not a store this reader wrote')
+        self.axes = _axes_from_meta(path, self._arr.shape, meta)
+        self.header = _keys_from_meta(path, meta)
+        self.history = _history_from_meta(path, meta)
         self.dtype = np.dtype(self._arr.dtype)
 
     @property
