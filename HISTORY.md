@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bce4628` (2026-09-26) Merge phase8-paper: a JOSS paper draft for the maintainers
 - `e91cd53` (2026-09-26) docs: the paper draft moves under docs/, where the name gate allows the project's name
 - `87874cd` (2026-09-26) Merge phase8-migration: coming from Madagascar, from our own examples and PLAN's tool names
 - `890cb72` (2026-09-26) Merge phase8-docs2: tutorial 5 and the guide's provenance and gb repro page

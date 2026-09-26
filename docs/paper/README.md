@@ -103,7 +103,8 @@ before a build is expected to pass.
 
 The paper must name the project, so it lives under `docs/`, which
 `scripts/check_hardcoded_name.py` already allows for the same reason
-(it was drafted as `paper/`, which the gate refused). `scripts/check_no_m8r.py` passes, printing the paper's uses
-of the other package's name as review notes, which do not fail. The
-`reuse` tool is not installed in this environment, and
-`check_provenance.py` does not examine Markdown or BibTeX.
+(it was drafted as `paper/`, which the gate refused).
+`scripts/check_no_m8r.py` passes, printing the paper's uses of the
+other package's name as review notes, which do not fail. The `reuse`
+tool is not installed in this environment, and `check_provenance.py`
+does not examine Markdown or BibTeX.
