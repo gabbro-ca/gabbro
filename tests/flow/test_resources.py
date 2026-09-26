@@ -62,12 +62,18 @@ def check(name, ok, detail=''):
 
 
 class gauge:
-    '''counts how many gauged actions are running at once.'''
+    '''counts how many gauged actions are running at once. the key
+    folds what an action reaches, and refuses a lock (an address, not
+    a value); a gauge is bookkeeping, not an input, and says so with
+    a repr the key can fold.'''
 
     def __init__(self):
         self.cur  = 0
         self.peak = 0
         self.lock = threading.Lock()
+
+    def __repr__(self):
+        return 'gauge'
 
     def action(self, dur=0.25):
         def act(inputs, output, params):

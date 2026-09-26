@@ -738,7 +738,13 @@ def main(argv=None):
     into = flow.trusted_stat if args.trust_by == 'stat' else flow.trusted
     for pat in args.trust_inputs:
         into.update(glob.glob(pat))
-    return args.fn(flow, args)
+    try:
+        return args.fn(flow, args)
+    except FlowError as exc:
+        ## a refusal at plan time (a value the key cannot fold, an
+        ## unreadable action): a sentence, not a traceback.
+        print(f'error: {exc}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

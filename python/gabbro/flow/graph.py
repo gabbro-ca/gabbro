@@ -94,10 +94,6 @@ class ToolInfo:
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
 
 
-_PLAIN = (int, float, str, bytes, bool, type(None), tuple, list, dict,
-          frozenset)
-
-
 def _co_names(code):
     '''every name a code object and its nested code objects load.'''
     names = set(code.co_names) | set(code.co_freevars)
@@ -122,12 +118,53 @@ def _closure_values(fn):
     return out
 
 
-def _reached(fn, h):
+def _is_code(val):
+    '''what the identity walk follows rather than folds.'''
+    return (inspect.isfunction(val) or inspect.isclass(val)
+            or inspect.ismethod(val))
+
+
+def _in_tree(file, root):
+    '''whether a source file lies in the flow's own tree.'''
+    if not file:
+        return False
+    fp = Path(file).resolve()
+    return fp.parent == root or root in fp.parents
+
+
+def _module_in_tree(mod, root):
+    return _in_tree(getattr(mod, '__file__', None), root)
+
+
+def _label(obj):
+    '''how code is named inside a folded value: the stand-in the
+    digest sees where the walk later hashes the code itself.'''
+    return {'__code__': keys._name(obj)}
+
+
+_MISSING = object()
+
+
+def _fold(name, val, h, code):
+    '''fold one named value into the digest, code inside it handed
+    to the walk; an unfoldable value is a refusal naming it.'''
+    try:
+        c = keys.canonical(val, code=code, label=name)
+    except keys.Unfoldable as exc:
+        raise FlowError(f'the action reaches {exc}; a task cannot be keyed '
+                        f'on it') from None
+    h.update(f'{name}={json.dumps(c, sort_keys=True)}\0'.encode())
+
+
+def _reached(fn, h, root, code):
     '''what a function reaches by name: the functions and classes
-    to follow, in a stable order, with the plain constants it names
-    folded into the digest as it goes. a module it names is looked
-    into for the attributes the same code loads, so `steps.helper()`
-    is followed like a bare `helper()`.'''
+    to follow, in a stable order, with every value it names folded
+    into the digest as it goes (code inside a value, a dispatch
+    table say, goes to the walk through `code`). a module it names
+    is looked into for the attributes the same code loads, so
+    `steps.helper()` is followed like a bare `helper()` and
+    `steps.SCALE` folded like a bare `SCALE`; an installed module's
+    attributes are the environment and are left alone.'''
     names   = _co_names(fn.__code__)
     scope   = dict(fn.__globals__)
     scope.update(_closure_values(fn))
@@ -136,18 +173,46 @@ def _reached(fn, h):
         if name not in scope:
             continue
         val = scope[name]
-        if inspect.isfunction(val) or inspect.isclass(val):
+        if _is_code(val):
             out.append(val)
         elif inspect.ismodule(val):
+            inside = _module_in_tree(val, root)
             for attr in sorted(names):
-                v = getattr(val, attr, None)
-                if inspect.isfunction(v) or inspect.isclass(v):
+                v = getattr(val, attr, _MISSING)
+                if v is _MISSING:
+                    continue
+                if _is_code(v):
                     out.append(v)
-        elif isinstance(val, _PLAIN):
-            h.update(f'{name}={val!r}\0'.encode())
+                elif inside and not inspect.ismodule(v):
+                    _fold(f'{name}.{attr}', v, h, code)
+        else:
+            _fold(name, val, h, code)
     ## popped from the end: reverse so the walk reads in name order
     out.reverse()
     return out
+
+
+def _unwrap_action(fn):
+    '''the function or class whose source file anchors the walk.'''
+    while isinstance(fn, functools.partial):
+        fn = fn.func
+    if inspect.ismethod(fn):
+        fn = fn.__func__
+    if not (inspect.isfunction(fn) or inspect.isclass(fn)):
+        fn = type(fn)
+    return fn
+
+
+def _instance_of(fn):
+    '''the instance an action carries: a bound method's self, or the
+    callable object itself; None for a plain function or class.'''
+    while isinstance(fn, functools.partial):
+        fn = fn.func
+    if inspect.ismethod(fn):
+        return fn.__self__
+    if inspect.isfunction(fn) or inspect.isclass(fn):
+        return None
+    return fn
 
 
 @dataclass
@@ -465,8 +530,8 @@ class Flow:
                     keys.cli_params(task.params),
                     keys.cli_params(info.defaults))
             else:
-                params_part = keys.canonical_params(task.params,
-                                                    info.defaults)
+                params_part = self._fold_params(
+                    task, keys.canonical_params(task.params, info.defaults))
         return {
             'engine_version': self.engine_version,
             'tool':   tool_part,
@@ -491,33 +556,66 @@ class Flow:
             return 'hash' if verify == 'hash' else 'trust'
         return verify
 
+    def _fold_params(self, task, params):
+        '''an action-backed task's parameters in canonical form: the
+        callable receives python objects, and the key sees each one
+        folded by the same encoder the identity walk uses (review
+        2026-09-26, 1.2), so an array is keyed by its bytes, a set
+        in a stable order, a function by its identity, and an object
+        that cannot be folded is refused here, naming it.'''
+        try:
+            return keys.canonical(params, code=self._code_stand_in,
+                                  label='params')
+        except keys.Unfoldable as exc:
+            raise FlowError(f'task {task.name}: {exc}') from None
+
+    def _code_stand_in(self, obj):
+        '''code met inside a parameter value: its identity when its
+        source is in reach, its name otherwise (an installed package
+        is the environment, not the flow).'''
+        try:
+            file = inspect.getsourcefile(_unwrap_action(obj))
+        except TypeError:
+            file = None
+        if not file:
+            return _label(obj)
+        return {'__code__': self._action_identity(obj)}
+
     def _action_identity(self, fn):
         '''a python callable's code identity, for the tool slot of an
-        action-backed task (PLAN sect. 6.3; review 2026-09-25, 2.2):
-        a digest of the callable's source text, its closure values,
-        and everything it reaches by name inside the flow's own code:
-        functions and classes defined in the file it lives in or in
-        that file's directory tree, followed recursively, and the
-        plain constants it names. editing the function, a helper it
-        calls, or a constant it reads rebuilds its output; editing an
-        unrelated task in the same file does not. installed packages
-        and gabbro itself are the environment, not the flow, and are
-        not followed (engine_version and the tool binaries cover
-        them). a callable with no retrievable source cannot be keyed
-        and is refused at plan time. memoized per code object and
-        closure: getsource tokenizes, and a plan asks per task.'''
-        target = fn
+        action-backed task (PLAN sect. 6.3; review 2026-09-25, 2.2;
+        review 2026-09-26, 1.1): a digest of the callable's source
+        text and of everything it reaches inside the flow's own
+        code, followed recursively: the functions and classes it
+        names, in the file it lives in or in that file's directory
+        tree; its defaults and closure; a module attribute it reads;
+        every value it names, folded by keys.canonical (a container
+        by its members, an ndarray by its bytes, a set sorted, a
+        dataclass by its fields, an instance by its state), with code
+        found inside a value followed too. a callable instance is its
+        state and its class; a bound method keeps its instance; a
+        decorator's wrapper is hashed by its own text before the
+        wrapped function is followed. editing the function, a helper
+        it calls, or a constant it reads rebuilds its output; editing
+        an unrelated task in the same file does not. installed
+        packages and gabbro itself are the environment, not the flow,
+        and are not followed (engine_version and the tool binaries
+        cover them). a callable with no retrievable source, or one
+        that reaches a value the encoder cannot fold, is refused at
+        plan time. memoized per code object, closure, and instance
+        state: getsource tokenizes, and a plan asks per task.'''
+        target = _unwrap_action(fn)
+        inst   = _instance_of(fn)
         extra  = ''
-        while isinstance(target, functools.partial):
-            extra += repr((target.args, sorted(target.keywords.items())))
-            target = target.func
-        if inspect.ismethod(target):
-            target = target.__func__
-        if not inspect.isfunction(target):
-            target = type(target)
-        closure = _closure_values(target)
+        part   = fn
+        while isinstance(part, functools.partial):
+            extra += repr((part.args, sorted(part.keywords.items())))
+            part = part.func
+        closure  = _closure_values(target)
+        state    = keys._state(inst) if inst is not None else None
         memo_key = (getattr(target, '__code__', target), extra,
-                    repr(sorted(closure.items())))
+                    repr(sorted(closure.items())),
+                    repr(sorted((state or {}).items())))
         memo = self._action_ids.get(memo_key)
         if memo is not None:
             return memo
@@ -533,34 +631,68 @@ class Flow:
             raise FlowError(
                 f'the action {getattr(fn, "__name__", fn)!r} has no '
                 f'source file, so its task cannot be keyed')
-        root = Path(file).resolve().parent
-        h = digester()
-        h.update(extra.encode())
+        root  = Path(file).resolve().parent
+        h     = digester()
         seen  = set()
-        stack = [target]
+        stack = [fn]
+
+        def code(obj):
+            stack.append(obj)
+            return _label(obj)
+
         while stack:
             obj = stack.pop()
             if id(obj) in seen:
                 continue
             seen.add(id(obj))
-            try:
-                f   = inspect.getsourcefile(obj)
-                src = inspect.getsource(obj)
-            except (OSError, TypeError):
-                continue
-            if not f:
-                continue
-            fp = Path(f).resolve()
-            if fp.parent != root and root not in fp.parents:
-                continue
-            ## the path relative to the flow's own tree, so the same
-            ## flow keys the same on a laptop and on the cluster.
-            h.update(f'{fp.relative_to(root)}\0{src}\0'.encode())
-            if inspect.isfunction(obj):
-                stack.extend(_reached(obj, h))
+            if isinstance(obj, functools.partial):
+                _fold('partial', (obj.args, obj.keywords), h, code)
+                stack.append(obj.func)
+            elif inspect.ismethod(obj):
+                stack.append(obj.__func__)
+                stack.append(obj.__self__)
+            elif inspect.isfunction(obj) or inspect.isclass(obj):
+                self._fold_code(obj, root, h, stack, code)
+            else:
+                ## a callable instance, or the instance behind a bound
+                ## method: its state now, its class through the walk.
+                _fold('self', keys._state(obj) or {}, h, code)
+                stack.append(type(obj))
         ident = 'py-' + h.hexdigest()
         self._action_ids[memo_key] = ident
         return ident
+
+    @staticmethod
+    def _fold_code(obj, root, h, stack, code):
+        '''one function or class of the walk: its source when it lies
+        in the flow's tree (a wrapper's own text, never the wrapped
+        function's, which is followed instead), then what it reaches.
+        code outside the tree contributes nothing but its name.'''
+        fn = inspect.isfunction(obj)
+        try:
+            f   = inspect.getsourcefile(obj)
+            src = inspect.getsource(obj.__code__ if fn else obj)
+        except (OSError, TypeError):
+            return
+        if not _in_tree(f, root):
+            return
+        ## the path relative to the flow's own tree, so the same
+        ## flow keys the same on a laptop and on the cluster.
+        rel = Path(f).resolve().relative_to(root)
+        h.update(f'{rel}\0{src}\0'.encode())
+        if fn:
+            wrapped = getattr(obj, '__wrapped__', None)
+            if wrapped is not None:
+                stack.append(wrapped)
+            _fold('defaults', (obj.__defaults__, obj.__kwdefaults__), h, code)
+            stack.extend(_reached(obj, h, root, code))
+        else:
+            for name, member in sorted(vars(obj).items()):
+                if isinstance(member, (staticmethod, classmethod)):
+                    member = member.__func__
+                if inspect.isfunction(member):
+                    stack.append(member)
+            stack.extend(b for b in obj.__bases__ if b is not object)
 
     def _key(self, parts):
         return keys.key_of_parts(parts)

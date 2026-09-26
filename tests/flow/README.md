@@ -1,5 +1,7 @@
 # Flow engine perturbation suite
 
+Updated 2026-09-26 03:40 MDT
+
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
 built against this, not the other way round, because the invariant at
@@ -143,6 +145,21 @@ an unlucky filesystem or a hostile user would:
   taken before the run and recorded as taken, a callable is keyed by
   its source and what it reaches in the flow's own code, `verify=hash`
   beats trust, and the cap is `GB_HDR_MAX`.
+- **a19 to a28** the blind spots of the identity walk the internal
+  review of 2026-09-26 found (sect. 1.1 and 1.2), each a two-version
+  flow loaded through `cli.load_flow` the way `gb` loads one: a
+  dispatch table of functions (keyed by address before, a rebuild
+  per process), set constants and a set-valued parameter (keyed by
+  hash seed), a callable instance and a bound method (their state
+  and the methods they reach), a constant read through a module
+  attribute, an ndarray, a dataclass and a set constant, a
+  decorator body under `functools.wraps`, function defaults, an
+  action's parameters through the same encoder (a 2000-element
+  array with one element changed, a dict with mixed keys, an
+  object-valued parameter), and a parameter that cannot be folded,
+  which is refused at plan time with a sentence naming it. One
+  encoder, `keys.canonical`, folds every value the key sees, and
+  the walk follows code found inside a value.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which
