@@ -1225,8 +1225,11 @@ static const char desc_eventmask[] =
     "trace per window, so a panel can show what went. A quiet window\n"
     "loses its loudest pct= percent like any other; that is the\n"
     "published method. pct=0 and a window shorter than twice len= are\n"
-    "refused. The whole volume is held in memory, and the masks\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "refused. The input streams a window at a time: a file is read\n"
+    "twice, a block of traces each time, once for the stack and once\n"
+    "for the mask, so only a few traces are in memory; a pipe, which\n"
+    "cannot be read twice, holds one window whole in memory. Float\n"
+    "data only; run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
