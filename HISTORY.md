@@ -81,6 +81,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4663d8d` (2026-09-25) docs: ADR 0008 ruled, keep the bespoke core; the maintainer's attestation signed
 - `0042345` (2026-09-25) docs: the phase 7 review quotes the amended clause, and the packet's hashed summary is committed
 - `8e5a302` (2026-09-25) docs: the 2026-09-25 review triaged, ADR 0008 reopened, the maintainer's ruling on self-authored M*.c
 - `0228f63` (2026-09-25) gb orphans: a renamed header's binary is reported renamed, never removed
