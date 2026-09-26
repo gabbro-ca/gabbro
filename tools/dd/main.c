@@ -170,6 +170,7 @@ int gb_tool_dd(int argc, char **argv)
     gb_file    *out = NULL;
     const char *dst;
     gb_format   want;
+    int64_t     left;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -215,14 +216,35 @@ int gb_tool_dd(int argc, char **argv)
         goto done;
     }
 
-    for (;;) {
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream and a long one are both
+     * found here, and neither is copied under the declared shape. */
+    left = gb_size(in);
+    while (left > 0) {
         gb_complex buf[CHUNK];
-        ssize_t    got = read_block(in, buf, CHUNK, &e);
+        size_t     want_n = left > CHUNK ? CHUNK : (size_t)left;
+        ssize_t    got    = read_block(in, buf, want_n, &e);
 
-        if (got < 0)  { rc = gbcli_fail("dd", &e); goto done; }
-        if (got == 0) break;
+        if (got < 0) { rc = gbcli_fail("dd", &e); goto done; }
+        if ((size_t)got < want_n) {
+            fprintf(stderr, "dd: the input ended early\n");
+            rc = 1;
+            goto done;
+        }
         if (write_block(out, buf, (size_t)got, &e) < 0) {
             rc = gbcli_fail("dd", &e);
+            goto done;
+        }
+        left -= got;
+    }
+    {
+        gb_complex probe[CHUNK];
+        ssize_t    got = read_block(in, probe, 1, &e);
+
+        if (got < 0) { rc = gbcli_fail("dd", &e); goto done; }
+        if (got > 0) {
+            fprintf(stderr, "dd: the input holds more than the header declares\n");
+            rc = 1;
             goto done;
         }
     }

@@ -42,6 +42,7 @@ int gb_tool_mask(int argc, char **argv)
     int32_t  *msk = NULL;
     double    lo, hi;
     int       has_lo, has_hi;
+    int64_t   left;
     ssize_t   got, i;
     int       rc = 0;
 
@@ -111,10 +112,20 @@ int gb_tool_mask(int argc, char **argv)
         goto done;
     }
 
-    for (;;) {
-        got = gb_read_floats(in, buf, CHUNK, &e);
-        if (got < 0)  { rc = gbcli_fail("mask", &e); goto done; }
-        if (got == 0) break;
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream and a long one are both
+     * found here, and neither is masked under the declared shape. */
+    left = gb_size(in);
+    while (left > 0) {
+        size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+        got = gb_read_floats(in, buf, want, &e);
+        if (got < 0) { rc = gbcli_fail("mask", &e); goto done; }
+        if ((size_t)got < want) {
+            fprintf(stderr, "mask: the input ended early\n");
+            rc = 1;
+            goto done;
+        }
         for (i = 0; i < got; i++) {
             double v = (double)buf[i];
 
@@ -124,6 +135,14 @@ int gb_tool_mask(int argc, char **argv)
             rc = gbcli_fail("mask", &e);
             goto done;
         }
+        left -= got;
+    }
+    got = gb_read_floats(in, buf, 1, &e);
+    if (got < 0) { rc = gbcli_fail("mask", &e); goto done; }
+    if (got > 0) {
+        fprintf(stderr, "mask: the input holds more than the header declares\n");
+        rc = 1;
+        goto done;
     }
 
 done:

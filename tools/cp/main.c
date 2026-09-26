@@ -39,6 +39,8 @@ int gb_tool_cp(int argc, char **argv)
     gb_file    *out = NULL;
     const char *src;
     const char *dst;
+    int64_t     left;
+    ssize_t     got;
     int         rc  = 0;
 
     gb_error_clear(&e);
@@ -79,32 +81,59 @@ int gb_tool_cp(int argc, char **argv)
 
     if (gb_copy_meta(in, out, &e) != 0) { rc = gbcli_fail("cp", &e); goto done; }
 
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream and a long one are both
+     * found here, and neither is copied under the declared shape. */
     if (gb_format_get(in) == GB_ASCII_FLOAT) {
         /* an ascii binary has no fixed element width, so it is copied
          * by value and re-emitted rather than by raw bytes. */
-        for (;;) {
-            float   buf[4096];
-            ssize_t got = gb_read_floats(in, buf, 4096, &e);
+        float buf[4096];
 
-            if (got < 0)  { rc = gbcli_fail("cp", &e); goto done; }
-            if (got == 0) break;
+        left = gb_size(in);
+        while (left > 0) {
+            size_t want = left > 4096 ? 4096 : (size_t)left;
+
+            got = gb_read_floats(in, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("cp", &e); goto done; }
+            if ((size_t)got < want) {
+                fprintf(stderr, "cp: the input ended early\n");
+                rc = 1;
+                goto done;
+            }
             if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
                 rc = gbcli_fail("cp", &e);
                 goto done;
             }
+            left -= got;
         }
+        got = gb_read_floats(in, buf, 1, &e);
     } else {
-        for (;;) {
-            unsigned char buf[CHUNK];
-            ssize_t       got = gb_read_raw(in, buf, sizeof buf, &e);
+        unsigned char buf[CHUNK];
 
-            if (got < 0)  { rc = gbcli_fail("cp", &e); goto done; }
-            if (got == 0) break;
+        left = gb_size(in) * (int64_t)gb_esize(in);
+        while (left > 0) {
+            size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+            got = gb_read_raw(in, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("cp", &e); goto done; }
+            if ((size_t)got < want) {
+                fprintf(stderr, "cp: the input ended early\n");
+                rc = 1;
+                goto done;
+            }
             if (gb_write_raw(out, buf, (size_t)got, &e) < 0) {
                 rc = gbcli_fail("cp", &e);
                 goto done;
             }
+            left -= got;
         }
+        got = gb_read_raw(in, buf, 1, &e);
+    }
+    if (got < 0) { rc = gbcli_fail("cp", &e); goto done; }
+    if (got > 0) {
+        fprintf(stderr, "cp: the input holds more than the header declares\n");
+        rc = 1;
+        goto done;
     }
 
 done:

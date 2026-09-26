@@ -336,6 +336,38 @@ check "in exits nonzero on it" "1" \
 check "in still reads a whole packed file" "0" \
     "$("$GB"in "$WORK/trunc_full.rsf" >/dev/null 2>&1; echo $?)"
 
+# dd, cp, noise, mask, put and scale read until zero: a short pipe was
+# success under a header declaring more, and a long one (extra bytes
+# on the stream, or a doubled binary) was written whole under the
+# copied shape. both are held to the header now, through a pipe, and
+# a refusal leaves nothing.
+"$GB"spike n1=64 pack=y > "$WORK/rz_full.rsf"
+head -c 200 "$WORK/rz_full.rsf" > "$WORK/rz_short.rsf"
+"$GB"spike n1=16 pack=y > "$WORK/rz_long.rsf"
+head -c 128 /dev/zero >> "$WORK/rz_long.rsf"
+for t in dd cp noise mask put scale scale_axis; do
+    case $t in
+        dd)         cmd="$GB"dd; args="type=int" ;;
+        mask)       cmd="$GB"mask; args="min=0" ;;
+        put)        cmd="$GB"put; args="label1=x" ;;
+        scale)      cmd="$GB"scale; args="dscale=2" ;;
+        scale_axis) cmd="$GB"scale; args="axis=1" ;;
+        *)          cmd="$GB"$t; args="" ;;
+    esac
+    check "$t refuses a short pipe" "1" \
+        "$(cat "$WORK/rz_short.rsf" | $cmd $args - pack=y -o "$WORK/rz_$t.rsf" 2>&1 >/dev/null | grep -c 'ended early')"
+    check "$t left nothing from it" "absent" \
+        "$(test -e "$WORK/rz_$t.rsf" && echo present || echo absent)"
+    check "$t refuses a long pipe" "1" \
+        "$(cat "$WORK/rz_long.rsf" | $cmd $args - pack=y -o "$WORK/rz_$t.rsf" 2>&1 >/dev/null | grep -c 'holds more than the header declares')"
+    check "$t still copies a whole pipe" "64" \
+        "$(cat "$WORK/rz_full.rsf" | $cmd $args - | "$GB"attr want=total)"
+done
+check "dd through a redirect exits nonzero on a short pipe" "1" \
+    "$(cat "$WORK/rz_short.rsf" | "$GB"dd type=int > "$WORK/rz_redir.rsf" 2>/dev/null; echo $?)"
+check "and leaves nothing" "absent" \
+    "$(test -e "$WORK/rz_redir.rsf" && echo present || echo absent)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

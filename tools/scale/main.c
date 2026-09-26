@@ -60,7 +60,7 @@ int gb_tool_scale(int argc, char **argv)
     float    *buf = NULL;
     double    factor;
     int       axis, nd, ax, nthr, nblk;
-    int64_t   block, nblocks, t, i;
+    int64_t   block, nblocks, t, i, left;
     ssize_t   got;
     int       rc = 0;
 
@@ -128,23 +128,39 @@ int gb_tool_scale(int argc, char **argv)
     }
 
     if (axis == 0) {
-        /* one pass, a chunk at a time. */
+        /* one pass, a chunk at a time, the count the header's: a pipe
+         * cannot be measured at open, so a short stream and a long one
+         * are both found here. */
         buf = malloc(CHUNK * sizeof *buf);
         if (buf == NULL) {
             fprintf(stderr, "scale: out of memory\n");
             rc = 1;
             goto done;
         }
-        for (;;) {
-            got = gb_read_floats(in, buf, CHUNK, &e);
-            if (got < 0)  { rc = gbcli_fail("scale", &e); goto done; }
-            if (got == 0) break;
+        left = gb_size(in);
+        while (left > 0) {
+            size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+            got = gb_read_floats(in, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
+            if ((size_t)got < want) {
+                fprintf(stderr, "scale: the input ended early\n");
+                rc = 1;
+                goto done;
+            }
             for (i = 0; i < got; i++)
                 buf[i] = (float)(factor * (double)buf[i]);
             if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
                 rc = gbcli_fail("scale", &e);
                 goto done;
             }
+            left -= got;
+        }
+        got = gb_read_floats(in, buf, 1, &e);
+        if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
+        if (got > 0) {
+            fprintf(stderr, "scale: the input holds more than the header declares\n");
+            rc = 1;
         }
         goto done;
     }
@@ -198,6 +214,13 @@ int gb_tool_scale(int argc, char **argv)
             rc = gbcli_fail("scale", &e);
             goto done;
         }
+    }
+    got = gb_read_floats(in, buf, 1, &e);
+    if (got < 0) { rc = gbcli_fail("scale", &e); goto done; }
+    if (got > 0) {
+        fprintf(stderr, "scale: the input holds more than the header declares\n");
+        rc = 1;
+        goto done;
     }
 
 done:
