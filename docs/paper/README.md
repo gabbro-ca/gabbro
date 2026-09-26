@@ -1,6 +1,6 @@
 # The software paper, draft
 
-Updated 2026-09-26 10:06 MDT
+Updated 2026-09-26 11:51 MDT
 
 This directory holds a draft of the project's software paper in the
 form the Journal of Open Source Software (JOSS) asks for: `paper.md`
@@ -52,15 +52,18 @@ Every number in the paper, and where it was checked on 2026-09-26:
 
 ## Placeholders and open decisions
 
-- `date:` in the front matter, and both authors' `orcid:` fields.
+- `date:` in the front matter. The ORCIDs are in (the maintainer,
+  2026-09-26 11:51 MDT): Girard 0000-0002-1455-2514, Shragge
+  0000-0002-1986-0399.
 - The Acknowledgments section: funding, the WA DNR data
   acknowledgment, and whether the authorship offers of ADR 0036
   (`docs/design/authorship-offers.md`, written for the *Seismica*
   report) extend to this paper. O'Connell's work is cited here; Ahmed
   Ahmed's accepted offer concerns work the paper does not describe.
-- The author list, its order, and a corresponding author, taken from
-  ADR 0005 and the source headers; Shragge's affiliation is ADR
-  0005's "Colorado School of Mines" and nothing more.
+- The order is Girard first, Shragge second, for now (the maintainer,
+  2026-09-26 11:51 MDT). A corresponding author is not yet named; Shragge's
+  affiliation is ADR 0005's "Colorado School of Mines" and nothing
+  more.
 - `paper.bib` entries the repository does not complete: `fomel2013`
   (title, volume, pages, DOI and full author list absent; `PLAN.md`
   gives "Fomel et al., *JORS* 2013"), and `slurm` and `numpy` (no
@@ -71,9 +74,12 @@ Every number in the paper, and where it was checked on 2026-09-26:
   plan asks for counsel's review before the first public release.
 - The WA DNR DOI, once it exists.
 - The passive batch 2 fixes were on a branch awaiting the core tag
-  when this was drafted; the 29.8 percent map bias was measured with
-  that branch (critic review sect. 6), and its CUDA edits have not yet
-  run on a card. The paper does not say so; update it once they merge.
+  when this was drafted; they have since merged, and passive `main` is
+  green on the card (critic review sect. 6, noted 2026-09-26 11:51 MDT). The
+  29.8 percent map bias was measured on the 64-window synthetic; the
+  ci example now runs 192 windows, where the map holds within 12
+  percent below 2 Hz. Whether the paper quotes the one or the other is
+  the maintainers' call.
 
 ## Building it
 
