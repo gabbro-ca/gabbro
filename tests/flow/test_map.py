@@ -182,6 +182,11 @@ def main():
     stale = {t.name for t, need, _ in flow.plan() if need}
     check('a trusted edit is invisible, by contract', stale == set(),
           repr(stale))
+    ## --verify=hash beats trust: the escape hatch PLAN sect. 6.4
+    ## names, so a replaced raw file has one verb that sees it.
+    stale = {t.name for t, need, _ in flow.plan(verify='hash') if need}
+    check('verify=hash sees the trusted edit',
+          stale == {'w-2', 'stack'}, repr(stale))
 
     flow, _, _ = build_flow(work, trust=False)
     stale = {t.name for t, need, _ in flow.plan() if need}

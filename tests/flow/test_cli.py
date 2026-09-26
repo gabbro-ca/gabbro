@@ -330,17 +330,25 @@ def main():
           f'exit {p.returncode}:\n{p.stdout}')
 
     ## --trust-inputs: the seed is declared immutable, so editing its
-    ## binary behind the flag is invisible (that is the contract),
-    ## while a plain plan sees the change.
+    ## binary behind the flag is invisible to the stat tier (that is
+    ## the contract), while a plain plan sees the change and so does
+    ## --verify=hash, which beats trust (PLAN sect. 6.4; review
+    ## 2026-09-25, 2.3): the one verb that sees a replaced raw file.
     run('run')
     (work / 'seed.rsf@').write_bytes(struct.pack('<6f', *range(7, 13)))
-    p = run('plan', '--trust-inputs', 'seed.rsf', '--verify', 'hash')
-    check('a trusted input is never rehashed',
+    p = run('plan', '--trust-inputs', 'seed.rsf')
+    check('a trusted input is never rehashed by the stat tier',
           '0 of 2' in p.stdout, p.stdout)
-    p = run('plan', '--trust-inputs', 'seed.rsf', '--trust-by', 'stat',
-            '--verify', 'hash')
+    p = run('plan', '--trust-inputs', 'seed.rsf', '--trust-by', 'stat')
     check('--trust-by stat keeps the recorded digest',
           '0 of 2' in p.stdout, p.stdout)
+    p = run('plan', '--trust-inputs', 'seed.rsf', '--verify', 'hash')
+    check('--verify=hash beats trust',
+          '2 of 2' in p.stdout, p.stdout)
+    p = run('plan', '--trust-inputs', 'seed.rsf', '--trust-by', 'stat',
+            '--verify', 'hash')
+    check('--verify=hash re-stats a trust-by stat input',
+          '2 of 2' in p.stdout, p.stdout)
     p = run('plan', '--verify', 'hash')
     check('without the flag the edit rebuilds',
           '2 of 2' in p.stdout, p.stdout)

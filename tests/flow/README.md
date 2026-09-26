@@ -132,6 +132,17 @@ an unlucky filesystem or a hostile user would:
   may never be fatal. When first run, a08 crashed the engine; the
   cache now moves a corrupt db aside and starts empty, which is a full
   rebuild.
+- **a15 to a18** the four holes the external review of 2026-09-25
+  found in the key (`docs/design/critic-review-2026-09-25.md`, sect.
+  2.1 to 2.4), each CRITICAL against the engine as it stood: the tool
+  binary rebuilt while its task runs (the key was taken after the
+  run); an action's source edited (a callable had no identity); a
+  trusted input replaced and `verify=hash` asked (trust beat the
+  escape hatch); a binary swapped behind a header over 64 KB (the
+  engine's cap was a sixteenth of the library's). The key is now
+  taken before the run and recorded as taken, a callable is keyed by
+  its source and what it reaches in the flow's own code, `verify=hash`
+  beats trust, and the cap is `GB_HDR_MAX`.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which

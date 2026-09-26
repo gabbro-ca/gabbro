@@ -356,7 +356,7 @@ gb resources suggest              # sbatch mem and time from the peaks
 Under sbatch the driver may die at any point; the jobs drop
 records the next `gb plan` or `gb run` absorbs, so resuming
 submits only what is missing. `f.fetch('raw/s*.rsf')` brings raw
-inputs in as trusted (hashed once, never rehashed) and `f.map`
+inputs in as trusted (hashed once, never rehashed until `--verify=hash`) and `f.map`
 fans one pipeline over them, one task per element, which the
 array executor submits as one `sbatch --array` per thousand.
 

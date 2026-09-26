@@ -141,10 +141,32 @@ def _stage_label(tool_entry, i):
     return f'stage {i + 1} ({base})' if base else f'stage {i + 1}'
 
 
-def explain_difference(old_parts, new_parts):
+def _short(digest):
+    '''enough of a digest to tell two apart by eye.'''
+    return str(digest)[:12] if digest else 'none'
+
+
+def _moved(old, new):
+    '''old -> new, for an input digest. an rsf input's digest is
+    header+binary; when one half is unchanged the phrase names the
+    half that moved, so a binary edited behind an untouched header
+    reads as "binary", not as two identical prefixes.'''
+    o, n = str(old).split('+'), str(new).split('+')
+    if len(o) == 2 and len(n) == 2:
+        if o[0] == n[0]:
+            return f'binary {_short(o[1])} -> {_short(n[1])}'
+        if o[1] == n[1]:
+            return f'header {_short(o[0])} -> {_short(n[0])}'
+    return f'{_short(old)} -> {_short(new)}'
+
+
+def explain_difference(old_parts, new_parts, inputs=None):
     '''which component of a key changed, for `why`. returns a list of
     short phrases, not a diff, because the useful answer is "param j1
-    changed" rather than forty lines of json.
+    changed" rather than forty lines of json. `inputs` are the task's
+    input paths in key order, so a moved input is named with both
+    digests (PLAN sect. 6.4; review 2026-09-25, 2.8) rather than
+    reported as "an input changed".
 
     a pipeline task carries lists where a plain task carries one tool
     and one params dict; its phrases name the stage, because "stage 2
@@ -180,6 +202,13 @@ def explain_difference(old_parts, new_parts):
             out.append('tool changed')
         out.extend(_param_diff(old_p, new_p))
 
-    if old_parts.get('inputs') != new_parts.get('inputs'):
-        out.append('an input changed')
+    old_i = old_parts.get('inputs') or []
+    new_i = new_parts.get('inputs') or []
+    if old_i != new_i:
+        named = inputs is not None and len(inputs) == len(new_i)
+        if len(old_i) != len(new_i) or not named:
+            out.append('the input list changed')
+        else:
+            out.extend(f'input {p} changed ({_moved(o, n)})'
+                       for p, o, n in zip(inputs, old_i, new_i) if o != n)
     return out

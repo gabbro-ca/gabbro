@@ -43,7 +43,9 @@ inputs do not exist yet in the form they will have. This is what lets
 it.
 '''
 import difflib
+import functools
 import glob as globmod
+import inspect
 import json
 import platform
 import os
@@ -54,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import keys
-from .cache import Cache
+from .cache import Cache, digester
 
 
 class FlowError(ValueError):
@@ -90,6 +92,62 @@ class ToolInfo:
 
 
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
+
+
+_PLAIN = (int, float, str, bytes, bool, type(None), tuple, list, dict,
+          frozenset)
+
+
+def _co_names(code):
+    '''every name a code object and its nested code objects load.'''
+    names = set(code.co_names) | set(code.co_freevars)
+    for c in code.co_consts:
+        if hasattr(c, 'co_code'):
+            names |= _co_names(c)
+    return names
+
+
+def _closure_values(fn):
+    '''a function's closure, name to value; empty for anything else.'''
+    code = getattr(fn, '__code__', None)
+    cells = getattr(fn, '__closure__', None)
+    if code is None or not cells:
+        return {}
+    out = {}
+    for name, cell in zip(code.co_freevars, cells):
+        try:
+            out[name] = cell.cell_contents
+        except ValueError:          # an empty cell
+            continue
+    return out
+
+
+def _reached(fn, h):
+    '''what a function reaches by name: the functions and classes
+    to follow, in a stable order, with the plain constants it names
+    folded into the digest as it goes. a module it names is looked
+    into for the attributes the same code loads, so `steps.helper()`
+    is followed like a bare `helper()`.'''
+    names   = _co_names(fn.__code__)
+    scope   = dict(fn.__globals__)
+    scope.update(_closure_values(fn))
+    out     = []
+    for name in sorted(names):
+        if name not in scope:
+            continue
+        val = scope[name]
+        if inspect.isfunction(val) or inspect.isclass(val):
+            out.append(val)
+        elif inspect.ismodule(val):
+            for attr in sorted(names):
+                v = getattr(val, attr, None)
+                if inspect.isfunction(v) or inspect.isclass(v):
+                    out.append(v)
+        elif isinstance(val, _PLAIN):
+            h.update(f'{name}={val!r}\0'.encode())
+    ## popped from the end: reverse so the walk reads in name order
+    out.reverse()
+    return out
 
 
 @dataclass
@@ -164,6 +222,9 @@ class Flow:
         ## trusted_stat is the same tier, first fingerprint by stat.
         self.trusted        = set()
         self.trusted_stat   = set()
+        ## an action-backed task's code identity, memoized per code
+        ## object: getsource tokenizes, and a plan asks per task.
+        self._action_ids    = {}
         ## callable(tool_name) -> ToolInfo, for pipelines naming tools
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
@@ -206,11 +267,14 @@ class Flow:
     def fetch(self, pattern, dataset=None, trust=True):
         '''raw inputs into the flow (PLAN sect. 6.3): resolve a glob
         or a single path, fail at plan time when nothing is there,
-        and mark the files trusted, hashed once and never rehashed,
-        the same machinery as --trust-inputs (PLAN sect. 6.4). trust
-        is the user stating the data is immutable; an edit behind it
-        is deliberately invisible, so fetch(..., trust=False) exists
-        for data that may move. trust='stat' makes the first
+        and mark the files trusted, hashed once and never rehashed
+        by the stat tier, the same machinery as --trust-inputs
+        (PLAN sect. 6.4). trust is the user stating the data is
+        immutable; an edit behind it is invisible to plan and run
+        until --verify=hash, which rehashes everything, trust
+        included (the escape hatch PLAN sect. 6.4 names; review
+        2026-09-25, 2.3). fetch(..., trust=False) exists for data
+        that may move. trust='stat' makes the first
         fingerprint a stat (path, size, mtime) instead of a read of
         the content (PLAN sect. 6.4, the D-hash ruling): for inputs
         too large to read once per work directory. returns the sorted
@@ -382,9 +446,17 @@ class Flow:
                 for (_, p), info in zip(task.pipeline, infos)]
         else:
             info = self._tool_of(task)
-            tool_part = keys.tool_identity(
-                info.tool_id or task.tool,
-                info.identity_hash(self.cache, verify))
+            ## a registered binary is the tool's identity; a task
+            ## backed by a python callable and no binary is identified
+            ## by the callable's code (PLAN sect. 6.3), so that
+            ## editing the function rebuilds what it wrote.
+            if (task.action is not None and info.binary is None
+                    and info.binary_hash is None):
+                ident = self._action_identity(task.action)
+            else:
+                ident = info.identity_hash(self.cache, verify)
+            tool_part = keys.tool_identity(info.tool_id or task.tool,
+                                           ident)
             ## the same rule for a plain task: a registered binary
             ## sees text, so the key does too; an action-backed task
             ## (no binary) receives python objects and is keyed raw.
@@ -406,10 +478,89 @@ class Flow:
         }
 
     def _verify_of(self, path, verify):
+        '''the tier a path is read at: trusted paths never rehash
+        under the stat tier, but --verify=hash beats trust (PLAN
+        sect. 6.4: it forces a full rehash of everything). a
+        trust='stat' path is re-stat'ed rather than read, so a 124 GB
+        cube that has not moved keeps its stat digest and one that
+        has is seen.'''
         p = str(path)
         if p in self.trusted_stat:
-            return 'trust_stat'
-        return 'trust' if p in self.trusted else verify
+            return 'restat' if verify == 'hash' else 'trust_stat'
+        if p in self.trusted:
+            return 'hash' if verify == 'hash' else 'trust'
+        return verify
+
+    def _action_identity(self, fn):
+        '''a python callable's code identity, for the tool slot of an
+        action-backed task (PLAN sect. 6.3; review 2026-09-25, 2.2):
+        a digest of the callable's source text, its closure values,
+        and everything it reaches by name inside the flow's own code:
+        functions and classes defined in the file it lives in or in
+        that file's directory tree, followed recursively, and the
+        plain constants it names. editing the function, a helper it
+        calls, or a constant it reads rebuilds its output; editing an
+        unrelated task in the same file does not. installed packages
+        and gabbro itself are the environment, not the flow, and are
+        not followed (engine_version and the tool binaries cover
+        them). a callable with no retrievable source cannot be keyed
+        and is refused at plan time. memoized per code object and
+        closure: getsource tokenizes, and a plan asks per task.'''
+        target = fn
+        extra  = ''
+        while isinstance(target, functools.partial):
+            extra += repr((target.args, sorted(target.keywords.items())))
+            target = target.func
+        if inspect.ismethod(target):
+            target = target.__func__
+        if not inspect.isfunction(target):
+            target = type(target)
+        closure = _closure_values(target)
+        memo_key = (getattr(target, '__code__', target), extra,
+                    repr(sorted(closure.items())))
+        memo = self._action_ids.get(memo_key)
+        if memo is not None:
+            return memo
+        try:
+            file = inspect.getsourcefile(target)
+            inspect.getsource(target)
+        except (OSError, TypeError) as exc:
+            raise FlowError(
+                f'the action {getattr(fn, "__name__", fn)!r} has no '
+                f'retrievable source, so its task cannot be keyed; '
+                f'define it in a file') from exc
+        if not file:
+            raise FlowError(
+                f'the action {getattr(fn, "__name__", fn)!r} has no '
+                f'source file, so its task cannot be keyed')
+        root = Path(file).resolve().parent
+        h = digester()
+        h.update(extra.encode())
+        seen  = set()
+        stack = [target]
+        while stack:
+            obj = stack.pop()
+            if id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            try:
+                f   = inspect.getsourcefile(obj)
+                src = inspect.getsource(obj)
+            except (OSError, TypeError):
+                continue
+            if not f:
+                continue
+            fp = Path(f).resolve()
+            if fp.parent != root and root not in fp.parents:
+                continue
+            ## the path relative to the flow's own tree, so the same
+            ## flow keys the same on a laptop and on the cluster.
+            h.update(f'{fp.relative_to(root)}\0{src}\0'.encode())
+            if inspect.isfunction(obj):
+                stack.extend(_reached(obj, h))
+        ident = 'py-' + h.hexdigest()
+        self._action_ids[memo_key] = ident
+        return ident
 
     def _key(self, parts):
         return keys.key_of_parts(parts)
@@ -447,30 +598,42 @@ class Flow:
             old = json.loads(row[1])
         except (TypeError, ValueError):
             return 'the previous result cannot be read'
-        changed = keys.explain_difference(old, parts)
+        changed = keys.explain_difference(old, parts, inputs=task.inputs)
         if not changed:
             return 'the task key changed'
         return '; '.join(changed)
 
     def _reason(self, task, will_rebuild, verify):
         '''why this task must run, or None if it need not.'''
+        return self._decide(task, will_rebuild, verify)[0]
+
+    def _decide(self, task, will_rebuild, verify):
+        '''(why this task must run, or None) and the key parts that
+        decided it. the parts are computed once, here, before the
+        task runs, and they are what _record stores: a key taken
+        after the run describes the inputs and the binary as they
+        are then, not as the task read them, so a binary rebuilt or
+        an input replaced while the task ran would be recorded as
+        already accounted for and never rerun (review 2026-09-25,
+        2.1). the parts are None when the decision needed none.'''
         for inp in task.inputs:
             producer = self.by_out.get(inp)
             if producer is not None and producer.name in will_rebuild:
-                return f'upstream {producer.name} will rebuild'
+                return f'upstream {producer.name} will rebuild', None
 
         for inp in task.inputs:
             if self.by_out.get(inp) is None and not Path(inp).exists():
-                return f'input {inp} is missing and no task produces it'
+                return (f'input {inp} is missing and no task produces it',
+                        None)
 
         try:
             parts = self._parts(task, verify)
         except FileNotFoundError as exc:
-            return f'input {exc.filename} is missing'
+            return f'input {exc.filename} is missing', None
 
         cached = self.cache.get_task(self._key(parts))
         if cached is None:
-            return self._explain_miss(task, parts)
+            return self._explain_miss(task, parts), parts
 
         out_path, want_hash, _old_parts, _wall = cached
         ## the key does not contain the output path, so a renamed
@@ -479,9 +642,9 @@ class Flow:
         ## result must be for this task's output, not just this key.
         if out_path != str(task.output):
             return (f'the recorded result is {out_path}, '
-                    f'not {task.output}')
+                    f'not {task.output}'), parts
         if not Path(out_path).exists():
-            return f'output {out_path} is missing'
+            return f'output {out_path} is missing', parts
 
         ## a key match is not enough. the file has to be the file this
         ## key produced, binary included, or a parameter
@@ -490,11 +653,12 @@ class Flow:
         try:
             have_hash = self.cache.file_digest(out_path, verify=verify)
         except FileNotFoundError as exc:
-            return f'output {exc.filename} is missing'
+            return f'output {exc.filename} is missing', parts
         if have_hash != want_hash:
-            return f'output {out_path} does not match the cached result'
+            return (f'output {out_path} does not match the cached result',
+                    parts)
 
-        return None
+        return None, parts
 
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
@@ -631,7 +795,8 @@ class Flow:
             ## an upstream task that just ran changed a file this one
             ## reads, so the memoized fingerprints are stale.
             self.cache.forget()
-            if self._reason(task, set(), verify) is None:
+            reason, parts = self._decide(task, set(), verify)
+            if reason is None:
                 continue
 
             Path(task.output).parent.mkdir(parents=True, exist_ok=True)
@@ -644,7 +809,7 @@ class Flow:
             extra = self._execute(task, executor, lease,
                                   1 if res.takes_all else None)
             wall_ms = int((time.time() - t0) * 1000)
-            self._record(task, verify, t0, wall_ms, extra)
+            self._record(task, parts, t0, wall_ms, extra)
             done += 1
         return done
 
@@ -681,12 +846,19 @@ class Flow:
         task.action(task.inputs, task.output, task.params)
         return None
 
-    def _record(self, task, verify, t0, wall_ms, extra=None):
+    def _record(self, task, parts, t0, wall_ms, extra=None):
         '''remember what the task produced under its key: the digest
         the executor took as the output was written, when it did
-        (ADR 0019), else a read of the file.'''
+        (ADR 0019), else a read of the file. `parts` are the key
+        parts _decide computed before the task ran; never recomputed
+        here, where the inputs and the binary may already be
+        something else. None only when the decision to run was made
+        without them (a named input missing), which no successful
+        task can have read; the key is then taken now, as the best
+        that is left.'''
         self.cache.forget()
-        parts    = self._parts(task, verify)
+        if parts is None:
+            parts = self._parts(task, 'stat')
         extra    = dict(extra or {})
         out_hash = extra.pop('output_hash', None)
         if out_hash is not None:
@@ -733,7 +905,7 @@ class Flow:
                      for t in order}
         pending      = list(order)
         done, failed = set(), set()
-        running      = {}            # future -> (task, t0, cpus, lease)
+        running      = {}   # future -> (task, t0, cpus, lease, parts)
         first_err    = None
         ran          = 0
         used         = 0                   # cpus in flight
@@ -756,7 +928,8 @@ class Flow:
                               and (not running or used + cpus <= jobs)
                               and g <= len(free_gpu)):
                             self.cache.forget()
-                            if self._reason(t, set(), verify) is None:
+                            reason, parts = self._decide(t, set(), verify)
+                            if reason is None:
                                 done.add(t.name)
                             else:
                                 Path(t.output).parent.mkdir(
@@ -768,7 +941,7 @@ class Flow:
                                                   cpus if res.takes_all
                                                   else None)
                                 running[fut] = (t, time.time(), cpus,
-                                                lease)
+                                                lease, parts)
                                 used += cpus
                         else:
                             left.append(t)
@@ -777,7 +950,7 @@ class Flow:
                 if running:
                     finished, _ = wait(running, return_when=FIRST_COMPLETED)
                     for fut in finished:
-                        t, t0, cpus, lease = running.pop(fut)
+                        t, t0, cpus, lease, parts = running.pop(fut)
                         used -= cpus
                         if lease:
                             free_gpu.extend(lease)
@@ -789,7 +962,7 @@ class Flow:
                             if first_err is None:
                                 first_err = exc
                             continue
-                        self._record(t, verify, t0, wall_ms, extra)
+                        self._record(t, parts, t0, wall_ms, extra)
                         done.add(t.name)
                         ran += 1
                 elif first_err is not None:
