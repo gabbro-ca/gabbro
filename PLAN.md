@@ -973,7 +973,7 @@ PocketFFT integration, `fft1`/`fft3`, filtering, deconvolution, NMO/velocity ana
 
 ### Phase 7: The passive suite and its GPU kernels
 
-The QC and preprocessing chain, CPU and GPU cross-correlation, correlation post-processing, dispersion transforms and pickers, HVSR, and straight-ray ambient-noise tomography. Ported from the maintainer's `CWP_CTEAM` tree after its per-file provenance audit, which is this phase's blocking prerequisite; scope, limits, and landing map in `docs/design/passive-suite.md`.
+The QC and preprocessing chain, CPU and GPU cross-correlation, correlation post-processing, dispersion transforms and pickers, HVSR, and straight-ray ambient-noise tomography. Ported from the maintainer's `CWP_CTEAM` tree after its per-file provenance audit, which is this phase's blocking prerequisite; scope, limits, and landing map in `docs/design/passive-suite.md`. The chain's entry point, a one-pass de-interleave of an interleaved multicomponent continuous SEG-Y into time x block x component, is specified in `docs/design/segy-deinterleave.md`.
 
 CPU programs land as core registry tools through `tool.toml` and codegen. The GPU cross-correlation and HVSR kernels land in `gabbro-passive` (ADR 0014), the first sibling repo scaffolded.
 
