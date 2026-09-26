@@ -142,6 +142,22 @@ def build(f):
                params={'v': 2}, action=mk))
 '''
 
+## a task named from an output stem that holds a space, and its
+## consumer: why must follow the chain by the graph, not by prose.
+SPACEFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.add(Task(name=Path('my file.rsf').stem, tool='mk', inputs=[],
+               output='my file.rsf', params={'v': 1}, action=mk))
+    f.add(Task(name='stack', tool='mk', inputs=['my file.rsf'],
+               output='stack.rsf', params={'v': 2}, action=mk))
+'''
+
 ## a diamond with two sinks: both children consume both roots, so the
 ## connector art needs stubs, buses, a crossing, and two v's.
 DIAMOND = '''\
@@ -667,6 +683,18 @@ def main():
           and 'same.rsf' in p.stderr and 'Traceback' not in p.stderr,
           p.stderr)
     check('the refusal builds nothing', not (work / 'same.rsf').exists())
+
+    ## a producer named 'my file' (review 2026-09-26, 1.7): why on
+    ## its consumer walks to it by the graph.
+    (work / 'space.py').write_text(SPACEFLOW)
+    p = run('why', 'stack', '-f', 'space.py')
+    check('why follows a producer whose name holds a space',
+          'upstream my file will rebuild' in p.stdout
+          and '... which rebuilds because:' in p.stdout
+          and 'not run before' in p.stdout, p.stdout + p.stderr)
+    p = run('why', 'my file.rsf', '-f', 'space.py')
+    check('why resolves an output path with a space',
+          p.stdout.startswith('my file will rebuild'), p.stdout)
 
     ## a missing flow file is a clear error, not a traceback.
     p = subprocess.run([str(gb), 'plan', '-f', 'absent.py'], cwd=work,

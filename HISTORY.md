@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b49b7c0` (2026-09-26) engine: refuse a second task that names an existing output
 - `12e603b` (2026-09-26) engine: gb orphans reads in= with the key's parser
 - `4082d16` (2026-09-26) engine: absorb a worker's record of a trusted input it read afresh
 - `3aff012` (2026-09-26) engine: compile the flow's own tree from source, key the loaded code

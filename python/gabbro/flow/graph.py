@@ -746,6 +746,18 @@ class Flow:
         '''why this task must run, or None if it need not.'''
         return self._decide(task, will_rebuild, verify)[0]
 
+    def _upstream(self, task, will_rebuild):
+        '''the first producer of the task's inputs that will rebuild,
+        or None: the one fact `why` follows, carried as a task rather
+        than recovered from the reason's prose, since a task named
+        from an output stem may hold a space (review 2026-09-26,
+        1.7).'''
+        for inp in task.inputs:
+            producer = self.by_out.get(inp)
+            if producer is not None and producer.name in will_rebuild:
+                return producer
+        return None
+
     def _decide(self, task, will_rebuild, verify):
         '''(why this task must run, or None) and the key parts that
         decided it. the parts are computed once, here, before the
@@ -755,10 +767,9 @@ class Flow:
         an input replaced while the task ran would be recorded as
         already accounted for and never rerun (review 2026-09-25,
         2.1). the parts are None when the decision needed none.'''
-        for inp in task.inputs:
-            producer = self.by_out.get(inp)
-            if producer is not None and producer.name in will_rebuild:
-                return f'upstream {producer.name} will rebuild', None
+        producer = self._upstream(task, will_rebuild)
+        if producer is not None:
+            return f'upstream {producer.name} will rebuild', None
 
         for inp in task.inputs:
             if self.by_out.get(inp) is None and not Path(inp).exists():
@@ -897,9 +908,9 @@ class Flow:
             seen.add(cur)
             lines.append(f'{indent}{reasons[cur]}')
             nxt = None
-            r   = reasons[cur] or ''
-            if r.startswith('upstream '):
-                nxt = r.split()[1]
+            up  = self._upstream(self.by_name[cur], will_rebuild)
+            if up is not None:
+                nxt = up.name
                 lines.append(f'{indent}... which rebuilds because:')
                 indent += '  '
             cur = nxt
