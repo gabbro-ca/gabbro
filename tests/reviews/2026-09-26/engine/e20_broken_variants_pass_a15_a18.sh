@@ -56,7 +56,7 @@ elif which == 'record_after_with_forget':
     g.write_text(s)
 elif which == 'identity_no_reach':
     s = g.read_text()
-    old = "            if inspect.isfunction(obj):\n                stack.extend(_reached(obj, h))\n"
+    old = "            stack.extend(_reached(obj, h, root, code))\n"
     assert old in s
     g.write_text(s.replace(old, ""))
 elif which == 'trust_beats_hash':
@@ -75,8 +75,8 @@ PY
     esac
 }
 run_variant hdr128k                a18 hdr128k
-run_variant record_after_no_forget a15 record_after_no_forget
-run_variant record_after_with_forget a15 record_after_with_forget
-run_variant identity_no_reach      a16 identity_no_reach
+run_variant record_after_no_forget a15b record_after_no_forget
+run_variant record_after_with_forget a15b record_after_with_forget
+run_variant identity_no_reach      a16b identity_no_reach
 run_variant trust_beats_hash       a17 trust_beats_hash
 exit $bad

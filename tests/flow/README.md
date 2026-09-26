@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 03:40 MDT
+Updated 2026-09-26 04:55 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -144,7 +144,15 @@ an unlucky filesystem or a hostile user would:
   engine's cap was a sixteenth of the library's). The key is now
   taken before the run and recorded as taken, a callable is keyed by
   its source and what it reaches in the flow's own code, `verify=hash`
-  beats trust, and the cap is `GB_HDR_MAX`.
+  beats trust, and the cap is `GB_HDR_MAX`. The internal review of
+  2026-09-26 (1.10) found three of the four passing against a broken
+  variant of their fix: a18's header now sits one line under
+  `GB_HDR_MAX` (a constant of its own, not the engine's), **a15b**
+  has the tool binary written by a separate process while the task
+  runs with nothing memoized before it, so a key recomputed after
+  the run is seen, and **a16b** edits a helper the action reaches
+  and not the action. `tests/reviews/2026-09-26/engine/e20` runs
+  the broken variants and must find every one caught.
 - **a19 to a28** the blind spots of the identity walk the internal
   review of 2026-09-26 found (sect. 1.1 and 1.2), each a two-version
   flow loaded through `cli.load_flow` the way `gb` loads one: a

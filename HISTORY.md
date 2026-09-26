@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6329674` (2026-09-26) engine: take over a dead lock by rename, so one run wins the race
 - `924045e` (2026-09-26) engine: gb why follows the producer by the graph, not by prose
 - `b49b7c0` (2026-09-26) engine: refuse a second task that names an existing output
 - `12e603b` (2026-09-26) engine: gb orphans reads in= with the key's parser

@@ -594,22 +594,83 @@ def a17_trusted_input_replaced_under_verify_hash(eng, root):
     return Result('a17 trusted input replaced, seen by verify=hash', True)
 
 
+GB_HDR_MAX = 1 << 20    # src/libgb/hdr.h, the library's own cap, on
+                        # purpose not the engine's copy of it
+
+
 def a18_big_header_binary_swapped(eng, root):
     '''a header longer than the engine's old 64 KB cap was treated
     as self-contained and its binary never hashed (review
     2026-09-25, 2.4): the a01 hole reopened by size. a header the
-    library reads (GB_HDR_MAX, 1 MB) is a header the key follows.'''
+    library reads (GB_HDR_MAX, 1 MB) is a header the key follows, so
+    this one is one line short of the cap (review 2026-09-26, 1.10:
+    a 96 KB header passed against a cap of 128 KB).'''
     root = Path(root)
     flow = _steady(eng, root)
     seed = root / 'raw' / 'seed.rsf'
-    hist = ''.join(f'hist{i}="{"x" * 70}"\n' for i in range(1200))
-    seed.write_text(hist + f'n1=64\nesize=1\n'
-                    f'data_format="native_uchar"\nin="seed.rsf@"\n')
-    assert seed.stat().st_size > (1 << 16)
+    tail = 'n1=64\nesize=1\ndata_format="native_uchar"\nin="seed.rsf@"\n'
+    line = f'hist="{"x" * 70}"\n'
+    n    = (GB_HDR_MAX - len(tail)) // len(line) - 1
+    seed.write_text(line * n + tail)
+    size = seed.stat().st_size
+    assert GB_HDR_MAX - 2 * len(line) < size <= GB_HDR_MAX - len(line)
     eng.run(_build(eng, root))
     (root / 'raw' / 'seed.rsf@').write_bytes(bytes(range(63, -1, -1)))
-    return _cmp('a18 binary swapped behind a header over 64 KB',
-                eng.plan_set(_build(eng, root)), {'t1', 't2'})
+    return _cmp('a18 binary swapped behind a header one line under '
+                'GB_HDR_MAX', eng.plan_set(_build(eng, root)), {'t1', 't2'})
+
+
+def a15b_binary_built_while_task_runs(eng, root):
+    '''`make` finishing while `gb run` runs (review 2026-09-26,
+    1.10): the tool binary is not there when the task is decided, so
+    its identity is nothing, and a separate process writes it while
+    the action runs. the key recorded must be the one decided on. a
+    key recomputed after the run would carry the new binary's hash
+    and read the task as accounted for under a tool that never
+    produced its output; a15 cannot see that, because its binary is
+    memoized before the run and a recompute behind the memo reads
+    the old hash. here the memo never held the binary.'''
+    flow = _steady(eng, root)
+    root = Path(root)
+    tool = root / 'bin' / 'gbfilt'
+    tool.unlink()
+    inner = act('filt')
+    prog  = ('import sys\n'
+             'open(sys.argv[1], "wb").write(b"fake filt binary v2" '
+             '+ b"\\0" * 45)\n')
+
+    def build_then_act(inputs, output, params):
+        subprocess.run([sys.executable, '-c', prog, str(tool)], check=True)
+        inner(inputs, output, params)
+
+    flow2 = _build(eng, root)
+    flow2.by_name['t1'].params = {'a': 2}
+    flow2.by_name['t1'].action = build_then_act
+    eng.run(flow2)
+    flow3 = _build(eng, root)
+    flow3.by_name['t1'].params = {'a': 2}
+    return _cmp('a15b binary built by another process while the task runs',
+                eng.plan_set(flow3), {'t1', 't2'})
+
+
+def a16b_helper_source_edited(eng, root):
+    '''a16 edits the action's own body; this edits a helper the
+    action reaches by name and leaves the action's text alone
+    (review 2026-09-26, 1.10). the reaching half of the identity is
+    what rebuilds the output.'''
+    root = _fresh_root(root)
+    tpl  = ("from pathlib import Path\n"
+            "def helper():\n"
+            "    return b'algorithm v%d'\n"
+            "def action(inputs, output, params):\n"
+            "    Path(output).write_bytes(helper())\n")
+    return _edit_case('a16b helper source edited', eng, root,
+                      {'flow.py': _flow(root, 'from helpers import action',
+                                        '{}', 'action'),
+                       'helpers.py': tpl % 1},
+                      [('the helper edited', {'helpers.py': tpl % 2},
+                        'algorithm v2')],
+                      lambda r: (Path(r) / 'work' / 'out.txt').read_text())
 
 
 ## ---- the identity walk (review 2026-09-26, 1.1 and 1.2) ----------------
@@ -1051,7 +1112,9 @@ ALL = [
     a13_truncated_binary_behind_intact_header,
     a14_renamed_target_reads_up_to_date,
     a15_binary_rebuilt_while_task_runs,
+    a15b_binary_built_while_task_runs,
     a16_action_source_edited,
+    a16b_helper_source_edited,
     a17_trusted_input_replaced_under_verify_hash,
     a18_big_header_binary_swapped,
     a19_dispatch_table_of_functions,
