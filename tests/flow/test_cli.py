@@ -37,6 +37,7 @@ as cwd and an environment that never mentions the repo.
     tests/flow/test_cli.py --build build-make
 '''
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -679,6 +680,62 @@ def main():
         check('loading a flow writes no __pycache__',
               not (stale / '__pycache__').exists(),
               repr(list(stale.iterdir())))
+
+        ## the same for a helper the flow imports (review 2026-09-26,
+        ## E9): a __pycache__ entry from an earlier plain-python
+        ## import, validated by the source's mtime and size, serves
+        ## the stale module to a same-size same-second edit. the
+        ## flow's own tree is compiled from source, never from the
+        ## cache, and the cache is left as it was.
+        import py_compile
+        helper = stale / 'helper.py'
+        htpl   = ("V = %d\n"
+                  "def mk(s):\n"
+                  "    def run(inputs, output, params): pass\n"
+                  "    return run\n")
+        ftpl   = ("from gabbro.flow import Task\n"
+                  "from helper import V, mk\n"
+                  "def build(f):\n"
+                  "    f.add(Task(name='a', tool='mk', inputs=[], "
+                  "output='a.rsf', params={'v': V}, action=mk('a')))\n")
+        helper.write_text(htpl % 1)
+        ff.write_text(ftpl)
+        pyc = Path(importlib.util.cache_from_source(str(helper)))
+        py_compile.compile(str(helper), cfile=str(pyc), doraise=True)
+        stamp = helper.stat().st_mtime_ns
+        sys.path.insert(0, str(stale))
+        try:
+            first = _v()
+            helper.write_text(htpl % 2)          # same size
+            os.utime(helper, ns=(stamp, stamp))  # same second, exactly
+            sys.modules.pop('helper', None)
+            second = _v()
+            check('a same-size same-second helper edit is seen, not the '
+                  'stale pyc', (first, second) == (1, 2),
+                  f'{first} then {second}')
+            check('loading a flow leaves the helper pyc as it was',
+                  pyc.exists() and pyc.stat().st_mtime_ns >= stamp, '')
+            ## a helper edited after the flow loaded, before the key
+            ## was taken: the key describes the code that ran, and a
+            ## fresh load of the new text keys differently.
+            sys.modules.pop('helper', None)
+            flow = _load_flow(str(ff), str(stale / '.gabbro'))
+            t    = flow.tasks[0]
+            k_loaded = flow._key(flow._parts(t, 'stat'))
+            helper.write_text(htpl.replace('pass', 'print(1)') % 2)
+            os.utime(helper, ns=(stamp + 2 * 10**9, stamp + 2 * 10**9))
+            flow.cache.forget()
+            flow._action_ids.clear()
+            k_after = flow._key(flow._parts(t, 'stat'))
+            sys.modules.pop('helper', None)
+            fresh = _load_flow(str(ff), str(stale / '.gabbro'))
+            k_fresh = fresh._key(fresh._parts(fresh.tasks[0], 'stat'))
+            check('the key follows the loaded helper, not the disk',
+                  k_after == k_loaded and k_fresh != k_loaded,
+                  f'{k_loaded[:8]} {k_after[:8]} {k_fresh[:8]}')
+        finally:
+            sys.path.remove(str(stale))
+            sys.modules.pop('helper', None)
     finally:
         shutil.rmtree(stale, ignore_errors=True)
 
