@@ -53,8 +53,9 @@ qmin=, a fraction of the panel's largest value, ends the curve
 there, and the seed itself must clear it. Note what that
 fraction is of: the panel's own maximum, so the floor scales
 down with a weak panel instead of catching it. Under norm=y the
-panel is a coherence in [0, 1] whose noise floor is 1/sqrt(n2)
-for n2 traces, so check that qmin= times the panel maximum lands
+panel is a coherence in [0, 1] whose noise floor is 1/sqrt(m) for
+the m traces live at a frequency (dispersion writes the fewest as
+dispersion_live=), so check that qmin= times the panel maximum lands
 comfortably above that floor; where it does not, the curve can
 follow noise while appearing to be guarded. Outside the curve the
 output is zero. qout= writes the panel value at every pick, the

@@ -19,8 +19,12 @@ no resampling. Each trace is transformed along time, its
 spectrum divided by its magnitude (norm=y; norm=n keeps the
 amplitudes), multiplied by exp(+i w |x| / c) for every trial phase
 velocity c, and the traces summed; the panel is the magnitude of
-that sum over the trace count, one in [0, 1] where a mode travels
-at c under norm=y. Offsets enter by magnitude, so either branch
+that sum over the count of traces summed, one in [0, 1] where a
+mode travels at c under norm=y. Under norm=y that count is, per
+frequency, the traces whose spectrum is nonzero there, since a dead
+trace adds nothing to the sum (Park, Miller and Xia 1998); the
+fewest at any frequency is written to the output header as
+dispersion_live=. Under norm=n it is every trace. Offsets enter by magnitude, so either branch
 of a virtual-shot gather images the same moveout. In a
 directional noise field the two branches can differ in
 amplitude and in apparent moveout, the source distribution
@@ -49,7 +53,8 @@ energy fades with frequency through attenuation and the source
 spectrum, and on real data that ceiling is usually reached well
 below Nyquist. It is free to measure rather than guess, because
 under norm=y this panel IS a coherence in [0, 1] and the noise
-floor of an n2-trace sum is 1/sqrt(n2): the band where the
+floor of an m-trace sum is 1/sqrt(m), m the live count
+(dispersion_live=): the band where the
 panel's maximum clears that floor by a useful margin is the band
 worth picking. fnorm=y divides
 each frequency row by its maximum for display; pick from the

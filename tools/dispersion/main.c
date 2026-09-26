@@ -47,6 +47,8 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+#define KEY_LIVE "dispersion_live"
+
 static int fail_msg(const char *msg)
 {
     fprintf(stderr, "dispersion: %s\n", msg);
@@ -95,13 +97,14 @@ int gb_tool_dispersion(int argc, char **argv)
     float      *panel = NULL;
     double     *hc    = NULL;
     double     *spec  = NULL;    /* re, im per (trace, band bin) */
+    int        *live  = NULL;    /* traces with a nonzero spectrum, per band bin */
     rfft_plan   plan  = NULL;
     const char *xpath, *xunit = NULL, *sides;
     int         two_sided = 0;
     gb_axis     ax1, ax2, oax;
     char        unit_buf[128];
     double      vmin, vmax, fmin, fmax, df, dv;
-    int         nv, nin, n2, nfft, nf, kmin, kmax, nk, norm, fnorm;
+    int         nv, nin, n2, nfft, nf, kmin, kmax, nk, norm, fnorm, live_min;
     int         j, k, iv, i;
     int64_t     total;
     ssize_t     got;
@@ -243,9 +246,10 @@ int gb_tool_dispersion(int argc, char **argv)
     hc    = malloc((size_t)nfft * sizeof *hc);
     spec  = malloc((size_t)n2 * (size_t)nk * 2 * sizeof *spec);
     panel = malloc((size_t)nk * (size_t)nv * sizeof *panel);
+    live  = calloc((size_t)nk, sizeof *live);
     plan  = make_rfft_plan((size_t)nfft);
     if (data == NULL || xoff == NULL || hc == NULL || spec == NULL ||
-        panel == NULL || plan == NULL) {
+        panel == NULL || live == NULL || plan == NULL) {
         rc = fail_msg("out of memory");
         goto done;
     }
@@ -363,8 +367,9 @@ int gb_tool_dispersion(int argc, char **argv)
             if (k == 0)                 { re = hc[0];        im = 0.0; }
             else if (2 * k == nfft)     { re = hc[nfft - 1]; im = 0.0; }
             else { re = hc[2 * k - 1]; im = hc[2 * k]; }
+            mag = sqrt(re * re + im * im);
+            if (mag > 0.0) live[k - kmin]++;
             if (norm) {
-                mag = sqrt(re * re + im * im);
                 if (mag > 0.0) { re /= mag; im /= mag; }
                 else           { re = 0.0;  im = 0.0;  }
             }
@@ -373,7 +378,13 @@ int gb_tool_dispersion(int argc, char **argv)
         }
     }
 
-    /* the transform: for each velocity undo the moveout and sum */
+    /* the transform: for each velocity undo the moveout and sum. under
+     * norm=y the sum is over the traces live at the bin, so it is
+     * divided by their count, never by n2: a dead trace adds nothing
+     * (the 2026-09-26 review, 4.3; park, miller and xia 1998). */
+    live_min = n2;
+    for (k = 0; k < nk; k++)
+        if (live[k] < live_min) live_min = live[k];
     dv = (vmax - vmin) / (double)(nv - 1);
     for (iv = 0; iv < nv; iv++) {
         double c = vmin + iv * dv;
@@ -391,8 +402,13 @@ int gb_tool_dispersion(int argc, char **argv)
                 sr += re * cs - im * sn;
                 si += re * sn + im * cs;
             }
-            panel[(int64_t)iv * nk + (k - kmin)] =
-                (float)(sqrt(sr * sr + si * si) / (double)n2);
+            {
+                const int cnt = norm ? live[k - kmin] : n2;
+
+                panel[(int64_t)iv * nk + (k - kmin)] = cnt > 0
+                    ? (float)(sqrt(sr * sr + si * si) / (double)cnt)
+                    : 0.0f;
+            }
         }
     }
     if (fnorm) {
@@ -424,7 +440,8 @@ int gb_tool_dispersion(int argc, char **argv)
         snprintf(unit_buf, sizeof unit_buf, "1/%s", ax1.unit);
         oax.unit = unit_buf;
     }
-    if (gb_axis_set(out, 1, oax, &e) != 0) {
+    if (gb_axis_set(out, 1, oax, &e) != 0 ||
+        gb_put_int(out, KEY_LIVE, live_min, &e) != 0) {
         rc = gbcli_fail("dispersion", &e);
         goto done;
     }
@@ -457,6 +474,7 @@ done:
     free(hc);
     free(spec);
     free(panel);
+    free(live);
     if (plan) destroy_rfft_plan(plan);
     gb_close(in, &e);
     gb_close(xf, &e);

@@ -111,15 +111,19 @@ def main():
     pick = v[p.argmax(0)]
     gb.write('gr.rsf', np.stack([ricker(t - 0.5 + xx / c0) for xx in x]), ax)
     gb.run('dispersion', *grid, 'gr.rsf', 'pr.rsf')
-    pr, _ = gb.read('pr.rsf')
+    pr, fr = gb.read('pr.rsf')
+    ## the panel divides by the traces present (review 4.3), and the
+    ## reversed gather's far traces are exact zeros, so its not-imaged
+    ## bound 0.7 on the old n2 scale is 0.7 n2 / live on the new one
+    live = int(float(fr.header.get('dispersion_live', nx)))
     gb.write('xn.rsf', -x, [gb.axis(nx, 1.0, 0.0, None, 'm')])
     gb.run('dispersion', *grid, 'x=xn.rsf', 'g.rsf', 'pn.rsf')
     pn, _ = gb.read('pn.rsf')
     gb.write('x0.rsf', np.zeros(nx), [gb.axis(nx, 1.0, 0.0, None, 'm')])
     rc, err = gb.run('dispersion', *grid, 'x=x0.rsf', 'g.rsf', 'p0.rsf')
-    ok = (np.abs(pick - c0).max() < 1e-6 and p.max(0).min() > 1 - 1e-6 and pr.max(0).max() < 0.7
+    ok = (np.abs(pick - c0).max() < 1e-6 and p.max(0).min() > 1 - 1e-6 and pr.max(0).max() < 0.7 * nx / live
           and np.abs(pn - p).max() < 1e-6 and rc != 0)
-    return verdict(ok, f'dispersion on a time-domain Ricker plane wave at {c0:.0f} m/s: picks {pick.min():.1f}..{pick.max():.1f}, coherence at the peak {p.max(0).min():.6f}; reversed wave peak coherence {pr.max(0).max():.3f} (not imaged); negative offsets equal positive to {np.abs(pn-p).max():.1e}; all-zero offsets refused {rc != 0}')
+    return verdict(ok, f'dispersion on a time-domain Ricker plane wave at {c0:.0f} m/s: picks {pick.min():.1f}..{pick.max():.1f}, coherence at the peak {p.max(0).min():.6f}; reversed wave peak coherence {pr.max(0).max():.3f} over {live} live traces (not imaged below {0.7 * nx / live:.3f}); negative offsets equal positive to {np.abs(pn-p).max():.1e}; all-zero offsets refused {rc != 0}')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,18 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
+Updated 2026-09-26 08:30 MDT
+
+**Change of 2026-09-26 08:30 MDT, the 2026-09-26 review's 4.3 (N13): the
+coherence is over the traces present.** `dispersion` divided the
+whitened sum by $n_2$ with dead traces included, so a gather with
+empty offset bins could not reach one: 0.5 with 12 of 24 traces
+dead, 0.167 with 20, and 0.115 on the WA DNR synthetic's 15 filled
+bins of 131. Under `norm=y` it now divides by the traces whose
+spectrum is nonzero at that frequency (sect. 2), writes the fewest
+at any frequency as `dispersion_live=`, and the noise floor
+`pickpanel`'s `qmin=` is checked against is $1/\sqrt{m}$ for that
+count $m$, not $1/\sqrt{n_2}$. `norm=n` is unchanged.
+
 **Change of 2026-09-24 22:17 MDT, D1 ruled: the default serves
 the passive case.** `dispersion` no longer folds a two-sided
 gather silently. Where the offsets carry both signs, `side=` is
@@ -60,18 +73,24 @@ traces at the same offset, is refused.
 The transform (Park, Miller and Xia 1998):
 
 $$U_j(\omega) = \sum_t u_j(t)\,e^{-i\omega t}\,\Delta t, \qquad
-A(\omega, c) = \frac{1}{n_2}\left|\sum_j
+A(\omega, c) = \frac{1}{m(\omega)}\left|\sum_{j:\,|U_j(\omega)| > 0}
 \frac{U_j(\omega)}{|U_j(\omega)|}\,e^{+i\omega |x_j| / c}\right|,$$
 
-so a mode travelling at $c$ has its per-trace phase ramps undone
-and sums to one, and everything else sums to less. With the
+with $m(\omega)$ the count of traces whose spectrum is nonzero at
+$\omega$ (changed 2026-09-26, the 2026-09-26 review's 4.3; it was
+$n_2$, dead traces included), so a mode travelling at $c$ has its
+per-trace phase ramps undone and sums to one over the traces
+present, and everything else sums to less. The fewest $m(\omega)$
+over the band is written to the output header as
+`dispersion_live=`. With the
 forward transform's $e^{-i\omega t}$ sign, a delay of $|x|/c$
 carries $e^{-i\omega |x|/c}$ and the compensating factor is
 $e^{+i\omega|x|/c}$; pinned here so the sign is never rediscovered.
 `norm=y` (default) divides each trace's spectrum by its magnitude,
 Park's whitening, which makes the panel a coherence in $[0, 1]$;
 `norm=n` keeps the amplitudes and the panel is then in the data's
-units. A bin where $|U_j| = 0$ contributes nothing under either.
+units, and its sum is divided by $n_2$. A bin where $|U_j| = 0$
+contributes nothing under either.
 `fnorm=y` (default n) divides each frequency row by its maximum,
 the display convention of MASWaves, for a panel to look at rather
 than to pick from (the picker wants the unnormalised one).
@@ -164,7 +183,10 @@ examples, in ci with the first commit:
   peaks below one, so the dispersive gather cannot assert it);
   `x=` with the same offsets equals
   the axis-2 route exactly; `norm=n` scales with the data;
-  negative offsets give the same panel as their magnitudes.
+  negative offsets give the same panel as their magnitudes. Added
+  2026-09-26 (the 2026-09-26 review's 4.3): a time-domain Ricker
+  plane wave at 300 m/s on 24 traces with 12 or 20 of them dead
+  peaks at one at 300 m/s, and `dispersion_live=` reads 12 or 4.
 - **S2, `pickpanel`**: on S1's panel the curve equals $c(f)$ within
   one bin; with a second, weaker mode added the corridor keeps the
   first; `qmin=` ends the curve where the panel dies; the zero
@@ -431,7 +453,12 @@ maintainers are the authors of the usage papers.
   a panel with `norm=n` does, where the values are not a coherence
   and no floor of this kind exists. Companion to D3 note 1: a
   guided maximum wanders on a weak panel, and this is the
-  parameter that is supposed to stop it.
+  parameter that is supposed to stop it. **Note of 2026-09-26**:
+  the panel now divides by the traces live at each frequency (sect.
+  2), so the floor is $1/\sqrt{m}$ for the live count $m$, which
+  `dispersion_live=` gives; the WA DNR numbers above were read on
+  the old scale and want measuring again. The decision itself is
+  unchanged and still open.
 
 - **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
   correlator's precedent. Needs a ruling before its spec.

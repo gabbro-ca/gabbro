@@ -3400,6 +3400,35 @@ def test_dispersion(build, work):
     p = run(build, 'dispersion', 'vmin=200', 'vmax=400', src, out=out)
     check('dispersion refuses a missing nv=', p.returncode != 0)
 
+    ## the 2026-09-26 review's 4.3 (N13), independent of the transform's
+    ## loop: a time-domain Ricker plane wave at 300 m/s on 24 traces with
+    ## the last 12 or 20 dead. the coherence of the traces present is one
+    ## at c0 whatever the dead count (Park, Miller and Xia 1998, the sum
+    ## over the traces present), and the header says how many were live
+    tt = np.arange(1024) * 0.004
+    xr = np.arange(24) * 10.0 + 20.0
+    q = (np.pi * 15.0 * (tt[None, :] - 0.5 - xr[:, None] / 300.0)) ** 2
+    rk = ((1.0 - 2.0 * q) * np.exp(-q)).astype('=f4')
+    for dead in (12, 20):
+        gd = rk.copy()
+        gd[24 - dead:] = 0.0
+        srcd = work / 'disp_dead.rsf'
+        write_input(srcd, gd, [rsf.Axis(1024, 0.004, 0.0, 'Time', 's'),
+                               rsf.Axis(24, 10.0, 20.0, 'Offset', 'm')])
+        p = run(build, 'dispersion', 'vmin=100', 'vmax=600', 'nv=501', 'fmin=5',
+                'fmax=30', srcd, out=out)
+        if p.returncode == 0:
+            pd_ = read_output(out)
+            live = rsf.RsfFile(out).header.get('dispersion_live')
+            check(f'dispersion 4.3 with {dead} of 24 traces dead the panel is one at c0',
+                  abs(float(pd_.max()) - 1.0) < 1e-5
+                  and np.all(np.abs(pd_.argmax(axis=0) * 1.0 + 100.0 - 300.0) <= 1.0),
+                  f'max {pd_.max():.6f}')
+            check(f'dispersion 4.3 the header counts the {24 - dead} live traces',
+                  live is not None and int(float(live)) == 24 - dead, repr(live))
+        else:
+            check(f'dispersion 4.3 runs with {dead} dead traces', False, p.stderr)
+
     ## S2: the picker on this panel, then with a weaker second mode
     pk  = work / 'disp_pick.rsf'
     qo  = work / 'disp_q.rsf'
