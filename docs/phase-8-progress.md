@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 12:20 MDT
+Updated 2026-09-26 15:48 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,35 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 15:48 MDT: the follow-ups after the review response
+
+The maintainer asked for items 1 to 6 of the response's "what is
+next" before a Wendian run. Core `main` is at 311e52f.
+
+- **Item 1.** Core tag `pin-2026-09-26b` at 2785d74 (the maintainer's
+  push); gabbro-passive's `meta/CORE_PIN` names it (4f805dd), its dco
+  job runs the core's `check_commits.py` at the pin (bda033d), and it
+  runs the review's f18 to f20 (cc6bbad). All sit on gabbro-passive's
+  designated branch at c6417b5; passive `main` is still 50d1e20, so
+  the fast-forward, ci on the card (A7's zero-power cell, H5) and
+  rulings 9, 11 and 30 landed wait on it.
+- **Item 2.** n07 and the map above 2 Hz are diagnosed with no commit:
+  both are the pickers' pinned design, so both are rulings (triage
+  sect. 9b, rows 33 and 34, with the measured maps).
+- **Item 4.** `offgather`'s independent line, the review's fixtures in
+  `make check` and ci, the codegen probes in a scratch worktree;
+  `scale axis=0` unchanged, as its peers behave. Found on the way:
+  `gb_discard` deleted a refused output that was a device, which is how
+  this container lost `/dev/null`; fixed (4ac3c0a). `/dev/null` is
+  still a plain file here and needs the maintainer to recreate it.
+- **Item 5.** The four observations are the methods' behaviour, each
+  said in its README with an independent check (e582797; passive
+  f0a8d07 and ededd72); `raytomo` is a ruling (rows 35 and 36), and so
+  is windowing wa_dnr's panel to `pick.fmax` (row 37).
+- **Item 6.** The streaming rewrites of `clip`, `gain`, `agc`,
+  `eventmask` and `deburst` are in progress on `stream-tools`.
+- **Item 3,** the Part 3 report, follows item 6.
 
 ## 2026-09-26 12:20 MDT: the core rulings merged, a core tag wanted
 
