@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fc1a873` (2026-09-26) Merge followup-docs: the stale records corrected by dated notes
 - `a7495f0` (2026-09-26) docs: the records the ADR backfill found stale, corrected by dated notes
 - `3ef8872` (2026-09-26) docs: the triage records ruling 3, the recommendation taken
 - `e402ad2` (2026-09-26) docs: the triage records the maintainer's rulings on its thirty-two items
