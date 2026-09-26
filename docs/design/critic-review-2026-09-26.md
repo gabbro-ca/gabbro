@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 11:14 MDT
+Updated 2026-09-26 11:25 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -259,6 +259,15 @@ Corrections to the review, found while landing batch 2:
   18.7 percent at 2.03 Hz, since a cycle there (134 m/s) is inside
   the fallback's early-exit tolerance of 0.4 km/s RMS. Tier 2 is
   the maintainer's pinned design, so the fix is a ruling (sect. 9).
+
+*Corrected 2026-09-26 11:25 MDT:* the tier 2 diagnosis above does not hold. On
+the 10.5 km pair the reference-seeded tier 2 picker returns no picks at
+any preset or step, with 8 s or 16 s of lag, so its early exit is never
+reached; the curve comes from the flat 2.0 km/s seed, chosen by a score
+whose RMS is in km/s, then refined toward its own picks. Ruling 17
+(landed, 242fc89) is right on its own terms and cannot reach this
+case; ruling 18's gate (ccf219b) cut that pair from 40 to 38 columns.
+Why the seeded picker finds nothing there is open.
 - **n04 assumed one fix.** It read the output of a run that the
   landed fix (refusing coincident receivers, the safer of the two
   this triage named) now refuses; it accepts a refusal by name
@@ -496,15 +505,15 @@ are recorded here as given, with what follows from each.
 | 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED, to land |
 | 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs to land, the required checks are a repository setting |
 | 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED, the rename to land |
-| 12 | first review 3.8, `eventmask` under D8 | the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes | RULED, to land |
+| 12 | first review 3.8, `eventmask` under D8 | the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes | RULED; LANDED (0a27fc9) |
 | 13 | first review 4.9, `esize` versus `data_format` | refuse the disagreement on both sides | RULED; LANDED (both readers refuse it by name, checked 2026-09-26) |
-| 14 | D6's floor, a noise pair at the default `jump=` | not dropped automatically: a user-set parameter rather than a hard 0.5 | RULED (against the recommendation), to land |
+| 14 | D6's floor, a noise pair at the default `jump=` | not dropped automatically: a user-set parameter rather than a hard 0.5 | RULED; LANDED (27f0468) |
 | 15 | `pickdisp`'s quality window | keep it fixed | RULED; no change |
 | 16 | `sigmin=50` | keep the default; a flow with an accurate reference lowers it | RULED; no change |
-| 17 | tier 2's early exit at 0.4 km/s RMS | scale it to half the local cycle jump | RULED, to land |
-| 18 | no gate compares the group arrival with the lag axis | unpick a column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said | RULED, to land |
+| 17 | tier 2's early exit at 0.4 km/s RMS | scale it to half the local cycle jump | RULED; LANDED (242fc89) |
+| 18 | no gate compares the group arrival with the lag axis | unpick a column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said | RULED; LANDED (ccf219b) |
 | 19 | `bandpass` and `filter` default to `pad=n` | keep the default; flows set `pad=y` after `detrend` | RULED; no change |
-| 20 | `raytomo`'s default `epsmode` | make `lcurve` the default now that the sweep reaches the corner | RULED, to land |
+| 20 | `raytomo`'s default `epsmode` | make `lcurve` the default now that the sweep reaches the corner | RULED; LANDED (f9a55f2) |
 | 21 | `hitsout=`'s flag for a clamped cell | keep it | RULED; no change |
 | 22 | `dispersion norm=n` divides by $n_2$ | the live count there too | RULED, to land |
 | 23 | `dispersion side=`'s name | `offsets=`, with `side=` kept as an alias | RULED, to land |

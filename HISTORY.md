@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c80a59e` (2026-09-26) Merge rulings-picks: rulings 12, 14, 17, 18, 20 and the stale spec records
 - `3ec8daa` (2026-09-26) Merge adr-0049-rename: norm=whiten, as ruled
 - `4593d0f` (2026-09-26) docs: ADR 0049 records the rename of norm=coherency to norm=whiten, as ruled
 - `4f30a47` (2026-09-26) docs: the stale spec records the ADR backfill found, corrected by dated notes
