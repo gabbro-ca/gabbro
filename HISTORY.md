@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `15d2ac0` (2026-09-26) slurm: the job manifest carries the planned inputs, and the worker holds the task to them
 - `cb83aba` (2026-09-26) orphans: --remove reads every header first, and deletes only with --yes
 - `204b7ee` (2026-09-26) flow: the identity walk follows any file that is not the environment
 - `e402ad2` (2026-09-26) docs: the triage records the maintainer's rulings on its thirty-two items

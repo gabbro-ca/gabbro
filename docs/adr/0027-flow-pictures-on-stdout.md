@@ -8,7 +8,7 @@ item 5, `docs/phase-4-handoff.md` sect. 4 and 5 item 1,
 `docs/phase-6-handoff.md` sect. 2, `PLAN.md` sect. 6.6, ADR 0010
 (addendum, `gb lineage`)
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:05 MDT
 
 Backfilled on 2026-09-26 from `docs/phase-3-review.md` sect. 8
 item 5 ("Amended, twice, and the packet's proposal is dead") and the
@@ -51,3 +51,17 @@ of phase 4 "because long flows are expected".
   `gb plan` does write into the cache, absorbing pending records and
   inserting fingerprint rows; whether the rule names the cache
   directory as its one exception is a ruling still pending.
+
+## Amendment, 2026-09-26 11:05 MDT: the cache directory is the one place `gb plan` writes
+
+Ruled by the maintainer (`docs/design/critic-review-2026-09-26.md`
+sect. 9a item 3, E19): the rule names the work directory's cache
+(`.gabbro/`, or `--workdir`) as its one exception. `gb plan` absorbs
+the pending records cluster workers leave there, consuming them, and
+inserts fingerprint rows into `cache.db`; it writes nothing else, no
+picture, no sidecar, nothing in the flow directory outside the cache.
+Absorbing stays, because a read-only plan would report queued work
+that has completed as missing. `tests/flow/test_slurm.py` holds the
+rule: the flow directory, less the work directory, is byte for byte
+the same after a plan that absorbs, under `.gabbro/` and under
+`--workdir`.

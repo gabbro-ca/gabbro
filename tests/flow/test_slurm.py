@@ -42,6 +42,7 @@ scripts that record their argv and hand back counting jobids.
     tests/flow/test_slurm.py
 '''
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -180,6 +181,25 @@ def build(f):
     f.map('out/{i}.txt', raws, pipeline=[('pass', {})], name='cp')
     f.run('all.txt', inputs=raws, pipeline=[('pass', {})])
 '''
+
+
+def tree_state(top, skip):
+    '''every path under top but the directory skip, with the digest and
+    mtime of every file: what a verb that may write only inside skip
+    is held to.'''
+    out = {}
+    for dirpath, dirnames, files in os.walk(top):
+        rel = Path(dirpath).relative_to(top)
+        if rel == Path('.'):
+            dirnames[:] = [d for d in dirnames if d != skip]
+        for d in dirnames:
+            out[f'{rel / d}/'] = None
+        for f in files:
+            q  = Path(dirpath) / f
+            st = q.stat()
+            out[str(rel / f)] = (hashlib.blake2b(q.read_bytes()).hexdigest(),
+                                 st.st_mtime_ns)
+    return out
 
 
 def map_dir(root, tag):
@@ -711,6 +731,29 @@ def body(root):
     check('the record lands under its key',
           len(list(Path('.gabbro/pending').glob('*.json'))) == 1
           and not list(Path('.gabbro/pending').glob('.*.tmp')))
+
+    ## gb plan writes into the work directory and nowhere else (review
+    ## 2026-09-26, E19, as ruled): it absorbs the pending records and
+    ## inserts fingerprint rows there, and the flow directory outside
+    ## it is byte for byte what it was, under .gabbro and --workdir.
+    env = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    for wd in ('.gabbro', 'cachedir'):
+        work, flowfile = fresh(root, f'planwrites{wd}')
+        load_flow(flowfile, wd)
+        for name in ('a', 'b', 'c', 'd'):
+            worker(flowfile, wd, name)
+        before = tree_state(work, wd)
+        p = subprocess.run([sys.executable, '-B', '-m', 'gabbro.flow.cli',
+                            'plan', '--workdir', wd], cwd=work, env=env,
+                           capture_output=True, text=True)
+        check(f'gb plan --workdir {wd} absorbs the pending records',
+              p.returncode == 0 and '0 of 4 task(s) would run' in p.stdout
+              and not list((work / wd / 'pending').glob('*.json')),
+              p.stdout + p.stderr)
+        after = tree_state(work, wd)
+        check(f'gb plan writes nothing outside {wd}', after == before,
+              repr(sorted(k for k in set(before) | set(after)
+                          if before.get(k) != after.get(k))))
 
     ## the module entry point, as a job script would call it.
     work, flowfile = fresh(root, 'entry')
