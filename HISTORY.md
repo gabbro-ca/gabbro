@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2a7b2cd` (2026-09-26) check_hardcoded_name: the temporary CLAUDE.md is allowed, as check_no_m8r allows it
 - `202d20d` (2026-09-26) tests/reviews: n04 accepts the coincident pair refused by name
 - `b2addd5` (2026-09-26) docs: phase 8 progress opens; record the ADR merge in HISTORY
 - `2348603` (2026-09-26) Merge phase8-adr: forty-four ADRs backfilled from phases 0 to 7 and their inventory
