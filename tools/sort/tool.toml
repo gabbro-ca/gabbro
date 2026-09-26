@@ -46,7 +46,7 @@ doc    = "the data; stdin when no file is named. run dd first for anything else"
 [[example]]
 title   = "Sort a whole file, largest first"
 cmd     = "{gb}spike n1=4 k1=2 mag=3 | {gb}sort | {gb}disfil"
-expect  = "3            0            0            0"
+expect  = "0:             3            0            0            0"
 
 [[param]]
 name = "order"

@@ -44,7 +44,7 @@ gbspike n1=100 d1=0.004 | gbin
 prints:
 
 ```
-n1=100         d1=0.004
+n1=100         d1=0.004       o1=0          label1="Time" unit1="s"
 ```
 
 **A chunkstore answers the same question in the same shape**
@@ -56,7 +56,7 @@ gbspike n1=6 n2=4 pack=y > c.rsf && gbconvert from=rsf to=zarr c.rsf c.zarr chun
 prints:
 
 ```
-zarr v3 array, chunks of 3x2
+zarr v3 array, chunks of 3x2 (bytes,zstd)
 ```
 
 Every tool also takes the universal options (`gbin --help` lists them); `gbin --describe` emits this whole reference as json, `gb doc in` prints it.

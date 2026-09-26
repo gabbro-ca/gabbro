@@ -46,6 +46,7 @@ The self-test copies the tree, breaks it four ways, and asserts each
 break is caught; a check that cannot fail is worse than none.
 '''
 import argparse
+import re
 import hashlib
 import shutil
 import sys
@@ -125,9 +126,10 @@ def check_tree(tp_root, notice_text):
         for extra in sorted(on_disk - set(listed)):
             problems.append(f'{rel}/{extra}: on disk but not in the manifest')
         name = up.get('name')
-        if name and name.lower() not in notice_text.lower():
-            problems.append(f'{rel}: NOTICE does not name {name}; the licence '
-                            f'obliges the attribution')
+        if name and not re.search(rf'(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])',
+                                  notice_text, re.IGNORECASE):
+            problems.append(f'{rel}: NOTICE does not name {name} as a word; '
+                            f'the licence obliges the attribution')
     return problems, ntrees, nfiles
 
 

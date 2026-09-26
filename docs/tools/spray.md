@@ -44,7 +44,7 @@ gbspike n1=2 | gbspray axis=2 n=3 | gbin
 prints:
 
 ```
-n2=3
+n2=3           d2=1           o2=0
 ```
 
 Every tool also takes the universal options (`gbspray --help` lists them); `gbspray --describe` emits this whole reference as json, `gb doc spray` prints it.

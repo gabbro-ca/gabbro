@@ -47,6 +47,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import cliargs
 from ..io import rsf
 from . import seislib_pick as sp
 
@@ -59,23 +60,9 @@ def fail(msg):
 
 
 def parse_args(argv):
-    opt, pos = {}, []
-    k = 0
-    while k < len(argv):
-        tok = argv[k]
-        if tok in ('-i', '--input'):
-            k += 1
-            opt['input'] = argv[k] if k < len(argv) else fail(f'{tok} needs a file')
-        elif tok in ('-o', '--output'):
-            k += 1
-            opt['out'] = argv[k] if k < len(argv) else fail(f'{tok} needs a file')
-        elif '=' in tok and tok[0].isalpha():
-            name, _, val = tok.partition('=')
-            opt[name] = val
-        else:
-            pos.append(tok)
-        k += 1
-    return opt, pos
+    '''the C front end's grammar, bound once for every python tool
+    (gabbro.cliargs); the tool has no bool parameters of its own.'''
+    return cliargs.parse_args(argv, fail=fail)
 
 
 def getf(opt, name, default=None):
@@ -99,17 +86,8 @@ def geti(opt, name, default):
 
 
 def stamp(opt, inputs):
-    '''the history line the C tools write: params with = turned to :.'''
-    ver = os.environ.get('GB_TOOL_VERSION', '0.0.0')
-    parts = [f'# {PROG} {ver}']
-    for name, val in opt.items():
-        if name in ('input', 'output', 'out'):
-            continue
-        parts.append(f'{name}:{val}'.replace('=', ':'))
-    if inputs:
-        parts.append('<')
-        parts += [str(p) for p in inputs]
-    return ' '.join(parts)
+    '''the history line the C tools write, with their skip list.'''
+    return cliargs.stamp(PROG, opt, inputs)
 
 
 def _open_input(name, scratch):
@@ -446,7 +424,7 @@ def main(argv):
         pack = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
         files = [opt['input']] if opt.get('input') else []
         files += pos
-        out = opt.get('out')
+        out = opt.get('out', opt.get('output'))
         if out is None and len(files) > 1:
             out = files.pop()
         if len(files) > 1:

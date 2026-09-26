@@ -72,7 +72,7 @@ def run(*argv):
 
 
 def build_su(path, ntraces=3, ns=5, little=False, ns_override=None,
-             junk=False):
+             junk=False, dt=2000):
     '''an SU file from struct.pack alone.'''
     bo = '<' if little else '>'
     out = bytearray()
@@ -84,7 +84,7 @@ def build_su(path, ntraces=3, ns=5, little=False, ns_override=None,
         hdr[114:116] = struct.pack(bo + 'h',
                                    ns if ns_override is None
                                    else ns_override[t])
-        hdr[116:118] = struct.pack(bo + 'h', 2000)
+        hdr[116:118] = struct.pack(bo + 'H', dt)
         hdr[108:110] = struct.pack(bo + 'h', 40)
         if junk:
             hdr[234] = 5
@@ -152,8 +152,8 @@ def main():
                                  np.zeros((0, 5), np.float32)),
                 'no traces', 'no traces')
         refuses(lambda: su.write(tmp / 'w.su',
-                                 np.zeros((1, 40000), np.float32)),
-                'ns too large', 'two-byte ns')
+                                 np.zeros((1, 70000), np.float32)),
+                'ns too large', 'unsigned ns')
 
         ## the converter: su to rsf to su, byte-identical, and the
         ## time axis from the dt and delrt rows.
@@ -197,6 +197,48 @@ def main():
         rc, err = run('from=su', 'to=rsf', str(path), str(tmp / 'x.rsf'))
         check(rc == 1 and 'hdr=' in err,
               f'hdr demanded: rc={rc}, {err.strip()!r}')
+
+        ## dt and ns are unsigned in SU's published header: dt=40000
+        ## (40 ms) reads as d1=0.04 s and writes back as dt=40000,
+        ## where a signed read gave -25536 and "states no sample
+        ## interval" (the 2026-09-26 review, F3). an interval the two
+        ## bytes cannot hold is refused by name, never written as 0.
+        u = tmp / 'u.su'
+        build_su(u, dt=40000)
+        ucube = tmp / 'u.rsf'
+        rc, err = run('from=su', 'to=rsf', 'hdr=none', str(u), str(ucube),
+                      'pack=y')
+        check(rc == 0, f'dt=40000 refused: {err.strip()!r}')
+        check(rc == 0 and abs(rsf.open(ucube).axes[0].d - 0.04) < 1e-12,
+              'dt=40000 did not read as 0.04 s')
+        uback = tmp / 'u_back.su'
+        rc, err = run('from=rsf', 'to=su', 'hdr=none', str(ucube),
+                      str(uback))
+        check(rc == 0 and su.open(uback).headers[0, 39] == 40000,
+              f'dt=40000 not written back: rc={rc} {err.strip()!r}')
+        wide = tmp / 'wide.rsf'
+        with rsf.create(wide, axes=[rsf.Axis(5, 0.07, 0.0), rsf.Axis(3)],
+                        pack=True) as w:
+            w.array[:] = 1.0
+        rc, err = run('from=rsf', 'to=su', 'hdr=none', str(wide),
+                      str(tmp / 'wide.su'))
+        check(rc == 1 and 'does not fit the two-byte unsigned dt' in err,
+              f'd1=0.07 s not refused by name: rc={rc} {err.strip()!r}')
+
+        ## the byte-order tie: ns=3840 big-endian reads ns=15
+        ## little-endian and both divide the file, so the second trace
+        ## decides (its ns equals the first's and its tracl follows);
+        ## a one-trace tie is refused until endian= is given (F10).
+        tie = tmp / 'tie.su'
+        build_su(tie, ntraces=3, ns=3840, little=False)
+        f = su.open(tie)
+        check(f.little is False and f.ns == 3840,
+              f'tie read as little={f.little} ns={f.ns}')
+        one = tmp / 'one.su'
+        build_su(one, ntraces=1, ns=2048, little=False)
+        refuses(lambda: su.open(one), 'one-trace tie', 'endian=')
+        check(su.open(one, endian='big').ns == 2048,
+              'endian=big did not break the one-trace tie')
 
     print(f'test_su: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0

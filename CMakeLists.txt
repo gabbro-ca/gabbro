@@ -48,6 +48,10 @@ gb_read_meta(cli_prefix GB_CLI_PREFIX)
 ## gets on disk, so the target is the library name with `lib` stripped.
 string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 
+## the version is src/cli/gbcli.h's GB_VERSION; this literal and
+## pyproject.toml's are held equal to it by scripts/check_version.py
+## in the policy gates, since neither cmake nor setuptools reads a C
+## header on its own.
 project(${GB_NAME} VERSION 0.0.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD          99)
@@ -116,3 +120,12 @@ configure_file(meta/modulefile.in ${CMAKE_BINARY_DIR}/modulefile @ONLY)
 install(FILES ${CMAKE_BINARY_DIR}/modulefile
         DESTINATION share/modulefiles/${GB_NAME}
         RENAME ${PROJECT_VERSION})
+
+## the licence texts travel with the binaries: NOTICE says pocketfft's
+## BSD text must be reproduced in a binary redistribution, so every
+## install lays down LICENSE, NOTICE and each vendored tree's licence
+## under share/doc/<name>/. the Makefile's install target does the
+## same; a change here belongs there too.
+install(FILES LICENSE NOTICE DESTINATION share/doc/${GB_NAME})
+install(DIRECTORY third_party/ DESTINATION share/doc/${GB_NAME}/third_party
+        FILES_MATCHING PATTERN "LICENSE*")

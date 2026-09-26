@@ -65,7 +65,7 @@ gbspike n1=4 | gbhistogram n1=2 min=3 max=1
 refuses with:
 
 ```
-min=3 is not below max=1
+histogram: min=3 is not below max=1
 ```
 
 Every tool also takes the universal options (`gbhistogram --help` lists them); `gbhistogram --describe` emits this whole reference as json, `gb doc histogram` prints it.

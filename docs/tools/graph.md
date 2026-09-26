@@ -41,13 +41,13 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A wavelet becomes a curve**
 
 ```sh
-gbwavelet n1=50 freq=25 d1=0.004 | gbgraph out=r.png && ls r.png
+gbwavelet n1=50 freq=25 d1=0.004 | gbgraph out=trace.png && ls trace.png
 ```
 
 prints:
 
 ```
-r.png
+trace.png
 ```
 
 **The picture is the product and must be named**
@@ -59,7 +59,7 @@ gbspike n1=9 | gbgraph
 refuses with:
 
 ```
-a picture file is the product
+graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)
 ```
 
 Every tool also takes the universal options (`gbgraph --help` lists them); `gbgraph --describe` emits this whole reference as json, `gb doc graph` prints it.

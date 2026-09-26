@@ -42,7 +42,7 @@ gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbinterleave axis=1 - b.rsf | gbdisfi
 prints:
 
 ```
-1            2            1            2            1
+0:             1            2            1            2            1
 ```
 
 Every tool also takes the universal options (`gbinterleave --help` lists them); `gbinterleave --describe` emits this whole reference as json, `gb doc interleave` prints it.

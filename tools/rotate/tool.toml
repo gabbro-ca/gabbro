@@ -45,7 +45,7 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Rotate axis 1 by one sample"
 cmd     = "{gb}spike n1=4 k1=1 | {gb}rotate rot1=1 | {gb}disfil"
-expect  = "0            1            0            0"
+expect  = "0:             0            1            0            0"
 
 [[param]]
 name = "rot1"

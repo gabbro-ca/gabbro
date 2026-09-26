@@ -48,6 +48,7 @@ holding the result to the hand-maintained source lists around it.
 '''
 import argparse
 import keyword
+import re
 import sys
 import tomllib
 from pathlib import Path
@@ -77,18 +78,61 @@ def fail(msg):
     sys.exit(1)
 
 
+## a name the cli grammar can bind (gbcli.c); a default is a string,
+## either prose describing what is derived ("the input's n1") or a
+## literal that must parse as the parameter's type.
+NAME_RE  = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+INT_RE   = re.compile(r'[+-]?[0-9]+')
+NUM_RE   = re.compile(r'[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
+BOOLS    = {'y', 'n', 'yes', 'no', 'true', 'false', '1', '0'}
+
+
+def default_ok(ptype, default):
+    '''does a default parse as its type? prose (anything that is not
+    number-shaped) documents a derived default and is not parsed.'''
+    if ptype == 'bool':
+        return default in BOOLS
+    if ptype == 'int':
+        return bool(INT_RE.fullmatch(default)) or not NUM_RE.fullmatch(default)
+    if ptype == 'float':
+        if NUM_RE.fullmatch(default):
+            return True
+        try:
+            float(default)
+            return False                # a spelling float() takes but the cli does not
+        except ValueError:
+            return True                 # prose
+    return True
+
+
 def load_params(table, where):
-    out = []
+    out  = []
+    seen = set()
     for p in table.get('param', []):
         for key in ('name', 'type', 'doc'):
             if key not in p:
                 fail(f'{where}: a param lacks {key!r}')
+        name = p['name']
+        if not isinstance(name, str) or not NAME_RE.fullmatch(name):
+            fail(f'{where}: param name {name!r} is not one the cli can '
+                 f'bind ([A-Za-z_][A-Za-z0-9_]*)')
+        if name in seen:
+            fail(f'{where}: param {name!r} is declared twice')
+        seen.add(name)
         if p['type'] not in TYPES:
-            fail(f"{where}: param {p['name']!r} has unknown type "
+            fail(f"{where}: param {name!r} has unknown type "
                  f"{p['type']!r} (one of {sorted(TYPES)})")
-        if p['type'] == 'bool' and 'default' not in p:
-            fail(f"{where}: bool param {p['name']!r} needs a default")
-        out.append((p['name'], p['type'], p.get('default'), p['doc']))
+        default = p.get('default')
+        if p['type'] == 'bool' and default is None:
+            fail(f"{where}: bool param {name!r} needs a default")
+        if default is not None:
+            if not isinstance(default, str):
+                fail(f'{where}: param {name!r} default {default!r} is a toml '
+                     f'{type(default).__name__}; write it as a string')
+            if not default_ok(p['type'], default):
+                fail(f"{where}: param {name!r} default {default!r} does not "
+                     f"parse as {p['type']}")
+        out.append((name, p['type'], default, p['doc']))
     return out
 
 
@@ -96,9 +140,31 @@ def load_params(table, where):
 ## dispatches verbs before tool lookup, so the collision would shadow
 ## the tool silently. ADR 0010 reserves the flow verbs alongside the
 ## discovery verbs that predate it; ADR 0012 adds the cluster's
-## reporting verbs.
-RESERVED = {'plan', 'why', 'run', 'clean', 'status', 'cancel', 'resources',
-            'list', 'doc', 'find'}
+## reporting verbs; lineage and orphans joined the launcher later.
+## this is the one list: src/cli/main.c's flow_verbs table is held
+## to FLOW_VERBS by check_verbs, and the completion's verb list comes
+## from RESERVED, so a verb added in one place fails the build until
+## it is in the other.
+FLOW_VERBS      = ('plan', 'why', 'run', 'clean', 'status', 'cancel',
+                   'resources', 'lineage', 'orphans')
+DISCOVERY_VERBS = ('list', 'doc', 'find')
+RESERVED        = set(FLOW_VERBS) | set(DISCOVERY_VERBS)
+
+
+def check_verbs(root):
+    '''main.c dispatches exactly the verbs codegen reserves.'''
+    text = (root / 'src/cli/main.c').read_text()
+    m = re.search(r'flow_verbs\[\]\s*=\s*\{([^}]*)\}', text)
+    if m is None:
+        fail('src/cli/main.c: no flow_verbs[] table to hold to FLOW_VERBS')
+    c_verbs = set(re.findall(r'"([^"]+)"', m.group(1)))
+    if c_verbs != set(FLOW_VERBS):
+        fail(f'src/cli/main.c flow_verbs {sorted(c_verbs)} does not match '
+             f'codegen FLOW_VERBS {sorted(FLOW_VERBS)}; the lists must agree')
+    for verb in DISCOVERY_VERBS:
+        if not re.search(rf'strcmp\(argv\[1\],\s*"{verb}"\)', text):
+            fail(f'src/cli/main.c does not dispatch the reserved verb '
+                 f'{verb!r}; DISCOVERY_VERBS and main.c must agree')
 
 
 COUNTS  = {'none', 'one', 'one or none', 'one or more', 'two or more',
@@ -462,6 +528,13 @@ def gen_cmake(tools):
             + f'set(GB_TOOL_NAMES {names})\n')
 
 
+def cell(text):
+    '''a markdown table cell: a bar inside it would open a column. the
+    entity renders as a bar under GFM and CommonMark alike, and a
+    reader that counts bars to find the columns still finds four.'''
+    return text.replace('|', '&#124;')
+
+
 def gen_doc_md(t):
     name, params = t['name'], t['params']
     out = []
@@ -485,7 +558,7 @@ def gen_doc_md(t):
     out.append('|---|---|---|---|')
     for i in t['inputs']:
         out.append(f'| `{i["name"]}` | {i["count"]} | {i["format"]} | '
-                   f'{expand(i["doc"])} |')
+                   f'{cell(expand(i["doc"]))} |')
     out.append('')
     if params:
         out.append('## Parameters')
@@ -493,8 +566,8 @@ def gen_doc_md(t):
         out.append('| parameter | type | default | meaning |')
         out.append('|---|---|---|---|')
         for pname, ptype, pdef, pdoc in params:
-            dv = pdef if pdef is not None else '`-`'
-            out.append(f'| `{pname}=` | {ptype} | {dv} | {pdoc} |')
+            dv = cell(pdef) if pdef is not None else '`-`'
+            out.append(f'| `{pname}=` | {ptype} | {dv} | {cell(pdoc)} |')
         out.append('')
     if t['open']:
         out.append('Any other key is accepted; the text above says what '
@@ -546,7 +619,7 @@ def gen_docs_index(tools):
     return '\n'.join(out) + '\n'
 
 
-def gen_python(tools):
+def gen_python(tools, universal):
     out = [H.header(repo_root / f'python/{PKG_NAME}/tools/__init__.py',
                     'typed wrappers over the tool inventory, generated from '
                     'the tool.toml files.', extra=GENERATED_NOTE).rstrip('\n')]
@@ -554,11 +627,18 @@ def gen_python(tools):
     out.append('typed wrappers over the tool inventory, PLAN sect. 5.1.')
     out.append('')
     out.append('Each function checks its keyword arguments against the')
-    out.append("tool's declared parameters and returns the (name, params)")
-    out.append('pair the flow api and its pipelines consume; values pass')
-    out.append('through as given, booleans becoming y or n. Tools with')
-    out.append('open parameters (put, math) take extra keywords as-is.')
+    out.append("tool's declared parameters, by name and by type, and")
+    out.append('returns the (name, params) pair the flow api and its')
+    out.append('pipelines consume: an int or float parameter refuses a')
+    out.append('value of another type (a bool is never a number), a bool')
+    out.append('takes True, False or y/n and becomes y or n, a string')
+    out.append('passes through as given. The universal options (input,')
+    out.append('output, out, pack, verbose, binary) are accepted by every')
+    out.append('function. Tools with open parameters (put, math) take')
+    out.append('extra keywords as-is.')
     out.append("\'\'\'")
+    out.append('import numbers')
+    out.append('import re')
     out.append('')
     out.append('## the cli prefix from meta/project.toml: what a tool name')
     out.append('## becomes on disk (window -> the prefixed binary). the flow')
@@ -567,25 +647,63 @@ def gen_python(tools):
     out.append(f"CLI_PREFIX = '{CLI_PREFIX}'")
     out.append('')
     out.append('')
-    out.append('def _pack(name, kw, extra=None):')
-    out.append('    params = {}')
-    out.append('    for key, val in {**kw, **(extra or {})}.items():')
-    out.append('        if val is None:')
-    out.append('            continue')
+    out.append("_INT   = re.compile(r'[+-]?[0-9]+')")
+    out.append("_BOOLS = {'y', 'n', 'yes', 'no', 'true', 'false', '1', '0'}")
+    out.append('')
+    out.append('')
+    out.append('def _coerce(name, key, val, kind):')
+    out.append("    if kind == 'bool':")
     out.append('        if isinstance(val, bool):')
-    out.append("            val = 'y' if val else 'n'")
-    out.append('        params[key] = val')
+    out.append("            return 'y' if val else 'n'")
+    out.append('        if isinstance(val, str) and val in _BOOLS:')
+    out.append('            return val')
+    out.append("        raise TypeError(f'{name}(): {key}= is a bool, not {val!r}')")
+    out.append("    if kind not in ('int', 'float'):")
+    out.append('        return val')
+    out.append('    if isinstance(val, bool):')
+    out.append("        raise TypeError(f'{name}(): {key}= is {kind}, not a bool')")
+    out.append("    if kind == 'int':")
+    out.append('        if isinstance(val, numbers.Integral):')
+    out.append('            return int(val)')
+    out.append('        if isinstance(val, str) and _INT.fullmatch(val):')
+    out.append('            return int(val)')
+    out.append("        raise TypeError(f'{name}(): {key}= is an int, not {val!r}')")
+    out.append("    if kind == 'float':")
+    out.append('        if isinstance(val, numbers.Real):')
+    out.append('            return val')
+    out.append('        if isinstance(val, str):')
+    out.append('            try:')
+    out.append('                float(val)')
+    out.append('                return val')
+    out.append('            except ValueError:')
+    out.append('                pass')
+    out.append("        raise TypeError(f'{name}(): {key}= is a float, not {val!r}')")
+    out.append('    return val')
+    out.append('')
+    out.append('')
+    out.append('def _pack(name, kw, kinds, extra=None):')
+    out.append('    params = {}')
+    out.append('    for key, val in kw.items():')
+    out.append('        if val is not None:')
+    out.append('            params[key] = _coerce(name, key, val, kinds[key])')
+    out.append('    for key, val in (extra or {}).items():')
+    out.append('        if val is not None:')
+    out.append("            params[key] = ('y' if val else 'n') if isinstance(val, bool) else val")
     out.append('    return name, params')
+    ## the universal options every tool honours (src/cli/universal.toml),
+    ## less the three that end a run before any computation, and less
+    ## any the tool declares itself (the plot tools' out=).
+    uni = [p for p in universal if p[0] not in ('help', 'version', 'describe')]
     for t in tools:
-        name, summary, params, open_ = t['name'], t['summary'], t['params'], t['open']
+        name, summary, open_ = t['name'], t['summary'], t['open']
+        own    = {p[0] for p in t['params']}
+        params = t['params'] + [p for p in uni if p[0] not in own]
         ## a tool named like a python keyword gets the pep8 trailing
         ## underscore: the in tool becomes in_.
         fname = name + '_' if keyword.iskeyword(name) else name
         out.append('')
         out.append('')
-        if not params and not open_:
-            out.append(f'def {fname}():')
-        else:
+        if True:
             out.append(f'def {fname}(')
             if params:
                 out.append('    *,')
@@ -604,6 +722,9 @@ def gen_python(tools):
         for p in params:
             arg = p[0] + '_' if keyword.iskeyword(p[0]) else p[0]
             out.append(f"        '{p[0]}': {arg},")
+        out.append('    }, {')
+        for p in params:
+            out.append(f"        '{p[0]}': '{p[1]}',")
         out.append('    }' + (', extra)' if open_ else ')'))
     out.append('')
     return '\n'.join(out) + '\n'
@@ -671,6 +792,7 @@ def main():
     args = ap.parse_args()
 
     out_root  = Path(args.root).resolve() if args.root else repo_root
+    check_verbs(repo_root)
     tools     = load_tools(out_root)
     universal = load_universal()
 
@@ -692,7 +814,7 @@ def main():
         'docs/tools/index.md':  gen_docs_index(tools),
     }
     if not args.root:
-        targets[f'python/{PKG_NAME}/tools/__init__.py'] = gen_python(tools)
+        targets[f'python/{PKG_NAME}/tools/__init__.py'] = gen_python(tools, universal)
         targets['completions/gb.bash'] = gen_bash_completion(tools)
     for t in tools:
         targets[f'docs/tools/{t["name"]}.md'] = gen_doc_md(t)

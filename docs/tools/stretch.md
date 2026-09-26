@@ -70,7 +70,7 @@ gbspike n1=4 d1=1 o1=0 | gbstretch rule=log
 refuses with:
 
 ```
-rule=log needs an axis that starts after t=0
+stretch: rule=log needs an axis that starts after t=0
 ```
 
 ## References

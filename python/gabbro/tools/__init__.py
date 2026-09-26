@@ -27,11 +27,18 @@
 typed wrappers over the tool inventory, PLAN sect. 5.1.
 
 Each function checks its keyword arguments against the
-tool's declared parameters and returns the (name, params)
-pair the flow api and its pipelines consume; values pass
-through as given, booleans becoming y or n. Tools with
-open parameters (put, math) take extra keywords as-is.
+tool's declared parameters, by name and by type, and
+returns the (name, params) pair the flow api and its
+pipelines consume: an int or float parameter refuses a
+value of another type (a bool is never a number), a bool
+takes True, False or y/n and becomes y or n, a string
+passes through as given. The universal options (input,
+output, out, pack, verbose, binary) are accepted by every
+function. Tools with open parameters (put, math) take
+extra keywords as-is.
 '''
+import numbers
+import re
 
 ## the cli prefix from meta/project.toml: what a tool name
 ## becomes on disk (window -> the prefixed binary). the flow
@@ -40,14 +47,48 @@ open parameters (put, math) take extra keywords as-is.
 CLI_PREFIX = 'gb'
 
 
-def _pack(name, kw, extra=None):
-    params = {}
-    for key, val in {**kw, **(extra or {})}.items():
-        if val is None:
-            continue
+_INT   = re.compile(r'[+-]?[0-9]+')
+_BOOLS = {'y', 'n', 'yes', 'no', 'true', 'false', '1', '0'}
+
+
+def _coerce(name, key, val, kind):
+    if kind == 'bool':
         if isinstance(val, bool):
-            val = 'y' if val else 'n'
-        params[key] = val
+            return 'y' if val else 'n'
+        if isinstance(val, str) and val in _BOOLS:
+            return val
+        raise TypeError(f'{name}(): {key}= is a bool, not {val!r}')
+    if kind not in ('int', 'float'):
+        return val
+    if isinstance(val, bool):
+        raise TypeError(f'{name}(): {key}= is {kind}, not a bool')
+    if kind == 'int':
+        if isinstance(val, numbers.Integral):
+            return int(val)
+        if isinstance(val, str) and _INT.fullmatch(val):
+            return int(val)
+        raise TypeError(f'{name}(): {key}= is an int, not {val!r}')
+    if kind == 'float':
+        if isinstance(val, numbers.Real):
+            return val
+        if isinstance(val, str):
+            try:
+                float(val)
+                return val
+            except ValueError:
+                pass
+        raise TypeError(f'{name}(): {key}= is a float, not {val!r}')
+    return val
+
+
+def _pack(name, kw, kinds, extra=None):
+    params = {}
+    for key, val in kw.items():
+        if val is not None:
+            params[key] = _coerce(name, key, val, kinds[key])
+    for key, val in (extra or {}).items():
+        if val is not None:
+            params[key] = ('y' if val else 'n') if isinstance(val, bool) else val
     return name, params
 
 
@@ -56,12 +97,34 @@ def add(
     mode=None,
     scale=None,
     add=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Combine files element by element. see docs/tools/add.md.'''
     return _pack('add', {
         'mode': mode,
         'scale': scale,
         'add': add,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'mode': 'enum',
+        'scale': 'string',
+        'add': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -77,6 +140,12 @@ def agc(
     rect7=None,
     rect8=None,
     rect9=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Automatic gain control: divide by the rms in a sliding window. see docs/tools/agc.md.'''
     return _pack('agc', {
@@ -90,6 +159,29 @@ def agc(
         'rect7': rect7,
         'rect8': rect8,
         'rect9': rect9,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'level': 'float',
+        'rect1': 'int',
+        'rect2': 'int',
+        'rect3': 'int',
+        'rect4': 'int',
+        'rect5': 'int',
+        'rect6': 'int',
+        'rect7': 'int',
+        'rect8': 'int',
+        'rect9': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -97,11 +189,32 @@ def attr(
     *,
     want=None,
     json=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Report statistics over the values in a file. see docs/tools/attr.md.'''
     return _pack('attr', {
         'want': want,
         'json': json,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'want': 'enum',
+        'json': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -111,6 +224,12 @@ def bandpass(
     fhi=None,
     nlo=None,
     nhi=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Zero-phase Butterworth bandpass along axis 1. see docs/tools/bandpass.md.'''
     return _pack('bandpass', {
@@ -118,6 +237,23 @@ def bandpass(
         'fhi': fhi,
         'nlo': nlo,
         'nhi': nhi,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'flo': 'float',
+        'fhi': 'float',
+        'nlo': 'int',
+        'nhi': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -130,6 +266,12 @@ def beamsteer(
     fmax=None,
     ref=None,
     stack=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''The plane-wave dip spectrum of each window: semblance over a slowness grid. see docs/tools/beamsteer.md.'''
     return _pack('beamsteer', {
@@ -140,16 +282,56 @@ def beamsteer(
         'fmax': fmax,
         'ref': ref,
         'stack': stack,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'recs': 'string',
+        'pmax': 'float',
+        'np': 'int',
+        'fmin': 'float',
+        'fmax': 'float',
+        'ref': 'int',
+        'stack': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def cat(
     *,
     axis=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Concatenate files along an axis. see docs/tools/cat.md.'''
     return _pack('cat', {
         'axis': axis,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'axis': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -158,12 +340,34 @@ def clip(
     clip=None,
     lower=None,
     upper=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Clip amplitudes to a symmetric or one-sided range. see docs/tools/clip.md.'''
     return _pack('clip', {
         'clip': clip,
         'lower': lower,
         'upper': upper,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'clip': 'float',
+        'lower': 'float',
+        'upper': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -179,6 +383,12 @@ def convert(
     endian=None,
     d1=None,
     chunk=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Convert between storage formats, the pair named explicitly. see docs/tools/convert.md.'''
     return _pack('convert', {
@@ -192,28 +402,113 @@ def convert(
         'endian': endian,
         'd1': d1,
         'chunk': chunk,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'from': 'enum',
+        'to': 'enum',
+        'hdr': 'string',
+        'text': 'string',
+        'xtext': 'string',
+        'bin': 'string',
+        'format': 'int',
+        'endian': 'enum',
+        'd1': 'float',
+        'chunk': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
-def convolve():
+def convolve(
+    *,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
     '''Convolve each trace with a filter along axis 1. see docs/tools/convolve.md.'''
     return _pack('convolve', {
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def correlate(
     *,
     maxlag=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Cross-correlate traces along axis 1 onto a lag axis. see docs/tools/correlate.md.'''
     return _pack('correlate', {
         'maxlag': maxlag,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'maxlag': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
-def cp():
+def cp(
+    *,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
     '''Copy a file, header and binary. see docs/tools/cp.md.'''
     return _pack('cp', {
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -264,6 +559,12 @@ def cut(
     max7=None,
     max8=None,
     max9=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Zero a portion of a hypercube. see docs/tools/cut.md.'''
     return _pack('cut', {
@@ -312,6 +613,64 @@ def cut(
         'max7': max7,
         'max8': max8,
         'max9': max9,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'n1': 'int',
+        'n2': 'int',
+        'n3': 'int',
+        'n4': 'int',
+        'n5': 'int',
+        'n6': 'int',
+        'n7': 'int',
+        'n8': 'int',
+        'n9': 'int',
+        'f1': 'int',
+        'f2': 'int',
+        'f3': 'int',
+        'f4': 'int',
+        'f5': 'int',
+        'f6': 'int',
+        'f7': 'int',
+        'f8': 'int',
+        'f9': 'int',
+        'j1': 'int',
+        'j2': 'int',
+        'j3': 'int',
+        'j4': 'int',
+        'j5': 'int',
+        'j6': 'int',
+        'j7': 'int',
+        'j8': 'int',
+        'j9': 'int',
+        'min1': 'float',
+        'min2': 'float',
+        'min3': 'float',
+        'min4': 'float',
+        'min5': 'float',
+        'min6': 'float',
+        'min7': 'float',
+        'min8': 'float',
+        'min9': 'float',
+        'max1': 'float',
+        'max2': 'float',
+        'max3': 'float',
+        'max4': 'float',
+        'max5': 'float',
+        'max6': 'float',
+        'max7': 'float',
+        'max8': 'float',
+        'max9': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -320,12 +679,34 @@ def dd(
     type=None,
     form=None,
     data_format=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Convert between element types and forms. see docs/tools/dd.md.'''
     return _pack('dd', {
         'type': type,
         'form': form,
         'data_format': data_format,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'type': 'enum',
+        'form': 'enum',
+        'data_format': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -340,6 +721,12 @@ def deburst(
     ratio=None,
     niter=None,
     tol=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Bring each trace's envelope, or its spectral magnitude, down to a threshold. see docs/tools/deburst.md.'''
     return _pack('deburst', {
@@ -352,6 +739,28 @@ def deburst(
         'ratio': ratio,
         'niter': niter,
         'tol': tol,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'domain': 'enum',
+        'pct': 'float',
+        'thresh': 'float',
+        'clip': 'enum',
+        'back': 'enum',
+        'rect': 'int',
+        'ratio': 'float',
+        'niter': 'int',
+        'tol': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -361,6 +770,12 @@ def deco(
     gap=None,
     eps=None,
     ensemble=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Predictive deconvolution along axis 1. see docs/tools/deco.md.'''
     return _pack('deco', {
@@ -368,6 +783,23 @@ def deco(
         'gap': gap,
         'eps': eps,
         'ensemble': ensemble,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'nf': 'int',
+        'gap': 'int',
+        'eps': 'float',
+        'ensemble': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -382,6 +814,12 @@ def detrend(
     subtract=None,
     trendout=None,
     mem=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes. see docs/tools/detrend.md.'''
     return _pack('detrend', {
@@ -394,6 +832,28 @@ def detrend(
         'subtract': subtract,
         'trendout': trendout,
         'mem': mem,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'type': 'enum',
+        'knot': 'float',
+        'smooth': 'float',
+        'npass': 'int',
+        'conv': 'float',
+        'taper': 'float',
+        'subtract': 'bool',
+        'trendout': 'string',
+        'mem': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -404,6 +864,12 @@ def dip(
     niter=None,
     p0=None,
     pmax=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Estimate the local slope field by plane-wave destruction. see docs/tools/dip.md.'''
     return _pack('dip', {
@@ -412,6 +878,24 @@ def dip(
         'niter': niter,
         'p0': p0,
         'pmax': pmax,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'rect1': 'int',
+        'rect2': 'int',
+        'niter': 'int',
+        'p0': 'float',
+        'pmax': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -419,11 +903,32 @@ def disfil(
     *,
     number=None,
     count=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Print element values with their indices. see docs/tools/disfil.md.'''
     return _pack('disfil', {
         'number': number,
         'count': count,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'number': 'int',
+        'count': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -439,6 +944,12 @@ def dispersion(
     norm=None,
     fnorm=None,
     pad=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''A gather to a frequency by phase-velocity panel, the phase-shift transform. see docs/tools/dispersion.md.'''
     return _pack('dispersion', {
@@ -452,26 +963,89 @@ def dispersion(
         'norm': norm,
         'fnorm': fnorm,
         'pad': pad,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'vmin': 'float',
+        'vmax': 'float',
+        'nv': 'int',
+        'fmin': 'float',
+        'fmax': 'float',
+        'x': 'string',
+        'side': 'enum',
+        'norm': 'bool',
+        'fnorm': 'bool',
+        'pad': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def dix(
     *,
     inv=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Interval velocity from rms velocity, and back. see docs/tools/dix.md.'''
     return _pack('dix', {
         'inv': inv,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'inv': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def envelope(
     *,
     hilbert=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''The envelope of each trace, or its Hilbert quadrature. see docs/tools/envelope.md.'''
     return _pack('envelope', {
         'hilbert': hilbert,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'hilbert': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -482,6 +1056,12 @@ def eventmask(
     len=None,
     rect=None,
     maskout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Zero the loudest fraction of each window, judged by the stacked envelope. see docs/tools/eventmask.md.'''
     return _pack('eventmask', {
@@ -490,6 +1070,24 @@ def eventmask(
         'len': len,
         'rect': rect,
         'maskout': maskout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'pct': 'float',
+        'ramp': 'float',
+        'len': 'int',
+        'rect': 'int',
+        'maskout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -499,6 +1097,12 @@ def fft1(
     norm=None,
     n1=None,
     opt=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Fourier transform along axis 1: real in, complex half spectrum out, and back. see docs/tools/fft1.md.'''
     return _pack('fft1', {
@@ -506,6 +1110,23 @@ def fft1(
         'norm': norm,
         'n1': n1,
         'opt': opt,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'inv': 'bool',
+        'norm': 'enum',
+        'n1': 'int',
+        'opt': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -517,6 +1138,12 @@ def fft3(
     n=None,
     opt=None,
     shift=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Fourier transform along one axis of complex data, zero frequency in the middle, and back. see docs/tools/fft3.md.'''
     return _pack('fft3', {
@@ -526,6 +1153,25 @@ def fft3(
         'n': n,
         'opt': opt,
         'shift': shift,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'axis': 'int',
+        'inv': 'bool',
+        'norm': 'enum',
+        'n': 'int',
+        'opt': 'bool',
+        'shift': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -533,11 +1179,32 @@ def filter(
     *,
     f=None,
     a=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Shape the spectrum with a piecewise-linear amplitude response. see docs/tools/filter.md.'''
     return _pack('filter', {
         'f': f,
         'a': a,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'f': 'string',
+        'a': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -546,12 +1213,34 @@ def gain(
     tpow=None,
     epow=None,
     gpow=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Programmed gain along axis 1: t-power, exponential, and amplitude power. see docs/tools/gain.md.'''
     return _pack('gain', {
         'tpow': tpow,
         'epow': epow,
         'gpow': gpow,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'tpow': 'float',
+        'epow': 'float',
+        'gpow': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -562,6 +1251,11 @@ def graph(
     width=None,
     height=None,
     dpi=None,
+    input=None,
+    output=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Draw values against the axis-1 coordinate. see docs/tools/graph.md.'''
     return _pack('graph', {
@@ -570,6 +1264,22 @@ def graph(
         'width': width,
         'height': height,
         'dpi': dpi,
+        'input': input,
+        'output': output,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'out': 'string',
+        'title': 'string',
+        'width': 'float',
+        'height': 'float',
+        'dpi': 'int',
+        'input': 'string',
+        'output': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -582,6 +1292,11 @@ def grey(
     width=None,
     height=None,
     dpi=None,
+    input=None,
+    output=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Draw a hypercube as a grey-scale image. see docs/tools/grey.md.'''
     return _pack('grey', {
@@ -592,16 +1307,54 @@ def grey(
         'width': width,
         'height': height,
         'dpi': dpi,
+        'input': input,
+        'output': output,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'out': 'string',
+        'clip': 'float',
+        'cmap': 'string',
+        'title': 'string',
+        'width': 'float',
+        'height': 'float',
+        'dpi': 'int',
+        'input': 'string',
+        'output': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def headermath(
     *,
     expr=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Evaluate an expression over a table of trace headers. see docs/tools/headermath.md.'''
     return _pack('headermath', {
         'expr': expr,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'expr': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -610,22 +1363,64 @@ def histogram(
     n1=None,
     min=None,
     max=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Count every value of the input into bins. see docs/tools/histogram.md.'''
     return _pack('histogram', {
         'n1': n1,
         'min': min,
         'max': max,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'n1': 'int',
+        'min': 'float',
+        'max': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def in_(
     *,
     json=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Report the shape, format, and size of a file. see docs/tools/in.md.'''
     return _pack('in', {
         'json': json,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'json': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -633,21 +1428,62 @@ def inmo(
     *,
     v=None,
     vel=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Inverse normal moveout: put the hyperbolas back. see docs/tools/inmo.md.'''
     return _pack('inmo', {
         'v': v,
         'vel': vel,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'v': 'float',
+        'vel': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def interleave(
     *,
     axis=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Merge files plane by plane along an axis. see docs/tools/interleave.md.'''
     return _pack('interleave', {
         'axis': axis,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'axis': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -655,11 +1491,32 @@ def mask(
     *,
     min=None,
     max=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''One where a value is inside the bounds, zero outside. see docs/tools/mask.md.'''
     return _pack('mask', {
         'min': min,
         'max': max,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'min': 'float',
+        'max': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -712,6 +1569,12 @@ def math(
     unit7=None,
     unit8=None,
     unit9=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
     **extra
 ):
     '''Evaluate an expression over data and coordinates. see docs/tools/math.md.'''
@@ -763,6 +1626,66 @@ def math(
         'unit7': unit7,
         'unit8': unit8,
         'unit9': unit9,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'result': 'string',
+        'expr': 'string',
+        'n1': 'int',
+        'n2': 'int',
+        'n3': 'int',
+        'n4': 'int',
+        'n5': 'int',
+        'n6': 'int',
+        'n7': 'int',
+        'n8': 'int',
+        'n9': 'int',
+        'd1': 'float',
+        'd2': 'float',
+        'd3': 'float',
+        'd4': 'float',
+        'd5': 'float',
+        'd6': 'float',
+        'd7': 'float',
+        'd8': 'float',
+        'd9': 'float',
+        'o1': 'float',
+        'o2': 'float',
+        'o3': 'float',
+        'o4': 'float',
+        'o5': 'float',
+        'o6': 'float',
+        'o7': 'float',
+        'o8': 'float',
+        'o9': 'float',
+        'label1': 'string',
+        'label2': 'string',
+        'label3': 'string',
+        'label4': 'string',
+        'label5': 'string',
+        'label6': 'string',
+        'label7': 'string',
+        'label8': 'string',
+        'label9': 'string',
+        'unit1': 'string',
+        'unit2': 'string',
+        'unit3': 'string',
+        'unit4': 'string',
+        'unit5': 'string',
+        'unit6': 'string',
+        'unit7': 'string',
+        'unit8': 'string',
+        'unit9': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     }, extra)
 
 
@@ -774,6 +1697,12 @@ def mutter(
     x0=None,
     tlen=None,
     inner=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Mute above or below a linear time-offset line. see docs/tools/mutter.md.'''
     return _pack('mutter', {
@@ -783,6 +1712,25 @@ def mutter(
         'x0': x0,
         'tlen': tlen,
         'inner': inner,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        't0': 'float',
+        'slope': 'float',
+        'v0': 'float',
+        'x0': 'float',
+        'tlen': 'float',
+        'inner': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -791,12 +1739,34 @@ def nmo(
     v=None,
     vel=None,
     str=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Normal moveout correction of a CMP gather. see docs/tools/nmo.md.'''
     return _pack('nmo', {
         'v': v,
         'vel': vel,
         'str': str,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'v': 'float',
+        'vel': 'string',
+        'str': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -808,6 +1778,12 @@ def noise(
     range=None,
     mean=None,
     rep=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Add random noise, or replace the data with it. see docs/tools/noise.md.'''
     return _pack('noise', {
@@ -817,6 +1793,25 @@ def noise(
         'range': range,
         'mean': mean,
         'rep': rep,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'seed': 'int',
+        'type': 'enum',
+        'var': 'float',
+        'range': 'float',
+        'mean': 'float',
+        'rep': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -830,6 +1825,12 @@ def offgather(
     norm=None,
     foldout=None,
     stackout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. see docs/tools/offgather.md.'''
     return _pack('offgather', {
@@ -841,6 +1842,27 @@ def offgather(
         'norm': norm,
         'foldout': foldout,
         'stackout': stackout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'recs': 'string',
+        'doff': 'float',
+        'maxoff': 'float',
+        'maxgap': 'int',
+        'minfold': 'int',
+        'norm': 'bool',
+        'foldout': 'string',
+        'stackout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -873,6 +1895,12 @@ def pad(
     n7out=None,
     n8out=None,
     n9out=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Pad a hypercube with zeros. see docs/tools/pad.md.'''
     return _pack('pad', {
@@ -903,6 +1931,46 @@ def pad(
         'n7out': n7out,
         'n8out': n8out,
         'n9out': n9out,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'beg1': 'int',
+        'beg2': 'int',
+        'beg3': 'int',
+        'beg4': 'int',
+        'beg5': 'int',
+        'beg6': 'int',
+        'beg7': 'int',
+        'beg8': 'int',
+        'beg9': 'int',
+        'end1': 'int',
+        'end2': 'int',
+        'end3': 'int',
+        'end4': 'int',
+        'end5': 'int',
+        'end6': 'int',
+        'end7': 'int',
+        'end8': 'int',
+        'end9': 'int',
+        'n1out': 'int',
+        'n2out': 'int',
+        'n3out': 'int',
+        'n4out': 'int',
+        'n5out': 'int',
+        'n6out': 'int',
+        'n7out': 'int',
+        'n8out': 'int',
+        'n9out': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -938,6 +2006,12 @@ def pickdisp(
     tierout=None,
     pairout=None,
     zcout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Two-station phase-velocity curves from a correlation volume. see docs/tools/pickdisp.md.'''
     return _pack('pickdisp', {
@@ -971,6 +2045,49 @@ def pickdisp(
         'tierout': tierout,
         'pairout': pairout,
         'zcout': zcout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'recs': 'string',
+        'ref': 'string',
+        'fmin': 'float',
+        'fmax': 'float',
+        'vmin': 'float',
+        'vmax': 'float',
+        'df': 'float',
+        'dmin': 'float',
+        'minlam': 'float',
+        'minlam2': 'float',
+        'dmax': 'float',
+        'vfmin': 'float',
+        'vfmax': 'float',
+        'pad': 'int',
+        'nv': 'int',
+        'sigma': 'float',
+        'sigmin': 'float',
+        'jump': 'float',
+        'amin': 'float',
+        'mute': 'float',
+        'tier': 'enum',
+        'xstep': 'float',
+        'nstep': 'int',
+        'maxiter': 'int',
+        'minpicks': 'int',
+        'block': 'string',
+        'qout': 'string',
+        'tierout': 'string',
+        'pairout': 'string',
+        'zcout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -982,6 +2099,12 @@ def pickpanel(
     vmin=None,
     vmax=None,
     qout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''A dispersion curve from a panel: the guided maximum per frequency. see docs/tools/pickpanel.md.'''
     return _pack('pickpanel', {
@@ -991,24 +2114,83 @@ def pickpanel(
         'vmin': vmin,
         'vmax': vmax,
         'qout': qout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'f0': 'float',
+        'corr': 'float',
+        'qmin': 'float',
+        'vmin': 'float',
+        'vmax': 'float',
+        'qout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def psd(
     *,
     taper=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''The one-sided power spectral density of every trace. see docs/tools/psd.md.'''
     return _pack('psd', {
         'taper': taper,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'taper': 'enum',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
 def put(
+    *,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
     **extra
 ):
     '''Set header keys, leaving the binary alone. see docs/tools/put.md.'''
     return _pack('put', {
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     }, extra)
 
 
@@ -1016,11 +2198,32 @@ def pwd(
     *,
     p=None,
     dip=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Plane-wave destruction: the residual a local plane wave cannot leave. see docs/tools/pwd.md.'''
     return _pack('pwd', {
         'p': p,
         'dip': dip,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'p': 'float',
+        'dip': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1029,12 +2232,34 @@ def pwsmooth(
     rect=None,
     p=None,
     dip=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Triangle smoothing along the local dip. see docs/tools/pwsmooth.md.'''
     return _pack('pwsmooth', {
         'rect': rect,
         'p': p,
         'dip': dip,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'rect': 'int',
+        'p': 'float',
+        'dip': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1042,11 +2267,32 @@ def quantile(
     *,
     pct=None,
     abs=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Percentiles of the whole input, one value per request. see docs/tools/quantile.md.'''
     return _pack('quantile', {
         'pct': pct,
         'abs': abs,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'pct': 'string',
+        'abs': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1078,6 +2324,12 @@ def raytomo(
     resout=None,
     epsout=None,
     lcurveout=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Straight-ray phase-velocity tomography on a grid, one inversion per frequency. see docs/tools/raytomo.md.'''
     return _pack('raytomo', {
@@ -1107,6 +2359,45 @@ def raytomo(
         'resout': resout,
         'epsout': epsout,
         'lcurveout': lcurveout,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'pairs': 'string',
+        'nx': 'int',
+        'ny': 'int',
+        'dx': 'float',
+        'dy': 'float',
+        'ox': 'float',
+        'oy': 'float',
+        'vref': 'string',
+        'reg': 'enum',
+        'rdamp': 'float',
+        'epsmode': 'enum',
+        'corner': 'enum',
+        'epsmin': 'float',
+        'epsmax': 'float',
+        'neps': 'int',
+        'ndamp': 'float',
+        'niter': 'int',
+        'tol': 'float',
+        'minrays': 'int',
+        'vmin': 'float',
+        'vmax': 'float',
+        'slowout': 'string',
+        'hitsout': 'string',
+        'resout': 'string',
+        'epsout': 'string',
+        'lcurveout': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1115,12 +2406,34 @@ def resamp(
     d1=None,
     o1=None,
     n1=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Resample axis 1 onto a new grid by linear interpolation. see docs/tools/resamp.md.'''
     return _pack('resamp', {
         'd1': d1,
         'o1': o1,
         'n1': n1,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'd1': 'float',
+        'o1': 'float',
+        'n1': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1128,11 +2441,32 @@ def reverse(
     *,
     which=None,
     opt=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Reverse one or more axes. see docs/tools/reverse.md.'''
     return _pack('reverse', {
         'which': which,
         'opt': opt,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'which': 'int',
+        'opt': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1147,6 +2481,12 @@ def rotate(
     rot7=None,
     rot8=None,
     rot9=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Rotate axes cyclically. see docs/tools/rotate.md.'''
     return _pack('rotate', {
@@ -1159,6 +2499,28 @@ def rotate(
         'rot7': rot7,
         'rot8': rot8,
         'rot9': rot9,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'rot1': 'int',
+        'rot2': 'int',
+        'rot3': 'int',
+        'rot4': 'int',
+        'rot5': 'int',
+        'rot6': 'int',
+        'rot7': 'int',
+        'rot8': 'int',
+        'rot9': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1167,12 +2529,34 @@ def scale(
     dscale=None,
     rscale=None,
     axis=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Multiply by a constant, or normalize blockwise. see docs/tools/scale.md.'''
     return _pack('scale', {
         'dscale': dscale,
         'rscale': rscale,
         'axis': axis,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'dscale': 'float',
+        'rscale': 'float',
+        'axis': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1185,6 +2569,12 @@ def slant(
     x0=None,
     dx=None,
     nx=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Slant stack to the tau-p domain, and its adjoint back. see docs/tools/slant.md.'''
     return _pack('slant', {
@@ -1195,6 +2585,26 @@ def slant(
         'x0': x0,
         'dx': dx,
         'nx': nx,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'p0': 'float',
+        'dp': 'float',
+        'np': 'int',
+        'inv': 'bool',
+        'x0': 'float',
+        'dx': 'float',
+        'nx': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1210,6 +2620,12 @@ def smooth(
     rect8=None,
     rect9=None,
     repeat=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Triangle smoothing along any set of axes. see docs/tools/smooth.md.'''
     return _pack('smooth', {
@@ -1223,6 +2639,29 @@ def smooth(
         'rect8': rect8,
         'rect9': rect9,
         'repeat': repeat,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'rect1': 'int',
+        'rect2': 'int',
+        'rect3': 'int',
+        'rect4': 'int',
+        'rect5': 'int',
+        'rect6': 'int',
+        'rect7': 'int',
+        'rect8': 'int',
+        'rect9': 'int',
+        'repeat': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1230,11 +2669,32 @@ def sort(
     *,
     order=None,
     absolute=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Sort the values of a file. see docs/tools/sort.md.'''
     return _pack('sort', {
         'order': order,
         'absolute': absolute,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'order': 'enum',
+        'absolute': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1296,6 +2756,12 @@ def spike(
     k7=None,
     k8=None,
     k9=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Generate a hypercube of spikes on a zero background. see docs/tools/spike.md.'''
     return _pack('spike', {
@@ -1355,6 +2821,75 @@ def spike(
         'k7': k7,
         'k8': k8,
         'k9': k9,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'n1': 'int',
+        'n2': 'int',
+        'n3': 'int',
+        'n4': 'int',
+        'n5': 'int',
+        'n6': 'int',
+        'n7': 'int',
+        'n8': 'int',
+        'n9': 'int',
+        'd1': 'float',
+        'd2': 'float',
+        'd3': 'float',
+        'd4': 'float',
+        'd5': 'float',
+        'd6': 'float',
+        'd7': 'float',
+        'd8': 'float',
+        'd9': 'float',
+        'o1': 'float',
+        'o2': 'float',
+        'o3': 'float',
+        'o4': 'float',
+        'o5': 'float',
+        'o6': 'float',
+        'o7': 'float',
+        'o8': 'float',
+        'o9': 'float',
+        'label1': 'string',
+        'label2': 'string',
+        'label3': 'string',
+        'label4': 'string',
+        'label5': 'string',
+        'label6': 'string',
+        'label7': 'string',
+        'label8': 'string',
+        'label9': 'string',
+        'unit1': 'string',
+        'unit2': 'string',
+        'unit3': 'string',
+        'unit4': 'string',
+        'unit5': 'string',
+        'unit6': 'string',
+        'unit7': 'string',
+        'unit8': 'string',
+        'unit9': 'string',
+        'nsp': 'int',
+        'mag': 'string',
+        'k1': 'string',
+        'k2': 'string',
+        'k3': 'string',
+        'k4': 'string',
+        'k5': 'string',
+        'k6': 'string',
+        'k7': 'string',
+        'k8': 'string',
+        'k9': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1366,6 +2901,12 @@ def spray(
     o=None,
     label=None,
     unit=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Replicate data along a new axis. see docs/tools/spray.md.'''
     return _pack('spray', {
@@ -1375,6 +2916,25 @@ def spray(
         'o': o,
         'label': label,
         'unit': unit,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'axis': 'int',
+        'n': 'int',
+        'd': 'float',
+        'o': 'float',
+        'label': 'string',
+        'unit': 'string',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1382,11 +2942,32 @@ def stack(
     *,
     axis=None,
     op=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Collapse an axis to one sample. see docs/tools/stack.md.'''
     return _pack('stack', {
         'axis': axis,
         'op': op,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'axis': 'int',
+        'op': 'enum',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1396,6 +2977,12 @@ def stretch(
     power=None,
     n1=None,
     inv=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Resample axis 1 onto a stretched coordinate, t^p or log t, and back. see docs/tools/stretch.md.'''
     return _pack('stretch', {
@@ -1403,6 +2990,23 @@ def stretch(
         'power': power,
         'n1': n1,
         'inv': inv,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'rule': 'enum',
+        'power': 'float',
+        'n1': 'int',
+        'inv': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1420,6 +3024,12 @@ def taper(
     len7=None,
     len8=None,
     len9=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Taper the ends of chosen axes with a raised cosine or a ramp. see docs/tools/taper.md.'''
     return _pack('taper', {
@@ -1435,6 +3045,31 @@ def taper(
         'len7': len7,
         'len8': len8,
         'len9': len9,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'type': 'enum',
+        'beg': 'bool',
+        'end': 'bool',
+        'len1': 'int',
+        'len2': 'int',
+        'len3': 'int',
+        'len4': 'int',
+        'len5': 'int',
+        'len6': 'int',
+        'len7': 'int',
+        'len8': 'int',
+        'len9': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1442,11 +3077,32 @@ def threshold(
     *,
     value=None,
     mode=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Zero the small values, hard or soft. see docs/tools/threshold.md.'''
     return _pack('threshold', {
         'value': value,
         'mode': mode,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'value': 'float',
+        'mode': 'enum',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1454,11 +3110,32 @@ def transp(
     *,
     plane=None,
     mem=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Swap two axes of a hypercube. see docs/tools/transp.md.'''
     return _pack('transp', {
         'plane': plane,
         'mem': mem,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'plane': 'int',
+        'mem': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1468,6 +3145,12 @@ def velan(
     dv=None,
     nv=None,
     rect=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Semblance velocity analysis of a CMP gather. see docs/tools/velan.md.'''
     return _pack('velan', {
@@ -1475,6 +3158,23 @@ def velan(
         'dv': dv,
         'nv': nv,
         'rect': rect,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'v0': 'float',
+        'dv': 'float',
+        'nv': 'int',
+        'rect': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1488,6 +3188,12 @@ def wavelet(
     freq=None,
     f=None,
     mag=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Generate a Ricker or Ormsby wavelet trace. see docs/tools/wavelet.md.'''
     return _pack('wavelet', {
@@ -1499,6 +3205,27 @@ def wavelet(
         'freq': freq,
         'f': f,
         'mag': mag,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'n1': 'int',
+        'd1': 'float',
+        'o1': 'float',
+        't0': 'float',
+        'type': 'enum',
+        'freq': 'float',
+        'f': 'string',
+        'mag': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1513,6 +3240,11 @@ def wiggle(
     width=None,
     height=None,
     dpi=None,
+    input=None,
+    output=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Draw a hypercube as wiggle traces. see docs/tools/wiggle.md.'''
     return _pack('wiggle', {
@@ -1525,6 +3257,26 @@ def wiggle(
         'width': width,
         'height': height,
         'dpi': dpi,
+        'input': input,
+        'output': output,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'out': 'string',
+        'clip': 'float',
+        'xcur': 'float',
+        'skip': 'int',
+        'fill': 'bool',
+        'title': 'string',
+        'width': 'float',
+        'height': 'float',
+        'dpi': 'int',
+        'input': 'string',
+        'output': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1577,6 +3329,12 @@ def window(
     max9=None,
     rows=None,
     squeeze=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Keep a portion of a hypercube. see docs/tools/window.md.'''
     return _pack('window', {
@@ -1627,6 +3385,66 @@ def window(
         'max9': max9,
         'rows': rows,
         'squeeze': squeeze,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'n1': 'int',
+        'n2': 'int',
+        'n3': 'int',
+        'n4': 'int',
+        'n5': 'int',
+        'n6': 'int',
+        'n7': 'int',
+        'n8': 'int',
+        'n9': 'int',
+        'f1': 'int',
+        'f2': 'int',
+        'f3': 'int',
+        'f4': 'int',
+        'f5': 'int',
+        'f6': 'int',
+        'f7': 'int',
+        'f8': 'int',
+        'f9': 'int',
+        'j1': 'int',
+        'j2': 'int',
+        'j3': 'int',
+        'j4': 'int',
+        'j5': 'int',
+        'j6': 'int',
+        'j7': 'int',
+        'j8': 'int',
+        'j9': 'int',
+        'min1': 'float',
+        'min2': 'float',
+        'min3': 'float',
+        'min4': 'float',
+        'min5': 'float',
+        'min6': 'float',
+        'min7': 'float',
+        'min8': 'float',
+        'min9': 'float',
+        'max1': 'float',
+        'max2': 'float',
+        'max3': 'float',
+        'max4': 'float',
+        'max5': 'float',
+        'max6': 'float',
+        'max7': 'float',
+        'max8': 'float',
+        'max9': 'float',
+        'rows': 'string',
+        'squeeze': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 
 
@@ -1640,6 +3458,12 @@ def winselect(
     keepout=None,
     rmsout=None,
     mem=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
 ):
     '''Keep the windows whose rms sits below a global threshold. see docs/tools/winselect.md.'''
     return _pack('winselect', {
@@ -1651,5 +3475,26 @@ def winselect(
         'keepout': keepout,
         'rmsout': rmsout,
         'mem': mem,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'keep': 'float',
+        'thresh': 'float',
+        'stat': 'enum',
+        'lta': 'int',
+        'drop': 'string',
+        'keepout': 'string',
+        'rmsout': 'string',
+        'mem': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
     })
 

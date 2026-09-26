@@ -38,14 +38,15 @@ from pathlib import Path
 ## nothing that opens a window). respects an explicit override.
 os.environ.setdefault('MPLBACKEND', 'Agg')
 
+from .. import cliargs                                        # noqa: E402
 from .. import plot                                           # noqa: E402
 from ..io import rsf                                          # noqa: E402
 
 FORMATS = ('.png', '.pdf', '.svg')
 
-BOOL_PARAMS = {'fill', 'verbose', 'pack'}
+BOOL_PARAMS  = {'fill'}
 VALUE_PARAMS = {'out', 'clip', 'cmap', 'title', 'xcur', 'skip',
-                'width', 'height', 'dpi', 'input', 'output'}
+                'width', 'height', 'dpi'}
 
 
 def fail(msg):
@@ -53,34 +54,11 @@ def fail(msg):
 
 
 def parse_args(argv):
-    opt, pos = {}, []
-    k = 0
-    while k < len(argv):
-        tok = argv[k]
-        if tok in ('-i', '--input'):
-            k += 1
-            opt['input'] = argv[k] if k < len(argv) else fail(
-                f'{tok} needs a file')
-        elif tok in ('-o', '--output'):
-            k += 1
-            opt['out'] = argv[k] if k < len(argv) else fail(
-                f'{tok} needs a file')
-        elif tok.startswith('--'):
-            name = tok[2:]
-            if name in BOOL_PARAMS:
-                opt[name] = 'y'
-            elif name in VALUE_PARAMS and k + 1 < len(argv):
-                k += 1
-                opt[name] = argv[k]
-            else:
-                fail(f'unknown option {tok}')
-        elif '=' in tok and tok[0].isalpha():
-            name, _, val = tok.partition('=')
-            opt[name] = val
-        else:
-            pos.append(tok)
-        k += 1
-    return opt, pos
+    '''the C front end's grammar, bound once for every python tool
+    (gabbro.cliargs); an unknown option is refused here too, since
+    this module also runs on its own.'''
+    return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
+                              fail=fail)
 
 
 def truthy(val, name):
@@ -109,7 +87,7 @@ def main(argv):
         opt, pos = parse_args(argv[1:])
         files = [opt.get('input')] if opt.get('input') else []
         files += pos
-        out = opt.get('out')
+        out = opt.get('out', opt.get('output'))
         if out is None and len(files) > 1:
             out = files.pop()
         if out is None:

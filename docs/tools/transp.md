@@ -47,7 +47,7 @@ gbspike n1=2 n2=3 | gbtransp plane=12 | gbin
 prints:
 
 ```
-n1=3
+n1=3           d1=0.1         o1=0          label1="Distance" unit1="km"
 ```
 
 Every tool also takes the universal options (`gbtransp --help` lists them); `gbtransp --describe` emits this whole reference as json, `gb doc transp` prints it.

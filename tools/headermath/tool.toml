@@ -49,7 +49,7 @@ doc    = "a table with one header row per trace on axis 1, the rows named by the
 [[example]]
 title   = "Double a named header row and add the trace index"
 cmd     = "{gb}spike n1=2 n2=3 | {gb}put key1=offset key2=cdp | {gb}headermath expr=\"offset*2+N\" | {gb}disfil"
-expect  = "2            3            4"
+expect  = "0:             2            3            4"
 
 [[param]]
 name = "expr"

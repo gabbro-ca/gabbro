@@ -62,9 +62,11 @@ from pathlib import Path
 
 import numpy as np
 
-SEPARATOR = b'\x0c\x0c\x04'
-MAX_DIM   = 9
-HEADER_MAX = 1 << 20
+SEPARATOR  = b'\x0c\x0c\x04'
+MAX_DIM    = 9
+HEADER_MAX = 1 << 20        # [bytes] GB_HDR_MAX, the C reader's buffer
+KEY_MAX    = 256            # [chars] a longer key is prose to the C reader
+INT_MAX    = 1 << 31        # the C reader's int; a count past it is refused
 
 ## data_format to a numpy dtype. '=' is host order, which is what
 ## native_ means; '>' is big-endian, which is what xdr_ means.
@@ -77,13 +79,28 @@ DTYPES = {
     'ascii_float':    np.dtype('=f4'),   # nominal; the binary is text
 }
 
+## the C grammar (src/libgb/hdr.c), mirrored: a key is a run of key
+## characters less any leading digits, starting where no key character
+## precedes it; blanks may sit around the "="; a value is a quoted body
+## or a bare run to the next C-locale whitespace. the lookbehind is
+## what keeps the scan linear: no position inside a word can start a
+## key, so a prose word costs one pass, not one pass per character.
 _TOKEN = re.compile(r'''
+    (?<![A-Za-z0-9_]) [0-9]*
     ([A-Za-z_][A-Za-z0-9_]*)        # key
     [ \t]*=[ \t]*
     ( "(?:[^"\\]|\\.)*"
     | '(?:[^'\\]|\\.)*'
-    | \S+ )
+    | [^ \t\n\v\f\r]+ )
 ''', re.VERBOSE)
+_INT = re.compile(r'-?[0-9]+')
+
+## a line binds only when its first non-blank character opens a
+## key= token, as src/libgb/hdr.c classifies it: a line that opens
+## with prose and carries tokens later is another program's command
+## line, kept as history and bound to nothing, and a '# ' line is
+## gabbro's own stamp (docs/specs/rsf-v1.md).
+_KEY_AT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*[ \t]*=')
 
 
 class RsfLayoutWarning(UserWarning):
@@ -122,11 +139,24 @@ def parse_header(text):
     its command line, so a key may be assigned many times and the final
     binding is the effective one. Prose that parses as nothing is
     skipped rather than rejected. Matched one line at a time, so an
-    unterminated quote spoils at most its own line.
+    unterminated quote spoils at most its own line; a line ends at a
+    newline and nothing else, as in the C reader, so a form feed or a
+    carriage return inside a quoted value stays inside it. A NUL byte
+    is refused by name: a header is text, and the C reader's strings
+    would cut the token there.
     '''
+    at = text.find('\x00')
+    if at >= 0:
+        raise RsfError(f'header holds a NUL byte at offset {at}; a header '
+                       f'is text')
     out = {}
-    for line in text.splitlines():
+    for line in text.split('\n'):
+        lead = line.lstrip(' \t')
+        if lead.startswith('# ') or not _KEY_AT.match(lead):
+            continue
         for key, raw in _TOKEN.findall(line):
+            if len(key) >= KEY_MAX:
+                continue
             if raw[:1] in ('"', "'") and raw[-1:] == raw[:1] and len(raw) >= 2:
                 out[key] = _unescape(raw[1:-1], raw[0])
             else:
@@ -134,12 +164,46 @@ def parse_header(text):
     return out
 
 
+def _decode(raw):
+    '''header bytes as text: UTF-8, which is what both gabbro writers
+    emit, with latin-1 as the fallback so a byte from an older tool
+    reads as one character rather than as a refusal.'''
+    try:
+        return raw.decode('utf-8')
+    except UnicodeDecodeError:
+        return raw.decode('latin-1')
+
+
 def _split(raw):
     '''header text and the binary offset, when the binary is inline.'''
     idx = raw.find(SEPARATOR)
     if idx < 0:
-        return raw.decode('latin-1'), None
-    return raw[:idx].decode('latin-1'), idx + len(SEPARATOR)
+        return _decode(raw), None
+    return _decode(raw[:idx]), idx + len(SEPARATOR)
+
+
+def _cap_guard(path, raw, inline):
+    '''the C reader buffers a header in HEADER_MAX bytes: a packed
+    header must fit there with its separator, and a split header file
+    past it is parsed only up to it. both are refused here by name, so
+    no header the C tools cannot read whole reads under python.'''
+    used = len(raw) if inline is None else inline
+    if used > HEADER_MAX:
+        raise RsfError(f'{path}: the header runs {used} bytes, past the '
+                       f'{HEADER_MAX}-byte (1 MiB) cap the readers share')
+
+
+def _int_value(path, key, text):
+    '''an integer header value, refused by name when it is not one or
+    does not fit the C reader's int; what that reader falls back from
+    silently is a typo here, not a shape.'''
+    body = text
+    if not _INT.fullmatch(body):
+        raise RsfError(f'{path}: {key}={text!r} is not an integer')
+    if len(body.lstrip('-')) > 10 or not -INT_MAX <= int(body) < INT_MAX:
+        raise RsfError(f'{path}: {key}={body} does not fit a 32-bit '
+                       f'integer')
+    return int(body)
 
 
 def _num(text, default):
@@ -154,6 +218,7 @@ class RsfFile:
         self.path = Path(path)
         raw = self.path.read_bytes()
         text, inline = _split(raw)
+        _cap_guard(path, raw, inline)
 
         self.header = parse_header(text)
         self._text = text
@@ -165,8 +230,12 @@ class RsfFile:
         ndim = 0
         for i in range(1, MAX_DIM + 1):
             v = self.header.get(f'n{i}')
-            if v is not None and v.lstrip('+-').isdigit():
-                ndim = i
+            if v is None:
+                continue
+            if _int_value(path, f'n{i}', v) < 0:
+                raise RsfError(f'{path}: n{i}={v.strip()} is negative; an '
+                               f'axis holds zero or more samples')
+            ndim = i
         if ndim == 0:
             raise RsfError(f'{path}: header declares no axes')
 
@@ -178,8 +247,19 @@ class RsfFile:
                  unit=self.header.get(f'unit{i}'))
             for i in range(1, ndim + 1))
 
-        esize = self.header.get('esize')
-        self.esize = int(esize) if esize and esize.isdigit() else self.dtype.itemsize
+        ## esize is recorded but the format's width is what is read;
+        ## an integer esize that disagrees is refused by name, as the C
+        ## reader refuses it at open, since a raw copy must not change
+        ## it. a value that is not an integer is ignored by both; ascii
+        ## has no fixed width and its esize is held to nothing.
+        esize  = self.header.get('esize', '')
+        stated = int(esize) if _INT.fullmatch(esize) else None
+        if (stated is not None and stated != self.dtype.itemsize
+                and self.data_format != 'ascii_float'):
+            raise RsfError(f'{path}: esize={stated} disagrees with '
+                           f'{self.data_format}, {self.dtype.itemsize} bytes '
+                           f'per element')
+        self.esize = stated if stated and stated > 0 else self.dtype.itemsize
 
         self._inline_offset = inline
         self._binary_path  = None if inline is not None else self._binary_file()
@@ -214,7 +294,7 @@ class RsfFile:
         '''the provenance lines of the header: the lines that start
         with the "# " stamp convention, oldest first. prose to the
         parser, but the part of the header a conversion carries.'''
-        return [line.rstrip() for line in self._text.splitlines()
+        return [line.rstrip() for line in self._text.split('\n')
                 if line.startswith('# ')]
 
     @property
@@ -264,11 +344,15 @@ class RsfFile:
                                f'elements, header declares {self.size}')
             return flat[:self.size].reshape(self.shape)
 
+        ## exactly the bytes the header declares, as the C guard has
+        ## it: a longer binary is a header describing some other file.
         want = self.size * self.dtype.itemsize
         have = os.path.getsize(self.binary_path) - self.binary_offset
-        if have < want:
+        if have != want:
+            where = '(inline)' if self._binary_path is None else self.binary_path
             raise RsfError(
-                f'{self.path}: binary holds {have} bytes, header declares {want}')
+                f"{self.path}: binary '{where}' holds {have} bytes, header "
+                f'declares {want}')
 
         return np.memmap(self.binary_path, dtype=self.dtype, mode='r',
                          offset=self.binary_offset, shape=self.shape)
@@ -384,6 +468,12 @@ class RsfWriter:
                     break
             else:
                 raise RsfError(f'no data_format for dtype {dt}')
+        if data_format == 'ascii_float':
+            raise RsfError("data_format='ascii_float' has no fixed element "
+                           "width and this writer maps a binary; write a "
+                           "binary format and run dd data_format=ascii_float")
+        if data_format not in DTYPES:
+            raise RsfError(f'unsupported data_format {data_format!r}')
         self.data_format = data_format
         self.dtype = DTYPES[data_format]
         self.keys  = dict(keys or {})
@@ -477,7 +567,7 @@ class RsfWriter:
         out.append(f'esize={self.dtype.itemsize}')
         out.append(f'data_format={_quote(self.data_format)}')
         out.append(f'in={_quote(self.in_val)}')
-        self.path.write_text('\n'.join(out) + '\n')
+        self.path.write_text('\n'.join(out) + '\n', encoding='utf-8')
 
     def close(self):
         if self._array is not None:

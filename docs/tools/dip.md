@@ -44,7 +44,7 @@ anything else.
 | `rect2=` | int | 1 | update-smoothing half-width plus one across traces |
 | `niter=` | int | 5 | Gauss-Newton passes |
 | `p0=` | float | 0 | starting slope, in time samples per trace |
-| `pmax=` | float | 2 | the estimate is clipped to |p| <= pmax; must be positive |
+| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax; must be positive |
 
 ## Examples
 
@@ -71,7 +71,7 @@ gbspike n1=4 n2=3 | gbdip p0=3 pmax=2
 refuses with:
 
 ```
-p0=3 starts outside |p| <= pmax=2
+dip: p0=3 starts outside |p| <= pmax=2
 ```
 
 ## References

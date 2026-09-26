@@ -63,7 +63,7 @@ expect  = "0:             0            2            4"
 [[example]]
 title   = "A percentile past 100 is refused"
 cmd     = "{gb}spike n1=5 | {gb}quantile pct=150"
-expect  = "pct=150 is not between 0 and 100"
+expect  = "quantile: pct=150 is not between 0 and 100"
 refuses = true
 
 [[param]]

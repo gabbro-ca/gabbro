@@ -39,7 +39,7 @@ place. Float data only; run dd first for anything else.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `pct=` | string | 50 | percentiles to read, comma-separated, each from 0 to 100 |
-| `abs=` | bool | false | take the percentiles of |x| instead of x |
+| `abs=` | bool | false | take the percentiles of &#124;x&#124; instead of x |
 
 ## Examples
 
@@ -66,7 +66,7 @@ gbspike n1=5 | gbquantile pct=150
 refuses with:
 
 ```
-pct=150 is not between 0 and 100
+quantile: pct=150 is not between 0 and 100
 ```
 
 Every tool also takes the universal options (`gbquantile --help` lists them); `gbquantile --describe` emits this whole reference as json, `gb doc quantile` prints it.

@@ -63,7 +63,7 @@ gbspike n1=3 d1=1 o1=0 | gbresamp d1=1 n1=4
 refuses with:
 
 ```
-reaches past the input
+resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates
 ```
 
 Every tool also takes the universal options (`gbresamp --help` lists them); `gbresamp --describe` emits this whole reference as json, `gb doc resamp` prints it.

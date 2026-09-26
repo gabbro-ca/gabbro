@@ -48,7 +48,7 @@ doc    = "the files whose planes alternate; stdin joins only where a - names it"
 [[example]]
 title   = "Alternate the samples of two traces"
 cmd     = "{gb}spike n1=3 mag=2 > b.rsf; {gb}spike n1=3 | {gb}interleave axis=1 - b.rsf | {gb}disfil"
-expect  = "1            2            1            2            1"
+expect  = "0:             1            2            1            2            1"
 
 [[param]]
 name = "axis"

@@ -70,7 +70,7 @@ expect  = "0:           0.5          0.5          0.5          0.5          0.5"
 [[example]]
 title   = "A slope cap below the start is refused"
 cmd     = "{gb}spike n1=4 n2=3 | {gb}dip p0=3 pmax=2"
-expect  = "p0=3 starts outside |p| <= pmax=2"
+expect  = "dip: p0=3 starts outside |p| <= pmax=2"
 refuses = true
 
 [[param]]

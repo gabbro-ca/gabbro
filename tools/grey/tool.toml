@@ -51,13 +51,13 @@ doc    = "the cube to draw, two live axes; stdin when no file is named"
 
 [[example]]
 title   = "A spike section becomes a png"
-cmd     = "{gb}spike n1=20 n2=8 | {gb}grey out=g.png && ls g.png"
-expect  = "g.png"
+cmd     = "{gb}spike n1=20 n2=8 | {gb}grey out=stack.png && ls stack.png"
+expect  = "stack.png"
 
 [[example]]
 title   = "The picture is the product and must be named"
 cmd     = "{gb}spike n1=20 n2=8 | {gb}grey"
-expect  = "a picture file is the product"
+expect  = "grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)"
 refuses = true
 
 [[param]]

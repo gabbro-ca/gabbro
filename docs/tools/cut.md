@@ -86,7 +86,7 @@ gbspike n1=6 | gbcut f1=0 n1=3 | gbdisfil
 prints:
 
 ```
-0            0            0            1            1
+0:             0            0            0            1            1
 ```
 
 Every tool also takes the universal options (`gbcut --help` lists them); `gbcut --describe` emits this whole reference as json, `gb doc cut` prints it.

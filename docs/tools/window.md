@@ -91,7 +91,7 @@ gbspike n1=10 d1=0.1 | gbwindow f1=2 n1=3 | gbin
 prints:
 
 ```
-n1=3           d1=0.1         o1=0.2
+n1=3           d1=0.1         o1=0.2        label1="Time" unit1="s"
 ```
 
 **A window past the end is refused before anything is written**
@@ -103,7 +103,7 @@ gbspike n1=10 | gbwindow f1=8 n1=5
 refuses with:
 
 ```
-wants more than the axis holds
+window: n1=5 wants more than the axis holds
 ```
 
 **Header rows by name, kept in the order asked**
@@ -115,7 +115,7 @@ gbspike n1=4 n2=2 d1=1 | gbmath expr=x1 | gbput key1=year key2=day key3=hour key
 prints:
 
 ```
-2            3            2            3
+0:             2            3            2            3
 ```
 
 **A name no key holds is refused**
@@ -127,7 +127,7 @@ gbspike n1=2 | gbput key1=year | gbwindow rows=offset
 refuses with:
 
 ```
-no key1=..key2= holds it
+window: rows= names "offset" but no key1=..key2= holds it
 ```
 
 Every tool also takes the universal options (`gbwindow --help` lists them); `gbwindow --describe` emits this whole reference as json, `gb doc window` prints it.

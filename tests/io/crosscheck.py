@@ -70,6 +70,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ## where the tools put the binaries of named outputs during this run
@@ -130,7 +131,10 @@ def run(build, tool, *args, stdin=None):
     exe = Path(build) / f'gb{tool}'
     p = subprocess.run([str(exe), *args], capture_output=True,
                        stdin=stdin, env={'GB_DATAPATH': GB_DATAPATH_DIR, 'PATH': '/usr/bin:/bin'})
-    return p.returncode, p.stdout.decode(), p.stderr.decode()
+    ## replace, not raise: a latin-1 label reaches gbin --json's output
+    ## as one byte, and the verdict on that is a check, not a crash.
+    return (p.returncode, p.stdout.decode(errors='replace'),
+            p.stderr.decode(errors='replace'))
 
 
 def sample(fmt, shape):
@@ -411,6 +415,150 @@ def neither_reads(build, files):
             check(f'{name}: python refuses it', True)
 
 
+## ---- hostile headers: the two readers held to each other ----------------
+
+F32X6 = np.arange(1, 7, dtype='<f4').tobytes()
+BASE  = b'esize=4\ndata_format="native_float"\n'
+SEP   = rsf.SEPARATOR
+CAP   = rsf.HEADER_MAX
+
+
+def _prose(nbytes, ch=b'x'):
+    '''one history line of exactly nbytes, newline included.'''
+    return b'# ' + ch * (nbytes - 3) + b'\n'
+
+
+def hostile_cases():
+    '''(name, header bytes, binary bytes, split, note): the headers of
+    the 2026-09-26 review's table plus the first review's 4.9 python
+    items. a note names why the C reader is known to differ on this
+    build; such a case is reported, never failed, and reports again
+    when the two agree so the note can be lifted.'''
+    lines = b'n1=3\nn2=2\n'
+    keys  = lines + BASE
+    return [
+        ('spaces around =',        b'n1 = 3\nn2 = 2\n' + BASE,          F32X6, False, None),
+        ('last binding wins',      b'n1=5\nn2=2\nn1=3\n' + BASE,        F32X6, False, None),
+        ('N1 is not n1',           b'N1=3\nn2=2\n' + BASE,              F32X6, False, None),
+        ('n1=3.0',                 b'n1=3.0\nn2=2\n' + BASE,            F32X6, False, None),
+        ('n1=0x3',                 b'n1=0x3\nn2=2\n' + BASE,            F32X6, False, None),
+        ('n1=3e0',                 b'n1=3e0\nn2=2\n' + BASE,            F32X6, False, None),
+        ('n1=+3',                  b'n1=+3\nn2=2\n' + BASE,             F32X6, False, None),
+        ('n1=-0',                  b'n1=-0\nn2=2\n' + BASE,             F32X6, False, None),
+        ('n1=-3',                  b'n1=-3\nn2=2\n' + BASE,             F32X6, False, None),
+        ('n1=5abc',                b'n1=5abc\nn2=2\n' + BASE,           F32X6, False, None),
+        ('n1=3000000000',          b'n1=3000000000\nn2=2\n' + BASE,     F32X6, False, None),
+        ('tabs between tokens',    b'n1=3\t\tn2=2\n' + BASE,            F32X6, False, None),
+        ('crlf',                   b'n1=3\r\nn2=2\r\n' + BASE,          F32X6, False, None),
+        ('label1= then newline',   lines + b'label1=\n' + BASE,          F32X6, False, None),
+        ('label1= n2=2 one line',  b'n1=3\nlabel1= n2=2\n' + BASE,      F32X6, False, None),
+        ('literal backslash n',    lines + b'label1="a\\nb"\n' + BASE,   F32X6, False, None),
+        ('NUL in a value',         b'n1=3\x009\nn2=2\n' + BASE,         F32X6, False, None),
+        ('NUL in a label',         lines + b'label1="a\x00b"\n' + BASE,  F32X6, False, None),
+        ('CR in a label',          lines + b'label1="a\rb"\n' + BASE,    F32X6, False, None),
+        ('VT in a label',          lines + b'label1="a\x0bb"\n' + BASE,  F32X6, False, None),
+        ('FF in a label',          lines + b'label1="a\x0cb"\n' + BASE,  F32X6, False, None),
+        ('FS in a label',          lines + b'label1="a\x1cb"\n' + BASE,  F32X6, False, None),
+        ('NEL in a label',         lines + b'label1="a\xc2\x85b"\n' + BASE, F32X6, False, None),
+        ('separator in a label',   lines + b'label1="a' + SEP + b'b"\n' + BASE, F32X6, False, None),
+        ('key of 300 chars',       lines + b'k' * 300 + b'=1\n' + BASE,  F32X6, False, None),
+        ('9abc=5 binds abc',       b'n1=3\n9n2=2\n' + BASE,             F32X6, False, None),
+        ('esize=4 native_double',  lines + b'esize=4\ndata_format="native_double"\n', F32X6, False, None),
+        ('esize=8 native_float',   lines + b'esize=8\ndata_format="native_float"\n',  F32X6, False, None),
+        ('esize=2 native_float',   lines + b'esize=2\ndata_format="native_float"\n',  F32X6, False, None),
+        ('esize=1 xdr_float',      lines + b'esize=1\ndata_format="xdr_float"\n',     F32X6, False, None),
+        ('esize=abc',              lines + b'esize=abc\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize=-4',               lines + b'esize=-4\ndata_format="native_float"\n', F32X6, False, None),
+        ('esize=0',                lines + b'esize=0\ndata_format="native_float"\n',  F32X6, False, None),
+        ('esize absent',           lines + b'data_format="native_float"\n', F32X6, False, None),
+        ('data_format upper case', lines + b'esize=4\ndata_format="NATIVE_FLOAT"\n', F32X6, False, None),
+        ('data_format unquoted',   lines + b'esize=4\ndata_format=native_float\n',   F32X6, False, None),
+        ('data_format absent',     lines + b'esize=4\n',                  F32X6, False, None),
+        ('ascii, six tokens',      lines + b'esize=4\ndata_format="ascii_float"\n', b'1 2 3 4 5 6\n', False, None),
+        ('ascii, four of six',     lines + b'esize=4\ndata_format="ascii_float"\n', b'1 2 3 4\n', False, None),
+        ('native_complex',         lines + b'esize=8\ndata_format="native_complex"\n', F32X6 * 2, False, None),
+        ('comment-like line',      b'n1=3\n# n2=2\n' + BASE,             F32X6, False, None),
+        ('utf-8 label',            lines + b'label1="\xc3\x85ngstr\xc3\xb6m"\n' + BASE, F32X6, False, None),
+        ('latin-1 label',          lines + b'label1="\xc5"\n' + BASE,     F32X6, False, None),
+        ('no final newline',       keys + b'in="nofinal.rsf@"',           F32X6, True,  None),
+        ('in= twice, bad then good', keys + b'in="nowhere@"\nin="in2.rsf@"\n', F32X6, True, None),
+        ('in= twice, good then bad', keys + b'in="in3.rsf@"\nin="nowhere@"\n', F32X6, True, None),
+        ('split, 20 of 24 bytes',  keys,                                  F32X6[:20], True, None),
+        ('split, 32 of 24 bytes',  keys,                                  F32X6 + F32X6[:8], True, None),
+        ('packed at the cap',      keys + b'in="stdin"\n' + _prose(CAP - len(SEP) - len(keys) - 11), F32X6, False, None),
+        ('packed over the cap',    keys + b'in="stdin"\n' + _prose(CAP - len(SEP) - len(keys) - 10), F32X6, False, None),
+        ('split at the cap',       keys + b'in="cap0.rsf@"\n' + _prose(CAP - len(keys) - 15), F32X6, True, None),
+        ('split over the cap, keys first', keys + b'in="cap1.rsf@"\n' + _prose(CAP - len(keys) - 15 + 64), F32X6, True, None),
+        ('split over the cap, keys last',  _prose(CAP + 64) + keys + b'in="cap2.rsf@"\n', F32X6, True, None),
+        ('20 kB prose line',       _prose(20000) + keys,                  F32X6, False, None),
+        ('1 MiB of 1 kB lines',    _prose(1024, b'y') * 1000 + keys,      F32X6, False, None),
+    ]
+
+
+def _write_hostile(work, k, hdr, binary, split):
+    '''the header and binary as files; a split header names its own
+    binary when it does not already carry an in= key.'''
+    path = work / f'h{k:02d}.rsf'
+    if not split:
+        path.write_bytes(hdr + b'\n' + SEP + binary)
+        return path
+    if b'in=' not in hdr:
+        hdr = hdr + f'in="{path.name}@"\n'.encode()
+    path.write_bytes(hdr)
+    for name in re.findall(rb'in="([^"]+)@"', hdr):
+        if name != b'nowhere':
+            (work / (name.decode() + '@')).write_bytes(binary)
+    return path
+
+
+def _c_verdict(build, path):
+    '''((shape, labels), '') when the C reader reads the file through
+    its size guard, else (None, why).'''
+    rc, _o, err = run(build, 'attr', 'want=total', str(path))
+    if rc != 0:
+        return None, err.strip()
+    rc, out, err = run(build, 'in', '--json', str(path))
+    try:
+        meta = json.loads(out)
+    except ValueError as exc:
+        return 'unparseable', f'gbin --json is not JSON: {exc}'
+    return (tuple(a['n'] for a in meta['axes']),
+            tuple(a.get('label') for a in meta['axes'])), ''
+
+
+def _py_verdict(path):
+    try:
+        f = gabbro.open(path)
+        f.array
+    except (rsf.RsfError, ValueError, OSError) as exc:
+        return None, f'{type(exc).__name__}: {exc}'
+    return (f.rsf_shape, tuple(a.label for a in f.axes)), ''
+
+
+def hostile_headers(build, work):
+    '''the readers must agree on every hostile header: both refuse, or
+    both read the same shape and labels. the two long headers are
+    also timed, since the python tokenizer was quadratic once.'''
+    work.mkdir(parents=True, exist_ok=True)
+    for k, (name, hdr, binary, split, note) in enumerate(hostile_cases()):
+        path = _write_hostile(work, k, hdr, binary, split)
+        c, cwhy = _c_verdict(build, path)
+        t0 = time.perf_counter()
+        p, pwhy = _py_verdict(path)
+        dt = time.perf_counter() - t0
+        agree = c == p and c != 'unparseable'
+        detail = f'C {c or cwhy} vs py {p or pwhy}'
+        if note is None:
+            check(f'hostile: {name}', agree, detail)
+        elif agree:
+            print(f'  note hostile: {name}: agrees now; lift the note ({note})')
+        else:
+            print(f'  note hostile: {name}: differs as expected: {note}')
+        if 'prose' in name or 'lines' in name:
+            check(f'hostile: {name} parses in well under a second',
+                  dt < 0.5, f'{dt:.2f} s')
+
+
 def load_rsf_io(where):
     '''the third reader lives outside this tree, so it is loaded by
     path and the run goes on without it when it is not there.'''
@@ -528,6 +676,8 @@ def main():
     print('== both read the same generated files ==')
     both_read(args.build, sorted(str(p) for p in work.glob('*.rsf')) +
                           [str(work / 'synth' / n) for n in names])
+    print('== hostile headers: both refuse, or both read the same ==')
+    hostile_headers(args.build, work / 'hostile')
 
     generated = (sorted(str(p) for p in work.glob('*.rsf')) +
                  [str(work / 'synth' / n) for n in names])
@@ -548,6 +698,8 @@ def main():
             print(f'== a third reader reads them too '
                   f'({len(generated) + len(corpus)} files) ==')
             third_reads(ref, generated + corpus)
+    else:
+        print('third implementation: not loaded (--rsf-io not given)')
 
     print()
     print(f'crosscheck: {checks} checks, {len(fails)} failed')

@@ -57,7 +57,7 @@ gbspike n1=4 | gbclip clip=1 upper=2
 refuses with:
 
 ```
-clip= and lower=/upper= are two grammars; use one
+clip: clip= and lower=/upper= are two grammars; use one
 ```
 
 Every tool also takes the universal options (`gbclip --help` lists them); `gbclip --describe` emits this whole reference as json, `gb doc clip` prints it.

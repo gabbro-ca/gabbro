@@ -82,7 +82,7 @@ gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect thresh=1.5 | gbin
 prints:
 
 ```
-n3=1
+n3=1           d3=0.1         o3=0          label3="Distance" unit3="km"
 ```
 
 **stat=stalta judges each window against its neighbours**
@@ -94,7 +94,7 @@ gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect stat=stalta lta=3 
 prints:
 
 ```
-n3=2
+n3=2           d3=0.1         o3=0          label3="Distance" unit3="km"
 ```
 
 **Keeping nothing is refused**
@@ -106,7 +106,7 @@ gbspike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | gbwinselect thresh=0.5
 refuses with:
 
 ```
-no window has rms at or below 0.5
+winselect: no window has rms at or below 0.5; the quietest is 1
 ```
 
 ## References

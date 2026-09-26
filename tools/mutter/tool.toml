@@ -62,7 +62,7 @@ expect  = "0:             1            1            1            1            0"
 [[example]]
 title   = "A mute with no line is refused"
 cmd     = "{gb}spike n1=4 n2=3 | {gb}mutter"
-expect  = "no t0=, slope=, or v0= names a mute line"
+expect  = "mutter: no t0=, slope=, or v0= names a mute line"
 refuses = true
 
 [[param]]

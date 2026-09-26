@@ -43,7 +43,7 @@ gbspike n1=2 n2=3 | gbput key1=offset key2=cdp | gbheadermath expr="offset*2+N" 
 prints:
 
 ```
-2            3            4
+0:             2            3            4
 ```
 
 Every tool also takes the universal options (`gbheadermath --help` lists them); `gbheadermath --describe` emits this whole reference as json, `gb doc headermath` prints it.

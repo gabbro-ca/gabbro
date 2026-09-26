@@ -108,7 +108,7 @@ gbspike n1=4 n2=4 | gbfft3
 refuses with:
 
 ```
-complex data only
+fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1
 ```
 
 ## References

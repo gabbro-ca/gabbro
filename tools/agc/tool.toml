@@ -60,7 +60,7 @@ expect  = "0:             0            0    1.7320508            0            0"
 [[example]]
 title   = "A window needs a width"
 cmd     = "{gb}spike n1=5 | {gb}agc"
-expect  = "no rect= is 2 or more, so the window is one sample"
+expect  = "agc: no rect= is 2 or more, so the window is one sample and the output would be all level="
 refuses = true
 
 [[param]]

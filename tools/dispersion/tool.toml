@@ -110,7 +110,7 @@ expect  = "0:             1   0.98078525"
 [[example]]
 title   = "The velocity axis must be said"
 cmd     = "{gb}spike n1=8 n2=2 d1=1 d2=1 | {gb}dispersion vmin=1 vmax=2"
-expect  = "nv= must be given"
+expect  = "dispersion: nv= must be given, the count of phase velocities"
 refuses = true
 
 [[param]]
@@ -151,7 +151,7 @@ doc  = "a float file of one offset per trace, in place of o2 and d2"
 [[example]]
 title   = "A two-sided gather must say what to do with its branches"
 cmd     = "{gb}spike n1=32 n2=5 d1=1 d2=1 o2=-2 | {gb}dispersion vmin=1 vmax=2 nv=4"
-expect  = "side= must be given"
+expect  = "dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative"
 refuses = true
 
 [[param]]

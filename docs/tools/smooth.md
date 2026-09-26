@@ -50,7 +50,7 @@ gbspike n1=5 k1=3 | gbsmooth rect1=2 | gbdisfil
 prints:
 
 ```
-0         0.25          0.5         0.25            0
+0:             0         0.25          0.5         0.25            0
 ```
 
 Every tool also takes the universal options (`gbsmooth --help` lists them); `gbsmooth --describe` emits this whole reference as json, `gb doc smooth` prints it.

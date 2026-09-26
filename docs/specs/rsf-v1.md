@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-09-26 04:30 MDT
+Updated 2026-09-26 07:34 MDT
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -318,46 +318,74 @@ gabbro's files only, and readers need no knowledge of either form.
 ### Another program's history line (gabbro convention, 2026-09-26)
 
 A line that opens with prose and carries a `key=value` token somewhere
-after it is another program's command line: a history line. The
-gabbro reader keeps it verbatim, in order with the `# ` lines, and
-binds none of its tokens; a gabbro writer re-emits it verbatim ahead
-of its own stamp, as it does its own lines. The effective bindings of
-such a file are the lines that open with a binding (a tab before it or
+after it is another program's command line: a history line. A gabbro
+reader keeps it verbatim, in order with the `# ` lines, and binds none
+of its tokens; a gabbro writer re-emits it verbatim ahead of its own
+stamp, as it does its own lines. The effective bindings of such a file
+are the lines that open with a binding (a blank or a tab before it or
 not), which is where the reference writer puts them. A line with no
-token at all is prose and is ignored, as above. The C reader follows
-this rule; the python reader is being brought to it.
+token at all is prose and is ignored, as above. Both readers follow
+this rule: a line binds only when its first non-blank character opens
+a `key=` token and it is not a `# ` line.
 
-## What the reader refuses (gabbro convention, 2026-09-26)
+## The two readers on hostile headers (gabbro convention, 2026-09-26)
 
-The C reader holds a header to these rules at open, on a pipe as on a
-named file, and names the axis or the key it refuses; the python
-reader is being brought to the same rules. A header any of them
-fails describes no shape a tool could act on, so no tool sees it.
+Two implementations read this format, `src/libgb/` in C and
+`python/gabbro/io/rsf.py`, and `tests/io/crosscheck.py` holds them to
+each other on a corpus of hostile headers (the 2026-09-26 review,
+sect. 5.4). Both follow every rule below; where a rule is a refusal,
+both refuse, at open and by name, on a pipe as on a named file, so no
+tool sees a header that describes no shape it could act on.
 
-- An `n<i>` token that is not a decimal count (`n1=5abc`,
-  `n1=3000000000`) or that is negative (`n1=-20`) is refused; no
-  axis reads as its default because its token failed to parse.
+- A line ends at `\n` and at nothing else. A carriage return, a form
+  feed, a vertical tab or the C1 NEL inside a quoted value stays
+  inside it.
+- Within a line that binds, a key is a run of `[A-Za-z0-9_]` less any
+  leading digits, starting where no key character precedes it. A key
+  of 256 characters or more is prose. Blanks (space, tab) may sit on
+  either side of the `=`. A bare value runs to the next C-locale
+  whitespace.
+- An `n<i>` value is a count: an optional minus sign and decimal
+  digits, within a signed 32-bit integer. Anything else (`n1=5abc`,
+  `n1=+3`, `n1=3.0`, `n1=3000000000`) is refused, and so is a negative
+  count (`n1=-20`); no axis reads as its default because its token
+  failed to parse.
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
   integer is refused.
-- An `esize` that disagrees with the width `data_format` names
-  (`esize=8` with `native_float`) is refused. `ascii_float` has no
-  width on disk and its `esize` is not held to anything.
+- An integer `esize` that disagrees with the width `data_format`
+  names (`esize=8` with `native_float`, `esize=0`) is refused; a
+  value that is not an integer is ignored. `ascii_float` has no width
+  on disk and its `esize` is held to nothing. Whether one of the two
+  should instead win is the first review's pending ruling 4.9;
+  refusing is the side a raw copy needs (the 2026-09-26 review, 3.9).
 - A NUL byte anywhere in the header text is refused: the header is
   text, and a NUL would end the value before it.
-- The header text is capped at 1 MiB (`GB_HDR_MAX`). A stream that
-  reaches the cap with no binary separator and does not end there is
-  refused as exceeding the cap, never read as a shorter header.
-- An `ascii_float` body cannot be measured at open. The read that
-  meets its end before the header's element count fails, rather than
-  returning a short count, so a copy never propagates a short body.
+- The header text is capped at 1 MiB (`GB_HDR_MAX`, 1048576 bytes). A
+  packed header must fit there together with its three separator
+  bytes; a header that runs past the cap is refused as exceeding it,
+  never read as a shorter header.
+- A binary of measurable size holds exactly the bytes the header
+  declares, neither fewer nor more. An `ascii_float` body cannot be
+  measured at open; the read that meets its end before the header's
+  element count fails, so a copy never propagates a short body.
+- The header is decoded as UTF-8, with latin-1 as the fallback for
+  bytes that are not UTF-8; both writers emit UTF-8. `gbin --json`
+  escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.
+- The python writer refuses `data_format="ascii_float"` by name; only
+  the C tools write it.
 
 ## Remaining known gaps
 
 - `native_uchar` and other integer-byte formats.
 - `.datapath` file semantics.
-- Non-ASCII UTF-8 in string values. (Embedded quotes and backslashes
-  are covered by the section above.)
-- Binary size edge cases (empty, exactly one element, very large).
+- Non-ASCII in string values: the readers agree on UTF-8 (the
+  section above); `gbin --json` still passes a latin-1 byte through
+  unescaped, so its output is not JSON for such a label (the
+  2026-09-26 review, F17; pending on the C side).
+- A short `ascii_float` binary reads to its end in the C tools and
+  is refused by the python reader (F16; pending on the C side).
+- Binary size edge cases beyond the exact guard above (exactly one
+  element, very large).
 
 None of these are blocking a Phase 1 reader; they can be
 addressed as issues surface.

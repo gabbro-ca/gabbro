@@ -267,6 +267,91 @@ def main():
         check(iback.read_bytes() == ints.read_bytes(),
               'int16 line did not round trip byte for byte')
 
+        ## hdr= naming the output cube or the input is refused before
+        ## anything is written (the 2026-09-26 review, F2).
+        refuses('hdr= names the output', 'names the output',
+                'from=segy', 'to=rsf', str(line), str(tmp / 'o2.rsf'),
+                f'hdr={tmp / "o2.rsf"}', 'pack=y')
+        refuses('hdr= names the input', 'names the input',
+                'from=segy', 'to=rsf', str(line), str(tmp / 'o3.rsf'),
+                f'hdr={line}', 'pack=y')
+
+        ## a zero or negative sample interval is refused before writing
+        ## (F5); a fresh float write says on stderr that IBM rounds and
+        ## names format=5 (F1, the default itself pending); an origin
+        ## below a millisecond travels through tscal, and one no scalar
+        ## carries is refused (F4).
+        for d1 in (0.0, -0.002):
+            bad = tmp / f'd{d1}.rsf'
+            with rsf.create(bad, axes=[rsf.Axis(8, d1, 0.0), rsf.Axis(3)],
+                            pack=True) as w:
+                w.array[:] = 1.0
+            refuses(f'd1={d1} refused', 'not a positive sample interval',
+                    'from=rsf', 'to=segy', 'hdr=none', str(bad),
+                    str(tmp / 'bad.sgy'))
+        sub = tmp / 'sub.rsf'
+        with rsf.create(sub, axes=[rsf.Axis(8, 0.002, 0.0004), rsf.Axis(3)],
+                        pack=True) as w:
+            w.array[:] = 1.0
+        err = ok('sub-millisecond o1 to segy', 'from=rsf', 'to=segy',
+                 'hdr=none', str(sub), str(tmp / 'sub.sgy'))
+        check('IBM' in err and 'format=5' in err,
+              f'the default IBM write did not say it rounds: {err!r}')
+        h = segy.open(tmp / 'sub.sgy').headers[0]
+        delrt = int(h[segy.TRACE_NAMES['delrt'] - 1])
+        tscal = int(h[segy.TRACE_NAMES['tscal'] - 1])
+        check((delrt, tscal) == (4, -10),
+              f'o1=0.0004 not carried as delrt=4 tscal=-10: {delrt} {tscal}')
+        ok('sub-millisecond o1 back', 'from=segy', 'to=rsf', 'hdr=none',
+           str(tmp / 'sub.sgy'), str(tmp / 'sub_back.rsf'), 'pack=y')
+        check(abs(rsf.open(tmp / 'sub_back.rsf').axes[0].o - 0.0004) < 1e-12,
+              'o1 lost through tscal')
+        err = ok('format=5 is silent about rounding', 'from=rsf',
+                 'to=segy', 'hdr=none', 'format=5', str(sub),
+                 str(tmp / 'sub5.sgy'))
+        check('IBM' not in err, f'format=5 warned: {err!r}')
+        far = tmp / 'far.rsf'
+        with rsf.create(far, axes=[rsf.Axis(8, 0.002, 0.00012345),
+                                   rsf.Axis(3)], pack=True) as w:
+            w.array[:] = 1.0
+        refuses('an origin no scalar carries', 'cannot be carried',
+                'from=rsf', 'to=segy', 'hdr=none', str(far),
+                str(tmp / 'far.sgy'))
+
+        ## a little-endian file without the rev 2 constant: the order
+        ## is settled from the format code and the converter says which
+        ## on stderr; a file carrying the constant gets no such line (F6).
+        reelb = bytearray(400)
+        for name, val in (('hdt', 2000), ('hns', 8), ('format', 5),
+                          ('rmajor', 1)):
+            _, first, width, _k = next(r for r in segy.REEL_ROWS
+                                       if r[0] == name)
+            reelb[first - 3201:first - 3201 + width] = \
+                val.to_bytes(width, 'little')
+        blocks = b''
+        for t in range(3):
+            hb = bytearray(segy._encode_trace_headers(
+                segy._minimal_headers(1, 8, 2000), 1)[0].tobytes())
+            for _n, first, width in segy.TRACE_ROWS:
+                hb[first - 1:first - 1 + width] = \
+                    hb[first - 1:first - 1 + width][::-1]
+            blocks += bytes(hb) + np.arange(8, dtype='<f4').tobytes()
+        le = tmp / 'le.sgy'
+        le.write_bytes(segy.encode_text('C 1 little', True) + bytes(reelb)
+                       + blocks)
+        err = ok('little-endian without the constant', 'from=segy',
+                 'to=rsf', 'hdr=none', str(le), str(tmp / 'le.rsf'),
+                 'pack=y')
+        check('little-endian' in err and 'no byte-order constant' in err,
+              f'the settled order was not stated: {err!r}')
+        tagged = tmp / 'tagged.sgy'
+        segy.write(tagged, data, headers=table,
+                   reel={'hdt': 2000, 'endian': segy.ENDIAN_TAG})
+        err = ok('the constant present', 'from=segy', 'to=rsf', 'hdr=none',
+                 str(tagged), str(tmp / 'tagged.rsf'), 'pack=y')
+        check('byte-order' not in err,
+              f'a file with the constant got the notice: {err!r}')
+
     print(f'test_convert: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

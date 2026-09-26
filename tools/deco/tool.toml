@@ -67,7 +67,7 @@ expect  = "0:             1          0.1         -0.2            0"
 [[example]]
 title   = "A deconvolution with no filter length is refused"
 cmd     = "{gb}spike n1=4 | {gb}deco"
-expect  = "no nf= says how many taps"
+expect  = "deco: no nf= says how many taps the filter has"
 refuses = true
 
 [[param]]

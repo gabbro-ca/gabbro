@@ -99,7 +99,7 @@ expect  = "0:          1000         1000"
 [[example]]
 title   = "The grid must be said"
 cmd     = "{gb}spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; {gb}spike n1=1 n2=1 mag=1000 | {gb}raytomo pairs=pairs.rsf out=map.rsf"
-expect  = "nx= must be given"
+expect  = "raytomo: nx= must be given"
 refuses = true
 
 [[param]]

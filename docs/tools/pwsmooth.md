@@ -67,7 +67,7 @@ gbspike n1=4 n2=3 | gbpwsmooth
 refuses with:
 
 ```
-no p= or dip= names the slope
+pwsmooth: no p= or dip= names the slope
 ```
 
 ## References

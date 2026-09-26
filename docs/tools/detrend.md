@@ -76,7 +76,7 @@ gbspike n1=10 d1=1 | gbdetrend knot=20 smooth=0
 refuses with:
 
 ```
-shorter than two knots
+detrend: a trace of 9 is shorter than two knots at knot=20
 ```
 
 ## References

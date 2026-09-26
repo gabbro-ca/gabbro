@@ -1,5 +1,7 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
+Updated 2026-09-26 03:18 MDT
+
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
 build-the-gate-first rule of the phase 6 handoff). The chunked
@@ -55,6 +57,13 @@ The RSF binary's byte layout (packed versus `GB_DATAPATH` mirror)
 is placement, not content, and is not preserved; `pack=` and the
 datapath rules govern the destination as for every writer.
 
+"Bit for bit" holds only for a store whose every chunk is present:
+a chunk that was never written, or was lost in a partial copy,
+reads back from Zarr as the fill value, so the reader counts the
+initialized chunks against the chunk grid and refuses an incomplete
+store by name rather than convert it to a cube with zeros where the
+chunk was.
+
 ## Choosing chunks
 
 Chunking is a function of the questions the data will answer, not
@@ -86,6 +95,13 @@ apply a default to data.
   type; it converts to SEG-Y where a format code exists for it.
 - A `chunk=` list that does not match the axis count, or a chunk
   of zero, is refused before anything is written.
+- A store with a chunk missing is refused, naming how many of the
+  grid are absent (the round-trip section above).
+- A Zarr group, or an array the library cannot open, is refused by
+  name; so is a project attribute whose `keys` hold anything but
+  strings, whose `history` is not a list of lines, or whose `axes`
+  entries do not parse. A foreign store is a refusal, never a
+  traceback.
 
 ## Reference
 

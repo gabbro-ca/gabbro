@@ -96,7 +96,7 @@ gbspike n1=13 | gbfft1 opt=y | gbin
 prints:
 
 ```
-n1=8           d1=17.8571428571429
+n1=8           d1=17.8571428571429 o1=0     label1="Frequency" unit1="Hz"
 ```
 
 **The inverse wants a spectrum, and says so**
@@ -108,7 +108,7 @@ gbspike n1=8 | gbfft1 inv=y
 refuses with:
 
 ```
-inv=y wants a complex half spectrum
+fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)
 ```
 
 ## References

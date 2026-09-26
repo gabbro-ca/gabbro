@@ -69,7 +69,7 @@ expect  = "5:             1            0            0"
 [[example]]
 title   = "A gather with no velocity is refused"
 cmd     = "{gb}spike n1=8 n2=2 | {gb}inmo"
-expect  = "no v= or vel= names a velocity"
+expect  = "inmo: no v= or vel= names a velocity"
 refuses = true
 
 [[param]]

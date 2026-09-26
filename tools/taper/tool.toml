@@ -56,7 +56,7 @@ expect  = "0:          0.25          0.5         0.75            1         0.75"
 [[example]]
 title   = "A taper longer than the axis is refused"
 cmd     = "{gb}spike n1=4 | {gb}taper len1=5"
-expect  = "len1=5 reaches past the axis, which holds 4 samples"
+expect  = "taper: len1=5 reaches past the axis, which holds 4 samples"
 refuses = true
 
 [[param]]

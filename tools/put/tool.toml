@@ -53,10 +53,10 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Reshape six samples into three by two, and label the axis"
 cmd     = "{gb}spike n1=6 | {gb}put n1=3 n2=2 label1=Time | {gb}in"
-expect  = "n1=3"
+expect  = "n1=3           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\""
 
 [[example]]
 title   = "A reshape that changes the element count is refused"
 cmd     = "{gb}spike n1=6 | {gb}put n1=4"
-expect  = "put never resizes"
+expect  = "put: the axes multiply to 4 elements but the binary holds 6; put never resizes"
 refuses = true

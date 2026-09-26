@@ -546,6 +546,38 @@ def test_fresh_write(tmp_path):
           'fresh int write wrong')
 
 
+def test_unsigned_rows(tmp_path):
+    ## ns and dt, and the reel's hns and hdt, are unsigned in rev 2
+    ## and in SU's published header: 40000 reads as 40000, not -25536,
+    ## and writes back to the same bytes (the 2026-09-26 review, F3).
+    path = tmp_path / 'u.sgy'
+    raw = bytearray(build_plain(path, ns=4))
+    raw[3216:3218] = struct.pack('>H', 40000)                   # hdt
+    for t in range(3):
+        off = 3600 + t * (240 + 16)
+        raw[off + 116:off + 118] = struct.pack('>H', 40000)     # dt
+    path.write_bytes(bytes(raw))
+    f = segy.open(path)
+    check(f.reel['hdt'] == 40000, f'hdt read as {f.reel["hdt"]}')
+    check((f.headers[:, 39] == 40000).all(),
+          f'dt row read signed: {f.headers[0, 39]}')
+    out = tmp_path / 'u_out.sgy'
+    segy.write(out, f.data, headers=f.headers, reel=f.reel,
+               text=f.text_bytes)
+    check(out.read_bytes() == bytes(raw),
+          'unsigned rows did not round trip byte for byte')
+
+    ## a trace of 40000 samples fits the unsigned ns row under rev 1.
+    big = np.zeros((2, 40000), dtype=np.float32)
+    bpath = tmp_path / 'big.sgy'
+    segy.write(bpath, big, reel={'hdt': 2000}, fmt=5)
+    g = segy.open(bpath)
+    check(g.ns == 40000 and g.revision == (1, 0)
+          and (g.headers[:, 38] == 40000).all() and g.reel['hns'] == 40000,
+          f'ns=40000 wrote ns row {g.headers[0, 38]}, hns {g.reel["hns"]}, '
+          f'rev {g.revision}')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -561,6 +593,7 @@ def main():
         test_xtext(tmp_path)
         test_refusals(tmp_path)
         test_fresh_write(tmp_path)
+        test_unsigned_rows(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

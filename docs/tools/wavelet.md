@@ -64,7 +64,7 @@ gbwavelet n1=101 d1=0.004 freq=200
 refuses with:
 
 ```
-at or past the Nyquist
+wavelet: freq=200 is at or past the Nyquist 1/(2 d1) = 125
 ```
 
 ## References

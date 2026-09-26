@@ -61,7 +61,7 @@ expect  = "0:             2            2"
 [[example]]
 title   = "An empty range is refused"
 cmd     = "{gb}spike n1=4 | {gb}histogram n1=2 min=3 max=1"
-expect  = "min=3 is not below max=1"
+expect  = "histogram: min=3 is not below max=1"
 refuses = true
 
 [[param]]

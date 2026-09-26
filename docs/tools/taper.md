@@ -69,7 +69,7 @@ gbspike n1=4 | gbtaper len1=5
 refuses with:
 
 ```
-len1=5 reaches past the axis, which holds 4 samples
+taper: len1=5 reaches past the axis, which holds 4 samples
 ```
 
 Every tool also takes the universal options (`gbtaper --help` lists them); `gbtaper --describe` emits this whole reference as json, `gb doc taper` prints it.

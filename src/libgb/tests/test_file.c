@@ -1443,7 +1443,7 @@ static void check_history(const float *src)
         char        fpath[640];
         char        out[640];
         const char  text[] =
-            "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1\n"
+            "another n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1\n"
             "\tn1=35\n\tesize=4\n\tdata_format=\"native_float\"\n"
             "\tin=\"foreign.rsf@\"\n";
         char        side[648];
@@ -1466,7 +1466,7 @@ static void check_history(const float *src)
         if (f == NULL) return;
         CHECK_INT(gb_history_count(f), 1);
         CHECK_STR(gb_history_at(f, 0),
-                  "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+                  "another n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
         {
             const char *v;
 
@@ -1492,7 +1492,7 @@ static void check_history(const float *src)
         if (f != NULL) {
             CHECK_INT(gb_history_count(f), 2);
             CHECK_STR(gb_history_at(f, 0),
-                      "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+                      "another n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
             CHECK_STR(gb_history_at(f, 1), "# copy 0.0.0 < foreign.rsf");
             gb_close(f, &e);
         }

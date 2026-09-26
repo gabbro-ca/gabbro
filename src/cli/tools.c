@@ -73,10 +73,10 @@ static const gb_input inputs_add[] = {
 static const gb_example examples_add[] = {
     { "Subtract one file from another",
       "" GB_CLI_PREFIX "spike n1=4 mag=1 > a.rsf; " GB_CLI_PREFIX "spike n1=4 mag=2 > b.rsf; " GB_CLI_PREFIX "add scale=1,-1 a.rsf b.rsf | " GB_CLI_PREFIX "disfil",
-      "-1           -1           -1           -1", 0 },
+      "0:            -1           -1           -1           -1", 0 },
     { "Shapes that differ are refused",
       "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "spike n1=5 > b.rsf; " GB_CLI_PREFIX "add a.rsf b.rsf",
-      "input 2 has n1=5, the first has 4", 1 },
+      "add: input 2 has n1=5, the first has 4", 1 },
 };
 
 static const gb_param params_agc[] = {
@@ -125,7 +125,7 @@ static const gb_example examples_agc[] = {
       "0:             0            0    1.7320508            0            0", 0 },
     { "A window needs a width",
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "agc",
-      "no rect= is 2 or more, so the window is one sample", 1 },
+      "agc: no rect= is 2 or more, so the window is one sample and the output would be all level=", 1 },
 };
 static const char *const refs_agc[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (gain types, rms AGC).",
@@ -155,8 +155,8 @@ static const gb_example examples_attr[] = {
       "" GB_CLI_PREFIX "spike n1=6 k1=3 mag=2 | " GB_CLI_PREFIX "attr",
       "max = 2 at 3", 0 },
     { "One statistic, bare, for a script",
-      "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "attr want=total",
-      "6", 0 },
+      "" GB_CLI_PREFIX "spike n1=6 k1=3 | " GB_CLI_PREFIX "attr want=rms",
+      "0.4082483", 0 },
 };
 
 static const gb_param params_bandpass[] = {
@@ -200,7 +200,7 @@ static const gb_example examples_bandpass[] = {
       "0:    0.70710677            0  -0.70710677            0   0.70710677", 0 },
     { "A filter with no corner is refused",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "bandpass",
-      "no flo= or fhi= names a corner", 1 },
+      "bandpass: no flo= or fhi= names a corner", 1 },
 };
 static const char *const refs_bandpass[] = {
     "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
@@ -264,7 +264,7 @@ static const gb_example examples_beamsteer[] = {
       "0:           0.5            1          0.5          0.5            1", 0 },
     { "The grid needs a centre, so np= is odd",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=100 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 k1=1 d1=1 | " GB_CLI_PREFIX "beamsteer recs=recs.rsf pmax=0.01 np=4",
-      "np=4 must be odd", 1 },
+      "beamsteer: np=4 must be odd and at least 3, so the grid has a centre", 1 },
 };
 static const char *const refs_beamsteer[] = {
     "Cole, S. P., 1995, Passive seismic and drill-bit experiments using 2-D arrays: PhD thesis, Stanford University (SEP-86).",
@@ -296,10 +296,10 @@ static const gb_input inputs_cat[] = {
 static const gb_example examples_cat[] = {
     { "Join two traces side by side on a new axis",
       "" GB_CLI_PREFIX "spike n1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "cat axis=2 a.rsf b.rsf | " GB_CLI_PREFIX "in",
-      "n2=2", 0 },
+      "n2=2           d2=1           o2=0", 0 },
     { "A pipe joins where - names it",
       "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "cat axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
-      "1            1            1            2            2", 0 },
+      "0:             1            1            1            2            2", 0 },
 };
 
 static const gb_param params_clip[] = {
@@ -331,7 +331,7 @@ static const gb_example examples_clip[] = {
       "0:             0            1            2            2", 0 },
     { "The two grammars do not mix",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "clip clip=1 upper=2",
-      "clip= and lower=/upper= are two grammars; use one", 1 },
+      "clip: clip= and lower=/upper= are two grammars; use one", 1 },
 };
 
 static const gb_param params_convert[] = {
@@ -411,7 +411,7 @@ static const gb_example examples_convert[] = {
       "0:             3            3            3            3            3", 0 },
     { "Dropping trace headers is a choice, not an accident",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 pack=y > line2.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line2.rsf line2.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line2.sgy back2.rsf",
-      "name a header table destination with hdr=table.rsf", 1 },
+      "convert: reading SEG-Y drops nothing quietly: name a header table destination with hdr=table.rsf, or hdr=none to state that the trace headers are dropped", 1 },
 };
 static const char *const refs_convert[] = {
     "Barry, K.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended standards for digital tape formats: Geophysics, 40, 344-352.",
@@ -450,7 +450,7 @@ static const gb_example examples_convolve[] = {
       "0:             0            0            1            2            0", 0 },
     { "A filter off the data's grid is refused",
       "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 | " GB_CLI_PREFIX "convolve a.rsf -",
-      "does not land on the data's grid", 1 },
+      "convolve: the filter's o1=0.5 does not land on the data's grid of d1=1", 1 },
 };
 
 static const gb_param params_correlate[] = {
@@ -487,7 +487,7 @@ static const gb_example examples_correlate[] = {
       "0:             0            0            0            1            0", 0 },
     { "A lag past any overlap is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf; " GB_CLI_PREFIX "spike n1=3 d1=1 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
-      "past any overlap", 1 },
+      "correlate: maxlag=5 is past any overlap of 3 and 3 samples", 1 },
 };
 
 static const gb_param params_cp[] = {
@@ -508,8 +508,8 @@ static const gb_input inputs_cp[] = {
 };
 static const gb_example examples_cp[] = {
     { "Copy, and the copy states its own binary",
-      "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "cp a.rsf b.rsf; " GB_CLI_PREFIX "attr want=total b.rsf",
-      "4", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 > a.rsf; " GB_CLI_PREFIX "cp a.rsf b.rsf; " GB_CLI_PREFIX "in b.rsf",
+      "n1=4           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
 };
 
 static const gb_param params_cut[] = {
@@ -631,7 +631,7 @@ static const gb_input inputs_cut[] = {
 static const gb_example examples_cut[] = {
     { "Zero the first three samples of six",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "cut f1=0 n1=3 | " GB_CLI_PREFIX "disfil",
-      "0            0            0            1            1", 0 },
+      "0:             0            0            0            1            1", 0 },
 };
 
 static const gb_param params_dd[] = {
@@ -662,9 +662,9 @@ static const gb_input inputs_dd[] = {
 static const gb_example examples_dd[] = {
     { "Convert float data to int",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "dd type=int | " GB_CLI_PREFIX "in",
-      "type=int", 0 },
+      "esize=4 type=int form=native", 0 },
     { "Write the values as text",
-      "" GB_CLI_PREFIX "spike n1=3 mag=2.5 | " GB_CLI_PREFIX "dd form=ascii | tail -1",
+      "" GB_CLI_PREFIX "spike n1=3 mag=2.5 | " GB_CLI_PREFIX "dd form=ascii | tr -d '\\014\\004'",
       "2.5 2.5 2.5", 0 },
 };
 
@@ -752,7 +752,7 @@ static const gb_example examples_deburst[] = {
       "0:             0            0            0            0            0", 0 },
     { "The domain must be said",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "deburst pct=70",
-      "domain= must be time or freq", 1 },
+      "deburst: domain= must be time or freq", 1 },
 };
 static const char *const refs_deburst[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -803,7 +803,7 @@ static const gb_example examples_deco[] = {
       "0:             1          0.1         -0.2            0", 0 },
     { "A deconvolution with no filter length is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "deco",
-      "no nf= says how many taps", 1 },
+      "deco: no nf= says how many taps the filter has", 1 },
 };
 static const char *const refs_deco[] = {
     "Peacock, K. L., and Treitel, S., 1969, Predictive deconvolution: theory and practice: Geophysics, 34, 155-169.",
@@ -877,7 +877,7 @@ static const gb_example examples_detrend[] = {
       "0:             0            0            0            0            0", 0 },
     { "A trace needs two knots",
       "" GB_CLI_PREFIX "spike n1=10 d1=1 | " GB_CLI_PREFIX "detrend knot=20 smooth=0",
-      "shorter than two knots", 1 },
+      "detrend: a trace of 9 is shorter than two knots at knot=20", 1 },
 };
 static const char *const refs_detrend[] = {
     "de Boor, C., 1978, A Practical Guide to Splines: Springer, chap. 4 (cubic spline interpolation).",
@@ -927,7 +927,7 @@ static const gb_example examples_dip[] = {
       "0:           0.5          0.5          0.5          0.5          0.5", 0 },
     { "A slope cap below the start is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "dip p0=3 pmax=2",
-      "p0=3 starts outside |p| <= pmax=2", 1 },
+      "dip: p0=3 starts outside |p| <= pmax=2", 1 },
 };
 static const char *const refs_dip[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -1053,10 +1053,10 @@ static const gb_example examples_dispersion[] = {
       "0:             1   0.98078525", 0 },
     { "The velocity axis must be said",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
-      "nv= must be given", 1 },
+      "dispersion: nv= must be given, the count of phase velocities", 1 },
     { "A two-sided gather must say what to do with its branches",
       "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
-      "side= must be given", 1 },
+      "dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -1095,7 +1095,7 @@ static const gb_example examples_dix[] = {
       "0:             1            2", 0 },
     { "An rms profile that falls too fast is refused",
       "" GB_CLI_PREFIX "spike n1=2 d1=1 o1=1 nsp=2 k1=1,2 mag=2,1 | " GB_CLI_PREFIX "dix",
-      "negative squared interval velocity", 1 },
+      "dix: trace 1 falls too fast into sample 2: Dix gives a negative squared interval velocity there", 1 },
 };
 static const char *const refs_dix[] = {
     "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86.",
@@ -1189,7 +1189,7 @@ static const gb_example examples_eventmask[] = {
       "0:             0            0            0            0            0", 0 },
     { "The default taper needs a window of at least 300 samples",
       "" GB_CLI_PREFIX "spike n1=8 k1=4 | " GB_CLI_PREFIX "eventmask",
-      "len=150 tapers 300 samples of a window of 8", 1 },
+      "eventmask: len=150 tapers 300 samples of a window of 8", 1 },
 };
 static const char *const refs_eventmask[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -1262,10 +1262,10 @@ static const gb_example examples_fft1[] = {
       "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s\"", 0 },
     { "A prime length is rounded up to a composite one on request",
       "" GB_CLI_PREFIX "spike n1=13 | " GB_CLI_PREFIX "fft1 opt=y | " GB_CLI_PREFIX "in",
-      "n1=8           d1=17.8571428571429", 0 },
+      "n1=8           d1=17.8571428571429 o1=0     label1=\"Frequency\" unit1=\"Hz\"", 0 },
     { "The inverse wants a spectrum, and says so",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "fft1 inv=y",
-      "inv=y wants a complex half spectrum", 1 },
+      "fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)", 1 },
 };
 static const char *const refs_fft1[] = {
     "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
@@ -1342,7 +1342,7 @@ static const gb_example examples_fft3[] = {
       "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2=\"km\"", 0 },
     { "Real data is refused, and told where to go",
       "" GB_CLI_PREFIX "spike n1=4 n2=4 | " GB_CLI_PREFIX "fft3",
-      "complex data only", 1 },
+      "fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1", 1 },
 };
 static const char *const refs_fft3[] = {
     "Cooley, J. W., and Tukey, J. W., 1965, An algorithm for the machine calculation of complex Fourier series: Mathematics of Computation, 19, 297-301.",
@@ -1385,7 +1385,7 @@ static const gb_example examples_filter[] = {
       "0:             1            0           -1            0            1", 0 },
     { "Mismatched lists are refused",
       "" GB_CLI_PREFIX "spike n1=8 d1=1 | " GB_CLI_PREFIX "filter f=0,0.25,0.5 a=1,0",
-      "f= holds 3 breakpoints and a= holds 2", 1 },
+      "filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency", 1 },
 };
 
 static const gb_param params_gain[] = {
@@ -1421,7 +1421,7 @@ static const gb_example examples_gain[] = {
       "0:             0            1            2            3", 0 },
     { "A gain of nothing is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "gain",
-      "tpow=0 epow=0 gpow=1 changes nothing", 1 },
+      "gain: tpow=0 epow=0 gpow=1 changes nothing", 1 },
 };
 static const char *const refs_gain[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (programmed gain).",
@@ -1454,11 +1454,11 @@ static const gb_input inputs_graph[] = {
 };
 static const gb_example examples_graph[] = {
     { "A wavelet becomes a curve",
-      "" GB_CLI_PREFIX "wavelet n1=50 freq=25 d1=0.004 | " GB_CLI_PREFIX "graph out=r.png && ls r.png",
-      "r.png", 0 },
+      "" GB_CLI_PREFIX "wavelet n1=50 freq=25 d1=0.004 | " GB_CLI_PREFIX "graph out=trace.png && ls trace.png",
+      "trace.png", 0 },
     { "The picture is the product and must be named",
       "" GB_CLI_PREFIX "spike n1=9 | " GB_CLI_PREFIX "graph",
-      "a picture file is the product", 1 },
+      "graph: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1 },
 };
 
 static const gb_param params_grey[] = {
@@ -1498,11 +1498,11 @@ static const gb_input inputs_grey[] = {
 };
 static const gb_example examples_grey[] = {
     { "A spike section becomes a png",
-      "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey out=g.png && ls g.png",
-      "g.png", 0 },
+      "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey out=stack.png && ls stack.png",
+      "stack.png", 0 },
     { "The picture is the product and must be named",
       "" GB_CLI_PREFIX "spike n1=20 n2=8 | " GB_CLI_PREFIX "grey",
-      "a picture file is the product", 1 },
+      "grey: a picture file is the product: name it with out=fig.png (.png, .pdf, or .svg)", 1 },
 };
 
 static const gb_param params_headermath[] = {
@@ -1529,7 +1529,7 @@ static const gb_input inputs_headermath[] = {
 static const gb_example examples_headermath[] = {
     { "Double a named header row and add the trace index",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "put key1=offset key2=cdp | " GB_CLI_PREFIX "headermath expr=\"offset*2+N\" | " GB_CLI_PREFIX "disfil",
-      "2            3            4", 0 },
+      "0:             2            3            4", 0 },
 };
 
 static const gb_param params_histogram[] = {
@@ -1570,7 +1570,7 @@ static const gb_example examples_histogram[] = {
       "0:             2            2", 0 },
     { "An empty range is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "histogram n1=2 min=3 max=1",
-      "min=3 is not below max=1", 1 },
+      "histogram: min=3 is not below max=1", 1 },
 };
 
 static const gb_param params_in[] = {
@@ -1597,10 +1597,10 @@ static const gb_input inputs_in[] = {
 static const gb_example examples_in[] = {
     { "Describe a file",
       "" GB_CLI_PREFIX "spike n1=100 d1=0.004 | " GB_CLI_PREFIX "in",
-      "n1=100         d1=0.004", 0 },
+      "n1=100         d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
     { "A chunkstore answers the same question in the same shape",
       "" GB_CLI_PREFIX "spike n1=6 n2=4 pack=y > c.rsf && " GB_CLI_PREFIX "convert from=rsf to=zarr c.rsf c.zarr chunk=3,2 && " GB_CLI_PREFIX "in c.zarr",
-      "zarr v3 array, chunks of 3x2", 0 },
+      "zarr v3 array, chunks of 3x2 (bytes,zstd)", 0 },
 };
 
 static const gb_param params_inmo[] = {
@@ -1641,7 +1641,7 @@ static const gb_example examples_inmo[] = {
       "5:             1            0            0", 0 },
     { "A gather with no velocity is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "inmo",
-      "no v= or vel= names a velocity", 1 },
+      "inmo: no v= or vel= names a velocity", 1 },
 };
 static const char *const refs_inmo[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
@@ -1668,7 +1668,7 @@ static const gb_input inputs_interleave[] = {
 static const gb_example examples_interleave[] = {
     { "Alternate the samples of two traces",
       "" GB_CLI_PREFIX "spike n1=3 mag=2 > b.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "interleave axis=1 - b.rsf | " GB_CLI_PREFIX "disfil",
-      "1            2            1            2            1", 0 },
+      "0:             1            2            1            2            1", 0 },
 };
 
 static const gb_param params_mask[] = {
@@ -1689,9 +1689,9 @@ static const gb_input inputs_mask[] = {
       "the data; stdin when no file is named. run dd first for anything else" },
 };
 static const gb_example examples_mask[] = {
-    { "One where a value is at least 1",
-      "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=1 | " GB_CLI_PREFIX "disfil",
-      "0            0            1            0            0", 0 },
+    { "One where a value is at least 5, the bound included",
+      "" GB_CLI_PREFIX "spike n1=5 k1=3 mag=5 | " GB_CLI_PREFIX "mask min=5 | " GB_CLI_PREFIX "disfil",
+      "0:             0            0            1            0            0", 0 },
 };
 
 static const gb_param params_math[] = {
@@ -1792,13 +1792,13 @@ static const gb_input inputs_math[] = {
 static const gb_example examples_math[] = {
     { "Generate a ramp from the coordinate",
       "" GB_CLI_PREFIX "math n1=4 d1=1 result=\"x1*2\" | " GB_CLI_PREFIX "disfil",
-      "0            2            4            6", 0 },
+      "0:             0            2            4            6", 0 },
     { "Bind a second file to a name",
       "" GB_CLI_PREFIX "spike n1=3 mag=5 > y.rsf; " GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math y=y.rsf result=\"input+y\" | " GB_CLI_PREFIX "disfil",
-      "6            6            6", 0 },
+      "0:             6            6            6", 0 },
     { "An unbound name is refused, not read from stdin",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "math result=\"input+z\"",
-      "'z' in the expression is not the input, a coordinate, or pi", 1 },
+      "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf", 1 },
 };
 
 static const gb_param params_mutter[] = {
@@ -1842,7 +1842,7 @@ static const gb_example examples_mutter[] = {
       "0:             1            1            1            1            0", 0 },
     { "A mute with no line is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "mutter",
-      "no t0=, slope=, or v0= names a mute line", 1 },
+      "mutter: no t0=, slope=, or v0= names a mute line", 1 },
 };
 static const char *const refs_mutter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.5 (muting).",
@@ -1891,10 +1891,10 @@ static const gb_input inputs_nmo[] = {
 static const gb_example examples_nmo[] = {
     { "The 3-4-5 hyperbola flattens: a spike at t=5, x=4 under v=1 lands at t0=3",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | " GB_CLI_PREFIX "nmo v=1 | " GB_CLI_PREFIX "disfil",
-      "0:             0            0            0            1            0", 0 },
+      "10:    0.47213596            1   0.34314576            0            0", 0 },
     { "A gather with no velocity is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "nmo",
-      "no v= or vel= names a velocity", 1 },
+      "nmo: no v= or vel= names a velocity", 1 },
 };
 static const char *const refs_nmo[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
@@ -1994,7 +1994,7 @@ static const gb_example examples_offgather[] = {
       "0:             1            1            1            1", 0 },
     { "The coordinates must be named",
       "" GB_CLI_PREFIX "spike n1=3 n2=2 n3=2 | " GB_CLI_PREFIX "offgather doff=100",
-      "recs= must be given", 1 },
+      "offgather: recs= must be given, the station coordinates", 1 },
 };
 static const char *const refs_offgather[] = {
     "Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249 (virtual-shot and offset gathers in practice).",
@@ -2062,7 +2062,7 @@ static const gb_input inputs_pad[] = {
 static const gb_example examples_pad[] = {
     { "Pad one zero before and two after",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pad beg1=1 end1=2 | " GB_CLI_PREFIX "disfil",
-      "0            1            1            1            0", 0 },
+      "0:             0            1            1            1            0", 0 },
 };
 
 static const gb_param params_pickdisp[] = {
@@ -2225,7 +2225,7 @@ static const gb_example examples_pickdisp[] = {
       "0:             0            1            0            0         1000", 0 },
     { "The reference curve must be given",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | " GB_CLI_PREFIX "pickdisp recs=recs.rsf fmin=1 fmax=6 vmin=500 vmax=2000",
-      "ref= must be given", 1 },
+      "pickdisp: ref= must be given", 1 },
 };
 static const char *const refs_pickdisp[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -2294,7 +2294,7 @@ static const gb_example examples_pickpanel[] = {
       "0:             2            2            2", 0 },
     { "A panel needs a velocity axis",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "pickpanel",
-      "a panel needs phase velocity on axis 2", 1 },
+      "pickpanel: a panel needs phase velocity on axis 2", 1 },
 };
 static const char *const refs_pickpanel[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -2340,10 +2340,10 @@ static const gb_example examples_psd[] = {
       "0:         0.125         0.25         0.25         0.25        0.125", 0 },
     { "The frequency axis replaces the time axis",
       "" GB_CLI_PREFIX "spike n1=8 d1=0.5 | " GB_CLI_PREFIX "psd | " GB_CLI_PREFIX "in",
-      "n1=5", 0 },
+      "n1=5           d1=0.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
     { "A taper must be hann or none",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "psd taper=tukey",
-      "taper=tukey is not hann or none", 1 },
+      "psd: taper=tukey is not hann or none", 1 },
 };
 static const char *const refs_psd[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
@@ -2377,10 +2377,10 @@ static const gb_input inputs_put[] = {
 static const gb_example examples_put[] = {
     { "Reshape six samples into three by two, and label the axis",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=3 n2=2 label1=Time | " GB_CLI_PREFIX "in",
-      "n1=3", 0 },
+      "n1=3           d1=0.004       o1=0          label1=\"Time\" unit1=\"s\"", 0 },
     { "A reshape that changes the element count is refused",
       "" GB_CLI_PREFIX "spike n1=6 | " GB_CLI_PREFIX "put n1=4",
-      "put never resizes", 1 },
+      "put: the axes multiply to 4 elements but the binary holds 6; put never resizes", 1 },
 };
 
 static const gb_param params_pwd[] = {
@@ -2423,7 +2423,7 @@ static const gb_example examples_pwd[] = {
       "0:             0            0            0            0            0", 0 },
     { "A destructor with no dip is refused",
       "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "pwd",
-      "no p= or dip= names the slope", 1 },
+      "pwd: no p= or dip= names the slope", 1 },
 };
 static const char *const refs_pwd[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -2474,7 +2474,7 @@ static const gb_example examples_pwsmooth[] = {
       "0:             0            1            2            3         -0.5", 0 },
     { "A smoother with no slope is refused",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 | " GB_CLI_PREFIX "pwsmooth",
-      "no p= or dip= names the slope", 1 },
+      "pwsmooth: no p= or dip= names the slope", 1 },
 };
 static const char *const refs_pwsmooth[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
@@ -2517,7 +2517,7 @@ static const gb_example examples_quantile[] = {
       "0:             0            2            4", 0 },
     { "A percentile past 100 is refused",
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "quantile pct=150",
-      "pct=150 is not between 0 and 100", 1 },
+      "quantile: pct=150 is not between 0 and 100", 1 },
 };
 
 static const gb_param params_raytomo[] = {
@@ -2633,7 +2633,7 @@ static const gb_example examples_raytomo[] = {
       "0:          1000         1000", 0 },
     { "The grid must be said",
       "" GB_CLI_PREFIX "spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > pairs.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 mag=1000 | " GB_CLI_PREFIX "raytomo pairs=pairs.rsf out=map.rsf",
-      "nx= must be given", 1 },
+      "raytomo: nx= must be given", 1 },
 };
 static const char *const refs_raytomo[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
@@ -2678,7 +2678,7 @@ static const gb_example examples_resamp[] = {
       "0:             0          0.5            1          1.5            2", 0 },
     { "A grid past the end of the data is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "resamp d1=1 n1=4",
-      "reaches past the input", 1 },
+      "resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates", 1 },
 };
 
 static const gb_param params_reverse[] = {
@@ -2703,7 +2703,7 @@ static const gb_input inputs_reverse[] = {
 static const gb_example examples_reverse[] = {
     { "Flip axis 1",
       "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "reverse which=1 | " GB_CLI_PREFIX "disfil",
-      "0            0            0            1", 0 },
+      "0:             0            0            0            1", 0 },
 };
 
 static const gb_param params_rotate[] = {
@@ -2741,7 +2741,7 @@ static const gb_input inputs_rotate[] = {
 static const gb_example examples_rotate[] = {
     { "Rotate axis 1 by one sample",
       "" GB_CLI_PREFIX "spike n1=4 k1=1 | " GB_CLI_PREFIX "rotate rot1=1 | " GB_CLI_PREFIX "disfil",
-      "0            1            0            0", 0 },
+      "0:             0            1            0            0", 0 },
 };
 
 static const gb_param params_scale[] = {
@@ -2769,10 +2769,10 @@ static const gb_input inputs_scale[] = {
 static const gb_example examples_scale[] = {
     { "Multiply by a constant",
       "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "scale dscale=2.5 | " GB_CLI_PREFIX "disfil",
-      "2.5          2.5          2.5", 0 },
+      "0:           2.5          2.5          2.5", 0 },
     { "Normalize each trace by its own peak",
       "" GB_CLI_PREFIX "spike n1=3 k1=2 mag=4 | " GB_CLI_PREFIX "scale axis=1 | " GB_CLI_PREFIX "disfil",
-      "0            1            0", 0 },
+      "0:             0            1            0", 0 },
 };
 
 static const gb_param params_slant[] = {
@@ -2822,7 +2822,7 @@ static const gb_example examples_slant[] = {
       "0:             3", 0 },
     { "A stack with no slope axis is refused",
       "" GB_CLI_PREFIX "spike n1=6 n2=3 | " GB_CLI_PREFIX "slant",
-      "p0=, dp=, and np= lay out the slope axis", 1 },
+      "slant: p0=, dp=, and np= lay out the slope axis; all three are needed", 1 },
 };
 static const char *const refs_slant[] = {
     "Stoffa, P. L., Buhl, P., Diebold, J. B., and Wenzel, F., 1981, Direct mapping of seismic data to the domain of intercept time and ray parameter: Geophysics, 46, 255-267.",
@@ -2875,7 +2875,7 @@ static const gb_input inputs_smooth[] = {
 static const gb_example examples_smooth[] = {
     { "A spike becomes a triangle",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "smooth rect1=2 | " GB_CLI_PREFIX "disfil",
-      "0         0.25          0.5         0.25            0", 0 },
+      "0:             0         0.25          0.5         0.25            0", 0 },
 };
 
 static const gb_param params_sort[] = {
@@ -2900,7 +2900,7 @@ static const gb_input inputs_sort[] = {
 static const gb_example examples_sort[] = {
     { "Sort a whole file, largest first",
       "" GB_CLI_PREFIX "spike n1=4 k1=2 mag=3 | " GB_CLI_PREFIX "sort | " GB_CLI_PREFIX "disfil",
-      "3            0            0            0", 0 },
+      "0:             3            0            0            0", 0 },
 };
 
 static const gb_param params_spike[] = {
@@ -2998,10 +2998,10 @@ static const gb_input inputs_spike[] = {
 static const gb_example examples_spike[] = {
     { "One spike of height 3 at sample 2",
       "" GB_CLI_PREFIX "spike n1=5 k1=2 mag=3 | " GB_CLI_PREFIX "disfil",
-      "0            3            0            0            0", 0 },
+      "0:             0            3            0            0            0", 0 },
     { "Plain spike is all ones",
-      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "attr want=total",
-      "4", 0 },
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "disfil",
+      "0:             1            1            1            1", 0 },
 };
 
 static const gb_param params_spray[] = {
@@ -3028,7 +3028,7 @@ static const gb_input inputs_spray[] = {
 static const gb_example examples_spray[] = {
     { "Copy a trace three times along a new axis",
       "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "spray axis=2 n=3 | " GB_CLI_PREFIX "in",
-      "n2=3", 0 },
+      "n2=3           d2=1           o2=0", 0 },
 };
 
 static const gb_param params_stack[] = {
@@ -3051,7 +3051,7 @@ static const gb_input inputs_stack[] = {
 static const gb_example examples_stack[] = {
     { "Sum three traces into one",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 mag=2 | " GB_CLI_PREFIX "stack axis=2 op=sum | " GB_CLI_PREFIX "disfil",
-      "6            6", 0 },
+      "0:             6            6", 0 },
 };
 
 static const gb_param params_stretch[] = {
@@ -3100,7 +3100,7 @@ static const gb_example examples_stretch[] = {
       "0:             1    2.4494898    3.3166249            4", 0 },
     { "A log stretch needs a positive axis",
       "" GB_CLI_PREFIX "spike n1=4 d1=1 o1=0 | " GB_CLI_PREFIX "stretch rule=log",
-      "rule=log needs an axis that starts after t=0", 1 },
+      "stretch: rule=log needs an axis that starts after t=0", 1 },
 };
 static const char *const refs_stretch[] = {
     "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).",
@@ -3163,7 +3163,7 @@ static const gb_example examples_taper[] = {
       "0:          0.25          0.5         0.75            1         0.75", 0 },
     { "A taper longer than the axis is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "taper len1=5",
-      "len1=5 reaches past the axis, which holds 4 samples", 1 },
+      "taper: len1=5 reaches past the axis, which holds 4 samples", 1 },
 };
 
 static const gb_param params_threshold[] = {
@@ -3197,7 +3197,7 @@ static const gb_example examples_threshold[] = {
       "0:             0            0            0            1", 0 },
     { "A threshold of nothing is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "threshold value=0",
-      "value=0 changes nothing", 1 },
+      "threshold: value=0 changes nothing", 1 },
 };
 static const char *const refs_threshold[] = {
     "Donoho, D. L., 1995, De-noising by soft-thresholding: IEEE Transactions on Information Theory, 41, 613-627.",
@@ -3233,7 +3233,7 @@ static const gb_input inputs_transp[] = {
 static const gb_example examples_transp[] = {
     { "Swap the first two axes",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 | " GB_CLI_PREFIX "transp plane=12 | " GB_CLI_PREFIX "in",
-      "n1=3", 0 },
+      "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\"", 0 },
 };
 
 static const gb_param params_velan[] = {
@@ -3273,7 +3273,7 @@ static const gb_example examples_velan[] = {
       "0:             1", 0 },
     { "A scan with no velocity axis is refused",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 | " GB_CLI_PREFIX "velan",
-      "v0=, dv=, and nv= lay out the velocity axis", 1 },
+      "velan: v0=, dv=, and nv= lay out the velocity axis; all three are needed", 1 },
 };
 static const char *const refs_velan[] = {
     "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
@@ -3320,7 +3320,7 @@ static const gb_example examples_wavelet[] = {
       "0:    0.72717726            1   0.72717726", 0 },
     { "A peak frequency past Nyquist is refused",
       "" GB_CLI_PREFIX "wavelet n1=101 d1=0.004 freq=200",
-      "at or past the Nyquist", 1 },
+      "wavelet: freq=200 is at or past the Nyquist 1/(2 d1) = 125", 1 },
 };
 static const char *const refs_wavelet[] = {
     "Ricker, N., 1953, The form and laws of propagation of seismic wavelets: Geophysics, 18, 10-40.",
@@ -3363,11 +3363,11 @@ static const gb_input inputs_wiggle[] = {
 };
 static const gb_example examples_wiggle[] = {
     { "A spike gather becomes wiggles",
-      "" GB_CLI_PREFIX "spike n1=30 n2=6 k1=15 | " GB_CLI_PREFIX "wiggle out=w.png && ls w.png",
-      "w.png", 0 },
+      "" GB_CLI_PREFIX "spike n1=30 n2=6 k1=15 | " GB_CLI_PREFIX "wiggle out=gather.png && ls gather.png",
+      "gather.png", 0 },
     { "Every skip-th trace must still be at least every trace",
       "" GB_CLI_PREFIX "spike n1=30 n2=6 | " GB_CLI_PREFIX "wiggle skip=0 out=w.png",
-      "skip= draws every skip-th trace", 1 },
+      "wiggle: skip= draws every skip-th trace and must be 1 or more, not 0", 1 },
 };
 
 static const gb_param params_window[] = {
@@ -3507,16 +3507,16 @@ static const gb_input inputs_window[] = {
 static const gb_example examples_window[] = {
     { "Keep three samples starting at the third",
       "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "window f1=2 n1=3 | " GB_CLI_PREFIX "in",
-      "n1=3           d1=0.1         o1=0.2", 0 },
+      "n1=3           d1=0.1         o1=0.2        label1=\"Time\" unit1=\"s\"", 0 },
     { "A window past the end is refused before anything is written",
       "" GB_CLI_PREFIX "spike n1=10 | " GB_CLI_PREFIX "window f1=8 n1=5",
-      "wants more than the axis holds", 1 },
+      "window: n1=5 wants more than the axis holds", 1 },
     { "Header rows by name, kept in the order asked",
       "" GB_CLI_PREFIX "spike n1=4 n2=2 d1=1 | " GB_CLI_PREFIX "math expr=x1 | " GB_CLI_PREFIX "put key1=year key2=day key3=hour key4=minute | " GB_CLI_PREFIX "window rows=hour,minute | " GB_CLI_PREFIX "disfil",
-      "2            3            2            3", 0 },
+      "0:             2            3            2            3", 0 },
     { "A name no key holds is refused",
       "" GB_CLI_PREFIX "spike n1=2 | " GB_CLI_PREFIX "put key1=year | " GB_CLI_PREFIX "window rows=offset",
-      "no key1=..key2= holds it", 1 },
+      "window: rows= names \"offset\" but no key1=..key2= holds it", 1 },
 };
 
 static const gb_param params_winselect[] = {
@@ -3589,13 +3589,13 @@ static const gb_example examples_winselect[] = {
       "0:             1            1            2            2", 0 },
     { "An absolute level keeps only what sits below it",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=1.5 | " GB_CLI_PREFIX "in",
-      "n3=1", 0 },
+      "n3=1           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
     { "stat=stalta judges each window against its neighbours",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect stat=stalta lta=3 thresh=1 | " GB_CLI_PREFIX "in",
-      "n3=2", 0 },
+      "n3=2           d3=0.1         o3=0          label3=\"Distance\" unit3=\"km\"", 0 },
     { "Keeping nothing is refused",
       "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | " GB_CLI_PREFIX "winselect thresh=0.5",
-      "no window has rms at or below 0.5", 1 },
+      "winselect: no window has rms at or below 0.5; the quietest is 1", 1 },
 };
 static const char *const refs_winselect[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",

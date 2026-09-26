@@ -42,7 +42,7 @@ gbspike n1=3 > a.rsf; gbspike n1=3 mag=2 > b.rsf; gbcat axis=2 a.rsf b.rsf | gbi
 prints:
 
 ```
-n2=2
+n2=2           d2=1           o2=0
 ```
 
 **A pipe joins where - names it**
@@ -54,7 +54,7 @@ gbspike n1=3 mag=2 > b.rsf; gbspike n1=3 | gbcat axis=1 - b.rsf | gbdisfil
 prints:
 
 ```
-1            1            1            2            2
+0:             1            1            1            2            2
 ```
 
 Every tool also takes the universal options (`gbcat --help` lists them); `gbcat --describe` emits this whole reference as json, `gb doc cat` prints it.

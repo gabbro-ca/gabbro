@@ -43,7 +43,7 @@ gbspike n1=4 mag=1 > a.rsf; gbspike n1=4 mag=2 > b.rsf; gbadd scale=1,-1 a.rsf b
 prints:
 
 ```
--1           -1           -1           -1
+0:            -1           -1           -1           -1
 ```
 
 **Shapes that differ are refused**
@@ -55,7 +55,7 @@ gbspike n1=4 > a.rsf; gbspike n1=5 > b.rsf; gbadd a.rsf b.rsf
 refuses with:
 
 ```
-input 2 has n1=5, the first has 4
+add: input 2 has n1=5, the first has 4
 ```
 
 Every tool also takes the universal options (`gbadd --help` lists them); `gbadd --describe` emits this whole reference as json, `gb doc add` prints it.

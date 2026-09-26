@@ -91,12 +91,12 @@ expect  = "n1=8           d1=0.1         o1=0.5        label1=\"Time\" unit1=\"s
 [[example]]
 title   = "A prime length is rounded up to a composite one on request"
 cmd     = "{gb}spike n1=13 | {gb}fft1 opt=y | {gb}in"
-expect  = "n1=8           d1=17.8571428571429"
+expect  = "n1=8           d1=17.8571428571429 o1=0     label1=\"Frequency\" unit1=\"Hz\""
 
 [[example]]
 title   = "The inverse wants a spectrum, and says so"
 cmd     = "{gb}spike n1=8 | {gb}fft1 inv=y"
-expect  = "inv=y wants a complex half spectrum"
+expect  = "fft1: inv=y wants a complex half spectrum; this input is not complex (a forward fft1 makes one)"
 refuses = true
 
 [[param]]

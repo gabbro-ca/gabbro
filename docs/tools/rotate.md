@@ -47,7 +47,7 @@ gbspike n1=4 k1=1 | gbrotate rot1=1 | gbdisfil
 prints:
 
 ```
-0            1            0            0
+0:             0            1            0            0
 ```
 
 Every tool also takes the universal options (`gbrotate --help` lists them); `gbrotate --describe` emits this whole reference as json, `gb doc rotate` prints it.

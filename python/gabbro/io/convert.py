@@ -41,6 +41,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .. import cliargs
 from . import rsf, segy, su, zarr_store
 
 PROG = 'convert'
@@ -71,46 +72,17 @@ def fail(msg):
 
 ## ---- the little argument grammar ------------------------------------
 
-BOOL_PARAMS = {'pack', 'verbose'}
+BOOL_PARAMS  = set()
 VALUE_PARAMS = {'from', 'to', 'hdr', 'text', 'xtext', 'bin', 'format',
-                'endian', 'd1', 'chunk', 'binary', 'input', 'output',
-                'out'}
+                'endian', 'd1', 'chunk'}
 
 
 def parse_args(argv):
-    '''key=value and --key value into a dict, the rest positional.
-
-    The C shim already refused unknown names and printed the help;
-    this parse only has to bind what it forwarded.
-    '''
-    opt, pos = {}, []
-    k = 0
-    while k < len(argv):
-        tok = argv[k]
-        if tok == '-i' or tok == '--input':
-            k += 1
-            opt['input'] = argv[k] if k < len(argv) else fail(
-                f'{tok} needs a file')
-        elif tok == '-o' or tok == '--output':
-            k += 1
-            opt['output'] = argv[k] if k < len(argv) else fail(
-                f'{tok} needs a file')
-        elif tok.startswith('--'):
-            name = tok[2:]
-            if name in BOOL_PARAMS:
-                opt[name] = 'y'
-            elif name in VALUE_PARAMS and k + 1 < len(argv):
-                k += 1
-                opt[name] = argv[k]
-            else:
-                fail(f'unknown option {tok}')
-        elif '=' in tok and tok[0].isalpha():
-            name, _, val = tok.partition('=')
-            opt[name] = val
-        else:
-            pos.append(tok)
-        k += 1
-    return opt, pos
+    '''the C front end's grammar, bound once for every python tool
+    (gabbro.cliargs); an unknown option is refused here too, since
+    this module also runs on its own.'''
+    return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
+                              fail=fail)
 
 
 def truthy(val, name):
@@ -122,18 +94,8 @@ def truthy(val, name):
 
 
 def stamp(opt, inputs):
-    '''the history line the C tools write: params with = turned to :,
-    so nothing in the line parses as a key binding.'''
-    ver = os.environ.get('GB_TOOL_VERSION', '0.0.0')
-    parts = [f'# {PROG} {ver}']
-    for name, val in opt.items():
-        if name in ('input', 'output', 'out', 'pack'):
-            continue
-        parts.append(f'{name}:{val}'.replace('=', ':'))
-    if inputs:
-        parts.append('<')
-        parts += [str(p) for p in inputs]
-    return ' '.join(parts)
+    '''the history line the C tools write, with their skip list.'''
+    return cliargs.stamp(PROG, opt, inputs)
 
 
 ## ---- the backend-neutral sinks and sources --------------------------
@@ -178,6 +140,11 @@ def _segy_to_store(src, dst, opt, kind):
              f'table destination with hdr=table.{kind}, or hdr=none '
              f'to state that the trace headers are dropped')
     f = segy.open(src, endian=opt.get('endian'))
+    if f.endian_from == 'format':
+        print(f'{PROG}: {src}: no byte-order constant in the reel '
+              f'header; read as {"little" if f.little else "big"}-endian, '
+              f'settled by the format code (endian= overrides)',
+              file=sys.stderr)
     if kind == 'rsf' and f.format in FORMAT_REFUSED:
         fail(f'format code {f.format}: {FORMAT_REFUSED[f.format]}')
     table = f.headers
@@ -302,6 +269,29 @@ def _reel_from_keys(header):
     return reel, binhdr
 
 
+## the delrt scalars a trace header can carry (rev 1, bytes 215-216):
+## 0 means whole milliseconds; a negative tscal divides. the coarsest
+## scalar that carries the origin exactly is the one written, so the
+## common case keeps its bytes.
+TSCALS = (0, -10, -100, -1000, -10000)
+
+
+def _delrt_tscal(o1, src):
+    '''delrt and tscal carrying the time origin o1 (seconds) exactly,
+    or a refusal by name: the phase 6 rule is carried or refused,
+    never rounded to whole milliseconds.'''
+    ms = o1 * 1e3
+    for tscal in TSCALS:
+        scaled = ms * (1 if tscal == 0 else -tscal)
+        whole  = round(scaled)
+        if (abs(scaled - whole) <= 1e-6 * max(1.0, abs(scaled))
+                and -0x8000 <= whole <= 0x7fff):
+            return int(whole), tscal
+    fail(f'{src}: o1={rsf._fmt(o1)} s cannot be carried by delrt and '
+         f'tscal (whole milliseconds down to 0.0001 ms, within two '
+         f'bytes); give a header table with hdr= or shift the origin')
+
+
 def _table_from_file(path, kind='rsf'):
     h = _cube_source(kind, path)
     if h.rsf_shape[0] != len(segy.TRACE_ROWS):
@@ -335,15 +325,28 @@ def _store_to_segy(src, dst, opt, kind):
     else:
         stated = f.header.get('segy_format')
         fmt = int(stated) if stated is not None else None
+    ## the default for fresh float data is code 1, which rounds (spec,
+    ## sample formats; the default itself is a pending ruling), so the
+    ## write says so and names the exact one.
+    if fmt is None and np.issubdtype(data.dtype, np.floating):
+        print(f'{PROG}: {dst}: no segy_format= on the cube, so the samples '
+              f'are written as format 1 (IBM float), which rounds a float32 '
+              f'to 24 fraction bits after hex alignment; format=5 (IEEE) '
+              f'is exact', file=sys.stderr)
 
     ## the sample interval moves to hdt, or to the rev 2 field when
     ## its microsecond count does not fit two bytes (spec, axes). a
     ## stale extended interval is cleared only under rev 2; below
-    ## that, xhdt is vendor content and rides untouched.
+    ## that, xhdt is vendor content and rides untouched. zero or a
+    ## negative interval is refused first: the file it would make
+    ## reads back as "no sample interval".
     d1 = f.axes[0].d
+    if not d1 > 0:
+        fail(f'{src}: d1={rsf._fmt(d1)} s is not a positive sample '
+             f'interval; refusing to write a file nothing can read')
     usec = d1 * 1e6
     h = int(round(usec))
-    if 0 < h < 0x8000 and abs(usec - h) < 1e-6 * max(1.0, usec):
+    if 0 < h <= 0xffff and abs(usec - h) < 1e-6 * max(1.0, usec):
         reel['hdt'] = h
         if reel.get('rmajor', 1) >= 2:
             reel.pop('xhdt', None)
@@ -358,9 +361,9 @@ def _store_to_segy(src, dst, opt, kind):
 
     hdr_src = opt.get('hdr')
     if hdr_src in (None, 'none'):
-        delrt = int(round(f.axes[0].o * 1e3))
+        delrt, tscal = _delrt_tscal(f.axes[0].o, src)
         headers = segy._minimal_headers(ntraces, ns, reel.get('hdt', 0),
-                                        delrt=delrt)
+                                        delrt=delrt, tscal=tscal)
     else:
         headers = _table_from_file(hdr_src, kind)
 
@@ -505,12 +508,19 @@ def rsf_to_su(src, dst, opt):
     ntraces = data.shape[0]
 
     hdr_src = opt.get('hdr')
-    dt = int(round(f.axes[0].d * 1e6))
     if hdr_src in (None, 'none'):
-        delrt = int(round(f.axes[0].o * 1e3))
-        headers = segy._minimal_headers(ntraces, ns,
-                                        dt if 0 <= dt < 0x8000 else 0,
-                                        delrt=delrt)
+        ## dt is an unsigned two-byte row and SU has no wider field:
+        ## an interval it cannot hold is refused, never written as 0.
+        d1   = f.axes[0].d
+        usec = d1 * 1e6
+        dt   = int(round(usec))
+        if not (0 < dt <= 0xffff and abs(usec - dt) < 1e-6 * max(1.0, usec)):
+            fail(f'{src}: d1={rsf._fmt(d1)} s does not fit the two-byte '
+                 f'unsigned dt row of an SU trace header (1 to 65535 '
+                 f'microseconds, whole); SU has no wider field')
+        delrt, tscal = _delrt_tscal(f.axes[0].o, src)
+        headers = segy._minimal_headers(ntraces, ns, dt, delrt=delrt,
+                                        tscal=tscal)
     else:
         headers = _table_from_file(hdr_src)
 
@@ -573,6 +583,12 @@ def main(argv):
                      'pipe; name both the input and the output')
         if Path(src).resolve() == Path(dst).resolve():
             fail(f'{dst} names the input; refusing to overwrite it')
+        hdr = opt.get('hdr')
+        if hdr not in (None, 'none'):
+            for name, what in ((src, 'input'), (dst, 'output')):
+                if Path(hdr).resolve() == Path(name).resolve():
+                    fail(f'hdr={hdr} names the {what}; the header table '
+                         f'is its own file')
 
         fn(src, dst, opt)
         return 0

@@ -65,7 +65,7 @@ gbspike n1=3 | gbpad beg1=1 end1=2 | gbdisfil
 prints:
 
 ```
-0            1            1            1            0
+0:             0            1            1            1            0
 ```
 
 Every tool also takes the universal options (`gbpad --help` lists them); `gbpad --describe` emits this whole reference as json, `gb doc pad` prints it.

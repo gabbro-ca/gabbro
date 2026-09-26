@@ -82,6 +82,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0208339` (2026-09-26) tests: g04 probes gbps with an entry the stricter check_docs accepts
+- `a7f70fb` (2026-09-26) gates: the example audit runs through the gate; mask shows its bound
+- `f43c460` (2026-09-26) ci: the adversarial mutant step requires the suite's own count
+- `5249721` (2026-09-26) gates: the m8r gate in two tiers, the project's own names allowlisted
+- `69c150d` (2026-09-26) docs: the claims the two reviews found stale, made true
+- `0ffecf0` (2026-09-26) build: one install tree from make and cmake, licence texts travel
 - `26fadb7` (2026-09-26) docs: record the engine merge in the triage and HISTORY
 - `5102c7e` (2026-09-26) Merge fix-engine: the key folds what python code reaches, and the engine's batch 3
 - `7ff0a30` (2026-09-26) tests: e16 reports the refusal it asked for instead of reading a file
@@ -89,9 +95,15 @@ Newest entries appear at the top of each section.
 - `e442d8e` (2026-09-26) Merge fix-libgb: libgb and the CLI refuse at open, discard on failure, and hold the grammar
 - `bf63bbe` (2026-09-26) tests: spell the separator literal in octal for clang
 - `ec1619f` (2026-09-26) engine: make check runs the whole gate, and skipped checks say so
+- `1eec94c` (2026-09-26) gates: the one-word doc rule lives in check_docs alone
 - `49f52b3` (2026-09-26) tests: two slips in this batch's own cases
+- `54e4eae` (2026-09-26) gates: the registry regenerated for the rewritten expects
 - `59b28ad` (2026-09-26) docs: each owned tool's description says what it holds in memory
 - `599d581` (2026-09-26) engine: probe MaxArraySize, quote #SBATCH values, amend sidecars by rename
+- `475bc80` (2026-09-26) ci: gates 1 and 3, the mutant steps by their own count, docs/tools
+- `effc7c5` (2026-09-26) gates: the five policy gates one level down
+- `c26dd05` (2026-09-26) gates: the examples gate matches whole lines under pipefail
+- `a91eae8` (2026-09-26) gates: codegen holds its inputs, main.c's verbs and the wrappers' types
 - `3305589` (2026-09-26) disfil, math, scale: the code keeps the sentence
 - `c4eb9d3` (2026-09-26) attr, cli: max, min and the mem= refusal go through the formatter
 - `559dd5c` (2026-09-26) libgb: a token above 2^53 is its shortest digits, laid out whole
@@ -113,6 +125,7 @@ Newest entries appear at the top of each section.
 - `326baa0` (2026-09-26) engine: a18 at the header cap, a15b and a16b hold their fixes
 - `4e9397a` (2026-09-26) deburst, stretch, detrend: three sentences reworded to the code
 - `b1ec76d` (2026-09-26) cli: a link named after a missing tool names the tool, not argv[1]
+- `feae59e` (2026-09-26) io: one argument grammar and one stamp for the python tools
 - `8f80ada` (2026-09-26) pad: beg+n+end is summed in int64 and refused past the int limit
 - `6c6e6c9` (2026-09-26) cli: the expression parser refuses nesting past a cap
 - `ada97eb` (2026-09-26) psd: refuse a d1 that is not finite
@@ -121,6 +134,7 @@ Newest entries appear at the top of each section.
 - `ec2df5c` (2026-09-26) gain, dip, threshold, mutter, pwd, pwsmooth: refuse a nan or inf parameter
 - `924045e` (2026-09-26) engine: gb why follows the producer by the graph, not by prose
 - `691d865` (2026-09-26) cli: the grammar's gaps closed, one binding path for both spellings
+- `d7bc4a6` (2026-09-26) io: the converter refuses what it used to round, drop or zero
 - `b49b7c0` (2026-09-26) engine: refuse a second task that names an existing output
 - `12e603b` (2026-09-26) engine: gb orphans reads in= with the key's parser
 - `4082d16` (2026-09-26) engine: absorb a worker's record of a trusted input it read afresh
@@ -131,6 +145,7 @@ Newest entries appear at the top of each section.
 - `503cc68` (2026-09-26) engine: one canonical encoder for key values and the identity walk
 - `36e541c` (2026-09-26) libgb: gb_discard removes a refused output, in every tool
 - `b658e74` (2026-09-26) smooth: mirror by modular arithmetic, so a wide rect returns at once
+- `1dc5e4b` (2026-09-26) io: python reader matches the C grammar on hostile headers
 - `3aa8459` (2026-09-26) quantile: leave nan and inf out of the sort, say how many, rank the rest
 - `5af440c` (2026-09-26) libgb: the writer holds its header to the cap, written once
 - `0239c1b` (2026-09-26) histogram: drop and count nan samples, refuse a nan or inf min= or max=

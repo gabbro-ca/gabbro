@@ -112,13 +112,13 @@ int main(void)
     CHECK_NULL(gb_dict_get(&d, "input"));
     CHECK_NULL(gb_dict_get(&d, "n1"));
     CHECK_STR(gb_dict_get(&d, "n2"), "5");
-    parse("sfspike n1=10 k1=2 mag=3 : someone@somewhere Mon Jan 1\n"
+    parse("another n1=10 k1=2 mag=3 : someone@somewhere Mon Jan 1\n"
           "\tn1=10\n");
     CHECK_NULL(gb_dict_get(&d, "k1"));
     CHECK_NULL(gb_dict_get(&d, "mag"));
     CHECK_STR(gb_dict_get(&d, "n1"), "10");
     CHECK_INT(gb_dict_count(&d), 1);
-    CHECK_INT(gb_hdr_line_kind("sfspike n1=10 k1=2", 18), GB_LINE_HISTORY);
+    CHECK_INT(gb_hdr_line_kind("another n1=10 k1=2", 18), GB_LINE_HISTORY);
     CHECK_INT(gb_hdr_line_kind("# spike 0.0.0 n1:5", 18), GB_LINE_HISTORY);
     CHECK_INT(gb_hdr_line_kind("\tn1=10 n2=3", 11), GB_LINE_KEYS);
     CHECK_INT(gb_hdr_line_kind("n1 = 10", 7), GB_LINE_KEYS);

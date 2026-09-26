@@ -48,13 +48,13 @@ gbspike n1=3 | gbdd type=int | gbin
 prints:
 
 ```
-type=int
+esize=4 type=int form=native
 ```
 
 **Write the values as text**
 
 ```sh
-gbspike n1=3 mag=2.5 | gbdd form=ascii | tail -1
+gbspike n1=3 mag=2.5 | gbdd form=ascii | tr -d '\014\004'
 ```
 
 prints:

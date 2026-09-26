@@ -63,6 +63,24 @@ def _candidate_ns(first_hdr):
             True:  int.from_bytes(raw, 'little')}
 
 
+def _second_trace_agrees(path, first, size, little, ns):
+    '''the second signal on a byte-order tie: read this way, does the
+    second trace state the same ns as the first and a tracl that does
+    not go backwards? a one-trace file has no second trace and says
+    no, so the tie stays a tie.'''
+    block = TRACE_HDR + ns * ESIZE
+    if size < 2 * block:
+        return False
+    with builtins.open(path, 'rb') as fh:
+        fh.seek(block)
+        second = fh.read(TRACE_HDR)
+    order  = 'little' if little else 'big'
+    ns2    = int.from_bytes(second[114:116], order)
+    tracl1 = int.from_bytes(first[0:4], order, signed=True)
+    tracl2 = int.from_bytes(second[0:4], order, signed=True)
+    return ns2 == ns and tracl2 >= tracl1
+
+
 class SuFile:
     '''one SU file, parsed on open, samples decoded lazily. there is
     no strict= here: SU has no reel header, and every trace header
@@ -91,7 +109,11 @@ class SuFile:
                     f'in whole trace records')
         else:
             ## which reading of ns divides the file into whole
-            ## records settles the byte order; host order wins a tie
+            ## records settles the byte order; when both do (fifteen
+            ## sample counts collide at every trace count, 2048 among
+            ## them), the second trace decides: under the right order
+            ## its ns equals the first trace's and its tracl follows.
+            ## a tie that survives that is refused, never guessed
             ## (spec, SU files).
             fits = {little: ns for little, ns in cand.items()
                     if ns > 0 and size % (TRACE_HDR + ns * ESIZE) == 0}
@@ -102,9 +124,17 @@ class SuFile:
                     f'(big reads ns={cand[False]}, little '
                     f'ns={cand[True]}); the file is truncated or not '
                     f'SU')
-            self.little = host_little() if host_little() in fits \
-                else next(iter(fits))
-            ns = fits[self.little]
+            if len(fits) > 1:
+                fits = {little: ns for little, ns in fits.items()
+                        if _second_trace_agrees(self.path, first, size,
+                                                little, ns)}
+            if len(fits) != 1:
+                raise SegyError(
+                    f'{path}: both byte orders lay the file out in '
+                    f'whole trace records (big reads ns={cand[False]}, '
+                    f'little ns={cand[True]}) and the second trace '
+                    f'settles nothing; give endian=big or endian=little')
+            self.little, ns = next(iter(fits.items()))
         self.ns = ns
         self.ntraces = size // (TRACE_HDR + ns * ESIZE)
         self._data = None
@@ -165,9 +195,9 @@ def write(path, data, headers=None, little=None, dt=0, delrt=0):
     ntraces, ns = data.shape
     if ntraces == 0 or ns == 0:
         raise SegyError('refusing to write an SU file with no traces')
-    if ns >= 0x8000:
-        raise SegyError(f'{ns} samples does not fit the two-byte ns '
-                        f'row an SU reader relies on')
+    if ns > 0xffff:
+        raise SegyError(f'{ns} samples does not fit the two-byte '
+                        f'unsigned ns row an SU reader relies on')
     if little is None:
         little = host_little()
 

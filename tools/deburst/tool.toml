@@ -105,7 +105,7 @@ expect  = "0:             0            0            0            0            0"
 [[example]]
 title   = "The domain must be said"
 cmd     = "{gb}spike n1=8 k1=4 | {gb}deburst pct=70"
-expect  = "domain= must be time or freq"
+expect  = "deburst: domain= must be time or freq"
 refuses = true
 
 [[param]]

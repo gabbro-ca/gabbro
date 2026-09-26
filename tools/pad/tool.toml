@@ -45,7 +45,7 @@ doc    = "the data, any element type; stdin when no file is named"
 [[example]]
 title   = "Pad one zero before and two after"
 cmd     = "{gb}spike n1=3 | {gb}pad beg1=1 end1=2 | {gb}disfil"
-expect  = "0            1            1            1            0"
+expect  = "0:             0            1            1            1            0"
 
 [[param]]
 name = "beg1"

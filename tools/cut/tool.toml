@@ -48,7 +48,7 @@ doc    = "the data; stdin when no file is named. run dd first for anything else"
 [[example]]
 title   = "Zero the first three samples of six"
 cmd     = "{gb}spike n1=6 | {gb}cut f1=0 n1=3 | {gb}disfil"
-expect  = "0            0            0            1            1"
+expect  = "0:             0            0            0            1            1"
 
 [[param]]
 name = "n1"

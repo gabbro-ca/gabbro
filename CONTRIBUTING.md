@@ -1,5 +1,7 @@
 # Contributing
 
+Updated 2026-09-26 07:23 MDT
+
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
 
@@ -84,9 +86,10 @@ permissive license today.
 
 The CLA is derived from the Apache Individual Contributor License
 Agreement (ICLA) and Corporate Contributor License Agreement (CCLA).
-Full text will live in `CLA/ICLA.md` and `CLA/CCLA.md` once drafted and
-reviewed by counsel. Until it is in place, contributions from anyone
-other than the initial maintainers are held in review.
+The text is drafted in `CLA/ICLA.md` and `CLA/CCLA.md`, pending
+counsel review; `CLA/README.md` states its status. Until it is in
+force, contributions from anyone other than the initial maintainers
+are held in review.
 
 Signing will be handled by a bot (CLA Assistant or EasyCLA) that
 blocks PRs from unsigned contributors. Once signed, one signature

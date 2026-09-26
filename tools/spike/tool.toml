@@ -47,12 +47,12 @@ doc    = "a generator: n1= is required and n2..n9, d, o, label, and unit describ
 [[example]]
 title   = "One spike of height 3 at sample 2"
 cmd     = "{gb}spike n1=5 k1=2 mag=3 | {gb}disfil"
-expect  = "0            3            0            0            0"
+expect  = "0:             0            3            0            0            0"
 
 [[example]]
 title   = "Plain spike is all ones"
-cmd     = "{gb}spike n1=4 | {gb}attr want=total"
-expect  = "4"
+cmd     = "{gb}spike n1=4 | {gb}disfil"
+expect  = "0:             1            1            1            1"
 
 [[param]]
 name = "n1"

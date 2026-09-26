@@ -60,9 +60,10 @@ ENDIAN_PAIR = (33620995, 50594050)   # pair-swapped forms; refused
 
 ## the trace header table of the spec, one row per defined field:
 ## (name, first byte inside the 240-byte header, 1-based, width).
-## every value is a two's complement integer, and every byte of the
-## 240 has a row, so no trace header content can be dropped by
-## construction. row k of a header table is TRACE_ROWS[k-1].
+## every value is a two's complement integer except ns and dt, which
+## rev 2 and SU's published header declare unsigned (UNSIGNED_ROWS),
+## and every byte of the 240 has a row, so no trace header content can
+## be dropped by construction. row k of a header table is TRACE_ROWS[k-1].
 TRACE_ROWS = [
     ('tracl',   1, 4), ('tracr',   5, 4), ('fldr',    9, 4),
     ('tracf',  13, 4), ('ep',     17, 4), ('cdp',    21, 4),
@@ -97,6 +98,7 @@ TRACE_ROWS = [
     ('thn1', 233, 4), ('thn2', 237, 4),
 ]
 TRACE_NAMES = {name: k for k, (name, _, _) in enumerate(TRACE_ROWS, start=1)}
+UNSIGNED_ROWS = {'ns', 'dt'}
 
 ## the binary reel header rows of the spec: (name, first absolute
 ## byte, width, kind). kinds: i = two's complement, u = unsigned,
@@ -104,8 +106,8 @@ TRACE_NAMES = {name: k for k, (name, _, _) in enumerate(TRACE_ROWS, start=1)}
 REEL_ROWS = [
     ('jobid',   3201, 4, 'i'), ('lino',    3205, 4, 'i'),
     ('reno',    3209, 4, 'i'), ('ntrpr',   3213, 2, 'i'),
-    ('nart',    3215, 2, 'i'), ('hdt',     3217, 2, 'i'),
-    ('dto',     3219, 2, 'i'), ('hns',     3221, 2, 'i'),
+    ('nart',    3215, 2, 'i'), ('hdt',     3217, 2, 'u'),
+    ('dto',     3219, 2, 'i'), ('hns',     3221, 2, 'u'),
     ('nso',     3223, 2, 'i'), ('format',  3225, 2, 'i'),
     ('fold',    3227, 2, 'i'), ('tsort',   3229, 2, 'i'),
     ('vscode',  3231, 2, 'i'), ('hsfs',    3233, 2, 'i'),
@@ -311,7 +313,8 @@ def _decode_trace_headers(raw, little):
     n = raw.shape[0]
     out = np.zeros((n, len(TRACE_ROWS)), dtype=np.int32)
     for k, (name, first, width) in enumerate(TRACE_ROWS):
-        out[:, k] = _row_view(raw, first - 1, width, little)
+        out[:, k] = _row_view(raw, first - 1, width, little,
+                              signed=name not in UNSIGNED_ROWS)
     return out
 
 
@@ -329,14 +332,17 @@ def _encode_trace_headers(table, ntraces):
     for k, (name, first, width) in enumerate(TRACE_ROWS):
         col = table[:, k].astype(np.int64)
         off = first - 1
-        lim = 1 << (8 * width - 1)
-        bad = (col >= lim) | (col < -lim)
+        if name in UNSIGNED_ROWS:
+            lo, hi = 0, (1 << (8 * width)) - 1
+        else:
+            lo, hi = -(1 << (8 * width - 1)), (1 << (8 * width - 1)) - 1
+        bad = (col > hi) | (col < lo)
         if bad.any():
             t = int(np.flatnonzero(bad)[0])
             raise SegyError(f'trace {t + 1}: header {name} holds '
                             f'{int(col[t])}, outside its {width}-byte '
-                            f'field')
-        enc = col.astype(f'>i{width}')
+                            f'{"unsigned " if lo == 0 else ""}field')
+        enc = col.astype(f'>{"u" if lo == 0 else "i"}{width}')
         raw[:, off:off + width] = enc.view(np.uint8).reshape(ntraces, width)
     return raw
 
@@ -484,14 +490,21 @@ class SegyFile:
                 block[3297 - 3201:3301 - 3201], 'little') in ENDIAN_PAIR:
             raise SegyError(f'{self.path}: the byte-order constant says '
                             f'this file is pair-swapped; not supported')
+        ## what settled the order rides the file, so a converter can say
+        ## when the answer was a reading of the format code and not a
+        ## statement in the file (spec, byte order).
+        self.endian_from = 'format'
         if endian is not None:
             self.little = endian == 'little'
+            self.endian_from = 'given'
             return
         if tag == ENDIAN_TAG:
             self.little = False
+            self.endian_from = 'constant'
             return
         if tag == ENDIAN_REV:
             self.little = True
+            self.endian_from = 'constant'
             return
         ## no constant: a format code that only reads sensibly one way
         ## settles it (spec, byte order).
@@ -683,8 +696,8 @@ def _encode_reel(reel, fmt, ns, ntraces, nxtext, binhdr=None):
     ## bytes are vendor content and are never touched by derivation.
     stated = (fields.get('xhns') if rev2 else 0) or fields.get('hns')
     if stated != ns:
-        fields['hns'] = ns if ns < 0x8000 else 0
-        if ns >= 0x8000:
+        fields['hns'] = ns if ns <= 0xffff else 0
+        if ns > 0xffff:
             fields['xhns'] = ns
             if fields['rmajor'] < 2:
                 fields['rmajor'], fields['rminor'] = 2, 0
@@ -715,17 +728,19 @@ def _encode_reel(reel, fmt, ns, ntraces, nxtext, binhdr=None):
     return bytes(block)
 
 
-def _minimal_headers(ntraces, ns, hdt, delrt=0):
+def _minimal_headers(ntraces, ns, hdt, delrt=0, tscal=0):
     '''the minimal header table for a cube with no table: trace
-    numbers, trid, ns, dt, delrt (spec, the three header kinds).'''
+    numbers, trid, ns, dt, delrt and its tscal (spec, the three
+    header kinds). ns and dt are unsigned two-byte rows.'''
     table = np.zeros((ntraces, len(TRACE_ROWS)), dtype=np.int32)
     seq = np.arange(1, ntraces + 1, dtype=np.int32)
     table[:, TRACE_NAMES['tracl'] - 1] = seq
     table[:, TRACE_NAMES['tracr'] - 1] = seq
     table[:, TRACE_NAMES['trid'] - 1] = 1
-    table[:, TRACE_NAMES['ns'] - 1] = ns if ns < 0x8000 else 0
-    table[:, TRACE_NAMES['dt'] - 1] = hdt if 0 <= hdt < 0x8000 else 0
+    table[:, TRACE_NAMES['ns'] - 1] = ns if ns <= 0xffff else 0
+    table[:, TRACE_NAMES['dt'] - 1] = hdt if 0 <= hdt <= 0xffff else 0
     table[:, TRACE_NAMES['delrt'] - 1] = delrt
+    table[:, TRACE_NAMES['tscal'] - 1] = tscal
     return table
 
 

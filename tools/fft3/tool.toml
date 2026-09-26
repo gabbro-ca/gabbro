@@ -94,7 +94,7 @@ expect  = "n2=8           d2=0.5         o2=3          label2=\"Distance\" unit2
 [[example]]
 title   = "Real data is refused, and told where to go"
 cmd     = "{gb}spike n1=4 n2=4 | {gb}fft3"
-expect  = "complex data only"
+expect  = "fft3: complex data only; run dd type=complex first, or fft1 for a real-to-complex transform along axis 1"
 refuses = true
 
 [[param]]

@@ -254,6 +254,36 @@ def main():
         check(end.read_bytes() == line.read_bytes(),
               'the four-leg chain is not byte-identical')
 
+        ## a chunk missing from the store is refused by name, never
+        ## read as zeros (the 2026-09-26 review, F7); a group, and an
+        ## attribute value that is not a string, are refusals by name
+        ## rather than tracebacks (F8).
+        part = tmp / 'part.zarr'
+        ok('rsf to zarr, chunked', 'from=rsf', 'to=zarr', 'chunk=2,2,2',
+           str(cube), str(part))
+        chunks = sorted(q for q in part.glob('c/**/*') if q.is_file())
+        check(len(chunks) > 1, f'expected several chunk files, got {len(chunks)}')
+        chunks[len(chunks) // 2].unlink()
+        refuses('a missing chunk', 'chunks are missing',
+                'from=zarr', 'to=rsf', str(part), str(tmp / 'part.rsf'),
+                'pack=y')
+        grp = tmp / 'grp.zarr'
+        zarr.create_group(str(grp), overwrite=True)
+        refuses('a zarr group', 'not a zarr array',
+                'from=zarr', 'to=rsf', str(grp), str(tmp / 'grp.rsf'),
+                'pack=y')
+        lst = tmp / 'lst.zarr'
+        za = zarr.create_array(store=str(lst), shape=(3, 4), dtype='f4',
+                               overwrite=True)
+        za[:] = 1.0
+        za.attrs[zarr_store.PKG] = {'store': 1,
+                                    'axes': [{'d': '0.5', 'o': '0'}],
+                                    'keys': {'tags': ['a', 'b']},
+                                    'history': []}
+        refuses('a list-valued key', 'not a string',
+                'from=zarr', 'to=rsf', str(lst), str(tmp / 'lst.rsf'),
+                'pack=y')
+
     print(f'test_zarr: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

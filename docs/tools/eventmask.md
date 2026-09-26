@@ -82,7 +82,7 @@ gbspike n1=8 k1=4 | gbeventmask
 refuses with:
 
 ```
-len=150 tapers 300 samples of a window of 8
+eventmask: len=150 tapers 300 samples of a window of 8
 ```
 
 ## References

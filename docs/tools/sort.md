@@ -41,7 +41,7 @@ gbspike n1=4 k1=2 mag=3 | gbsort | gbdisfil
 prints:
 
 ```
-3            0            0            0
+0:             3            0            0            0
 ```
 
 Every tool also takes the universal options (`gbsort --help` lists them); `gbsort --describe` emits this whole reference as json, `gb doc sort` prints it.

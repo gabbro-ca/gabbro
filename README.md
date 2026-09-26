@@ -1,10 +1,12 @@
 # gabbro
 
+Updated 2026-09-26 07:23 MDT
+
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
-**Status:** Phases 0 through 5 are complete: the C core, the
-python RSF implementation, 52 command-line tools each held to an
+**Status:** Phases 0 through 7 are complete: the C core, the
+python RSF implementation, 67 command-line tools each held to an
 independent reference (PocketFFT vendored for the spectral ones,
 no FFTW anywhere, ci-enforced), the flow engine (`gb plan / why /
 run / clean`, content-addressed rebuilds, provenance sidecars,
@@ -18,8 +20,11 @@ the Zarr v3 chunked store (`gbin` reads it too), one `gbconvert`
 with every pair named, and `gbgrey`/`gbwiggle`/`gbgraph`, with
 byte-identical round trips proven on public USGS lines and a real
 continuous vendor file. `docs/phase-6-review.md` is phase 6's gate
-packet. **Phase 7 (the wave packages: FD modeling, RTM) is
-next**; `docs/phase-7-handoff.md` is its prompt. See `PLAN.md`
+packet. Phase 7 (the sibling repositories, ADR 0014, and the
+passive-seismic tools) closed on 2026-09-25; `docs/phase-7-review.md`
+is its gate packet. **Phase 8 (narrative documentation and
+reproducible examples) is next**; `docs/phase-8-handoff.md` is its
+prompt. See `PLAN.md`
 for the full design and roadmap, and the
 `docs/phase-*-review.md` files for what each gate measured.
 
@@ -32,7 +37,7 @@ A C99 compiler and make, nothing else:
 
 ```sh
 make                            # builds build-make/gb and the gb* links
-make test WERROR=1              # 310 end-to-end checks, no python needed
+make test WERROR=1              # the smoke suite and the C suites, no python needed
 make install PREFIX=$HOME/.local   # optional: PATH is then the whole environment
 export GB_DATAPATH=/scratch/$USER/gabbro   # your own scratch dir; split outputs put binaries here
 ```
@@ -104,5 +109,5 @@ Madagascar, read `docs/m8r-differences.md`.
   `PROVENANCE.md`).
 
 Contributions are accepted under the DCO (see `CONTRIBUTING.md`). A CLA
-derived from the Apache ICLA/CCLA will follow (see task in `PLAN.md`
-sect. 11.7).
+derived from the Apache ICLA/CCLA is drafted in `CLA/`, pending counsel
+review; `CLA/README.md` states its status.

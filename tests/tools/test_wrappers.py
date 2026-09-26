@@ -25,9 +25,10 @@
 '''
 the generated python wrappers, gabbro.tools: each function must pack
 its keywords into the (name, params) pair the flow api consumes,
-refuse a keyword its tool does not declare, and agree with the tool
-registry the same toml generated. stdlib only, so this runs anywhere
-the flow suite does.
+refuse a keyword its tool does not declare, refuse a value of the
+wrong type (the 2026-09-26 review, U19), accept the universal
+options, and agree with the tool registry the same toml generated.
+stdlib only, so this runs anywhere the flow suite does.
 
     python3 -B tests/tools/test_wrappers.py [--build build-make]
 '''
@@ -89,6 +90,33 @@ def main():
     except TypeError:
         check('a typo is refused', True)
 
+    ## by type, not only by name: a plan-time typo in a value is caught
+    ## here and not at hour six by the binary.
+    for label, fn, kw in [('an int given 1.5', T.window, {'n1': 1.5}),
+                          ("an int given 'abc'", T.window, {'n1': 'abc'}),
+                          ('an int given a bool', T.noise, {'seed': True}),
+                          ("a bool given 'maybe'", T.noise, {'rep': 'maybe'}),
+                          ('a float given a bool', T.smooth, {'rect1': 2, 'repeat': 1, 'n1': True}
+                           if 'n1' in inspect.signature(T.smooth).parameters else {'rect1': True})]:
+        try:
+            fn(**kw)
+            check(f'{label} is refused', False, 'no TypeError')
+        except TypeError:
+            check(f'{label} is refused', True)
+    check("an int given '12' is coerced",
+          T.window(n1='12') == ('window', {'n1': 12}))
+    check('a float given an int passes',
+          T.smooth(rect1=3)[1] == {'rect1': 3})
+    check("a bool given 'n' passes as n",
+          T.noise(rep='n') == ('noise', {'rep': 'n'}))
+    check('the universal options are accepted',
+          T.window(n1=2, pack=True, verbose=False, input='a.rsf',
+                   output='b.rsf')
+          == ('window', {'n1': 2, 'pack': 'y', 'verbose': 'n',
+                         'input': 'a.rsf', 'output': 'b.rsf'}))
+    check('a tool with no parameters takes the universals',
+          T.cp(pack=True) == ('cp', {'pack': 'y'}))
+
     ## the wrappers and the binaries come from the same toml; hold
     ## them together through --describe so neither can drift alone.
     gb = Path(args.build) / 'gb'
@@ -100,8 +128,10 @@ def main():
             d = json.loads(p.stdout)
             declared = {q['name'] for q in d['params']}
             fn = getattr(T, name + '_' if name == 'in' else name)
+            universals = {'input', 'output', 'out', 'pack', 'verbose',
+                          'binary'}
             sig = {q for q in inspect.signature(fn).parameters
-                   if q != 'extra'}
+                   if q != 'extra'} - universals
             check(f'{name} wrapper matches its --describe',
                   sig == declared,
                   f'wrapper-only {sig - declared}, '

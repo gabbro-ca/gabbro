@@ -49,13 +49,13 @@ doc    = "the cube to draw, two live axes; stdin when no file is named"
 
 [[example]]
 title   = "A spike gather becomes wiggles"
-cmd     = "{gb}spike n1=30 n2=6 k1=15 | {gb}wiggle out=w.png && ls w.png"
-expect  = "w.png"
+cmd     = "{gb}spike n1=30 n2=6 k1=15 | {gb}wiggle out=gather.png && ls gather.png"
+expect  = "gather.png"
 
 [[example]]
 title   = "Every skip-th trace must still be at least every trace"
 cmd     = "{gb}spike n1=30 n2=6 | {gb}wiggle skip=0 out=w.png"
-expect  = "skip= draws every skip-th trace"
+expect  = "wiggle: skip= draws every skip-th trace and must be 1 or more, not 0"
 refuses = true
 
 [[param]]

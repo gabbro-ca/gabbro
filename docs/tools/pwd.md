@@ -65,7 +65,7 @@ gbspike n1=6 n2=3 | gbpwd
 refuses with:
 
 ```
-no p= or dip= names the slope
+pwd: no p= or dip= names the slope
 ```
 
 ## References

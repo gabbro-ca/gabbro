@@ -79,7 +79,7 @@ gbspike n1=3 n2=2 n3=2 | gboffgather doff=100
 refuses with:
 
 ```
-recs= must be given
+offgather: recs= must be given, the station coordinates
 ```
 
 ## References

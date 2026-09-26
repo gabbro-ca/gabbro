@@ -32,7 +32,7 @@ memory. Float data only; run dd first for anything else.
 |---|---|---|---|
 | `tpow=` | float | 0 | multiply by t^tpow; samples at t <= 0 go to zero when tpow is nonzero |
 | `epow=` | float | 0 | multiply by exp(epow * t) |
-| `gpow=` | float | 1 | raise to this power with the sign kept: out = sgn(v) |v|^gpow; 0 stays 0 |
+| `gpow=` | float | 1 | raise to this power with the sign kept: out = sgn(v) &#124;v&#124;^gpow; 0 stays 0 |
 
 ## Examples
 
@@ -59,7 +59,7 @@ gbspike n1=4 | gbgain
 refuses with:
 
 ```
-tpow=0 epow=0 gpow=1 changes nothing
+gain: tpow=0 epow=0 gpow=1 changes nothing
 ```
 
 ## References

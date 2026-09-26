@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-09-26 07:19 MDT
+Updated 2026-09-26 07:34 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
@@ -36,9 +36,11 @@ To use it from anywhere, install it and put one directory on PATH:
 make install PREFIX=$HOME/.local    # or cmake --install build --prefix ...
 ```
 
-That places `gb` and the links in `$PREFIX/bin`, the python package
-in `$PREFIX/lib/gabbro/python`, where the launcher looks for it on
-its own, and the bash completion. Nothing needs sourcing: PATH is
+Either one places `gb` and the 67 links in `$PREFIX/bin`, the python
+package in `$PREFIX/lib/gabbro/python`, where the launcher looks for
+it on its own, the bash completion, the libgb headers and archive
+under `include/gb` and `lib` for a C consumer, and the licence texts
+under `share/doc/gabbro`. Nothing needs sourcing: PATH is
 the whole environment, so `gb run` works from any directory. The
 install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
 sites that use environment modules (`module use
