@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 15:48 MDT
+Updated 2026-09-26 15:57 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,20 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 15:57 MDT: the streaming rewrites merged
+
+- **Item 6.** `clip`, `gain`, `agc`, `eventmask` and `deburst` stream
+  (merge d931cd0; triage sect. 6 has the numbers). Core `main` is at
+  the records commit after 4a94759; `make check` with OpenMP, ctest
+  and the tool review scripts pass there.
+- This container's `/dev/null` is a plain file, so the Makefile's
+  OpenMP probe fails and a plain `make` builds without threads; every
+  build since about 15:30 MDT was checked again with `OPENMP=y`.
+- Next: a core tag at a green `main`, gabbro-passive's pin moved to
+  it (passive tools link the core's libgb, and so need the
+  `gb_discard` fix), passive `main` fast-forwarded, then the Part 3
+  report.
 
 ## 2026-09-26 15:48 MDT: the follow-ups after the review response
 
