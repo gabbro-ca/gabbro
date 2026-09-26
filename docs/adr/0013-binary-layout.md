@@ -7,7 +7,7 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
-Updated 2026-09-26 07:23 MDT
+Updated 2026-09-26 10:59 MDT
 
 ## Context
 
@@ -127,3 +127,23 @@ binary one of them names is reported `renamed`, with that header,
 and is never removed. `--remove` still deletes orphan and detached
 binaries and nothing else; what changed is that a renamed header's
 binary is neither.
+
+## Amendment, 2026-09-26 10:59 MDT: `--remove` reads every header first, and deletes only with `--yes`
+
+The 2026-09-25 amendment looked for a claimant only in the directory
+the mirror inverts to. A split header moved to another directory
+(`mv a/x.rsf b/x.rsf`) keeps its absolute `in=` and reads its
+binary, yet the walk called that binary an orphan and `--remove`
+deleted it, the data loss of 2026-09-25 one directory over (review
+2026-09-26, E14). Ruled by the maintainer
+(`docs/design/critic-review-2026-09-26.md` sect. 9a item 2):
+`gb orphans --remove` first reads every header under the current
+working tree, recognised by its structure (ADR 0026) wherever it sits
+and whatever its name, dot-directories included, and collects every
+binary an `in=` names; a stale binary any readable header names is
+kept and reported with that header. What is left is printed as what
+would go, and nothing is deleted: `--remove` alone is a dry run, and
+`--remove --yes` deletes exactly that list. `--yes` without `--remove`
+is refused. The plain report classifies as before, the mirror's
+view, and its closing line names the dry run; the header index is
+consulted before anything is removed.

@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 07:30 MDT
+Updated 2026-09-26 11:34 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -47,6 +47,7 @@ inspection.
 | `test_cli.py` | `gb plan / why / run / clean` through the built launcher |
 | `test_pipeline.py` | the pipeline DSL (PLAN sect. 6.3) at the engine level |
 | `test_recovery.py` | `gb orphans` and `gb lineage` through the built launcher (ADR 0013) |
+| `test_repro.py` | `gb repro` through the built launcher: a rerun in a scratch tree, held to the sidecars (ADR 0021) |
 | `bench.py` | the planning-time budgets, printed and asserted |
 
 Nothing in `spec.py` or `scenarios.py` imports an engine. The same
@@ -161,6 +162,11 @@ an unlucky filesystem or a hostile user would:
   the run is seen, and **a16b** edits a helper the action reaches
   and not the action. `tests/reviews/2026-09-26/engine/e20` runs
   the broken variants and must find every one caught.
+- **a16c** a helper in a sibling directory, outside the flow
+  file's own tree, the way two flows share code (internal review
+  2026-09-26, E8): the identity walk follows any file that is not
+  the environment (an installed package, the standard library,
+  gabbro), so editing the shared helper rebuilds the output.
 - **a19 to a28** the blind spots of the identity walk the internal
   review of 2026-09-26 found (sect. 1.1 and 1.2), each a two-version
   flow loaded through `cli.load_flow` the way `gb` loads one: a

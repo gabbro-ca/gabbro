@@ -26,6 +26,13 @@ keeps an absolute in= and reads its binary fine; gb orphans looks for
 a claimant only in the directory the mirror inverts to, classifies the
 binary as orphan, and --remove deletes it: the moved header is then
 unreadable. exit 1 when present.
+
+amended 2026-09-26 10:58 MDT to the ruled behaviour
+(docs/design/critic-review-2026-09-26.md sect. 9a item 2): --remove
+alone is a dry run that lists what would go, and --remove --yes
+deletes, after indexing every header's in= under the working tree.
+the script runs both and exits 1 when either deletes the moved
+header's binary.
 '''
 import os, shutil, subprocess, sys
 import tempfile
@@ -48,10 +55,16 @@ run(GB, 'spike', 'n1=10', 'pack=n', 'a/x.rsf')
 os.replace(WORK / 'a' / 'x.rsf', WORK / 'b' / 'x.rsf')
 inline = next(l for l in (WORK / 'b' / 'x.rsf').read_text().splitlines() if l.startswith('in='))
 before = run(GB, 'attr', 'b/x.rsf')[0]
-rc, rep = run(GB, 'orphans', '--remove')
+def present():
+    return any(p.name == 'x.rsf@' for p in (WORK / 'dp').rglob('*'))
+
+rc, dry = run(GB, 'orphans', '--remove')
+dry_gone = not present()
+rc, rep = run(GB, 'orphans', '--remove', '--yes')
 status = next((l.split()[0] for l in rep.splitlines() if l.strip().startswith(('orphan', 'renamed', 'detached', 'ok'))), '?')
 after  = run(GB, 'attr', 'b/x.rsf')
-gone   = not any(p.name == 'x.rsf@' for p in (WORK / 'dp').rglob('*'))
+gone   = not present()
 print(f'moved header in= is absolute ({inline[:20]}...); gbattr before --remove rc={before}; '
-      f'gb orphans classified it {status!r}; binary deleted={gone}; gbattr after rc={after[0]}: {after[1].splitlines()[-1][:60]}')
-sys.exit(1 if (before == 0 and gone and after[0] != 0) else 0)
+      f'gb orphans classified it {status!r}; deleted by the dry run={dry_gone}; '
+      f'deleted by --yes={gone}; gbattr after rc={after[0]}: {after[1].splitlines()[-1][:60]}')
+sys.exit(1 if (before == 0 and (dry_gone or gone or after[0] != 0)) else 0)

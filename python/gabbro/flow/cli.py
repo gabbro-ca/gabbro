@@ -23,7 +23,8 @@
 # Provenance: original work.
 '''
 the command-line face of the flow engine: plan, why, run, clean,
-and the cluster's reporting verbs status, cancel, resources.
+the cluster's reporting verbs status, cancel and resources, and the
+recovery verbs lineage, orphans and repro, which need no flow file.
 
 The `gb` binary execs this module (ADR 0010), so `gb plan` and
 `python3 -m gabbro.flow.cli plan` are the same command. The flow is a
@@ -49,7 +50,8 @@ from pathlib import Path
 
 from . import lineage, repro, viz
 from .. import datapath
-from .graph import ActionError, Flow, FlowError, normpath, run_action
+from .graph import (ActionError, Flow, FlowError, in_environment,
+                    normpath, run_action)
 from .lock import LockHeld, RunLock
 from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
                    local_budget, node_cpus, output_files, resolve)
@@ -93,8 +95,11 @@ class _SourceLoader(importlib.machinery.SourceFileLoader):
 
 class _FlowTreeFinder(importlib.abc.MetaPathFinder):
     '''finds a module the ordinary path finder would, and hands one
-    whose source lies under the flow's directory tree to
-    _SourceLoader; anything else is left to the finders behind it.'''
+    whose source lies under the flow's directory tree, or anywhere
+    the identity walk follows (any file that is not the environment,
+    review 2026-09-26, E8), to _SourceLoader, so the text the key
+    hashes is the text that runs; anything else is left to the
+    finders behind it.'''
 
     def __init__(self, root):
         self.root = root
@@ -106,7 +111,8 @@ class _FlowTreeFinder(importlib.abc.MetaPathFinder):
                 spec.loader, importlib.machinery.SourceFileLoader):
             return None
         origin = Path(spec.loader.path).resolve()
-        if origin.parent != self.root and self.root not in origin.parents:
+        inside = origin.parent == self.root or self.root in origin.parents
+        if not inside and in_environment(str(origin)):
             return None
         spec.loader = _SourceLoader(spec.loader.name, spec.loader.path)
         spec.cached = None
@@ -141,7 +147,8 @@ def load_flow(file, workdir):
     ## adversarial suite cannot see it. get_source reads the file;
     ## get_code is what consults the cache. a flow file is read once per
     ## run, so the cache buys nothing and can cost a wrong run. the
-    ## modules it imports from its own tree get the same through
+    ## modules it imports from its own tree, and from anywhere else
+    ## that is not the environment, get the same through
     ## _FlowTreeFinder.
     src = spec.loader.get_source('gb_flowfile')
     _pin_source(path, src)
@@ -544,19 +551,33 @@ def cmd_resources(flow, args):
     return 0
 
 
-def _orphans(flow):
+def _other_flow(d, workdir, flowfile):
+    '''whether directory d holds a flow of its own: a flow file, a
+    .gabbro work directory, or one named as this flow's workdir.'''
+    return any((d / n).exists()
+               for n in {'flow.py', flowfile, '.gabbro', workdir})
+
+
+def _orphans(flow, flowfile='flow.py'):
     '''gabbro-made files no current task claims.
 
     a gabbro-made file is one with a .prov.json sidecar, so renaming
     a target mid-project leaves an old output this can point at; a
     file without a sidecar is somebody else's and is never touched.
-    the cache directory and dot-directories are not walked.
+    the cache directory and dot-directories are not walked, and
+    neither is a subdirectory holding another flow (a flow file, or
+    a work directory of its own): its outputs are that flow's, not
+    this one's orphans.
     '''
     claimed = {Path(t.output).resolve() for t in flow.tasks}
     suffix  = '.prov.json'
     found   = []
+    wd      = Path(flow.workdir)
     for root, dirs, files in os.walk('.'):
-        dirs[:] = [d for d in dirs if not d.startswith('.')]
+        dirs[:] = [d for d in dirs if not d.startswith('.')
+                   and not (Path(root) / d).resolve() == wd.resolve()
+                   and not _other_flow(Path(root) / d, wd.name,
+                                       Path(flowfile).name)]
         for name in files:
             if not name.endswith(suffix):
                 continue
@@ -573,7 +594,7 @@ def cmd_clean(flow, args):
 def _clean(flow, args):
     if args.orphans:
         n = 0
-        for t in _orphans(flow):
+        for t in _orphans(flow, args.file):
             for p in output_files(t):
                 try:
                     p.unlink()
@@ -611,7 +632,7 @@ def _clean(flow, args):
         shutil.rmtree(flow.workdir, ignore_errors=True)
     print(f'removed {n} file(s)'
           + (f' and {flow.workdir}' if args.all and not args.targets else ''))
-    orphans = _orphans(flow)
+    orphans = _orphans(flow, args.file)
     if orphans:
         names = ' '.join(str(t) for t in orphans)
         print(f'{len(orphans)} orphaned output(s) no current task '
@@ -629,9 +650,9 @@ def cmd_lineage(args):
     if args.dot:
         print(viz.dot(plan, by_out))
     elif args.boxy:
-        print(viz.boxy(plan, by_out))
+        print(viz.boxy(plan, by_out, verdicts=False))
     elif args.tree:
-        print(viz.tree(plan, by_out))
+        print(viz.tree(plan, by_out, verdicts=False))
     else:
         print(lineage.describe(args.file))
     return 0
@@ -645,7 +666,17 @@ def cmd_repro(args):
 
 def cmd_orphans(args):
     '''walk GB_DATAPATH, invert every mirrored binary to its header, and
-    say which are stale. no flow file: the mirror is the record.'''
+    say which are stale. no flow file: the mirror is the record.
+
+    --remove never trusts the mirror alone (ADR 0013, amendment of
+    2026-09-26; review 2026-09-26, E14): it first reads every header
+    under the current working tree for its in=, keeps any stale
+    binary one of them names (a header moved to another directory
+    keeps an absolute in= and still reads its binary), and prints
+    what would go; only --yes deletes it.'''
+    if args.yes and not args.remove:
+        print('--yes confirms --remove; give both', file=sys.stderr)
+        return 2
     root = Path(args.root) if args.root else datapath.root()
     if root is None:
         print('no GB_DATAPATH set and no --root given', file=sys.stderr)
@@ -675,17 +706,42 @@ def cmd_orphans(args):
     tot = sum(n for _, _, _, n in stale)
     print(f'{len(ok)} binaries in place, {len(stale)} stale '
           f'({datapath.human(tot)}), {len(other)} other, under {root}')
-    if args.remove:
-        n = 0
-        for b, _, _, _ in stale:
-            try:
-                b.unlink()
-                n += 1
-            except OSError as exc:
-                print(f'cannot remove {b}: {exc}', file=sys.stderr)
-        print(f'removed {n} stale binaries')
-    elif stale:
-        print('gb orphans --remove deletes the stale ones and nothing else')
+    if not args.remove:
+        if stale:
+            print('gb orphans --remove lists what would go, and --remove '
+                  '--yes deletes it')
+        return 0
+    here         = Path.cwd()
+    named, count = datapath.named_binaries(here)
+    print(f'read {count} header(s) under {here} for their in=')
+    doomed = []
+    for b, _, _, n in stale:
+        try:
+            hdr = named.get(b.resolve())
+        except OSError:
+            hdr = None
+        if hdr is None:
+            doomed.append((b, n))
+            continue
+        print(f'{"kept":10s} {datapath.human(n):>8s}  {b}')
+        print(f'{"":10s} {"":8s}  {"named by:":17s} {hdr}')
+    size = datapath.human(sum(n for _, n in doomed))
+    if not args.yes:
+        for b, n in doomed:
+            print(f'{"would go":10s} {datapath.human(n):>8s}  {b}')
+        print(f'{len(doomed)} stale binaries would be removed ({size}); '
+              f'gb orphans --remove --yes removes them')
+        return 0
+    gone = 0
+    for b, n in doomed:
+        try:
+            b.unlink()
+        except OSError as exc:
+            print(f'cannot remove {b}: {exc}', file=sys.stderr)
+            continue
+        gone += 1
+        print(f'{"removed":10s} {datapath.human(n):>8s}  {b}')
+    print(f'removed {gone} stale binaries')
     return 0
 
 
@@ -805,7 +861,12 @@ def main(argv=None):
     p.add_argument('--root', default=None,
                    help='the mirror root (default: $GB_DATAPATH)')
     p.add_argument('--remove', action='store_true',
-                   help='delete the stale binaries, and only those')
+                   help='list the stale binaries no header under the '
+                        'current directory names, which --yes deletes; '
+                        'a binary any readable header names is kept')
+    p.add_argument('--yes', action='store_true',
+                   help='with --remove: delete what it lists, and only '
+                        'that')
     p.add_argument('--json', action='store_true')
     p.set_defaults(fn=cmd_orphans)
 

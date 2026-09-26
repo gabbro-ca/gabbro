@@ -26,6 +26,15 @@ again on the compute node. a raw file that appeared between submit
 and run shifts every f.map index: the worker for element 1 reads a
 different file than the driver planned, and records that under its
 own key. exit 1 when the worker's output is not the planned element.
+
+amended 2026-09-26 11:03 MDT to the ruled behaviour
+(docs/design/critic-review-2026-09-26.md sect. 9a item 4): the job
+manifest carries the planned input paths and the worker refuses when
+the reloaded task's inputs differ. the queued job now runs as sbatch
+would run it, its own job script, whose worker reads the manifest
+(the worker called by hand with --task alone has no plan to hold
+the task to). exit 0 when the worker refuses, naming the task, and
+writes nothing, or writes the planned element.
 '''
 import json, os, shutil, subprocess, sys
 import tempfile
@@ -63,9 +72,14 @@ def gb(*argv):
 planned = [l for l in gb('plan', '--json') if '"output"' in l or '"task"' in l]
 gb('run', '--executor', 'slurm')                      # submitted, jobs not yet run
 (WORK / 'raw' / 'a.txt').write_text('shot a\n')       # a new raw file sorts first
-## the queued job for element 1 now runs: the worker re-globs
-subprocess.run([sys.executable, '-B', '-m', 'gabbro.flow.slurm', '--worker', '--flow', 'flow.py',
-                '--workdir', '.gabbro', '--task', 'cp-1'], cwd=WORK, env=env, capture_output=True)
+## the queued job for element 1 now runs, its script as sbatch got it:
+## the worker re-globs
+script = sorted((WORK / 'stub').glob('script.*'))[0]
+job = subprocess.run(['sh', str(script)], cwd=WORK, env={**env, 'SLURM_ARRAY_TASK_ID': '1'},
+                     capture_output=True, text=True)
 got = (WORK / 'out' / '1.txt').read_text().strip() if (WORK / 'out' / '1.txt').exists() else None
-print(f'driver planned cp-1 from raw/c.txt; after raw/a.txt appeared the worker wrote out/1.txt = {got!r}')
-sys.exit(1 if got != 'shot c' else 0)
+refused = job.returncode != 0 and 'cp-1' in job.stderr
+said = job.stderr.strip().splitlines()[-1] if job.stderr.strip() else ''
+print(f'driver planned cp-1 from raw/c.txt; after raw/a.txt appeared the job exited {job.returncode} '
+      f'and wrote out/1.txt = {got!r}' + (f'; {said[:160]}' if refused else ''))
+sys.exit(0 if (got == 'shot c' or (refused and got is None)) else 1)

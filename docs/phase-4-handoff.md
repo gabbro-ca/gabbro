@@ -1,5 +1,7 @@
 # Phase 4 handoff
 
+Updated 2026-09-26 11:05 MDT
+
 The prompt for whoever runs phase 4, human or agent: paste or read
 this first. Written 2026-08-31 at the close of phase 3
 (`docs/phase-3-review.md` sect. 8 is that gate's record), ci green
@@ -123,6 +125,13 @@ attribution, the HISTORY.md hook). Phase 3 adds:
 - **`gb plan` never writes a file.** Visualization is stdout
   (`--tree`, `--boxy`, `--dot`); the reviewer rejected generated
   picture files outright.
+  *Amended 2026-09-26 11:05 MDT: the work directory's cache (`.gabbro/`, or
+  `--workdir`) is the one place `gb plan` may write, since it absorbs
+  the pending records cluster workers leave there and inserts
+  fingerprint rows into `cache.db`; it writes nothing else (review
+  2026-09-26, E19, ruled in `docs/design/critic-review-2026-09-26.md`
+  sect. 9a item 3). A read-only plan would report queued work that
+  has completed as missing, so absorbing stays.*
 - **User mistakes cost time or a clear error, never a stale
   result.** That contract, not any feature list, is what the 37
   scenarios defend. Keep new features inside it.

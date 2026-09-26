@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-26 10:13 MDT
+Updated 2026-09-26 11:37 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -196,17 +196,16 @@ gb lineage --tree out/stack.rsf
 
 <!-- expect -->
 ```text
-data/windows.rsf       ok   header history, no sidecar
-`-- out/kept.rsf       ok   sidecar: task kept
-    `-- out/stack.rsf  ok   sidecar: task stack
+data/windows.rsf       header history, no sidecar
+`-- out/kept.rsf       sidecar: task kept
+    `-- out/stack.rsf  sidecar: task stack
 ```
 
-The middle column is the plan's (`ok` for a task that would not run),
-and a lineage plans nothing, so every row reads `ok`. A sidecar names
-its inputs as the flow did, relative to the flow's directory, and `gb
-lineage` looks for them beside the file and in the current directory,
-so for an output below the flow's top directory we run it from the
-flow directory.
+A lineage plans nothing, so its drawing carries no verdict. A sidecar
+names its inputs as the flow did, relative to the directory the flow
+ran in, and `gb lineage` finds that directory from the sidecar's own
+path and the target it records, so a lineage asked from anywhere,
+inside the flow directory or not, reads them.
 
 A lineage draws the record as it stands and verifies nothing. We
 replace the raw windows with another realisation and put them back:
@@ -222,15 +221,15 @@ cp ../windows.keep data/windows.rsf
 
 <!-- output -->
 ```text
-data/windows.rsf       ok   header history, no sidecar
-`-- out/kept.rsf       ok   sidecar: task kept
-    `-- out/stack.rsf  ok   sidecar: task stack
+data/windows.rsf       header history, no sidecar
+`-- out/kept.rsf       sidecar: task kept
+    `-- out/stack.rsf  sidecar: task stack
 run   kept   input data/windows.rsf changed (68a572c3fb28 -> 0db8f4ff5afa)
 run   stack  upstream kept will rebuild
 run   count  upstream kept will rebuild
 3 of 3 task(s) would run
 ```
-<!-- expect: `-- out/kept.rsf       ok   sidecar: task kept -->
+<!-- expect: `-- out/kept.rsf       sidecar: task kept -->
 <!-- expect: run   kept   input data/windows.rsf changed ( -->
 <!-- expect: 3 of 3 task(s) would run -->
 
@@ -479,8 +478,10 @@ orphan         1.6K  $GB_DATAPATH$PWD/.gabbro/repro-20260926-155027/out/stack.rs
 ```
 <!-- expect: header gone: -->
 
-`gb orphans --remove` deletes them, with every other stale binary
-under `GB_DATAPATH` (`docs/guide/data-model.md`).
+`gb orphans --remove` lists them, with every other stale binary
+under `GB_DATAPATH` that no header under the current directory
+names, and `gb orphans --remove --yes` deletes what it lists
+(`docs/guide/data-model.md`).
 
 ### Containment
 
@@ -488,7 +489,9 @@ under `GB_DATAPATH` (`docs/guide/data-model.md`).
 checks made before anything runs keep the rerun's outputs out of it:
 an output that is an absolute path or climbs out with `..` is refused
 (tutorial 5 shows one), a parameter naming a path inside the flow
-directory absolutely is refused, the `--into` directory must be absent
+directory absolutely is refused, a raw input or a parameter path
+climbing out with `..` is refused (from the scratch tree it would name
+another file), the `--into` directory must be absent
 or empty, and the flow loaded in the scratch tree must declare the
 same tasks, outputs, and inputs as it does in the flow directory. Each
 refusal is one sentence, exit 2, with no scratch tree left behind:

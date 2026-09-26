@@ -135,6 +135,24 @@ def build(f):
                action=steady))
 '''
 
+## a split rsf output of random bytes: the header differs from the
+## record's only in its in= line, the binary truly.
+SPLITNOISY = '''\
+import os
+from pathlib import Path
+from gabbro.flow import Task
+
+def splitnoise(inputs, output, params):
+    b = Path(output + '@')
+    b.write_bytes(os.urandom(16))
+    Path(output).write_text('n1=4\\nesize=4\\ndata_format="native_float"\\n'
+                            f'in="{b.resolve()}"\\n')
+
+def build(f):
+    f.add(Task(name='split', tool='py', inputs=[], output='split.rsf',
+               action=splitnoise))
+'''
+
 ## two tools in a chain from one raw input.
 CHAINFLOW = '''\
 import os
@@ -289,6 +307,32 @@ def build(f):
                action=mk))
 '''
 
+## a raw input and a parameter path climbing out of the flow directory:
+## from the scratch tree each would name another file.
+CLIMBIN = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text(Path(inputs[0]).read_text())
+
+def build(f):
+    f.add(Task(name='climbin', tool='mk', inputs=['../shared/raw.txt'],
+               output='copy.txt', action=mk))
+'''
+
+CLIMBPARAM = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text(Path(params['src']).read_text())
+
+def build(f):
+    f.add(Task(name='climbparam', tool='mk', inputs=[], output='copy.txt',
+               params={'src': '../shared/raw.txt'}, action=mk))
+'''
+
 FILEFLOW = '''\
 from pathlib import Path
 from gabbro.flow import Task
@@ -396,6 +440,18 @@ def digest(path):
 
 def changed(a, b):
     return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+def mirror_dir(d):
+    '''the GB_DATAPATH mirror of directory d, as ADR 0013 lays it out.'''
+    import pwd
+    home = Path(pwd.getpwuid(os.getuid()).pw_dir).resolve()
+    d    = Path(d).resolve()
+    try:
+        sub = Path('myhome') / d.relative_to(home)
+    except ValueError:
+        sub = Path(*d.parts[1:])
+    return Path(GB_DATAPATH_DIR).resolve() / sub
 
 
 def scratches(root):
@@ -508,6 +564,10 @@ def main():
             if '/.gabbro/repro-' in str(q)]
     check('det: the scratch split binary leaves the GB_DATAPATH mirror too',
           left == [], repr(left))
+    check('det: the empty mirror directories above the scratch tree go too',
+          mirror_dir(det).is_dir()
+          and not (mirror_dir(det) / '.gabbro').exists(),
+          repr(sorted(str(q) for q in mirror_dir(det).rglob('*'))))
 
     p = repro(det, '--json', '--jobs', '2')
     try:
@@ -672,6 +732,8 @@ def main():
     check('noisy: the random action differs with the same key',
           'same key, different bytes: the computation is nondeterministic'
           in ln, p.stdout)
+    check('noisy: a single file that is not rsf is the file, not a packed '
+          'one', 'the file differs' in ln and 'packed' not in ln, ln)
     check('noisy: its consumer points at it, not at itself',
           'upstream noisy differed first' in line(p.stdout, 'differs', 'relay')
           and 'nondeterministic' not in line(p.stdout, 'differs', 'relay'),
@@ -703,6 +765,19 @@ def main():
             shutil.rmtree(r)
     except (ValueError, KeyError) as exc:
         check('noisy: --json is json', False, f'{exc}: {p.stdout[:200]}')
+
+    ## a nondeterministic split output: its headers differ only in in=,
+    ## so the report names the binary, not the header and the binary.
+    sn = flowdir('splitnoisy', SPLITNOISY, seed=False)
+    gb_run(sn, 'run')
+    p  = repro(sn, expect=1)
+    ln = line(p.stdout, 'differs', 'split')
+    check('splitnoisy: the part that truly differs is the binary',
+          'the binary differs' in ln and 'header' not in ln
+          and 'nondeterministic' in ln, p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
 
     ## ---- a raw input changed after the record --------------------------
 
@@ -873,6 +948,22 @@ def main():
         check(f'refuse {name}: nothing written anywhere',
               not gone.exists() and not (d / '.gabbro').exists()
               and os.listdir(outside) == [], repr(os.listdir(d)))
+
+    ## a relative input or parameter path climbing out of the flow
+    ## directory resolves from the scratch tree to another file: refused
+    ## before anything exists, by task and path, as an output is.
+    (work / 'shared').mkdir()
+    (work / 'shared' / 'raw.txt').write_text('shared\n')
+    for name, text, what in (('climbin', CLIMBIN, 'climbin reads'),
+                             ('climbparam', CLIMBPARAM, 'climbparam names')):
+        d = flowdir(name, text, seed=False)
+        gb_run(d, 'run')
+        p = repro(d, expect=2)
+        check(f'refuse {name}: the task and the climbing path are named',
+              f'task {what} ../shared/raw.txt' in p.stderr
+              and 'Traceback' not in p.stderr, p.stderr)
+        check(f'refuse {name}: nothing made', scratches(d) == [],
+              repr(scratches(d)))
 
     p = repro(det, '-f', 'nosuch.py', expect=2)
     check('refuse: a flow file that is not there is a usage error',

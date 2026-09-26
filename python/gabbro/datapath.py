@@ -137,6 +137,39 @@ def _claimant(binary, hdir, memo):
         return None
 
 
+def named_binaries(top='.'):
+    '''every binary a readable header under `top` names, and how many
+    headers were read: ({resolved binary: header}, count). a header
+    is recognised by its structure (ADR 0026: n1, esize or
+    data_format, and in=, the key's own test), wherever it sits and
+    whatever its name, dot-directories included; a file larger than
+    a header can be is not read, and a packed file names no binary.
+    symlinked directories are not followed, so a link cycle cannot
+    loop. this is the index `gb orphans --remove` consults before it
+    removes anything: a binary any readable header names is in use,
+    whatever the mirror says (review 2026-09-26, E14).'''
+    from .flow.cache import HDR_MAX, rsf_binary
+    out, n = {}, 0
+    for dirpath, dirnames, files in os.walk(top):
+        dirnames.sort()
+        for name in sorted(files):
+            p = Path(dirpath) / name
+            try:
+                if not p.is_file() or p.stat().st_size > HDR_MAX:
+                    continue
+            except OSError:
+                continue
+            b = rsf_binary(p)
+            if b is None:
+                continue
+            n += 1
+            try:
+                out.setdefault(b.resolve(), p.resolve())
+            except OSError:
+                continue
+    return out, n
+
+
 def scan(root):
     '''every binary under the root, classified: (binary, header,
     status, size). status is one of

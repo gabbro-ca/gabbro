@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 10:59 MDT
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -164,7 +164,7 @@ gb orphans | sed "s|$GB_DATAPATH|\$GB_DATAPATH|g; s|$PWD|\$PWD|g"
 orphan          32B  $GB_DATAPATH$PWD/split.rsf@
                      header gone:      $PWD/split.rsf
 0 binaries in place, 1 stale (32B), 0 other, under $GB_DATAPATH
-gb orphans --remove deletes the stale ones and nothing else
+gb orphans --remove lists what would go, and --remove --yes deletes it
 ```
 <!-- expect: header gone: -->
 

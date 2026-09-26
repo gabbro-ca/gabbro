@@ -31,7 +31,9 @@ stale: orphan (header gone), detached (header now names another
 binary), plus what is under the root and should not be (a header:
 misplaced; anything else: foreign), and what is in use at the wrong
 mirror path (renamed: a header beside the inverted path names the
-binary). --remove deletes the stale ones and only those. gb lineage draws the ancestry of one file from its
+binary). --remove lists the stale ones no header under the working
+tree names, and --remove --yes deletes those and only those. gb
+lineage draws the ancestry of one file from its
 provenance sidecars, falling back to the header's history line, with
 the same renderers gb plan uses.
 
@@ -40,6 +42,7 @@ the same renderers gb plan uses.
 import argparse
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -77,6 +80,12 @@ def build(f):
     f.add(Task(name='copy', tool='cp', inputs=['ints.rsf'],
                output='copy.rsf'))
 '''
+
+
+## the same chain with its outputs in a subdirectory of the flow.
+SUBFLOW = FLOWFILE.replace("output='ints.rsf'", "output='sub/ints.rsf'") \
+                  .replace("inputs=['ints.rsf']", "inputs=['sub/ints.rsf']") \
+                  .replace("output='copy.rsf'", "output='sub/copy.rsf'")
 
 
 def seed_rsf(path):
@@ -156,7 +165,8 @@ def main():
           p.stdout)
 
     ## the header goes: the binary is an orphan, named with its size
-    ## and the header it belonged to; --remove takes it and only it.
+    ## and the header it belonged to; --remove lists it, and --remove
+    ## --yes takes it and only it (review 2026-09-26, E14).
     spikes.unlink()
     p = run('orphans')
     check('a binary whose header is gone is an orphan',
@@ -166,8 +176,43 @@ def main():
     check('orphans says how to remove', '--remove' in p.stdout, p.stdout)
     check('orphans without --remove removes nothing', len(binaries()) == 1)
     p = run('orphans', '--remove')
-    check('orphans --remove takes the orphan',
+    check('orphans --remove without --yes is a dry run naming what '
+          'would go', 'would go' in p.stdout and str(mirrored[0]) in p.stdout
+          and '--yes' in p.stdout and len(binaries()) == 1, p.stdout)
+    run('orphans', '--yes', expect=2)
+    check('--yes alone removes nothing', len(binaries()) == 1)
+    p = run('orphans', '--remove', '--yes')
+    check('orphans --remove --yes takes the orphan',
           'removed 1 stale' in p.stdout and not binaries(), p.stdout)
+
+    ## a split header moved to another directory keeps its absolute
+    ## in= and reads its binary, which the mirror calls an orphan: the
+    ## index of every header under the working tree names it, so
+    ## --remove --yes keeps it (review 2026-09-26, E14), in a
+    ## dot-directory too.
+    (work / 'a').mkdir()
+    (work / 'b' / '.deep').mkdir(parents=True)
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'a' / 'x.rsf')
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=work / 'a' / 'y.rsf')
+    (work / 'a' / 'x.rsf').rename(work / 'b' / 'x.rsf')
+    (work / 'a' / 'y.rsf').rename(work / 'b' / '.deep' / 'y.rsf')
+    p = run('orphans')
+    check('the mirror alone calls a moved header\'s binary an orphan',
+          '2 stale' in p.stdout, p.stdout)
+    p = run('orphans', '--remove', '--yes')
+    check('--remove --yes keeps a binary a moved header names',
+          'removed 0 stale' in p.stdout and len(binaries()) == 2
+          and p.stdout.count('named by') == 2
+          and str((work / 'b' / 'x.rsf').resolve()) in p.stdout, p.stdout)
+    for hdr in (work / 'b' / 'x.rsf', work / 'b' / '.deep' / 'y.rsf'):
+        p = run('attr', str(hdr))
+        check(f'the moved header {hdr.name} still reads its binary',
+              p.returncode == 0, p.stderr)
+    shutil.rmtree(work / 'a')
+    shutil.rmtree(work / 'b')
+    p = run('orphans', '--remove', '--yes')
+    check('with the moved headers gone their binaries go',
+          'removed 2 stale' in p.stdout and not binaries(), p.stdout)
 
     ## the header is renamed with mv, the documented route: its in=
     ## still names the binary, so the binary is in use at the wrong
@@ -180,13 +225,13 @@ def main():
           'renamed' in p.stdout and 'header renamed' in p.stdout
           and str(moved.resolve()) in p.stdout and '0 stale' in p.stdout,
           p.stdout)
-    p = run('orphans', '--remove')
+    p = run('orphans', '--remove', '--yes')
     check('orphans --remove leaves a renamed header\'s binary alone',
           'removed 0 stale' in p.stdout and len(binaries()) == 1, p.stdout)
     p = run('in', str(moved))
     check('the renamed header still opens', p.returncode == 0, p.stderr)
     moved.unlink()
-    run('orphans', '--remove')
+    run('orphans', '--remove', '--yes')
     check('after the rename is undone the binary is gone', not binaries())
 
     ## the header is rewritten packed: the old binary is detached,
@@ -197,7 +242,7 @@ def main():
     check('a binary its header no longer names is detached',
           'detached' in p.stdout and 'header elsewhere' in p.stdout
           and '1 stale' in p.stdout, p.stdout)
-    p = run('orphans', '--remove')
+    p = run('orphans', '--remove', '--yes')
     check('orphans --remove takes the detached binary',
           'removed 1 stale' in p.stdout and not binaries(), p.stdout)
     check('the packed header is untouched', spikes.exists()
@@ -225,12 +270,12 @@ def main():
               'stale' in p.stdout and '0 stale' in p.stdout
               and not line.startswith(('unreadable', 'detached')),
               p.stdout)
-        p = run('orphans', '--remove')
+        p = run('orphans', '--remove', '--yes')
         check(f'--remove leaves a header with {label} in= its binary',
               'removed 0 stale' in p.stdout and len(binaries()) == 1,
               p.stdout)
         hdr.unlink()
-        run('orphans', '--remove')
+        run('orphans', '--remove', '--yes')
     check('the in= parsing headers are cleared away', not binaries())
 
     ## what is under the root and should not be: a header is work in
@@ -251,7 +296,7 @@ def main():
     check('the in-place binary is still counted',
           '1 binaries in place, 0 stale' in p.stdout and '2 other' in p.stdout,
           p.stdout)
-    p = run('orphans', '--remove')
+    p = run('orphans', '--remove', '--yes')
     check('--remove with nothing stale removes nothing',
           'removed 0 stale' in p.stdout and (root / 'notes.txt').exists()
           and (root / 'work.rsf').exists(), p.stdout)
@@ -306,6 +351,42 @@ def main():
           and '"ints.rsf" -> "copy.rsf"' in p.stdout
           and '"seed.rsf" -> "ints.rsf"' in p.stdout, p.stdout)
 
+    ## a lineage is not a plan: no verdict on a row or in a box (the
+    ## tutorial 5 writers' rough edge).
+    p = run('lineage', '--tree', 'copy.rsf', cwd=fdir)
+    check('lineage --tree prints no plan verdict',
+          not any(re.search(r'\s(ok|run)\s', l + ' ')
+                  for l in p.stdout.splitlines()), p.stdout)
+    p = run('lineage', '--boxy', 'copy.rsf', cwd=fdir)
+    check('lineage --boxy prints no plan verdict',
+          '| ok' not in p.stdout and '| run' not in p.stdout, p.stdout)
+
+    ## a straight edge between boxes whose centres are a column apart
+    ## is a straight arrow, not a ++ jog.
+    tool('window', 'n1=2', 'pack=y', str(fdir / 'seed.rsf'),
+         out=fdir / 'hand10.rsf')
+    p = run('lineage', '--boxy', 'hand10.rsf', cwd=fdir)
+    check('lineage --boxy draws a straight edge without a jog',
+          '++' not in p.stdout and '| hand10.rsf' in p.stdout, p.stdout)
+
+    ## a tool chain longer than twenty characters keeps the reasons in
+    ## one column.
+    chain = fdir / 'chain.rsf'
+    chain.write_bytes(
+        b'# math 0.0.0 n1:6 < seed.rsf\n'
+        b'# noise 0.0.0 seed:3 < -\n'
+        b'# window 0.0.0 n1:6 < -\n'
+        b'# bandpass 0.0.0 flo:1 < -\n'
+        b'n1=6\nesize=4\ndata_format="native_float"\nin="stdin"\n'
+        b'\x0c\x0c\x04' + struct.pack('<6f', *range(1, 7)))
+    p = run('lineage', 'chain.rsf', cwd=fdir)
+    rows = p.stdout.splitlines()
+    cols = [l.find(r) for l, r in zip(rows, ('raw: no record',
+                                             'header history'))]
+    check('the plain listing aligns past a twenty-character tool chain',
+          len(rows) == 2 and -1 not in cols and cols[0] == cols[1],
+          p.stdout)
+
     ## a file made by hand has no sidecar; the header's history line
     ## still says which tool and which input.
     tool('window', 'n1=2', 'pack=y', str(fdir / 'seed.rsf'),
@@ -342,6 +423,21 @@ def main():
     check('lineage from a parent directory shows relative paths',
           'flow/copy.rsf' in p.stdout and 'flow/seed.rsf' in p.stdout,
           p.stdout)
+
+    ## an output in a subdirectory, asked from outside the flow: the
+    ## inputs its sidecar records are relative to the directory the
+    ## flow ran in, which the sidecar's own path less its target names
+    ## (the tutorial 5 writers' rough edge).
+    sdir = work / 'subflow'
+    sdir.mkdir()
+    seed_rsf(sdir / 'seed.rsf')
+    (sdir / 'flow.py').write_text(SUBFLOW)
+    run('run', cwd=sdir)
+    p = run('lineage', str(sdir / 'sub' / 'copy.rsf'), cwd=work)
+    check('lineage of an output in a subdirectory, from outside the '
+          'flow, finds every recorded input',
+          'missing' not in p.stdout and 'subflow/sub/ints.rsf' in p.stdout
+          and 'subflow/seed.rsf' in p.stdout, p.stdout)
 
     shutil.rmtree(GB_DATAPATH_DIR, ignore_errors=True)
     print(f'\nrecovery: {checks} checks, {len(fails)} failed')

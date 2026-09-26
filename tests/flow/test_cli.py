@@ -241,6 +241,246 @@ def seed_rsf(path):
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
 
 
+## a task over two producers, both edited.
+MULTIFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(tag):
+    def run(inputs, output, params):
+        Path(output).write_text(tag + ''.join(Path(i).read_text()
+                                              for i in inputs))
+    return run
+
+def build(f):
+    for n in ('a', 'b'):
+        f.add(Task(name=n, tool='mk', inputs=[], output=n + '.txt',
+                   params={'v': %d}, action=mk(n)))
+    f.add(Task(name='c', tool='mk', inputs=['a.txt', 'b.txt'],
+               output='c.txt', action=mk('c')))
+'''
+
+
+def every_upstream(gb, env):
+    '''a task with several inputs names every upstream that will
+    rebuild as its reason, in plan and plan --tree alike (the example
+    writers' rough edge).'''
+    work = Path(tempfile.mkdtemp(prefix='gb-multi-'))
+    try:
+        (work / 'flow.py').write_text(MULTIFLOW % 1)
+        subprocess.run([str(gb), 'run', '--jobs', '1'], cwd=work, env=env,
+                       capture_output=True, text=True)
+        (work / 'flow.py').write_text(MULTIFLOW % 2)
+        for argv in (('plan',), ('plan', '--tree')):
+            p = subprocess.run([str(gb), *argv], cwd=work, env=env,
+                               capture_output=True, text=True)
+            line = next((l for l in p.stdout.splitlines()
+                         if 'upstream' in l and ' c ' in f' {l} '), '')
+            check(f'gb {" ".join(argv)} names every upstream that will '
+                  f'rebuild', 'upstream a and b will rebuild' in line,
+                  p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+## a task keyed on two allowlisted variables, one named as a secret.
+ENVFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+def build(f):
+    f.allowlist += ['GB_SITE_SWITCH', 'GB_SITE_TOKEN']
+    f.add(Task(name='t', tool='py', inputs=[], output='t.txt', action=mk))
+'''
+
+
+def why_env(gb, env):
+    '''gb why names the allowlisted variable that moved, with its old
+    and new values, and only its name when the name says it holds a
+    secret (the tutorial writers' rough edge 11).'''
+    work = Path(tempfile.mkdtemp(prefix='gb-whyenv-'))
+    try:
+        (work / 'flow.py').write_text(ENVFLOW)
+
+        def gbv(*argv, **extra):
+            e = {k: v for k, v in env.items()
+                 if k not in ('GB_SITE_SWITCH', 'GB_SITE_TOKEN')}
+            e.update(extra)
+            return subprocess.run([str(gb), *argv], cwd=work, env=e,
+                                  capture_output=True, text=True)
+
+        gbv('run', '--jobs', '1', GB_SITE_SWITCH='a', GB_SITE_TOKEN='s3cr1t')
+        p = gbv('why', 't', GB_SITE_SWITCH='b', GB_SITE_TOKEN='n3wval')
+        check('why names the variable and its values',
+              'env GB_SITE_SWITCH changed (a -> b)' in p.stdout, p.stdout)
+        check('why names a secret-looking variable and hides its values',
+              'env GB_SITE_TOKEN changed' in p.stdout
+              and 's3cr1t' not in p.stdout and 'n3wval' not in p.stdout,
+              p.stdout)
+        p = gbv('why', 't', GB_SITE_TOKEN='s3cr1t')
+        check('why says a variable was unset, with what it was',
+              'env GB_SITE_SWITCH unset (was a)' in p.stdout, p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+## a flow of its own, kept in a subdirectory of another's.
+NESTFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text('nested\\n')
+
+def build(f):
+    f.add(Task(name='n', tool='py', inputs=[], output='n.txt', action=mk))
+'''
+
+
+## a flow whose action reaches a helper in a sibling directory and a
+## module under a site-packages directory (review 2026-09-26, E8), and
+## reads paths made from __file__ in both its own module and the
+## helper's, which must key the same wherever the checkout sits.
+BOUNDFLOW = '''\
+import sys
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+DATA = HERE / 'data'
+for d in (HERE.parent / 'lib',
+          HERE.parent / 'venv' / 'lib' / 'python3' / 'site-packages'):
+    if str(d) not in sys.path:
+        sys.path.insert(0, str(d))
+from gabbro.flow import Task
+from sibhelp import helper
+from envhelp import envhelp
+
+def act(inputs, output, params):
+    Path(output).write_text(str(envhelp(helper(3))) + ' ' + DATA.name)
+
+def build(f):
+    f.add(Task(name='t', tool='py', inputs=[], output='out.txt', action=act))
+'''
+
+SIBHELP = ('from pathlib import Path\n'
+           'LIBDIR = str(Path(__file__).resolve().parent)\n'
+           'def helper(x):\n'
+           '    return x * %d if LIBDIR else 0\n')
+
+BOUNDFILES = {
+    'proj/flow.py':   BOUNDFLOW,
+    'lib/sibhelp.py': SIBHELP % 1,
+    'venv/lib/python3/site-packages/envhelp.py':
+        'def envhelp(x):\n    return x + 0\n',
+}
+
+
+def identity_boundary(gb, env, load_flow):
+    '''the identity walk's boundary is the environment, not the flow
+    file's directory (review 2026-09-26, E8): a helper in a sibling
+    directory is followed and a same-size edit to it is seen, a
+    module under a site-packages directory is never followed and gb
+    why names it, and the same flow keys the same when the checkout
+    moves.'''
+    share = Path(tempfile.mkdtemp(prefix='gb-share-'))
+    moved = Path(tempfile.mkdtemp(prefix='gb-moved-'))
+    try:
+        for name, text in BOUNDFILES.items():
+            (share / name).parent.mkdir(parents=True, exist_ok=True)
+            (share / name).write_text(text)
+
+        def gbv(*argv, where=share):
+            p = subprocess.run([str(gb), *argv], cwd=where / 'proj', env=env,
+                               capture_output=True, text=True)
+            check(f'gb {" ".join(argv)} exits 0 (E8)', p.returncode == 0,
+                  p.stderr.strip() or p.stdout.strip())
+            return p
+
+        gbv('run', '--jobs', '1')
+        key = json.loads((share / 'proj/out.txt.prov.json').read_text())['key']
+        envf = share / 'venv/lib/python3/site-packages/envhelp.py'
+        envf.write_text('def envhelp(x):\n    return x + 1\n')
+        p = gbv('plan')
+        check('a module under site-packages is not followed',
+              '0 of 1 task(s) would run' in p.stdout, p.stdout)
+        p = gbv('why', 't')
+        check('gb why names the environment a current task reached',
+              'is up to date' in p.stdout and str(envf.resolve()) in p.stdout
+              and 'not followed' in p.stdout, p.stdout)
+        (share / 'lib/sibhelp.py').write_text(SIBHELP % 2)
+        p = gbv('plan')
+        check('a helper in a sibling directory is followed',
+              '1 of 1 task(s) would run' in p.stdout, p.stdout)
+        p = gbv('why', 't')
+        check('gb why names the environment on a rebuild too',
+              'tool changed' in p.stdout and str(envf.resolve()) in p.stdout,
+              p.stdout)
+
+        ## the same checkout at another path keys the same: a followed
+        ## file outside the tree is named by its module, not its path,
+        ## and a path made from __file__ relative to the tree, or to
+        ## the helper's module outside it.
+        (share / 'lib/sibhelp.py').write_text(BOUNDFILES['lib/sibhelp.py'])
+        envf.write_text(BOUNDFILES['venv/lib/python3/site-packages/'
+                                   'envhelp.py'])
+        for name, text in BOUNDFILES.items():
+            (moved / name).parent.mkdir(parents=True, exist_ok=True)
+            (moved / name).write_text(text)
+        gbv('run', '--jobs', '1', where=moved)
+        there = json.loads((moved / 'proj/out.txt.prov.json').read_text())
+        check('the same flow keys the same when the checkout moves',
+              there['key'] == key, f'{key} and {there["key"]}')
+
+        ## a same-size edit within one second to the sibling helper is
+        ## seen (review 2026-09-26, E9): what the walk follows is loaded
+        ## from its source, never from a stale __pycache__ entry.
+        import py_compile
+        helper = share / 'lib/outhelp.py'
+        htpl   = ("V = %d\n"
+                  "def mk(s):\n"
+                  "    def run(inputs, output, params): pass\n"
+                  "    return run\n")
+        ff     = share / 'proj/stale.py'
+        ff.write_text("import sys\n"
+                      "from pathlib import Path\n"
+                      "LIB = str(Path(__file__).resolve().parent.parent"
+                      " / 'lib')\n"
+                      "if LIB not in sys.path:\n"
+                      "    sys.path.insert(0, LIB)\n"
+                      "from gabbro.flow import Task\n"
+                      "from outhelp import V, mk\n"
+                      "def build(f):\n"
+                      "    f.add(Task(name='a', tool='mk', inputs=[], "
+                      "output='a.rsf', params={'v': V}, action=mk('a')))\n")
+        helper.write_text(htpl % 1)
+        pyc = Path(importlib.util.cache_from_source(str(helper)))
+        py_compile.compile(str(helper), cfile=str(pyc), doraise=True)
+        stamp = helper.stat().st_mtime_ns
+
+        def v_of():
+            sys.modules.pop('outhelp', None)
+            flow = load_flow(str(ff), str(share / 'proj/.stale'))
+            return flow.tasks[0].params['v']
+
+        try:
+            first = v_of()
+            helper.write_text(htpl % 2)
+            os.utime(helper, ns=(stamp, stamp))
+            second = v_of()
+        finally:
+            sys.modules.pop('outhelp', None)
+            lib = str((share / 'lib').resolve())
+            while lib in sys.path:
+                sys.path.remove(lib)
+        check('a same-size same-second edit to a sibling helper is seen',
+              (first, second) == (1, 2), f'{first} then {second}')
+    finally:
+        shutil.rmtree(share, ignore_errors=True)
+        shutil.rmtree(moved, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -437,6 +677,22 @@ def main():
     check('why on a current target says so', 'up to date' in p.stdout,
           p.stdout)
 
+    ## a sidecar lost from a current output: the output is rebuilt,
+    ## the safe direction, and the sidecar comes back (the tutorial 5
+    ## writers' rough edge).
+    (work / 'copy.rsf.prov.json').unlink()
+    p = run('plan')
+    check('a lost sidecar is a reason to rebuild, said in plan',
+          'run   copy' in p.stdout and 'its sidecar is missing' in p.stdout
+          and '1 of 2 task(s) would run' in p.stdout, p.stdout)
+    p = run('why', 'copy')
+    check('and in why', 'its sidecar is missing' in p.stdout, p.stdout)
+    run('run')
+    p = run('plan')
+    check('the rebuild brings the sidecar back',
+          (work / 'copy.rsf.prov.json').exists()
+          and '0 of 2 task(s) would run' in p.stdout, p.stdout)
+
     ## a parameter change: plan and why must both tell the story, and
     ## why must accept an output path as well as a task name.
     (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'float'})
@@ -503,6 +759,33 @@ def main():
     check('clean --orphans leaves the seed alone',
           (work / 'seed.rsf').exists())
     (work / 'foreign.rsf').unlink()
+
+    ## a flow kept in a subdirectory is another flow, not the parent's
+    ## orphans: gb clean never descends into a directory holding a
+    ## flow.py, a .gabbro work directory, or one named as this flow's
+    ## --workdir (the tutorial writers' rough edge 2).
+    for sub, argv in (('nested', ()), ('nested2', ('-f', 'other.py'))):
+        (work / sub).mkdir()
+        (work / sub / (argv[1] if argv else 'flow.py')).write_text(NESTFLOW)
+        q = subprocess.run([str(gb), 'run', '--jobs', '1', *argv],
+                           cwd=work / sub, env=env, capture_output=True,
+                           text=True)
+        check(f'the {sub} flow runs', q.returncode == 0, q.stderr)
+    (work / 'nested3' / 'wd').mkdir(parents=True)
+    (work / 'nested3' / 'n.txt').write_text('nested\n')
+    (work / 'nested3' / 'n.txt.prov.json').write_text('{}\n')
+    p = run('clean', '--workdir', 'wd')
+    check('clean lists no nested flow\'s output as an orphan',
+          'nested' not in p.stdout, p.stdout)
+    run('clean', '--orphans', '--workdir', 'wd')
+    check('clean --orphans leaves nested flows alone',
+          all((work / sub / f).exists() for sub in ('nested', 'nested2',
+                                                    'nested3')
+              for f in ('n.txt', 'n.txt.prov.json')),
+          repr(sorted(str(q.relative_to(work)) for q in work.rglob('n.txt*'))))
+    for sub in ('nested', 'nested2', 'nested3'):
+        shutil.rmtree(work / sub)
+    shutil.rmtree(work / 'wd', ignore_errors=True)
     (work / 'flow.py').write_text(FLOWFILE % {'dd_type': 'float'})
     run('clean', '--orphans')
     run('clean')
@@ -871,6 +1154,10 @@ def main():
             sys.modules.pop('helper', None)
     finally:
         shutil.rmtree(stale, ignore_errors=True)
+
+    identity_boundary(gb, env, _load_flow)
+    why_env(gb, env)
+    every_upstream(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     if auto and not fails:

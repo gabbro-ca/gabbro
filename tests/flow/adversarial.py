@@ -673,6 +673,36 @@ def a16b_helper_source_edited(eng, root):
                       lambda r: (Path(r) / 'work' / 'out.txt').read_text())
 
 
+def a16c_helper_outside_the_tree(eng, root):
+    '''a helper in a sibling directory, outside the flow file's own
+    tree, the way two flows share code (review 2026-09-26, E8): the
+    identity walk follows any file that is not the environment, so
+    editing the shared helper rebuilds the output. the helper's
+    directory joins the trees _load imports afresh, as a new gb
+    process would.'''
+    root = _fresh_root(root)
+    flow = root / 'flow'
+    _ROOTS.add(str((root / 'lib').resolve()))
+    steps = ("import sys\n"
+             "from pathlib import Path\n"
+             "LIB = str(Path(__file__).resolve().parent.parent / 'lib')\n"
+             "if LIB not in sys.path:\n"
+             "    sys.path.insert(0, LIB)\n"
+             "from sibhelp import helper\n"
+             "def action(inputs, output, params):\n"
+             "    Path(output).write_bytes(helper())\n")
+    tpl  = "def helper():\n    return b'shared v%d'\n"
+    return _edit_case('a16c helper outside the flow\'s tree edited', eng,
+                      flow,
+                      {'flow.py': _flow(flow, 'from steps import action',
+                                        '{}', 'action'),
+                       'steps.py': steps,
+                       '../lib/sibhelp.py': tpl % 1},
+                      [('the shared helper edited',
+                        {'../lib/sibhelp.py': tpl % 2}, 'shared v2')],
+                      lambda r: (Path(r) / 'work' / 'out.txt').read_text())
+
+
 ## ---- the identity walk (review 2026-09-26, 1.1 and 1.2) ----------------
 ## each of a19 to a28 is a two-version flow built the way a16 builds
 ## one: the helpers are written to disk, loaded through cli.load_flow
@@ -1206,6 +1236,7 @@ ALL = [
     a15b_binary_built_while_task_runs,
     a16_action_source_edited,
     a16b_helper_source_edited,
+    a16c_helper_outside_the_tree,
     a17_trusted_input_replaced_under_verify_hash,
     a18_big_header_binary_swapped,
     a19_dispatch_table_of_functions,

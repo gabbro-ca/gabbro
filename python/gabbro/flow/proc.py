@@ -57,6 +57,7 @@ import fcntl
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -228,7 +229,11 @@ def node_cpus(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
     '''the cpus this process may use: the node's cores, bounded by
     the scheduler's affinity mask, the cgroup cpuset, and a slurm
     allocation's SLURM_CPUS_ON_NODE, whichever is smallest; never
-    under 1. `cores` stands in for os.cpu_count and the affinity
+    under 1. `salloc <cmd>` runs the command without
+    SLURM_CPUS_ON_NODE, so inside a job (SLURM_JOB_ID set) without
+    it the first node's count in SLURM_JOB_CPUS_PER_NODE ("4",
+    "4(x2)", "8,4(x2)") bounds it instead (ADR 0020, amendment of
+    2026-09-26). `cores` stands in for os.cpu_count and the affinity
     mask, for tests.'''
     env   = os.environ if env is None else env
     cands = [cores if cores is not None else (os.cpu_count() or 1)]
@@ -243,6 +248,11 @@ def node_cpus(env=None, cgroup=CGROUP_ROOT, procfile=PROC_CGROUP,
     on_node = env.get('SLURM_CPUS_ON_NODE', '').strip()
     if on_node.isdigit() and int(on_node) > 0:
         cands.append(int(on_node))
+    elif env.get('SLURM_JOB_ID'):
+        per  = env.get('SLURM_JOB_CPUS_PER_NODE', '').split(',')[0].strip()
+        m    = re.fullmatch(r'(\d+)(?:\(x\d+\))?', per)
+        if m and int(m.group(1)) > 0:
+            cands.append(int(m.group(1)))
     return max(1, min(cands))
 
 

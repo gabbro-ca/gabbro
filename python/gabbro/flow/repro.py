@@ -64,7 +64,7 @@ from pathlib import Path
 
 from .. import datapath
 from . import keys
-from .cache import Cache, digester, rsf_binary
+from .cache import HDR_MAX, SEPARATOR, Cache, digester, rsf_binary
 from .graph import normpath
 from .proc import output_files
 
@@ -76,7 +76,8 @@ SITE_DIRS = {'site-packages', 'dist-packages'}
 PART_TEXT = {'header and binary': 'the header and the binary differ',
              'header':            'the header differs',
              'binary':            'the binary differs',
-             'file':              'the packed file differs',
+             'file':              'the file differs',
+             'packed':            'the packed file differs',
              'layout':            'the layout differs (split in one, '
                                   'packed in the other)'}
 
@@ -187,6 +188,39 @@ def _pinned(tasks, here):
                           f'so its rerun would read or write the original '
                           f'there; gb repro refuses the whole rerun and has '
                           f'written nothing')
+
+
+def _climbs(text):
+    '''whether a relative path climbs out of the directory it is
+    relative to.'''
+    if os.path.isabs(text):
+        return False
+    n = os.path.normpath(text)
+    return n == os.pardir or n.startswith(os.pardir + os.sep)
+
+
+def _climbing(tasks):
+    '''refuse, before anything exists, a raw input or a parameter path
+    that climbs out of the flow directory with ..: from the scratch
+    tree, a directory deeper, it would name another file, and the
+    rerun would differ, or fail, for a reason that is not the flow's.
+    an absolute path outside names the same file from both, and an
+    input another task writes is checked as that task's output.'''
+    for t in tasks:
+        for inp in t.inputs:
+            if _climbs(inp):
+                raise Refusal(f'task {t.name} reads {inp}, which climbs out '
+                              f'of the flow directory, so from the scratch '
+                              f'tree it would name another file; gb repro '
+                              f'refuses the whole rerun and has written '
+                              f'nothing')
+    for t, k, text in _named(tasks):
+        if _climbs(text):
+            raise Refusal(f'task {t.name} names {text} in {k}=, a path '
+                          f'climbing out of the flow directory, so from the '
+                          f'scratch tree it would name another file; gb '
+                          f'repro refuses the whole rerun and has written '
+                          f'nothing')
 
 
 def _scratch(into, workdir):
@@ -439,7 +473,10 @@ def _clear(root, made):
     the scratch tree, which nothing else writes. a copied header whose
     binary is the original's mirrors the flow directory, not the
     scratch tree, and its binary stays; nothing reached through a
-    link is ever removed.'''
+    link is ever removed. the mirror directories a removed binary
+    leaves empty go with it, the scratch tree's and the ones above it
+    (the work directory's mirror, say), up to the mirror root and never
+    it: only those on the binary's way up, and only while empty.'''
     mroot = datapath.root()
     real  = os.path.realpath(root)
     for p in (list(_mirrored(root)) if mroot is not None else ()):
@@ -453,14 +490,9 @@ def _clear(root, made):
         if not _inside(hdr, real):
             continue
         Path(side).unlink(missing_ok=True)
-        d = Path(side).parent
-        while True:
-            try:
-                hdir = datapath.invert(d / 'x@', mroot).parent
-            except ValueError:
-                break
-            if not _inside(hdir, real):
-                break
+        top = Path(os.path.realpath(mroot))
+        d   = Path(os.path.realpath(Path(side).parent))
+        while d != top and top in d.parents:
             try:
                 d.rmdir()
             except OSError:
@@ -502,16 +534,39 @@ def _halves(digest):
     return str(digest).split('+')
 
 
-def _part(a, b):
-    '''which half of an output moved, by the + split of its digest.'''
+def _part(a, b, here_hdr=None, there_hdr=None):
+    '''which half of an output moved, by the + split of its digest. a
+    split output's headers are compared with their in= lines struck
+    (_same_but_in), since the scratch tree's binary sits at another
+    path whatever the bytes: a header that differs in nothing else has
+    not moved, and the report names the binary alone.'''
     ha, hb = _halves(a), _halves(b)
     if len(ha) == 2 and len(hb) == 2:
-        if ha[0] != hb[0] and ha[1] != hb[1]:
+        head = ha[0] != hb[0] and not (
+            here_hdr and _same_but_in(ha[0], hb[0], here_hdr, there_hdr))
+        if head and ha[1] != hb[1]:
             return 'header and binary'
-        return 'header' if ha[0] != hb[0] else 'binary'
+        return 'header' if head else 'binary'
     if len(ha) == 1 and len(hb) == 1:
         return 'file'
     return 'layout'
+
+
+def _packed(path):
+    '''whether a single-file output is a packed rsf file, a header
+    with its binary inline, rather than a picture or a text file.'''
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(HDR_MAX + len(SEPARATOR))
+    except OSError:
+        return False
+    if SEPARATOR not in head:
+        return False
+    try:
+        text = head.split(SEPARATOR, 1)[0].decode('ascii')
+    except UnicodeDecodeError:
+        return False
+    return re.search(r'\bn1[ \t]*=', text) is not None
 
 
 def _file_digest(path):
@@ -524,23 +579,28 @@ def _no_in(lines):
     return [ln for ln in lines if not IN_LINE.match(ln)]
 
 
-def _only_in_line(rec, new, here_hdr, there_hdr):
-    '''whether two split-layout outputs differ in nothing but the in=
-    line of their headers: the binaries agree by digest, both header
-    files still hash to what their records say, and their lines agree
-    once in= is struck from each.'''
-    ha, hb = _halves(rec), _halves(new)
-    if len(ha) != 2 or len(hb) != 2 or ha[1] != hb[1]:
-        return False
+def _same_but_in(want_a, want_b, here_hdr, there_hdr):
+    '''whether two split headers, each still hashing to what its record
+    says, agree line for line once in= is struck from each.'''
     try:
-        if (_file_digest(here_hdr) != ha[0]
-                or _file_digest(there_hdr) != hb[0]):
+        if (_file_digest(here_hdr) != want_a
+                or _file_digest(there_hdr) != want_b):
             return False
         a = Path(here_hdr).read_text().splitlines()
         b = Path(there_hdr).read_text().splitlines()
     except (OSError, UnicodeDecodeError):
         return False
     return _no_in(a) == _no_in(b)
+
+
+def _only_in_line(rec, new, here_hdr, there_hdr):
+    '''whether two split-layout outputs differ in nothing but the in=
+    line of their headers: the binaries agree by digest, and the
+    headers agree once in= is struck (_same_but_in).'''
+    ha, hb = _halves(rec), _halves(new)
+    if len(ha) != 2 or len(hb) != 2 or ha[1] != hb[1]:
+        return False
+    return _same_but_in(ha[0], hb[0], here_hdr, there_hdr)
 
 
 def _one_tool(label, name, a, b):
@@ -718,8 +778,13 @@ class _Court:
                                     + '; '.join(moved))
             return row
 
-        row['differs'] = _part(rec['output_hash'], new['output_hash'])
-        row['notes'].append(PART_TEXT[row['differs']])
+        here_out  = os.path.join(self.here, t.output)
+        there_out = os.path.join(self.root, t.output)
+        row['differs'] = _part(rec['output_hash'], new['output_hash'],
+                               here_out, there_out)
+        row['notes'].append(PART_TEXT['packed' if row['differs'] == 'file'
+                                      and _packed(there_out)
+                                      else row['differs']])
         ## pack= is in no key: it moves bytes, not values. a layout
         ## that changed since the record is the flow's setting, never
         ## the computation's nondeterminism.
@@ -799,6 +864,7 @@ def _repro(here, args, load, run):
     tasks  = [t for t in flow._toposort() if t.name in keep]
     _escapes(tasks)
     _pinned(tasks, here)
+    _climbing(tasks)
     recs   = {t.name: _sidecar(here / t.output, t.output) for t in tasks}
     wd_rel = _rel(args.workdir, here) or '.gabbro'
 

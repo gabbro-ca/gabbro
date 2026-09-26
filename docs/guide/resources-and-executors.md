@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 11:21 MDT
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -245,7 +245,8 @@ the output and its sidecar, and drops a completion record in
 `.gabbro/pending/`; the next `gb plan`, `gb why`, or `gb run`
 re-verifies each record by hashing the output and folds it into the
 cache. Logs go to `.gabbro/logs/<task>/`, never the flow directory.
-`Resources` become `#SBATCH` lines:
+`Resources` become `#SBATCH` lines, and what a task states rides the
+`sbatch` command line as well (below):
 
 | `Resources` | job script |
 |---|---|
@@ -311,11 +312,45 @@ ten minutes.
 Partition and account are properties of a site, so `docs/getting-started.md`
 sets them once per shell with `SBATCH_PARTITION` and `SBATCH_ACCOUNT`.
 Where both that variable and a `Resources.partition` are set, the
-variable wins: `gb` writes `Resources` as `#SBATCH` lines, and `sbatch`
-lets its input environment variables override those. We saw it on the
-cluster above, with a second partition `other`: a task declaring
-`Resources(partition='other')`, submitted with `SBATCH_PARTITION=ci`
-exported, ran in `ci`.
+`Resources` value wins. `sbatch` takes its command line over its input
+environment variables, and those over the script's `#SBATCH` lines, so
+`gb` passes every value a task's `Resources` states on the `sbatch`
+command line as well as in the script, and leaves a value the task did
+not state (a default: `smooth`'s memory and time above) to the
+`#SBATCH` line alone, which the variable overrides. On the cluster
+above, with a second partition `other`, a task declaring
+`Resources(partition='other')` and submitted with `SBATCH_PARTITION=ci`
+exported ran in `other`:
+
+<!-- file: part.py -->
+```python
+from gabbro import tools as T
+from gabbro.flow import Resources
+
+
+def build(f):
+    f.run('part.rsf', pipeline=[T.spike(n1=10)],
+          resources=Resources(partition='other'))
+```
+
+<!-- run -->
+```sh
+SBATCH_PARTITION=ci gb run --executor slurm -f part.py
+id=$(python3 -c "import json; print(json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
+while squeue -h -u "$USER" | grep -q .; do sleep 2; done
+sacct -X -n -P -o JobID,JobName,Partition -j "$id"
+```
+
+<!-- output -->
+```text
+submitted 1 job(s): part=191
+logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
+191|gb:part|other
+```
+<!-- expect: submitted 1 job(s): part= -->
+
+(The stubbed scheduler ci runs this page against has no partitions;
+there the last line is its own ledger's.)
 
 `f.map` groups go out as one `sbatch --array` per group, cut at the
 site's `MaxArraySize` (read from `scontrol show config`); `--throttle
@@ -373,11 +408,13 @@ rebuild), `unknown` (neither the queue nor the accounting knows it),
 or `stale` (never submitted). Where the site keeps accounting it also
 writes each finished job's peak memory into its sidecar as
 `max_rss_mb`, and `--json` prints the rows as data. It reads the
-queue for the user named in `USER` (or `LOGNAME`); in a shell with
-neither set it sees nothing queued, and a job the accounting does not
-know yet reads as `unknown`. The elements of an array removed while
-waiting read as `unknown` too, as tutorial 3 shows, because `sacct`
-reports them in one compressed row.
+queue for the user named in `USER` (or `LOGNAME`), and in a shell
+with neither set for the process's own user; a job the accounting
+does not know yet reads as `unknown`. The elements of an array
+removed while waiting come back from `sacct` as one compressed row
+(`66_[0,2-3%2]`), which `gb status` expands into its elements, so
+they read as cancelled; an element `gb cancel` removed itself may have
+no row at all and reads `unknown`, as tutorial 3 shows.
 
 **`gb cancel`** without targets cancels the newest job of every task,
 an array as one id; on the cluster above, four recordings, the array

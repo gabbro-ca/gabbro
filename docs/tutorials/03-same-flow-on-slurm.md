@@ -1,6 +1,6 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 11:21 MDT
 
 In this tutorial we take the `flow.py` of tutorial 2, unchanged, and
 run it on a SLURM cluster: we submit it and let the driver exit, watch
@@ -229,16 +229,16 @@ squeue -u "$USER"
 
 <!-- output -->
 ```text
-submitted 9 job(s): rec1=62 rec2=63 rec3=64 rec4=65 filt-0=66_0 filt-1=66_1 filt-2=66_2 filt-3=66_3 mean=67
+submitted 9 job(s): rec1=174 rec2=175 rec3=176 rec4=177 filt-0=178_0 filt-1=178_1 filt-2=178_2 filt-3=178_3 mean=179
 logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 #SBATCH --array=0-3%2
              JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
-                67        ci  gb:mean     root PD       0:00      1 (Dependency)
-        66_[0-3%2]        ci  gb:filt     root PD       0:00      1 (None)
-                65        ci  gb:rec4     root PD       0:00      1 (None)
-                64        ci  gb:rec3     root PD       0:00      1 (None)
-                63        ci  gb:rec2     root PD       0:00      1 (None)
-                62        ci  gb:rec1     root PD       0:00      1 (None)
+               179        ci  gb:mean     root PD       0:00      1 (Dependency)
+       178_[0-3%2]        ci  gb:filt     root PD       0:00      1 (None)
+               177        ci  gb:rec4     root PD       0:00      1 (None)
+               176        ci  gb:rec3     root PD       0:00      1 (None)
+               175        ci  gb:rec2     root PD       0:00      1 (None)
+               174        ci  gb:rec1     root PD       0:00      1 (None)
 ```
 <!-- expect: submitted 9 job(s): rec1= -->
 <!-- expect: #SBATCH --array=0-3%2 -->
@@ -264,7 +264,7 @@ gb cancel --targets rec2.rsf
 
 <!-- output -->
 ```text
-cancelled 3 job(s): 63 66_1 67
+cancelled 3 job(s): 175 178_1 179
 ```
 <!-- expect: cancelled 3 job(s): -->
 
@@ -283,29 +283,30 @@ gb status
 
 <!-- output -->
 ```text
-done        rec1              62   00:00:00       3.52M  vm
-failed      rec2              63  cancelled exit 0:0; see .gabbro/logs/rec2/
-done        rec3              64   00:00:00        3.5M  vm
-done        rec4              65   00:00:00       3.53M  vm
-unknown     filt-0          66_0  not queued and no verified result; see .gabbro/logs/filt/
-unknown     filt-1          66_1  not queued and no verified result; see .gabbro/logs/filt/
-unknown     filt-2          66_2  not queued and no verified result; see .gabbro/logs/filt/
-unknown     filt-3          66_3  not queued and no verified result; see .gabbro/logs/filt/
-failed      mean              67  cancelled exit 0:0; see .gabbro/logs/mean/
-3 done, 2 failed, 4 unknown
+done        rec1             174   00:00:01       3.26M  vm
+failed      rec2             175  cancelled exit 0:0; see .gabbro/logs/rec2/
+done        rec3             176   00:00:01       3.34M  vm
+done        rec4             177   00:00:01       3.27M  vm
+failed      filt-0         178_0  cancelled exit 0:0; see .gabbro/logs/filt/
+unknown     filt-1         178_1  not queued and no verified result; see .gabbro/logs/filt/
+failed      filt-2         178_2  cancelled exit 0:0; see .gabbro/logs/filt/
+failed      filt-3         178_3  cancelled exit 0:0; see .gabbro/logs/filt/
+failed      mean             179  cancelled exit 0:0; see .gabbro/logs/mean/
+3 done, 5 failed, 1 unknown
 result mean: 0 of 1 up to date
 3 sidecar(s) amended from sacct
 ```
 
 Two things in that table are worth reading carefully. The recordings
-that finished are `done`, from the cache, and stay done. The array's
-elements say `unknown` rather than cancelled: `sacct` reports the
-elements removed while waiting as one compressed row for the whole
-array (here `66_[0,2-3%2]|CANCELLED`), which `gb status` does not
-expand, so
-it finds no row for each element and says what it does know, that
-nothing is queued and nothing was recorded. The verdict that matters
-is the same either way: none of them is done.
+that finished are `done`, from the cache, and stay done. The three
+elements the scheduler removed while they waited come back from
+`sacct` as one compressed row for the whole array (here
+`178_[0,2-3%2]|CANCELLED`), which `gb status` expands into its
+elements, so they read as cancelled. The element `gb cancel` removed
+itself, `filt-1`, has no row in `sacct` at all on this cluster, so
+`gb status` says what it does know, that nothing is queued and
+nothing was recorded: `unknown`. The verdict that matters is the same
+either way: none of them is done.
 
 Resuming is running the same command again. The plan decides what is
 missing and submits only that:
@@ -320,7 +321,7 @@ gb status
 
 <!-- output -->
 ```text
-submitted 6 job(s): rec2=68 filt-0=69_0 filt-1=69_1 filt-2=69_2 filt-3=69_3 mean=70
+submitted 6 job(s): rec2=180 filt-0=181_0 filt-1=181_1 filt-2=181_2 filt-3=181_3 mean=182
 logs land in .gabbro/logs/<task>/; rerun gb plan after the queue drains to see what completed
 ok    rec1
 ok    rec2
@@ -332,15 +333,15 @@ ok    filt-2
 ok    filt-3
 ok    mean
 0 of 9 task(s) would run
-done        rec1              62   00:00:00       3.52M  vm
-done        rec2              68   00:00:00       3.59M  vm
-done        rec3              64   00:00:00        3.5M  vm
-done        rec4              65   00:00:00       3.53M  vm
-done        filt-0          69_0   00:00:00       3.62M  vm
-done        filt-1          69_1   00:00:00       3.52M  vm
-done        filt-2          69_2   00:00:01       3.51M  vm
-done        filt-3          69_3   00:00:01       3.64M  vm
-done        mean              70   00:00:00       3.64M  vm
+done        rec1             174   00:00:01       3.26M  vm
+done        rec2             180   00:00:01       3.37M  vm
+done        rec3             176   00:00:01       3.34M  vm
+done        rec4             177   00:00:01       3.27M  vm
+done        filt-0         181_0   00:00:00       3.33M  vm
+done        filt-1         181_1   00:00:00       3.26M  vm
+done        filt-2         181_2   00:00:00       3.21M  vm
+done        filt-3         181_3   00:00:00       3.23M  vm
+done        mean             182   00:00:00       3.21M  vm
 9 done
 result mean: 1 of 1 up to date
 6 sidecar(s) amended from sacct
@@ -367,12 +368,12 @@ gb resources suggest
 <!-- output -->
 ```text
 unit  runs    peak rss   mem now   suggest   longest  time now  suggest
-rec1     1        3.5M        4G       64M      0.0s  01:00:00  00:05:00
-rec2     1        3.6M        4G       64M      0.0s  01:00:00  00:05:00
-rec3     1        3.5M        4G       64M      0.0s  01:00:00  00:05:00
-rec4     1        3.5M        4G       64M      0.0s  01:00:00  00:05:00
-filt     4        3.6M        4G       64M      0.0s  01:00:00  00:05:00
-mean     1        3.6M        4G       64M      0.0s  01:00:00  00:05:00
+rec1     1        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+rec2     1        3.4M        4G       64M      0.0s  01:00:00  00:05:00
+rec3     1        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+rec4     1        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+filt     4        3.3M        4G       64M      0.0s  01:00:00  00:05:00
+mean     1        3.2M        4G       64M      0.0s  01:00:00  00:05:00
 ```
 <!-- expect: unit  runs    peak rss   mem now   suggest   longest  time now  suggest -->
 

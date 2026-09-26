@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 11:26 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -228,8 +228,9 @@ wind will rebuild because:
 ```
 <!-- expect: input raw.rsf changed (binary -->
 
-**An allowlisted variable changed** reads as the environment, without
-naming the variable:
+**An allowlisted variable changed** is named, with its old and new
+values (only its name when the name says it holds a secret, `TOKEN`,
+`KEY`, `PASSWORD` and the like); here it was unset when `wind` ran:
 
 <!-- run -->
 ```sh
@@ -239,7 +240,7 @@ GB_SITE_SWITCH=b gb why wind.rsf
 <!-- expect -->
 ```text
 wind will rebuild because:
-  env changed
+  env GB_SITE_SWITCH set (b)
 ```
 
 **An output corrupted** after it was recorded, or **deleted**. The
@@ -268,6 +269,28 @@ smooth will rebuild because:
   output smooth.rsf is missing
 local pool: 2 cpus (--jobs)
 1 task(s) ran, 1 up to date
+```
+
+**A sidecar lost** from a current output rebuilds it, the safe
+direction: the sidecar is the record that travels with the data
+(`docs/guide/provenance.md`), and one gone would otherwise never come
+back:
+
+<!-- run -->
+```sh
+rm smooth.rsf.prov.json
+gb why smooth.rsf
+gb run --jobs 2
+ls smooth.rsf.prov.json
+```
+
+<!-- expect -->
+```text
+smooth will rebuild because:
+  output smooth.rsf: its sidecar is missing
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+smooth.rsf.prov.json
 ```
 
 **A stage added to a pipeline** changes its shape, and the per-stage
@@ -459,10 +482,14 @@ A task can run a python function instead of a tool,
 `f.add(Task(..., action=fn))`, with `fn(inputs, output, params)`.
 There is no binary to digest, so the tool slot of its key is the
 function's code identity: its source, and the source of what it
-reaches in the flow's own directory tree, helper functions, classes,
-module constants, followed through imports of the flow's own modules.
-Code from installed packages is the environment and is not followed.
-We keep a helper in a module beside the flow:
+reaches, helper functions, classes, module constants, followed
+through imports into any file that is not the environment: a module
+beside the flow and a library in a sibling directory that two flows
+share alike. The environment, a module under a `site-packages` or
+`dist-packages` directory, the standard library, and gabbro itself,
+is named and not followed, and `gb why` on such a task ends by
+listing the files of the environment its action reached. We keep a
+helper in a module beside the flow:
 
 <!-- run -->
 ```sh
@@ -499,7 +526,8 @@ def build(f):
 
 Editing the constant in the helper module the flow imports, which
 the action reaches only through `steps.summary`, rebuilds the task;
-the change shows as the tool:
+the change shows as the tool, and the action's `Path` is the standard
+library's, reached and not followed:
 
 <!-- run -->
 ```sh
@@ -511,17 +539,25 @@ gb run --jobs 1
 cat report.txt
 ```
 
-<!-- expect -->
+<!-- output -->
 ```text
 local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 2.0 a
 report will rebuild because:
   tool changed
+reached and not followed, the environment (installed packages, the standard library, gabbro):
+  /usr/lib/python3.11/pathlib.py
 local pool: 1 cpus (--jobs)
 1 task(s) ran, 0 up to date
 peak 3.0 a
 ```
+<!-- expect: peak 2.0 a -->
+<!-- expect: report will rebuild because: -->
+<!-- expect:   tool changed -->
+<!-- expect: reached and not followed, the environment (installed packages, the standard library, gabbro): -->
+<!-- expect: /pathlib.py -->
+<!-- expect: peak 3.0 a -->
 
 The parameters of an action are keyed as the python values the
 function receives, folded by one encoder into a stable form (a set
@@ -587,7 +623,7 @@ a way to make it wrong if we do not know it:
 - **The environment at large.** Only the allowlist is keyed, and it
   is empty by default; a site variable that changes a tool's output
   has to be appended to `f.allowlist` in `build()`, and `gb why` then
-  says "env changed" without naming it.
+  names it when it moves.
 - **Files a task reads without declaring them.** The engine digests
   the `inputs=` of a task and nothing else. A file a tool reads through
   a parameter (`winselect drop=idx.rsf`) must also be listed in
@@ -607,10 +643,13 @@ a way to make it wrong if we do not know it:
   checked: `0 of 1 task(s) would run` under `--verify hash` after such
   an edit, `1 of 1` once the file was touched).
 - **Another flow's outputs.** `gb clean` counts every sidecar below the
-  flow's directory as the flow's own, so a second flow kept in a
-  subdirectory has its outputs listed as orphans, and `gb clean
-  --orphans` removes them. One flow per directory, and never one flow
-  inside another's directory.
+  flow's directory as the flow's own, except under a subdirectory
+  that holds another flow, a `flow.py` (or a file named as this
+  flow's `-f`), a `.gabbro` work directory, or one named as this
+  flow's `--workdir`, which it never walks. A second flow that shows
+  none of these, its work directory named otherwise, has its outputs
+  listed as orphans, and `gb clean --orphans` removes them. One flow
+  per directory keeps the question from arising.
 
 The last guarantee runs the other way: when the engine is unsure, it
 rebuilds. A lost or corrupt cache costs a full rebuild and never a

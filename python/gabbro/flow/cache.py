@@ -338,10 +338,10 @@ class Cache:
         driving side folds them in here, re-verifying the output
         digest first. a record that does not verify is discarded,
         which costs a rebuild, never a stale result. reconcile, when
-        given, is callable(task name, key, parts) -> (key, parts):
-        the driver's chance to bring its own view of a task in line
-        with the worker's before the record is stored (a trusted
-        input the worker read afresh, graph.Flow._reconcile).'''
+        given, is callable(task name, key, parts, input paths) ->
+        (key, parts): the driver's chance to bring its own view of a
+        task in line with the worker's before the record is stored (a
+        trusted input the worker read afresh, graph.Flow._reconcile).'''
         pend = Path(self.path).parent / 'pending'
         if not pend.is_dir():
             return 0
@@ -355,6 +355,7 @@ class Cache:
                 parts = rec['parts']
                 wall  = int(rec['wall_ms'])
                 name  = rec.get('task')
+                ins   = rec.get('inputs')
             except (OSError, ValueError, KeyError, TypeError):
                 p.unlink(missing_ok=True)
                 continue
@@ -363,7 +364,7 @@ class Cache:
             except (FileNotFoundError, OSError):
                 have = None
             if have == want and reconcile is not None:
-                key, parts = reconcile(name, key, parts)
+                key, parts = reconcile(name, key, parts, ins)
             if have == want:
                 self.put_task(key, outp, want,
                               json.dumps(parts, sort_keys=True,

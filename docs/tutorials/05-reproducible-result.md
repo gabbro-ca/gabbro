@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-09-26 09:53 MDT
+Updated 2026-09-26 11:37 MDT
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -241,17 +241,17 @@ gbin --tree figure.png
 
 <!-- expect -->
 ```text
-gather.rsf    math|noise           header history, no sidecar
-filtered.rsf  window|bandpass      sidecar: task filtered
-figure.png    grey                 sidecar: task figure
-gather.rsf          ok   header history, no sidecar
-`-- filtered.rsf    ok   sidecar: task filtered
-    `-- figure.png  ok   sidecar: task figure
+gather.rsf    math|noise       header history, no sidecar
+filtered.rsf  window|bandpass  sidecar: task filtered
+figure.png    grey             sidecar: task figure
+gather.rsf          header history, no sidecar
+`-- filtered.rsf    sidecar: task filtered
+    `-- figure.png  sidecar: task figure
 ```
 
-The middle column of the tree is the plan's, where `ok` means a task
-would not run; a lineage plans nothing, so every row reads `ok`.
-`--boxy` and `--dot` draw the same graph as boxes and as graphviz.
+A lineage plans nothing, so its drawing carries no verdict, only
+where each row's record came from. `--boxy` and `--dot` draw the same
+graph as boxes and as graphviz.
 
 `gather.rsf` has no sidecar, since no task made it, so its row comes
 from the history lines in its header, which every tool writes
@@ -382,14 +382,14 @@ repro: rerunning 3 task(s) in /tmp/gb-home/gb-tutorials/05/.gabbro/repro-2026092
 local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 3 task(s) ran, 0 up to date
 differs       filtered  the packed file differs; stage 2 (bandpass): param fhi changed (30 -> 40)
-differs       figure    the packed file differs; input filtered.rsf differs: upstream filtered differed first
+differs       figure    the file differs; input filtered.rsf differs: upstream filtered differed first
 reproduced    peak      the bytes agree although the key moved: input filtered.rsf differs: upstream filtered differed first
 repro: 1 of 3 reproduced
 scratch tree kept at /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155014
 exit 1
 ```
 <!-- expect: differs       filtered  the packed file differs; stage 2 (bandpass): param fhi changed (30 -> 40) -->
-<!-- expect: differs       figure    the packed file differs; input filtered.rsf differs: upstream filtered differed first -->
+<!-- expect: differs       figure    the file differs; input filtered.rsf differs: upstream filtered differed first -->
 <!-- expect: reproduced    peak      the bytes agree although the key moved: input filtered.rsf differs: upstream filtered differed first -->
 <!-- expect: repro: 1 of 3 reproduced -->
 <!-- expect: exit 1 -->
@@ -548,7 +548,7 @@ ok    peak
 repro: rerunning 2 task(s) in /tmp/gb-home/gb-tutorials/05-rerun
 local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 2 task(s) ran, 0 up to date
-differs       peak  the packed file differs; same key, different bytes: the computation is nondeterministic
+differs       peak  the file differs; same key, different bytes: the computation is nondeterministic
 repro: 0 of 1 reproduced
 scratch tree kept at /tmp/gb-home/gb-tutorials/05-rerun
 exit 1
@@ -557,7 +557,7 @@ peak 0.400 s, measured 2026-09-26T15:50:17.327608
 ```
 <!-- expect: 1 task(s) ran, 2 up to date -->
 <!-- expect: 0 of 3 task(s) would run -->
-<!-- expect: differs       peak  the packed file differs; same key, different bytes: the computation is nondeterministic -->
+<!-- expect: differs       peak  the file differs; same key, different bytes: the computation is nondeterministic -->
 <!-- expect: repro: 0 of 1 reproduced -->
 <!-- expect: exit 1 -->
 
@@ -598,9 +598,9 @@ gb repro || echo "exit $?"
 
 <!-- output -->
 ```text
-gather.rsf          ok   header history, no sidecar
-`-- filtered.rsf    ok   header history, no sidecar
-    `-- figure.png  ok   sidecar: task figure
+gather.rsf          header history, no sidecar
+`-- filtered.rsf    header history, no sidecar
+    `-- figure.png  sidecar: task figure
 repro: rerunning 3 task(s) in /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155017
 local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 3 task(s) ran, 0 up to date
@@ -611,7 +611,7 @@ repro: 2 of 3 reproduced
 scratch tree kept at /tmp/gb-home/gb-tutorials/05/.gabbro/repro-20260926-155017
 exit 1
 ```
-<!-- expect: `-- filtered.rsf    ok   header history, no sidecar -->
+<!-- expect: `-- filtered.rsf    header history, no sidecar -->
 <!-- expect: not recorded  filtered  no sidecar at filtered.rsf.prov.json -->
 <!-- expect: reproduced    figure -->
 <!-- expect: repro: 2 of 3 reproduced -->
@@ -625,33 +625,29 @@ recorded` and fails. The figure and the pick still reproduced: each is
 held to its own sidecar, which records the digest of the
 `filtered.rsf` it read, and the rerun's matched it.
 
-`gb run` does not bring the sidecar back. The cache, not the sidecar,
-decides that an output is current, so the run finds nothing to do; we
-remove the output and make it again:
+`gb run` brings the sidecar back. An output whose sidecar is missing
+is a reason to rebuild, the safe direction, since the sidecar is the
+record that travels with the data; `gb why` says so, and the run makes
+the output and its sidecar again:
 
 <!-- run -->
 ```sh
 rm -rf .gabbro/repro-*
-gb run
-ls filtered.rsf*
-gb clean --targets filtered.rsf
+gb why filtered.rsf
 gb run
 ls filtered.rsf*
 ```
 
 <!-- output -->
 ```text
-local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
-0 task(s) ran, 3 up to date
-filtered.rsf
-removed 1 file(s)
+filtered will rebuild because:
+  output filtered.rsf: its sidecar is missing
 local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 1 task(s) ran, 2 up to date
 filtered.rsf
 filtered.rsf.prov.json
 ```
-<!-- expect: 0 task(s) ran, 3 up to date -->
-<!-- expect: removed 1 file(s) -->
+<!-- expect: output filtered.rsf: its sidecar is missing -->
 <!-- expect: 1 task(s) ran, 2 up to date -->
 <!-- expect: filtered.rsf.prov.json -->
 
