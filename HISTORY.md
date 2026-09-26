@@ -84,7 +84,13 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `3ec8daa` (2026-09-26) Merge adr-0049-rename: norm=whiten, as ruled
 - `4593d0f` (2026-09-26) docs: ADR 0049 records the rename of norm=coherency to norm=whiten, as ruled
+- `4f30a47` (2026-09-26) docs: the stale spec records the ADR backfill found, corrected by dated notes
 - `fd86940` (2026-09-26) docs: passive main green on the card; the H5 cause and fix recorded
+- `ccf219b` (2026-09-26) pickdisp: unpick a column whose group arrival passes the last lag (ruling 18)
+- `242fc89` (2026-09-26) pickdisp: tier 2's early exit within half the local cycle jump (ruling 17)
+- `27f0468` (2026-09-26) pickdisp: qfloor= drops a tier 1 pair under a user-set quality floor, off by default (ruling 14)
+- `0a27fc9` (2026-09-26) docs: qc-chain D8 settled, the code's hard step at the RMS crossing is the anchor (ruling 12)
+- `f9a55f2` (2026-09-26) raytomo: epsmode=lcurve is the default (ruling 20)
 - `2ee9144` (2026-09-26) Merge ruling-32: sign-off on merges, no AI co-authors, and --help, as ruled
 - `697f19c` (2026-09-26) docs: the maintainer's rulings on sign-off, AI co-authors and --help, said alike everywhere
 - `32208aa` (2026-09-26) docs: phase 8 progress records the rulings in flight and how each follow-up was disposed

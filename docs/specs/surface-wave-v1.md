@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-09-26 08:46 MDT
+Updated 2026-09-26 11:13 MDT
 
 **Change of 2026-09-26 08:46 MDT, the first review's 3.10: time
 starts at the source.** `dispersion` read `o1` nowhere, so a
@@ -477,6 +477,12 @@ maintainers are the authors of the usage papers.
 
 - **D5, HVSR lands in `gabbro-passive`** (sect. 7), on the
   correlator's precedent. Needs a ruling before its spec.
+  *Amended 2026-09-26 11:13 MDT: ruled 2026-09-16, as
+  `docs/phase-7-plan-review.md` sect. 2 item 1 records ("Ruled
+  2026-09-16 (hvsr spec D1, surface-wave D5)"), and generalised on
+  2026-09-17 into `PLAN.md` sect. 5.4; ADR 0038 records it. HVSR
+  landed in `gabbro-passive`, its cpu path included. Found by the ADR
+  backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
 - **Semblance, not beam power**, is the panel (sect. 4), because
   the thesis says "data coherency" and Cole says "stacking
   semblance"; `power=y` could expose $\sum_\omega|B|^2$ unnormalised

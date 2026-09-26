@@ -9,7 +9,7 @@ BHP/Ocelot picking work on Wendian", "ANT, ledger item 12"),
 `docs/phase-7-plan-review.md` sect. 2 item 3 and sect. 4,
 `PLAN.md` sect. 3.2, `CLEANROOM.md` sect. 2 and 3, ADR 0017
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:11 MDT
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D1 ("closed
 2026-09-16"), the audit's "Consequence for tier 2", and
@@ -63,3 +63,16 @@ line still cites the literature."
   replaces every obspy call rather than depending on seislib.
 - The tree's C picker took the same route "without the paperwork";
   the manifest, the licence text and the header are the paperwork.
+
+## Addendum (2026-09-26 11:11 MDT): the sweeps' early exit scales with the cycle
+
+Ruling 17 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a): "scale it to
+half the local cycle jump". The sweeps' early exit on a
+reference-seeded curve was 0.4 km/s RMS from `ref=` for every pair,
+wider than a cycle on a long one; it is now an RMS within half the
+local cycle jump, each pick at its own frequency, and the doubled
+test that skips the flat sweeps is one jump in the same measure.
+Nothing else of the maintainer's sweeps, and nothing of the
+translated picker, changed. Recorded in `two-station-v1.md` (the
+note of 2026-09-26 11:11 MDT, sect. 3b and T6).

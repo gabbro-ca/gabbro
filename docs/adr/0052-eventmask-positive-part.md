@@ -9,7 +9,7 @@ and sect. 10 D8; `docs/design/critic-review-2026-09-25.md` finding
 3.8; `docs/design/critic-review-2026-09-26.md` sect. 9; ADR 0041,
 ADR 0051
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:08 MDT
 
 Backfilled on 2026-09-26 from `docs/specs/qc-chain-v1.md` sect. 10
 D8, "RULED 2026-09-24, the maintainer: take the alternative", one of
@@ -57,3 +57,16 @@ produces them.
   taper exists for and spec and code in disagreement (finding 3.8),
   and asked that D8 be settled in the spec first. That ruling is
   pending (`docs/design/critic-review-2026-09-26.md` sect. 9).
+
+## Addendum (2026-09-26 11:08 MDT): the code's hard step is the anchor
+
+Ruling 12 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a), the follow-up
+ruling pending above: "the code's behaviour (a hard step at the RMS
+crossing) is the anchor; the spec's "exactly zero" ends sentence
+goes". Where fewer than `pct` + `ramp` percent of a window's samples
+exceed the stack's RMS, the mask is a hard step there with no ramp,
+and the window's ends stay at one. The code had caught up on
+2026-09-25 (01974bb). `qc-chain-v1.md` strikes Q1's sentence and
+records the anchor at D8 (the note of 2026-09-26 11:08 MDT), and
+`test_eventmask` asserts the step.

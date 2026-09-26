@@ -2203,6 +2203,14 @@ static const gb_param params_pickdisp[] = {
       "moved along ref='s shape, near one on a ridge and 1/9 for "
       "noise; tier 2: the kernel-density amplitude; the two are not "
       "comparable, so read tierout= alongside" },
+    { "qfloor",   "float",  "off",
+      "drop a tier 1 pair whose mean quality over its picks (qout=) "
+      "is under this, named on stderr, without trying the fallback "
+      "on it; between -1 and 1. There is no default floor: on the "
+      "synthetics of docs/design/critic-review-2026-09-26.md, "
+      "noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 "
+      "and above, which is guidance for choosing one, not a value "
+      "to copy" },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
       "for the fallback, one value per pair" },
@@ -2252,7 +2260,9 @@ static const char desc_pickdisp[] =
     "floor never above one jump; a column whose next alias also lies\n"
     "within the width is refused and said; a pick further than jump=\n"
     "widths from the last is skipped; fewer than minpicks= picks, or\n"
-    "two stations at one point, drop the pair, said on stderr. The picks are\n"
+    "two stations at one point, drop the pair, said on stderr. A column\n"
+    "whose group arrival on ref=, r d(f/c)/df, passes the fold's last\n"
+    "lag is unpicked, counted. The picks are\n"
     "smoothed by the seven-point quadratic Savitzky-Golay filter and\n"
     "written on the grid, linear between picked columns and zero\n"
     "outside the picked span. The fallback runs the symmetric,\n"
@@ -2267,14 +2277,13 @@ static const char desc_pickdisp[] =
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
     "above master. qout= writes each pick's quality on the curves'\n"
     "axes, zero where there is no pick: for tier 1 the image averaged\n"
-    "within 4/T of the pick, T the fold's length (see qout=), near one\n"
+    "around the pick, near one\n"
     "on a ridge, 1/9 for noise; for tier 2 the fallback's\n"
-    "kernel-density amplitude. Those two are not\n"
-    "the same quantity and are not\n"
+    "kernel-density amplitude. The two are not\n"
     "comparable, so tierout= says which tier made each pair's curve, 1\n"
     "or 2, one value per pair. Read them together before weighting or\n"
     "thresholding anything, and note that tier=auto calls the fallback\n"
-    "precisely on the pairs the ridge could not follow.\n"
+    "on the pairs the ridge could not follow.\n"
     "pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
     "zero crossings and their Bessel branches (Kastle and others 2016),\n"
@@ -2617,12 +2626,13 @@ static const gb_param params_raytomo[] = {
       "laplacian penalises the 5-point Laplacian with Neumann "
       "edges; diff the first differences between neighbours" },
     { "rdamp",     "float",  "0",
-      "the roughness weight, in metres; under epsmode=coverage the "
-      "base weight" },
-    { "epsmode",   "enum",   "fixed",
-      "fixed uses rdamp=; coverage scales it by the picked "
-      "fraction; lcurve picks it per frequency at the L-curve "
-      "corner" },
+      "the roughness weight, in metres, under epsmode=fixed; under "
+      "epsmode=coverage the base weight; not read under "
+      "epsmode=lcurve, the default" },
+    { "epsmode",   "enum",   "lcurve",
+      "lcurve picks the weight per frequency at the L-curve corner, "
+      "and rdamp= is not read; fixed uses rdamp=; coverage scales "
+      "it by the picked fraction" },
     { "corner",    "enum",   "triangle",
       "epsmode=lcurve: triangle, the point farthest from the chord, "
       "or curvature" },
@@ -2688,7 +2698,8 @@ static const char desc_raytomo[] =
     "weight is rdamp= under epsmode=fixed, rdamp= over the square root\n"
     "of the picked fraction under epsmode=coverage (sparser\n"
     "frequencies smoother), or chosen per frequency under\n"
-    "epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=\n"
+    "epsmode=lcurve, the default: neps= weights log-spaced from\n"
+    "epsmin= to epsmax=\n"
     "(default 1e2 to 1e7, which brackets the corner of the chain's\n"
     "flagship array; the weight carries units of metres, so the corner\n"
     "moves with the ray lengths, tomography D7) are each inverted, the\n"
@@ -2710,7 +2721,7 @@ static const char desc_raytomo[] =
     "python package (numpy only); the outputs are named files. Float\n"
     "data only.\n";
 static const char *const usage_raytomo[] = {
-    "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=fixed] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
+    "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
 };
 static const gb_input inputs_raytomo[] = {

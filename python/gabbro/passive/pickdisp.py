@@ -116,6 +116,17 @@ def cycle_jump(f, v, r):
     return np.abs(v - 1.0 / (1.0 / (r * f) + 1.0 / v))
 
 
+def group_delay(f, ref_f, ref_v, r):
+    '''r d(f/c_ref)/df at f, the reference curve's group arrival over
+    the distance r, with c_ref linear between its points and held
+    beyond them, as np.interp reads it.'''
+    c  = np.interp(f, ref_f, ref_v)
+    k  = np.clip(np.searchsorted(ref_f, f, side='right') - 1, 0, len(ref_f) - 2)
+    dc = np.where((f >= ref_f[0]) & (f <= ref_f[-1]),
+                  np.diff(ref_v)[k] / np.diff(ref_f)[k], 0.0)
+    return r * (c - f * dc) / c ** 2
+
+
 def zero_lag_mute(u, i0, dt, r, vfmax, frac):
     '''zero |tau| < r/vfmax and roll on with a cosine of frac times
     that length on each side; returns a copy.'''
@@ -310,7 +321,18 @@ def zero_crossings(freqs, re_spec, r, fmin, fmax, vmin, vmax):
 
 FILTER_PRESETS = [(3.4, 0.9, 2), (4.2, 1.2, 1), (5.5, 1.5, 1),
                   (6.5, 2.0, 0), (8.0, 3.0, 0)]     # (fw, fh, pick threshold x100)
-GOOD_ND, GOOD_RMS, SIGMA_REF = 15, 0.4, 0.5         # picks, km/s, km/s
+GOOD_ND, SIGMA_REF = 15, 0.5                        # picks, km/s
+GOOD_CYC           = 0.5                            # [local cycle jumps] the early exit's rms
+
+
+def cycle_rms(curve, ref_f, ref_v, r_km):
+    '''the rms distance of the picks from the reference, each in units
+    of GOOD_CYC times the local cycle jump at its own frequency; the
+    early exit takes a curve at one or under (ruling 17 of the
+    2026-09-26 triage, where it was 0.4 km/s for every pair).'''
+    rv  = np.interp(curve[:, 0], ref_f, ref_v)
+    tol = GOOD_CYC * cycle_jump(curve[:, 0], rv, r_km)
+    return float(np.sqrt(np.mean(((curve[:, 1] - rv) / tol) ** 2)))
 
 
 def xstep_schedule(fw, x_step_min=0.05, n_steps=6):
@@ -385,7 +407,8 @@ def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
                 score = len(curve) * np.exp(-rms / SIGMA_REF)
                 if score > best[0]:
                     best = (score, curve, (rf, rv))
-                if ri == 0 and len(curve) >= GOOD_ND and rms <= GOOD_RMS:
+                if ri == 0 and len(curve) >= GOOD_ND \
+                        and cycle_rms(curve, refs[0][0], refs[0][1], r_km) <= 1.0:
                     done = True
                     break
             if done:
@@ -393,8 +416,7 @@ def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
         if done:
             break
         if ri == 0 and best[1] is not None:
-            rms_best = np.sqrt(np.mean((best[1][:, 1] - np.interp(best[1][:, 0], refs[0][0], refs[0][1])) ** 2))
-            if rms_best <= 2.0 * GOOD_RMS:
+            if cycle_rms(best[1], refs[0][0], refs[0][1], r_km) <= 2.0:
                 break
     return best[1], best[2]
 
@@ -509,6 +531,11 @@ def main(argv):
             fail('need positive xstep, nstep and maxiter at least 1')
         if nv < 3 or minpicks < 2 or sigma <= 0 or sigmin <= 0 or jump <= 0:
             fail('need nv >= 3, minpicks >= 2, and positive sigma, sigmin, jump')
+        ## the floor on a tier 1 pair's mean quality (two-station D6,
+        ## ruled 2026-09-26: the user's to set, off unless given)
+        qfloor = getf(opt, 'qfloor') if 'qfloor' in opt else None
+        if qfloor is not None and not (-1.0 <= qfloor <= 1.0):
+            fail('need -1 <= qfloor <= 1, the range of the tier 1 quality')
 
         with tempfile.TemporaryDirectory(prefix='gb-pickdisp-') as scratch:
             vol = _open_input(files[0] if files else None, scratch)
@@ -525,6 +552,7 @@ def main(argv):
             i0 = int(round(-ax[0].o / dt))
             if not (0 <= i0 < n1):
                 fail('the zero lag lies outside axis 1')
+            tlast = (min(i0 + 1, n1 - i0) - 1) * dt  # [s] the last lag the fold holds
             names = vol.header.get('xcorr_blocks')
             names = [s.strip() for s in names.split(',')] if names else None
             blk = opt.get('block', 'ZZ' if names else '0')
@@ -565,7 +593,8 @@ def main(argv):
             lam = np.interp(fcols, ref_f, ref_v) / np.maximum(fcols, 1e-12)   # [m]
 
             curves, geom, zcs, dropped, tiers = [], [], [], 0, []
-            quals = []
+            quals  = []
+            nfloor = 0
             for m in range(n2):
                 for rr in range(m + 1, n2):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
@@ -577,10 +606,21 @@ def main(argv):
                         continue
                     if r < dmin or r > dmax:
                         continue
-                    far1 = (r >= minlam * lam) & (fcols > 0)
-                    far2 = (r >= minlam2 * lam) & (fcols > 0)
-                    run1 = tier != '2' and far1.sum() >= minpicks
-                    run2 = tier != '1' and far2.sum() >= minpicks
+                    ## a column whose group arrival r d(f/c_ref)/df lies past
+                    ## the fold's last lag holds no arrival to pick: unpicked
+                    ## in both tiers, counted, and said (ruling 18 of the
+                    ## 2026-09-26 triage)
+                    late  = group_delay(fcols, ref_f, ref_v, r) > tlast
+                    nlate = int(late.sum())
+                    far1  = (r >= minlam * lam) & (fcols > 0) & ~late
+                    far2  = (r >= minlam2 * lam) & (fcols > 0) & ~late
+                    run1  = tier != '2' and far1.sum() >= minpicks
+                    run2  = tier != '1' and far2.sum() >= minpicks
+                    if nlate:
+                        print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: {nlate} '
+                              f'column{"" if nlate == 1 else "s"} unpicked, the '
+                              "reference's group arrival r d(f/c_ref)/df past the "
+                              f'last lag, {rsf._fmt(tlast)} s', file=sys.stderr)
                     if not (run1 or run2):
                         continue
                     u = zero_lag_mute(data[m, rr], i0, dt, r, vfmax, mute)
@@ -593,6 +633,7 @@ def main(argv):
                     us[:nsym] = 0.5 * (u[i0:i0 + nsym] + u[i0::-1][:nsym])
                     spec_c = np.fft.rfft(us)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
+                    img[:, late] = 0.0                     # a zero column is never picked
                     if not run1:
                         picked, vel, qual, ok, nref = (np.zeros(len(fcols), bool),
                                                        np.zeros(len(fcols)),
@@ -619,6 +660,18 @@ def main(argv):
                     cq  = ridge_quality(spec_c, freqs, r, fcols, curve, ref_f, ref_v,
                                         nsym * dt) if curve is not None else None
                     how = 'tier 1'
+                    ## qfloor= drops a tier 1 pair whose mean quality is
+                    ## under it, and the fallback is not tried on it, since
+                    ## its flat sweeps can pick a curve out of noise
+                    if qfloor is not None and curve is not None:
+                        qm = float(cq[curve > 0].mean())
+                        if qm < qfloor:
+                            dropped += 1
+                            nfloor  += 1
+                            print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m dropped, '
+                                  f'its mean tier 1 quality {qm:.2f} under '
+                                  f'qfloor={rsf._fmt(qfloor)}', file=sys.stderr)
+                            continue
                     if curve is None and run2:
                         t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
                                          vmin, vmax, fcols, xstep, nstep, maxiter)
@@ -687,6 +740,9 @@ def main(argv):
                                 dtype='float32', history=line, pack=pack) as g:
                     g.array[:] = zz
             n2t = sum(1 for t in tiers if t == 'tier 2')
+            if nfloor:
+                print(f'{PROG}: {nfloor} pair{"" if nfloor == 1 else "s"} under '
+                      f'qfloor={rsf._fmt(qfloor)} dropped', file=sys.stderr)
             print(f'{PROG}: {len(curves)} pairs picked ({n2t} by the fallback), {dropped} dropped',
                   file=sys.stderr)
         return 0

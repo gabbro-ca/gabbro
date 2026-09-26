@@ -1,6 +1,69 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 08:48 MDT
+Updated 2026-09-26 11:13 MDT
+
+**Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
+of the 2026-09-26 triage: "unpick a column whose arrival
+$r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag,
+counted and said". Past the last lag the fold holds no arrival, and
+what the image finds there is not the mode: on `n07`'s 10.5 km pair,
+whose arrival passes the fixture's 8 s above 4.38 Hz, tier 1 under
+`sigmin=10` kept 89 columns, 43 of them past it and the worst 11.3
+percent high, and tier 2 kept two columns past it, 8.0 percent off.
+Per pair, a column whose group delay from the reference exceeds the
+fold's last lag is now unpicked by both tiers and the count said
+(sect. 3 item 9): there, the 43 columns above 4.38 Hz, tier 1
+keeping 46 within 0.75 percent. This settles the first of the two
+findings the 08:27 note left flagged. On T4's 10.5 km fixture, the
+same 8 s volume at the default `sigmin=`, the gate now unpicks the
+columns above 4.38 Hz before the width can refuse them, and the
+width refuses two just below; that check's assertions hold as
+written (sect. 4).
+
+**Changed 2026-09-26 11:11 MDT, tier 2's early exit scaled to the cycle.**
+Ruling 17 of the 2026-09-26 triage: "scale it to half the local cycle
+jump". The bootstrap (sect. 3b) stopped at the first
+reference-seeded curve of at least 15 picks within 0.4 km/s RMS of
+`ref=`, which is wider than a cycle on a long pair: at 10.5 km the
+jump of sect. 3 item 4 runs from 167.5 m/s at 1.5 Hz to 25.4 at
+7 Hz. It now stops at one whose RMS distance from `ref=`, each pick
+measured in half the local cycle jump at its own frequency, is at
+most one,
+$$\sqrt{\frac{1}{n} \sum_k \left(\frac{v_k - c_\mathrm{ref}(f_k)}
+{\tfrac12 \Delta v(f_k, c_\mathrm{ref}(f_k))}\right)^2} \le 1,$$
+frequency by frequency rather than one value over the picks,
+because the jump changes by a factor of 6.6 across that band and
+one value would be a cycle wide at one end or a small fraction of
+one at the other. The same constant, doubled, decided whether the
+flat sweeps are skipped after the reference seed; that test is now
+the same measure at two, one cycle. Only this tolerance changed:
+tier 2 is the maintainer's pinned Wendian design, and its presets,
+step schedule, seeds, score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$
+and refinement are as they were. **`n07` still fails on tier 2**,
+and the 08:27 note's reading of why does not hold for it: on its
+10.5 km pair the reference-seeded picker returns no pick at any
+preset or step, with 8 s of lag or 16, so neither early exit is
+reached. The curve comes from the flat seed at 2.0 km/s, chosen by
+the score, whose RMS is in km/s, then refined toward its own picks,
+and it misses by +18.2 percent at 2.06 Hz as before. The anchor is
+a scripted picker (sect. 4, T6).
+
+**Changed 2026-09-26 11:10 MDT, D6's floor ruled: `qfloor=`, the user's,
+off by default.** Ruling 14 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a) went against
+its recommendation, which was to drop a pair whose mean tier 1
+quality is under 0.5. The maintainer: "I don't want to drop that
+automatically. It needs a user-set parameter rather than a hard
+0.5." `qfloor=` (sect. 2) drops a tier 1 pair whose mean quality
+over its picks (sect. 3 item 8) is under it, names the pair and that
+mean on stderr, counts the pairs so dropped in a line of their own
+and in the tally, and does not hand the pair to the fallback, whose
+flat sweeps can pick a curve out of noise (sect. 3b). Unset, it
+drops nothing; a value outside $[-1, 1]$, the range of $q$, refuses.
+The triage's measurements, noise-only pairs 0.03 to 0.43 and signal
+pairs 0.93 and above, are in the parameter's documentation as
+guidance, not as a default. T4 gains the checks (sect. 4); D6
+records the ruling (sect. 8).
 
 **Changed 2026-09-26 08:27 MDT, the 2026-09-26 review's 4.2 (N7,
 N8): the width's floor never above a cycle, and a column the
@@ -123,7 +186,9 @@ length, default `n1`), `nv=` (velocity samples of the image, 300),
 500 and 50; the floor never above the local cycle jump, changed
 2026-09-26), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
 mute's cosine roll-on as a fraction of the mute length, 0.2),
-`minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`.
+`minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`,
+`qfloor=` (the floor on a tier 1 pair's mean quality, off unless
+given; added 2026-09-26, D6).
 
 Outputs: the curves, float, `n1` = frequency (`o1 = fmin`,
 `d1 = df`), `n2` = pairs that passed the distance gate and the
@@ -234,6 +299,23 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    the columns of six noise-only pairs, the columns being
    correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
    percent of its peak). A floor on $q$ is D6's and stays deferred.
+   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
+   `qfloor=`, set by the user and off by default; a tier 1 pair whose
+   mean $q$ over its picks is under it is dropped and named (D6).*
+9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
+   2026-09-26 triage), per pair and before either tier: a column
+   whose group arrival from the reference curve,
+   $$\tau_g(f) = r\, \frac{\mathrm{d}}{\mathrm{d}f}\!\left(\frac{f}{c_\mathrm{ref}(f)}\right)
+   = r\, \frac{c_\mathrm{ref}(f) - f\, c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+   with $c_\mathrm{ref}$ linear between the points of `ref=` and held
+   beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
+   the fold holds, $(n_s - 1)\, d_1$ with $n_s = \min(i_0 + 1,\,
+   n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
+   on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
+   column there is zeroed, so the ridge never picks it, and both
+   tiers' curves are cut there as `minlam=` cuts (D7); a tier left
+   with fewer than `minpicks=` columns is not tried. The count per
+   pair is said on stderr.
 
 ## 3b. Tier 2, pinned
 
@@ -270,7 +352,10 @@ Two layers, with two provenances:
   steps; a bootstrap that seeds with `ref=` (starting at the
   preset the pair distance suggests: the second below 3 km, the
   third below 5 km, the fourth beyond) and exits early on a result
-  of at least 15 picks within 0.4 km/s RMS of the reference, else
+  of at least 15 picks within 0.4 km/s RMS of the reference
+  (*changed 2026-09-26 11:11 MDT, ruling 17: within half the local cycle
+  jump, RMS, each pick at its own frequency; the note of that time
+  at the head of this spec*), else
   sweeps flat references from `vmin=` to $\min(v_{\max}, 1.5\,
   v_{\mathrm{ref}}(f_{\min}))$ in 0.3 km/s steps and keeps the best
   score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
@@ -285,7 +370,10 @@ The input to tier 2 is the symmetric, velocity-filtered trace's
 spectrum (sect. 3 item 2), the diffuse-field cross-spectrum the
 Bessel picture assumes; tier 1 reads the same fold unfiltered
 (changed 2026-09-26; it read the causal half alone). A pair that
-neither tier picks is dropped and said. The fallback is looser
+neither tier picks is dropped and said. Its curve is cut at the
+group-arrival gate of sect. 3 item 9 as tier 1's is (added
+2026-09-26 11:12 MDT, ruling 18); the picker's input is unchanged.
+The fallback is looser
 than the ridge: its flat-velocity sweeps with the last presets
 (pick threshold zero) can return a curve from a noise-only pair,
 as seislib's picker itself can; `tier=1` is the strict setting,
@@ -338,7 +426,14 @@ arithmetic the reference repeats, exact where it moves values:
   $c(f)$ and refuses, and says, those above 5 Hz, where a cycle is
   narrower than `sigmin=`; and two coincident stations of three are
   one pair dropped and named, the tally reading "2 pairs picked (0
-  by the fallback), 1 dropped".
+  by the fallback), 1 dropped". Added 2026-09-26 11:10 MDT (ruling 14):
+  without `qfloor=` the noise-only pair is picked; under `qfloor=0.5`
+  it is dropped and named with its mean quality, T1's pair is kept
+  unchanged, and `qfloor=1.5` refuses. Added 2026-09-26 11:12 MDT (ruling
+  18): on the same 10.5 km volume, under `tier=1 sigmin=10` and under
+  `tier=2`, no column above 4.38 Hz, where the arrival passes the 8 s
+  of lag, is kept, and stderr says the 43 unpicked; the columns tier
+  1 keeps sit within one percent of $c(f)$.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
@@ -350,7 +445,11 @@ arithmetic the reference repeats, exact where it moves values:
   need not be the longest), zero outside the picked span, and
   stderr counts the
   fallback; a cycle-off reference through `tier=auto` yields a
-  curve or a said drop.
+  curve or a said drop. Added 2026-09-26 11:11 MDT (ruling 17): with the
+  picker scripted to return, for a 10.5 km pair, first a curve one
+  cycle off `ref=` at every pick (0.101 km/s RMS, inside the old
+  0.4) and then the exact curve, the bootstrap returns the exact one;
+  a first curve 0.3 of a cycle off is taken at once.
 - **T7, fidelity to seislib**: on a dispersive Bessel cross-spectrum
   with noise, `seislib_pick.extract_dispcurve` and seislib's own
   return the same curve to $10^{-9}$ km/s and the same zero
@@ -578,6 +677,12 @@ sweeps are the maintainer's own.
   fallback already computes is the defect; nothing else can be
   calibrated until the distribution of those values can be seen.
   **Built 2026-09-25**: `qout=` and `tierout=`, sect. 3 item 8.
+  *Amended 2026-09-26 11:13 MDT: when this line was written
+  (f3e6c9d) sect. 3 had seven items and "sect. 3 item 8" named none.
+  The two outputs are defined in sect. 2 (`qout=`, `tierout=`); sect.
+  3 item 8 is tier 1's quality, added 2026-09-26 08:09 MDT by the
+  first review's 3.2. Found by the ADR backfill of 2026-09-26
+  (`docs/adr/backfill-2026-09-26.md`).*
 
   What each tier reports, and why they are separate outputs.
   **Tier 1** writes the image averaged around the pick, sect. 3
@@ -601,6 +706,19 @@ sweeps are the maintainer's own.
   is no basis for one yet. Choosing a number now would be
   inventing a constant tuned to nothing, which D2 and D4 both
   refused.
+
+  **The floor, ruled 2026-09-26 11:10 MDT (ruling 14 of the 2026-09-26
+  triage), against the recommendation.** Once tier 1's quality
+  separated noise from signal (sect. 3 item 8), the triage
+  recommended dropping a pair whose mean tier 1 quality is under 0.5,
+  noise-only pairs having measured 0.03 to 0.43 and signal pairs 0.93
+  and above. The maintainer: "I don't want to drop that
+  automatically. It needs a user-set parameter rather than a hard
+  0.5." Built the same day as `qfloor=`, off unless given: a threshold
+  stays policy, now the user's, and the measured ranges travel in its
+  documentation as guidance. It applies to tier 1 alone, since tier
+  2's kernel-density amplitude is not comparable with $q$, and a pair
+  it drops is not handed to the fallback.
 
   **Correction of 2026-09-24, on the scope.** This item was
   argued on the premise that tier 1 already emits a quality and

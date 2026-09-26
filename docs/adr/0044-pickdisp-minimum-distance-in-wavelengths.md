@@ -7,7 +7,7 @@
 `minlam2=`) and sect. 8 D7, `docs/phase-7-plan-review.md` sect. 5,
 ADR 0043
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:12 MDT
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D7, "Ruled
 2026-09-17 and built: the maintainer accepted it with two changes".
@@ -47,3 +47,17 @@ an absolute floor.
   on a laptop because every ridge failure runs the fallback's full
   sweep, so a full run wants `tier=1` first and the fallback only on
   the pairs it lost.
+
+## Addendum (2026-09-26 11:12 MDT): a second per-column gate, on the lag axis
+
+Ruling 18 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a): "unpick a
+column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies
+past the last lag, counted and said". It is not a D item; it is
+recorded here because it unpicks columns through the same per-tier
+masks as `minlam=` and `minlam2=`, a column gated by either being
+unpicked, and a tier left with fewer than `minpicks=` columns not
+tried. Unlike this ADR's gate it has no parameter and is always on:
+the fold's last lag is a property of the input, not a choice.
+Recorded in `two-station-v1.md` (the note of 2026-09-26 11:12 MDT, sect. 3
+item 9, sect. 3b and T4).

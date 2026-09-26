@@ -1,6 +1,28 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-09-26 08:19 MDT
+Updated 2026-09-26 11:13 MDT
+
+**Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
+is the default.** The ruling: "make lcurve the default now that the
+sweep reaches the corner". The default sweep has reached the
+flagship's corner since the note of 08:19 below, so `epsmode=` now
+defaults to `lcurve` (sect. 2) where it was `fixed`, and a run that
+names no weight takes each frequency's corner instead of `rdamp=0`,
+which left the roughness off. Under `lcurve`, `rdamp=` is not read,
+so a flow that sets `rdamp=` without `epsmode=` loses its weight;
+none in either repository does. The core's `examples/` and tutorials
+do not run `raytomo`, `docs/phase-7-evidence.md` names
+`epsmode=fixed`, and gabbro-passive's `examples/wa_dnr/wa_dnr.json`
+and `ci.json` name `epsmode=lcurve`, so none of them moves; the
+tool's own example and smoke check name no `epsmode=` and print the
+same map, since one consistent ray leaves nothing to smooth. The
+reference tests that hold a fixed weight (R2 to R6 and the clamped
+cell of 3.3) now name `epsmode=fixed`, and R5 checks that no
+`epsmode=` gives the corner the explicit `lcurve` gives (sect. 4).
+The note of 08:19 below says the default stays `fixed`; that held
+until this ruling. D6 records it; D6 and D7 are otherwise unchanged,
+the corner still per frequency and the weight still in metres.
 
 **Changed 2026-09-26 08:19 MDT, the first review's 3.3.** A cell whose slowness
 came out at or below zero was set to the reference with no word,
@@ -78,7 +100,9 @@ frequency, the default and seislib's; `median`, the report's
 (`fixed`: `rdamp=` as given; `coverage`: `rdamp=` over the square
 root of the picked fraction, the report's rule, so sparse
 frequencies are smoothed more; `lcurve`: chosen per frequency,
-below), `corner=` (`triangle` or `curvature`), `epsmin=`,
+below, and `rdamp=` not read; the default is `lcurve`, changed
+2026-09-26 by ruling 20 from `fixed`), `corner=` (`triangle` or
+`curvature`), `epsmin=`,
 `epsmax=`, `neps=` ($10^2$, $10^7$, 25: the log-spaced sweep; 0.1
 and 1000 before 2026-09-26), `ndamp=`
 (the norm weight toward the reference, default 0), `niter=` (CGLS
@@ -198,7 +222,10 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   "1 cell at 2.5 Hz", `hitsout=` reads $(2, -2)$, and the cell holds
   $v_\mathrm{ref}$; and on six stations over 2 km with 15 rays on 24
   by 24 cells, the default sweep's corner lies above $10^3$, past
-  the old sweep's end (it read 68 there).
+  the old sweep's end (it read 68 there). Added 2026-09-26 11:05
+  MDT (ruling 20): on that fixture a run naming no `epsmode=`
+  writes to `epsout=` the same corner as `epsmode=lcurve`, where the
+  old default wrote 0.
 - **R6, the report's additions**: R3 and R4 hold under both
   `reg=` forms; the Laplacian operator is self-adjoint to
   $10^{-12}$ and annihilates a constant; on R3's checkerboard with
@@ -226,6 +253,13 @@ of well-hit cells); the L-curve; resolution and spike tests beyond
 R3; the virtual-borehole extraction of the tree's tool; group
 velocities; the depth inversion of the dispersion maps (a later
 phase).
+
+*Amended 2026-09-26 11:13 MDT: the L-curve is not out of scope. Sect. 3
+item 5 specifies it and `raytomo` has built it since the tool landed
+(6319f1d, 2026-09-16, `epsmode=lcurve`, anchor R6), and ruling 20 of
+the 2026-09-26 triage made it the default (the note at the head of
+this spec). The rest of the list stands. Found by the ADR backfill
+of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
 
 ## 6. Provenance
 
@@ -342,6 +376,11 @@ maintainer's and needs no offer.
   unresolved.** If D7's dimensionless scaling lands, sharing along
   the frequency axis becomes worth revisiting. The two items look
   independent and are not.
+
+  **Default ruled 2026-09-26 11:05 MDT (ruling 20 of the 2026-09-26
+  triage):** "make lcurve the default now that the sweep reaches the
+  corner". `epsmode=lcurve` is the default, per frequency and per
+  run as pinned here; `fixed` and `coverage` stay as options.
 - **D5, no data weights.** seislib carries a standard deviation
   column it does not yet use; `pickdisp` writes no quality in v1
   (its D6). When it does, a weight column follows here. **RULED
@@ -354,6 +393,17 @@ maintainer's and needs no offer.
   weight. Two-station D6 was ruled 2026-09-24 to emit the quality
   and defer the floor; this item cannot move until that lands, and
   when it does the weight column follows here.
+  *Amended 2026-09-26 11:13 MDT: the sentences above that `pickdisp`
+  writes no quality are stale. Two-station D6's quality landed on
+  2026-09-25 (f3e6c9d: `qout=`, and `tierout=` to tell the tiers
+  apart, tier 2 writing the picker's kernel-density amplitude); the
+  first review's 3.2 replaced tier 1's, which was one for noise, on
+  2026-09-26 (6c0e1c8); and D6's floor is the user's `qfloor=` since
+  ruling 14 of the 2026-09-26 triage. What this item waited on has
+  landed. `raytomo` still applies no weights, and whether the weight
+  column follows now is the maintainer's; this item's ruling is
+  unchanged. Found by the ADR backfill of 2026-09-26
+  (`docs/adr/backfill-2026-09-26.md`).*
 - **Units are metres, seconds, and m/s**, as the rest of the line.
 - **D7, the weight carries units (2026-09-17, from the chain flow).**
   $\rho$ multiplies a slowness difference per cell (s/m) against

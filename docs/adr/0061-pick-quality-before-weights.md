@@ -9,7 +9,7 @@ the rulings note of 2026-09-25 09:04 MDT and sect. 8 D5;
 ADR 0043, ADR 0058; `docs/design/critic-review-2026-09-25.md`
 finding 3.2
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:10 MDT
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D6, "RULED
 2026-09-24, the maintainer: split it, and do the cheap half", and
@@ -59,3 +59,21 @@ does the weight column follows here."
   follow-ups, not decisions.
 - The external review of 2026-09-25 reports that tier 1's `qout` is
   one for noise (finding 3.2, queued for work).
+
+## Addendum (2026-09-26 11:10 MDT): the floor is the user's
+
+Ruling 14 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a), against the
+recommendation of a hard 0.5: "I don't want to drop that
+automatically. It needs a user-set parameter rather than a hard
+0.5." The deferred floor is now `qfloor=` on `pickdisp`, off unless
+given; set, it drops a tier 1 pair whose mean quality is under it,
+names it and counts it on stderr, and does not try the fallback on
+it. The measured ranges (noise-only pairs 0.03 to 0.43, signal pairs
+0.93 and above) are guidance in its documentation, not a default.
+The quality it reads is tier 1's as the first review's 3.2 rebuilt
+it (6c0e1c8), the image averaged around the pick, not the image
+value at the pick that the decision above describes. `raytomo`'s
+weights (tomography D5) are unchanged. Recorded in
+`two-station-v1.md` (the note of 2026-09-26 11:10 MDT, sect. 2,
+sect. 3 item 8, T4 and D6).

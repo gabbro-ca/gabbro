@@ -2806,6 +2806,16 @@ def test_eventmask(build, work):
             ## the rms rather than a fixed fraction (D8)
             check(f'eventmask window {w} zeroes everything above the rms',
                   0 < nzero < 0.2 * n1, f'{nzero} zeroed of {n1}')
+            ## ruling 12 of the 2026-09-26 triage names this the anchor: a
+            ## hard step at the rms crossing, no sample ramped, a sample
+            ## zeroed exactly where the tapered positive excess is above zero
+            stk = analytic_env(arr[w]).mean(axis=0)
+            ex  = np.maximum(stk - np.sqrt(np.mean(stk ** 2)), 0.0) * hann_ends(n1, L)
+            check(f'eventmask window {w} is a hard step at the rms crossing (D8)',
+                  plo == 0.0 and np.all((gotm[w] == 0.0) | (gotm[w] == 1.0))
+                  and np.array_equal(gotm[w] == 0.0, ex > 0.0),
+                  f'plo {plo}, {int(np.sum((gotm[w] > 0) & (gotm[w] < 1)))} ramped, '
+                  f'{int(np.sum((gotm[w] == 0.0) != (ex > 0.0)))} off the crossing')
         if w == 1:
             check('eventmask taper leaves a quiet window\'s ends at one',
                   plo > 0.0 and gotm[w][0] == 1.0 and gotm[w][-1] == 1.0,
@@ -4195,6 +4205,26 @@ def test_pickdisp(build, work):
     else:
         check('pickdisp 3.2 a noise-only pair is dropped or picked with a quality',
               p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    ## two-station D6's floor, ruled 2026-09-26 (ruling 14): qfloor= is the
+    ## user's, off unless given. the noise pair above is picked without
+    ## it and dropped and named under it; T1's clean pair is kept
+    check('pickdisp D6 without qfloor= the noise-only pair is picked',
+          p.returncode == 0 and 'qfloor' not in p.stderr, p.stderr[-200:])
+    p = run(build, 'pickdisp', f'recs={recsn}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', 'qfloor=0.5', srcn,
+            out=out)
+    check('pickdisp D6 qfloor= drops a noise-only pair and names it',
+          p.returncode != 0 and 'pair 0 1 at 3000 m dropped, its mean tier 1 '
+          'quality' in p.stderr and 'under qfloor=0.5' in p.stderr,
+          p.stderr[-300:])
+    p = run(build, 'pickdisp', *args, 'qfloor=0.5', src, out=out)
+    check('pickdisp D6 qfloor= keeps a clean pair',
+          p.returncode == 0 and cur1 is not None
+          and np.array_equal(read_output(out), cur1)
+          and 'qfloor' not in p.stderr, p.stderr[-300:])
+    p = run(build, 'pickdisp', *args, 'qfloor=1.5', src, out=out)
+    check('pickdisp D6 refuses a qfloor= outside [-1, 1]',
+          p.returncode != 0 and '-1 <= qfloor <= 1' in p.stderr, p.stderr[-200:])
     ## an acausal-only field, energy on the negative lags alone (a one-way
     ## source distribution): after the fold it picks T1's curve
     vola = read_output(src)
@@ -4287,6 +4317,36 @@ def test_pickdisp(build, work):
           (p.returncode == 0 and np.count_nonzero(read_output(out)[0]) > 0)
           or 'dropped' in p.stderr, p.stderr[-200:])
 
+    ## ruling 17 of the 2026-09-26 triage: tier 2's early exit takes a
+    ## reference-seeded curve only within half the local cycle jump of
+    ## ref=, rms over its picks, where it took 0.4 km/s on every pair. on
+    ## a 10.5 km pair a curve one cycle off everywhere sits 0.11 km/s rms
+    ## from ref=: the picker is scripted to return it first and the exact
+    ## curve second, and the bootstrap must not stop at the first
+    fb   = np.linspace(1.5, 4.0, 20)
+    rfb  = np.array([1.0, 8.0])
+    rvb  = (1800.0 - 60.0 * rfb) * 1e-3              # [km/s]
+    cvb  = np.interp(fb, rfb, rvb)
+    cyc  = pd.cycle_jump(fb, cvb, 10.5)
+    one  = np.ones_like(fb)
+    walk = np.column_stack([fb, cvb + cyc, one])
+    near = np.column_stack([fb, cvb + 0.3 * cyc, one])
+    true = np.column_stack([fb, cvb, one])
+    extract = pd._extract
+    try:
+        for first, want, what in ((walk, true, 'passes a curve a cycle off'),
+                                  (near, near, 'stops at a curve within half a cycle')):
+            script = [first, true]
+            pd._extract = lambda *a, **k: script.pop(0) if script else true
+            got, _ = pd.bootstrap(None, None, 10.5, rfb, rvb, 1.5, 7.0, 0.8, 2.5,
+                                  0.05, 6)
+            check(f'pickdisp 17 the early exit {what}',
+                  got is not None and np.array_equal(got, want),
+                  f'rms {np.sqrt(np.mean((walk[:, 1] - cvb) ** 2)):.3f} km/s; got '
+                  f'{"none" if got is None else got[:3, 1]}')
+    finally:
+        pd._extract = extract
+
     ## T7: the translation against seislib itself, when importable
     try:
         import warnings
@@ -4363,6 +4423,32 @@ def test_pickdisp(build, work):
     else:
         check('pickdisp 4.2 a long pair is picked or dropped and said',
               'dropped' in p.stderr, p.stderr[-300:])
+    ## ruling 18 of the 2026-09-26 triage: on the same pair the group
+    ## arrival r d(f/c)/df = r 1800/c^2 passes the 8 s lag axis above fg.
+    ## with sigmin=10 the width refuses nothing there and the image past
+    ## the axis walked 11 percent high; each such column is now unpicked
+    ## by either tier, counted and said
+    fg = (1800.0 - np.sqrt(rl * 1800.0 / (2000 * dt))) / 60.0      # [Hz] 4.38
+    for tag, extra in (('tier 1', ['tier=1', 'sigmin=10']), ('tier 2', ['tier=2'])):
+        p = run(build, 'pickdisp', f'recs={recsl}', f'ref={refl}', 'fmin=1.5',
+                'fmax=7', 'vmin=800', 'vmax=2500', 'nv=681', *extra, srcl,
+                out=out)
+        gl = read_output(out)[0] if p.returncode == 0 else None
+        fq = rsf.RsfFile(out).axes[0] if gl is not None else None
+        fl = fq.o + fq.d * np.arange(fq.n) if gl is not None else None
+        nl = int(np.sum(fl > fg)) if gl is not None else 0
+        check(f'pickdisp 18 {tag} unpicks every column whose arrival passes the last lag',
+              gl is not None and not np.any(gl[fl > fg] > 0)
+              and f'pair 0 1 at 10500 m: {nl} columns unpicked, the reference\'s '
+                  'group arrival r d(f/c_ref)/df past the last lag, 8 s' in p.stderr,
+              p.stderr[-300:] if gl is None else
+              f'{int(np.sum(gl[fl > fg] > 0))} kept past {fg:.2f} Hz; {p.stderr[-200:]}')
+        if tag == 'tier 1' and gl is not None:
+            kept = gl > 0
+            miss = np.abs(gl[kept] - cf(fl[kept])) / cf(fl[kept])
+            check('pickdisp 18 tier 1 keeps the columns before it within one percent',
+                  kept.any() and miss.max() <= 0.01,
+                  f'{int(kept.sum())} kept, worst {miss.max() if kept.any() else 0:.4f}')
     ## N8: two stations at one coordinate are a pair of zero distance,
     ## dropped, counted, and named
     vol3 = np.zeros((3, 3, n1), dtype='=f4')
@@ -4487,7 +4573,7 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r2', xa, ya, xb, yb, c[:, None])
     out = work / 'rt_r2_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'niter=2000', 'tol=1e-13',
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'niter=2000', 'tol=1e-13',
             f'resout={work / "rt_r2_res.rsf"}', f'hitsout={work / "rt_r2_hits.rsf"}',
             cp, out=out)
     check('raytomo R2 runs', p.returncode == 0, p.stderr)
@@ -4524,7 +4610,8 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r3', xa, ya, xb, yb, c[:, None])
     out = work / 'rt_r3_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'rdamp=20', 'niter=1000', 'vref=1500', cp, out=out)
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=20', 'niter=1000',
+            'vref=1500', cp, out=out)
     check('raytomo R3 runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out).reshape(-1)
@@ -4545,7 +4632,8 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r4', xa, ya, xb, yb, c[:, None])
     out = work / 'rt_r4_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'rdamp=20', 'niter=1000', cp, out=out)
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=20', 'niter=1000', cp,
+            out=out)
     check('raytomo R4 runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out).reshape(-1)
@@ -4559,7 +4647,8 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r5', xa, ya, xb, yb, two)
     out = work / 'rt_r5_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'vmin=1300', 'vmax=1700', cp, out=out)
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'vmin=1300', 'vmax=1700', cp,
+            out=out)
     check('raytomo R5 runs with a sparse frequency', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out)
@@ -4588,7 +4677,8 @@ def test_raytomo(build, work):
         tt = M @ (1.0 / vt).ravel()
         cpd, ppd = rt_write(work, tag + 'd', xa, ya, xb, yb, (dist / tt)[:, None])
         p = run(build, 'raytomo', f'pairs={ppd}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
-                f'dy={dy}', f'ox={ox}', f'oy={oy}', 'reg=diff', 'rdamp=20', 'niter=1000',
+                f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'reg=diff',
+                'rdamp=20', 'niter=1000',
                 'vref=1500', cpd, out=out)
         check(f'raytomo R6 reg=diff runs on {tag}', p.returncode == 0, p.stderr)
         if p.returncode != 0:
@@ -4651,7 +4741,8 @@ def test_raytomo(build, work):
                       fo=2.5)
     ho = work / 'rt_clamp_hits.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', 'nx=2', 'ny=1', 'dx=500', 'dy=100',
-            'ox=0', 'oy=0', 'minrays=1', f'hitsout={ho}', cp, out=out)
+            'ox=0', 'oy=0', 'epsmode=fixed', 'minrays=1', f'hitsout={ho}', cp,
+            out=out)
     check('raytomo 3.3 runs on a model that goes negative', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         check('raytomo 3.3 a clamped cell is said on stderr, with its count and frequency',
@@ -4687,6 +4778,13 @@ def test_raytomo(build, work):
         eps = float(read_output(eo).reshape(-1)[0])
         check('raytomo 3.3 the default sweep reaches a corner above 1e3, inside 1e2 to 1e7',
               1e3 < eps < 1e7, f'eps {eps}')
+        ## tomography D6, ruled 2026-09-26 (ruling 20): with no epsmode= the
+        ## weight is the same corner, not rdamp=0
+        p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'epsout={eo}',
+                cp, out=out)
+        got = float(read_output(eo).reshape(-1)[0]) if p.returncode == 0 else None
+        check('raytomo 20 the default epsmode is lcurve', got == eps,
+              f'{p.stderr[-200:]} eps {got} against {eps}')
 
 
 def main():
