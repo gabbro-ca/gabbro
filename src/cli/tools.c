@@ -943,6 +943,11 @@ static const gb_param params_dispersion[] = {
     { "fmax",  "float",  "nyquist", "the highest frequency kept" },
     { "x",     "string", NULL,
       "a float file of one offset per trace, in place of o2 and d2" },
+    { "side",  "enum",   "none",
+      "fold images both branches of a two-sided gather by |x|, "
+      "causal keeps the positive offsets and acausal the negative; "
+      "required when the offsets carry both signs, ignored when "
+      "they do not" },
     { "norm",  "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence" },
@@ -965,10 +970,37 @@ static const char desc_dispersion[] =
     "velocity c, and the traces summed; the panel is the magnitude of\n"
     "that sum over the trace count, one in [0, 1] where a mode travels\n"
     "at c under norm=y. Offsets enter by magnitude, so either branch\n"
-    "of a virtual-shot gather images the same moveout. The velocity\n"
-    "axis runs from vmin= to vmax= in nv= steps, uniform in velocity;\n"
+    "of a virtual-shot gather images the same moveout. In a\n"
+    "directional noise field the two branches can differ in\n"
+    "amplitude and in apparent moveout, the source distribution\n"
+    "being asymmetric rather than the structure, and the fold\n"
+    "then averages two branches that disagree without saying so:\n"
+    "window one branch first where that matters. The velocity\n"
+    "axis runs from vmin= to vmax= in nv= steps, uniform in\n"
+    "velocity. The transform's phase is linear in slowness, not in\n"
+    "velocity, and an array resolves slowness uniformly, so a\n"
+    "velocity-uniform axis does not sample evenly in the quantity\n"
+    "the data can distinguish: from vmin=200 to vmax=3980 in\n"
+    "nv=316 the step is 6 percent of the velocity at the slow end\n"
+    "and 0.3 percent at the fast end. Set vmax= near the fastest\n"
+    "mode of interest rather than far above it. A vmax= well above\n"
+    "the modes buys nothing at the top and coarsens the bottom,\n"
+    "where surface waves live and where the resolution is wanted;\n"
     "the frequency axis keeps the FFT bins between fmin= and fmax=,\n"
-    "pad= zero-pads the transform for a finer one. fnorm=y divides\n"
+    "pad= zero-pads the transform for a finer one. Three limits bound\n"
+    "the band that is worth asking for, and two are known before the\n"
+    "data are seen: the Nyquist of the time axis, 1/(2 d1); the\n"
+    "spatial alias of the offsets, c/(2 dx), above which a mode of\n"
+    "velocity c is undersampled across the array; and, at the low\n"
+    "end, roughly c/L for the aperture L, since a wavelength must fit\n"
+    "across the array. The third limit is not predictable: coherent\n"
+    "energy fades with frequency through attenuation and the source\n"
+    "spectrum, and on real data that ceiling is usually reached well\n"
+    "below Nyquist. It is free to measure rather than guess, because\n"
+    "under norm=y this panel IS a coherence in [0, 1] and the noise\n"
+    "floor of an n2-trace sum is 1/sqrt(n2): the band where the\n"
+    "panel's maximum clears that floor by a useful margin is the band\n"
+    "worth picking. fnorm=y divides\n"
     "each frequency row by its maximum for display; pick from the\n"
     "unnormalised panel. Fewer than two traces, two traces at one\n"
     "offset, an empty band, or a missing vmin=, vmax=, or nv= is\n"
@@ -989,6 +1021,9 @@ static const gb_example examples_dispersion[] = {
     { "The velocity axis must be said",
       "" GB_CLI_PREFIX "spike n1=8 n2=2 d1=1 d2=1 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2",
       "nv= must be given", 1 },
+    { "A two-sided gather must say what to do with its branches",
+      "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
+      "side= must be given", 1 },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -2046,6 +2081,14 @@ static const gb_param params_pickdisp[] = {
     { "block",    "string", NULL,
       "the block picked, by name from xcorr_blocks= (default ZZ) or "
       "by index (default 0)" },
+    { "qout",     "string", NULL,
+      "the quality of every pick, on the curves' axes, zero where "
+      "there is no pick; tier 1 writes the image value at the pick "
+      "and tier 2 the kernel-density amplitude, which are not "
+      "comparable, so read tierout= alongside" },
+    { "tierout",  "string", NULL,
+      "which tier produced each pair's curve, 1 for the ridge and 2 "
+      "for the fallback, one value per pair" },
     { "pairout",  "string", NULL,
       "where to write the pair geometry: float, n1 = 6, n2 = pairs" },
     { "zcout",    "string", NULL,
@@ -2067,7 +2110,15 @@ static const char desc_pickdisp[] =
     "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
     "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
     "velocity in m/s), n2 = points, and must be given: pickpanel on a\n"
-    "dispersion panel of the virtual-shot gather makes one. Per pair\n"
+    "dispersion panel of the virtual-shot gather makes one. There is\n"
+    "no default on purpose. A two-station phase measurement is\n"
+    "ambiguous by whole cycles and the reference is what chooses the\n"
+    "branch, so a reference from the wrong setting does not fail\n"
+    "visibly: it returns a smooth, plausible curve on the wrong\n"
+    "cycle, which inverts to a smooth, plausible, wrong model. Make\n"
+    "the reference from these data, or from a setting you can argue\n"
+    "is the same one, and do not reach for whichever curve is\n"
+    "nearest to hand. Per pair\n"
     "with distance r between dmin= and dmax=, the correlation is muted\n"
     "inside |lag| < r/vfmax= with a cosine roll-on of mute= times that\n"
     "length, its causal half is padded to pad= and transformed, and the\n"
@@ -2092,7 +2143,16 @@ static const char desc_pickdisp[] =
     "way, and stderr says how many pairs it caught. Output: frequency\n"
     "on axis 1, one column\n"
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
-    "above master. pairout= writes n1 = 6 (master, receiver, master x,\n"
+    "above master. qout= writes the quality of every pick on the\n"
+    "curves' own axes, zero where there is no pick: tier 1 the image\n"
+    "value at the pick, which lies in [-1, 1] and is one for a clean\n"
+    "ridge, tier 2 the kernel-density amplitude of the fallback's\n"
+    "picker. Those two are not the same quantity and are not\n"
+    "comparable, so tierout= says which tier made each pair's curve, 1\n"
+    "or 2, one value per pair. Read them together before weighting or\n"
+    "thresholding anything, and note that tier=auto calls the fallback\n"
+    "precisely on the pairs the ridge could not follow.\n"
+    "pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
     "zero crossings and their Bessel branches (Kastle and others 2016),\n"
     "n1 = 4 (frequency, velocity, branch, pair column), the input of\n"
@@ -2150,12 +2210,24 @@ static const char desc_pickpanel[] =
     "within corr= times the previous pick on either side of it, a\n"
     "fraction; the first bin on each side whose pick falls below\n"
     "qmin=, a fraction of the panel's largest value, ends the curve\n"
-    "there, and the seed itself must clear it. Outside the curve the\n"
+    "there, and the seed itself must clear it. Note what that\n"
+    "fraction is of: the panel's own maximum, so the floor scales\n"
+    "down with a weak panel instead of catching it. Under norm=y the\n"
+    "panel is a coherence in [0, 1] whose noise floor is 1/sqrt(n2)\n"
+    "for n2 traces, so check that qmin= times the panel maximum lands\n"
+    "comfortably above that floor; where it does not, the curve can\n"
+    "follow noise while appearing to be guarded. Outside the curve the\n"
     "output is zero. qout= writes the panel value at every pick, the\n"
     "curve's quality. Axis 1 of the output is the panel's frequency\n"
     "axis, one velocity per bin; the panel axes beyond 2 follow. This\n"
-    "is not a path search and claims no optimality. Float data only;\n"
-    "run dd first for anything else.\n";
+    "is not a path search and claims no optimality, and it is the\n"
+    "only picker here because it is the one with a published anchor,\n"
+    "not because pickers were compared and this one won: a path\n"
+    "search would do better at mode jumps, at crossing modes, and\n"
+    "wherever the panel is weak enough that the maximum wanders.\n"
+    "Read the curve with that in mind, and check it against the\n"
+    "panel it came from. Float data only; run dd first for anything\n"
+    "else.\n";
 static const char *const usage_pickpanel[] = {
     "" GB_CLI_PREFIX "pickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf",
     "" GB_CLI_PREFIX "pickpanel corr=0.1 < panel.rsf > curve.rsf",

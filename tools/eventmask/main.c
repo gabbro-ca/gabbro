@@ -259,9 +259,19 @@ int gb_tool_eventmask(int argc, char **argv)
             ss     += stk[i] * stk[i];
         }
 
-        /* the excess over the stack's own rms, tapered at the ends */
+        /* the positive part of the excess over the stack's own rms,
+         * tapered at the ends. the clip is qc-chain-v1.md D8, ruled
+         * 2026-09-24: tapering the raw excess brings the ends to zero
+         * excess, which sits above phi whenever the event dominates
+         * the rms, so an event-dominated window lost the very ends the
+         * taper exists to protect. clipping first leaves the ends
+         * untouched in every window and changes a quiet window not at
+         * all, since clipping below cannot move an upper percentile. */
         ss = sqrt(ss / (double)n1);
-        for (i = 0; i < n1; i++) stk[i] -= ss;
+        for (i = 0; i < n1; i++) {
+            stk[i] -= ss;
+            if (stk[i] < 0.0) stk[i] = 0.0;
+        }
         for (i = 0; i < len; i++) {
             double s = sin(M_PI * (i + 1) / (2.0 * (len + 1)));
             double t = s * s;

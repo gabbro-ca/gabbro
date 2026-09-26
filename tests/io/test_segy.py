@@ -245,8 +245,8 @@ def build_file(path, ntraces=3, ns=5, fmt=1, little=False, rev=(1, 0),
     return bytes(out)
 
 
-def test_read_hand_built(tmp):
-    path = tmp / 'line.sgy'
+def test_read_hand_built(tmp_path):
+    path = tmp_path / 'line.sgy'
     build_plain(path)
     f = segy.open(path)
     check(f.ntraces == 3 and f.ns == 5, f'geometry {f.ntraces}x{f.ns}')
@@ -267,11 +267,11 @@ def test_read_hand_built(tmp):
     check((hdr[:, 35] == 120).all(), 'delrt rows wrong')
 
 
-def test_sedir(tmp):
+def test_sedir(tmp_path):
     ## build_file writes bytes 219-220 as 1 and 221-224 as a 4-byte 2,
     ## which the three-way rev 2 reading of the field decodes as
     ## inclinations (1, 0, 2); the bytes ride the rows verbatim.
-    path = tmp / 'sedir.sgy'
+    path = tmp_path / 'sedir.sgy'
     build_file(path)
     hdr = segy.open(path).headers
     check((hdr[:, 84] == 1).all() and (hdr[:, 85] == 0).all()
@@ -299,8 +299,8 @@ def build_plain(path, **kw):
     return bytes(raw)
 
 
-def test_round_trip_ibm(tmp):
-    path = tmp / 'rt.sgy'
+def test_round_trip_ibm(tmp_path):
+    path = tmp_path / 'rt.sgy'
     original = build_plain(path)
     f = segy.open(path)
     check((f.headers[:, 86] == 1234).all(), 'sediri rows wrong')
@@ -309,31 +309,31 @@ def test_round_trip_ibm(tmp):
                      for t in range(3)], dtype=np.float32)
     check((vals == want).all(), 'ibm sample values wrong')
 
-    out = tmp / 'rt_out.sgy'
+    out = tmp_path / 'rt_out.sgy'
     segy.write(out, f.data, headers=f.headers, reel=f.reel,
                text=f.text_bytes)
     check(out.read_bytes() == original,
           'ibm file did not round trip byte for byte')
 
 
-def test_round_trip_formats(tmp):
+def test_round_trip_formats(tmp_path):
     for fmt, dtype in [(2, np.int32), (3, np.int32), (5, np.float32),
                        (8, np.int32), (11, np.int32), (16, np.uint8)]:
-        path = tmp / f'f{fmt}.sgy'
+        path = tmp_path / f'f{fmt}.sgy'
         original = build_plain(path, fmt=fmt)
         f = segy.open(path)
         check(f.data.dtype == dtype,
               f'format {fmt} decoded as {f.data.dtype}')
         check(f.data[2, 4] == 34, f'format {fmt} value wrong')
-        out = tmp / f'f{fmt}_out.sgy'
+        out = tmp_path / f'f{fmt}_out.sgy'
         segy.write(out, f.data, headers=f.headers, reel=f.reel,
                    text=f.text_bytes, fmt=fmt)
         check(out.read_bytes() == original,
               f'format {fmt} did not round trip byte for byte')
 
 
-def test_little_endian(tmp):
-    path = tmp / 'little.sgy'
+def test_little_endian(tmp_path):
+    path = tmp_path / 'little.sgy'
     build_plain(path, little=True, fmt=5, rev=(2, 0), endian_tag=True)
     f = segy.open(path)
     check(f.little, 'endian constant did not settle little')
@@ -344,7 +344,7 @@ def test_little_endian(tmp):
           'little-endian header rows wrong')
     ## the writer emits big-endian only; the round trip back is a
     ## byte-identical read, not byte-identical bytes, so compare reads.
-    out = tmp / 'little_out.sgy'
+    out = tmp_path / 'little_out.sgy'
     segy.write(out, f.data, headers=f.headers, reel=f.reel,
                text=f.text_bytes, fmt=5)
     g = segy.open(out)
@@ -353,63 +353,63 @@ def test_little_endian(tmp):
           'little-endian file did not survive the trip to big')
 
 
-def test_no_endian_tag_heuristic(tmp):
+def test_no_endian_tag_heuristic(tmp_path):
     ## no constant: the format code only reads sensibly one way.
-    path = tmp / 'heur.sgy'
+    path = tmp_path / 'heur.sgy'
     build_plain(path, little=True, fmt=5)
     f = segy.open(path)
     check(f.little, 'format-code heuristic did not settle little')
     check(f.data[0, 0] == np.float32(10.0), 'heuristic read wrong')
 
 
-def test_xtext(tmp):
+def test_xtext(tmp_path):
     rec1 = '((Stanza One))\nkey = value'.ljust(3200)[:3200] \
         .encode('cp037')
     endtext = '((SEG: EndText))'.ljust(3200)[:3200].encode('cp037')
 
-    path = tmp / 'xt.sgy'
+    path = tmp_path / 'xt.sgy'
     original = build_plain(path, ntext_field=2,
                            xtext_records=(rec1, endtext))
     f = segy.open(path)
     check(len(f.xtext_bytes) == 2, 'counted extended records wrong')
     check(f.xtext()[0].startswith('((Stanza One))'),
           'extended record decode wrong')
-    out = tmp / 'xt_out.sgy'
+    out = tmp_path / 'xt_out.sgy'
     segy.write(out, f.data, headers=f.headers, reel=f.reel,
                text=f.text_bytes, xtext=f.xtext_bytes)
     check(out.read_bytes() == original,
           'extended textual records did not round trip')
 
-    path2 = tmp / 'xtvar.sgy'
+    path2 = tmp_path / 'xtvar.sgy'
     build_plain(path2, ntext_field=-1, xtext_records=(rec1, endtext))
     g = segy.open(path2)
     check(len(g.xtext_bytes) == 2,
           'ntext=-1 EndText scan found the wrong count')
 
 
-def test_refusals(tmp):
-    path = tmp / 'base.sgy'
+def test_refusals(tmp_path):
+    path = tmp_path / 'base.sgy'
     build_plain(path)
 
     try:
-        segy.open(tmp / 'nothere.sgy')
+        segy.open(tmp_path / 'nothere.sgy')
         check(False, 'opening a missing file did not raise')
     except FileNotFoundError:
         check(True, '')
 
     ## truncated: cut the last ten bytes.
-    cut = tmp / 'cut.sgy'
+    cut = tmp_path / 'cut.sgy'
     cut.write_bytes(path.read_bytes()[:-10])
     refuses(lambda: segy.open(cut), 'truncated file', 'whole number')
 
     ## varying trace lengths.
-    vary = tmp / 'vary.sgy'
+    vary = tmp_path / 'vary.sgy'
     build_plain(vary, ns_override=[5, 5, 4])
     refuses(lambda: segy.open(vary).headers, 'varying ns',
             'varying trace lengths')
 
     ## format 4 (obsolete) and format 0.
-    f4 = tmp / 'f4.sgy'
+    f4 = tmp_path / 'f4.sgy'
     build_plain(f4, fmt=1)
     raw = bytearray(f4.read_bytes())
     raw[3224:3226] = struct.pack('>h', 4)
@@ -421,12 +421,12 @@ def test_refusals(tmp):
 
     ## vendor content in trace bytes 233-240 rides the thn rows
     ## verbatim and round-trips: every byte of the 240 has a row.
-    jt = tmp / 'junktrace.sgy'
+    jt = tmp_path / 'junktrace.sgy'
     jt_bytes = build_plain(jt, junk_trace_bytes=True)
     fj = segy.open(jt)
     check((fj.headers[:, 91] == 9 << 24).all(),
           'trace bytes 233-240 not carried in the thn rows')
-    jt_out = tmp / 'junktrace_out.sgy'
+    jt_out = tmp_path / 'junktrace_out.sgy'
     segy.write(jt_out, fj.data, headers=fj.headers, reel=fj.reel,
                text=fj.text_bytes)
     check(jt_out.read_bytes() == jt_bytes,
@@ -436,18 +436,18 @@ def test_refusals(tmp):
     ## carried and, supplied back, round-trips byte for byte; left
     ## out, the vendor bytes are zeroed (the named fields still
     ## rebuild the rest).
-    jr = tmp / 'junkreel.sgy'
+    jr = tmp_path / 'junkreel.sgy'
     jr_bytes = build_plain(jr, junk_reel_bytes=True)
     fr = segy.open(jr)
     check(fr.ntraces == 3, 'vendor reel bytes stopped the read')
     check(fr.binhdr_needed and fr.binhdr[150] == 7,
           'vendor reel bytes not flagged for carrying')
-    jr_out = tmp / 'junkreel_out.sgy'
+    jr_out = tmp_path / 'junkreel_out.sgy'
     segy.write(jr_out, fr.data, headers=fr.headers, reel=fr.reel,
                text=fr.text_bytes, binhdr=fr.binhdr)
     check(jr_out.read_bytes() == jr_bytes,
           'carried reel block did not round trip')
-    jr_out2 = tmp / 'junkreel_out2.sgy'
+    jr_out2 = tmp_path / 'junkreel_out2.sgy'
     segy.write(jr_out2, fr.data, headers=fr.headers, reel=fr.reel,
                text=fr.text_bytes)
     check(jr_out2.read_bytes() != jr_bytes
@@ -458,13 +458,13 @@ def test_refusals(tmp):
     ## bytes under a rev 0 declaration are vendor content and refuse
     ## nothing, and rev 2 interpretations never apply (the planted
     ## xhns is carried, not believed).
-    build_plain(tmp / 'trail.sgy', rev=(2, 0), trailer=1)
-    refuses(lambda: segy.open(tmp / 'trail.sgy'),
+    build_plain(tmp_path / 'trail.sgy', rev=(2, 0), trailer=1)
+    refuses(lambda: segy.open(tmp_path / 'trail.sgy'),
             'data trailer', 'trailer')
-    build_plain(tmp / 'mth.sgy', rev=(2, 0), maxtrh=1)
-    refuses(lambda: segy.open(tmp / 'mth.sgy'),
+    build_plain(tmp_path / 'mth.sgy', rev=(2, 0), maxtrh=1)
+    refuses(lambda: segy.open(tmp_path / 'mth.sgy'),
             'additional trace headers', 'additional')
-    r0_bytes = build_plain(tmp / 'rev0.sgy', rev=(0, 0), maxtrh=9,
+    r0_bytes = build_plain(tmp_path / 'rev0.sgy', rev=(0, 0), maxtrh=9,
                            stated_ntraces=777)
     raw = bytearray(r0_bytes)
     raw[3268:3272] = (362927).to_bytes(4, 'big')     # vendor "xhns"
@@ -472,13 +472,13 @@ def test_refusals(tmp):
     ## double and must come back byte for byte (the scalar-astype
     ## byte-order regression a real vendor file exposed).
     raw[3272:3280] = bytes.fromhex('0000059000e60aa2')
-    (tmp / 'rev0.sgy').write_bytes(bytes(raw))
-    f0 = segy.open(tmp / 'rev0.sgy')
+    (tmp_path / 'rev0.sgy').write_bytes(bytes(raw))
+    f0 = segy.open(tmp_path / 'rev0.sgy')
     check(f0.ntraces == 3 and f0.ns == 5 and not f0.rev2,
           'rev 0 file did not gate the rev 2 fields')
     check(f0.reel['xhns'] == 362927 and f0.reel['rmajor'] == 0,
           'vendor xhns bytes not carried in the reel dict')
-    out0 = tmp / 'rev0_out.sgy'
+    out0 = tmp_path / 'rev0_out.sgy'
     segy.write(out0, f0.data, headers=f0.headers, reel=f0.reel,
                text=f0.text_bytes)
     check(out0.read_bytes() == bytes(raw),
@@ -486,7 +486,7 @@ def test_refusals(tmp):
           'stamp or vendor xhns drifted)')
 
     ## a real rev 2 extended sample count is honoured.
-    big = tmp / 'rev2ns.sgy'
+    big = tmp_path / 'rev2ns.sgy'
     b2 = bytearray(build_plain(big, rev=(2, 0)))
     b2[3220:3222] = (0).to_bytes(2, 'big')           # hns = 0
     b2[3268:3272] = (5).to_bytes(4, 'big')           # xhns = 5
@@ -496,34 +496,34 @@ def test_refusals(tmp):
           'rev 2 xhns not honoured when declared')
 
     ## a stated trace count that disagrees with the file.
-    sn = tmp / 'stated.sgy'
+    sn = tmp_path / 'stated.sgy'
     build_plain(sn, rev=(2, 0), stated_ntraces=7)
     refuses(lambda: segy.open(sn), 'stated ntraces', 'states 7')
 
     ## writer refusals.
     f = segy.open(path)
-    refuses(lambda: segy.write(tmp / 'w.sgy', f.data,
+    refuses(lambda: segy.write(tmp_path / 'w.sgy', f.data,
                                headers=f.headers[:2], reel=f.reel),
             'table trace count', 'traces')
-    refuses(lambda: segy.write(tmp / 'w.sgy',
+    refuses(lambda: segy.write(tmp_path / 'w.sgy',
                                np.full((2, 3), 40000.0), fmt=3),
             'int16 overflow', 'outside')
-    refuses(lambda: segy.write(tmp / 'w.sgy',
+    refuses(lambda: segy.write(tmp_path / 'w.sgy',
                                np.float32([[np.nan, 1, 2]]), fmt=1),
             'nan into format 1', 'IBM')
-    refuses(lambda: segy.write(tmp / 'w.sgy', f.data,
+    refuses(lambda: segy.write(tmp_path / 'w.sgy', f.data,
                                reel={'nosuch': 1}),
             'unknown reel field', 'nosuch')
-    refuses(lambda: segy.write(tmp / 'w.sgy',
+    refuses(lambda: segy.write(tmp_path / 'w.sgy',
                                np.zeros((0, 5), dtype=np.float32)),
             'no traces', 'no traces')
 
 
-def test_fresh_write(tmp):
+def test_fresh_write(tmp_path):
     ## a fresh write with no table and no text: minimal headers, a
     ## generated textual header, rev 1 stamp, and a clean read-back.
     data = np.arange(12, dtype=np.float32).reshape(3, 4) / 7.0
-    path = tmp / 'fresh.sgy'
+    path = tmp_path / 'fresh.sgy'
     segy.write(path, data, reel={'hdt': 2000})
     f = segy.open(path)
     check(f.revision == (1, 0), 'fresh write is not stamped rev 1')
@@ -539,7 +539,7 @@ def test_fresh_write(tmp):
 
     ## int data defaults to format 2 and reads back exactly.
     idata = np.arange(-6, 6, dtype=np.int32).reshape(3, 4)
-    ipath = tmp / 'fresh_int.sgy'
+    ipath = tmp_path / 'fresh_int.sgy'
     segy.write(ipath, idata)
     g = segy.open(ipath)
     check(g.format == 2 and (g.data == idata).all(),
@@ -548,19 +548,19 @@ def test_fresh_write(tmp):
 
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
-        tmp = Path(td)
-        test_read_hand_built(tmp)
+        tmp_path = Path(td)
+        test_read_hand_built(tmp_path)
         test_ibm_known_words()
         test_ibm_round_trip_random()
         test_ibm_edges()
-        test_sedir(tmp)
-        test_round_trip_ibm(tmp)
-        test_round_trip_formats(tmp)
-        test_little_endian(tmp)
-        test_no_endian_tag_heuristic(tmp)
-        test_xtext(tmp)
-        test_refusals(tmp)
-        test_fresh_write(tmp)
+        test_sedir(tmp_path)
+        test_round_trip_ibm(tmp_path)
+        test_round_trip_formats(tmp_path)
+        test_little_endian(tmp_path)
+        test_no_endian_tag_heuristic(tmp_path)
+        test_xtext(tmp_path)
+        test_refusals(tmp_path)
+        test_fresh_write(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

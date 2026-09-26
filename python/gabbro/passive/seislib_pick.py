@@ -482,11 +482,12 @@ def extract_dispcurve(frequencies, corr_spectrum, dist, ref_curve,
                                         freqmin=freqmin, freqmax=freqmax,
                                         cmin=cmin, cmax=cmax, return_indexes=True)
     if len(zero_crossings) < 3:
-        return zero_crossings[:, :2] if len(zero_crossings) else np.zeros((0, 2)), np.zeros((0, 2))
+        return (zero_crossings[:, :2] if len(zero_crossings) else np.zeros((0, 2)),
+                np.zeros((0, 3)))
     w_axis = np.unique(zero_crossings[:, 0])
     w_axis = w_axis[(np.min(ref_curve[:, 0]) < w_axis) * (w_axis < np.max(ref_curve[:, 0]))]
     if len(w_axis) < 3:
-        return zero_crossings[:, :2], np.zeros((0, 2))
+        return zero_crossings[:, :2], np.zeros((0, 3))
     maxfreq = np.max(w_axis)
     crossings = np.column_stack((zero_crossings[:, :2], np.zeros(len(zero_crossings))))
     reference_curve_func = interp_extrap(ref_curve[:, 0], ref_curve[:, 1])
@@ -537,7 +538,7 @@ def extract_dispcurve(frequencies, corr_spectrum, dist, ref_curve,
     valid_range = np.where((logspaced_frequencies > np.min(w_axis)) *
                            (logspaced_frequencies < np.max(w_axis)))[0]
     if len(valid_range) == 0:
-        return zero_crossings[:, :2], np.zeros((0, 2))
+        return zero_crossings[:, :2], np.zeros((0, 3))
     idx0 = valid_range[0]
     idx1 = np.min([valid_range[-1] + 2, len(logspaced_frequencies)])
     logspaced_frequencies = logspaced_frequencies[idx0:idx1]
@@ -644,7 +645,7 @@ def extract_dispcurve(frequencies, corr_spectrum, dist, ref_curve,
     if len(picks_backup) * 2 > len(picks):
         picks = picks_backup
     picks = np.array(picks)
-    smooth_picks, smooth_picks_x = [], []
+    smooth_picks, smooth_picks_x, smooth_amp = [], [], []
     if (len(picks) > 3 and np.max(picks[:, 0]) - np.min(picks[:, 0]) >
             (np.max(w_axis) - np.min(w_axis)) / 8.):
         bad_pick_idx = []
@@ -667,7 +668,15 @@ def extract_dispcurve(frequencies, corr_spectrum, dist, ref_curve,
             smoothingpicks = picks_interpolated[keep]
             smooth_picks = running_mean(smoothingpicks, 7)[1:]
             smooth_picks_x = logspaced_frequencies[keep][1:]
+            ## the pick's kernel-density amplitude rides the same path.
+            ## it is already column 2 of picks (pick_velocity's maxamp,
+            ## which the threshold test uses); upstream drops it here and
+            ## two-station D6 asks for it back.
+            amp_interpolated = np.interp(logspaced_frequencies, picks_smoothed[:, 0],
+                                         picks_smoothed[:, 2], left=np.nan, right=np.nan)
+            smooth_amp = running_mean(amp_interpolated[keep], 7)[1:]
     if len(smooth_picks) < len(logspaced_frequencies) / 5.:
-        smooth_picks, smooth_picks_x = [], []
-    curve = np.column_stack((smooth_picks_x, smooth_picks)) if len(smooth_picks) else np.zeros((0, 2))
+        smooth_picks, smooth_picks_x, smooth_amp = [], [], []
+    curve = (np.column_stack((smooth_picks_x, smooth_picks, smooth_amp))
+             if len(smooth_picks) else np.zeros((0, 3)))
     return zero_crossings[:, :2], curve

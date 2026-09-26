@@ -70,7 +70,18 @@ def load_flow(file, workdir):
     spec = importlib.util.spec_from_file_location('gb_flowfile', path)
     mod  = importlib.util.module_from_spec(spec)
     sys.modules['gb_flowfile'] = mod
-    spec.loader.exec_module(mod)
+    ## compile the source ourselves rather than calling exec_module. the
+    ## loader validates its __pycache__ entry against the source's mtime
+    ## and size, so an edit that changes neither, a one-character change
+    ## made within the same second, runs the PREVIOUS flow: nothing
+    ## replans, nothing rebuilds, and nothing says so. that is the
+    ## silently-stale failure PLAN sect. 6.4 calls release-blocking,
+    ## reached above the engine rather than inside it, which is why the
+    ## adversarial suite cannot see it. get_source reads the file;
+    ## get_code is what consults the cache. a flow file is read once per
+    ## run, so the cache buys nothing and can cost a wrong run.
+    src = spec.loader.get_source('gb_flowfile')
+    exec(compile(src, str(path), 'exec'), mod.__dict__)
     build = getattr(mod, 'build', None)
     if not callable(build):
         raise SystemExit(f'{path} defines no build(f) function')

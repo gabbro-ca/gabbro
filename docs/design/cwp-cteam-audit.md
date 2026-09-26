@@ -8,14 +8,32 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
+**Updated 2026-09-25 10:48 MDT.**
+
 **The tree this audit describes is pinned at commit
-`49992cfdbd7a664f8b51a5a06d72100c421990dd`, branch `main`, dated
-2026-08-27.** Every path, line count and header quotation below is
-as of that commit. Recorded 2026-09-14 because the maintainer is
+`681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
+2026-09-21.** Every path, line count and header quotation below is
+as of that commit. The pin exists because the maintainer is
 considering a cleanup pass over the tree, and a cleanup would
 otherwise silently invalidate the rows. With the SHA pinned the
 cleanup can happen whenever he likes and the audit stays
 checkable.
+
+**Pin history.** The audit was pinned at
+`49992cfdbd7a664f8b51a5a06d72100c421990dd` (2026-08-27) from
+2026-09-14 until 2026-09-24. Everything above that SHA in this
+document was read at it, and moving the pin does not re-open any
+row: the three commits between the two pins touch nothing any
+existing row names. They are `1db9846` (2026-09-16, an empty
+`ahmedahmed/test.txt`), `dc49f6d` (2026-09-21, the whole of
+`m8r_specfem2d/`), and `6811150` (2026-09-21, a `.gitignore` line
+for `.DS_Store`). The pin moved because the second of those is
+real work by a new upstream author that the old pin made
+invisible, which is the failure mode a pin is supposed to prevent
+and, left alone, would have caused: the phase 12 modelling
+question was asked on 2026-09-24 against an audit that could not
+see the answer sitting in the tree. **Re-pin whenever an upstream
+author lands work, not only when the maintainer cleans up.**
 
 Two rules govern the order of work, both from `passive-suite.md`
 sect. 1:
@@ -38,8 +56,10 @@ sect. 1:
 ## Open items, consolidated
 
 Maintained as the single ledger so the state survives a lost
-conversation. Last reconciled 2026-09-14; the BHP/Ocelot picking
-work on Wendian was audited 2026-09-16 (its own section below).
+conversation. Last reconciled 2026-09-24; the BHP/Ocelot picking
+work on Wendian was audited 2026-09-16 and Ahmed Ahmed's
+`m8r_specfem2d/` bridge on 2026-09-24 (each its own section
+below).
 
 **Every one of the seven work streams now has a route.** Settled:
 `cullenyoung/` (phase 11), `hvsr/`, the xcorr line, the QC and
@@ -49,7 +69,14 @@ all: ANT, which the maintainer is building new.
 
 Every route is a literature route. **No code grant is required
 from any institution, and no file carrying a Madagascar header
-needs to be opened.** The institutional questions that dominated
+needs to be opened.** One code grant has nonetheless been given,
+unasked and personally rather than institutionally: Ahmed Ahmed
+consented on 2026-09-24 to his `m8r_specfem2d/` work being folded
+in under Apache-2.0. It changes no route above; it opens the
+eighth stream, phase 12's modelling bridge, described in the
+`m8r_specfem2d/` section at the end of this document. One of its
+files is held and two vendored SPECFEM decks are barred, and the
+pin has moved to see any of it at all. The institutional questions that dominated
 this audit on 2026-09-13 are all closed, and what remains is
 citation hygiene plus one licensing constraint on the ANT work
 (obspy is LGPL and barred).
@@ -79,7 +106,7 @@ citation hygiene plus one licensing constraint on the ANT work
    stands. Owed, on the adopted test: Daniel O'Connell (and
    whether the Garvey and others TLE authors join him), Cullen
    Young, Adesh Pandey, Madeleine Pels, Daniel Davis, Can Oren,
-   Cameron Powell. Citation only, confirmed 2026-09-14: Sjoerd
+   Cameron Powell, and Ahmed Ahmed, whose offer was **sent and accepted 2026-09-25**, the first of the eight to close. Citation only, confirmed 2026-09-14: Sjoerd
    de Ridder, Richard Krahenbuhl, Issa and others. No consent is
    owed to any of them; the offers are. Sending them is the
    maintainer's to do; the state lives in that document from now
@@ -785,7 +812,9 @@ here: the code is his, in his own repo.
 The README declares the derivation: a C/Madagascar port of Stage 1
 of the IDL workflow released as O'Connell (2026), Zenodo,
 doi:10.5281/zenodo.19929263, companion to O'Connell and Girard
-(2026, submitted to Seismica), on which the maintainer is a
+(2026), *Seismica* 5(2), doi:10.26443/seismica.v5i2.3013,
+**published 2026-09-10** (recorded as "submitted" until
+2026-09-25 10:38 MDT), on which the maintainer is a
 coauthor.
 
 **The Zenodo record is CC-BY-4.0** (verified at the record,
@@ -809,6 +838,23 @@ sect. 2(b)(2) states that patent and trademark rights are **not**
 licensed. So the Apache-2.0 patent grant covering this code comes
 from the gabbro contributor alone, never from the upstream author.
 Recommend adding CC-BY-4.0 to sect. 2 with that caveat attached.
+
+### The published band, for anyone reaching for this dataset
+
+Noted 2026-09-25. The companion paper is an assessment of what the
+2023 Kīlauea array can be used for, and it bounds one thing this
+project will care about when that dataset is a test asset: **the
+interferometry band is about 0.25 to 1.2 Hz**, on the best of its four
+station subsets (1,099 stations). The limits are wind rocking the
+surface-deployed nodes, which dominates the horizontals from 1 to 4 Hz,
+and volcanic tremor at 1 to 5 Hz. The other three subsets reach 10 Hz
+but for earthquake and active-source S-wave picking, not for
+interferometry.
+
+Do not confuse that with the WA DNR dispersion ceiling of about 5 Hz
+measured on 2026-09-25 (`gabbro_wa_timing/figs/compare_disp.md`):
+different array, different component, and a panel-coherence criterion
+rather than an H/V one. Neither is a sampling limit.
 
 ### The derivation is thinner than the README says
 
@@ -1941,3 +1987,247 @@ of 2026-09-15.** The thesis is Powell (2017) and the row is the
 confirmations, and the correction that `ndab` is the width in grid
 points of the Double Absorbing Boundary, not a damping parameter.
 It remains phase 11. Nothing further is owed here.
+
+## `m8r_specfem2d/`, scanned 2026-09-24
+
+Ahmed Ahmed's SPECFEM2D bridge, landed at `dc49f6d` on 2026-09-21,
+three weeks after the old pin and therefore invisible to every
+section above. Scanned 2026-09-24 when the maintainer asked where
+phase 12's modelling engine would come from. 2,739 source lines
+plus a 416-line reference `Par_file`. Also landed, at `1db9846`:
+`ahmedahmed/test.txt`, empty, a placeholder like `tugrul/` and
+nothing more.
+
+The directory name is misleading. It is a bridge that writes a
+SPECFEM deck, runs SPECFEM as a separate program, and converts the
+SEM output back to RSF. It is not an m8r module and it is not
+SPECFEM.
+
+### No source was read
+
+Sect. 1 rule 2 flags a headerless program that reads RSF on the
+same footing as a declared derivative, and every file here is
+headerless, so the scan stayed at metadata and import lines. What
+follows is from `find`, `wc`, `git log`, and a grep of import
+statements only.
+
+### Findings
+
+1. **No file imports the Madagascar Python API.** The `import
+   rsf_io as R` that appears throughout is Ahmed's own local
+   module `m8r/rsf_io.py`, not `rsf.api`. A first grep for
+   `import rsf` matched it as a substring and briefly suggested
+   otherwise; the per-file import listing corrects that.
+2. **`m8r/rsf_io.py` (347 lines) is standalone RSF I/O.** It
+   imports `io`, `os`, `re`, `sys` and numpy, nothing else. If its
+   provenance holds up it is the cleanest artifact in the whole
+   `CWP_CTEAM` tree: a dependency-free RSF reader and writer by a
+   consenting author.
+3. **The only Madagascar coupling in the package is
+   `from rsf.proj import *`** in `SConstruct` and
+   `example/SConstruct`. That is the GPL SCons layer, which gabbro
+   replaces with its own flow engine, so those two files have no
+   reason to cross.
+4. **No file carries any licence or copyright text.** Zero hits
+   for copyright, licence, GPL or SPDX across the package.
+5. **The risk parent here is SPECFEM, not m8r.** SPECFEM is
+   GPL-3.0, confirmed 2026-09-24 for `specfem2d`, `specfem3d` and
+   `specfem3d_globe`. Nothing in this package can be linked
+   against it, but nothing in this package tries to: it runs
+   SPECFEM at arm's length as a separate process, which is the
+   pattern the GPL permits and which `PLAN.md` sect. 1.4's
+   reasoning already blesses.
+
+### Ahmed's attestations, given in person 2026-09-24
+
+Given to the maintainer with Ahmed present, and relayed the same
+day:
+
+- **Relicensing consent: granted.** Ahmed consents to his work
+  being folded into gabbro under Apache-2.0. This is the first
+  code grant the audit has obtained from any upstream author, and
+  it is the only one the tree has needed so far.
+- **`rsf_io.py`: written from the published RSF format
+  description.** Asked and answered the same day: the ambiguous
+  "from the template" of the first telling means the published
+  format description, not m8r's I/O source and not a file in the
+  tree. Verdict A, and Open 1 closes. The consequence is in
+  "An independent RSF implementation" below.
+- **`sem_deck.py`: unknown.** Ahmed does not recall what he wrote
+  the deck writer against. **Ruled usable by the maintainer the
+  same day**, and the scan that followed the ruling found the
+  question was aimed at the wrong file. See below.
+
+### An independent RSF implementation, and how to use it
+
+`rsf_io.py` is now the only thing in reach that reads and writes
+RSF, was written from the published format description rather
+than from m8r, is 347 lines on stdlib and numpy alone, and comes
+with its author's Apache-2.0 grant. That makes it a genuine
+second opinion on `docs/specs/rsf-v1.md`, which PLAN sect. 4.1
+derived empirically from a corpus precisely because no
+independent implementation was available to check it against.
+Two implementations written from the same published description
+by different people, disagreeing, is the cheapest bug report the
+spec will ever get.
+
+**Use it as a differential test, not as a source for the spec
+text.** The valuable question is behavioural: given the corpus,
+do `gabbro.io.rsf` and `rsf_io.py` agree on every header field,
+`data_format` variant, and byte of payload, and where they differ,
+which one does a real `.rsf` file vindicate? That is a test, and
+it belongs beside the round-trip suite.
+
+**Done 2026-09-24.** `tests/io/crosscheck.py` gained a fourth
+direction, `--rsf-io`, local-only for the same reason `--corpus`
+is. Three implementations now read the same files: the C
+`libgb`, our Python reader, and this one. Across the 20 generated
+files and 86 real ones in four local corpora, **3,535 checks, no
+disagreement** about shape, origin, spacing, label, unit, or a
+byte of payload. Two differences did surface and neither is a
+defect in the format's reading:
+
+- **Ours distinguishes an absent `label2=` from `label2=""`**
+  (`None` against `''`); the third reader collapses both to `''`
+  and cannot express the difference. Ours is the stricter and the
+  better reading, and it is what `rsf-v1.md` should keep. The
+  comparison is made on content so the third reader is not asked
+  for something it cannot say.
+- **Our Python reader is lazy**, so `open()` parses the header and
+  a missing binary only raises at `.array`. A corpus file pointing
+  at a Wendian scratch path exposed it. Not a bug, but it means a
+  cross-implementation check must materialise the payload before
+  concluding anything, which the harness now does in both
+  directions.
+
+What must not happen is spec prose being rewritten to match
+`rsf_io.py`'s comments or naming. Ahmed wrote it from a published
+description we have not identified, which may be the Madagascar
+documentation page (Open 1), and PLAN sect. 7.4 gate 10 exists to
+stop m8r documentation phrasing entering `docs/` by exactly that
+kind of indirection. The code may inform our tests freely; the
+spec stays empirically derived.
+
+### `sem_deck.py` is cleared, and the risk was never in it
+
+645 lines that write SPECFEM `Par_file` decks, held on
+2026-09-24 as verdict C provisional because Ahmed could not
+recall what he wrote it against and SPECFEM is GPL-3.
+
+**Maintainer's ruling, 2026-09-24: usable.** The scan run
+immediately after that ruling supports it on the facts, which is
+worth recording, because a verdict that rests only on an
+instruction is a weak row for a document written to be read in
+discovery.
+
+**`sem_deck.py` embeds no SPECFEM text.** Its eight string
+literals over 200 characters are its own module docstring (3,108
+chars) and its own report and error strings. The code is Ahmed's
+own logic: layer analysis, a resolution report, Voigt averaging,
+wavelet resampling, and the geometry of the box. Nothing in it is
+a deck.
+
+**It patches, it does not generate.** Line 51 points `FLAT` at
+`oracle/fs_flat`, described in its own comment as "the Par_file /
+SOURCE templates every oracle patches". Line 522 reads
+`oracle/fs_flat/SOURCE`, line 541 reads `oracle/fs_flat/Par_file`,
+and `_setp` (line 78) substitutes a value for a named key in that
+text. The deck that comes out is upstream's file with numbers
+changed.
+
+So the copied expressive text, if there is any, is **entirely in
+the two `oracle/` files**, and the question the audit asked of
+`sem_deck.py` was aimed at the wrong target. Clearing the writer
+and barring the decks, which is where the rows stood an hour ago,
+would have left a tool that cannot run: the writer has no template
+of its own.
+
+### The `oracle/` decks: replace them, do not vendor or drop them
+
+`oracle/fs_flat/Par_file` is **211 comment lines against 125
+parameter lines**, 63 percent expressive text by line count, and
+`SOURCE` is the same shape at 57 lines. Parameter names and values
+are the functional, interoperable part and raise nothing; the
+comment blocks are the part a GPL-3 upstream owns, and `_setp`
+copies every one of them into every deck the tool emits. Vendoring
+them would put upstream's prose in our repository and in our
+users' output directories.
+
+Dropping them is not available either, for the reason above.
+
+**The route is to author our own base decks.** A `Par_file` is
+`key = value` lines; `_setp` keys on the names, not on anything
+around them, so a base deck we write ourselves, from the
+documented parameter list, with our own comments or none, works
+unchanged. The exposure then lives in one 416-line data file that
+we replace rather than tangled through 645 lines of logic, and it
+disappears from the output as well. This is perhaps a day of work
+and it is the whole of the licence problem on this stream.
+
+Verdicts for the two files stay **C, do not cross**, now meaning
+"replaced", not "abandoned".
+
+### Rows
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `m8r_specfem2d/m8r/rsf_io.py` | 347 | none | the published RSF format description, attested 2026-09-24 | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted 2026-09-24 |
+| `m8r_specfem2d/m8r/sem_deck.py` | 645 | none | none in the file; it patches the `oracle/` decks at runtime | Ahmed Ahmed, 2026-09-24 | **A, crosses** (maintainer's ruling 2026-09-24, and the scan agrees) | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/m8r/sem_io.py` | 179 | none | none found; local imports only | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/m8r/rsf_model.py` | 115 | none | none found; local imports only | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/m8r/Mspecfem2d.py` | 218 | none | none found; local imports only | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/m8r/Msem2rsf.py` | 61 | none | none found; local imports only | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/m8r/mfd_inputs.py` | 46 | none | none found; `math` only | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/selftest.py` | 703 | none | none found; local imports only | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/example/make_example.py` | 83 | none | none found | Ahmed Ahmed, 2026-09-24 | **A, crosses** | `original work.` | Apache-2.0 granted |
+| `m8r_specfem2d/oracle/fs_flat/Par_file` | 416 (211 comment, 125 parameter) | none | a SPECFEM deck; upstream example is the candidate parent | unattested | **C, replace** | n/a; gabbro authors its own base deck | grant does not reach it |
+| `m8r_specfem2d/oracle/fs_flat/SOURCE` | 57 | none | as above | unattested | **C, replace** | as above | as above |
+| `m8r_specfem2d/SConstruct`, `example/SConstruct` | 140 | none | `from rsf.proj import *`, the m8r SCons layer | n/a | **does not cross** | n/a | n/a |
+| `m8r_specfem2d/README.md`, `MANIFEST.md5` | n/a | none | n/a | n/a | reference only | n/a | n/a |
+| `ahmedahmed/test.txt` | 0 | n/a | n/a | n/a | empty, like `tugrul/` | n/a | n/a |
+
+`sem_deck.py` crossing is conditional on the base decks being
+replaced first: it does not run without them, and with upstream's
+it copies upstream's prose into every output. Every verdict A
+above is a statement that the file may cross, not that it should. The bridge gabbro actually wants is narrower than
+this package (see the ruling above), and phase 12 has not opened.
+
+### Open
+
+1. ~~Name the template.~~ **ANSWERED 2026-09-24: the published
+   RSF format description**, and the file names it precisely a
+   few lines further down. `rsf_io.py`'s own docstring cites
+   "DM13, m8r/README.md": Madagascar's README, plus a second
+   short-form citation to pin. **Verdict A is unchanged and the
+   reasoning is PLAN sect. 1.2 and Appendix A**: a format is not
+   copyrightable, program documentation describing one is not
+   source, and implementing RSF from a description of RSF is the
+   thing this project holds to be lawful or it has no premise.
+   What the citation does change is the strength of the sect. 7.4
+   gate 10 discipline recorded above. The third reader's
+   understanding of the format traces to m8r's README, so its
+   influence stops at our tests and never reaches
+   `docs/specs/rsf-v1.md`, which stays empirically derived from
+   the corpus. That is now a recorded constraint rather than a
+   precaution.
+2. ~~`sem_deck.py` stays held.~~ **RULED USABLE 2026-09-24 by the
+   maintainer**, and the scan run after the ruling found no
+   SPECFEM text in the file. Verdict A. What replaces it as an
+   open item: **author `Par_file` and `SOURCE` base decks of our
+   own**, from the documented parameter list, before the writer is
+   used for anything. Until that exists, the writer has no
+   template and the tool does not run.
+3. ~~The authorship offer.~~ **OFFERED AND ACCEPTED 2026-09-25.**
+   Added 2026-09-24 to
+   `docs/design/authorship-offers.md`, on the 2026-09-14 trigger:
+   we have held and now read his unpublished code. His
+   relicensing consent, unlike everyone else's, is already given;
+   the offer is still owed. His publication list is unpinned and
+   is the one thing that row still needs.
+4. **Phase 12's shape is not decided here.** This section records
+   what exists and on what terms. The modelling-engine question,
+   including whether gabbro calls SPECFEM at all, needs its own
+   ADR, and the maintainer paused that work on 2026-09-24.
+5. **The 3-D case is in progress** with Jeff and Ahmed and is not
+   in the tree at this pin. It gets its own rows when it lands,
+   under the re-pin rule at the top of this document.
