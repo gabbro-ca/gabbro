@@ -1,8 +1,9 @@
-% Updated 2026-09-26 09:46 MDT. A draft for the maintainers; see README.md.
-% Every field below is taken from the repository: tools/*/tool.toml
-% references, docs/specs/*.md, PLAN.md, NOTICE, and third_party manifests,
-% and the passive sibling's tool.toml files. A field the repository does not
-% supply is omitted, and README.md lists every such gap.
+% Updated 2026-09-26 11:57 MDT. A draft for the maintainers; see README.md.
+% Entries were first drawn from the repository (tools/*/tool.toml references,
+% docs/specs/*.md, PLAN.md, NOTICE, third_party manifests, and the passive
+% sibling's tool.toml files), then completed and checked against publisher,
+% DOI-registry, standards-body, and upstream-repository records. The one
+% entry that could not be checked externally carries an UNVERIFIED comment.
 
 @misc{madagascar,
   title  = {Madagascar},
@@ -10,32 +11,59 @@
 }
 
 @article{fomel2013,
-  author  = {Fomel and others},
+  author  = {Fomel, S. and Sava, P. and Vlad, I. and Liu, Y. and Bashkardin, V.},
+  title   = {{Madagascar}: open-source software project for multidimensional data analysis and reproducible computational experiments},
   journal = {Journal of Open Research Software},
-  year    = {2013}
+  year    = {2013},
+  volume  = {1},
+  number  = {1},
+  pages   = {e8},
+  doi     = {10.5334/jors.ag}
 }
 
-@misc{slurm,
-  title = {{SLURM}},
-  note  = {Citation to be supplied by the maintainers}
+% SchedMD's FAQ recommends this paper for citing Slurm. The original
+% description is Yoo, Jette and Grondona (2003), LNCS 2862, 44--60,
+% doi:10.1007/10968987_3.
+@inproceedings{slurm,
+  author    = {Jette, M. A. and Wickberg, T.},
+  title     = {Architecture of the {Slurm} Workload Manager},
+  booktitle = {Job Scheduling Strategies for Parallel Processing ({JSSPP} 2023)},
+  editor    = {Klus{\'a}{\v{c}}ek, D. and Corbal{\'a}n, J. and Rodrigo, G. P.},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {14283},
+  pages     = {3--23},
+  publisher = {Springer},
+  address   = {Cham},
+  year      = {2023},
+  doi       = {10.1007/978-3-031-43943-8_1}
 }
 
-@misc{numpy,
-  title = {{NumPy}},
-  note  = {Citation to be supplied by the maintainers}
+@article{numpy,
+  author  = {Harris, C. R. and Millman, K. J. and van der Walt, S. J. and Gommers, R. and Virtanen, P. and Cournapeau, D. and Wieser, E. and Taylor, J. and Berg, S. and Smith, N. J. and Kern, R. and Picus, M. and Hoyer, S. and van Kerkwijk, M. H. and Brett, M. and Haldane, A. and del R{\'\i}o, J. F. and Wiebe, M. and Peterson, P. and G{\'e}rard-Marchant, P. and Sheppard, K. and Reddy, T. and Weckesser, W. and Abbasi, H. and Gohlke, C. and Oliphant, T. E.},
+  title   = {Array programming with {NumPy}},
+  journal = {Nature},
+  year    = {2020},
+  volume  = {585},
+  number  = {7825},
+  pages   = {357--362},
+  doi     = {10.1038/s41586-020-2649-2}
 }
 
 @misc{pocketfft,
   author = {Reinecke, Martin},
-  title  = {pocketfft},
+  title  = {{PocketFFT}},
   year   = {2019},
   url    = {https://gitlab.mpcdf.mpg.de/mtr/pocketfft},
   note   = {BSD-3-Clause; branch master, commit 81d171a6d5562e3aaa2c73489b70f564c633ff81}
 }
 
 @misc{zarr,
-  title = {Zarr v3 specification},
-  url   = {https://zarr-specs.readthedocs.io/}
+  author = {{Zarr core development team}},
+  editor = {Miles, A. and Striebel, J. and Maitin-Shepard, J.},
+  title  = {Zarr core specification (version 3.0)},
+  year   = {2023},
+  url    = {https://zarr-specs.readthedocs.io/en/latest/v3/core/v3.0.html},
+  note   = {Adopted through ZEP0001, accepted 15 May 2023; CC-BY-3.0}
 }
 
 @article{barry1975,
@@ -44,21 +72,31 @@
   journal = {Geophysics},
   year    = {1975},
   volume  = {40},
-  pages   = {344--352}
+  number  = {2},
+  pages   = {344--352},
+  doi     = {10.1190/1.1440530}
 }
 
 @techreport{norris2002,
-  editor      = {Norris, M. W. and Faichney, A. K.},
+  author      = {{SEG Technical Standards Committee}},
   title       = {{SEG Y} rev 1 Data Exchange format},
-  institution = {SEG Technical Standards Committee},
-  year        = {2002}
+  institution = {Society of Exploration Geophysicists},
+  type        = {Technical standard, Release 1.0},
+  month       = may,
+  year        = {2002},
+  note        = {M. W. Norris and A. K. Faichney, eds.},
+  url         = {https://seg.org/wp-content/uploads/2025/11/seg_y_rev1.pdf}
 }
 
 @techreport{hagelund2017,
-  editor      = {Hagelund, R. and Levin, S. A.},
-  title       = {{SEG-Y} revision 2.0 Data Exchange format},
-  institution = {SEG Technical Standards Committee},
-  year        = {2017}
+  author      = {{SEG Technical Standards Committee}},
+  title       = {{SEG-Y\_r2.0}: {SEG-Y} revision 2.0 Data Exchange format},
+  institution = {Society of Exploration Geophysicists},
+  type        = {Technical standard},
+  month       = jan,
+  year        = {2017},
+  note        = {R. Hagelund and S. A. Levin, eds.},
+  url         = {https://seg.org/wp-content/uploads/2025/11/seg_y_rev2_0_mar2017.pdf}
 }
 
 @phdthesis{girard2019,
@@ -117,6 +155,7 @@
   author    = {Park, C. B. and Miller, R. D. and Xia, J.},
   title     = {Imaging dispersion curves of surface waves on multi-channel record},
   booktitle = {SEG Technical Program Expanded Abstracts},
+  publisher = {Society of Exploration Geophysicists},
   year      = {1998},
   pages     = {1377--1380},
   doi       = {10.1190/1.1820161}
@@ -125,14 +164,16 @@
 @article{aki1957,
   author  = {Aki, K.},
   title   = {Space and time spectra of stationary stochastic waves, with special reference to microtremors},
-  journal = {Bulletin of the Earthquake Research Institute},
+  journal = {Bulletin of the Earthquake Research Institute, University of Tokyo},
   year    = {1957},
   volume  = {35},
-  pages   = {415--456}
+  number  = {3},
+  pages   = {415--456},
+  doi     = {10.15083/0000033938}
 }
 
 @article{kastle2016,
-  author  = {K{\"a}stle, E. and Soomro, R. and Weemstra, C. and Boschi, L. and Meier, T.},
+  author  = {K{\"a}stle, E. D. and Soomro, R. and Weemstra, C. and Boschi, L. and Meier, T.},
   title   = {Two-receiver measurements of phase velocity: cross-validation of ambient-noise and earthquake-based observations},
   journal = {Geophysical Journal International},
   year    = {2016},
@@ -160,7 +201,8 @@
   year    = {1999},
   volume  = {104},
   number  = {B11},
-  pages   = {25567--25594}
+  pages   = {25567--25594},
+  doi     = {10.1029/1999JB900166}
 }
 
 @article{paige1982,
@@ -170,7 +212,8 @@
   year    = {1982},
   volume  = {8},
   number  = {1},
-  pages   = {43--71}
+  pages   = {43--71},
+  doi     = {10.1145/355984.355989}
 }
 
 @article{hansen1992,
@@ -180,12 +223,15 @@
   year    = {1992},
   volume  = {34},
   number  = {4},
-  pages   = {561--580}
+  pages   = {561--580},
+  doi     = {10.1137/1034115}
 }
 
+% UNVERIFIED: no public record found. Report number (e.g. CWP-xxxx), URL,
+% and the "freg" spelling in the file name still to be confirmed.
 @techreport{shragge2026,
   author      = {Shragge, J.},
-  title       = {Msraytomofd\_freg.c: 2-D straight-ray surface-wave phase velocity tomography with {Laplacian} smoothing and per-frequency {L}-curve regularisation},
+  title       = {Msraytomofd\_freg.c: {2-D} straight-ray surface-wave phase velocity tomography with {Laplacian} smoothing and per-frequency {L}-curve regularisation},
   institution = {Center for Wave Phenomena},
   type        = {Technical report},
   month       = apr,
@@ -199,7 +245,8 @@
   year    = {1982},
   volume  = {70},
   number  = {9},
-  pages   = {1055--1096}
+  pages   = {1055--1096},
+  doi     = {10.1109/PROC.1982.12433}
 }
 
 @article{nakamura1989,
@@ -219,21 +266,27 @@
   year    = {1998},
   volume  = {88},
   number  = {1},
-  pages   = {228--241}
+  pages   = {228--241},
+  doi     = {10.1785/BSSA0880010228}
 }
 
 @misc{oconnell2026code,
-  author    = {O'Connell, D. R. H.},
-  title     = {{HVSR} code for 2023 {Kilauea} horizontal-component signal/noise assessment of a large three-component nodal array},
-  publisher = {Zenodo},
-  year      = {2026},
-  doi       = {10.5281/zenodo.19929263},
-  note      = {CC-BY-4.0}
+  author       = {O'Connell, D. R. H.},
+  title        = {{HVSR} code for 2023 {K{\=\i}lauea} horizontal-component signal/noise assessment of a large three-component nodal array},
+  howpublished = {Zenodo},
+  version      = {v1},
+  month        = apr,
+  year         = {2026},
+  doi          = {10.5281/zenodo.19929263},
+  url          = {https://zenodo.org/records/19929263},
+  note         = {Software, version v1; CC-BY-4.0}
 }
 
+% Checked against the published article's first page; not yet indexed by
+% web search as of this update.
 @article{oconnell2026,
   author  = {O'Connell, D. R. H. and Girard, A. J.},
-  title   = {2023 {Kilauea} horizontal-component signal/noise assessment of a large three-component nodal array},
+  title   = {2023 {K{\=\i}lauea} horizontal-component signal/noise assessment of a large three-component nodal array},
   journal = {Seismica},
   year    = {2026},
   volume  = {5},
