@@ -440,8 +440,11 @@ check "agc streams it with a window on axis 2, a few traces held" \
 check "eventmask streams a pipe past any address space, a window at a time" \
     "1 began eventmask: the input ended early" \
     "$(streams 1000,1000,2000000000 "$GB"eventmask len=0 pct=25 ramp=0)"
+check "deburst streams a pipe past any address space, a block of traces at a time" \
+    "1 began deburst: the input ended early" \
+    "$(streams 1000,2000000000,1000 "$GB"deburst domain=time thresh=0.5)"
 else
-    skips=$((skips + 5))
+    skips=$((skips + 6))
 fi
 
 # a shape whose product overflows int64 is a refusal before the output

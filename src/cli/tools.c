@@ -754,8 +754,9 @@ static const char desc_deburst[] =
     "magnitude of the trace's real-to-complex spectrum, gains each bin,\n"
     "and transforms back with the phase untouched; one pass is exact\n"
     "there, and niter= is ignored. domain= must be given. Axis 1\n"
-    "needs at least two samples. The whole input is held in memory.\n"
-    "Float data only; run dd first for anything else.\n";
+    "needs at least two samples. Traces stream through a block at\n"
+    "a time, so the input may be larger than memory. Float data\n"
+    "only; run dd first for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",

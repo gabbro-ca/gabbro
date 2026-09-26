@@ -39,6 +39,8 @@
 #include "pocketfft/pocketfft.h"
 #include "tools.h"
 
+#define CHUNK 65536     /* floats a block of traces fills, at least one trace */
+
 enum { DOMAIN_TIME, DOMAIN_FREQ };
 enum { CLIP_HARD, CLIP_SOFT };
 
@@ -230,7 +232,7 @@ int gb_tool_deburst(int argc, char **argv)
     rfft_plan   rplan   = NULL;
     const char *dom, *clips, *back;
     double      pct, thr, tol, ratio;
-    int         domain, has_thr, niter, nin, clip, rect, local;
+    int         domain, has_thr, niter, nin, clip, rect, local, nblk;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
@@ -358,8 +360,13 @@ int gb_tool_deburst(int argc, char **argv)
         rc = fail_msg("the input holds nothing to deburst");
         goto done;
     }
-    ntr     = total / nin;
-    data    = malloc((size_t)total * sizeof *data);
+    /* a block of traces at a time, every trace on its own */
+    ntr  = total / nin;
+    nblk = CHUNK / nin;
+    if (nblk > ntr) nblk = (int)ntr;
+    if (nblk < 1)   nblk = 1;
+
+    data    = malloc((size_t)nblk * (size_t)nin * sizeof *data);
     cx      = malloc((size_t)nin * 2 * sizeof *cx);
     env     = malloc((size_t)nin * sizeof *env);
     scratch = malloc((size_t)nin * sizeof *scratch);
@@ -372,36 +379,43 @@ int gb_tool_deburst(int argc, char **argv)
         goto done;
     }
 
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("deburst", &e); goto done; }
-    if (got < (ssize_t)total) {
-        rc = fail_msg("the input ended early");
-        goto done;
-    }
-
-    for (tr = 0; tr < ntr; tr++) {
-        float *trace = data + tr * nin;
-        int    st;
-
-        if (domain == DOMAIN_TIME)
-            st = deburst_time(cplan, trace, nin, has_thr, thr, pct, clip,
-                              niter, tol, cx, env, scratch);
-        else
-            st = deburst_freq(rplan, trace, nin, has_thr, thr, pct, clip,
-                              rect, ratio, cx, env, thrs, scratch);
-        if (st != 0) {
-            rc = fail_msg("the transform failed (out of memory)");
-            goto done;
-        }
-    }
-
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("deburst", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("deburst"), &a, 1, &e) != 0 ||
-        gb_copy_meta(in, out, &e) != 0 ||
-        gb_write_floats(out, data, (size_t)total, &e) < 0) {
+        gb_copy_meta(in, out, &e) != 0) {
         rc = gbcli_fail("deburst", &e);
         goto done;
+    }
+
+    for (tr = 0; tr < ntr; tr += nblk) {
+        const int nb = ntr - tr < nblk ? (int)(ntr - tr) : nblk;
+        int       b;
+
+        got = gb_read_floats(in, data, (size_t)nb * (size_t)nin, &e);
+        if (got < 0) { rc = gbcli_fail("deburst", &e); goto done; }
+        if (got < (ssize_t)nb * nin) {
+            rc = fail_msg("the input ended early");
+            goto done;
+        }
+        for (b = 0; b < nb; b++) {
+            float *trace = data + (size_t)b * (size_t)nin;
+            int    st;
+
+            if (domain == DOMAIN_TIME)
+                st = deburst_time(cplan, trace, nin, has_thr, thr, pct, clip,
+                                  niter, tol, cx, env, scratch);
+            else
+                st = deburst_freq(rplan, trace, nin, has_thr, thr, pct, clip,
+                                  rect, ratio, cx, env, thrs, scratch);
+            if (st != 0) {
+                rc = fail_msg("the transform failed (out of memory)");
+                goto done;
+            }
+        }
+        if (gb_write_floats(out, data, (size_t)nb * (size_t)nin, &e) < 0) {
+            rc = gbcli_fail("deburst", &e);
+            goto done;
+        }
     }
 
 done:
