@@ -27,8 +27,8 @@ wrong sign when two distinct stations share one coordinate, because
 atan2(0, 0) = 0 for both orders and the swap does not turn the
 azimuth by 180 degrees as the involution assumes (spec sect. 4).
 also: the pair azimuth of a coincident pair defaults to east with
-no message. exits 0 when sym=y equals sym=n on every block, 1 when
-any block differs.
+no message. exits 0 when sym=y equals sym=n on every block, or when
+both runs refuse the coincident pair by name; 1 otherwise.
 '''
 import argparse
 from pathlib import Path
@@ -103,8 +103,13 @@ def main():
         gb.write(f'{nm}.rsf', X, ax, fmt='native_complex', keys={'fft1_n': ntime})
     recs = np.array([[0.0, 0.0], [0.0, 0.0], [100.0, 50.0]], dtype='=f4')
     gb.write('recs.rsf', recs, [gb.axis(2, 1.0, 0.0, None, 'm'), gb.axis(nr)])
-    gb.run('xcorr', 'N.rsf', 'E.rsf', 'Z.rsf', 'rotate=y', 'recs=recs.rsf', 'out=cn.rsf', 'sym=n', 'device=cpu', passive=True)
-    gb.run('xcorr', 'N.rsf', 'E.rsf', 'Z.rsf', 'rotate=y', 'recs=recs.rsf', 'out=cy.rsf', 'sym=y', 'device=cpu', passive=True)
+    rn, en = gb.run('xcorr', 'N.rsf', 'E.rsf', 'Z.rsf', 'rotate=y', 'recs=recs.rsf', 'out=cn.rsf', 'sym=n', 'device=cpu', passive=True)
+    ry, ey = gb.run('xcorr', 'N.rsf', 'E.rsf', 'Z.rsf', 'rotate=y', 'recs=recs.rsf', 'out=cy.rsf', 'sym=y', 'device=cpu', passive=True)
+    ## a refusal of the coincident pair under both sym= settings is the
+    ## other correct outcome: no block can then carry the wrong sign.
+    if rn != 0 or ry != 0:
+        ok = rn != 0 and ry != 0 and 'one point' in en and 'one point' in ey
+        return verdict(ok, f'xcorr rotate=y, stations 0 and 1 coincident: sym=n rc {rn}, sym=y rc {ry}, stderr {en!r}')
     cn, _ = gb.read('cn.rsf')
     cy, _ = gb.read('cy.rsf')
     names = [i + j for i in 'RTZ' for j in 'RTZ']
