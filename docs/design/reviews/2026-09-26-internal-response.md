@@ -13,7 +13,7 @@ maintainer's 32 rulings are its sect. 9a and are summarized in sect. 8
 here.
 
 We state the result first. Of the review's 127 finding scripts, 126
-exit 0 on the trees as they stand at 12:45 MDT today. The one that
+exit 0 on the trees as they stand at 12:50 MDT today. The one that
 does not, n07, is `pickdisp`'s tier 2 walk on the 10.5 km pair of the
 $J_0$ synthetic, and it is open (sect. 6). Both `main` branches are
 green in ci.
@@ -34,10 +34,10 @@ green in ci.
   tag pushes, so the maintainer creates it. Against that commit the branch
   passes `make WERROR=1`, `check`, `test`, `examples` (7 run) and
   `exampleflows` (3 run).
-- **The review scripts.** We ran all 127 at 12:45 MDT: the engine,
-  tool and boundary scripts against gabbro `2785d74`, and the numerics
-  scripts against that core with gabbro-passive `aa33f03` built
-  against it. c03 and c04 exit 0 against passive `main` and against
+- **The review scripts.** We ran all 127 between 12:49 and 12:50
+  MDT: the engine, tool and boundary scripts against gabbro `2785d74`,
+  and the numerics scripts against that core with gabbro-passive
+  `aa33f03` built against it. c03 and c04 exit 0 against passive `main` and against
   the branch.
 
 ## 2. The three things to fix first (review sect. 6)
