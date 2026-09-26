@@ -211,6 +211,36 @@ def test_smooth(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'smooth {" ".join(args)} matches numpy', ok, detail)
 
+    ## independent of the reflection map above (the 2026-09-26 review's
+    ## F05): an interior impulse comes out as the analytic triangle
+    ## (r - |i - 10|)/r^2, the sum is conserved whatever the box's reach,
+    ## and a constant stays itself
+    imp = np.zeros((1, 21), dtype='=f4')
+    imp[0, 10] = 1.0
+    srci = work / 'sm_imp.rsf'
+    write_input(srci, imp, [rsf.Axis(21, 1.0, 0.0, None, None),
+                            rsf.Axis(1, 1.0, 0.0, None, None)])
+    out = work / 'sm_imp_out.rsf'
+    for rr in (2, 3, 5):
+        p = run(build, 'smooth', f'rect1={rr}', srci, out=out)
+        tri = np.array([(rr - abs(i - 10)) / rr ** 2 if abs(i - 10) < rr else 0.0
+                        for i in range(21)])
+        got = read_output(out).reshape(-1) if p.returncode == 0 else None
+        check(f'smooth rect1={rr} F05 an impulse is the analytic triangle',
+              got is not None and np.abs(got - tri).max() < 1e-6,
+              p.stderr if got is None else f'{np.abs(got - tri).max():.2e}')
+    p = run(build, 'smooth', 'rect1=40', srci, out=out)
+    check('smooth rect1=40 F05 conserves the sum past the trace\'s length',
+          p.returncode == 0 and abs(float(read_output(out).sum()) - 1.0) < 1e-6,
+          p.stderr)
+    write_input(srci, np.full((1, 21), 2.0, dtype='=f4'),
+                [rsf.Axis(21, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)])
+    p = run(build, 'smooth', 'rect1=40', srci, out=out)
+    check('smooth rect1=40 F05 keeps a constant',
+          p.returncode == 0 and np.abs(read_output(out) - 2.0).max() < 1e-6, p.stderr)
+    p = run(build, 'smooth', 'rect1=3', 'repeat=0', srci, out=out)
+    check('smooth F05 refuses repeat=0', p.returncode != 0)
+
 
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
@@ -1036,6 +1066,38 @@ def test_taper(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'taper {" ".join(args)} matches numpy', ok, detail)
 
+    ## independent of the loop above (the 2026-09-26 review's F01): the
+    ## stated window evaluated from the index alone at every sample of a
+    ## trace of ones, u = (i + 1)/(L + 1) and sin^2(pi u/2) or u, each end
+    ## on its own, L up to the trace's length
+    ones = np.ones((1, 9), dtype='=f4')
+    srco = work / 'tp_ones.rsf'
+    write_input(srco, ones, [rsf.Axis(9, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    out = work / 'tp_ones_out.rsf'
+    worst, bad = 0.0, []
+    for L in (1, 3, 5, 8, 9):
+        u = np.arange(1, L + 1) / (L + 1)
+        for typ in ('hann', 'linear'):
+            ramp = u if typ == 'linear' else np.sin(np.pi * u / 2) ** 2
+            for beg, end in ((True, True), (True, False), (False, True)):
+                w = np.ones(9)
+                if beg:
+                    w[:L] *= ramp
+                if end:
+                    w[9 - L:] *= ramp[::-1]
+                p = run(build, 'taper', f'len1={L}', f'type={typ}',
+                        f'beg={"y" if beg else "n"}', f'end={"y" if end else "n"}',
+                        srco, out=out)
+                if p.returncode != 0:
+                    bad.append(f'L={L} {typ} {beg} {end}: {p.stderr.strip()}')
+                    continue
+                worst = max(worst, float(np.abs(read_output(out).reshape(-1) - w).max()))
+    check('taper F01 matches the analytic window at every sample, 30 cases',
+          not bad and worst < 1e-6, f'{bad[:2]} max diff {worst:.2e}')
+    p = run(build, 'taper', 'len1=10', srco, out=out)
+    check('taper F01 refuses len1= past the trace', p.returncode != 0)
+
 
 ## ---- agc -----------------------------------------------------------
 ## the sliding rms against a numpy construction from prefix sums,
@@ -1092,6 +1154,33 @@ def test_agc(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'agc {" ".join(args)} matches numpy', ok, detail)
+
+    ## independent of the prefix sums above (the 2026-09-26 review's F04):
+    ## a step of 2 after five zeros under rect1=3, by hand as the
+    ## description reads, each sample over the rms of the samples present
+    ## within two of it; all zeros stay zero; a window past the trace refuses
+    step = np.zeros((1, 10), dtype='=f4')
+    step[0, 5:] = 2.0
+    srcs = work / 'agc_step.rsf'
+    write_input(srcs, step, [rsf.Axis(10, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    hand = []
+    for i in range(10):
+        lo, hi = max(0, i - 2), min(9, i + 2)
+        ss = float((step[0, lo:hi + 1].astype('=f8') ** 2).sum())
+        hand.append(0.0 if ss == 0 else step[0, i] / np.sqrt(ss / (hi - lo + 1)))
+    out = work / 'agc_step_out.rsf'
+    p = run(build, 'agc', 'rect1=3', srcs, out=out)
+    check('agc rect1=3 F04 on a step is the hand rms',
+          p.returncode == 0 and np.abs(read_output(out).reshape(-1) - hand).max() < 1e-6,
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)} vs {np.round(hand, 4)}')
+    write_input(srcs, np.zeros((1, 10), dtype='=f4'),
+                [rsf.Axis(10, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)])
+    p = run(build, 'agc', 'rect1=3', srcs, out=out)
+    check('agc F04 leaves an all-zero trace zero',
+          p.returncode == 0 and np.all(read_output(out) == 0.0), p.stderr)
+    p = run(build, 'agc', 'rect1=6', srcs, out=out)
+    check('agc F04 refuses a window of 11 on 10 samples', p.returncode != 0)
 
 
 ## ---- gain ----------------------------------------------------------
@@ -1250,6 +1339,27 @@ def test_mutter(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'mutter {" ".join(args)} matches numpy', ok, detail)
+
+    ## independent of the construction above (the 2026-09-26 review's F23):
+    ## ones at 0.1 s on offsets 0 and 100 m, t0=0.2 slope=0.001 tlen=0.3,
+    ## the ramp (t - t0 - slope x)/tlen clipped to [0, 1] written out, and
+    ## the sharp mute's step at t0
+    ones = np.ones((2, 10), dtype='=f4')
+    srcm = work / 'mt_ones.rsf'
+    write_input(srcm, ones, [rsf.Axis(10, 0.1, 0.0, 'Time', 's'),
+                             rsf.Axis(2, 100.0, 0.0, 'Offset', 'm')])
+    out = work / 'mt_ones_out.rsf'
+    tt = 0.1 * np.arange(10)
+    want = np.stack([np.clip((tt - 0.2 - 0.001 * xo) / 0.3, 0.0, 1.0) for xo in (0.0, 100.0)])
+    p = run(build, 'mutter', 't0=0.2', 'slope=0.001', 'tlen=0.3', srcm, out=out)
+    check('mutter F23 the taper is the clipped ramp from t0 + slope x',
+          p.returncode == 0 and np.allclose(read_output(out), want, atol=1e-6),
+          p.stderr if p.returncode else repr(read_output(out)))
+    p = run(build, 'mutter', 't0=0.2', srcm, out=out)
+    check('mutter F23 with no tlen= steps from zero to one at t0',
+          p.returncode == 0 and np.array_equal(read_output(out)[0],
+                                               [0, 0, 1, 1, 1, 1, 1, 1, 1, 1]),
+          p.stderr if p.returncode else repr(read_output(out)[0]))
 
 
 ## ---- resamp --------------------------------------------------------
@@ -1645,6 +1755,30 @@ def bandpass_ref_h(f, flo=None, fhi=None, nlo=4, nhi=4):
     return h
 
 
+def bin_tone_case(build, work, tool, cases):
+    '''the 2026-09-26 review's F02: a cosine on bin k of a 512-sample
+    trace at 4 ms is periodic in the window, so circular and linear
+    filtering agree and the output bin's amplitude is the response at
+    that frequency; cases is [(args, response)]. returns the worst
+    deviation over the tones at bins 10, 40, 100 and 200.'''
+    n, d = 512, 0.004
+    t = np.arange(n) * d
+    src = work / f'{tool}_tone.rsf'
+    out = work / f'{tool}_tone_out.rsf'
+    worst = 0.0
+    for k in (10, 40, 100, 200):
+        fk = k / (n * d)
+        write_input(src, np.cos(2 * np.pi * fk * t)[None, :].astype('=f4'),
+                    [rsf.Axis(n, d, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None)])
+        for args, resp in cases:
+            p = run(build, tool, *args, src, out=out)
+            if p.returncode != 0:
+                return float('inf')
+            y = read_output(out).reshape(-1).astype('=f8')
+            worst = max(worst, abs(2 * np.abs(np.fft.rfft(y)[k]) / n - resp(fk)))
+    return worst
+
+
 def drift_case(build, work, tool, args, resp):
     '''noise on a drift from 0 to 5 counts, 4096 samples at 4 ms: the
     linear convolution with resp (a transform 256 traces long) and the
@@ -1716,6 +1850,15 @@ def test_bandpass(build, work):
         check('bandpass 3.4 the default is circular: the start bursts past the filtered rms',
               np.abs(got_circ - lin)[:425].max() > rms,
               f'{np.abs(got_circ - lin)[:425].max() / rms:.2f} rms')
+    ## independent of bandpass_ref's transcription (F02): bin tones against
+    ## the Butterworth magnitude at their frequency, three designs
+    worst = bin_tone_case(build, work, 'bandpass', [
+        (['flo=10'], lambda f: 1 / np.sqrt(1 + (10 / f) ** 8)),
+        (['fhi=40'], lambda f: 1 / np.sqrt(1 + (f / 40) ** 8)),
+        (['flo=10', 'fhi=60', 'nlo=2', 'nhi=8'],
+         lambda f: 1 / np.sqrt(1 + (10 / f) ** 4) / np.sqrt(1 + (f / 60) ** 16))])
+    check('bandpass F02 bin tones come out at the analytic response',
+          worst < 1e-6, f'max deviation {worst:.2e}')
 
 
 ## ---- filter --------------------------------------------------------
@@ -1771,6 +1914,13 @@ def test_filter(build, work):
         check('filter 3.4 the default is circular: the start bursts past the filtered rms',
               np.abs(got_circ - lin)[:425].max() > rms,
               f'{np.abs(got_circ - lin)[:425].max() / rms:.2f} rms')
+    ## independent of the interp transcription above (F02): bin tones
+    ## against the trapezoid at their frequency
+    worst = bin_tone_case(build, work, 'filter', [
+        (['f=5,10,40,50', 'a=0,1,1,0'],
+         lambda f: np.interp(f, [5, 10, 40, 50], [0, 1, 1, 0]))])
+    check('filter F02 bin tones come out at the analytic response',
+          worst < 1e-6, f'max deviation {worst:.2e}')
 
 
 ## ---- envelope ------------------------------------------------------
@@ -2677,6 +2827,35 @@ def test_eventmask(build, work):
             out=out)
     check('eventmask refuses pct+ramp of 100', p.returncode != 0, p.stderr)
 
+    ## independent of eventmask_ref's chain (the 2026-09-26 review's F06):
+    ## four bin tones whose amplitude steps to 4 over samples 400 to 500
+    ## and to 2.5 over 650 to 800. the envelope is the amplitude away from
+    ## the steps, so with pct=10 ramp=10 the top block is zeroed, the
+    ## middle one kept (the percentiles counted by hand put it under the
+    ## ramp), and the quiet stretches left at one
+    n1e, de = 1000, 0.01
+    tte = np.arange(n1e) * de
+    wv = 2 * np.pi * 50 / (n1e * de)
+    ampe = np.ones(n1e)
+    ampe[400:500] = 4.0
+    ampe[650:800] = 2.5
+    wine = np.stack([ampe * np.cos(wv * tte + 0.3 * j) for j in range(4)])[None].astype('=f4')
+    srce = work / 'em_levels.rsf'
+    write_input(srce, wine, [rsf.Axis(n1e, de, 0.0, 'Time', 's'),
+                             rsf.Axis(4, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    mo = work / 'em_levels_mask.rsf'
+    p = run(build, 'eventmask', 'pct=10', 'ramp=10', 'len=0', f'maskout={mo}', srce,
+            out=out)
+    if p.returncode == 0:
+        m = read_output(mo).reshape(-1)
+        check('eventmask F06 zeroes the top block and keeps the middle one and the quiet',
+              np.all(m[420:480] == 0) and m[670:780].min() > 0.95
+              and np.all(m[:380] == 1) and np.all(m[820:] == 1),
+              f'top max {m[420:480].max()}, middle min {m[670:780].min():.4f}')
+    else:
+        check('eventmask F06 runs on a two-level event', False, p.stderr)
+
 
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
@@ -3221,6 +3400,45 @@ def test_deburst(build, work):
 
     p = run(build, 'deburst', 'pct=70', src, out=out)
     check('deburst refuses a missing domain', p.returncode != 0)
+
+    ## independent of the transcribed iteration (the 2026-09-26 review's
+    ## F06): in frequency, 3 cos(w t) + 0.5 cos(2 w t) on bin 64 of 1024
+    ## under thresh=300 clips |X| at bin 64 from 1536 to 300 with its
+    ## phase kept and leaves bin 128 (256) alone; in time, a bin tone of
+    ## amplitude 1 stepped to 5 over samples 300 to 400 under thresh=1
+    ## leaves the quiet stretch and brings the loud block to amplitude 1
+    n1d, dd_ = 1024, 0.01
+    ttd = np.arange(n1d) * dd_
+    wd = 2 * np.pi * 64 / (n1d * dd_)
+    axd = [rsf.Axis(n1d, dd_, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None)]
+    x2 = (3.0 * np.cos(wd * ttd) + 0.5 * np.cos(2 * wd * ttd)).astype('=f4')
+    srcd = work / 'db_tones.rsf'
+    write_input(srcd, x2[None, :], axd)
+    p = run(build, 'deburst', 'domain=freq', 'thresh=300', srcd, out=out)
+    if p.returncode == 0:
+        X2 = np.fft.rfft(x2.astype('=f8'))
+        Y2 = np.fft.rfft(read_output(out).reshape(-1).astype('=f8'))
+        check('deburst F06 domain=freq clips the loud bin to thresh= and keeps its phase',
+              abs(abs(Y2[64]) - 300.0) < 1e-3 and abs(abs(Y2[128]) - abs(X2[128])) < 1e-3
+              and abs(np.angle(Y2[64] * np.conj(X2[64]))) < 1e-6,
+              f'|Y| {abs(Y2[64]):.4f} at 64, {abs(Y2[128]):.4f} at 128')
+    else:
+        check('deburst F06 domain=freq runs', False, p.stderr)
+    ampd = np.ones(n1d)
+    ampd[300:400] = 5.0
+    xt = (ampd * np.cos(wd * ttd)).astype('=f4')
+    write_input(srcd, xt[None, :], axd)
+    p = run(build, 'deburst', 'domain=time', 'thresh=1', srcd, out=out)
+    if p.returncode == 0:
+        yt = read_output(out).reshape(-1).astype('=f8')
+        hw = np.hanning(80)
+        loud = np.abs(np.fft.rfft(yt[310:390] * hw)).max() / \
+            np.abs(np.fft.rfft(np.cos(wd * ttd)[310:390] * hw)).max()
+        check('deburst F06 domain=time leaves the quiet stretch and levels the loud block',
+              np.abs(yt[100:250] - xt[100:250]).max() < 0.05 and abs(loud - 1.0) < 0.03,
+              f'quiet change {np.abs(yt[100:250] - xt[100:250]).max():.4f}, loud {loud:.4f}')
+    else:
+        check('deburst F06 domain=time runs', False, p.stderr)
 
 
 def psd_ref(x, d, hann):
