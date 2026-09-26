@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d0c0036` (2026-09-26) gates: the new self-tests remove their throwaway trees
 - `b2293f7` (2026-09-26) docs: the axis-ordering guide shows a failed create block leaving nothing
 - `c90fdbc` (2026-09-26) headers: GIT_AUTHOR_NAME names a new file's author too, and the tutorials give one
 - `ddc0943` (2026-09-26) libgb: the short-binary refusal gives its counts before the binary's path
