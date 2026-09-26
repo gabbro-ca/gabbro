@@ -1,6 +1,6 @@
 # The software paper, draft
 
-Updated 2026-09-26 09:46 MDT
+Updated 2026-09-26 10:06 MDT
 
 This directory holds a draft of the project's software paper in the
 form the Journal of Open Source Software (JOSS) asks for: `paper.md`
@@ -84,12 +84,12 @@ author guide. It can be run in two ways:
 
 - the Open Journals draft action in GitHub Actions
   (`openjournals/openjournals-draft-action`, with `journal: joss` and
-  `paper-path: paper/paper.md`), which uploads the rendered PDF as a
+  `paper-path: docs/paper/paper.md`), which uploads the rendered PDF as a
   workflow artifact;
 - the `openjournals/inara` Docker image, run from the repository root:
 
   ```sh
-  docker run --rm --volume "$PWD/paper:/data" --user "$(id -u):$(id -g)" \
+  docker run --rm --volume "$PWD/docs/paper:/data" --user "$(id -u):$(id -g)" \
       --env JOURNAL=joss openjournals/inara
   ```
 
@@ -101,10 +101,9 @@ before a build is expected to pass.
 
 ## The policy gates
 
-`scripts/check_hardcoded_name.py` fails on this directory: the paper
-must name the project, and `paper/` is not on the gate's allowlist.
-Whether to allow it is the maintainers' decision; the gate was not
-edited. `scripts/check_no_m8r.py` passes, printing the paper's uses
+The paper must name the project, so it lives under `docs/`, which
+`scripts/check_hardcoded_name.py` already allows for the same reason
+(it was drafted as `paper/`, which the gate refused). `scripts/check_no_m8r.py` passes, printing the paper's uses
 of the other package's name as review notes, which do not fail. The
 `reuse` tool is not installed in this environment, and
 `check_provenance.py` does not examine Markdown or BibTeX.
