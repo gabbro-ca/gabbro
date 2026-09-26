@@ -2105,9 +2105,13 @@ static const gb_param params_pickdisp[] = {
     { "nv",       "int",    "300",
       "velocity samples of the per-pair image" },
     { "sigma",    "float",  "500",
-      "the proximity width's cap, m/s" },
+      "the proximity width's cap, m/s; the width is half the local "
+      "cycle jump within sigmin= and sigma=" },
     { "sigmin",   "float",  "50",
-      "the proximity width's floor, m/s" },
+      "the proximity width's floor, m/s, never above the local "
+      "cycle jump; where a cycle is narrower than this the next "
+      "alias falls inside the width and the column is refused, so "
+      "lower it only for a reference that close" },
     { "jump",     "float",  "0.65",
       "a pick further than this many widths from the last is "
       "skipped" },
@@ -2176,20 +2180,21 @@ static const char desc_pickdisp[] =
     "nearest to hand. Per pair\n"
     "with distance r between dmin= and dmax=, the correlation is muted\n"
     "inside |lag| < r/vfmax= with a cosine roll-on of mute= times that\n"
-    "length, its branches are folded (causal and reversed acausal\n"
-    "averaged, Bensen and others 2007), padded to pad= and transformed,\n"
+    "length, its branches are folded (Bensen and others 2007), padded\n"
+    "to pad= and transformed,\n"
     "and the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on\n"
     "nv= velocities from vmin= to vmax= and the frequency grid fmin= to\n"
-    "fmax= step df= (default the transform's bin); its pi/4 is a\n"
-    "diffuse-field correlation's far-field phase (Lin and others 2008),\n"
-    "good beyond about a wavelength (minlam=). Column by column the\n"
-    "local maxima\n"
+    "fmax= step df= (default the transform's bin); the pi/4 is the\n"
+    "far-field phase (Lin and others 2008), good beyond a wavelength\n"
+    "(minlam=). Column by column the local maxima\n"
     "above amin= of the column's maximum are scored by their value\n"
     "times a Gaussian around the predicted velocity, the reference at\n"
     "first and then the last pick plus the reference's change, with\n"
-    "width half the local cycle jump clamped to sigmin= and sigma=; a\n"
-    "pick further than jump= widths from the last is skipped; fewer\n"
-    "than minpicks= picks drops the pair, said on stderr. The picks are\n"
+    "width half the local cycle jump clamped to sigmin= and sigma=, its\n"
+    "floor never above one jump; a column whose next alias also lies\n"
+    "within the width is refused and said; a pick further than jump=\n"
+    "widths from the last is skipped; fewer than minpicks= picks, or\n"
+    "two stations at one point, drop the pair, said on stderr. The picks are\n"
     "smoothed by the seven-point quadratic Savitzky-Golay filter and\n"
     "written on the grid, linear between picked columns and zero\n"
     "outside the picked span. The fallback runs the symmetric,\n"
@@ -2204,9 +2209,9 @@ static const char desc_pickdisp[] =
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
     "above master. qout= writes each pick's quality on the curves'\n"
     "axes, zero where there is no pick: for tier 1 the image averaged\n"
-    "over the bins within 4/T of the pick, T the fold's length\n"
-    "(equation under qout=), near one on a ridge and 1/9 for noise; for\n"
-    "tier 2 the fallback's kernel-density amplitude. Those two are not\n"
+    "within 4/T of the pick, T the fold's length (see qout=), near one\n"
+    "on a ridge, 1/9 for noise; for tier 2 the fallback's\n"
+    "kernel-density amplitude. Those two are not\n"
     "the same quantity and are not\n"
     "comparable, so tierout= says which tier made each pair's curve, 1\n"
     "or 2, one value per pair. Read them together before weighting or\n"
@@ -2215,8 +2220,8 @@ static const char desc_pickdisp[] =
     "pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
     "zero crossings and their Bessel branches (Kastle and others 2016),\n"
-    "n1 = 4 (frequency, velocity, branch, pair column), the input of\n"
-    "the tier-2 fallback that v2 adds. Runs in the python package\n"
+    "n1 = 4 (frequency, velocity, branch, pair column). Runs in the\n"
+    "python package\n"
     "(numpy only); the outputs are named files, never a pipe. Float\n"
     "data only.\n";
 static const char *const usage_pickdisp[] = {

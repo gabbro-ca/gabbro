@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0600dfb` (2026-09-26) raytomo: say and mark a clamped cell; a sweep that reaches the corner
 - `42480af` (2026-09-26) smoke: pickdisp's pulse picks r/(r/c + 1/(8f)), not c
 - `25e74ec` (2026-09-26) pickdisp: keep the description within C99's string literal limit
 - `6c0e1c8` (2026-09-26) pickdisp: fold the branches; tier 1's quality is not one for noise

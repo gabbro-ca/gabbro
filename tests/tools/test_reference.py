@@ -3930,6 +3930,55 @@ def test_pickdisp(build, work):
     check('pickdisp T4 refuses a block name the header lacks',
           p.returncode != 0)
 
+    ## the 2026-09-26 review's 4.2 (N7): a pair 10.5 km long on the
+    ## diffuse-field volume with the exact curve as ref=. above about
+    ## 4.4 Hz the cycle jump falls under sigmin=50 m/s, so the reference
+    ## cannot choose the cycle there; those columns are refused and said,
+    ## and every column kept sits within one percent of c(f), where a walk
+    ## went 11 percent high at 7 Hz
+    rl = 10500.0
+    srcl, recsl, _, _ = pd_volume_j0(work, 4001, dt, rl, cf, noise=0.0,
+                                     name='pd_vol_long.rsf')
+    refl = pd_ref(work, [1.0, 8.0], [cf(1.0), cf(8.0)], 'pd_refl.rsf')
+    p = run(build, 'pickdisp', f'recs={recsl}', f'ref={refl}', 'fmin=1.5',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=681', 'tier=1', srcl,
+            out=out)
+    if p.returncode == 0:
+        gl = read_output(out)[0]
+        fq = rsf.RsfFile(out).axes[0]
+        fl = fq.o + fq.d * np.arange(fq.n)
+        kept = gl > 0
+        miss = np.abs(gl[kept] - cf(fl[kept])) / cf(fl[kept])
+        check('pickdisp 4.2 a long pair never walks: every kept column within one percent',
+              kept.any() and miss.max() <= 0.01,
+              f'{int(kept.sum())} kept, worst {miss.max() if kept.any() else 0:.4f}')
+        check('pickdisp 4.2 the columns sigmin= leaves ambiguous are refused and said',
+              'refused' in p.stderr and not kept[fl > 5.0].any(), p.stderr[-300:])
+    else:
+        check('pickdisp 4.2 a long pair is picked or dropped and said',
+              'dropped' in p.stderr, p.stderr[-300:])
+    ## N8: two stations at one coordinate are a pair of zero distance,
+    ## dropped, counted, and named
+    vol3 = np.zeros((3, 3, n1), dtype='=f4')
+    tr = read_output(src)[0, 1]
+    for mm in (0, 1):
+        vol3[mm, 2] = tr
+        vol3[2, mm] = tr[::-1]
+    src3 = work / 'pd_vol_three.rsf'
+    write_input(src3, vol3, [rsf.Axis(n1, dt, -(n1 // 2) * dt, 'Lag', 's'),
+                             rsf.Axis(3, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(3, 1.0, 0.0, 'Master', None)])
+    recs3 = work / 'pd_recs_three.rsf'
+    write_input(recs3, np.array([[0.0, 0.0], [0.0, 0.0], [r, 0.0]], dtype='=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(3, 1.0, 0.0, 'Receiver', None)])
+    p = run(build, 'pickdisp', f'recs={recs3}', f'ref={ref}', 'fmin=2', 'fmax=7',
+            'vmin=800', 'vmax=2500', 'nv=341', 'tier=1', src3, out=out)
+    check('pickdisp N8 a coincident pair is counted as dropped and named',
+          p.returncode == 0 and 'pair 0 1' in p.stderr
+          and '2 pairs picked (0 by the fallback), 1 dropped' in p.stderr,
+          p.stderr[-300:])
+
 
 ## ---- raytomo ---------------------------------------------------------
 ## docs/specs/tomography-v1.md sect. 4, R1 to R5: the ray operator by

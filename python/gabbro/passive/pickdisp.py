@@ -184,13 +184,15 @@ def pair_image(spec_c, freqs, r, kcols, vgrid):
 def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
                  jump, amin, minpicks):
     '''sect. 3 item 5: returns (picked mask, velocities, image value at
-    the pick, ok) on the columns. the image value is one at a pick by
-    construction, for noise too; the pair's quality is ridge_quality's.'''
+    the pick, ok, columns refused) on the columns. the image value is
+    one at a pick by construction, for noise too; the pair's quality is
+    ridge_quality's.'''
     nv, nc = img.shape
     dv = vgrid[1] - vgrid[0]
     picked = np.zeros(nc, dtype=bool)
     vel = np.zeros(nc)
     qual = np.zeros(nc)
+    nref = 0
     last_v = last_f = None
     for ic in range(nc):
         col = img[:, ic]
@@ -204,7 +206,9 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         else:
             vpred = last_v + (rf - np.interp(last_f, ref_f, ref_v))
         cj = cycle_jump(f, vpred, r)
-        sg = min(max(0.5 * cj, sigmin), sigma)
+        ## the width, half the local cycle jump within sigmin= and sigma=,
+        ## its floor never above one cycle jump (the 2026-09-26 review, 4.2)
+        sg = min(max(0.5 * cj, min(sigmin, cj)), sigma)
         inner = np.arange(1, nv - 1)
         ismax = (col[inner] > col[inner - 1]) & (col[inner] >= col[inner + 1]) \
             & (col[inner] >= amin * cmax)
@@ -216,8 +220,15 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         sub = cand + np.where(den != 0, 0.5 * (dl - dr) / np.where(den != 0, den, 1.0), 0.0)
         vc = vgrid[0] + sub * dv
         score = dc * np.exp(-0.5 * ((vc - vpred) / sg) ** 2)
-        b = int(np.argmax(score))
+        order = np.argsort(-score, kind='stable')
+        b = int(order[0])
         best = vc[b]
+        ## the next alias inside the width too: the prediction cannot
+        ## choose the cycle (Kastle and others 2016), so the column is
+        ## refused and counted rather than walked
+        if len(order) > 1 and abs(vc[order[1]] - vpred) <= sg:
+            nref += 1
+            continue
         if best <= 0.0:
             continue
         if last_v is not None and abs(best - last_v) > jump * sg:
@@ -227,7 +238,7 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         qual[ic] = dc[b]
         last_v, last_f = best, f
     if picked.sum() < minpicks:
-        return picked, vel, qual, False
+        return picked, vel, qual, False, nref
     idx = np.nonzero(picked)[0]
     v = vel[idx]
     if len(v) >= 7:
@@ -236,7 +247,7 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
             sm[k] = np.dot(SAVGOL7, v[k - 3:k + 4])
         v = sm
     vel[idx] = v
-    return picked, vel, qual, True
+    return picked, vel, qual, True, nref
 
 
 def ridge_quality(spec, freqs, r, fcols, curve, ref_f, ref_v, span):
@@ -558,7 +569,13 @@ def main(argv):
             for m in range(n2):
                 for rr in range(m + 1, n2):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
-                    if r < dmin or r > dmax or r <= 0:
+                    if r <= 0:
+                        dropped += 1
+                        print(f'{PROG}: pair {m} {rr} dropped: both stations sit at '
+                              f'({rsf._fmt(float(xy[m][0]))}, {rsf._fmt(float(xy[m][1]))}), '
+                              'a distance of zero', file=sys.stderr)
+                        continue
+                    if r < dmin or r > dmax:
                         continue
                     far1 = (r >= minlam * lam) & (fcols > 0)
                     far2 = (r >= minlam2 * lam) & (fcols > 0)
@@ -577,12 +594,19 @@ def main(argv):
                     spec_c = np.fft.rfft(us)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
                     if not run1:
-                        picked, vel, qual, ok = (np.zeros(len(fcols), bool),
-                                                 np.zeros(len(fcols)),
-                                                 np.zeros(len(fcols)), False)
+                        picked, vel, qual, ok, nref = (np.zeros(len(fcols), bool),
+                                                       np.zeros(len(fcols)),
+                                                       np.zeros(len(fcols)), False, 0)
                     else:
-                        picked, vel, qual, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
-                                                             sigma, sigmin, jump, amin, minpicks)
+                        picked, vel, qual, ok, nref = ridge_follow(img, vgrid, fcols, ref_f,
+                                                                   ref_v, r, sigma, sigmin,
+                                                                   jump, amin, minpicks)
+                    if nref:
+                        print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: {nref} '
+                              f'column{"" if nref == 1 else "s"} refused, the next cycle '
+                              'within one width of the prediction; sigmin= floors that '
+                              'width, so lower it only for a reference that close',
+                              file=sys.stderr)
                     ## the symmetric trace's crossings
                     usf = velocity_filter(us, dt, r, vfmin, vfmax)
                     spec_sym = np.fft.rfft(usf)

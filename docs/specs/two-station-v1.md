@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 08:09 MDT
+Updated 2026-09-26 08:27 MDT
 
 **Changed 2026-09-26 07:56 MDT, the first review's 3.1: tier 1's
 image carries the far-field $\pi/4$.** The causal branch of a
@@ -30,6 +30,29 @@ over the frequencies around the pick (sect. 3 item 8): about 0.99 on
 the T1 ridge, 0.15 to 0.43 on noise-only pairs, whose expected level
 is $1/9$. D6's floor stays deferred; the noise floor it would be set
 against is now known.
+
+**Changed 2026-09-26 08:27 MDT, the 2026-09-26 review's 4.2 (N7,
+N8): the width's floor never above a cycle, and a column the
+reference cannot resolve is refused.** The proximity width was
+$\mathrm{clip}(\tfrac12 \Delta v, \texttt{sigmin}, \texttt{sigma})$,
+so on a long pair at high frequency, where a cycle $\Delta v$ is
+narrower than `sigmin=` (25 m/s at 10.5 km and 7 Hz against 50), several
+aliases sat inside one width and tier 1 followed a wrong one, 11
+percent high with a quality of one (`n07`). The floor is now
+$\min(\texttt{sigmin}, \Delta v)$, and a column whose second
+candidate also lies within the width of the prediction is refused,
+counted, and said per pair (Kästle and others 2016 on the cycle
+ambiguity): at the default `sigmin=` that is every column where a
+cycle is narrower than 50 m/s, since the reference is trusted to no
+better. On `n07` the 10.5 km pair keeps 44 columns, each within 0.2
+percent of $c(f)$. Two findings stay flagged: that pair's group
+arrival lies past the fixture's 8 s of lag above about 4.4 Hz,
+which is what its image followed there, and no gate compares the
+arrival with the lag axis; and tier 2 still mispicks it by 18
+percent at 2 Hz, where a cycle (134 m/s) is inside the fallback's
+early-exit tolerance of 0.4 km/s RMS. A pair of coincident
+stations was skipped without a word; it is now dropped, counted,
+and named (N8).
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule, with real data holding the veto. **Later
@@ -97,7 +120,8 @@ required, the search band), `vfmin=`, `vfmax=` (the velocity
 filter's passband, default the search band), `pad=` (transform
 length, default `n1`), `nv=` (velocity samples of the image, 300),
 `sigma=` and `sigmin=` (the proximity width's cap and floor, m/s,
-500 and 50), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
+500 and 50; the floor never above the local cycle jump, changed
+2026-09-26), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
 mute's cosine roll-on as a fraction of the mute length, 0.2),
 `minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`.
 
@@ -159,13 +183,21 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    first column and afterwards the last pick plus the reference
    curve's change since the last picked frequency; the proximity
    width is $\sigma = \mathrm{clip}(\tfrac12 \Delta v,\,
-   \texttt{sigmin},\, \texttt{sigma})$; every local maximum of the
-   column above `amin=` times the column's maximum is refined by
+   \min(\texttt{sigmin}, \Delta v),\, \texttt{sigma})$, its floor
+   never above one cycle (changed 2026-09-26, the 2026-09-26
+   review's 4.2; the floor was `sigmin=` alone); every local
+   maximum of the column above `amin=` times the column's maximum
+   is refined by
    parabolic interpolation and scored by its value times
-   $e^{-\frac12((v - v_{\mathrm{pred}})/\sigma)^2}$; the best is
-   the pick unless it sits more than `jump=` $\times\,\sigma$ from
-   the last pick, in which case the column is skipped. Fewer than
-   `minpicks=` picks fails the pair. The picks are smoothed by the
+   $e^{-\frac12((v - v_{\mathrm{pred}})/\sigma)^2}$; when the second
+   best of them also lies within $\sigma$ of $v_\mathrm{pred}$ the
+   reference cannot choose the cycle and the column is refused,
+   the count said per pair on stderr (added 2026-09-26); otherwise
+   the best is the pick unless it sits more than `jump=`
+   $\times\,\sigma$ from the last pick, in which case the column is
+   skipped. Fewer than `minpicks=` picks fails the pair. A pair of
+   stations at one point ($r = 0$) is dropped, counted, and named
+   (added 2026-09-26, N8). The picks are smoothed by the
    seven-point quadratic Savitzky-Golay filter
    $(-2, 3, 6, 7, 6, 3, -2)/21$, ends held.
 6. **Onto the grid**: picked columns keep their pick; unpicked
@@ -297,7 +329,13 @@ arithmetic the reference repeats, exact where it moves values:
   its positive lags zeroed (a field on the acausal branch alone)
   picks $c_0$ within one velocity sample after the fold. Whether the
   noise-only pair is also dropped at the default `jump=` turns on a
-  floor, which is D6's and deferred.
+  floor, which is D6's and deferred. Added 2026-09-26 (the
+  2026-09-26 review's 4.2): a pair 10.5 km long on the $J_0$ volume
+  with the exact reference keeps only columns within one percent of
+  $c(f)$ and refuses, and says, those above 5 Hz, where a cycle is
+  narrower than `sigmin=`; and two coincident stations of three are
+  one pair dropped and named, the tally reading "2 pairs picked (0
+  by the fallback), 1 dropped".
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
