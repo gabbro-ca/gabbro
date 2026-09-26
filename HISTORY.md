@@ -81,17 +81,15 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
-<<<<<<< HEAD
-- `686e877` (2026-09-25) docs: the WA DNR memory and parallelism note of 2026-09-17 moves into docs/design
-- `8000156` (2026-09-25) Merge remote-tracking branch 'origin/main'
-- `16a3f44` (2026-09-25) docs: record the continuous multicomponent SEG-Y de-interleave requirement
-=======
+- `4ff934c` (2026-09-25) Merge critic-review into main (the commit's own message reads "docs: record 67dfead in HISTORY" by a scripting slip; this is the merge of the seven critic-review commits below, and its HISTORY.md carried unresolved conflict markers, resolved by the next commit)
 - `4663d8d` (2026-09-25) docs: ADR 0008 ruled, keep the bespoke core; the maintainer's attestation signed
 - `0042345` (2026-09-25) docs: the phase 7 review quotes the amended clause, and the packet's hashed summary is committed
 - `8e5a302` (2026-09-25) docs: the 2026-09-25 review triaged, ADR 0008 reopened, the maintainer's ruling on self-authored M*.c
 - `0228f63` (2026-09-25) gb orphans: a renamed header's binary is reported renamed, never removed
 - `cbe1a95` (2026-09-25) flow: the four key holes of the 2026-09-25 review closed, and gb why names the input
->>>>>>> critic-review
+- `686e877` (2026-09-25) docs: the WA DNR memory and parallelism note of 2026-09-17 moves into docs/design
+- `8000156` (2026-09-25) Merge remote-tracking branch 'origin/main'
+- `16a3f44` (2026-09-25) docs: record the continuous multicomponent SEG-Y de-interleave requirement
 - `9aacc96` (2026-09-25) docs: the phase 8 handoff
 - `6a7394c` (2026-09-25) adr: accept 0018, 0019 and 0020; phase 7 closes
 - `57c7e3f` (2026-09-25) flow: load_flow compiles the source, so a same-size edit is never missed
