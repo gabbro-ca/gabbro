@@ -803,20 +803,29 @@ static char *resolve_sidecar(const char *hdr_path, const char *in_val)
  * be measured before it is read; both are skipped, and a short pipe
  * still surfaces as a short read. header-only opens skip it on
  * purpose: their point is that a broken file can be described. */
-static int binary_bytes_guard(gb_file *f, gb_error *err)
+static int binary_bytes_guard(gb_file *f, const char *path,
+                              gb_error *err)
 {
-    int64_t have;
-    int64_t want;
+    const char *name = (path != NULL) ? path : "stdin";
+    int64_t     have;
+    int64_t     want;
 
     if (f->fmt == GB_ASCII_FLOAT) return 0;
     have = gb_binary_bytes(f);
     if (have < 0) return 0;
     want = gb_size(f) * (int64_t)gb_esize(f);
+    /* the header is named first, as in names it, so the refusal says
+     * which file of several is short. */
+    if (have != want && f->bin_path != NULL) {
+        gb_error_set(err, GB_E_FORMAT,
+                     "%s: binary '%s' holds %lld bytes, header declares %lld",
+                     name, f->bin_path, (long long)have, (long long)want);
+        return -1;
+    }
     if (have != want) {
         gb_error_set(err, GB_E_FORMAT,
-                     "binary '%s' holds %lld bytes, header declares %lld",
-                     (f->bin_path != NULL) ? f->bin_path : "(inline)",
-                     (long long)have, (long long)want);
+                     "%s: the packed binary holds %lld bytes, header "
+                     "declares %lld", name, (long long)have, (long long)want);
         return -1;
     }
     return 0;
@@ -956,7 +965,7 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
             f->push_len = 0;
             f->push_pos = 0;
         }
-        if (want_binary && binary_bytes_guard(f, err) != 0) {
+        if (want_binary && binary_bytes_guard(f, path, err) != 0) {
             free_handle(f);
             return NULL;
         }
@@ -1017,7 +1026,7 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     }
     f->own_bin = 1;
     f->bin_off = 0;
-    if (binary_bytes_guard(f, err) != 0) {
+    if (binary_bytes_guard(f, path, err) != 0) {
         free_handle(f);
         return NULL;
     }

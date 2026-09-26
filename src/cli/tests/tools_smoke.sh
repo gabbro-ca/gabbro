@@ -207,6 +207,14 @@ check "cp refuses a truncated binary" "1" \
        >/dev/null 2>&1; echo $?)"
 check "attr refuses a truncated binary" "1" \
     "$("$GB"attr want=mean "$WORK/short.rsf" >/dev/null 2>&1; echo $?)"
+check "and names the file, as in does" "1" \
+    "$("$GB"attr want=mean "$WORK/short.rsf" 2>&1 >/dev/null \
+       | grep -cF "attr: $WORK/short.rsf: binary '$WORK/short.rsf@' holds 8 bytes, header declares 24")"
+"$GB"spike n1=6 pack=y > "$WORK/pk_full.rsf"
+head -c $(( $(wc -c < "$WORK/pk_full.rsf") - 8 )) "$WORK/pk_full.rsf" > "$WORK/pk_short.rsf"
+check "a short packed file is named too" "1" \
+    "$("$GB"attr want=mean "$WORK/pk_short.rsf" 2>&1 >/dev/null \
+       | grep -cF "attr: $WORK/pk_short.rsf: the packed binary holds 16 bytes, header declares 24")"
 check "the refusal says why" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
        2>&1 >/dev/null | grep -c 'header declares')"
