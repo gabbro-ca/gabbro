@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8986892` (2026-09-26) dispersion: offsets= names the branch, with side= kept as an alias
 - `a835907` (2026-09-26) dispersion: norm=n divides by the live count too
 - `561130a` (2026-09-26) io: a float cube that did not come from SEG-Y is written as IEEE
 - `f4eaf24` (2026-09-26) tests/reviews: n11 holds stack's count=live mode to the live-trace rms

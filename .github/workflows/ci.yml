@@ -209,6 +209,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      ## the python package implements the format a second time, so the
+      ## two implementations are held against each other. ADR 0009 makes
+      ## this a condition of that decision, not a follow-up to it.
+      ## setup-python cannot serve a self-hosted runner here: its
+      ## macos builds hardcode the hosted tool cache under
+      ## /Users/runner, and it prebuilds no python for rocky 9. both
+      ## legs use their machine's own python 3.12 instead.
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      ## a venv per job (the 2026-09-26 review, c05): every python step
+      ## below, and every package the installs below add, runs in a
+      ## fresh venv of this job's own, never in the runner's python, so
+      ## a step before an install really runs without that package.
+      ## the runner's python must carry the venv module (rhel8's too).
+      ## numpy goes in first: the smoke suite under ctest and make test
+      ## runs pickdisp and raytomo, python tools that import it.
+      - name: a fresh venv for this job, with numpy
+        run: sh scripts/ci_venv.sh --new numpy
+
       - name: configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
@@ -221,18 +243,6 @@ jobs:
       ## the transportable path: compiler and make, nothing else.
       - name: build and test with make alone
         run: make test WERROR=1
-
-      ## the python package implements the format a second time, so the
-      ## two implementations are held against each other. ADR 0009 makes
-      ## this a condition of that decision, not a follow-up to it.
-      ## setup-python cannot serve a self-hosted runner here: its
-      ## macos builds hardcode the hosted tool cache under
-      ## /Users/runner, and it prebuilds no python for rocky 9. both
-      ## legs use their machine's own python 3.12 instead.
-      - uses: actions/setup-python@v6
-        if: runner.environment == 'github-hosted'
-        with:
-          python-version: '3.12'
 
       ## nothing built under either build system references or links
       ## fftw, gsl, or readline: every object, archive, and executable
@@ -255,9 +265,6 @@ jobs:
             echo '```'; cat /tmp/fft.txt; echo '```'; } \
             >> "$GITHUB_STEP_SUMMARY"
 
-      - name: install numpy
-        run: python3 -m pip install --quiet numpy
-
       - name: the two rsf implementations must agree
         run: python3 -B tests/io/crosscheck.py --build build-make
 
@@ -278,7 +285,7 @@ jobs:
       ## dependency-policy row), installed here so its suite and the
       ## zarr example run for real rather than skipping.
       - name: install zarr
-        run: python3 -m pip install --quiet zarr
+        run: sh scripts/ci_venv.sh zarr
 
       - name: the chunkstore carries the cube, keys, and history
         run: python3 -B tests/io/test_zarr.py
@@ -287,7 +294,7 @@ jobs:
       ## zarr; installed here so its suite and the picture-writing
       ## examples run for real rather than skipping.
       - name: install matplotlib
-        run: python3 -m pip install --quiet matplotlib
+        run: sh scripts/ci_venv.sh matplotlib
 
       - name: the three drawings hold their geometry and refusals
         run: python3 -B tests/plot/test_plot.py
@@ -331,7 +338,7 @@ jobs:
           python3 -B scripts/test_examples.py --build build-make --flows examples
 
       - name: install hypothesis
-        run: python3 -m pip install --quiet hypothesis
+        run: sh scripts/ci_venv.sh hypothesis
 
       - name: read(write(x)) == x  (PLAN sect. 7.3)
         run: GB_BUILD=build-make python3 -B tests/io/test_properties.py

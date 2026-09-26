@@ -46,6 +46,10 @@ jobs:
         with:
           python-version: '3.12'
 
+      ## a venv per job, as in ci.yml (the 2026-09-26 review, c05).
+      - name: a fresh venv for this job
+        run: sh scripts/ci_venv.sh --new
+
       - name: build the tools
         run: make tools
 
@@ -53,7 +57,7 @@ jobs:
       ## matplotlib; without either the gate skips out loud, so both
       ## are installed here and the gate never skips.
       - name: install numpy and matplotlib
-        run: python3 -m pip install --quiet numpy matplotlib
+        run: sh scripts/ci_venv.sh numpy matplotlib
 
       - name: the gates can fail
         run: python3 -B scripts/test_examples.py --build build-make --self-test
