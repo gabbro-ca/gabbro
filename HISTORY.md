@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `dcf0747` (2026-09-26) Merge fix-ci-main: gb repro on a linked path, and tutorial 1 free of the locale
 - `0ba6a40` (2026-09-26) docs: tutorial 1 lists the one file the tool wrote
 - `88f0b91` (2026-09-26) repro: the scratch tree is addressed by its physical path
 - `9dc7604` (2026-09-26) docs: phase 8 progress records the example flows and batch 2's landing
