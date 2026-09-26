@@ -80,6 +80,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0228f63` (2026-09-25) gb orphans: a renamed header's binary is reported renamed, never removed
 - `cbe1a95` (2026-09-25) flow: the four key holes of the 2026-09-25 review closed, and gb why names the input
 - `9aacc96` (2026-09-25) docs: the phase 8 handoff
 - `6a7394c` (2026-09-25) adr: accept 0018, 0019 and 0020; phase 7 closes
