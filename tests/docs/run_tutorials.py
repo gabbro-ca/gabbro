@@ -519,6 +519,11 @@ def main():
     env.setdefault('USER', getpass.getuser())
     env.setdefault('PYTHONUSERBASE', site.getuserbase())
     env.pop('PYTHONPATH', None)
+    ## the listings the pages show are in byte order: a runner's
+    ## UTF-8 collation sorts .gabbro after flow.py and gather.png
+    ## before gather-tool.png, so ls would print another order.
+    env.pop('LC_ALL', None)
+    env['LC_COLLATE'] = 'C'
 
     for path in paths:
         before = len(fails)
