@@ -80,6 +80,21 @@ check() {
     fi
 }
 
+refuses() {
+    # refuses <name> <first words> <input> <tool> [args...]: the tool
+    # on the input exits 1, leaves no output behind, and its message
+    # starts with the words.
+    _name=$1; _words=$2; _in=$3; _tool=$4
+    shift 4
+    rm -f "$WORK/refused.rsf"
+    "$GB$_tool" "$@" out="$WORK/refused.rsf" < "$_in" \
+        > /dev/null 2> "$WORK/refused.err"
+    _rc=$?
+    if [ -e "$WORK/refused.rsf" ]; then _left=left; else _left=absent; fi
+    check "$_name" "1 absent $_words" \
+        "$_rc $_left $(head -n 1 "$WORK/refused.err" | cut -c 1-${#_words})"
+}
+
 
 # a 3x2 file of known values, written by hand so the expectations below
 # are arithmetic and not another program's opinion. the binary is the
@@ -1185,6 +1200,11 @@ check "resamp refuses a missing d1=" "1" \
     "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
 check "resamp refuses an origin outside the axis" "1" \
     "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
+# a nan or inf axis value passes every range test and would be indexed
+# with; it is refused by name before anything is read.
+"$GB"spike n1=8 d1=1 | "$GB"put o1=nan > "$WORK/rs_onan.rsf"
+refuses "resamp refuses a nan origin in the header" "resamp: o1=nan is not finite" \
+    "$WORK/rs_onan.rsf" resamp d1=0.5
 
 # ---- stretch -------------------------------------------------------
 # the ramp t on t = 1..4 under t^2: s = 1 6 11 16, so the values are
@@ -1204,6 +1224,9 @@ check "stretch rule=log refuses an axis from t=0" "1" \
     "$("$GB"spike n1=4 d1=1 o1=0 | "$GB"stretch rule=log > /dev/null 2>&1; echo $?)"
 check "stretch inverse refuses a contradicting rule" "1" \
     "$("$GB"spike n1=4 d1=1 o1=1 | "$GB"stretch | "$GB"stretch inv=y rule=log > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=4 d1=1 o1=1 | "$GB"put d1=inf > "$WORK/st_dinf.rsf"
+refuses "stretch refuses an inf interval in the header" "stretch: d1=inf is not finite" \
+    "$WORK/st_dinf.rsf" stretch
 
 # ---- wavelet -------------------------------------------------------
 # ricker on three samples, peak at the middle by default: the ends
@@ -1388,6 +1411,13 @@ check "nmo refuses a 1-D input" "1" \
     "$("$GB"spike n1=8 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
 check "nmo refuses a time axis before zero" "1" \
     "$("$GB"spike n1=8 n2=2 o1=-1 d1=1 | "$GB"nmo v=1 > /dev/null 2>&1; echo $?)"
+# a nan origin passes "before zero" and would be indexed with.
+"$GB"spike n1=8 n2=2 d1=1 | "$GB"put o1=nan > "$WORK/mo_onan.rsf"
+"$GB"spike n1=8 n2=2 d1=1 | "$GB"put d2=inf > "$WORK/mo_d2inf.rsf"
+refuses "nmo refuses a nan time origin in the header" "nmo: o1=nan is not finite" \
+    "$WORK/mo_onan.rsf" nmo v=1
+refuses "nmo refuses an inf offset interval in the header" "nmo: d2=inf is not finite" \
+    "$WORK/mo_d2inf.rsf" nmo v=1
 
 # ---- inmo ----------------------------------------------------------
 # the 3-4-5 triangle backwards: a flat spike at t0=3 goes out to
@@ -1406,6 +1436,8 @@ check "inmo refuses two velocities" "1" \
 "$GB"math n1=8 d1=1 o1=0 result='1+10*x1' > "$WORK/inm_v.rsf"
 check "inmo refuses a non-monotone moveout" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 | "$GB"inmo vel="$WORK/inm_v.rsf" > /dev/null 2>&1; echo $?)"
+refuses "inmo refuses a nan time origin in the header" "inmo: o1=nan is not finite" \
+    "$WORK/mo_onan.rsf" inmo v=1
 
 # ---- velan ---------------------------------------------------------
 # the 3-4-5 spike gather scanned at v = 0.5 and 1: semblance is 1
@@ -1421,6 +1453,8 @@ check "velan refuses a scan with no velocity axis" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"velan > /dev/null 2>&1; echo $?)"
 check "velan refuses a zero starting velocity" "1" \
     "$("$GB"spike n1=8 n2=2 | "$GB"velan v0=0 dv=1 nv=2 > /dev/null 2>&1; echo $?)"
+refuses "velan refuses a nan time origin in the header" "velan: o1=nan is not finite" \
+    "$WORK/mo_onan.rsf" velan v0=0.5 dv=0.5 nv=2
 
 # ---- dix -----------------------------------------------------------
 # two layers by hand on t = 1, 2: vrms = 1 and sqrt(5/2) give
@@ -1456,6 +1490,9 @@ check "slant refuses a stack with no slope axis" "1" \
     "$("$GB"spike n1=6 n2=3 | "$GB"slant > /dev/null 2>&1; echo $?)"
 check "slant refuses a contradicted offset count" "1" \
     "$("$GB"spike n1=6 n2=3 d1=1 | "$GB"slant p0=0 dp=1 np=2 | "$GB"slant inv=y nx=4 > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=6 n2=3 d1=1 | "$GB"put o2=nan > "$WORK/sl_o2nan.rsf"
+refuses "slant refuses a nan offset origin in the header" "slant: o2=nan is not finite" \
+    "$WORK/sl_o2nan.rsf" slant p0=0 dp=1 np=2
 
 # ---- math grammar: result= is the expression, -o the destination --
 check "math result= computes" \

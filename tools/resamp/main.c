@@ -27,9 +27,30 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
 #include "tools.h"
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
+
+/* refuse a value the tool would index with when it is nan or inf:
+ * every range test is false for nan, and (int) of either is
+ * undefined. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "resamp: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
 
 int gb_tool_resamp(int argc, char **argv)
 {
@@ -74,6 +95,10 @@ int gb_tool_resamp(int argc, char **argv)
         goto done;
     }
     dnew = gbcli_float(&a, "d1", 0.0);
+    if (need_finite("d1", dnew)) {
+        rc = 1;
+        goto done;
+    }
     if (!(dnew > 0.0)) {
         fprintf(stderr, "resamp: d1=%g is not a positive interval\n", dnew);
         rc = 1;
@@ -105,6 +130,10 @@ int gb_tool_resamp(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    if (need_finite("d1", ax1.d) || need_finite("o1", ax1.o)) {
+        rc = 1;
+        goto done;
+    }
 
     /* the input's last coordinate, with a hair of tolerance so a grid
      * that lands exactly on the end is inside, not past it. */
@@ -112,7 +141,11 @@ int gb_tool_resamp(int argc, char **argv)
     eps  = 1e-9 * ax1.d;
 
     onew = gbcli_float(&a, "o1", ax1.o);
-    if (onew < ax1.o - eps || onew > tend + eps) {
+    if (need_finite("o1", onew)) {
+        rc = 1;
+        goto done;
+    }
+    if (!(onew >= ax1.o - eps && onew <= tend + eps)) {
         fprintf(stderr, "resamp: o1=%g lies outside the input's axis, "
                 "%g to %g\n", onew, ax1.o, tend);
         rc = 1;
@@ -125,7 +158,7 @@ int gb_tool_resamp(int argc, char **argv)
             rc = 1;
             goto done;
         }
-        if (onew + (double)(nnew - 1) * dnew > tend + eps) {
+        if (!(onew + (double)(nnew - 1) * dnew <= tend + eps)) {
             fprintf(stderr, "resamp: n1=%d at d1=%g reaches past the "
                     "input, whose axis ends at %g: resamp interpolates, "
                     "it never extrapolates\n", nnew, dnew, tend);
