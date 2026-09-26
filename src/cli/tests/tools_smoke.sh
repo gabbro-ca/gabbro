@@ -407,6 +407,37 @@ wait
 check "neither wrote anything" "absent" \
     "$(test -e "$WORK/big_out.rsf" && echo present || echo absent)"
 
+# the grammar's gaps: help= ran the tool and stamped help:y, --pack y
+# wrote a file named y, a third positional was ignored, +5 was an int,
+# and a file whose name starts with two dashes could not be named.
+check "help=y prints the help like --help" "0" \
+    "$("$GB"spike n1=5 help=y >/dev/null 2>&1; echo $?)"
+check "and it is the help" "1" \
+    "$("$GB"spike n1=5 help=y 2>&1 >/dev/null | grep -c '^usage:')"
+check "verbose=y is not stamped into provenance" "0" \
+    "$("$GB"spike n1=5 verbose=y | grep -a '^# spike' | grep -c 'verbose')"
+check "--pack y is pack=y" 'in="stdin"' \
+    "$(cd "$WORK" && "$GB"spike n1=5 --pack y > pack_y.rsf && "$GB"in pack_y.rsf | grep -o 'in="stdin"')"
+check "and names no file y" "absent" \
+    "$(test -e "$WORK/y" && echo present || echo absent)"
+check "a third positional is refused" "1" \
+    "$("$GB"mask min=0 "$WORK/a.rsf" "$WORK/pos_o.rsf" "$WORK/never_read.rsf" 2>&1 >/dev/null \
+       | grep -c 'expected input and output, got 3 positionals')"
+check "and nothing was written" "absent" \
+    "$(test -e "$WORK/pos_o.rsf" && echo present || echo absent)"
+check "a generator refuses a second positional" "1" \
+    "$("$GB"spike n1=5 "$WORK/pos_g.rsf" "$WORK/pos_g2.rsf" 2>&1 >/dev/null \
+       | grep -c 'expected an output, got 2 positionals')"
+check "an int refuses +5" "1" \
+    "$("$GB"window n1=+2 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'not an integer')"
+check "a bool refuses yellow" "1" \
+    "$("$GB"spike n1=5 pack=yellow 2>&1 >/dev/null | grep -c 'not y or n')"
+check "a bool takes True" "0" \
+    "$("$GB"spike n1=5 pack=True >/dev/null 2>&1; echo $?)"
+"$GB"spike n1=4 pack=y > "$WORK/--odd.rsf"
+check "a bare -- ends the options" "0" \
+    "$(cd "$WORK" && "$GB"in -- --odd.rsf >/dev/null 2>&1; echo $?)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

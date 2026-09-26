@@ -55,6 +55,46 @@ static int is_long_opt(const char *s)
     return s[0] == '-' && s[1] == '-' && s[2] != '\0';
 }
 
+/* the spellings a bool takes, in any case. */
+static int parse_bool(const char *v, int *out)
+{
+    static const char *const yes[] = { "y", "yes", "true",  "1" };
+    static const char *const no[]  = { "n", "no",  "false", "0" };
+    char   low[8];
+    size_t i, n = strlen(v);
+
+    if (n == 0 || n >= sizeof low) return 0;
+    for (i = 0; i < n; i++)
+        low[i] = (v[i] >= 'A' && v[i] <= 'Z') ? (char)(v[i] - 'A' + 'a') : v[i];
+    low[n] = '\0';
+    for (i = 0; i < sizeof yes / sizeof yes[0]; i++) {
+        if (strcmp(low, yes[i]) == 0) { *out = 1; return 1; }
+        if (strcmp(low, no[i])  == 0) { *out = 0; return 1; }
+    }
+    return 0;
+}
+
+/* help=, version=, describe= and verbose= are the flags in the older
+ * spelling: bound to the flag, never to the dict, so a stamp never
+ * carries them. 1 when key is one of them (val judged and applied,
+ * or refused into err with -1), 0 when it is an ordinary key. */
+static int flag_key(gb_args *a, const char *key, const char *val,
+                    gb_error *err)
+{
+    int *flag;
+    int  on;
+
+    if (strcmp(key, "help") == 0)          flag = &a->help;
+    else if (strcmp(key, "version") == 0)  flag = &a->version;
+    else if (strcmp(key, "describe") == 0) flag = &a->describe;
+    else if (strcmp(key, "verbose") == 0)  flag = &a->verbose;
+    else                                   return 0;
+    if (!parse_bool(val, &on))
+        return gb_error_set(err, GB_E_USAGE, "%s=%s is not y or n", key, val);
+    if (on) *flag = 1;
+    return 1;
+}
+
 /* a bool parameter is a flag: it takes no value. anything else takes
  * the next argument. an unknown name is neither, and is refused. */
 static int takes_no_value(const gb_tool *tool, const char *name)
@@ -76,10 +116,24 @@ static int reject_unknown(const gb_tool *tool, const char *name,
                         "no option named '%s'. try --help", name);
 }
 
+/* one binding, whichever grammar spelled it: the name is held to the
+ * table, the four flag keys go to their flags, the rest to the dict. */
+static int bind(gb_args *a, const gb_tool *tool, const char *key,
+                const char *val, gb_error *err)
+{
+    int rc;
+
+    if (reject_unknown(tool, key, err) != 0) return -1;
+    rc = flag_key(a, key, val, err);
+    if (rc != 0) return rc < 0 ? -1 : 0;
+    return gb_dict_set(&a->opt, key, val, 0, err);
+}
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
     int i;
+    int bv;
 
     memset(a, 0, sizeof *a);
     gb_dict_init(&a->opt);
@@ -88,6 +142,14 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
     for (i = 1; i < argc; i++) {
         char *s = argv[i];
 
+        /* a bare -- ends the options: a file whose name starts with
+         * two dashes can be named after it. */
+        if (strcmp(s, "--") == 0) {
+            for (i++; i < argc; i++) {
+                if (push_pos(a, argv[i], err) != 0) return -1;
+            }
+            break;
+        }
         if (strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0) {
             a->help = 1;
             continue;
@@ -123,15 +185,19 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                     return gb_error_set(err, GB_E_USAGE, "option name too long");
                 memcpy(key, s + 2, n);
                 key[n] = '\0';
-                if (reject_unknown(tool, key, err) != 0)               return -1;
-                if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0)    return -1;
+                if (bind(a, tool, key, eq + 1, err) != 0) return -1;
             } else if (reject_unknown(tool, s + 2, err) != 0) {
                 return -1;
             } else if (i + 1 < argc && !is_long_opt(argv[i + 1]) &&
                        !takes_no_value(tool, s + 2)) {
-                if (gb_dict_set(&a->opt, s + 2, argv[++i], 0, err) != 0) return -1;
+                if (bind(a, tool, s + 2, argv[++i], err) != 0) return -1;
+            } else if (i + 1 < argc && takes_no_value(tool, s + 2) &&
+                       parse_bool(argv[i + 1], &bv)) {
+                /* a flag followed by a boolean takes it: --pack y is
+                 * pack=y, not a flag and a file named y. */
+                if (bind(a, tool, s + 2, argv[++i], err) != 0) return -1;
             } else {
-                if (gb_dict_set(&a->opt, s + 2, "y", 0, err) != 0) return -1;
+                if (bind(a, tool, s + 2, "y", err) != 0) return -1;
             }
             continue;
         }
@@ -159,8 +225,7 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                     key[n] = '\0';
                     /* the older grammar is held to the same standard:
                      * a typo here is a mistake, not a filename. */
-                    if (reject_unknown(tool, key, err) != 0)            return -1;
-                    if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0) return -1;
+                    if (bind(a, tool, key, eq + 1, err) != 0) return -1;
                     continue;
                 }
             }
@@ -200,8 +265,7 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
             if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not a number", key, val);
-            if (strcmp(p->type, "bool") == 0 &&
-                strchr("yYnNtTfF01", val[0] ? val[0] : 'x') == NULL)
+            if (strcmp(p->type, "bool") == 0 && !parse_bool(val, &iv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not y or n", key, val);
         }
@@ -273,13 +337,10 @@ const char *gbcli_str(const gb_args *a, const char *key, const char *def)
 int gbcli_bool(const gb_args *a, const char *key, int def)
 {
     const char *v = gb_dict_get(&a->opt, key);
+    int         out;
 
     if (v == NULL) return def;
-    if (v[0] == 'y' || v[0] == 'Y' || v[0] == '1' ||
-        v[0] == 't' || v[0] == 'T') return 1;
-    if (v[0] == 'n' || v[0] == 'N' || v[0] == '0' ||
-        v[0] == 'f' || v[0] == 'F') return 0;
-    return def;
+    return parse_bool(v, &out) ? out : def;
 }
 
 /* the default probe says what this build can say. a cuda build
@@ -497,6 +558,14 @@ const char *gbcli_output(const gb_args *a, int pos_idx)
     int         i;
 
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    /* a positional past the destination is never read: a typo, or a
+     * third file the tool has no slot for, and it is refused rather
+     * than ignored. */
+    if (pos_idx >= 0 && a->npos > pos_idx + 1) {
+        fprintf(stderr, "%s: expected %s, got %d positionals\n", a->prog,
+                pos_idx == 0 ? "an output" : "input and output", a->npos);
+        exit(1);
+    }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
 

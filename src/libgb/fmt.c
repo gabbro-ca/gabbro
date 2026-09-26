@@ -150,16 +150,26 @@ static int tail_is_blank(const char *end)
     return 1;
 }
 
+/* an int is digits, with an optional leading minus and nothing else:
+ * no sign of its own for a positive value, no whitespace on either
+ * side, since a token that needs either was typed by mistake and a
+ * header never carries one. */
 int gb_parse_int64(const char *s, int64_t *out)
 {
-    char     *end;
-    long long v;
+    const char *p;
+    char       *end;
+    long long   v;
 
     if (s == NULL || *s == '\0') return 0;
+    p = s + (s[0] == '-' ? 1 : 0);
+    if (*p == '\0') return 0;
+    for (; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') return 0;
+    }
     errno = 0;
     v     = strtoll(s, &end, 10);
-    if (end == s || !tail_is_blank(end)) return 0;
-    if (errno == ERANGE)                 return 0;
+    if (end == s || *end != '\0') return 0;
+    if (errno == ERANGE)          return 0;
     *out = (int64_t)v;
     return 1;
 }

@@ -148,8 +148,16 @@ int main(void)
     /* strict parsing: a token must be consumed whole. */
     CHECK_INT(gb_parse_int("42", &iv), 1);
     CHECK_INT(iv, 42);
-    CHECK_INT(gb_parse_int("  -7  ", &iv), 1);
+    CHECK_INT(gb_parse_int("-7", &iv), 1);
     CHECK_INT(iv, -7);
+    /* digits and an optional minus, nothing else: +5 and a padded
+     * token are refused, since a header never carries either and a
+     * parameter that needs either was typed by mistake. */
+    CHECK_INT(gb_parse_int("  -7  ", &iv), 0);
+    CHECK_INT(gb_parse_int("+5", &iv), 0);
+    CHECK_INT(gb_parse_int(" 5", &iv), 0);
+    CHECK_INT(gb_parse_int("5 ", &iv), 0);
+    CHECK_INT(gb_parse_int("-", &iv), 0);
     CHECK_INT(gb_parse_int("42abc", &iv), 0);
     CHECK_INT(gb_parse_int("", &iv), 0);
     CHECK_INT(gb_parse_int("abc", &iv), 0);
