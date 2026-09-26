@@ -3653,6 +3653,7 @@ def test_pickdisp(build, work):
             f'qout={qo}', f'tierout={to}']
     p = run(build, 'pickdisp', *args, src, out=out)
     check('pickdisp T1 runs', p.returncode == 0, p.stderr)
+    cur1 = q1 = None
     if p.returncode == 0:
         ## two-station D6: the quality of every pick, and which tier made it
         cur1 = read_output(out)
@@ -3663,9 +3664,9 @@ def test_pickdisp(build, work):
         picked = cur1 > 0
         check('pickdisp D6 qout= is zero exactly where there is no pick',
               np.all(q1[~picked] == 0.0), f'{int((q1[~picked] != 0).sum())} stray')
-        ## tier 1's quality is the image value, in [-1, 1] and near one
-        ## on a clean synthetic ridge
-        check('pickdisp D6 tier 1 quality is an image value near one',
+        ## tier 1's quality lies in [-1, 1] and is near one on a clean
+        ## synthetic ridge
+        check('pickdisp D6 tier 1 quality is near one on a clean ridge',
               picked.any() and q1[picked].min() > 0.5
               and q1[picked].max() <= 1.0 + 1e-6,
               f'{q1[picked].min() if picked.any() else 0} to '
@@ -3772,6 +3773,39 @@ def test_pickdisp(build, work):
             out=out)
     check('pickdisp T4 a noise-only pair is dropped and said under tier=1',
           p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    ## the first review's 3.2: the quality is not one for noise. at the
+    ## default jump= the noise pair against T1's clean one; the quality
+    ## averages the image over the frequencies around each pick (sect. 3
+    ## item 8), which noise leaves near 1/9 and a ridge near one
+    qn = work / 'pd_qn.rsf'
+    p = run(build, 'pickdisp', f'recs={recsn}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', f'qout={qn}', srcn,
+            out=out)
+    if p.returncode == 0 and cur1 is not None:
+        cn, qnv = read_output(out)[0], read_output(qn)[0]
+        mn, ms = float(qnv[cn > 0].mean()), float(q1[cur1 > 0].mean())
+        check('pickdisp 3.2 a noise-only pair\'s quality is well below a signal pair\'s',
+              mn < 0.5 and ms > 0.9, f'noise mean {mn:.3f}, signal mean {ms:.3f}')
+    else:
+        check('pickdisp 3.2 a noise-only pair is dropped or picked with a quality',
+              p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    ## an acausal-only field, energy on the negative lags alone (a one-way
+    ## source distribution): after the fold it picks T1's curve
+    vola = read_output(src)
+    vola[0, 1, n1 // 2 + 1:] = 0.0
+    vola[1, 0] = vola[0, 1][::-1]
+    srca = work / 'pd_vol_acausal.rsf'
+    write_input(srca, vola, [rsf.Axis(n1, dt, -(n1 // 2) * dt, 'Lag', 's'),
+                             rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(2, 1.0, 0.0, 'Master', None)])
+    p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=1', srca,
+            out=out)
+    got = read_output(out)[0] if p.returncode == 0 else None
+    check('pickdisp 3.2 an acausal-only field picks c0 within one image sample after the fold',
+          got is not None and np.count_nonzero(got) == got.size
+          and np.all(np.abs(got - c0) <= dv + 1e-6),
+          p.stderr[-200:] if got is None else f'max miss {np.abs(got - c0).max()}')
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)

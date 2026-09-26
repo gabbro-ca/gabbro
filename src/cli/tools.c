@@ -2135,9 +2135,10 @@ static const gb_param params_pickdisp[] = {
       "by index (default 0)" },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
-      "there is no pick; tier 1 writes the image value at the pick "
-      "and tier 2 the kernel-density amplitude, which are not "
-      "comparable, so read tierout= alongside" },
+      "there is no pick; tier 1 writes the image averaged around "
+      "the pick (near one on a ridge, near 1/9 for noise) and tier "
+      "2 the kernel-density amplitude, which are not comparable, so "
+      "read tierout= alongside" },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
       "for the fallback, one value per pair" },
@@ -2173,8 +2174,10 @@ static const char desc_pickdisp[] =
     "nearest to hand. Per pair\n"
     "with distance r between dmin= and dmax=, the correlation is muted\n"
     "inside |lag| < r/vfmax= with a cosine roll-on of mute= times that\n"
-    "length, its causal half is padded to pad= and transformed, and the\n"
-    "image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on nv=\n"
+    "length, its two branches are folded, the causal and the\n"
+    "time-reversed acausal averaged (Bensen and others 2007), so a field\n"
+    "on either branch or on one alone is read, the folded trace is\n"
+    "padded to pad= and transformed, and the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on nv=\n"
     "velocities from vmin= to vmax= and the frequency grid fmin= to\n"
     "fmax= step df= (default the transform's bin). The pi/4 is the\n"
     "far-field phase of the causal branch of a diffuse-field\n"
@@ -2201,9 +2204,16 @@ static const char desc_pickdisp[] =
     "on axis 1, one column\n"
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
     "above master. qout= writes the quality of every pick on the\n"
-    "curves' own axes, zero where there is no pick: tier 1 the image\n"
-    "value at the pick, which lies in [-1, 1] and is one for a clean\n"
-    "ridge, tier 2 the kernel-density amplitude of the fallback's\n"
+    "curves' own axes, zero where there is no pick. For tier 1 it is\n"
+    "the image averaged around the pick, q = (1/N) sum_k Re[S_k/|S_k|\n"
+    "exp(+i (2 pi f_k r / v_k - pi/4))] over the N transform bins f_k\n"
+    "within 4/T of the pick's frequency, T the folded trace's length,\n"
+    "with v_k the pick moved along the reference's shape: in [-1, 1],\n"
+    "near one on a clean ridge, and for noise near 1/9 with a spread of\n"
+    "about 0.24, since noise's phase is random away from the pick's own\n"
+    "frequency. The image at one frequency is one at any pick, noise\n"
+    "included, so no value of a single column tells them apart. For\n"
+    "tier 2 it is the kernel-density amplitude of the fallback's\n"
     "picker. Those two are not the same quantity and are not\n"
     "comparable, so tierout= says which tier made each pair's curve, 1\n"
     "or 2, one value per pair. Read them together before weighting or\n"
@@ -2239,6 +2249,7 @@ static const char *const refs_pickdisp[] = {
     "Yao, H., van der Hilst, R. D., and de Hoop, M. V., 2006, Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis: I. Phase velocity maps: Geophysical Journal International, 166, 732-744, doi:10.1111/j.1365-246X.2006.03028.x.",
     "Lin, F.-C., Moschetti, M. P., and Ritzwoller, M. H., 2008, Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps: Geophysical Journal International, 173, 281-298, doi:10.1111/j.1365-246X.2008.03720.x.",
     "Boschi, L., Weemstra, C., Verbeke, J., Ekstrom, G., Zunino, A., and Giardini, D., 2013, On measuring surface wave phase velocity from station-station cross-correlation of ambient signal: Geophysical Journal International, 192, 346-358, doi:10.1093/gji/ggs023.",
+    "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x.",
 };
 
 static const gb_param params_pickpanel[] = {

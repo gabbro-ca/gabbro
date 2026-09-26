@@ -34,10 +34,11 @@
 the pickdisp tool: docs/specs/two-station-v1.md, tier 1.
 
 The C shim (tools/pickdisp) validates the call against the registry
-and execs this module. Per station pair the causal half of the
-correlation is transformed, the per-pair image
-Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on a velocity grid, and its
-ridge is followed against a reference curve; the symmetric trace's
+and execs this module. Per station pair the correlation's two
+branches are folded and the causal half transformed, the per-pair
+image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on a velocity
+grid, and its ridge is followed against a reference curve and scored
+by the image around each pick; the symmetric trace's
 zero crossings and their Bessel branches are written as a
 diagnostic, and tier 2, the maintainer's sweeps around seislib's
 picker (seislib_pick, translated), catches the pairs the ridge
@@ -56,6 +57,7 @@ from . import seislib_pick as sp
 
 PROG = 'pickdisp'
 SAVGOL7 = np.array([-2.0, 3.0, 6.0, 7.0, 6.0, 3.0, -2.0]) / 21.0
+QWIN    = 4             # [independent frequencies] each side of a pick the quality spans
 
 
 def fail(msg):
@@ -181,10 +183,9 @@ def pair_image(spec_c, freqs, r, kcols, vgrid):
 
 def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
                  jump, amin, minpicks):
-    '''sect. 3 item 5: returns (picked mask, velocities, quality, ok) on
-    the columns. the quality is the image value at the pick, which under
-    the sect. 3 item 3 definition lies in [-1, 1] and is one for a clean
-    ridge (two-station D6).'''
+    '''sect. 3 item 5: returns (picked mask, velocities, image value at
+    the pick, ok) on the columns. the image value is one at a pick by
+    construction, for noise too; the pair's quality is ridge_quality's.'''
     nv, nc = img.shape
     dv = vgrid[1] - vgrid[0]
     picked = np.zeros(nc, dtype=bool)
@@ -236,6 +237,26 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         v = sm
     vel[idx] = v
     return picked, vel, qual, True
+
+
+def ridge_quality(spec, freqs, r, fcols, curve, ref_f, ref_v, span):
+    '''sect. 3 item 8: at every column the curve holds, the image averaged
+    over the transform bins within QWIN/span of it (span the folded
+    trace's length, so 2 QWIN + 1 independent frequencies), along the
+    reference's shape through the pick. a ridge stays near one there;
+    noise has a random phase away from the pick's own frequency, so it
+    averages toward 1/(2 QWIN + 1).'''
+    mag  = np.abs(spec)
+    unit = np.where(mag > 0, spec / np.where(mag > 0, mag, 1.0), 0.0)
+    qual = np.zeros(len(fcols))
+    for j in np.nonzero(curve > 0)[0]:
+        sel = np.abs(freqs - fcols[j]) <= QWIN / span
+        fk  = freqs[sel]
+        vk  = curve[j] + np.interp(fk, ref_f, ref_v) - np.interp(fcols[j], ref_f, ref_v)
+        ok  = vk > 0
+        ph  = np.exp(1j * (2 * np.pi * fk[ok] * r / vk[ok] - np.pi / 4))
+        qual[j] = np.sum(np.real(unit[sel][ok] * ph)) / len(fk)
+    return qual
 
 
 def curve_on_grid(picked, vel):
@@ -546,10 +567,14 @@ def main(argv):
                     if not (run1 or run2):
                         continue
                     u = zero_lag_mute(data[m, rr], i0, dt, r, vfmax, mute)
-                    ## the causal half, zero padded
-                    uc = np.zeros(pad)
-                    uc[:n1 - i0] = u[i0:]
-                    spec_c = np.fft.rfft(uc)
+                    ## the branches folded, the causal and the time-reversed
+                    ## acausal averaged (Bensen and others 2007), zero lag at
+                    ## index 0, zero padded: the trace tier 1 transforms and
+                    ## the symmetric trace the crossings read
+                    nsym = min(i0 + 1, n1 - i0)
+                    us = np.zeros(pad)
+                    us[:nsym] = 0.5 * (u[i0:i0 + nsym] + u[i0::-1][:nsym])
+                    spec_c = np.fft.rfft(us)
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
                     if not run1:
                         picked, vel, qual, ok = (np.zeros(len(fcols), bool),
@@ -558,19 +583,17 @@ def main(argv):
                     else:
                         picked, vel, qual, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
                                                              sigma, sigmin, jump, amin, minpicks)
-                    ## the symmetric trace and its crossings, zero lag at index 0
-                    nsym = min(i0 + 1, n1 - i0)
-                    us = np.zeros(pad)
-                    us[:nsym] = 0.5 * (u[i0:i0 + nsym] + u[i0::-1][:nsym])
+                    ## the symmetric trace's crossings
                     usf = velocity_filter(us, dt, r, vfmin, vfmax)
                     spec_sym = np.fft.rfft(usf)
                     zc = zero_crossings(freqs, np.real(spec_sym), r,
                                         fmin, fmax, vmin, vmax)
                     curve = near_cut(curve_on_grid(picked, vel), far1, minpicks) \
                         if ok else None
-                    ## tier 1's quality is the image value at the pick,
-                    ## carried onto the same columns the curve keeps
-                    cq  = curve_on_grid(picked, qual) if ok else None
+                    ## tier 1's quality, sect. 3 item 8, on the columns the
+                    ## curve keeps
+                    cq  = ridge_quality(spec_c, freqs, r, fcols, curve, ref_f, ref_v,
+                                        nsym * dt) if curve is not None else None
                     how = 'tier 1'
                     if curve is None and run2:
                         t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
@@ -609,10 +632,11 @@ def main(argv):
             if opt.get('qout'):
                 ## two-station D6: the quality of every pick, on the
                 ## curves' own axes, zero where there is no pick. tier 1
-                ## writes the image value at the pick, in [-1, 1]; tier 2
-                ## the kernel-density amplitude of seislib's picker, which
-                ## is not a coherence and is not comparable with it. read
-                ## tierout= alongside before comparing pairs.
+                ## writes the image averaged around the pick, in [-1, 1]
+                ## (sect. 3 item 8); tier 2 the kernel-density amplitude of
+                ## seislib's picker, which is not a coherence and is not
+                ## comparable with it. read tierout= alongside before
+                ## comparing pairs.
                 qa = np.array(quals, dtype='=f4')
                 with rsf.create(opt['qout'], axes, dtype='float32',
                                 history=line, pack=pack) as g:
