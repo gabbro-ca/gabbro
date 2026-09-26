@@ -1,6 +1,6 @@
 # Guide
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 09:52 MDT
 
 The guide explains how the pieces work and why, one topic per page,
 for a reader who has done the tutorials (`docs/tutorials/`) or does
@@ -14,8 +14,7 @@ each tool in `docs/tools/`, generated from its `tool.toml`.
 | [axis-ordering.md](axis-ordering.md) | axis 1 fastest, seen from the header, from C, and from numpy, and the bugs each side invites |
 | [rebuild-model.md](rebuild-model.md) | when a task runs, the six parts of the task key, the verification tiers, python actions, what `gb why` says for each kind of change, and what the engine does not track |
 | [resources-and-executors.md](resources-and-executors.md) | `Resources`, the local budget and the thread count, the run lock, SLURM submit-and-exit and arrays, srun steps, `gb status`, `gb cancel`, `gb resources suggest`, and their limits |
-
-A page on provenance and `gb repro` follows when that verb exists.
+| [provenance.md](provenance.md) | what the sidecar records and why, the history line when the sidecar is lost, `gb lineage`, `gb status` amending the record, and `gb repro`: the shadow tree, containment, the verdicts and the exit, side and split outputs, the watch on the flow directory, and what it cannot prove |
 
 Every page here marks the blocks it runs, and
 `tests/docs/run_tutorials.py` runs them with the tutorials (`make
