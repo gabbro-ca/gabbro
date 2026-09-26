@@ -310,7 +310,18 @@ def zero_crossings(freqs, re_spec, r, fmin, fmax, vmin, vmax):
 
 FILTER_PRESETS = [(3.4, 0.9, 2), (4.2, 1.2, 1), (5.5, 1.5, 1),
                   (6.5, 2.0, 0), (8.0, 3.0, 0)]     # (fw, fh, pick threshold x100)
-GOOD_ND, GOOD_RMS, SIGMA_REF = 15, 0.4, 0.5         # picks, km/s, km/s
+GOOD_ND, SIGMA_REF = 15, 0.5                        # picks, km/s
+GOOD_CYC           = 0.5                            # [local cycle jumps] the early exit's rms
+
+
+def cycle_rms(curve, ref_f, ref_v, r_km):
+    '''the rms distance of the picks from the reference, each in units
+    of GOOD_CYC times the local cycle jump at its own frequency; the
+    early exit takes a curve at one or under (ruling 17 of the
+    2026-09-26 triage, where it was 0.4 km/s for every pair).'''
+    rv  = np.interp(curve[:, 0], ref_f, ref_v)
+    tol = GOOD_CYC * cycle_jump(curve[:, 0], rv, r_km)
+    return float(np.sqrt(np.mean(((curve[:, 1] - rv) / tol) ** 2)))
 
 
 def xstep_schedule(fw, x_step_min=0.05, n_steps=6):
@@ -385,7 +396,8 @@ def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
                 score = len(curve) * np.exp(-rms / SIGMA_REF)
                 if score > best[0]:
                     best = (score, curve, (rf, rv))
-                if ri == 0 and len(curve) >= GOOD_ND and rms <= GOOD_RMS:
+                if ri == 0 and len(curve) >= GOOD_ND \
+                        and cycle_rms(curve, refs[0][0], refs[0][1], r_km) <= 1.0:
                     done = True
                     break
             if done:
@@ -393,8 +405,7 @@ def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
         if done:
             break
         if ri == 0 and best[1] is not None:
-            rms_best = np.sqrt(np.mean((best[1][:, 1] - np.interp(best[1][:, 0], refs[0][0], refs[0][1])) ** 2))
-            if rms_best <= 2.0 * GOOD_RMS:
+            if cycle_rms(best[1], refs[0][0], refs[0][1], r_km) <= 2.0:
                 break
     return best[1], best[2]
 

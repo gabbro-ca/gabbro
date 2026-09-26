@@ -1,6 +1,34 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 11:10 MDT
+Updated 2026-09-26 11:11 MDT
+
+**Changed 2026-09-26 11:11 MDT, tier 2's early exit scaled to the cycle.**
+Ruling 17 of the 2026-09-26 triage: "scale it to half the local cycle
+jump". The bootstrap (sect. 3b) stopped at the first
+reference-seeded curve of at least 15 picks within 0.4 km/s RMS of
+`ref=`, which is wider than a cycle on a long pair: at 10.5 km the
+jump of sect. 3 item 4 runs from 167.5 m/s at 1.5 Hz to 25.4 at
+7 Hz. It now stops at one whose RMS distance from `ref=`, each pick
+measured in half the local cycle jump at its own frequency, is at
+most one,
+$$\sqrt{\frac{1}{n} \sum_k \left(\frac{v_k - c_\mathrm{ref}(f_k)}
+{\tfrac12 \Delta v(f_k, c_\mathrm{ref}(f_k))}\right)^2} \le 1,$$
+frequency by frequency rather than one value over the picks,
+because the jump changes by a factor of 6.6 across that band and
+one value would be a cycle wide at one end or a small fraction of
+one at the other. The same constant, doubled, decided whether the
+flat sweeps are skipped after the reference seed; that test is now
+the same measure at two, one cycle. Only this tolerance changed:
+tier 2 is the maintainer's pinned Wendian design, and its presets,
+step schedule, seeds, score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$
+and refinement are as they were. **`n07` still fails on tier 2**,
+and the 08:27 note's reading of why does not hold for it: on its
+10.5 km pair the reference-seeded picker returns no pick at any
+preset or step, with 8 s of lag or 16, so neither early exit is
+reached. The curve comes from the flat seed at 2.0 km/s, chosen by
+the score, whose RMS is in km/s, then refined toward its own picks,
+and it misses by +18.2 percent at 2.06 Hz as before. The anchor is
+a scripted picker (sect. 4, T6).
 
 **Changed 2026-09-26 11:10 MDT, D6's floor ruled: `qfloor=`, the user's,
 off by default.** Ruling 14 of the 2026-09-26 triage
@@ -292,7 +320,10 @@ Two layers, with two provenances:
   steps; a bootstrap that seeds with `ref=` (starting at the
   preset the pair distance suggests: the second below 3 km, the
   third below 5 km, the fourth beyond) and exits early on a result
-  of at least 15 picks within 0.4 km/s RMS of the reference, else
+  of at least 15 picks within 0.4 km/s RMS of the reference
+  (*changed 2026-09-26 11:11 MDT, ruling 17: within half the local cycle
+  jump, RMS, each pick at its own frequency; the note of that time
+  at the head of this spec*), else
   sweeps flat references from `vmin=` to $\min(v_{\max}, 1.5\,
   v_{\mathrm{ref}}(f_{\min}))$ in 0.3 km/s steps and keeps the best
   score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
@@ -375,7 +406,11 @@ arithmetic the reference repeats, exact where it moves values:
   need not be the longest), zero outside the picked span, and
   stderr counts the
   fallback; a cycle-off reference through `tier=auto` yields a
-  curve or a said drop.
+  curve or a said drop. Added 2026-09-26 11:11 MDT (ruling 17): with the
+  picker scripted to return, for a 10.5 km pair, first a curve one
+  cycle off `ref=` at every pick (0.101 km/s RMS, inside the old
+  0.4) and then the exact curve, the bootstrap returns the exact one;
+  a first curve 0.3 of a cycle off is taken at once.
 - **T7, fidelity to seislib**: on a dispersive Bessel cross-spectrum
   with noise, `seislib_pick.extract_dispcurve` and seislib's own
   return the same curve to $10^{-9}$ km/s and the same zero

@@ -4317,6 +4317,36 @@ def test_pickdisp(build, work):
           (p.returncode == 0 and np.count_nonzero(read_output(out)[0]) > 0)
           or 'dropped' in p.stderr, p.stderr[-200:])
 
+    ## ruling 17 of the 2026-09-26 triage: tier 2's early exit takes a
+    ## reference-seeded curve only within half the local cycle jump of
+    ## ref=, rms over its picks, where it took 0.4 km/s on every pair. on
+    ## a 10.5 km pair a curve one cycle off everywhere sits 0.11 km/s rms
+    ## from ref=: the picker is scripted to return it first and the exact
+    ## curve second, and the bootstrap must not stop at the first
+    fb   = np.linspace(1.5, 4.0, 20)
+    rfb  = np.array([1.0, 8.0])
+    rvb  = (1800.0 - 60.0 * rfb) * 1e-3              # [km/s]
+    cvb  = np.interp(fb, rfb, rvb)
+    cyc  = pd.cycle_jump(fb, cvb, 10.5)
+    one  = np.ones_like(fb)
+    walk = np.column_stack([fb, cvb + cyc, one])
+    near = np.column_stack([fb, cvb + 0.3 * cyc, one])
+    true = np.column_stack([fb, cvb, one])
+    extract = pd._extract
+    try:
+        for first, want, what in ((walk, true, 'passes a curve a cycle off'),
+                                  (near, near, 'stops at a curve within half a cycle')):
+            script = [first, true]
+            pd._extract = lambda *a, **k: script.pop(0) if script else true
+            got, _ = pd.bootstrap(None, None, 10.5, rfb, rvb, 1.5, 7.0, 0.8, 2.5,
+                                  0.05, 6)
+            check(f'pickdisp 17 the early exit {what}',
+                  got is not None and np.array_equal(got, want),
+                  f'rms {np.sqrt(np.mean((walk[:, 1] - cvb) ** 2)):.3f} km/s; got '
+                  f'{"none" if got is None else got[:3, 1]}')
+    finally:
+        pd._extract = extract
+
     ## T7: the translation against seislib itself, when importable
     try:
         import warnings
