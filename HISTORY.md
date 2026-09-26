@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `691d865` (2026-09-26) cli: the grammar's gaps closed, one binding path for both spellings
 - `e1d7358` (2026-09-26) tools: shapes are held to the reader's rule before the output opens
 - `c0e6698` (2026-09-26) tools: dd, cp, noise, mask, put and scale count the input
 - `36e541c` (2026-09-26) libgb: gb_discard removes a refused output, in every tool

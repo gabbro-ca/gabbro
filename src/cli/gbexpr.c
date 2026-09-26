@@ -64,6 +64,19 @@ static void skipws(gb_expr *m)
     while (isspace((unsigned char)*m->p)) m->p++;
 }
 
+/* the parser recurses once per parenthesis, function call and unary
+ * sign; a formula nested past the cap is refused with a sentence
+ * instead of overflowing the stack. */
+static int enter(gb_expr *m)
+{
+    if (++m->depth > GB_EXPR_MAXDEPTH) {
+        complain(m, "nested deeper than the parser allows (64 levels)");
+        m->depth--;
+        return 0;
+    }
+    return 1;
+}
+
 static void parse_expr(gb_expr *m);
 
 static void parse_primary(gb_expr *m)
@@ -167,15 +180,20 @@ static void parse_factor(gb_expr *m)
     gb_expr_op o;
 
     skipws(m);
-    if (*m->p == '-') {
+    if (*m->p == '-' || *m->p == '+') {
+        int neg = *m->p == '-';
+
         m->p++;
+        if (!enter(m)) return;
         parse_factor(m);
-        memset(&o, 0, sizeof o);
-        o.kind = OP_NEG;
-        emit(m, o);
+        m->depth--;
+        if (neg) {
+            memset(&o, 0, sizeof o);
+            o.kind = OP_NEG;
+            emit(m, o);
+        }
         return;
     }
-    if (*m->p == '+') { m->p++; parse_factor(m); return; }
     parse_power(m);
 }
 
@@ -199,16 +217,18 @@ static void parse_expr(gb_expr *m)
 {
     gb_expr_op o;
 
+    if (!enter(m)) return;
     parse_term(m);
     for (;;) {
         skipws(m);
-        if (*m->p != '+' && *m->p != '-') return;
+        if (*m->p != '+' && *m->p != '-') break;
         memset(&o, 0, sizeof o);
         o.kind = *m->p == '+' ? OP_ADD : OP_SUB;
         m->p++;
         parse_term(m);
         emit(m, o);
     }
+    m->depth--;
 }
 
 int gb_expr_compile(gb_expr *m, const char *prog, const char *src)

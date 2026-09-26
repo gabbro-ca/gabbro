@@ -438,6 +438,20 @@ check "a bool takes True" "0" \
 check "a bare -- ends the options" "0" \
     "$(cd "$WORK" && "$GB"in -- --odd.rsf >/dev/null 2>&1; echo $?)"
 
+# the expression parser recurses per parenthesis and unary sign; a
+# formula nested past its cap is refused with a sentence instead of
+# overflowing the stack.
+deep_parens=$(awk 'BEGIN { for (i = 0; i < 30000; i++) printf "("; printf "1"; for (i = 0; i < 30000; i++) printf ")" }')
+deep_minus=$(awk 'BEGIN { for (i = 0; i < 60000; i++) printf "-"; printf "input" }')
+check "math refuses a formula nested past the cap" "1" \
+    "$("$GB"math result="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+check "math refuses a chain of unary signs past the cap" "1" \
+    "$("$GB"math result="$deep_minus" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+check "a formula nested under the cap still runs" "6" \
+    "$("$GB"math result="$(awk 'BEGIN { for (i = 0; i < 60; i++) printf "("; printf "input"; for (i = 0; i < 60; i++) printf ")" }')" < "$WORK/a.rsf" | "$GB"attr want=max)"
+check "headermath refuses the same" "1" \
+    "$("$GB"headermath expr="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
