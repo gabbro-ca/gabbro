@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 10:10 MDT
+Updated 2026-09-26 10:44 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,75 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 10:44 MDT: rulings in progress, and the follow-ups disposed
+
+The maintainer ruled on the triage's 32 items (sect. 9a of
+`docs/design/critic-review-2026-09-26.md`), created the core tag
+`pin-2026-09-26`, and asked for the recommended follow-ups to be
+done. gabbro-passive `main` was fast-forwarded to 8c632ae (batch 2,
+the pin moved); its examples (wa_dnr gated at 192 windows by 8
+stations, hvsr_peak, xcorr_lag) are on its designated branch at
+32e8ed2. In flight, each followed by its share of the follow-ups:
+
+- `rulings-engine`: rulings 1 (E8), 2 (E14), 3 (E19), 4 (E25); then
+  the `__file__` key, `gb clean --orphans` on a nested flow, `gb
+  status` without USER, compressed sacct array rows, the budget under
+  `salloc`, a task's Resources winning over `SBATCH_*` (so
+  getting-started's sentence becomes true), `gb why` naming the
+  variable, `gb plan --tree` naming every upstream, a lost sidecar
+  rebuilding, `gb lineage` resolving from the run directory and its
+  cosmetics, `gb repro`'s wording for single files and split outputs
+  and its refusal of `../` inputs, and the small engine docs.
+- `rulings-tools`: rulings 6, 7, 8, 22, 23 and 10's venvs; then the
+  tool count derived rather than hardcoded, `gbheader.py`'s author
+  from git, `stamp_headers.py`'s shebang, banner and toml spacing,
+  `check_no_m8r.py` scanning tracked files only, `rsf.create`
+  removing its file on an exception, `gbattr` naming the file, the
+  name gate allowing `nightly.yml`, and the example gate failing on
+  missing dependencies in ci.
+- `rulings-picks`: rulings 12, 14 (a user-set quality floor, off by
+  default), 17, 18, 20; then dated notes on the stale spec records
+  (qc-chain sect. 4 and 8, tomography D5 and sect. 5, two-station D6's
+  pointer, chain-tools line 158, surface-wave D5, ADR 0062's Fresnel
+  line).
+- `passive-rulings`: rulings 9, 11, 30 and 10's venvs; then the hvsr
+  citation marked published and the Makefile's doubled header.
+- Landed on main (`fc1a873`): the differences page's flow table in
+  words, the provenance spec's six-component key, and dated notes on
+  ADR 0015 (ADR 0047 holds the exit), ADR 0012 (ADR 0028 holds the
+  docker-free ruling), PLAN.md sect. 7.3, pet-peeve 18, and the
+  passive-suite design's HVSR line.
+
+Left as notes, with the reason:
+
+- Tomography D7's status: the records disagree on whether it was
+  ruled (backfill sect. 3); the maintainer's to settle.
+- PLAN.md sect. 5.4 says a program with no GPU backend is a core
+  registry tool, yet `ellipticity` lives in gabbro-passive, and sect.
+  5.1's seam reasons fit neither `convert` nor `grey`: a placement
+  question, the maintainer's.
+- `CLA/README.md` says "initial maintainer" and holds a looser review
+  rule than `CONTRIBUTING.md` sect. 1b: legal text, the maintainers'.
+- Commit 7940f89's message says "All eighteen stay pinned" though
+  three changed behaviour: published history, not rewritten.
+- `convert`'s `hdr=` table and every side output are outputs a task
+  cannot declare, and `gb clean --all` leaves them: the fix is
+  multi-output tasks, deferred by ADR.
+- A picture tool cannot be a plain pipeline stage, and task names
+  from output stems collide (`g.rsf`, `g.png`): design, noted.
+- `inmo` refusing a linearly rising rms velocity is its documented
+  non-monotone case; a `.pyc` served stale within one second is
+  python's own rule; tutorial 5's `git describe` needs a checkout.
+- To investigate, not yet diagnosed: `velan`'s semblance peak 2 to 3
+  samples off $t_0$ on a tilted ridge, hvsr_peak's H/V 2 to 3 percent
+  above the analog response, `pickpanel`'s reference above 6 Hz on
+  the synthetic, and `raytomo`'s single-threaded share of the wa_dnr
+  run.
+- `check_no_m8r.py` exempts `docs/` although PLAN.md sect. 7.5.3 gate
+  10 asks it to check prose there; a check for lifted phrasing needs
+  the text it would compare against, which the clean room forbids
+  reading. The maintainer's.
 
 ## 2026-09-26 10:10 MDT: tutorial 5, the provenance guide, the migration guide, the paper
 
