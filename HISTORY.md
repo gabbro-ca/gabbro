@@ -79,6 +79,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8000156` (2026-09-25) Merge remote-tracking branch 'origin/main'
 - `16a3f44` (2026-09-25) docs: record the continuous multicomponent SEG-Y de-interleave requirement
 - `9aacc96` (2026-09-25) docs: the phase 8 handoff
 - `6a7394c` (2026-09-25) adr: accept 0018, 0019 and 0020; phase 7 closes
