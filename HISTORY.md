@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c90fdbc` (2026-09-26) headers: GIT_AUTHOR_NAME names a new file's author too, and the tutorials give one
 - `ddc0943` (2026-09-26) libgb: the short-binary refusal gives its counts before the binary's path
 - `e3e88d0` (2026-09-26) examples: --require-deps makes a missing numpy or matplotlib fail the flows
 - `81833af` (2026-09-26) gates: the name gate allows nightly.yml by path, like ci.yml
