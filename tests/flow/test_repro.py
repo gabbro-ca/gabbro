@@ -135,6 +135,24 @@ def build(f):
                action=steady))
 '''
 
+## a split rsf output of random bytes: the header differs from the
+## record's only in its in= line, the binary truly.
+SPLITNOISY = '''\
+import os
+from pathlib import Path
+from gabbro.flow import Task
+
+def splitnoise(inputs, output, params):
+    b = Path(output + '@')
+    b.write_bytes(os.urandom(16))
+    Path(output).write_text('n1=4\\nesize=4\\ndata_format="native_float"\\n'
+                            f'in="{b.resolve()}"\\n')
+
+def build(f):
+    f.add(Task(name='split', tool='py', inputs=[], output='split.rsf',
+               action=splitnoise))
+'''
+
 ## two tools in a chain from one raw input.
 CHAINFLOW = '''\
 import os
@@ -672,6 +690,8 @@ def main():
     check('noisy: the random action differs with the same key',
           'same key, different bytes: the computation is nondeterministic'
           in ln, p.stdout)
+    check('noisy: a single file that is not rsf is the file, not a packed '
+          'one', 'the file differs' in ln and 'packed' not in ln, ln)
     check('noisy: its consumer points at it, not at itself',
           'upstream noisy differed first' in line(p.stdout, 'differs', 'relay')
           and 'nondeterministic' not in line(p.stdout, 'differs', 'relay'),
@@ -703,6 +723,19 @@ def main():
             shutil.rmtree(r)
     except (ValueError, KeyError) as exc:
         check('noisy: --json is json', False, f'{exc}: {p.stdout[:200]}')
+
+    ## a nondeterministic split output: its headers differ only in in=,
+    ## so the report names the binary, not the header and the binary.
+    sn = flowdir('splitnoisy', SPLITNOISY, seed=False)
+    gb_run(sn, 'run')
+    p  = repro(sn, expect=1)
+    ln = line(p.stdout, 'differs', 'split')
+    check('splitnoisy: the part that truly differs is the binary',
+          'the binary differs' in ln and 'header' not in ln
+          and 'nondeterministic' in ln, p.stdout)
+    r = kept(p.stdout)
+    if r is not None:
+        shutil.rmtree(r)
 
     ## ---- a raw input changed after the record --------------------------
 

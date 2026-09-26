@@ -64,7 +64,7 @@ from pathlib import Path
 
 from .. import datapath
 from . import keys
-from .cache import Cache, digester, rsf_binary
+from .cache import HDR_MAX, SEPARATOR, Cache, digester, rsf_binary
 from .graph import normpath
 from .proc import output_files
 
@@ -76,7 +76,8 @@ SITE_DIRS = {'site-packages', 'dist-packages'}
 PART_TEXT = {'header and binary': 'the header and the binary differ',
              'header':            'the header differs',
              'binary':            'the binary differs',
-             'file':              'the packed file differs',
+             'file':              'the file differs',
+             'packed':            'the packed file differs',
              'layout':            'the layout differs (split in one, '
                                   'packed in the other)'}
 
@@ -502,16 +503,39 @@ def _halves(digest):
     return str(digest).split('+')
 
 
-def _part(a, b):
-    '''which half of an output moved, by the + split of its digest.'''
+def _part(a, b, here_hdr=None, there_hdr=None):
+    '''which half of an output moved, by the + split of its digest. a
+    split output's headers are compared with their in= lines struck
+    (_same_but_in), since the scratch tree's binary sits at another
+    path whatever the bytes: a header that differs in nothing else has
+    not moved, and the report names the binary alone.'''
     ha, hb = _halves(a), _halves(b)
     if len(ha) == 2 and len(hb) == 2:
-        if ha[0] != hb[0] and ha[1] != hb[1]:
+        head = ha[0] != hb[0] and not (
+            here_hdr and _same_but_in(ha[0], hb[0], here_hdr, there_hdr))
+        if head and ha[1] != hb[1]:
             return 'header and binary'
-        return 'header' if ha[0] != hb[0] else 'binary'
+        return 'header' if head else 'binary'
     if len(ha) == 1 and len(hb) == 1:
         return 'file'
     return 'layout'
+
+
+def _packed(path):
+    '''whether a single-file output is a packed rsf file, a header
+    with its binary inline, rather than a picture or a text file.'''
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(HDR_MAX + len(SEPARATOR))
+    except OSError:
+        return False
+    if SEPARATOR not in head:
+        return False
+    try:
+        text = head.split(SEPARATOR, 1)[0].decode('ascii')
+    except UnicodeDecodeError:
+        return False
+    return re.search(r'\bn1[ \t]*=', text) is not None
 
 
 def _file_digest(path):
@@ -524,23 +548,28 @@ def _no_in(lines):
     return [ln for ln in lines if not IN_LINE.match(ln)]
 
 
-def _only_in_line(rec, new, here_hdr, there_hdr):
-    '''whether two split-layout outputs differ in nothing but the in=
-    line of their headers: the binaries agree by digest, both header
-    files still hash to what their records say, and their lines agree
-    once in= is struck from each.'''
-    ha, hb = _halves(rec), _halves(new)
-    if len(ha) != 2 or len(hb) != 2 or ha[1] != hb[1]:
-        return False
+def _same_but_in(want_a, want_b, here_hdr, there_hdr):
+    '''whether two split headers, each still hashing to what its record
+    says, agree line for line once in= is struck from each.'''
     try:
-        if (_file_digest(here_hdr) != ha[0]
-                or _file_digest(there_hdr) != hb[0]):
+        if (_file_digest(here_hdr) != want_a
+                or _file_digest(there_hdr) != want_b):
             return False
         a = Path(here_hdr).read_text().splitlines()
         b = Path(there_hdr).read_text().splitlines()
     except (OSError, UnicodeDecodeError):
         return False
     return _no_in(a) == _no_in(b)
+
+
+def _only_in_line(rec, new, here_hdr, there_hdr):
+    '''whether two split-layout outputs differ in nothing but the in=
+    line of their headers: the binaries agree by digest, and the
+    headers agree once in= is struck (_same_but_in).'''
+    ha, hb = _halves(rec), _halves(new)
+    if len(ha) != 2 or len(hb) != 2 or ha[1] != hb[1]:
+        return False
+    return _same_but_in(ha[0], hb[0], here_hdr, there_hdr)
 
 
 def _one_tool(label, name, a, b):
@@ -718,8 +747,13 @@ class _Court:
                                     + '; '.join(moved))
             return row
 
-        row['differs'] = _part(rec['output_hash'], new['output_hash'])
-        row['notes'].append(PART_TEXT[row['differs']])
+        here_out  = os.path.join(self.here, t.output)
+        there_out = os.path.join(self.root, t.output)
+        row['differs'] = _part(rec['output_hash'], new['output_hash'],
+                               here_out, there_out)
+        row['notes'].append(PART_TEXT['packed' if row['differs'] == 'file'
+                                      and _packed(there_out)
+                                      else row['differs']])
         ## pack= is in no key: it moves bytes, not values. a layout
         ## that changed since the record is the flow's setting, never
         ## the computation's nondeterminism.
