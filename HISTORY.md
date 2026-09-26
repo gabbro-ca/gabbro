@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `475bc80` (2026-09-26) ci: gates 1 and 3, the mutant steps by their own count, docs/tools
 - `effc7c5` (2026-09-26) gates: the five policy gates one level down
 - `c26dd05` (2026-09-26) gates: the examples gate matches whole lines under pipefail
 - `a91eae8` (2026-09-26) gates: codegen holds its inputs, main.c's verbs and the wrappers' types
