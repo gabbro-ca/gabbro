@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e91cd53` (2026-09-26) docs: the paper draft moves under docs/, where the name gate allows the project's name
 - `87874cd` (2026-09-26) Merge phase8-migration: coming from Madagascar, from our own examples and PLAN's tool names
 - `890cb72` (2026-09-26) Merge phase8-docs2: tutorial 5 and the guide's provenance and gb repro page
 - `3fb71dd` (2026-09-26) tests: the tutorial runner lists in byte order, whatever the runner's locale
@@ -90,6 +91,7 @@ Newest entries appear at the top of each section.
 - `dcf0747` (2026-09-26) Merge fix-ci-main: gb repro on a linked path, and tutorial 1 free of the locale
 - `0ba6a40` (2026-09-26) docs: tutorial 1 lists the one file the tool wrote
 - `88f0b91` (2026-09-26) repro: the scratch tree is addressed by its physical path
+- `dea0e40` (2026-09-26) docs: a JOSS paper draft for the maintainers, with its bibliography
 - `9dc7604` (2026-09-26) docs: phase 8 progress records the example flows and batch 2's landing
 - `26f3ced` (2026-09-26) docs: the triage records passive batch 2, the core tag, and the wa_dnr map re-derived
 - `bc18c9a` (2026-09-26) Merge phase8-examples: ten reproducible example flows, each checked and reproduced by the gate
