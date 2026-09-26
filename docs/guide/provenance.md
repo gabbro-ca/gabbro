@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-26 10:12 MDT
+Updated 2026-09-26 10:13 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -669,20 +669,21 @@ local pool: 1 cpus (--jobs)
 exit 1
 repro: rerunning 1 task(s) in /tmp/gb-home/gb-guide/provenance/watch/.gabbro/repro-20260926-155029
 repro: 1 of 1 reproduced
-warning: 2 file(s) under /tmp/gb-home/gb-guide/provenance/watch changed while the rerun ran: log.txt, report.txt. a task that writes a file no output or parameter names writes the original through the scratch tree's link to it; something else working here would show the same
+warning: 1 file(s) under /tmp/gb-home/gb-guide/provenance/watch changed while the rerun ran: log.txt. a task that writes a file no output or parameter names writes the original through the scratch tree's link to it; something else working here would show the same
 ran
 ran
 ```
 <!-- expect: repro: 1 of 1 reproduced -->
-<!-- expect: changed while the rerun ran: log.txt, report.txt. -->
+<!-- expect: changed while the rerun ran: log.txt. a task -->
 <!-- expect: exit 1 -->
 
 The output reproduced, and the run failed anyway. `log.txt` exists in
 the flow directory, so the scratch tree links it, and the rerun's
 append went through the link into the original, which now holds two
-lines. The watch also caught `report.txt`, the report itself,
-redirected into the flow directory while the rerun ran: a report
-belongs outside the directory it describes.
+lines. The report itself, `report.txt`, is redirected into the flow
+directory and grows while the rerun runs, but the watch leaves out
+the files that are gb repro's own stdout and stderr, so it is not
+named.
 
 ### What it costs
 
