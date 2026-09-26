@@ -52,14 +52,14 @@
 ## unknown compiler. the cmake build turns it on by default, and ci
 ## treats warnings as errors there. pass WERROR=1 to match.
 
-CC      ?= cc
-PYTHON  ?= python3
-BUILD   ?= build-make
-CORPUS  ?=
-RSF_IO  ?=
-WERROR  ?=
-PREFIX  ?= /usr/local
-DESTDIR ?=
+CC           ?= cc
+PYTHON       ?= python3
+BUILD        ?= build-make
+CORPUS       ?=
+THIRD_READER ?=
+WERROR       ?=
+PREFIX       ?= /usr/local
+DESTDIR      ?=
 
 WARN     = -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wstrict-prototypes
 OPT     ?= -O2 -g
@@ -236,12 +236,13 @@ asan:
 
 ## the two implementations of the format must not disagree. see ADR 0009.
 ## the third, outside implementation (rsf_io.py) is loaded only when
-## RSF_IO names it or its directory (make crosscheck RSF_IO=<dir>);
+## THIRD_READER names it or its directory (make crosscheck
+## THIRD_READER=<dir>);
 ## without it the run says so and covers the two in the tree.
 crosscheck: tools
 	@$(PYTHON) -B tests/io/crosscheck.py --build $(BUILD) \
 	    $(if $(CORPUS),--corpus $(CORPUS)) \
-	    $(if $(RSF_IO),--rsf-io $(RSF_IO))
+	    $(if $(THIRD_READER),--rsf-io $(THIRD_READER))
 
 ## the read(write(x)) == x property, PLAN sect. 7.3. needs hypothesis,
 ## which is a test dependency only: pip install -e ".[test]"
