@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87874cd` (2026-09-26) Merge phase8-migration: coming from Madagascar, from our own examples and PLAN's tool names
 - `890cb72` (2026-09-26) Merge phase8-docs2: tutorial 5 and the guide's provenance and gb repro page
 - `3fb71dd` (2026-09-26) tests: the tutorial runner lists in byte order, whatever the runner's locale
 - `6eac2ef` (2026-09-26) docs: the migration guide, coming from Madagascar, run in ci with the tutorials
