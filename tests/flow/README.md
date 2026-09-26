@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 05:25 MDT
+Updated 2026-09-26 05:55 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -172,6 +172,11 @@ an unlucky filesystem or a hostile user would:
   review 2026-09-25, 2.5): the producer names `work/b.rsf`, the
   consumer `work/./b.rsf`; the consumer rebuilds with its producer,
   `why` walks to it, and a pooled run reads a finished output.
+- **a30** `f.map` over inputs with a duplicate (external review
+  2026-09-25, 2.6): two elements with one computation and two
+  outputs. The output path is a key component (`engine_version` 2),
+  so the two have two records, an edit to the shared raw file
+  rebuilds both and the stack, and the run after it leaves nothing.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which
@@ -192,6 +197,7 @@ missing, and the engine has all five from its first commit:
 | `input_digests` | content, tiered through a stat fingerprint |
 | `env_subset` | an allowlist, never the whole environment |
 | `engine_version` | a blunt instrument for when the key's meaning changes |
+| `output` | the path written, since 2026-09-26, so one computation with two outputs is two records |
 
 Timing, from `bench.py`, against a budget of 100 ms and 2 s. The
 binary-aware digests bought correctness with about a millisecond over

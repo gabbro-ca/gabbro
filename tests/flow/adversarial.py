@@ -57,7 +57,7 @@ sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from scenarios import Result                                  # noqa: E402
 from spec import ENV_ALLOWLIST                                # noqa: E402
-from gabbro.flow import Flow, FlowError, Task, ToolInfo       # noqa: E402
+from gabbro.flow import Flow, FlowError, ProcExecutor, Task, ToolInfo  # noqa: E402
 from gabbro.flow.cli import load_flow                         # noqa: E402
 
 
@@ -1127,6 +1127,55 @@ def a29_edges_by_normalised_path(eng, root):
                                             'producer output', critical=not ok)
 
 
+def a30_map_with_a_duplicate_element(eng, root):
+    '''f.map over inputs with a duplicate (review 2026-09-25, 2.6):
+    two elements with one computation and two outputs. keyed on the
+    computation alone they shared one record, the second replacing
+    the first, and plan and run disagreed on every invocation. the
+    output path is a key component: an edit to the shared raw file
+    rebuilds both elements and the stack, and the run after it
+    leaves nothing to do.'''
+    root = _fresh_root(root)
+    (root / 'raw').mkdir()
+    for i in range(2):
+        (root / 'raw' / f's{i}.txt').write_text(f'shot {i}\n')
+    sh = root / 'pass.sh'
+    sh.write_text('#!/bin/sh\ncat "$@"\n')
+    sh.chmod(0o755)
+
+    def build():
+        flow = eng.new_flow(root / '.flow')
+        flow.tool(ToolInfo(name='pass', tool_id='pass@1', binary=str(sh),
+                           param_names=()))
+        raws  = [str(root / 'raw' / 's0.txt'), str(root / 'raw' / 's0.txt'),
+                 str(root / 'raw' / 's1.txt')]
+        shots = flow.map(str(root / 'work' / 'w-{i}.txt'), raws,
+                         pipeline=[('pass', {})])
+        flow.run(str(root / 'work' / 'stack.txt'), inputs=shots,
+                 pipeline=[('pass', {})])
+        return flow
+
+    flow = build()
+    flow.run(executor=ProcExecutor(flow))
+    (root / 'raw' / 's0.txt').write_text('shot 0, take two\n')
+    flow = build()
+    r = _cmp('a30 f.map with a duplicate element', eng.plan_set(flow),
+             {'w-0', 'w-1', 'stack'})
+    if not r.passed:
+        return r
+    ran = flow.run(executor=ProcExecutor(flow))
+    if ran != 3:
+        return Result(r.name, False, f'the run rebuilt {ran}, not 3')
+    left = set(eng.plan_set(build()))
+    if left:
+        return Result(r.name, False, f'still stale after a run: '
+                                     f'{sorted(left)}; plan and run disagree')
+    text = (root / 'work' / 'stack.txt').read_text()
+    ok   = text == 'shot 0, take two\nshot 0, take two\nshot 1\n'
+    return Result(r.name, ok, '' if ok else f'the stack holds {text!r}',
+                  critical=not ok)
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -1170,4 +1219,5 @@ ALL = [
     a27_params_through_the_encoder,
     a28_unfoldable_value_refused,
     a29_edges_by_normalised_path,
+    a30_map_with_a_duplicate_element,
 ]

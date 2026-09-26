@@ -529,7 +529,7 @@ class Flow:
     ## ---- keys ------------------------------------------------------
 
     def _parts(self, task, verify):
-        '''the five components, as data, so that `why` can say which
+        '''the six components, as data, so that `why` can say which
         one moved rather than only that the key did. a pipeline task
         carries a list per stage in the tool and params slots, so that
         any stage's binary or parameter moving moves the key.'''
@@ -570,6 +570,10 @@ class Flow:
             else:
                 params_part = self._fold_params(
                     task, keys.canonical_params(task.params, info.defaults))
+        ## the output path is a component too (review 2026-09-25,
+        ## 2.6): two tasks with the same computation and different
+        ## outputs (a duplicate element in f.map) would share one key
+        ## and one record, and plan and run would disagree forever.
         return {
             'engine_version': self.engine_version,
             'tool':   tool_part,
@@ -577,7 +581,8 @@ class Flow:
             'inputs': [self.cache.file_digest(
                            p, verify=self._verify_of(p, verify))
                        for p in task.inputs],
-            'env': keys.env_subset(self.allowlist, self.env),
+            'env':    keys.env_subset(self.allowlist, self.env),
+            'output': task.output,
         }
 
     def _verify_of(self, path, verify):
@@ -817,10 +822,10 @@ class Flow:
             return self._explain_miss(task, parts), parts
 
         out_path, want_hash, _old_parts, _wall = cached
-        ## the key does not contain the output path, so a renamed
-        ## target matches the old result while the newly named file
-        ## does not exist at all (adversarial a14). the recorded
-        ## result must be for this task's output, not just this key.
+        ## the recorded result must be for this task's output, not
+        ## just this key (adversarial a14). the key carries the output
+        ## path since engine version 2, so this is a check on the
+        ## record, kept because it is cheap and independent.
         if out_path != str(task.output):
             return (f'the recorded result is {out_path}, '
                     f'not {task.output}'), parts

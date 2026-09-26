@@ -25,12 +25,14 @@
 the task key.
 
     key = H( tool_identity || canonical_params || input_digests
-             || env_subset || engine_version )
+             || env_subset || engine_version || output )
 
 PLAN.md sect. 6.4. All five components are here from the first commit,
 because the throwaway spike had four and the missing ones showed up as
 four failures in the Phase 3 perturbation suite before any of this was
-written. See tests/flow/scenarios.py, which is the specification.
+written. See tests/flow/scenarios.py, which is the specification. The
+sixth, the output path, joined on 2026-09-26 (review 2026-09-25, 2.6):
+two tasks with one computation and two outputs are two tasks.
 
 Each component earns its place:
 
@@ -46,6 +48,9 @@ Each component earns its place:
                    which would guarantee a permanent miss
   engine_version   a blunt instrument for when the key's own meaning
                    changes. bumping it invalidates the world
+  output           the path the task writes, so two tasks with the
+                   same computation and different outputs (a duplicate
+                   element in f.map) never share a record
 '''
 import dataclasses
 import hashlib
@@ -55,8 +60,9 @@ import re
 import sys
 
 ## raise only when the meaning of a key changes, since every cached
-## result in existence stops matching.
-ENGINE_VERSION = '1'
+## result in existence stops matching. 2: the output path joined the
+## key (2026-09-26), so a record made under 1 misses cleanly.
+ENGINE_VERSION = '2'
 
 
 class Unfoldable(ValueError):
@@ -246,13 +252,14 @@ def key_of_parts(parts):
 
 
 def compute(tool_id, binary_hash, params, defaults, input_digests,
-            allowlist, env, engine_version=ENGINE_VERSION):
+            allowlist, env, engine_version=ENGINE_VERSION, output=None):
     return key_of_parts({
         'engine_version': engine_version,
         'tool':           tool_identity(tool_id, binary_hash),
-        'params':         canonical_params(params, defaults),
+        'params':         canonical(canonical_params(params, defaults)),
         'inputs':         list(input_digests),
         'env':            env_subset(allowlist, env),
+        'output':         output,
     })
 
 
@@ -318,6 +325,8 @@ def explain_difference(old_parts, new_parts, inputs=None):
         out.append('engine_version changed')
     if old_parts.get('env') != new_parts.get('env'):
         out.append('env changed')
+    if old_parts.get('output') != new_parts.get('output'):
+        out.append('the output path changed')
 
     old_t = old_parts.get('tool')
     new_t = new_parts.get('tool')
