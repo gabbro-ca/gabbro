@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-09-26 08:16 MDT
+Updated 2026-09-26 10:44 MDT
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -31,7 +31,7 @@ A single JSON object. Keys, all required:
 | `schema` | string | literally `"gabbro.prov/1"` |
 | `target` | string | the output path as the flow named it |
 | `task` | string | the task's name in the flow |
-| `key` | string | the five-component task key (PLAN sect. 6.4) |
+| `key` | string | the six-component task key (PLAN sect. 6.4; the output path joined on 2026-09-26, sect. Rules for growth) |
 | `tool` | string | tool name |
 | `tool_id` | string | name plus version, e.g. `"window@0.3.1"` |
 | `tool_hash` | string or null | digest of the tool binary; for a task backed by a python callable and no binary, the callable's code identity, `py-` and a digest (2026-09-25); null when neither |

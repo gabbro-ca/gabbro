@@ -1,5 +1,7 @@
 # The passive suite: interferometry, dispersion, HVSR, and ANT
 
+Updated 2026-09-26 10:44 MDT
+
 Written 2026-09-10, on the maintainer's directive that the coming
 phases address the passive-seismic processing he wrote in
 `~/CWP_CTEAM`: ambient-noise interferometry, dispersion extraction
@@ -204,6 +206,10 @@ as the phase 7 repo-layout decision:
   existing tools (stdin to stdout, one job each, no new
   dependencies) and belong in `tool.toml` with codegen, specs,
   and executable examples like everything else.
+
+  *Amended 2026-09-26 10:44 MDT: HVSR did not land in the core. Its cpu path
+  went to `gabbro-passive` with its cuda one (hvsr spec D1, ruled
+  2026-09-16; ADR 0038), found by the ADR backfill of 2026-09-26.*
 - **GPU kernels ride phase 7's CUDA decisions.** The xcorr and
   HVSR CUDA code shares the backend, build, and cluster story
   of the wave kernels. If the wave/image split holds, the
