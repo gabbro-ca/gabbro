@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 09:24 MDT
+Updated 2026-09-26 10:10 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,48 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 10:10 MDT: tutorial 5, the provenance guide, the migration guide, the paper
+
+- `890cb72` merges `phase8-docs2`: `docs/tutorials/05-reproducible-result.md`
+  (a run, its sidecar read field by field, `gb lineage`, a clean `gb
+  repro`, then each failure it names: a parameter changed, a raw
+  input edited, a nondeterministic action, a lost sidecar, a refused
+  output path) and `docs/guide/provenance.md`.
+- `87874cd` merges `phase8-migration`: `docs/migrating/from-madagascar.md`,
+  written from PLAN.md sect. 5.4's names and our own examples only,
+  with no code or prose of the other package and a link to ahay.org
+  for anything about it. Its table maps the 52 names that PLAN.md
+  sect. 5.4 lists and `tools/` holds (one, `taper`, points at the
+  differences page); 15 tools claim no counterpart. The shot gather
+  example runs in the page; the passive chain is quoted from
+  gabbro-passive at 8c632ae and was run by hand (119 tasks, 3 min 36
+  s on 4 cpus at the synthetic's default size), not in ci.
+- `bce4628` merges `phase8-paper`: `docs/paper/`, a JOSS draft (1745
+  words, 27 references) with placeholders for the date, the ORCIDs
+  and the acknowledgments. It moved from `paper/` to `docs/paper/`,
+  where the name gate allows the project's name.
+- `dcf0747` merges `fix-ci-main`, and the runner gained a fixed
+  collation: ci on main was red on four legs from this phase's
+  merges. The tutorial runner failed on the Linux runners because
+  `ls` sorts by locale (the runner now sets `LC_COLLATE=C`; under
+  `en_US.UTF-8`, 3 failures before, 0 after), and the repro suite
+  failed on macOS, whose `/var` is a link (the scratch root is now
+  its real path; a new check runs `--into` under a linked parent).
+- On main: `make check` passes under `en_US.UTF-8`, the page runner
+  at 381 checks over five tutorials, five guide pages and the
+  migration guide, and every policy gate.
+
+Rough edges found by tutorial 5, not fixed: `gb repro` calls a change
+of `pack=` alone nondeterminism (the layout is in no key); it calls a
+single-file output "the packed file"; a nondeterministic split output
+reads "the header and the binary differ" since the `in=` line is
+struck only when the binaries agree; `gb repro > report.txt` inside
+the flow directory exits 1 naming the report; an output whose
+sidecar is lost stays current and the sidecar never returns (`gb
+clean --targets` then `gb run` recovers it); `gb lineage` resolves
+recorded inputs only against the file's directory and the cwd; an
+action reading `__file__` folds its absolute path into the key.
 
 ## 2026-09-26 09:24 MDT: ten example flows merged; batch 2 landed, the tag not pushed
 
