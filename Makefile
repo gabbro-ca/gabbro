@@ -40,7 +40,8 @@
 ##                                 wrappers, device, examples, properties,
 ##                                 crosscheck, golden, plot, segy, every
 ##                                 flow suite (scenarios through flowbench),
-##                                 and the tutorials
+##                                 the tutorials, and the flow examples
+##                                 (exampleflows)
 ##     make asan                   rebuild with asan + ubsan, then test
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
 ##     make checklink              no fftw, gsl, or readline in the link map
@@ -181,7 +182,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
+.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -240,7 +241,8 @@ test: all
 ## say so and skip out loud when it is absent.
 check: test reference wrappers device examples properties crosscheck \
        golden plot segy scenarios realtool adversarial flowcli flowpipe \
-       flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials
+       flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
+       exampleflows
 	@echo "check: every suite passed"
 
 asan:
@@ -306,6 +308,14 @@ device: tools
 ## that no longer works. stdlib python only.
 examples: tools
 	@$(PYTHON) -B scripts/test_examples.py --build $(BUILD)
+
+## every flow under examples/ runs, holds its outputs to its own
+## check.py, plans idle, and reproduces bit for bit under gb repro
+## (PLAN sect. 7.5.5); the self-test first proves the gate can fail.
+## the examples need numpy and matplotlib and skip out loud without.
+exampleflows: tools
+	@$(PYTHON) -B scripts/test_examples.py --build $(BUILD) --self-test
+	@$(PYTHON) -B scripts/test_examples.py --build $(BUILD) --flows examples
 
 ## the documentation coverage gate (PLAN sect. 7.5.3): summary,
 ## description, usage, inputs, examples, and a doc on every param.

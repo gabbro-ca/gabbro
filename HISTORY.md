@@ -82,6 +82,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c38885b` (2026-09-26) ci: the example flows run per push, nightly, and in make check
+- `b150cd7` (2026-09-26) examples: ten reproducible flows on synthetic data, each with its check
 - `c4b4eb1` (2026-09-26) docs: the triage records batch 2 in the core, three corrections, and its rulings
 - `75782d2` (2026-09-26) Merge fix-numerics: batch 2, the core's passive numerics
 - `73073d1` (2026-09-26) docs: phase 8 progress records the tutorials, the guide, and what they found
@@ -97,6 +99,7 @@ Newest entries appear at the top of each section.
 - `88aaecd` (2026-09-26) docs: two-station-v1's zero-crossing parity reads as the code does
 - `a332d09` (2026-09-26) dispersion: refuse a time axis before zero; side= is the offset sign
 - `5af971c` (2026-09-26) detrend: extend each end along its line before smoothing
+- `4701a4f` (2026-09-26) test_examples: --flows runs each example flow, checks it, and reproduces it
 - `aba2011` (2026-09-26) bandpass, filter: pad= for the linear convolution; say it's circular
 - `96b640b` (2026-09-26) docs: phase 8 progress records gb repro and its run on the WA DNR synthetic
 - `5243de8` (2026-09-26) Merge phase8-repro: gb repro reruns a flow in a scratch tree and holds it to its sidecars
