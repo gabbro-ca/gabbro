@@ -93,6 +93,14 @@ def build(f):
     f.run('after.rsf', inputs=['split.rsf'], pipeline=[T.smooth(rect1=2)])
 '''
 
+## one packed output, then the same flow asking for a split one.
+LAYOUTFLOW = '''\
+from gabbro import tools as T
+
+def build(f):
+    f.run('spk.rsf', pipeline=[T.spike(n1=16)], pack=PACK)
+'''
+
 HELPER = '''\
 import hashlib
 from pathlib import Path
@@ -577,6 +585,29 @@ def main():
     check('det: --into under a linked parent reproduces and removes it',
           'repro: 7 of 7' in p.stdout and not (target / 'r3').exists(),
           p.stdout)
+
+    ## a report redirected into the flow directory is gb repro's own
+    ## output, not a write of the rerun.
+    rep = det / 'report.txt'
+    with open(rep, 'w') as fh:
+        p = subprocess.run([str(gb), 'repro'], cwd=det, env=env, stdout=fh,
+                           stderr=subprocess.PIPE, text=True)
+    check('det: gb repro > report.txt in the flow directory exits 0',
+          p.returncode == 0 and 'repro: 7 of 7' in rep.read_text(),
+          f'exit {p.returncode}: {p.stderr.strip()}')
+    rep.unlink()
+
+    ## pack= is in no key: a layout changed since the record differs,
+    ## and is never called nondeterministic.
+    lay = flowdir('layout', LAYOUTFLOW.replace('PACK', 'True'), seed=False)
+    gb_run(lay, 'run')
+    (lay / 'flow.py').write_text(LAYOUTFLOW.replace('PACK', 'False'))
+    p = repro(lay, expect=1)
+    ln = line(p.stdout, 'differs', 'spk')
+    check('layout: a changed pack= differs by layout, not nondeterminism',
+          'layout differs' in ln and 'pack= is in no key' in ln
+          and 'nondeterministic' not in ln, p.stdout)
+    shutil.rmtree(kept(p.stdout) or lay / '.gabbro' / 'none', ignore_errors=True)
 
     ## ---- target selection ----------------------------------------------
 

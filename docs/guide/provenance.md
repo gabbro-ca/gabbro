@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-26 09:53 MDT
+Updated 2026-09-26 10:12 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -609,9 +609,11 @@ exit 1
 One reading needs care. `pack=` is in no key, since it moves bytes
 without changing them, so a flow edited from `pack=False` to
 `pack=True` for this task reports `the layout differs (split in one,
-packed in the other)` and then, the key being the same, the
-nondeterminism sentence as well; we checked. The layout is the
-finding there, and the computation is not at fault.
+packed in the other)` and adds that `pack=` is in no key and the flow
+now asks for another layout than the record has. It does not call the
+computation nondeterministic, although the key is the same: the
+layout is the flow's setting, and `tests/flow/test_repro.py` holds
+this.
 
 The exit is 0 when every target reproduced, 1 when any differs or is
 not recorded, and 2 for a refusal or a usage error, a flow that does

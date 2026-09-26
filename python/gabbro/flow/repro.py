@@ -56,6 +56,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -294,10 +295,25 @@ def _states(root, paths):
     return out
 
 
-def _census(here, fence):
+def _own_streams():
+    '''(device, inode) of this process's stdout and stderr where they
+    are regular files: a report redirected into the flow directory is
+    gb repro's own output, not a write of the rerun.'''
+    own = set()
+    for fd in (1, 2):
+        try:
+            st = os.fstat(fd)
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
+            own.add((st.st_dev, st.st_ino))
+    return own
+
+
+def _census(here, fence, own=frozenset()):
     '''every file and link under the flow directory by lstat (size,
-    mtime, inode), leaving out the directories in fence: what the
-    rerun must leave exactly as it found it.'''
+    mtime, inode), leaving out the directories in fence and the files
+    in own: what the rerun must leave exactly as it found it.'''
     seen = {}
     for d, dirs, files in os.walk(here):
         keep = []
@@ -313,6 +329,8 @@ def _census(here, fence):
             try:
                 st = os.lstat(p)
             except OSError:
+                continue
+            if (st.st_dev, st.st_ino) in own:
                 continue
             seen[p] = (st.st_size, st.st_mtime_ns, st.st_ino)
     return seen
@@ -702,7 +720,13 @@ class _Court:
 
         row['differs'] = _part(rec['output_hash'], new['output_hash'])
         row['notes'].append(PART_TEXT[row['differs']])
-        if rec.get('key') == new.get('key'):
+        ## pack= is in no key: it moves bytes, not values. a layout
+        ## that changed since the record is the flow's setting, never
+        ## the computation's nondeterminism.
+        if row['differs'] == 'layout':
+            row['notes'].append('pack= is in no key, and the flow now asks '
+                                'for another layout than the record has')
+        elif rec.get('key') == new.get('key'):
             row['nondeterministic'] = True
             row['notes'].append('same key, different bytes: the computation '
                                 'is nondeterministic')
@@ -837,7 +861,8 @@ def _rerun(here, root, flow, tasks, keep, wd_rel, args, load, run):
     fence = set(stop)
     if datapath.root() is not None:
         fence.add(os.path.realpath(datapath.root()))
-    before = _census(str(here), fence)
+    own    = _own_streams()
+    before = _census(str(here), fence, own)
     tree   = Path(args.file).resolve().parent
     file_r = _rel(args.file, here) or os.path.abspath(args.file)
     cwd    = os.getcwd()
@@ -866,7 +891,7 @@ def _rerun(here, root, flow, tasks, keep, wd_rel, args, load, run):
             rflow.cache.close()
         os.chdir(cwd)
         sys.path[:] = path
-    after = _census(str(here), fence)
+    after = _census(str(here), fence, own)
     moved = sorted(os.path.relpath(p, here) for p in set(before) | set(after)
                    if before.get(p) != after.get(p))
     now   = _states(root, side)

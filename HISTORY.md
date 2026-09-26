@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eb1cb8f` (2026-09-26) repro: a changed layout is not nondeterminism, and a redirected report is not a write
 - `88c8fff` (2026-09-26) docs: phase 8 progress records tutorial 5, the migration guide, the paper, and the ci fixes
 - `b03d9e9` (2026-09-26) docs: rewrap the paper README's gate paragraph
 - `bce4628` (2026-09-26) Merge phase8-paper: a JOSS paper draft for the maintainers
