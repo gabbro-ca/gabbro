@@ -2804,8 +2804,25 @@ def test_winselect(build, work):
           p.returncode != 0)
 
 
+def detrend_extend(v, h):
+    '''v with h samples added at each end along the least-squares line
+    (numpy.polyfit) through the h + 1 samples nearest that end.'''
+    n = len(v)
+    m = min(h + 1, n)
+    out = np.empty(n + 2 * h)
+    out[h:h + n] = v
+    for i0, idx in ((0, np.arange(-h, 0)), (n - m, np.arange(n, n + h))):
+        if h == 0:
+            break
+        xs = np.arange(i0, i0 + m, dtype=float)
+        b, a = np.polyfit(xs, v[i0:i0 + m], 1) if m > 1 else (0.0, v[i0])
+        out[idx + h] = a + b * idx
+    return out
+
+
 def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
-    '''natural cubic spline through knot means, the way detrend does it.'''
+    '''natural cubic spline through knot means, the way detrend does it,
+    each end extended along its least-squares line first (3.9).'''
     n  = len(y)
     kx = np.arange(0, n, knot_samples, dtype=float)
     if kx[-1] != n - 1:
@@ -2816,9 +2833,11 @@ def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
     for _ in range(npass):
         if smooth_samples > 0:
             sig = float(smooth_samples)
-            w   = np.exp(-0.5 * ((x[:, None] - kx[None, :]) / sig) ** 2)
-            w[np.abs(x[:, None] - kx[None, :]) > 3.0 * sig] = 0.0
-            ky  = (w * r[:, None]).sum(0) / w.sum(0)
+            h   = int(np.ceil(3.0 * sig))
+            xe  = np.arange(n + 2 * h, dtype=float)
+            w   = np.exp(-0.5 * ((xe[:, None] - (kx[None, :] + h)) / sig) ** 2)
+            w[np.abs(xe[:, None] - (kx[None, :] + h)) > 3.0 * sig] = 0.0
+            ky  = (w * detrend_extend(r, h)[:, None]).sum(0) / w.sum(0)
         else:
             ky = r[kx.astype(int)]
         m  = len(kx)
@@ -2877,16 +2896,59 @@ def test_detrend(build, work):
     check('detrend type=gauss runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         sig  = 25 / 0.5                                   # samples
+        h    = int(np.ceil(3.0 * sig))
         ii   = np.arange(n1)
-        W    = np.exp(-0.5 * ((ii[:, None] - ii[None, :]) / sig) ** 2)
-        W[np.abs(ii[:, None] - ii[None, :]) > np.ceil(3.0 * sig)] = 0.0
-        ref  = arr - (arr.astype('=f8') @ W.T) / W.sum(1)[None, :]
-        check('detrend type=gauss matches the normalised numpy convolution',
+        ie   = np.arange(n1 + 2 * h)
+        W    = np.exp(-0.5 * ((ii[:, None] + h - ie[None, :]) / sig) ** 2)
+        W[np.abs(ii[:, None] + h - ie[None, :]) > np.ceil(3.0 * sig)] = 0.0
+        ext  = np.stack([detrend_extend(a.astype('=f8'), h) for a in arr])
+        ref  = arr - (ext @ W.T) / W.sum(1)[None, :]
+        check('detrend type=gauss matches the numpy convolution of the extended trace',
               np.allclose(read_output(out), ref, atol=1e-4),
               f'{np.abs(read_output(out) - ref).max()}')
     p = run(build, 'detrend', 'knot=2000', 'smooth=0', src, out=out)
     check('detrend refuses a trace shorter than two knots',
           p.returncode != 0)
+
+    ## the line C1's comment promises, which the first review's 3.9
+    ## found missing: a line of slope 0.01 comes off exactly under the
+    ## default smoothing and under type=gauss, where a one-sided window
+    ## at each end left slope x sigma x sqrt(2/pi), 0.12 here
+    line = (0.01 * x + 3.0)[None, :].astype('=f4')
+    srcl = work / 'dt_line.rsf'
+    write_input(srcl, line, [rsf.Axis(n1, 0.5, 0.0, 'Time', 's'),
+                             rsf.Axis(1, 1.0, 0.0, 'Station', None)])
+    for args in (['knot=30', 'smooth=15'], ['type=gauss', 'smooth=15']):
+        p = run(build, 'detrend', *args, srcl, out=out)
+        got = read_output(out).reshape(-1) if p.returncode == 0 else None
+        check(f'detrend {" ".join(args)} takes a line off exactly, ends included',
+              got is not None and np.abs(got).max() <= 1e-4,
+              p.stderr if got is None else f'max residual {np.abs(got).max():.4f} '
+              f'(ends {got[0]:+.4f} {got[-1]:+.4f})')
+
+    ## independent of the spline's loop (the 2026-09-26 review's F03): a
+    ## known cubic under noise 0.3, the trend against the cubic itself.
+    ## the interior holds to 0.03 rms; the ends to 0.1, where the one-sided
+    ## window left 0.11 and 0.35, a drift of 0.01 per second times the
+    ## width's mean reach
+    nc_, dc_ = 2000, 0.5
+    tc = np.arange(nc_) * dc_
+    poly = 2.0 + 0.01 * tc - 2e-5 * tc ** 2 + 1e-8 * tc ** 3
+    xc = (poly + 0.3 * np.random.default_rng(9).standard_normal(nc_))[None, :].astype('=f4')
+    srcc = work / 'dt_cubic.rsf'
+    write_input(srcc, xc, [rsf.Axis(nc_, dc_, 0.0, 'Time', 's'),
+                           rsf.Axis(1, 1.0, 0.0, 'Station', None)])
+    for args in (['knot=100', 'smooth=50', 'npass=3', 'conv=1e-6'],
+                 ['type=gauss', 'smooth=50']):
+        p = run(build, 'detrend', *args, f'trendout={tout}', srcc, out=out)
+        if p.returncode != 0:
+            check(f'detrend {" ".join(args)} runs on the cubic', False, p.stderr)
+            continue
+        e = read_output(tout).reshape(-1) - poly
+        rms = float(np.sqrt(np.mean(e[200:-200] ** 2)))
+        check(f'detrend {" ".join(args)} finds the cubic: interior and ends',
+              rms < 0.03 and abs(e[0]) < 0.1 and abs(e[-1]) < 0.1,
+              f'interior rms {rms:.3f}, ends {e[0]:+.3f} {e[-1]:+.3f}')
 
 
 def test_offgather(build, work):
