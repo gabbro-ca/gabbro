@@ -1001,7 +1001,9 @@ Semantic versioning commitment, stable C ABI, PyPI + conda-forge, governance doc
 
 gabbro 1.0 is a passive and continuous processing framework. It does not promise a modeling or imaging capability; that is Phase 11 (ADR 0015).
 
-**Exit:** it ships.
+**Release gate, temporary files.** `CLAUDE.md` in this repo and in `gabbro-passive` is a private working aid for agent sessions, not project documentation. Delete both before the repository is made public and before any tagged release. Anything in them that has become a real project rule moves to `CONTRIBUTING.md` or `CLEANROOM.md` first. Added 2026-09-26 01:05 MDT.
+
+**Exit:** it ships, and no `CLAUDE.md` is present in either repo.
 
 ### Phase 11: Wave modeling and imaging
 
