@@ -26,12 +26,18 @@ concurrency:
 ## for the macos leg is gone. slurm and the sanitizers were the last
 ## two github-hosted jobs; both are now pinned to ubuntu24, which
 ## carries a permanent one-node slurm and gcc 13's libasan.
+## docs-only pushes skip ci, except the generated manuals under
+## docs/tools/, which codegen --check holds to the tool.toml files: a
+## hand edit there must not land green (the 2026-09-26 review, c02).
+## paths with negations is how github expresses an exception.
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
+    paths:
+      - '**'
+      - '!docs/**'
+      - 'docs/tools/**'
+      - '!*.md'
   pull_request:
     branches: [main]
 
@@ -72,6 +78,25 @@ jobs:
         run: |
           python3 scripts/check_third_party.py
           python3 scripts/check_third_party.py --self-test
+
+      ## PLAN 7.4 gates 1 and 3. each runs its tool when the runner has
+      ## it and says so when not, so the gate is never silently absent:
+      ## the reuse lint has check_provenance behind it either way, and
+      ## the licence sweep falls back to the standard library's reading
+      ## of the same metadata, so a GPL-family package fails the step
+      ## with or without pip-licenses.
+      - name: reuse lint (§7.4 gate 1)
+        run: |
+          if command -v reuse >/dev/null 2>&1; then
+            reuse lint
+          else
+            echo "skipped: reuse not installed (check_provenance.py above holds the same headers)"
+          fi
+
+      - name: no GPL-family package in the resolved tree (§7.4 gate 3)
+        run: |
+          python3 scripts/check_licenses.py --self-test
+          python3 scripts/check_licenses.py
 
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
@@ -376,26 +401,42 @@ jobs:
             >> "$GITHUB_STEP_SUMMARY"
 
       ## a suite that cannot fail is worse than none. these two runs
-      ## assert that it still catches a deliberately broken engine.
+      ## assert that it still catches a deliberately broken engine, and
+      ## a rejection is the suite's own summary counting failures: a
+      ## misspelled engine, a wrong cwd or a broken run_scenarios.py
+      ## also exits nonzero, and used to print "ok: rejected" (the
+      ## 2026-09-26 review, c01).
       - name: the suite must reject an engine that never rebuilds
         run: |
-          if python3 -B tests/flow/run_scenarios.py --engine mutant-never \
-               --workdir /tmp/mn > /tmp/mn.log 2>&1; then
+          python3 -B tests/flow/run_scenarios.py --engine mutant-never \
+              --workdir /tmp/mn > /tmp/mn.log 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "the suite passed an engine that reports everything up to date" >&2
             cat /tmp/mn.log >&2
             exit 1
           fi
-          echo "ok: rejected."
+          if ! grep -Eq '^scenarios: [0-9]+  pass: [0-9]+  fail: [1-9][0-9]*' /tmp/mn.log; then
+            echo "the run did not end in the suite's own summary counting failures; a broken run is not a rejection:" >&2
+            cat /tmp/mn.log >&2
+            exit 1
+          fi
+          echo "ok: rejected, by the suite's own count."
 
       - name: the suite must reject an engine that always rebuilds
         run: |
-          if python3 -B tests/flow/run_scenarios.py --engine mutant-always \
-               --workdir /tmp/ma > /tmp/ma.log 2>&1; then
+          python3 -B tests/flow/run_scenarios.py --engine mutant-always \
+              --workdir /tmp/ma > /tmp/ma.log 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "the suite passed an engine that rebuilds unconditionally" >&2
             cat /tmp/ma.log >&2
             exit 1
           fi
-          echo "ok: rejected."
+          if ! grep -Eq '^scenarios: [0-9]+  pass: [0-9]+  fail: [1-9][0-9]*' /tmp/ma.log; then
+            echo "the run did not end in the suite's own summary counting failures; a broken run is not a rejection:" >&2
+            cat /tmp/ma.log >&2
+            exit 1
+          fi
+          echo "ok: rejected, by the suite's own count."
 
       ## the same inversion for the adversarial suite: every scenario
       ## must fail against an engine that never rebuilds, or it has
