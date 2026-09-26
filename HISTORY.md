@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `73073d1` (2026-09-26) docs: phase 8 progress records the tutorials, the guide, and what they found
 - `01afc64` (2026-09-26) Merge phase8-docs: tutorials 1 to 4 and the guide's first four sections, run as written
 - `36a31bb` (2026-09-26) Merge fix-slurm-real: the real-slurm suite reads the jobs file as it now is
 - `a3ad504` (2026-09-26) tests: the real-slurm suite reads the jobs file's jobs, not the whole record
