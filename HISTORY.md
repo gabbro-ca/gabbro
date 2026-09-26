@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e91cd53` (2026-09-26) docs: the paper draft moves under docs/, where the name gate allows the project's name
 - `dea0e40` (2026-09-26) docs: a JOSS paper draft for the maintainers, with its bibliography
 - `9dc7604` (2026-09-26) docs: phase 8 progress records the example flows and batch 2's landing
 - `26f3ced` (2026-09-26) docs: the triage records passive batch 2, the core tag, and the wa_dnr map re-derived
