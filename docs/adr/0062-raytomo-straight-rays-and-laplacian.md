@@ -9,7 +9,7 @@ sect. 8 D1 and D3 (and D7), `tools/raytomo/tool.toml`,
 `docs/specs/two-station-v1.md` D2, ADR 0057,
 `docs/design/critic-review-2026-09-25.md` finding 3.3
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:13 MDT
 
 Backfilled on 2026-09-26 from `docs/specs/tomography-v1.md` sect. 8
 D1, "RULED 2026-09-25: stays pinned, item rewritten, because its
@@ -70,3 +70,12 @@ looks right rather than chosen for a stated reason."
 - The external review of 2026-09-25 reports the Fresnel caveat D1
   ordered into `tools/raytomo/tool.toml` as missing (finding 3.3,
   queued for work).
+
+## Addendum (2026-09-26 11:13 MDT): the Fresnel caveat landed
+
+The last consequence above, that the Fresnel caveat D1 ordered into
+`tools/raytomo/tool.toml` is missing, is stale: it landed in 0600dfb
+(2026-09-26 08:20 MDT, the first review's 3.3), with the numbers of
+D1, and a smoke check in `src/cli/tools_smoke.sh` holds the sentence
+there. Found by the ADR backfill of 2026-09-26
+(`docs/adr/backfill-2026-09-26.md`).

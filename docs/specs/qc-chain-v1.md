@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-09-26 11:08 MDT
+Updated 2026-09-26 11:13 MDT
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -267,7 +267,11 @@ in input order, written whether or not any window survives. A run
 that keeps nothing is refused after `rmsout=` is written, so the
 diagnostic is never lost to the refusal. The short-term over
 long-term average ranking the thesis mentions is not part of the
-selection in v1 (D2).
+selection in v1 (D2). *Amended 2026-09-26 11:13 MDT: stale since
+2026-09-16, when the maintainer's ruling on D2 added it as
+`stat=stalta` (the item above; sect. 10 D2, ADR 0042); `stat=rms`,
+the default, is the selection this sentence describes. Found by the
+ADR backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
 
 Memory: the volume (correction 4). *Correction 3, 2026-09-16*: the
 windows are axis 3 and only axis 3; an axis beyond it with more
@@ -476,6 +480,10 @@ commit (build the gate first).
 - STA/LTA ranking, per-hour quotas, time-varying thresholds: the
   thesis names the first as a prioritisation and argues against the
   second; the third is the flow's, through `thresh=` (D2).
+  *Amended 2026-09-26 11:13 MDT: the first is no longer out of
+  scope; D2's ruling of 2026-09-16 added it as `winselect
+  stat=stalta` (sect. 4, ADR 0042). The other two stand. Found by
+  the ADR backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
 - Notch filtering: the thesis's stated alternative to step 4, and
   its stated reason not to.
 - Plotting, decibel scaling, and the blanked PSD panel: the plot
@@ -611,8 +619,9 @@ dated note at the top of this spec, the correlator's tradition.
   `ramp=` set nothing there and what is zeroed is everything above
   the RMS (the first review's 3.8: a 3 percent event zeroed 0.089 of
   its window and ramped none, where a broad one zeroed 0.200 and
-  ramped 0.100). That behaviour is the anchor. Q1's sentence that the event-dominated window's ends are
-  exactly zero is struck (sect. 7).
+  ramped 0.100). That behaviour is the anchor. Q1's sentence that
+  the event-dominated window's ends are exactly zero is struck
+  (sect. 7).
 - **The mask is a mean over receivers, not a sum**, so `maskout=`
   and `thresh=`-style parameters stay in the data's units.
 - **A quiet window still loses its loudest `pct` percent** under

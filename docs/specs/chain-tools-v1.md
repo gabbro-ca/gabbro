@@ -1,6 +1,6 @@
 # The three tools the WA DNR chain still needed, and the chain's layout: spec, v1
 
-Updated 2026-09-26 08:43 MDT
+Updated 2026-09-26 11:13 MDT
 
 **Changed 2026-09-26 08:43 MDT, the first review's 3.9: `detrend`'s
 ends.** The Gaussian windows were normalized over the samples
@@ -186,7 +186,12 @@ The raw cubes are `[3000 samples][72000 windows][144 stations]` at
 3. `transp plane=23` to `[time][stations][windows]`, the QC chain's
    layout, once per component. This is the expensive step the
    correlator spec left to the flow (its D6 and D7); three 124 GB
-   transposes on BeeGFS, done once.
+   transposes on BeeGFS, done once. *Amended 2026-09-26 11:13 MDT:
+   D6 and D7 are `qc-chain-v1.md`'s (no windowing tool in v1, `put`
+   and `transp` building the windowed volume; the window axis),
+   recorded by ADR 0050 and ADR 0051; the correlator spec has no D
+   items. Found by the ADR backfill of 2026-09-26
+   (`docs/adr/backfill-2026-09-26.md`).*
 4. `winselect keep=95 drop=eq.rsf` with the earthquake mask from the
    flow's python step over the bundled catalogs; `scale rscale=1
    axis=1` for the balance; `psd` for the spectrograms.

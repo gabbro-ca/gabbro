@@ -1,6 +1,6 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-09-26 11:05 MDT
+Updated 2026-09-26 11:13 MDT
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -101,7 +101,8 @@ frequency, the default and seislib's; `median`, the report's
 root of the picked fraction, the report's rule, so sparse
 frequencies are smoothed more; `lcurve`: chosen per frequency,
 below, and `rdamp=` not read; the default is `lcurve`, changed
-2026-09-26 by ruling 20 from `fixed`), `corner=` (`triangle` or `curvature`), `epsmin=`,
+2026-09-26 by ruling 20 from `fixed`), `corner=` (`triangle` or
+`curvature`), `epsmin=`,
 `epsmax=`, `neps=` ($10^2$, $10^7$, 25: the log-spaced sweep; 0.1
 and 1000 before 2026-09-26), `ndamp=`
 (the norm weight toward the reference, default 0), `niter=` (CGLS
@@ -253,6 +254,13 @@ R3; the virtual-borehole extraction of the tree's tool; group
 velocities; the depth inversion of the dispersion maps (a later
 phase).
 
+*Amended 2026-09-26 11:13 MDT: the L-curve is not out of scope. Sect. 3
+item 5 specifies it and `raytomo` has built it since the tool landed
+(6319f1d, 2026-09-16, `epsmode=lcurve`, anchor R6), and ruling 20 of
+the 2026-09-26 triage made it the default (the note at the head of
+this spec). The rest of the list stands. Found by the ADR backfill
+of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).*
+
 ## 6. Provenance
 
     Provenance: original work.
@@ -385,6 +393,17 @@ maintainer's and needs no offer.
   weight. Two-station D6 was ruled 2026-09-24 to emit the quality
   and defer the floor; this item cannot move until that lands, and
   when it does the weight column follows here.
+  *Amended 2026-09-26 11:13 MDT: the sentences above that `pickdisp`
+  writes no quality are stale. Two-station D6's quality landed on
+  2026-09-25 (f3e6c9d: `qout=`, and `tierout=` to tell the tiers
+  apart, tier 2 writing the picker's kernel-density amplitude); the
+  first review's 3.2 replaced tier 1's, which was one for noise, on
+  2026-09-26 (6c0e1c8); and D6's floor is the user's `qfloor=` since
+  ruling 14 of the 2026-09-26 triage. What this item waited on has
+  landed. `raytomo` still applies no weights, and whether the weight
+  column follows now is the maintainer's; this item's ruling is
+  unchanged. Found by the ADR backfill of 2026-09-26
+  (`docs/adr/backfill-2026-09-26.md`).*
 - **Units are metres, seconds, and m/s**, as the rest of the line.
 - **D7, the weight carries units (2026-09-17, from the chain flow).**
   $\rho$ multiplies a slowness difference per cell (s/m) against

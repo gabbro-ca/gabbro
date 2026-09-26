@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 11:12 MDT
+Updated 2026-09-26 11:13 MDT
 
 **Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
 of the 2026-09-26 triage: "unpick a column whose arrival
@@ -299,9 +299,9 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    the columns of six noise-only pairs, the columns being
    correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
    percent of its peak). A floor on $q$ is D6's and stays deferred.
-   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is `qfloor=`, set by
-   the user and off by default; a tier 1 pair whose mean $q$ over its
-   picks is under it is dropped and named (D6).*
+   *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
+   `qfloor=`, set by the user and off by default; a tier 1 pair whose
+   mean $q$ over its picks is under it is dropped and named (D6).*
 9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
    2026-09-26 triage), per pair and before either tier: a column
    whose group arrival from the reference curve,
@@ -372,7 +372,8 @@ Bessel picture assumes; tier 1 reads the same fold unfiltered
 (changed 2026-09-26; it read the causal half alone). A pair that
 neither tier picks is dropped and said. Its curve is cut at the
 group-arrival gate of sect. 3 item 9 as tier 1's is (added
-2026-09-26 11:12 MDT, ruling 18); the picker's input is unchanged. The fallback is looser
+2026-09-26 11:12 MDT, ruling 18); the picker's input is unchanged.
+The fallback is looser
 than the ridge: its flat-velocity sweeps with the last presets
 (pick threshold zero) can return a curve from a noise-only pair,
 as seislib's picker itself can; `tier=1` is the strict setting,
@@ -676,6 +677,12 @@ sweeps are the maintainer's own.
   fallback already computes is the defect; nothing else can be
   calibrated until the distribution of those values can be seen.
   **Built 2026-09-25**: `qout=` and `tierout=`, sect. 3 item 8.
+  *Amended 2026-09-26 11:13 MDT: when this line was written
+  (f3e6c9d) sect. 3 had seven items and "sect. 3 item 8" named none.
+  The two outputs are defined in sect. 2 (`qout=`, `tierout=`); sect.
+  3 item 8 is tier 1's quality, added 2026-09-26 08:09 MDT by the
+  first review's 3.2. Found by the ADR backfill of 2026-09-26
+  (`docs/adr/backfill-2026-09-26.md`).*
 
   What each tier reports, and why they are separate outputs.
   **Tier 1** writes the image averaged around the pick, sect. 3
