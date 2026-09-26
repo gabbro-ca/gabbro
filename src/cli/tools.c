@@ -371,8 +371,9 @@ static const gb_param params_convert[] = {
       "file" },
     { "format", "int",    NULL,
       "writing segy: the data sample format code; unset, the "
-      "segy_format key of the cube, else 1 (IBM) for float and 2 "
-      "for int" },
+      "segy_format key a SEG-Y read left on the cube, else 5 (IEEE, "
+      "exact) for float and 2 for int; 1 (IBM) rounds a float32 no "
+      "IBM word holds" },
     { "endian", "enum",   NULL,
       "reading segy: force big or little; unset, the rev 2 constant "
       "then the format code settle it" },
@@ -406,7 +407,9 @@ static const char desc_convert[] =
     "nothing is lost by default; the textual headers are prose,\n"
     "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"
-    "writes big-endian rev 1 unless the segy_ keys say otherwise. The\n"
+    "writes big-endian rev 1 unless the segy_ keys say otherwise, with\n"
+    "float samples as IEEE (format 5, exact) unless the cube was read\n"
+    "from SEG-Y as IBM (format 1) or format= asks for another. The\n"
     "implementation lives in the python package, so this command needs\n"
     "a python3 with numpy on PATH. The cube passes through numpy: a\n"
     "memory-mapped read where the format allows, a whole copy where\n"
@@ -420,7 +423,7 @@ static const gb_input inputs_convert[] = {
       "the file to convert, in the from= format; a named seekable file, never a pipe" },
 };
 static const gb_example examples_convert[] = {
-    { "A cube goes to SEG-Y (IBM floats) and comes back exact",
+    { "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && " GB_CLI_PREFIX "disfil < back.rsf",
       "0:           2.5          2.5          2.5          2.5          2.5", 0 },
     { "SU is the same traces with no reel header, native endian",

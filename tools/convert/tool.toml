@@ -50,7 +50,9 @@ dropped. Named binary reel fields ride the cube as segy_ keys, so
 nothing is lost by default; the textual headers are prose,
 dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
-writes big-endian rev 1 unless the segy_ keys say otherwise. The
+writes big-endian rev 1 unless the segy_ keys say otherwise, with
+float samples as IEEE (format 5, exact) unless the cube was read
+from SEG-Y as IBM (format 1) or format= asks for another. The
 implementation lives in the python package, so this command needs
 a python3 with numpy on PATH. The cube passes through numpy: a
 memory-mapped read where the format allows, a whole copy where
@@ -70,7 +72,7 @@ format = "any"
 doc    = "the file to convert, in the from= format; a named seekable file, never a pipe"
 
 [[example]]
-title   = "A cube goes to SEG-Y (IBM floats) and comes back exact"
+title   = "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact"
 cmd     = "{gb}spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && {gb}convert from=rsf to=segy line.rsf line.sgy && {gb}convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && {gb}disfil < back.rsf"
 expect  = "0:           2.5          2.5          2.5          2.5          2.5"
 
@@ -123,7 +125,7 @@ doc  = "reading only: dump the binary reel header, by name, to this file"
 [[param]]
 name = "format"
 type = "int"
-doc  = "writing segy: the data sample format code; unset, the segy_format key of the cube, else 1 (IBM) for float and 2 for int"
+doc  = "writing segy: the data sample format code; unset, the segy_format key a SEG-Y read left on the cube, else 5 (IEEE, exact) for float and 2 for int; 1 (IBM) rounds a float32 no IBM word holds"
 
 [[param]]
 name = "endian"

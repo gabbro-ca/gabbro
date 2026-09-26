@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f4eaf24` (2026-09-26) tests/reviews: n11 holds stack's count=live mode to the live-trace rms
 - `bf4ef5d` (2026-09-26) stack: count=live leaves dead samples out of mean, rms, and median
 - `cafaec3` (2026-09-26) cli: a parameter given twice is refused, naming both values
 - `e402ad2` (2026-09-26) docs: the triage records the maintainer's rulings on its thirty-two items
