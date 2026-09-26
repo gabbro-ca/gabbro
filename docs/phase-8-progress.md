@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 09:00 MDT
+Updated 2026-09-26 09:24 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,53 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 09:24 MDT: ten example flows merged; batch 2 landed, the tag not pushed
+
+- `bc18c9a` merges `phase8-examples`: ten examples under
+  `examples/` (shot_gather, the exit criterion's windowed, filtered,
+  plotted shot gather; velocity_analysis; spectra; slant_stack;
+  fk_3d; gain_agc; deconvolution; smooth_vs_filter; dip_smoothing;
+  segy_roundtrip), each `flow.py`, `README.md` and `check.py`, and
+  `scripts/test_examples.py --flows examples`, which copies each,
+  runs `gb plan` and `gb run`, runs `check.py` (the example's claim,
+  with a tolerance), requires a rehashing plan to find nothing to
+  run, and requires `gb repro` to reproduce every target. On main:
+  10 run, 0 failed, 20.8 s; its self-test catches five broken
+  examples at the step meant to. Wired into `make check`
+  (`exampleflows`), ci's c-core job, and a new
+  `.github/workflows/nightly.yml` on all four legs, which has not
+  yet run on a runner. The branch's helper could not merge main into
+  its branch (the permission system refused the merge); the branch
+  was merged into main from the main checkout instead, and the gate
+  passes there with the revised `gb repro`.
+- Batch 2 is on core main (`75782d2`) and on the passive designated
+  branch (8c632ae). The core tag `pin-2026-09-26` (199eb2d) exists
+  locally only, since the session's git proxy refuses tag pushes
+  (403); passive `main` takes the branch once the tag is on the
+  remote. The passive ci's jobs were run by hand at the tag and
+  pass (triage sect. 6).
+- The wa_dnr map on the 64-window synthetic, re-derived after batch
+  2: the map's mean bias against the true curve fell from 72.8 to
+  29.8 percent and the picks' median error from +65.7 to +12.6
+  percent; the map follows the curve below about 2 Hz and is still
+  high above it (triage sect. 6). The flow needed one change, the
+  fold stated as `reverse opt=n`, since `add` now refuses two grids.
+- Unblocked by batch 2 and not yet started: tutorial 5 (make a
+  result reproducible, with `gb repro`), the guide's provenance and
+  `gb repro` section, the migration guide, and the passive examples
+  (wa_dnr cut to ci size in gabbro-passive).
+
+Rough edges the examples found, not fixed: `convert`'s `hdr=` table
+is a second output a task cannot declare (segy_roundtrip reads with
+`hdr=none` and says why); `check_no_m8r.py` reads binary outputs and
+flags identifiers spelled by random bytes after an in-place run;
+`stamp_headers.py` mishandles a new file that opens with a shebang;
+`velan`'s highest-semblance sample sits 2 to 3 samples off $t_0$ on
+a tilted ridge; `inmo` refuses an rms velocity rising linearly from
+$t = 0$; a `check.py` importing `flow.py` read a stale `.pyc` within
+one second of an edit; `gb plan --tree` names one upstream as the
+rebuild reason of a task with several inputs.
 
 ## 2026-09-26 09:00 MDT: tutorials 1 to 4 and four guide sections merged
 
