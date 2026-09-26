@@ -1,5 +1,7 @@
 # ADR 0015: Phase 7 splits: the passive and GPU work leads, the wave and imaging work follows
 
+Updated 2026-09-26 10:44 MDT
+
 **Status:** accepted
 **Date:** 2026-09-13
 **Deciders:** aaronjgirard
@@ -125,3 +127,12 @@ opens. Their PyPI names stay reserved meanwhile.
   is the substantive half of this decision and should be stated
   plainly in any release messaging: gabbro 1.0 is a passive and
   continuous processing framework.
+
+## Addendum (2026-09-26 10:44 MDT): the exit's dataset
+
+The exit above says "an open continuous dataset". `PLAN.md` sect. 8
+was amended on 2026-09-17, and ADR 0047 records the exit as met on
+a real continuous array dataset, with the same flow on open data as
+phase 8's first example. This ADR's exit text is kept as it was
+decided; ADR 0047 is the record that stands. Found by the ADR
+backfill of 2026-09-26 (`docs/adr/backfill-2026-09-26.md`).

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-09-26 03:17 MDT
+Updated 2026-09-26 10:44 MDT
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -349,16 +349,20 @@ fit; what replaces it is a python API, not an SCons dialect
 
 | there | here |
 |---|---|
-| `SConstruct` with magic globals | `flow.py` defining `build(f)`, importable and testable |
-| `Flow('out', 'in', 'window n1=400 \| smooth rect1=3')` | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
+| a build file with magic globals | `flow.py` defining `build(f)`, importable and testable |
+| a build rule whose command is a pipe of two programs | `f.run('out.rsf', inputs=[...], pipeline=[('window', dict(n1=400)), ('smooth', dict(rect1=3))])` |
 | `scons` | `gb run` (`--jobs N` for `scons -jN`) |
 | `scons -n` | `gb plan` (`--tree`, `--boxy`, `--dot` draw the DAG) |
 | guessing why something rebuilt | `gb why <target>` names the parameter and the stage |
 | `scons -c` | `gb clean` (`--orphans` for outputs a renamed target left behind) |
 | nothing stops two `scons` runs in one directory | a second `gb run` on one flow is refused, naming the one that holds it (`.gabbro/run.lock`) |
 | MD5 of every file, every run (the SCons signature model) | stat-tiered BLAKE2 content digests in `.gabbro/cache.db`, computed only when the stat fingerprint misses; `--verify hash` rehashes everything |
-| `Fetch(...)` | `f.fetch(...)`: raw data ingested trusted, hashed once and never rehashed until `--verify=hash` (built in phase 4 with `f.map`) |
-| `Result(...)` / vplot | `f.result(...)` collects targets (phase 4); pictures come from `gbgrey`/`gbwiggle`/`gbgraph` writing png, pdf, or svg (phase 6). vplot stays dead |
+| a rule that fetches raw data | `f.fetch(...)`: raw data ingested trusted, hashed once and never rehashed until `--verify=hash` (built in phase 4 with `f.map`) |
+| a result figure, drawn by vplot | `f.result(...)` collects targets (phase 4); pictures come from `gbgrey`/`gbwiggle`/`gbgraph` writing png, pdf, or svg (phase 6). vplot stays dead |
+
+*Amended 2026-09-26 10:44 MDT: the left column names the other package's
+constructs in words and quotes none of its build-file syntax, the
+rule the migration guide keeps (the maintainer, 2026-09-26).*
 
 A pipeline string there is a `pipeline=[...]` list here, still one
 DAG node, still one shell pipe, intermediates still never on disk.

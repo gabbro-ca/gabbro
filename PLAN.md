@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-09-26 08:16 MDT
+Updated 2026-09-26 10:44 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -761,6 +761,8 @@ gabbro/
 - ASAN + UBSAN build in CI. Valgrind on the C test suite nightly.
 - `pytest-benchmark` on the flow engine: the 50-node reference flow must plan in under 100 ms; a synthetic 5,000-node graph must plan in under 2 s. The second number exists to catch quadratic blowups, not because anyone has such a flow.
 - A SLURM integration test against a containerized Slurm (`slurm-docker-cluster`) in CI. Untested cluster code is broken cluster code.
+
+  *Amended 2026-09-26 10:44 MDT: the test runs on a one-node slurm-wlm cluster installed on the runner, not a containerized one (ADR 0028, from `docs/phase-4-review.md` sect. 3.6 and 8.6).*
 
 ### 7.4 License enforcement in CI
 

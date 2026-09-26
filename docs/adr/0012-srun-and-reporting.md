@@ -1,5 +1,7 @@
 # ADR 0012: The srun executor keeps the driver alive, and the reporting verbs trust the cache before the queue
 
+Updated 2026-09-26 10:44 MDT
+
 **Status:** accepted
 **Date:** 2026-09-01
 **Updated:** 2026-09-26 06:45 MDT
@@ -146,3 +148,11 @@ config` and falls back to 1000 without it; log directories stay by
 task name, since the key of a task downstream of a rebuilding
 producer does not exist at submit time and a directory sbatch's
 `--output` needs cannot be named by it.
+
+## Addendum (2026-09-26 10:44 MDT): where the docker-free ruling is
+
+The context above credits "ADR 0011's docker-free ruling"; ADR 0011
+does not contain it. The ruling that the ci cluster is a one-node
+slurm-wlm install rather than a containerized one is recorded in ADR
+0028, backfilled on 2026-09-26 from `docs/phase-4-review.md` sect. 3.6
+and 8.6.
