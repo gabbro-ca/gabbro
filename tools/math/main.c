@@ -183,6 +183,12 @@ int gb_tool_math(int argc, char **argv)
             }
             n[ax] = oax[ax].n;
         }
+        if (gb_shape_size(n + 1, nd) < 0) {
+            fprintf(stderr, "math: the product n1*..*n%d overflows int64\n",
+                    nd);
+            rc = 1;
+            goto done;
+        }
     } else {
         in = gb_open_read(gbcli_input(&a, 0), &e);
         if (in == NULL) { rc = gbcli_fail("math", &e); goto done; }

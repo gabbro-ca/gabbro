@@ -167,6 +167,13 @@ size_t    gb_esize     (const gb_file *f);
 int64_t   gb_size      (const gb_file *f);          /* product of every n */
 int64_t   gb_leftsize  (const gb_file *f, int i);   /* product of n_{i+1..ndim} */
 
+/* the element count of a shape a tool is about to declare, by the
+ * reader's rule: the product of n[0..nd-1], or -1 when any n is
+ * negative or the product overflows int64. a generator asks this
+ * before gb_open_write, so an overflowing shape is a refusal and not
+ * a header the reader computes as -1 over whatever was written. */
+int64_t   gb_shape_size(const int *n, int nd);
+
 const char *gb_format_name (gb_format fmt);
 gb_format   gb_format_parse(const char *name);      /* GB_FORMAT_UNKNOWN if unrecognized */
 size_t      gb_format_esize(gb_format fmt);         /* 0 if unknown */

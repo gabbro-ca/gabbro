@@ -321,20 +321,30 @@ size_t gb_esize(const gb_file *f)
     return gb_format_esize(f->fmt);
 }
 
-static int64_t product(const gb_file *f, int from)
+int64_t gb_shape_size(const int *n, int nd)
 {
     int64_t p = 1;
-    int     nd = gb_ndim(f);
     int     i;
 
-    for (i = from; i <= nd; i++) {
-        int64_t n = gb_axis_get(f, i).n;
-
-        if (n == 0) return 0;
-        if (p > INT64_MAX / n) return -1;
-        p *= n;
+    if (n == NULL && nd > 0) return -1;
+    for (i = 0; i < nd; i++) {
+        if (n[i] < 0)  return -1;
+        if (n[i] == 0) return 0;
+        if (p > INT64_MAX / n[i]) return -1;
+        p *= n[i];
     }
     return p;
+}
+
+static int64_t product(const gb_file *f, int from)
+{
+    int n[GB_MAX_DIM];
+    int nd = gb_ndim(f);
+    int i;
+
+    if (from < 1) from = 1;
+    for (i = from; i <= nd; i++) n[i - from] = gb_axis_get(f, i).n;
+    return gb_shape_size(n, nd - from + 1 > 0 ? nd - from + 1 : 0);
 }
 
 int64_t gb_size(const gb_file *f)

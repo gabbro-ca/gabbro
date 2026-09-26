@@ -132,6 +132,12 @@ int gb_tool_pad(int argc, char **argv)
         }
         nout[ax] = beg[ax] + nin[ax] + end;
     }
+    if (gb_shape_size(nout + 1, nd) < 0) {
+        fprintf(stderr, "pad: the padded shape n1*..*n%d overflows int64\n",
+                nd);
+        rc = 1;
+        goto done;
+    }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("pad", &e); goto done; }

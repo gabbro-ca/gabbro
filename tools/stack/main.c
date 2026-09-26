@@ -103,6 +103,11 @@ int gb_tool_stack(int argc, char **argv)
         goto done;
     }
     na = gb_axis_get(in, axis).n;
+    if (na == 0) {
+        fprintf(stderr, "stack: axis %d holds no samples to stack\n", axis);
+        rc = 1;
+        goto done;
+    }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
     if (out == NULL) { rc = gbcli_fail("stack", &e); goto done; }

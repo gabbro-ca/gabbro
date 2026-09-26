@@ -368,6 +368,45 @@ check "dd through a redirect exits nonzero on a short pipe" "1" \
 check "and leaves nothing" "absent" \
     "$(test -e "$WORK/rz_redir.rsf" && echo present || echo absent)"
 
+# a shape whose product overflows int64 is a refusal before the output
+# exists, not a header the reader computes as -1 over whatever was
+# written; a grown axis past INT_MAX likewise; an empty axis keeps its
+# place through window, and stack over one is refused.
+check "spike refuses an overflowing shape" "1" \
+    "$("$GB"spike n1=1 n2=65536 n3=65536 n4=65536 n5=65536 "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
+check "spike wrote nothing from it" "absent" \
+    "$(test -e "$WORK/ovf.rsf" && echo present || echo absent)"
+check "math refuses an overflowing shape" "1" \
+    "$("$GB"math n1=1 n2=65536 n3=65536 n4=65536 n5=65536 result=1 "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
+check "pad refuses an overflowing shape" "1" \
+    "$("$GB"spike n1=1 n2=1 n3=1 n4=1 n5=1 | "$GB"pad end2=65535 end3=65535 end4=65535 end5=65535 \
+       -o "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
+check "pad wrote nothing from it" "absent" \
+    "$(test -e "$WORK/ovf.rsf" && echo present || echo absent)"
+printf 'n1=8\nn2=0\nn3=2\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" > "$WORK/empty2.rsf"
+check "window keeps an empty axis in its place" "n1=2 n2=0 n3=2" \
+    "$("$GB"window f1=1 n1=2 < "$WORK/empty2.rsf" | "$GB"in | grep -o 'n[0-9]=[0-9]*' | tr '\n' ' ' | sed 's/ $//')"
+check "and declares the zero elements the binary holds" "1" \
+    "$("$GB"window f1=1 n1=2 < "$WORK/empty2.rsf" | "$GB"in | grep -c '0 elements 0 bytes')"
+check "stack refuses an empty axis" "1" \
+    "$("$GB"stack axis=2 < "$WORK/empty2.rsf" 2>&1 >/dev/null | grep -c 'holds no samples to stack')"
+# two headers over pipes that cannot be measured, so the grown axis is
+# computed before any byte is read.
+mkfifo "$WORK/big1" "$WORK/big2"
+big_hdr() { printf 'n1=1\nn2=1500000000\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP"; }
+big_hdr > "$WORK/big1" &
+big_hdr > "$WORK/big2" &
+check "cat refuses a grown axis past the int limit" "1" \
+    "$("$GB"cat axis=2 "$WORK/big1" "$WORK/big2" -o "$WORK/big_out.rsf" 2>&1 >/dev/null | grep -c 'past the int limit')"
+wait
+big_hdr > "$WORK/big1" &
+big_hdr > "$WORK/big2" &
+check "interleave refuses a grown axis past the int limit" "1" \
+    "$("$GB"interleave axis=2 "$WORK/big1" "$WORK/big2" -o "$WORK/big_out.rsf" 2>&1 >/dev/null | grep -c 'past the int limit')"
+wait
+check "neither wrote anything" "absent" \
+    "$(test -e "$WORK/big_out.rsf" && echo present || echo absent)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

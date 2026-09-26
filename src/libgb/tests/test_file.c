@@ -556,6 +556,22 @@ static void check_errors(void)
     CHECK_INT(gb_close(NULL, &e), 0);
     CHECK_INT(gb_ndim(NULL), 0);
     CHECK_INT(gb_size(NULL), -1);
+
+    /* the shape a generator is about to declare, by the reader's rule:
+     * the product, zero for an empty axis, -1 past int64 or negative. */
+    {
+        int big[5] = { 1, 65536, 65536, 65536, 65536 };
+        int ok[3]  = { 7, 5, 3 };
+        int zero[2] = { 4, 0 };
+        int neg[2]  = { 4, -1 };
+
+        CHECK_INT(gb_shape_size(ok, 3), 105);
+        CHECK_INT(gb_shape_size(ok, 0), 1);
+        CHECK_INT(gb_shape_size(zero, 2), 0);
+        CHECK_INT(gb_shape_size(neg, 2), -1);
+        CHECK_INT(gb_shape_size(big, 5), -1);
+        CHECK_INT(gb_shape_size(big, 4), 1LL << 48);
+    }
 }
 
 /* ---- a shape the writer declared cannot be shadowed --------------------- */
