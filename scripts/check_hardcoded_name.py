@@ -39,7 +39,6 @@ repo_root = Path(__file__).resolve().parent.parent
 allow_files = {
     'meta/project.toml',       # canonical location
     'pyproject.toml',          # the packaging manifest names the distribution
-    'CHANGELOG.md',            # release notes
     'README.md',               # phase 0: root readme is not yet templated
     'NOTICE',                  # phase 0: not yet templated
     'CONTRIBUTING.md',         # phase 0: not yet templated
@@ -57,6 +56,7 @@ allow_files = {
     'scripts/probe_m8r_formatting.sh',  # references the project in a comment
     'scripts/rsf_reader_prototype.py',  # references the project in a comment
     '.github/workflows/ci.yml',
+    '.github/workflows/release-gate.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
 }
 allow_dirs = {
@@ -74,6 +74,7 @@ allow_dirs = {
     ## reads the name from meta/project.toml at build time.
     'python',
     'tests',                   # tests import the package by name
+    'examples',                # so do the example flows (a sibling's, ADR 0014)
 }
 
 skip_dirs = {'.git', '.claude', '.hypothesis', '.venv', 'venv', '__pycache__',
@@ -103,15 +104,24 @@ def is_allowed(rel: str) -> bool:
     return False
 
 def main() -> int:
+    ## --root: check a sibling tree with this same gate (ADR 0014); the
+    ## name stays the core's, since the sibling builds against it.
+    root = repo_root
+    argv = sys.argv[1:]
+    if argv and argv[0] == '--root':
+        if len(argv) < 2:
+            print('usage: check_hardcoded_name.py [--root DIR]', file=sys.stderr)
+            return 2
+        root = Path(argv[1]).resolve()
     name    = load_name()
     pattern = re.compile(r'\b' + re.escape(name) + r'\b', re.IGNORECASE)
 
     violations = []
-    for path in repo_root.rglob('*'):
+    for path in root.rglob('*'):
         if not path.is_file():
             continue
-        rel = path.relative_to(repo_root).as_posix()
-        if is_skipped(path.relative_to(repo_root)):
+        rel = path.relative_to(root).as_posix()
+        if is_skipped(path.relative_to(root)):
             continue
         if is_allowed(rel):
             continue

@@ -55,7 +55,11 @@ skip_dir_prefixes = ('build', 'cmake-build')
 
 license_re   = re.compile(r'SPDX-License-Identifier:\s*(\S+)')
 copyright_re = re.compile(r'SPDX-FileCopyrightText:\s*\S+')
-prov_re      = re.compile(r'Provenance:[ \t]*(.+?)[ \t]*$', re.MULTILINE)
+## a header line: the comment marker of the file's style, then the
+## field. anchored so a Provenance: inside a string literal in the
+## body (a test fixture, say) is text, not a claim.
+prov_re      = re.compile(r'^[ \t]*(?:#+|//|/\*|\*)[ \t]*Provenance:[ \t]*(.+?)[ \t]*$',
+                          re.MULTILINE)
 
 ## the three permitted forms, verbatim from CLEANROOM.md sect. 3.
 prov_forms = [
@@ -98,14 +102,20 @@ def check_file(path: Path, rel: str, problems: list) -> None:
     if is_build:
         return
 
-    m = prov_re.search(text)
-    if m is None:
+    ## every Provenance line in the head is held to the forms, and there
+    ## is exactly one: a second line saying something else would be a
+    ## claim the first one hides.
+    claims = [m.group(1) for m in prov_re.finditer(text)]
+    if not claims:
         problems.append(f'{rel}: no Provenance line in the first 40 lines')
         return
-    claim = m.group(1)
-    if not any(form.match(claim) for form in prov_forms):
-        problems.append(f'{rel}: Provenance "{claim}" matches none of the three '
-                        f'permitted forms (CLEANROOM.md sect. 3)')
+    if len(claims) > 1:
+        problems.append(f'{rel}: {len(claims)} Provenance lines in the first '
+                        f'40 lines; a file states its provenance once')
+    for claim in claims:
+        if not any(form.match(claim) for form in prov_forms):
+            problems.append(f'{rel}: Provenance "{claim}" matches none of the '
+                            f'three permitted forms (CLEANROOM.md sect. 3)')
 
 def main() -> int:
     ## --root: check a sibling tree with this same gate (ADR 0014:

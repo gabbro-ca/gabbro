@@ -39,6 +39,7 @@ lines after it are kept as they are.
                                           commit and re-stage them
                                           (the pre-commit hook)
     scripts/stamp_headers.py FILE ...     stamp just these
+    scripts/stamp_headers.py --root DIR --check   a sibling tree (ADR 0014)
 
 Generated files (src/cli/tools.c and the rest codegen writes) get
 their header from codegen through the same module and are skipped
@@ -66,7 +67,8 @@ GENERATED = {'src/cli/tools.c', 'src/cli/tools_decl.h', 'src/cli/tools.mk',
 
 
 def generated_paths():
-    with open(repo_root / 'meta/project.toml', 'rb') as fp:
+    ## the project name is the core's, whichever tree is checked
+    with open(H.repo_root / 'meta/project.toml', 'rb') as fp:
         pkg = tomllib.load(fp)['project']['name']
     return GENERATED | {f'python/{pkg}/tools/__init__.py'}
 
@@ -92,10 +94,23 @@ def source_files():
     return out
 
 
+## a full stop that ends one of these ends no sentence.
+ABBREVIATIONS = {'sect', 'e.g', 'i.e', 'cf', 'vs', 'fig', 'eq', 'no', 'vol',
+                 'pp', 'p', 'et al', 'ch', 'app', 'approx', 'ref', 'rev'}
+
+
 def first_sentence(text):
+    '''the first sentence: up to a full stop followed by whitespace
+    (or the end), unless the word it ends is an abbreviation, so
+    "PLAN.md sect. 7.5.3" keeps its number.'''
     text = ' '.join(text.split())
-    m = re.match(r'(.+?\.)(\s|$)', text)
-    return (m.group(1) if m else text).strip()
+    for m in re.finditer(r'\.(?=\s|$)', text):
+        word = text[:m.start()].rsplit(None, 1)[-1] if text[:m.start()].strip() else ''
+        if word.lower().rstrip('.') in ABBREVIATIONS or \
+                word.lower().split('.')[-1] in ABBREVIATIONS and '.' in word:
+            continue
+        return text[:m.end()].strip()
+    return text.strip()
 
 
 def leading_comment(rest, style):
@@ -183,7 +198,15 @@ def main():
     ap.add_argument('files', nargs='*')
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--staged', action='store_true')
+    ap.add_argument('--root', default=None, metavar='DIR',
+                    help='stamp or check a sibling tree (ADR 0014): its '
+                         'files, its git history, the same header')
     args = ap.parse_args()
+
+    if args.root:
+        global repo_root
+        repo_root = Path(args.root).resolve()
+        H.set_root(repo_root)
 
     if args.staged:
         ## the same exclusions as a full run: a vendored file under

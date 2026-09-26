@@ -80,8 +80,19 @@ def style_of(path):
     return STYLES.get(p.suffix)
 
 
+## the tree whose git history dates the headers: this one, or a
+## sibling checked with --root (ADR 0014), whose files date from its
+## own history and whose paths are relative to it.
+tree_root = repo_root
+
+
+def set_root(root):
+    global tree_root
+    tree_root = Path(root).resolve()
+
+
 def _git(*args):
-    p = subprocess.run(['git', *args], cwd=repo_root, capture_output=True,
+    p = subprocess.run(['git', *args], cwd=tree_root, capture_output=True,
                        text=True)
     return p.stdout if p.returncode == 0 else ''
 
@@ -93,7 +104,7 @@ def months(path, now=None):
     is being changed now, so its updated month is this month; a new
     file's written month is too.'''
     now = now or datetime.date.today().strftime('%B %Y')
-    rel = str(Path(path).resolve().relative_to(repo_root))
+    rel = str(Path(path).resolve().relative_to(tree_root))
     ## every file opens with the same twenty-line header, so at git's
     ## default 50% a small new file reads as a copy of some older one
     ## and inherits its month; at 90% only a rename with light edits

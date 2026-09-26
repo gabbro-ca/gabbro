@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c26dd05` (2026-09-26) gates: the examples gate matches whole lines under pipefail
 - `a91eae8` (2026-09-26) gates: codegen holds its inputs, main.c's verbs and the wrappers' types
 - `feae59e` (2026-09-26) io: one argument grammar and one stamp for the python tools
 - `d7bc4a6` (2026-09-26) io: the converter refuses what it used to round, drop or zero

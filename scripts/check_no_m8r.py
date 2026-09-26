@@ -38,23 +38,30 @@ from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
 
-## identifier patterns and file-name fragments that hint at m8r.
-## adjust as we learn what actually causes false positives.
+## identifier patterns and file-name fragments that hint at m8r, in
+## any case: the api's sf_ prefix and its SF_ macros, a program name
+## (sf followed by letters, so sfin and sfgetint alike), the rsf_
+## prefix, the library, the build system, and the project's own
+## names, which are review flags wherever they appear in code.
 patterns = [
-    r'\bsf_[a-zA-Z_]\w*\b',      # sf_getpar, sf_error, etc.
-    r'\bsffile\b',
-    r'\bsfwindow\b',
-    r'\bsfattr\b',
-    r'\bsfin\b',
-    r'\bsftransp\b',
+    r'\bsf_\w+',                # sf_getpar, sf_error, SF_GETPAR
+    r'\bsf[a-z]\w*',            # sfin, sfwindow, sfgetint, sfin_like
+    r'\brsf_\w+',               # rsf_input
     r'\blibrsf\b',
     r'\brsf\.proj\b',
     r'\bvplot\b',
     r'\blibvplot\b',
-    r'\bsfpen\b',
     r'\bahay\b',
+    r'\bSConstruct\b',
+    r'\bmadagascar\b',
+    r'\bm8r\b',
 ]
-regex = re.compile('|'.join(patterns))
+regex = re.compile('|'.join(patterns), re.IGNORECASE)
+
+## identifiers of our own that the patterns would otherwise flag
+## (an sf_ or rsf_ of ours). none today; a name added here is a
+## review decision, recorded beside it.
+allow_identifiers = set()
 
 ## files where these strings are legitimate (discussing what we do NOT do,
 ## or intentionally invoking m8r binaries as a black box).
@@ -122,9 +129,11 @@ def main() -> int:
         except Exception:
             continue
         for i, line in enumerate(text.splitlines(), 1):
-            m = regex.search(line)
-            if m:
+            for m in regex.finditer(line):
+                if m.group(0) in allow_identifiers:
+                    continue
                 hits.append(f'{rel}:{i}: [{m.group(0)}] {line.strip()}')
+                break
 
     if hits:
         print('m8r-shaped identifier or filename fragments found:', file=sys.stderr)
