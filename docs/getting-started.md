@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-09-26 09:58 MDT
+Updated 2026-09-26 11:01 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
@@ -197,7 +197,9 @@ is how a tool sits mid-pipe when it also needs a named file:
 Unknown parameters are refused at parse time, not bound and
 misread. One exception by design: `put` and `math` accept keys they
 do not declare, because setting header keys and binding file
-variables is their business.
+variables is their business. A parameter given twice is refused
+too, in either spelling (`n1=2 ... n1=3`, `-i a.rsf input=b.rsf`),
+naming both values: a repeat is a typo more often than an override.
 
 Numbers are strict on the way in and complete on the way out. An
 integer parameter takes digits only: `n1=1e2` and `n1=100.0` are

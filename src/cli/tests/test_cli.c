@@ -473,13 +473,31 @@ int main(void)
         gbcli_free(&a);
     }
 
-    /* last assignment wins, matching how a header accumulates. */
+    /* a key given twice is refused in either grammar, naming the key
+     * and both values: a repeat is a typo more often than an override
+     * (the 2026-09-26 review, U21). -i and input= are one key. */
     {
-        char *v[] = { "t", "n1=1", "n1=2", "--n1", "3" };
+        char *v[] = { "t", "n1=1", "n1=2" };
+        char *w[] = { "t", "n1=1", "--n1", "3" };
+        char *x[] = { "t", "-i", "a.rsf", "input=b.rsf" };
 
-        parse(&a, 5, v);
-        CHECK_INT(gbcli_int(&a, "n1", 0), 3);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 3, v, &e), -1);
+        CHECK_INT(e.code, GB_E_USAGE);
+        CHECK_STR(gb_error_msg(&e),
+                  "n1= is given twice, as 1 and as 2; say it once");
         gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 4, w, &e), -1);
+        CHECK_STR(gb_error_msg(&e),
+                  "n1= is given twice, as 1 and as 3; say it once");
+        gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 4, x, &e), -1);
+        CHECK_STR(gb_error_msg(&e),
+                  "input= is given twice, as a.rsf and as b.rsf; say it once");
+        gbcli_free(&a);
+        gb_error_clear(&e);
     }
 
     /* an option the tool does not declare is a mistake, not a value.

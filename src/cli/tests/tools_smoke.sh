@@ -440,6 +440,12 @@ check "a third positional is refused" "1" \
        | grep -c 'expected input and output, got 3 positionals')"
 check "and nothing was written" "absent" \
     "$(test -e "$WORK/pos_o.rsf" && echo present || echo absent)"
+check "a parameter given twice is refused, naming both values" "1" \
+    "$("$GB"window n1=2 n1=3 < "$WORK/a.rsf" 2>&1 >/dev/null \
+       | grep -c '^window: n1= is given twice, as 2 and as 3; say it once$')"
+check "in either grammar, and nothing was written" "1 absent" \
+    "$("$GB"window n1=2 --n1 3 "$WORK/a.rsf" "$WORK/dup_o.rsf" 2>&1 >/dev/null \
+       | grep -c 'n1= is given twice') $(test -e "$WORK/dup_o.rsf" && echo present || echo absent)"
 check "a generator refuses a second positional" "1" \
     "$("$GB"spike n1=5 "$WORK/pos_g.rsf" "$WORK/pos_g2.rsf" 2>&1 >/dev/null \
        | grep -c 'expected an output, got 2 positionals')"

@@ -118,6 +118,19 @@ static int reject_unknown(const gb_tool *tool, const char *name,
                         "no option named '%s'. try --help", name);
 }
 
+/* a key bound twice is refused, naming both values: a repeat is a
+ * typo more often than an override (the 2026-09-26 review, U21). */
+static int set_once(gb_args *a, const char *key, const char *val,
+                    gb_error *err)
+{
+    const char *had = gb_dict_get(&a->opt, key);
+
+    if (had != NULL)
+        return gb_error_set(err, GB_E_USAGE, "%s= is given twice, as %s "
+                            "and as %s; say it once", key, had, val);
+    return gb_dict_set(&a->opt, key, val, 0, err);
+}
+
 /* one binding, whichever grammar spelled it: the name is held to the
  * table, the four flag keys go to their flags, the rest to the dict. */
 static int bind(gb_args *a, const gb_tool *tool, const char *key,
@@ -134,7 +147,7 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
                             "binary separator; a value is one line", key);
     rc = flag_key(a, key, val, err);
     if (rc != 0) return rc < 0 ? -1 : 0;
-    return gb_dict_set(&a->opt, key, val, 0, err);
+    return set_once(a, key, val, err);
 }
 
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
@@ -179,7 +192,7 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
 
             if (i + 1 >= argc)
                 return gb_error_set(err, GB_E_USAGE, "%s needs a value", s);
-            if (gb_dict_set(&a->opt, key, argv[++i], 0, err) != 0) return -1;
+            if (set_once(a, key, argv[++i], err) != 0) return -1;
             continue;
         }
         if (is_long_opt(s)) {
