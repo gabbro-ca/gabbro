@@ -38,8 +38,8 @@ shutil.copy(os.path.join(a.root, 'scripts/check_docs.py'), os.path.join(work, 's
 shutil.copy(os.path.join(a.root, 'meta/project.toml'), os.path.join(work, 'meta'))
 open(os.path.join(work, 'tools/probe/tool.toml'), 'w').write(
     'name = "probe"\nsummary = "a probe."\ndescription = "throughput in gbps.\\n"\nusage = ["{gb}probe in.rsf"]\n'
-    '[[input]]\nname = "in.rsf"\ncount = "one"\nformat = "any"\ndoc = "x"\n'
-    '[[example]]\ntitle = "t"\ncmd = "{gb}probe"\nexpect = "x"\n')
+    '[[input]]\nname = "in.rsf"\ncount = "one"\nformat = "any"\ndoc = "the input, any format."\n'
+    '[[example]]\ntitle = "a probe"\ncmd = "{gb}probe in.rsf"\nexpect = "a probe line of output"\n')
 p = subprocess.run(['python3', os.path.join(work, 'scripts/check_docs.py')], capture_output=True, text=True, timeout=30)
-print(f'description "throughput in gbps": check_docs rc={p.returncode} ({p.stdout.strip()[:90]})')
+print(f'description "throughput in gbps": check_docs rc={p.returncode} ({(p.stdout + p.stderr).strip()[:110]})')
 sys.exit(1 if p.returncode != 0 else 0)
