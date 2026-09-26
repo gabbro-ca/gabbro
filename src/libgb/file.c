@@ -644,7 +644,18 @@ static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
         if (len == cap) {
             unsigned char *p;
 
-            if (cap >= GB_HDR_MAX) break;
+            /* the cap: past it the text would be cut and the shape
+             * misread, so a longer header is refused by name. a
+             * stream that ends exactly here is whole and is kept. */
+            if (cap >= GB_HDR_MAX) {
+                if (fgetc(f->hdr_fp) != EOF) {
+                    free(buf);
+                    return gb_error_set(err, GB_E_FORMAT,
+                                        "header exceeds 1 MiB, the cap, "
+                                        "before any binary separator");
+                }
+                break;
+            }
             cap = (cap * 2 > GB_HDR_MAX) ? GB_HDR_MAX : cap * 2;
             p   = realloc(buf, cap);
             if (p == NULL) {
@@ -783,6 +794,47 @@ static int binary_bytes_guard(gb_file *f, gb_error *err)
     return 0;
 }
 
+/* the shape and the element width are checked once, here, so that no
+ * tool has to: a negative n, a token that is not a count, or a product
+ * past int64 would make gb_size() meaningless and every buffer sized
+ * from it wrong; an esize that disagrees with the format's own width
+ * would let a raw copy move one width under a header naming another.
+ * ascii has no width on disk, so its esize is not held to anything. */
+static int shape_guard(gb_file *f, gb_error *err)
+{
+    int i;
+
+    for (i = 1; i <= GB_MAX_DIM; i++) {
+        char        key[16];
+        const char *v;
+        int         n;
+
+        axkey(key, sizeof key, "n", i);
+        v = gb_dict_get(&f->dict, key);
+        if (v == NULL) continue;
+        if (!gb_parse_int(v, &n))
+            return gb_error_set(err, GB_E_FORMAT,
+                                "axis %d has n=%s, not a count", i, v);
+        if (n < 0)
+            return gb_error_set(err, GB_E_FORMAT, "axis %d has n=%d", i, n);
+    }
+    if (product(f, 1) < 0)
+        return gb_error_set(err, GB_E_FORMAT,
+                            "the product of n1..n%d overflows int64",
+                            gb_ndim(f));
+    if (f->fmt != GB_ASCII_FLOAT) {
+        const char *v = gb_dict_get(&f->dict, "esize");
+        int         n;
+
+        if (v != NULL && gb_parse_int(v, &n) &&
+            n != (int)gb_format_esize(f->fmt))
+            return gb_error_set(err, GB_E_FORMAT,
+                                "esize=%d disagrees with %s", n,
+                                gb_format_name(f->fmt));
+    }
+    return 0;
+}
+
 static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
 {
     gb_file    *f;
@@ -815,6 +867,19 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
         free_handle(f);
         return NULL;
     }
+    /* a NUL would end every value at the byte before it, so n1=3<NUL>9
+     * would read as 3; the header is text and holds none. */
+    {
+        const char *nul = memchr(text, '\0', tlen);
+
+        if (nul != NULL) {
+            gb_error_set(err, GB_E_FORMAT, "header holds a NUL byte at "
+                         "offset %lld", (long long)(nul - text));
+            free(text);
+            free_handle(f);
+            return NULL;
+        }
+    }
     if (gb_hdr_parse(&f->dict, text, tlen, err) != 0) {
         free(text);
         free_handle(f);
@@ -840,6 +905,10 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
         }
     }
 
+    if (shape_guard(f, err) != 0) {
+        free_handle(f);
+        return NULL;
+    }
     if (gb_ndim(f) == 0) {
         gb_error_set(err, GB_E_FORMAT, "header declares no axes");
         free_handle(f);
@@ -1408,7 +1477,22 @@ static ssize_t read_ascii(gb_file *f, float *buf, size_t n, gb_error *err)
         int    c;
 
         do { c = src_getc(f); } while (c != EOF && isspace(c));
-        if (c == EOF) break;
+        if (c == EOF) {
+            /* the size guard cannot measure an ascii binary at open,
+             * so the count is held here: a body that ends before the
+             * header's element count is a truncated file, not a
+             * short read. */
+            int64_t want = gb_size(f);
+
+            if (f->epos + (int64_t)i < want) {
+                f->epos += (int64_t)i;
+                return gb_error_set(err, GB_E_FORMAT,
+                                    "ascii binary holds %lld elements, "
+                                    "header declares %lld",
+                                    (long long)f->epos, (long long)want);
+            }
+            break;
+        }
 
         while (c != EOF && !isspace(c)) {
             if (k + 1 < sizeof tok) tok[k++] = (char)c;

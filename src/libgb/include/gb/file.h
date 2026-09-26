@@ -83,7 +83,12 @@ typedef struct {
  * from the same stream when a header/binary separator is present.
  * a measurable binary whose size disagrees with what the header
  * declares fails the open with GB_E_FORMAT; an unmeasurable one (a
- * pipe) is accepted and a shortfall surfaces as a short read. */
+ * pipe) is accepted and a shortfall surfaces as a short read, or, for
+ * ascii, as a GB_E_FORMAT error from the read that meets the end.
+ * refused at open, by name, on a pipe as on a file: an n that is
+ * negative or not a count, a shape whose product overflows int64, an
+ * esize that disagrees with the format's width, a NUL byte in the
+ * header, and a header past the 1 MiB cap. */
 gb_file *gb_open_read (const char *path, gb_error *err);
 
 /* the same, but the binary is never opened. the shape, the format,

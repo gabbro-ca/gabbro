@@ -196,6 +196,51 @@ check "the refusal says why" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
        2>&1 >/dev/null | grep -c 'header declares')"
 
+# a header no tool could act on is refused at open, on a pipe as on a
+# file, and the refusal names the axis or the key: before this, `in`
+# printed "-1 elements" for a negative n on a pipe and exited 0, a raw
+# copy moved eight bytes per element under a header saying esize=4,
+# and a header past the cap was reported as a missing in= key.
+SEP=$(printf '\014\014\004')
+neg_hdr() {
+    printf 'n1=-20\nn2=6\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP"
+    head -c 480 /dev/zero
+}
+check "in refuses a negative n on a pipe" "1" \
+    "$(neg_hdr | "$GB"in >/dev/null 2>&1; echo $?)"
+check "the refusal names the axis" "1" \
+    "$(neg_hdr | "$GB"in 2>&1 >/dev/null | grep -c 'axis 1 has n=-20')"
+check "attr refuses a negative n on a pipe" "1" \
+    "$(neg_hdr | "$GB"attr want=total >/dev/null 2>&1; echo $?)"
+check "an overflowing shape is refused on a pipe" "1" \
+    "$(printf 'n1=70000\nn2=70000\nn3=70000\nn4=70000\nn5=70000\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'overflows')"
+check "an n that is not a count is refused" "1" \
+    "$(printf 'n1=5abc\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'axis 1 has n=5abc')"
+check "an esize the format does not have is refused" "1" \
+    "$( (printf 'n1=8\nn2=2\nesize=8\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP"; head -c 128 /dev/zero) \
+       | "$GB"window f1=1 n1=2 2>&1 >/dev/null | grep -c 'esize=8 disagrees with native_float')"
+check "a NUL byte in the header is refused by name" "1" \
+    "$( (printf 'n1=3'; printf '\000'; printf '9\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP") \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'NUL byte')"
+check "a header past the cap is refused naming the cap" "1" \
+    "$( (awk 'BEGIN { for (i = 0; i < 18000; i++) print "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh" }'; \
+         printf 'n1=3\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP") \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'exceeds 1 MiB')"
+# an ascii body shorter than the header declares cannot be measured at
+# open; the read that meets the end refuses, so dd never propagates it.
+printf 'n1=3\nn2=2\nesize=4\ndata_format="ascii_float"\nin="stdin"\n\n%s1 2 3 4\n' "$SEP" \
+    > "$WORK/ascii_short.rsf"
+check "dd refuses a short ascii body" "1" \
+    "$("$GB"dd data_format=native_float "$WORK/ascii_short.rsf" "$WORK/ascii_short_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "the refusal counts the elements" "1" \
+    "$("$GB"dd data_format=native_float "$WORK/ascii_short.rsf" "$WORK/ascii_short_out.rsf" \
+       2>&1 >/dev/null | grep -c 'holds 4 elements, header declares 6')"
+check "attr refuses a short ascii body" "1" \
+    "$("$GB"attr want=total "$WORK/ascii_short.rsf" >/dev/null 2>&1; echo $?)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

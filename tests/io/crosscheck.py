@@ -342,6 +342,43 @@ def both_read(build, files):
                 check(f'{name}: mean agrees', agree, f'C {got} vs py {want}')
 
 
+## ---- headers no reader should act on ------------------------------------
+
+## raw bytes, since neither writer would emit them: a negative n, an n
+## that is not a count, a NUL byte inside a value. the C library refuses
+## each at open, by name; python refuses at open or at the first payload
+## read. what matters is that neither side reads a shape from them.
+HOSTILE = {
+    'neg_n.rsf':  b'n1=-20\nn2=6\nesize=4\ndata_format="native_float"\n',
+    'n_abc.rsf':  b'n1=5abc\nn2=6\nesize=4\ndata_format="native_float"\n',
+    'nul.rsf':    b'n1=3\x009\nn2=2\nesize=4\ndata_format="native_float"\n',
+}
+
+
+def write_hostile(outdir):
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    for name, text in HOSTILE.items():
+        (outdir / name).write_bytes(text + b'in="stdin"\n\n\x0c\x0c\x04'
+                                    + np.zeros(120, '<f4').tobytes())
+    return sorted(HOSTILE)
+
+
+def neither_reads(build, files):
+    for path in files:
+        name = Path(path).name
+        rc, _o, err = run(build, 'in', str(path))
+        check(f'{name}: C refuses it', rc != 0, 'C read it')
+        check(f'{name}: C names the cause',
+              'axis 1 has n=' in err or 'NUL byte' in err, err.strip())
+        try:
+            f = gabbro.open(path)
+            check(f'{name}: python refuses it', not payload_ok(f),
+                  'python read it')
+        except Exception:
+            check(f'{name}: python refuses it', True)
+
+
 def load_rsf_io(where):
     '''the third reader lives outside this tree, so it is loaded by
     path and the run goes on without it when it is not there.'''
@@ -462,6 +499,10 @@ def main():
 
     generated = (sorted(str(p) for p in work.glob('*.rsf')) +
                  [str(work / 'synth' / n) for n in names])
+
+    print('== neither reads a hostile header ==')
+    neither_reads(args.build, [str(work / 'hostile' / n)
+                               for n in write_hostile(work / 'hostile')])
 
     corpus = []
     if args.corpus:

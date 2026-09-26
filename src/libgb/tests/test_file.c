@@ -31,6 +31,7 @@
 
 #include "gb/file.h"
 #include "gbtest.h"
+#include "hdr.h"
 
 #define NX 7
 #define NY 5
@@ -927,6 +928,154 @@ static void check_binary_size_guard(const float *src)
     }
 }
 
+/* ---- the open refuses a header no tool could act on ------------------ */
+
+static void write_text(const char *path, const char *text, size_t len)
+{
+    FILE *fp = fopen(path, "wb");
+
+    CHECK_NOT_NULL(fp);
+    if (fp == NULL) return;
+    CHECK_INT(fwrite(text, 1, len, fp), len);
+    fclose(fp);
+}
+
+/* both opens refuse it, and the message names the axis or the key. */
+static void refuse_both(const char *path, const char *word)
+{
+    gb_error e;
+    gb_file *f;
+
+    gb_error_clear(&e);
+    f = gb_open_header(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    CHECK(strstr(gb_error_msg(&e), word) != NULL);
+    if (f != NULL) gb_close(f, &e);
+    gb_error_clear(&e);
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK(strstr(gb_error_msg(&e), word) != NULL);
+    if (f != NULL) gb_close(f, &e);
+}
+
+static void check_open_guards(void)
+{
+    static const char tail[] =
+        "esize=4\ndata_format=\"native_float\"\nin=\"x@\"\n";
+    const char *path = scratch("guard.rsf");
+    char        text[512];
+    gb_error    e;
+    gb_file    *f;
+    int         n;
+
+    gb_error_clear(&e);
+
+    /* a negative n reached gb_size() as -1 and `in` printed it. */
+    n = snprintf(text, sizeof text, "n1=-20\nn2=6\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "axis 1 has n=-20");
+
+    /* a token that is not a count read as 1, silently. */
+    n = snprintf(text, sizeof text, "n1=5abc\nn2=6\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "axis 1 has n=5abc");
+    n = snprintf(text, sizeof text, "n1=3000000000\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "axis 1 has n=3000000000");
+
+    /* a product past int64 wrapped, and a tool sized buffers by it. */
+    n = snprintf(text, sizeof text,
+                 "n1=70000\nn2=70000\nn3=70000\nn4=70000\nn5=70000\n%s",
+                 tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "overflows");
+
+    /* an esize the format does not have. */
+    n = snprintf(text, sizeof text,
+                 "n1=4\nesize=8\ndata_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "esize=8 disagrees with native_float");
+
+    /* a NUL byte would end the value before it. */
+    n = snprintf(text, sizeof text, "n1=3\n%s", tail);
+    text[4] = '\0';                    /* n1=3<NUL>...              */
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "NUL byte");
+
+    /* the cap: past 1 MiB the text would be cut and the shape misread,
+     * so the refusal names the cap instead of a missing key. */
+    {
+        static const char line[] = "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\n";
+        size_t            each  = sizeof line - 1;
+        size_t            lines = GB_HDR_MAX / each + 2;
+        FILE             *fp    = fopen(path, "wb");
+        size_t            k;
+
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            for (k = 0; k < lines; k++) fwrite(line, 1, each, fp);
+            fputs(text, fp);
+            fclose(fp);
+            refuse_both(path, "exceeds 1 MiB");
+        }
+
+        /* exactly at the cap and then the end of the file is whole. */
+        n  = snprintf(text, sizeof text, "n1=4\n%s", tail);
+        fp = fopen(path, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            size_t room = GB_HDR_MAX - (size_t)n;
+
+            for (k = 0; k + each <= room; k += each) fwrite(line, 1, each, fp);
+            fputs("# ", fp);
+            for (k += 2; k + 1 < room; k++) fputc('h', fp);
+            fputc('\n', fp);
+            fputs(text, fp);
+            fclose(fp);
+            f = gb_open_header(path, &e);
+            CHECK_NOT_NULL(f);
+            if (f != NULL) {
+                CHECK_INT(gb_axis_get(f, 1).n, 4);
+                gb_close(f, &e);
+            }
+        }
+    }
+
+    /* an ascii body shorter than the header: the size guard cannot
+     * measure text at open, so the read that meets the end refuses. */
+    n = snprintf(text, sizeof text,
+                 "n1=3\nn2=2\nesize=4\ndata_format=\"ascii_float\"\n"
+                 "in=\"stdin\"\n\n\x0c\x0c\x04" "1 2 3 4\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        float got[8];
+
+        CHECK_INT(gb_read_floats(f, got, 8, &e), -1);
+        CHECK_INT(e.code, GB_E_FORMAT);
+        CHECK(strstr(gb_error_msg(&e), "holds 4 elements, header declares 6") != NULL);
+        gb_error_clear(&e);
+        gb_close(f, &e);
+    }
+    /* and a whole body still reads to the end, then reports zero. */
+    n = snprintf(text, sizeof text,
+                 "n1=3\nn2=2\nesize=4\ndata_format=\"ascii_float\"\n"
+                 "in=\"stdin\"\n\n\x0c\x0c\x04" "1 2 3 4 5 6\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        float got[8];
+
+        CHECK_INT(gb_read_floats(f, got, 8, &e), 6);
+        CHECK_INT(gb_read_floats(f, got, 8, &e), 0);
+        CHECK_INT(e.code, GB_OK);
+        gb_close(f, &e);
+    }
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -1064,6 +1213,7 @@ int main(int argc, char **argv)
     check_errors();
     check_layouts(src);
     check_binary_size_guard(src);
+    check_open_guards();
     check_stream_path_recovery();
     check_open_header(src);
     check_history(src);

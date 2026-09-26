@@ -1,5 +1,7 @@
 # RSF v1 (specification, in progress)
 
+Updated 2026-09-26 03:20 MDT
+
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
 third pass on writer conventions (2026-08-17). Known gaps are
@@ -312,6 +314,30 @@ The reference implementation writes its own history differently (a
 prose command line with a timestamp, whose `key=value` tokens do
 parse and are overridden by later bindings); this section describes
 gabbro's files only, and readers need no knowledge of either form.
+
+## What the reader refuses (gabbro convention, 2026-09-26)
+
+The C reader holds a header to these rules at open, on a pipe as on a
+named file, and names the axis or the key it refuses; the python
+reader is being brought to the same rules. A header any of them
+fails describes no shape a tool could act on, so no tool sees it.
+
+- An `n<i>` token that is not a decimal count (`n1=5abc`,
+  `n1=3000000000`) or that is negative (`n1=-20`) is refused; no
+  axis reads as its default because its token failed to parse.
+- A shape whose product `n1 * ... * n9` overflows a signed 64-bit
+  integer is refused.
+- An `esize` that disagrees with the width `data_format` names
+  (`esize=8` with `native_float`) is refused. `ascii_float` has no
+  width on disk and its `esize` is not held to anything.
+- A NUL byte anywhere in the header text is refused: the header is
+  text, and a NUL would end the value before it.
+- The header text is capped at 1 MiB (`GB_HDR_MAX`). A stream that
+  reaches the cap with no binary separator and does not end there is
+  refused as exceeding the cap, never read as a shorter header.
+- An `ascii_float` body cannot be measured at open. The read that
+  meets its end before the header's element count fails, rather than
+  returning a short count, so a copy never propagates a short body.
 
 ## Remaining known gaps
 
