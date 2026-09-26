@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-09-26 11:33 MDT
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -421,36 +421,14 @@ runsum: float data only; run dd first
 
 ## The test suite counts the tools
 
-`make test` holds the number of tools in two places, the C test of
-the registry and the smoke test of `gb list`, so a new tool fails it
-until both counts move, which is how the suite notices a tool
-appearing or vanishing:
-
-<!-- run: refuses -->
-```sh
-make -s test 2>&1 | grep -e gb_tool_count -e 'list names every tool' -e FAILURES
-```
-
-<!-- output -->
-```text
-src/cli/tests/test_cli.c:634: gb_tool_count: got 68, want 67
-FAIL list names every tool
-FAILURES
-```
-<!-- expect: gb_tool_count: got -->
-<!-- expect: FAIL list names every tool -->
-<!-- expect: FAILURES -->
-
-We set both to the number `gb list` now reports (in an editor, two
-numbers; as commands, portable between GNU and BSD `sed`, cleaning up
-the backups `sed` leaves):
+`make test` holds the registry to itself: the C test finds every tool
+the registry lists, and nothing else, and the smoke test counts the
+lines of `gb list` against the tool list codegen wrote. Both counts
+come from the registry, so a new tool moves them with no edit, and
+the suite passes with ours in it:
 
 <!-- run -->
 ```sh
-n=$(gb list | wc -l | tr -d ' ')
-sed -i.bak "s/CHECK_INT(gb_tool_count, [0-9]*);/CHECK_INT(gb_tool_count, $n);/" src/cli/tests/test_cli.c
-sed -i.bak "s/\"list names every tool\" \"[0-9]*\"/\"list names every tool\" \"$n\"/" src/cli/tests/tools_smoke.sh
-rm src/cli/tests/test_cli.c.bak src/cli/tests/tools_smoke.sh.bak
 make -s test WERROR=1 2>&1 | tail -n 1
 ```
 
@@ -538,8 +516,8 @@ local pool: 1 cpus (--jobs)
 ## What we committed, and what comes next
 
 The tool is two files we wrote, `tools/runsum/tool.toml` and
-`tools/runsum/main.c`, the files `codegen.py` regenerated, and the two
-counts in the test suite. With the reference test added to
+`tools/runsum/main.c`, and the files `codegen.py` regenerated. With
+the reference test added to
 `tests/tools/test_reference.py` and a few hand-checkable lines in
 `src/cli/tests/tools_smoke.sh`, that is the commit series
 `CONTRIBUTING.md` sect. 3 describes, and its PR checklist (sign-off,

@@ -1323,8 +1323,13 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "67" \
+# the registry's own count, from the tool list codegen writes beside
+# the sources, so a new tool moves it with no edit here.
+ntools=$(sed -n 's/^TOOL_NAMES = //p' "$(dirname "$0")/../tools.mk" | wc -w | tr -d ' ')
+check "list names every tool" "$ntools" \
     "$("$GB" list | wc -l | tr -d ' ')"
+check "and the registry's tool list is not empty" "yes" \
+    "$(test "$ntools" -gt 0 && echo yes || echo no)"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"

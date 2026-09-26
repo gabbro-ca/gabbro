@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2117927` (2026-09-26) ci: the dco job checks pushes too, merges included, and refuses AI credit
 - `317ebcf` (2026-09-26) ci: a venv per job for every job that installs python packages
 - `8986892` (2026-09-26) dispersion: offsets= names the branch, with side= kept as an alias
 - `a835907` (2026-09-26) dispersion: norm=n divides by the live count too

@@ -697,8 +697,20 @@ int main(void)
             "\"doc\":\"its old name\",\"alias\":\"offsets\"}"));
     }
 
-    /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 67);
+    /* every registered tool resolves to its own row, in codegen's
+     * alphabetical order, so no name is registered twice, and nothing
+     * else resolves. the count is the registry's own: a new tool
+     * moves it with no edit here. */
+    CHECK(gb_tool_count > 0);
+    {
+        int i;
+
+        for (i = 0; i < gb_tool_count; i++) {
+            CHECK(gb_tool_find(gb_tools[i].name) == &gb_tools[i]);
+            if (i > 0)
+                CHECK(strcmp(gb_tools[i - 1].name, gb_tools[i].name) < 0);
+        }
+    }
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));
