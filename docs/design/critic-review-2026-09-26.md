@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 11:25 MDT
+Updated 2026-09-26 11:51 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -494,10 +494,10 @@ are recorded here as given, with what follows from each.
 
 | # | item | ruling | status |
 |---|---|---|---|
-| 1 | E8, the identity walk's tree boundary | follow any file that is not under an installed package or gabbro itself (a site-packages test), and say in gb why when a reached file was skipped | RULED, to land |
-| 2 | E14, a header moved to another directory | `--remove` indexes every header's `in=` under the current working tree first and prints what would go, and deletes only with `--yes`; a binary any readable header names is never removed | RULED, to land |
-| 3 | E19, `gb plan` writes files | amend the rule to name the cache directory as the one exception, and keep absorbing (the maintainer's clarification: the recommendation taken) | RULED, to land |
-| 4 | E25, the worker re-globs `f.fetch` | the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ | RULED, to land |
+| 1 | E8, the identity walk's tree boundary | follow any file that is not under an installed package or gabbro itself (a site-packages test), and say in gb why when a reached file was skipped | RULED; LANDED (204b7ee) |
+| 2 | E14, a header moved to another directory | `--remove` indexes every header's `in=` under the current working tree first and prints what would go, and deletes only with `--yes`; a binary any readable header names is never removed | RULED; LANDED (cb83aba) |
+| 3 | E19, `gb plan` writes files | amend the rule to name the cache directory as the one exception, and keep absorbing (the maintainer's clarification: the recommendation taken) | RULED; LANDED (f6d1e99) |
+| 4 | E25, the worker re-globs `f.fetch` | the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ | RULED; LANDED (15d2ac0) |
 | 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites queued in that order |
 | 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED, to land |
 | 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED, to land |

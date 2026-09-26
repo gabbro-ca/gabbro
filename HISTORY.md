@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4560d1c` (2026-09-26) Merge rulings-engine: rulings 1 to 4 (E8, E14, E19, E25) and the engine follow-ups
 - `373ed6e` (2026-09-26) docs: tutorial 5, the provenance guide and the migration guide show what the engine now prints
 - `3626f04` (2026-09-26) repro: empty mirror directories above a removed scratch tree go too; small docs
 - `34462ac` (2026-09-26) repro: refuse a raw input or a parameter path that climbs out of the flow directory
