@@ -1,4 +1,4 @@
-# [[input]] name = "in.rsf" count = "one" format = "any" doc = "the data" [[example]] title = "runs" cmd = "{{gb}}oddname" expect = "x" {params}
+# U16: scripts/codegen.py:80-92 (load_params) checks a param's name, type and doc exist and nothing about the name: a name the cli grammar can never bind (max-lag; gbcli.c:150-156 accepts only [A-Za-z_][A-Za-z0-9_]*) is written into a python wrapper that does not compile (gen_python:597-598) and into the completion; a param declared twice is accepted (gb_param_find returns the first); a default written as a toml number crashes codegen with a traceback (cstr, :259).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,18 +20,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U16: scripts/codegen.py:80-92 (load_params) checks a param's name,
-## type and doc exist and nothing about the name: a name the cli
-## grammar can never bind (max-lag; gbcli.c:150-156 accepts only
-## [A-Za-z_][A-Za-z0-9_]*) is written into a python wrapper that does
-## not compile (gen_python:597-598) and into the completion; a param
-## declared twice is accepted (gb_param_find returns the first); a
-## default written as a toml number crashes codegen with a traceback
-## (cstr, :259). scratch edits, reverted. exit 0 when all three are
-## refused, 1 otherwise.
-##   u16_codegen_param_names.py --root <worktree>
+'''
+U16: scripts/codegen.py:80-92 (load_params) checks a param's name,
+type and doc exist and nothing about the name: a name the cli
+grammar can never bind (max-lag; gbcli.c:150-156 accepts only
+[A-Za-z_][A-Za-z0-9_]*) is written into a python wrapper that does
+not compile (gen_python:597-598) and into the completion; a param
+declared twice is accepted (gb_param_find returns the first); a
+default written as a toml number crashes codegen with a traceback
+(cstr, :259). scratch edits, reverted. exit 0 when all three are
+refused, 1 otherwise.
+  u16_codegen_param_names.py --root <worktree>
+'''
 import argparse
 import subprocess
 import sys

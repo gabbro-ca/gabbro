@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T3: a window half-width near INT_MAX overflows `2 * rect - 1` and
 `i + r - 1`, so agc, dip and eventmask crash, and agc's "a window

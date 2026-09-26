@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U17: gen_doc_md (scripts/codegen.py:495-497) lays each parameter doc into a markdown table cell without escaping |, and six docs carry one (mutter x0=, quantile abs=, threshold value=, dip pmax=, dispersion side=, gain gpow=): docs/tools/mutter.md:37 has six cells in a four-column table, so the row renders broken.
+# U17: gen_doc_md (scripts/codegen.py:495-497) lays each parameter doc into a markdown table cell without escaping |, and six docs carry one (mutter x0=, quantile abs=, threshold value=, dip pmax=, dispersion side=, gain gpow=): docs/tools/mutter.md:37 has six cells in a four-column table, so the row renders broken.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U17: gen_doc_md (scripts/codegen.py:495-497) lays each parameter
-## doc into a markdown table cell without escaping |, and six docs
-## carry one (mutter x0=, quantile abs=, threshold value=, dip pmax=,
-## dispersion side=, gain gpow=): docs/tools/mutter.md:37 has six cells
-## in a four-column table, so the row renders broken. exit 0 when no
-## generated table row has a stray |, 1 otherwise.
-##   u17_docs_table_pipe.py --root <worktree>
+'''
+U17: gen_doc_md (scripts/codegen.py:495-497) lays each parameter
+doc into a markdown table cell without escaping |, and six docs
+carry one (mutter x0=, quantile abs=, threshold value=, dip pmax=,
+dispersion side=, gain gpow=): docs/tools/mutter.md:37 has six cells
+in a four-column table, so the row renders broken. exit 0 when no
+generated table row has a stray |, 1 otherwise.
+  u17_docs_table_pipe.py --root <worktree>
+'''
 import argparse
 import sys
 from pathlib import Path

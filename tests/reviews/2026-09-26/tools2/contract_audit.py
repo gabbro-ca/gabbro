@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 contract_audit: the tool.toml contract against main.c, the python modules, the generated wrappers, and the example gate, over every tool in the tree (item 6 of sub-review B2).
+# contract_audit: the tool.toml contract against main.c, the python modules, the generated wrappers, and the example gate, over every tool in the tree (item 6 of sub-review B2).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,24 +20,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
+'''
+contract_audit: the tool.toml contract against main.c, the python
+modules, the generated wrappers, and the example gate, over every
+tool in the tree (item 6 of sub-review B2).
 
-#!/usr/bin/env python3
-## contract_audit: the tool.toml contract against main.c, the python
-## modules, the generated wrappers, and the example gate, over every
-## tool in the tree (item 6 of sub-review B2).
-##
-##   (a) a [[param]] main.c never reads
-##   (b) a parameter main.c reads that the toml never declares
-##   (c) a toml default that differs from the C fallback
-##   (d) every [[example]]: run it, then probe the gate for a pass
-##       for the wrong reason (weak expect, mutation-insensitive,
-##       exit status not the tool's, a refusal substring another
-##       refusal also prints)
-##   (e) check_docs coverage: one-word or empty docs today, and the
-##       docs a markdown table cannot carry
-##   (f) the generated wrappers: types, bools, universal options
-##
-##   contract_audit.py --root <worktree> [--build <dir>] [--no-run]
+  (a) a [[param]] main.c never reads
+  (b) a parameter main.c reads that the toml never declares
+  (c) a toml default that differs from the C fallback
+  (d) every [[example]]: run it, then probe the gate for a pass
+      for the wrong reason (weak expect, mutation-insensitive,
+      exit status not the tool's, a refusal substring another
+      refusal also prints)
+  (e) check_docs coverage: one-word or empty docs today, and the
+      docs a markdown table cannot carry
+  (f) the generated wrappers: types, bools, universal options
+
+  contract_audit.py --root <worktree> [--build <dir>] [--no-run]
+'''
 import argparse
 import importlib
 import json

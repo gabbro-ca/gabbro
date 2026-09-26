@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F15, envelope at DC and at Nyquist: the analytic signal of a constant is the constant (envelope |c|, quadrature 0), and of the Nyquist alternation on an even length the bin is its own mirror, so the envelope is |A| and the quadrature 0 (Marple 1999, the discrete analytic signal).
+# fixture F15, envelope at DC and at Nyquist: the analytic signal of a constant is the constant (envelope |c|, quadrature 0), and of the Nyquist alternation on an even length the bin is its own mirror, so the envelope is |A| and the quadrature 0 (Marple 1999, the discrete analytic signal).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F15, envelope at DC and at Nyquist: the analytic signal of a
-## constant is the constant (envelope |c|, quadrature 0), and of the
-## Nyquist alternation on an even length the bin is its own mirror, so
-## the envelope is |A| and the quadrature 0 (Marple 1999, the discrete
-## analytic signal). on an odd length the alternation is not periodic
-## and no closed form is claimed. exits 0 when the even cases hold to
-## 1e-6.
+'''
+fixture F15, envelope at DC and at Nyquist: the analytic signal of a
+constant is the constant (envelope |c|, quadrature 0), and of the
+Nyquist alternation on an even length the bin is its own mirror, so
+the envelope is |A| and the quadrature 0 (Marple 1999, the discrete
+analytic signal). on an odd length the alternation is not periodic
+and no closed form is claimed. exits 0 when the even cases hold to
+1e-6.
+'''
 import argparse
 from pathlib import Path
 import os

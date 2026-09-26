@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F06, deburst and eventmask on hand-built events.
+# fixture F06, deburst and eventmask on hand-built events.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,24 +20,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F06, deburst and eventmask on hand-built events. deburst
-## domain=freq: two bin tones of amplitude 3 and 0.5 with thresh=300
-## (in |X| units, the quiet bin holds 256): the loud bin becomes exactly 300, the
-## quiet one is untouched, the phase is kept. deburst domain=time:
-## a bin tone with a stepped amplitude under thresh=1: the quiet
-## stretch far from the steps is unchanged and the loud stretch comes
-## down to within 3 percent of 1 (the envelope of the gained trace is
-## not the gained envelope, spec correction 1). eventmask: receivers
-## carrying one bin tone with a three-level amplitude (4 on 10 percent,
-## 2.5 on 15 percent, 1 elsewhere), so the stacked envelope is the
-## amplitude away from the steps: with pct=10 ramp=10 the 80th
-## percentile of the excess falls inside the middle level and the 90th
-## between it and the top, so the top block is zeroed, the middle block
-## is kept (mask above 0.95 despite the envelope ripple of the steps),
-## and the quiet stretches stay at one.
-## exits 0 when every statement holds.
+'''
+fixture F06, deburst and eventmask on hand-built events. deburst
+domain=freq: two bin tones of amplitude 3 and 0.5 with thresh=300
+(in |X| units, the quiet bin holds 256): the loud bin becomes exactly 300, the
+quiet one is untouched, the phase is kept. deburst domain=time:
+a bin tone with a stepped amplitude under thresh=1: the quiet
+stretch far from the steps is unchanged and the loud stretch comes
+down to within 3 percent of 1 (the envelope of the gained trace is
+not the gained envelope, spec correction 1). eventmask: receivers
+carrying one bin tone with a three-level amplitude (4 on 10 percent,
+2.5 on 15 percent, 1 elsewhere), so the stacked envelope is the
+amplitude away from the steps: with pct=10 ramp=10 the 80th
+percentile of the excess falls inside the middle level and the 90th
+between it and the top, so the top block is zeroed, the middle block
+is kept (mask above 0.95 despite the envelope ripple of the steps),
+and the quiet stretches stay at one.
+exits 0 when every statement holds.
+'''
 import argparse
 from pathlib import Path
 import os

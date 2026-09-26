@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F08, nmo, inmo, velan: a 20 Hz Ricker laid on the exact hyperbola t = sqrt(t0^2 + x^2/v^2) at 2 ms.
+# fixture F08, nmo, inmo, velan: a 20 Hz Ricker laid on the exact hyperbola t = sqrt(t0^2 + x^2/v^2) at 2 ms.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,19 +20,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F08, nmo, inmo, velan: a 20 Hz Ricker laid on the exact
-## hyperbola t = sqrt(t0^2 + x^2/v^2) at 2 ms. the reference is the
-## analytic Ricker evaluated at the moved time (what sinc interpolation
-## of the band-limited event returns), not a repeat of the tool's
-## interpolant; the tolerance 0.02 is the linear-interpolation error of
-## that wavelet at that sampling. velan's semblance at the true
-## velocity is compared with the analytic semblance of the analytically
-## moved gather (Neidell and Taner 1971). exits 0 when nmo flattens to
-## t0 on every trace within 0.02, inmo restores the hyperbola within
-## 0.02, and velan peaks at v0 with semblance within 0.002 of the
-## analytic value.
+'''
+fixture F08, nmo, inmo, velan: a 20 Hz Ricker laid on the exact
+hyperbola t = sqrt(t0^2 + x^2/v^2) at 2 ms. the reference is the
+analytic Ricker evaluated at the moved time (what sinc interpolation
+of the band-limited event returns), not a repeat of the tool's
+interpolant; the tolerance 0.02 is the linear-interpolation error of
+that wavelet at that sampling. velan's semblance at the true
+velocity is compared with the analytic semblance of the analytically
+moved gather (Neidell and Taner 1971). exits 0 when nmo flattens to
+t0 on every trace within 0.02, inmo restores the hyperbola within
+0.02, and velan peaks at v0 with semblance within 0.002 of the
+analytic value.
+'''
 import argparse
 from pathlib import Path
 import os

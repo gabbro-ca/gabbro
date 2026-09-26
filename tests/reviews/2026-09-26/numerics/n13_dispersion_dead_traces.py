@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N13: dispersion divides the whitened sum by the full trace count, dead (all-zero) traces included, so the panel of a gather with k empty traces tops out at (n2 - k) / n2 instead of one, and the documented noise floor 1/sqrt(n2) and pickpanel's qmin= fraction both read the wrong scale.
+# finding N13: dispersion divides the whitened sum by the full trace count, dead (all-zero) traces included, so the panel of a gather with k empty traces tops out at (n2 - k) / n2 instead of one, and the documented noise floor 1/sqrt(n2) and pickpanel's qmin= fraction both read the wrong scale.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,17 +20,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N13: dispersion divides the whitened sum by the full trace
-## count, dead (all-zero) traces included, so the panel of a gather
-## with k empty traces tops out at (n2 - k) / n2 instead of one, and
-## the documented noise floor 1/sqrt(n2) and pickpanel's qmin= fraction
-## both read the wrong scale. an offset gather from offgather with
-## unfilled bins is exactly such an input (the wa_dnr synthetic fills
-## 15 of 131 bins). convention (Park, Miller and Xia 1998): the sum
-## runs over the traces that carry data. exits 0 when the panel of a
-## plane wave with half the traces dead still peaks at one, 1 otherwise.
+'''
+finding N13: dispersion divides the whitened sum by the full trace
+count, dead (all-zero) traces included, so the panel of a gather
+with k empty traces tops out at (n2 - k) / n2 instead of one, and
+the documented noise floor 1/sqrt(n2) and pickpanel's qmin= fraction
+both read the wrong scale. an offset gather from offgather with
+unfilled bins is exactly such an input (the wa_dnr synthetic fills
+15 of 131 bins). convention (Park, Miller and Xia 1998): the sum
+runs over the traces that carry data. exits 0 when the panel of a
+plane wave with half the traces dead still peaks at one, 1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

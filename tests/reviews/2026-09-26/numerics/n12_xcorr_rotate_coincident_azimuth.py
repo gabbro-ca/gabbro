@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N12: xcorr rotate=y gives a pair of distinct stations at one coordinate the azimuth atan2(0, 0) = 0, so their R and T are E and N with no message; the spec pins this for a self-pair only.
+# finding N12: xcorr rotate=y gives a pair of distinct stations at one coordinate the azimuth atan2(0, 0) = 0, so their R and T are E and N with no message; the spec pins this for a self-pair only.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N12: xcorr rotate=y gives a pair of distinct stations at one
-## coordinate the azimuth atan2(0, 0) = 0, so their R and T are E and N
-## with no message; the spec pins this for a self-pair only. exits 0
-## when the tool refuses or warns about two distinct stations sharing a
-## coordinate, 1 when it silently rotates them by zero.
+'''
+finding N12: xcorr rotate=y gives a pair of distinct stations at one
+coordinate the azimuth atan2(0, 0) = 0, so their R and T are E and N
+with no message; the spec pins this for a self-pair only. exits 0
+when the tool refuses or warns about two distinct stations sharing a
+coordinate, 1 when it silently rotates them by zero.
+'''
 import argparse
 from pathlib import Path
 import os

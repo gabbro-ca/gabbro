@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T5: a secondary output (detrend trendout=, eventmask maskout=) named
 the same as the input truncates the input, exit 0.

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E22: a worker killed mid-write (NODE_FAIL, then --requeue) leaves a partial output with a plausible header on disk and no pending record.
+# E22: a worker killed mid-write (NODE_FAIL, then --requeue) leaves a partial output with a plausible header on disk and no pending record.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E22: a worker killed mid-write (NODE_FAIL, then --requeue) leaves a
-## partial output with a plausible header on disk and no pending record.
-## the next driver plan must rebuild, and the requeued worker must
-## overwrite the partial output and record it. exit 1 when the partial
-## output reads as up to date or survives the requeue.
+'''
+E22: a worker killed mid-write (NODE_FAIL, then --requeue) leaves a
+partial output with a plausible header on disk and no pending record.
+the next driver plan must rebuild, and the requeued worker must
+overwrite the partial output and record it. exit 1 when the partial
+output reads as up to date or survives the requeue.
+'''
 import json, os, shutil, signal, subprocess, sys
 import tempfile
 from pathlib import Path

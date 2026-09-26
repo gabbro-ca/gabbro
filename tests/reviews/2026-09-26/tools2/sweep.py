@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 sweep: hostile headers, broken pipes, output layouts, and parameter boundaries over the 34 tools of sub-review B2.
+# sweep: hostile headers, broken pipes, output layouts, and parameter boundaries over the 34 tools of sub-review B2.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,21 +20,21 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
+'''
+sweep: hostile headers, broken pipes, output layouts, and parameter
+boundaries over the 34 tools of sub-review B2. prints one table per
+section; the cell alphabet is
+  .  exit 0 and the output reads back
+  r  refused cleanly: exit nonzero, no output left
+  W  refused after the output existed: exit nonzero, a file left
+  C  crashed (signal)
+  H  hung past the timeout
+  S  silent: exit 0 but no output, or one gbattr refuses
+  -  not applicable
 
-#!/usr/bin/env python3
-## sweep: hostile headers, broken pipes, output layouts, and parameter
-## boundaries over the 34 tools of sub-review B2. prints one table per
-## section; the cell alphabet is
-##   .  exit 0 and the output reads back
-##   r  refused cleanly: exit nonzero, no output left
-##   W  refused after the output existed: exit nonzero, a file left
-##   C  crashed (signal)
-##   H  hung past the timeout
-##   S  silent: exit 0 but no output, or one gbattr refuses
-##   -  not applicable
-##
-##   sweep.py --build <dir> [--section hostile|pipes|layouts|params|all]
-##            [--tools a,b,c] [--work <dir>]
+  sweep.py --build <dir> [--section hostile|pipes|layouts|params|all]
+           [--tools a,b,c] [--work <dir>]
+'''
 import argparse
 import tempfile
 import json

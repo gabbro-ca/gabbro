@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E28: under the pool a failing action stops admission (by design), the work in flight is recorded, and gb run exits nonzero.
+# E28: under the pool a failing action stops admission (by design), the work in flight is recorded, and gb run exits nonzero.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E28: under the pool a failing action stops admission (by design), the
-## work in flight is recorded, and gb run exits nonzero. the defect: an
-## exception raised by a python action reaches the user as a bare
-## traceback instead of the one-line 'error: task a: ...' every other
-## failure prints (cli._run catches FlowError and ProcError only).
-## exit 1 when the traceback is bare.
+'''
+E28: under the pool a failing action stops admission (by design), the
+work in flight is recorded, and gb run exits nonzero. the defect: an
+exception raised by a python action reaches the user as a bare
+traceback instead of the one-line 'error: task a: ...' every other
+failure prints (cli._run catches FlowError and ProcError only).
+exit 1 when the traceback is bare.
+'''
 import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

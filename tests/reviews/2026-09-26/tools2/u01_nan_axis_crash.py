@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U1: a nan or inf axis origin or interval in the header reaches an (int) conversion and indexes memory: nmo, velan, resamp, stretch and slant die with SIGSEGV.
+# U1: a nan or inf axis origin or interval in the header reaches an (int) conversion and indexes memory: nmo, velan, resamp, stretch and slant die with SIGSEGV.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U1: a nan or inf axis origin or interval in the header reaches an
-## (int) conversion and indexes memory: nmo, velan, resamp, stretch and
-## slant die with SIGSEGV. reachable through gbput o1=nan, so any
-## upstream tool can plant it. exit 0 when every tool refuses, 1 when
-## one still crashes.
-##   u01_nan_axis_crash.py --build <dir>
+'''
+U1: a nan or inf axis origin or interval in the header reaches an
+(int) conversion and indexes memory: nmo, velan, resamp, stretch and
+slant die with SIGSEGV. reachable through gbput o1=nan, so any
+upstream tool can plant it. exit 0 when every tool refuses, 1 when
+one still crashes.
+  u01_nan_axis_crash.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

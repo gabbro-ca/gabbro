@@ -1,4 +1,4 @@
-# (WORK / 'raw.txt').write_text('version A\n') (WORK / 'flow.py').write_text(FLOW % 1) env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PATH': f'{WORK}/stub:{os.environ.get("PATH", "")}'}
+# E13: a trusted input (f.fetch default) replaced on disk: the driver keys the task with the digest it recorded at first sight (tier 'trust', never re-read), the sbatch worker keys it from a private empty cache, which reads the file.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E13: a trusted input (f.fetch default) replaced on disk: the driver
-## keys the task with the digest it recorded at first sight (tier
-## 'trust', never re-read), the sbatch worker keys it from a private
-## empty cache, which reads the file. the pending record lands under the
-## worker's key, the driver never finds it, and every gb run --executor
-## slurm resubmits the task until --verify=hash. the stub sbatch runs
-## the job script synchronously. exit 1 when present.
+'''
+E13: a trusted input (f.fetch default) replaced on disk: the driver
+keys the task with the digest it recorded at first sight (tier
+'trust', never re-read), the sbatch worker keys it from a private
+empty cache, which reads the file. the pending record lands under the
+worker's key, the driver never finds it, and every gb run --executor
+slurm resubmits the task until --verify=hash. the stub sbatch runs
+the job script synchronously. exit 1 when present.
+'''
 import json, os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

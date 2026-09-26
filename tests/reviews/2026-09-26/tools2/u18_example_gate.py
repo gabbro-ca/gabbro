@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U18: scripts/test_examples.py:84-89 checks the last command's exit status and an unanchored substring.
+# U18: scripts/test_examples.py:84-89 checks the last command's exit status and an unanchored substring.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,18 +20,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U18: scripts/test_examples.py:84-89 checks the last command's exit
-## status and an unanchored substring. beyond the echo trick the first
-## review named, examples pass for the wrong reason today: nmo's
-## expect is the untouched zero-offset trace, so the example passes
-## with v=2; mask min=2, spike n1=6, winselect keep=51 and eleven more
-## pass with their own first numeric parameter bumped; three expects
-## are one character ('4', '6'); four examples put a ; before a last
-## command that is not the tool, so the tool's exit status is not
-## checked. exit 0 when every probe fails as it should, 1 otherwise.
-##   u18_example_gate.py --build <dir>
+'''
+U18: scripts/test_examples.py:84-89 checks the last command's exit
+status and an unanchored substring. beyond the echo trick the first
+review named, examples pass for the wrong reason today: nmo's
+expect is the untouched zero-offset trace, so the example passes
+with v=2; mask min=2, spike n1=6, winselect keep=51 and eleven more
+pass with their own first numeric parameter bumped; three expects
+are one character ('4', '6'); four examples put a ; before a last
+command that is not the tool, so the tool's exit status is not
+checked. exit 0 when every probe fails as it should, 1 otherwise.
+  u18_example_gate.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

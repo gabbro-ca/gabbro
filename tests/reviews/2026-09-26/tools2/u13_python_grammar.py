@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U13: the C front end of a python-backed tool validates both grammars (gbcli_parse, src/cli/gbcli.c:115-137) and then execs the original argv; pickdisp's and raytomo's parse_args (python/gabbro/passive/pickdisp.py:61-77, raytomo.py:59-75) know only key=value, so --fmin=1 and --fmin 1 become positional files: "one correlation volume; got 2".
+# U13: the C front end of a python-backed tool validates both grammars (gbcli_parse, src/cli/gbcli.c:115-137) and then execs the original argv; pickdisp's and raytomo's parse_args (python/gabbro/passive/pickdisp.py:61-77, raytomo.py:59-75) know only key=value, so --fmin=1 and --fmin 1 become positional files: "one correlation volume; got 2".
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,16 +20,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U13: the C front end of a python-backed tool validates both
-## grammars (gbcli_parse, src/cli/gbcli.c:115-137) and then execs the
-## original argv; pickdisp's and raytomo's parse_args
-## (python/gabbro/passive/pickdisp.py:61-77, raytomo.py:59-75) know
-## only key=value, so --fmin=1 and --fmin 1 become positional files:
-## "one correlation volume; got 2". plot/cli.py handles them. exit 0
-## when both grammars work, 1 otherwise.
-##   u13_python_grammar.py --build <dir>
+'''
+U13: the C front end of a python-backed tool validates both
+grammars (gbcli_parse, src/cli/gbcli.c:115-137) and then execs the
+original argv; pickdisp's and raytomo's parse_args
+(python/gabbro/passive/pickdisp.py:61-77, raytomo.py:59-75) know
+only key=value, so --fmin=1 and --fmin 1 become positional files:
+"one correlation volume; got 2". plot/cli.py handles them. exit 0
+when both grammars work, 1 otherwise.
+  u13_python_grammar.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

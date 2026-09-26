@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F04, agc: a step from 0 to 2 at sample 5 of 10 with rect1=3, the window clipped at the ends, the rms over the samples present: every output sample computed by hand from the definition in the tool's description, plus the zero-window rule.
+# fixture F04, agc: a step from 0 to 2 at sample 5 of 10 with rect1=3, the window clipped at the ends, the rms over the samples present: every output sample computed by hand from the definition in the tool's description, plus the zero-window rule.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F04, agc: a step from 0 to 2 at sample 5 of 10 with rect1=3,
-## the window clipped at the ends, the rms over the samples present:
-## every output sample computed by hand from the definition in the
-## tool's description, plus the zero-window rule. exits 0 when the tool
-## matches the hand values to 1e-6 and an all-zero trace gives zeros.
+'''
+fixture F04, agc: a step from 0 to 2 at sample 5 of 10 with rect1=3,
+the window clipped at the ends, the rms over the samples present:
+every output sample computed by hand from the definition in the
+tool's description, plus the zero-window rule. exits 0 when the tool
+matches the hand values to 1e-6 and an all-zero trace gives zeros.
+'''
 import argparse
 from pathlib import Path
 import os

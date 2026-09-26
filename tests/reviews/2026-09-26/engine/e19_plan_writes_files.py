@@ -1,4 +1,4 @@
-# ) env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python'}
+# E19: the phase 4 rule (docs/phase-4-handoff.md) says gb plan never writes a file.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E19: the phase 4 rule (docs/phase-4-handoff.md) says gb plan never
-## writes a file. plan() calls cache.absorb_pending(), which writes
-## task rows to cache.db and unlinks the pending records, and every
-## content_hash miss inserts a fingerprint row. exit 1 when gb plan
-## writes cache.db or consumes a pending record.
+'''
+E19: the phase 4 rule (docs/phase-4-handoff.md) says gb plan never
+writes a file. plan() calls cache.absorb_pending(), which writes
+task rows to cache.db and unlinks the pending records, and every
+content_hash miss inserts a fingerprint row. exit 1 when gb plan
+writes cache.db or consumes a pending record.
+'''
 import json, os, shutil, subprocess, sys, time
 import tempfile
 from pathlib import Path

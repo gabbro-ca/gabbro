@@ -1,4 +1,4 @@
-# [[input]] name = "in.rsf" count = "one" format = "any" doc = "the data" [[example]] title = "runs" cmd = "{{gb}}{name}" expect = "x" {params}
+# codegen_scratch: items 6(e), 6(g) and 6(h).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,23 +20,23 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
+'''
+codegen_scratch: items 6(e), 6(g) and 6(h). adds scratch tools to a
+worktree, runs scripts/codegen.py and scripts/check_docs.py against
+them, records what each gate says, then reverts every change with
+git checkout and git clean. exits 1 when a gate is fooled.
 
-#!/usr/bin/env python3
-## codegen_scratch: items 6(e), 6(g) and 6(h). adds scratch tools to a
-## worktree, runs scripts/codegen.py and scripts/check_docs.py against
-## them, records what each gate says, then reverts every change with
-## git checkout and git clean. exits 1 when a gate is fooled.
-##
-##   codegen_scratch.py --root <worktree>
-##
-## gates probed:
-##   1. a tool named status      (in RESERVED)   must be refused
-##   2. a tool named lineage     (a launcher verb, not in RESERVED)
-##   3. a tool named orphans     (a launcher verb, not in RESERVED)
-##   4. a param named max-lag    (the cli grammar can never bind it)
-##   5. a param declared twice
-##   6. a numeric toml default   (default = 5, not "5")
-##   7. doc = "."                 (check_docs coverage)
+  codegen_scratch.py --root <worktree>
+
+gates probed:
+  1. a tool named status      (in RESERVED)   must be refused
+  2. a tool named lineage     (a launcher verb, not in RESERVED)
+  3. a tool named orphans     (a launcher verb, not in RESERVED)
+  4. a param named max-lag    (the cli grammar can never bind it)
+  5. a param declared twice
+  6. a numeric toml default   (default = 5, not "5")
+  7. doc = "."                 (check_docs coverage)
+'''
 import argparse
 import subprocess
 import sys

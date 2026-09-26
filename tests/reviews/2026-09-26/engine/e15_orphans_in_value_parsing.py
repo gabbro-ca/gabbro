@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E15: datapath._in_value reads in= only as a whole line, double-quoted or bare.
+# E15: datapath._in_value reads in= only as a whole line, double-quoted or bare.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E15: datapath._in_value reads in= only as a whole line, double-quoted
-## or bare. a header whose in= shares a line with other keys, or is
-## single-quoted, is read fine by the C library (gbattr) but gb orphans
-## reports the binary as unreadable or detached (detached is stale, so
-## --remove deletes a binary in use). exit 1 when present.
+'''
+E15: datapath._in_value reads in= only as a whole line, double-quoted
+or bare. a header whose in= shares a line with other keys, or is
+single-quoted, is read fine by the C library (gbattr) but gb orphans
+reports the binary as unreadable or detached (detached is stale, so
+--remove deletes a binary in use). exit 1 when present.
+'''
 import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

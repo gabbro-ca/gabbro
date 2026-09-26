@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E8: a helper imported from outside the flow file's directory tree (a sibling lib/ directory, the ordinary layout for two flows sharing code) is never followed, so editing it leaves every key.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E8: a helper imported from outside the flow file's directory tree (a
-## sibling lib/ directory, the ordinary layout for two flows sharing
-## code) is never followed, so editing it leaves every key. documented
-## as "the flow's own code tree", but nothing tells the user which
-## helpers are keyed and which are not. exit 1 when the edit leaves the key.
+'''
+E8: a helper imported from outside the flow file's directory tree (a
+sibling lib/ directory, the ordinary layout for two flows sharing
+code) is never followed, so editing it leaves every key. documented
+as "the flow's own code tree", but nothing tells the user which
+helpers are keyed and which are not. exit 1 when the edit leaves the key.
+'''
 NAME = 'e08_helper_outside_tree'
 import json, os, shutil, subprocess, sys
 import tempfile

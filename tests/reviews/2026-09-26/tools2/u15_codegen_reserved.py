@@ -1,4 +1,4 @@
-# [[input]] name = "in.rsf" count = "one" format = "any" doc = "the data" [[example]] title = "runs" cmd = "{{gb}}{name}" expect = "x"
+# U15: scripts/codegen.py:100-101 reserves ten verbs; src/cli/main.c: 123-125 dispatches "lineage" and "orphans" as flow verbs before tool lookup (main.c:241-244).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U15: scripts/codegen.py:100-101 reserves ten verbs; src/cli/main.c:
-## 123-125 dispatches "lineage" and "orphans" as flow verbs before tool
-## lookup (main.c:241-244). a tool named lineage or orphans passes
-## codegen --check and `gb lineage` never reaches it. scratch tools are
-## added to the worktree and reverted. exit 0 when codegen refuses
-## both names, 1 otherwise.
-##   u15_codegen_reserved.py --root <worktree>
+'''
+U15: scripts/codegen.py:100-101 reserves ten verbs; src/cli/main.c:
+123-125 dispatches "lineage" and "orphans" as flow verbs before tool
+lookup (main.c:241-244). a tool named lineage or orphans passes
+codegen --check and `gb lineage` never reaches it. scratch tools are
+added to the worktree and reverted. exit 0 when codegen refuses
+both names, 1 otherwise.
+  u15_codegen_reserved.py --root <worktree>
+'''
 import argparse
 import subprocess
 import sys

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F17, pwd, dip, pwsmooth on a plane wave of known grid slope p = 0.6 samples per trace (the event arrives later on the higher trace, so a positive slope means positive dt/dx as in Fomel 2002): pwd at +p leaves a residual three orders below the data and at -p does not; dip reads back +0.6 in the interior; pwsmooth at +p leaves the plane unchanged.
+# fixture F17, pwd, dip, pwsmooth on a plane wave of known grid slope p = 0.6 samples per trace (the event arrives later on the higher trace, so a positive slope means positive dt/dx as in Fomel 2002): pwd at +p leaves a residual three orders below the data and at -p does not; dip reads back +0.6 in the interior; pwsmooth at +p leaves the plane unchanged.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F17, pwd, dip, pwsmooth on a plane wave of known grid slope
-## p = 0.6 samples per trace (the event arrives later on the higher
-## trace, so a positive slope means positive dt/dx as in Fomel 2002):
-## pwd at +p leaves a residual three orders below the data and at -p
-## does not; dip reads back +0.6 in the interior; pwsmooth at +p leaves
-## the plane unchanged. exits 0 when all hold.
+'''
+fixture F17, pwd, dip, pwsmooth on a plane wave of known grid slope
+p = 0.6 samples per trace (the event arrives later on the higher
+trace, so a positive slope means positive dt/dx as in Fomel 2002):
+pwd at +p leaves a residual three orders below the data and at -p
+does not; dip reads back +0.6 in the interior; pwsmooth at +p leaves
+the plane unchanged. exits 0 when all hold.
+'''
 import argparse
 from pathlib import Path
 import os

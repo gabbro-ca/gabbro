@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E7: a function's __defaults__ are not part of the action key.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E7: a function's __defaults__ are not part of the action key. a
-## default bound from a module global (scale=SCALE) and a lambda built in
-## a comprehension with k=k binding both change behaviour with no change
-## to the source text the key hashes. exit 1 when either edit leaves the key.
+'''
+E7: a function's __defaults__ are not part of the action key. a
+default bound from a module global (scale=SCALE) and a lambda built in
+a comprehension with k=k binding both change behaviour with no change
+to the source text the key hashes. exit 1 when either edit leaves the key.
+'''
 NAME = 'e07_defaults_not_hashed'
 import json, os, shutil, subprocess, sys
 import tempfile

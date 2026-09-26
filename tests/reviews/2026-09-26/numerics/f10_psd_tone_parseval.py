@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F10, psd: under both tapers a bin-centred tone of amplitude A integrates to A^2/2 over its bins (Parseval with Welch's normalisation, Welch 1967; Heinzel and others 2002) and white noise of variance sigma^2 integrates to sigma^2 with a flat level of 2 sigma^2 d.
+# fixture F10, psd: under both tapers a bin-centred tone of amplitude A integrates to A^2/2 over its bins (Parseval with Welch's normalisation, Welch 1967; Heinzel and others 2002) and white noise of variance sigma^2 integrates to sigma^2 with a flat level of 2 sigma^2 d.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F10, psd: under both tapers a bin-centred tone of amplitude
-## A integrates to A^2/2 over its bins (Parseval with Welch's
-## normalisation, Welch 1967; Heinzel and others 2002) and white noise
-## of variance sigma^2 integrates to sigma^2 with a flat level of
-## 2 sigma^2 d. exits 0 when the tone's power is within 1e-6 and the
-## noise within 3 percent (20 traces of 4096) under each taper.
+'''
+fixture F10, psd: under both tapers a bin-centred tone of amplitude
+A integrates to A^2/2 over its bins (Parseval with Welch's
+normalisation, Welch 1967; Heinzel and others 2002) and white noise
+of variance sigma^2 integrates to sigma^2 with a flat level of
+2 sigma^2 d. exits 0 when the tone's power is within 1e-6 and the
+noise within 3 percent (20 traces of 4096) under each taper.
+'''
 import argparse
 from pathlib import Path
 import os

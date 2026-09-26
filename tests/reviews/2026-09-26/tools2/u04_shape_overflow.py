@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U4: spike, math (generating) and pad multiply the output shape in int64 with no overflow check (spike/main.c:187-188, math/main.c:278-279, pad/main.c:167-168).
+# U4: spike, math (generating) and pad multiply the output shape in int64 with no overflow check (spike/main.c:187-188, math/main.c:278-279, pad/main.c:167-168).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U4: spike, math (generating) and pad multiply the output shape in
-## int64 with no overflow check (spike/main.c:187-188, math/main.c:278-279,
-## pad/main.c:167-168). a product that wraps to zero writes a header
-## whose product the reader computes as -1 over 0 bytes, exit 0; one
-## that wraps positive runs until the disk is full. exit 0 when all
-## three refuse, 1 otherwise.
-##   u04_shape_overflow.py --build <dir>
+'''
+U4: spike, math (generating) and pad multiply the output shape in
+int64 with no overflow check (spike/main.c:187-188, math/main.c:278-279,
+pad/main.c:167-168). a product that wraps to zero writes a header
+whose product the reader computes as -1 over 0 bytes, exit 0; one
+that wraps positive runs until the disk is full. exit 0 when all
+three refuse, 1 otherwise.
+  u04_shape_overflow.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

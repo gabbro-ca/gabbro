@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F16, deco: spiking deconvolution of a minimum-phase wavelet convolved with white reflectivity whitens the output (Robinson and Treitel 1980): the output autocorrelation at lags 1..3 falls below 2 percent of lag 0 and the output correlates with the reflectivity above 0.99.
+# fixture F16, deco: spiking deconvolution of a minimum-phase wavelet convolved with white reflectivity whitens the output (Robinson and Treitel 1980): the output autocorrelation at lags 1..3 falls below 2 percent of lag 0 and the output correlates with the reflectivity above 0.99.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F16, deco: spiking deconvolution of a minimum-phase wavelet
-## convolved with white reflectivity whitens the output (Robinson and
-## Treitel 1980): the output autocorrelation at lags 1..3 falls below
-## 2 percent of lag 0 and the output correlates with the reflectivity
-## above 0.99. the edge cases: a zero trace stays zero, a constant
-## trace and eps=0 run without a singular refusal. exits 0 when all hold.
+'''
+fixture F16, deco: spiking deconvolution of a minimum-phase wavelet
+convolved with white reflectivity whitens the output (Robinson and
+Treitel 1980): the output autocorrelation at lags 1..3 falls below
+2 percent of lag 0 and the output correlates with the reflectivity
+above 0.99. the edge cases: a zero trace stays zero, a constant
+trace and eps=0 run without a singular refusal. exits 0 when all hold.
+'''
 import argparse
 from pathlib import Path
 import os

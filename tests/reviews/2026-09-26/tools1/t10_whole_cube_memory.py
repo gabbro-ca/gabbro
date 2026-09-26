@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T10: per-trace and per-element tools hold the whole cube, and their
 descriptions do not say so.

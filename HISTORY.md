@@ -81,6 +81,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c7a1efd` (2026-09-26) tests: reproduction scripts of the 2026-09-26 review, engine, tools and numerics
 - `0604e47` (2026-09-26) docs: the external review of 2026-09-25, committed for the record
 - `4ff934c` (2026-09-25) Merge critic-review into main (the commit's own message reads "docs: record 67dfead in HISTORY" by a scripting slip; this is the merge of the seven critic-review commits below, and its HISTORY.md carried unresolved conflict markers, resolved by the next commit)
 - `4663d8d` (2026-09-25) docs: ADR 0008 ruled, keep the bespoke core; the maintainer's attestation signed

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U21: two silences in the shared grammar.
+# U21: two silences in the shared grammar.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,16 +20,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U21: two silences in the shared grammar. a third positional is
-## never read and never refused (gbcli_output takes pos 1 and nothing
-## looks at pos 2, src/cli/gbcli.c:494-500), so `gbmask min=0 in out
-## typo.rsf` exits 0 as if the typo were not there; and a parameter
-## given twice binds the last value with no word (gb_dict_set
-## replaces, src/libgb/dict.c:268-273; docs/specs/gabbro-tool-1.md
-## says nothing). exit 0 when both are refused, 1 otherwise.
-##   u21_cli_grammar_gaps.py --build <dir>
+'''
+U21: two silences in the shared grammar. a third positional is
+never read and never refused (gbcli_output takes pos 1 and nothing
+looks at pos 2, src/cli/gbcli.c:494-500), so `gbmask min=0 in out
+typo.rsf` exits 0 as if the typo were not there; and a parameter
+given twice binds the last value with no word (gb_dict_set
+replaces, src/libgb/dict.c:268-273; docs/specs/gabbro-tool-1.md
+says nothing). exit 0 when both are refused, 1 otherwise.
+  u21_cli_grammar_gaps.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

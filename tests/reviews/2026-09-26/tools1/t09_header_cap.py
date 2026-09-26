@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T9: the writer never checks GB_HDR_MAX, so a header near the cap
 gains a stamp line, crosses it, and the reader then truncates it

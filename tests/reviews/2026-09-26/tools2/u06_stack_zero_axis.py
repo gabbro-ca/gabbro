@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U6: stack over an axis of length zero never enters the accumulate loop (main.c:146), then divides the uninitialised acc[] by zero (main.c:173) and writes whatever malloc handed it: inf inf nan on this host, exit 0, with the axis declared as one sample.
+# U6: stack over an axis of length zero never enters the accumulate loop (main.c:146), then divides the uninitialised acc[] by zero (main.c:173) and writes whatever malloc handed it: inf inf nan on this host, exit 0, with the axis declared as one sample.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U6: stack over an axis of length zero never enters the accumulate
-## loop (main.c:146), then divides the uninitialised acc[] by zero
-## (main.c:173) and writes whatever malloc handed it: inf inf nan on
-## this host, exit 0, with the axis declared as one sample. exit 0 when
-## refused, 1 when values are written.
-##   u06_stack_zero_axis.py --build <dir>
+'''
+U6: stack over an axis of length zero never enters the accumulate
+loop (main.c:146), then divides the uninitialised acc[] by zero
+(main.c:173) and writes whatever malloc handed it: inf inf nan on
+this host, exit 0, with the axis declared as one sample. exit 0 when
+refused, 1 when values are written.
+  u06_stack_zero_axis.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

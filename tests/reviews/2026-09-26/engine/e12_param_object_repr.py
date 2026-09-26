@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E12: an action task param that is a plain python object (no custom repr) is keyed through default=str, which embeds its memory address, so the key differs per process: a perpetual rebuild with `why` reporting a param change on every run.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E12: an action task param that is a plain python object (no custom
-## repr) is keyed through default=str, which embeds its memory address,
-## so the key differs per process: a perpetual rebuild with `why`
-## reporting a param change on every run. exit 1 when present.
+'''
+E12: an action task param that is a plain python object (no custom
+repr) is keyed through default=str, which embeds its memory address,
+so the key differs per process: a perpetual rebuild with `why`
+reporting a param change on every run. exit 1 when present.
+'''
 NAME = 'e12_param_object_repr'
 import json, os, shutil, subprocess, sys
 import tempfile

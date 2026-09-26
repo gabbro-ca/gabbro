@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U20: gbcli_stamp (src/cli/gbcli.c:600-606) leaves pack= and binary= out of the history line because they place bytes and are not parameters of the computation; pickdisp's and raytomo's stamp() (python/gabbro/passive/pickdisp.py:98-108, raytomo.py) skip only input, output and out, so `pack:y` lands in the line and the same computation stamps different bytes by layout.
+# U20: gbcli_stamp (src/cli/gbcli.c:600-606) leaves pack= and binary= out of the history line because they place bytes and are not parameters of the computation; pickdisp's and raytomo's stamp() (python/gabbro/passive/pickdisp.py:98-108, raytomo.py) skip only input, output and out, so `pack:y` lands in the line and the same computation stamps different bytes by layout.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,16 +20,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U20: gbcli_stamp (src/cli/gbcli.c:600-606) leaves pack= and binary=
-## out of the history line because they place bytes and are not
-## parameters of the computation; pickdisp's and raytomo's stamp()
-## (python/gabbro/passive/pickdisp.py:98-108, raytomo.py) skip only
-## input, output and out, so `pack:y` lands in the line and the same
-## computation stamps different bytes by layout. exit 0 when the
-## python stamp matches the C rule, 1 otherwise.
-##   u20_python_stamp_pack.py --build <dir>
+'''
+U20: gbcli_stamp (src/cli/gbcli.c:600-606) leaves pack= and binary=
+out of the history line because they place bytes and are not
+parameters of the computation; pickdisp's and raytomo's stamp()
+(python/gabbro/passive/pickdisp.py:98-108, raytomo.py) skip only
+input, output and out, so `pack:y` lands in the line and the same
+computation stamps different bytes by layout. exit 0 when the
+python stamp matches the C rule, 1 otherwise.
+  u20_python_stamp_pack.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

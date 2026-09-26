@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F21, resamp and stretch: resamp upsampling against numpy.interp on the grid its header declares (o1, d1, n1 all read back), a grid outside the input refused; stretch forward carries data linear in t exactly (linear interpolation in t is exact on a line) and the inverse restores the recorded axis as typed with no stretch_ key left.
+# fixture F21, resamp and stretch: resamp upsampling against numpy.interp on the grid its header declares (o1, d1, n1 all read back), a grid outside the input refused; stretch forward carries data linear in t exactly (linear interpolation in t is exact on a line) and the inverse restores the recorded axis as typed with no stretch_ key left.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F21, resamp and stretch: resamp upsampling against
-## numpy.interp on the grid its header declares (o1, d1, n1 all read
-## back), a grid outside the input refused; stretch forward carries
-## data linear in t exactly (linear interpolation in t is exact on a
-## line) and the inverse restores the recorded axis as typed with no
-## stretch_ key left. exits 0 when all hold.
+'''
+fixture F21, resamp and stretch: resamp upsampling against
+numpy.interp on the grid its header declares (o1, d1, n1 all read
+back), a grid outside the input refused; stretch forward carries
+data linear in t exactly (linear interpolation in t is exact on a
+line) and the inverse restores the recorded axis as typed with no
+stretch_ key left. exits 0 when all hold.
+'''
 import argparse
 from pathlib import Path
 import os

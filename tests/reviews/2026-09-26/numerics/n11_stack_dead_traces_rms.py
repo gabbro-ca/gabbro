@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N11 (extends 3.12 of the first review, which named op=mean): stack op=rms also divides by the full trace count, dead traces included, and there is no median or fold-aware mode.
+# finding N11 (extends 3.12 of the first review, which named op=mean): stack op=rms also divides by the full trace count, dead traces included, and there is no median or fold-aware mode.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N11 (extends 3.12 of the first review, which named op=mean):
-## stack op=rms also divides by the full trace count, dead traces
-## included, and there is no median or fold-aware mode. convention: a
-## stack's normalisation counts live traces (Yilmaz 2001, ch. 4, the
-## fold); a dead trace carries no information. exits 0 when rms over
-## [1 2 3], [0 0 0], [3 2 1] at sample 0 equals sqrt((1+9)/2) or the
-## tool offers a live-count mode, 1 otherwise.
+'''
+finding N11 (extends 3.12 of the first review, which named op=mean):
+stack op=rms also divides by the full trace count, dead traces
+included, and there is no median or fold-aware mode. convention: a
+stack's normalisation counts live traces (Yilmaz 2001, ch. 4, the
+fold); a dead trace carries no information. exits 0 when rms over
+[1 2 3], [0 0 0], [3 2 1] at sample 0 equals sqrt((1+9)/2) or the
+tool offers a live-count mode, 1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

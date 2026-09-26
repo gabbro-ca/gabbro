@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 the hostile-input sweep over the 33 core tools of sub-review B1:
 hostile headers as a file and through a pipe, early-closing pipes,

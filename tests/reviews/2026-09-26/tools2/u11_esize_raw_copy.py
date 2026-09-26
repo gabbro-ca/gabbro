@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U11: the raw-copying tools move gb_esize() bytes per element, which trusts the header's esize over data_format (review 4.9), but the output header they write carries the format's own esize (gb_format_set, file.c:307).
+# U11: the raw-copying tools move gb_esize() bytes per element, which trusts the header's esize over data_format (review 4.9), but the output header they write carries the format's own esize (gb_format_set, file.c:307).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,18 +20,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U11: the raw-copying tools move gb_esize() bytes per element, which
-## trusts the header's esize over data_format (review 4.9), but the
-## output header they write carries the format's own esize
-## (gb_format_set, file.c:307). with esize=8 data_format=native_float
-## and a binary of n*8 bytes, pad, put, reverse, rotate, spray, transp
-## and window write n*8 bytes under a header saying esize=4, exit 0;
-## with esize=4 data_format=native_complex they write n*4 bytes under
-## esize=8. either output is refused by every reader. exit 0 when
-## refused or consistent, 1 when a header lies.
-##   u11_esize_raw_copy.py --build <dir>
+'''
+U11: the raw-copying tools move gb_esize() bytes per element, which
+trusts the header's esize over data_format (review 4.9), but the
+output header they write carries the format's own esize
+(gb_format_set, file.c:307). with esize=8 data_format=native_float
+and a binary of n*8 bytes, pad, put, reverse, rotate, spray, transp
+and window write n*8 bytes under a header saying esize=4, exit 0;
+with esize=4 data_format=native_complex they write n*4 bytes under
+esize=8. either output is refused by every reader. exit 0 when
+refused or consistent, 1 when a header lies.
+  u11_esize_raw_copy.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

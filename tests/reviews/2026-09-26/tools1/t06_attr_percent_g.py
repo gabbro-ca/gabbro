@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T6: attr want=max and want=min print with %g, exponent form and six
 digits, against the phase 5 rule the same file states for itself.

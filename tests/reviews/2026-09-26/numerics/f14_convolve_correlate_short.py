@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F14, convolve and correlate at lengths 1 and 2, and a lag axis that crosses zero: numpy.convolve and numpy.correlate 'full' (independent), the transient convention, and the lag axis origin o = oa - ob - maxlag d that carries the true time lag.
+# fixture F14, convolve and correlate at lengths 1 and 2, and a lag axis that crosses zero: numpy.convolve and numpy.correlate 'full' (independent), the transient convention, and the lag axis origin o = oa - ob - maxlag d that carries the true time lag.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F14, convolve and correlate at lengths 1 and 2, and a lag
-## axis that crosses zero: numpy.convolve and numpy.correlate 'full'
-## (independent), the transient convention, and the lag axis origin
-## o = oa - ob - maxlag d that carries the true time lag. exits 0 when
-## every value and origin matches.
+'''
+fixture F14, convolve and correlate at lengths 1 and 2, and a lag
+axis that crosses zero: numpy.convolve and numpy.correlate 'full'
+(independent), the transient convention, and the lag axis origin
+o = oa - ob - maxlag d that carries the true time lag. exits 0 when
+every value and origin matches.
+'''
 import argparse
 from pathlib import Path
 import os

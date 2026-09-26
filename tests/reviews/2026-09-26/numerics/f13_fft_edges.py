@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F13, fft1 and fft3 at n = 1, 2 and odd lengths under every norm, against numpy.fft (an independent library), with the inverse and the axis bookkeeping: the round trip must return the typed o, d, label and unit and leave no fft1_ or fft3_ key.
+# fixture F13, fft1 and fft3 at n = 1, 2 and odd lengths under every norm, against numpy.fft (an independent library), with the inverse and the axis bookkeeping: the round trip must return the typed o, d, label and unit and leave no fft1_ or fft3_ key.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F13, fft1 and fft3 at n = 1, 2 and odd lengths under every
-## norm, against numpy.fft (an independent library), with the inverse
-## and the axis bookkeeping: the round trip must return the typed o, d,
-## label and unit and leave no fft1_ or fft3_ key. exits 0 when every
-## case matches to 1e-6 and every axis returns as typed.
+'''
+fixture F13, fft1 and fft3 at n = 1, 2 and odd lengths under every
+norm, against numpy.fft (an independent library), with the inverse
+and the axis bookkeeping: the round trip must return the typed o, d,
+label and unit and leave no fft1_ or fft3_ key. exits 0 when every
+case matches to 1e-6 and every axis returns as typed.
+'''
 import argparse
 from pathlib import Path
 import os

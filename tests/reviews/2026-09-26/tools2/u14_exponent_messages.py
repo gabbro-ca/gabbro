@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U14: docs/phase-5-handoff.md:166-169 says anything a tool prints goes through gb_fmt_double, never %g or %e, and that a tool printing %g is a regression.
+# U14: docs/phase-5-handoff.md:166-169 says anything a tool prints goes through gb_fmt_double, never %g or %e, and that a tool printing %g is a regression.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,17 +20,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U14: docs/phase-5-handoff.md:166-169 says anything a tool prints
-## goes through gb_fmt_double, never %g or %e, and that a tool printing
-## %g is a regression. eleven of the 34 tools and src/cli/gbutil.c:210
-## print %g in 24 messages; wavelet prints freq=1e+07 and 5e+06, and
-## offgather prints its derived default doff at six digits (123.457)
-## while the header carries the value it binned with
-## (d3=123.456787109375), so retyping the printed doff= changes the
-## bins. exit 0 when no %g survives, 1 otherwise.
-##   u14_exponent_messages.py --build <dir> [--root <worktree>]
+'''
+U14: docs/phase-5-handoff.md:166-169 says anything a tool prints
+goes through gb_fmt_double, never %g or %e, and that a tool printing
+%g is a regression. eleven of the 34 tools and src/cli/gbutil.c:210
+print %g in 24 messages; wavelet prints freq=1e+07 and 5e+06, and
+offgather prints its derived default doff at six digits (123.457)
+while the header carries the value it binned with
+(d3=123.456787109375), so retyping the printed doff= changes the
+bins. exit 0 when no %g survives, 1 otherwise.
+  u14_exponent_messages.py --build <dir> [--root <worktree>]
+'''
 import argparse
 import os
 import re

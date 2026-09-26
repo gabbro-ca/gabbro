@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N4: xcorr rotate=y sym=y fills the swapped rows of the blocks with one horizontal component (RZ, TZ, ZR, ZT) with the wrong sign when two distinct stations share one coordinate, because atan2(0, 0) = 0 for both orders and the swap does not turn the azimuth by 180 degrees as the involution assumes (spec sect.
+# finding N4: xcorr rotate=y sym=y fills the swapped rows of the blocks with one horizontal component (RZ, TZ, ZR, ZT) with the wrong sign when two distinct stations share one coordinate, because atan2(0, 0) = 0 for both orders and the swap does not turn the azimuth by 180 degrees as the involution assumes (spec sect.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,16 +20,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N4: xcorr rotate=y sym=y fills the swapped rows of the
-## blocks with one horizontal component (RZ, TZ, ZR, ZT) with the
-## wrong sign when two distinct stations share one coordinate, because
-## atan2(0, 0) = 0 for both orders and the swap does not turn the
-## azimuth by 180 degrees as the involution assumes (spec sect. 4).
-## also: the pair azimuth of a coincident pair defaults to east with
-## no message. exits 0 when sym=y equals sym=n on every block, 1 when
-## any block differs.
+'''
+finding N4: xcorr rotate=y sym=y fills the swapped rows of the
+blocks with one horizontal component (RZ, TZ, ZR, ZT) with the
+wrong sign when two distinct stations share one coordinate, because
+atan2(0, 0) = 0 for both orders and the swap does not turn the
+azimuth by 180 degrees as the involution assumes (spec sect. 4).
+also: the pair azimuth of a coincident pair defaults to east with
+no message. exits 0 when sym=y equals sym=n on every block, 1 when
+any block differs.
+'''
 import argparse
 from pathlib import Path
 import os

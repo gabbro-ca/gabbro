@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U22: sentences in tool.toml that the code does not keep.
+# U22: sentences in tool.toml that the code does not keep.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,22 +20,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U22: sentences in tool.toml that the code does not keep.
-##   stretch: "A spectrum-less inverse (no recorded keys) needs rule=,
-##     power=, and n1= said again": only n1= is required, rule and
-##     power silently take pow and 2 (main.c:261-278).
-##   math: "x1..x9 the coordinates": a coordinate past the frame's
-##     last axis is silently 0 (main.c:325).
-##   threshold: "value=0 changes nothing under either mode and is
-##     refused": value=nan changes nothing and is accepted (main.c:92-102).
-##   scale: dscale= and rscale= "same as dscale" given together: dscale
-##     wins with no word (main.c:90).
-##   psd: "A d1 of zero or less is refused": d1=inf passes and the
-##     output frequency axis gets d1=0 (main.c:146,205).
-## exit 0 when every sentence holds, 1 otherwise.
-##   u22_parity.py --build <dir>
+'''
+U22: sentences in tool.toml that the code does not keep.
+  stretch: "A spectrum-less inverse (no recorded keys) needs rule=,
+    power=, and n1= said again": only n1= is required, rule and
+    power silently take pow and 2 (main.c:261-278).
+  math: "x1..x9 the coordinates": a coordinate past the frame's
+    last axis is silently 0 (main.c:325).
+  threshold: "value=0 changes nothing under either mode and is
+    refused": value=nan changes nothing and is accepted (main.c:92-102).
+  scale: dscale= and rscale= "same as dscale" given together: dscale
+    wins with no word (main.c:90).
+  psd: "A d1 of zero or less is refused": d1=inf passes and the
+    output frequency axis gets d1=0 (main.c:146,205).
+exit 0 when every sentence holds, 1 otherwise.
+  u22_parity.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

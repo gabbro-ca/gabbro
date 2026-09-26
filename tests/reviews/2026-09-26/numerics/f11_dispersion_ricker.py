@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F11, dispersion: a Ricker plane wave built in the time domain with delay |x|/c0 (Park, Miller and Xia 1998 image a delay that grows with offset), so the fixture shares no spectral construction with the tool.
+# fixture F11, dispersion: a Ricker plane wave built in the time domain with delay |x|/c0 (Park, Miller and Xia 1998 image a delay that grows with offset), so the fixture shares no spectral construction with the tool.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F11, dispersion: a Ricker plane wave built in the time domain
-## with delay |x|/c0 (Park, Miller and Xia 1998 image a delay that
-## grows with offset), so the fixture shares no spectral construction
-## with the tool. the panel must peak at c0 with coherence one at every
-## band frequency; the time-reversed wave (arriving earlier at larger
-## offset) must not be imaged; negative offsets image as their
-## magnitudes; all-zero offsets are refused. exits 0 when all hold.
+'''
+fixture F11, dispersion: a Ricker plane wave built in the time domain
+with delay |x|/c0 (Park, Miller and Xia 1998 image a delay that
+grows with offset), so the fixture shares no spectral construction
+with the tool. the panel must peak at c0 with coherence one at every
+band frequency; the time-reversed wave (arriving earlier at larger
+offset) must not be imaged; negative offsets image as their
+magnitudes; all-zero offsets are refused. exits 0 when all hold.
+'''
 import argparse
 from pathlib import Path
 import os

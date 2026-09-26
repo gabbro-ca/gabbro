@@ -1,4 +1,4 @@
-# ) env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python'}
+# E16: two tasks with different names and the same output are accepted (graph._declare and Flow.add check the name only; by_out keeps the last).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E16: two tasks with different names and the same output are accepted
-## (graph._declare and Flow.add check the name only; by_out keeps the
-## last). under the pool both run at once, the file holds whichever
-## finished last, and _record reads the file after the race, so the
-## loser's record vouches for the winner's bytes: gb plan then reports
-## both up to date while one task's output is not on disk. serially
-## (--jobs 1) the two flip the file and rebuild forever. exit 1 when present.
+'''
+E16: two tasks with different names and the same output are accepted
+(graph._declare and Flow.add check the name only; by_out keeps the
+last). under the pool both run at once, the file holds whichever
+finished last, and _record reads the file after the race, so the
+loser's record vouches for the winner's bytes: gb plan then reports
+both up to date while one task's output is not on disk. serially
+(--jobs 1) the two flip the file and rebuild forever. exit 1 when present.
+'''
 import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

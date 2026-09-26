@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T7: a streaming tool whose input ends early exits 1 and leaves a
 partial output behind; a negative n on a pipe leaves an empty one.

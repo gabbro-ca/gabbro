@@ -1,4 +1,4 @@
-# ) env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python'} PROBE =
+# E21: the sbatch worker must key a task from the inputs as they were before it ran (review 2026-09-25, 2.1).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E21: the sbatch worker must key a task from the inputs as they were
-## before it ran (review 2026-09-25, 2.1). the action rewrites its own
-## input after reading it; the pending record's key must equal the key
-## the driver planned with, not one taken from the rewritten input.
-## exit 1 when the recorded key is the post-run key.
+'''
+E21: the sbatch worker must key a task from the inputs as they were
+before it ran (review 2026-09-25, 2.1). the action rewrites its own
+input after reading it; the pending record's key must equal the key
+the driver planned with, not one taken from the rewritten input.
+exit 1 when the recorded key is the post-run key.
+'''
 import json, os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

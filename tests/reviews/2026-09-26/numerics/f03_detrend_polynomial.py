@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F03, detrend: a cubic polynomial under white noise.
+# fixture F03, detrend: a cubic polynomial under white noise.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F03, detrend: a cubic polynomial under white noise. the trend
-## the tool writes is compared with the polynomial itself (the truth,
-## not a numpy repeat of the spline): interior rms of the difference
-## must sit well below the noise, and the ends are reported (finding
-## 3.9 of the first review: the end ramp under smoothing). exits 0 when
-## the interior rms is below 0.1 sigma for the three-pass spline and
-## for the gaussian, 1 otherwise; the end values are printed either way.
+'''
+fixture F03, detrend: a cubic polynomial under white noise. the trend
+the tool writes is compared with the polynomial itself (the truth,
+not a numpy repeat of the spline): interior rms of the difference
+must sit well below the noise, and the ends are reported (finding
+3.9 of the first review: the end ramp under smoothing). exits 0 when
+the interior rms is below 0.1 sigma for the three-pass spline and
+for the gaussian, 1 otherwise; the end values are printed either way.
+'''
 import argparse
 from pathlib import Path
 import os

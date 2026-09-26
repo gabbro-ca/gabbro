@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E11: a param dict with both int and str keys (or a set/dict param whose repr is unsortable) makes json.dumps(sort_keys=True) raise TypeError inside _key, a bare traceback from gb plan rather than a FlowError naming the task and parameter.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E11: a param dict with both int and str keys (or a set/dict param
-## whose repr is unsortable) makes json.dumps(sort_keys=True) raise
-## TypeError inside _key, a bare traceback from gb plan rather than a
-## FlowError naming the task and parameter. exit 1 when present.
+'''
+E11: a param dict with both int and str keys (or a set/dict param
+whose repr is unsortable) makes json.dumps(sort_keys=True) raise
+TypeError inside _key, a bare traceback from gb plan rather than a
+FlowError naming the task and parameter. exit 1 when present.
+'''
 NAME = 'e11_param_mixed_dict_keys_crash'
 import json, os, shutil, subprocess, sys
 import tempfile

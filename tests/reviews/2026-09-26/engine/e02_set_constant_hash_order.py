@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E2: a set or frozenset constant the action reaches (or a set inside a tuple, or a set-valued task param) is hashed by repr(), whose element order follows hash randomization, so the key differs per process: a perpetual rebuild.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E2: a set or frozenset constant the action reaches (or a set inside a
-## tuple, or a set-valued task param) is hashed by repr(), whose element
-## order follows hash randomization, so the key differs per process:
-## a perpetual rebuild. exit 1 when present.
+'''
+E2: a set or frozenset constant the action reaches (or a set inside a
+tuple, or a set-valued task param) is hashed by repr(), whose element
+order follows hash randomization, so the key differs per process:
+a perpetual rebuild. exit 1 when present.
+'''
 NAME = 'e02_set_constant_hash_order'
 import json, os, shutil, subprocess, sys
 import tempfile

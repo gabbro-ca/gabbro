@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T8: in reports "-1 elements -4 bytes" and exits 0 on a header whose
 shape is negative or overflows int64, when it arrives on a pipe.

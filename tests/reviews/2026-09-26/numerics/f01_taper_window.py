@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F01, taper: the documented window evaluated at every sample, endpoints included, and the overlap of the two ends when len exceeds half the axis.
+# fixture F01, taper: the documented window evaluated at every sample, endpoints included, and the overlap of the two ends when len exceeds half the axis.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,16 +20,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F01, taper: the documented window evaluated at every sample,
-## endpoints included, and the overlap of the two ends when len exceeds
-## half the axis. convention (tools/taper/tool.toml): w(i) = sin^2(pi
-## (i+1) / (2 (L+1))) for hann and (i+1)/(L+1) for linear, i counting
-## in from each end, no sample multiplied by zero, the ends multiplying
-## where they overlap. an independent reader agrees because the formula
-## is the tool's stated contract, evaluated here from the sample index
-## alone. exits 0 when every case matches to 1e-6.
+'''
+fixture F01, taper: the documented window evaluated at every sample,
+endpoints included, and the overlap of the two ends when len exceeds
+half the axis. convention (tools/taper/tool.toml): w(i) = sin^2(pi
+(i+1) / (2 (L+1))) for hann and (i+1)/(L+1) for linear, i counting
+in from each end, no sample multiplied by zero, the ends multiplying
+where they overlap. an independent reader agrees because the formula
+is the tool's stated contract, evaluated here from the sample index
+alone. exits 0 when every case matches to 1e-6.
+'''
 import argparse
 from pathlib import Path
 import os

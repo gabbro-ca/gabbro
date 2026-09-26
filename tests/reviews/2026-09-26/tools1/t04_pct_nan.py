@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 T4: deburst and eventmask crash on pct=nan (and deburst on pct=nan
 in domain=freq), through the percentile index.

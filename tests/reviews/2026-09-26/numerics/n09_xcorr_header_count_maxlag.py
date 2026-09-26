@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N9: two silent items of the xcorr header and lag axis.
+# finding N9: two silent items of the xcorr header and lag axis.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N9: two silent items of the xcorr header and lag axis. (a)
-## the stacked volume records no window count, so its amplitude (a sum
-## over N_W windows under norm=none and norm=coherency) cannot be read
-## back from the file. (b) maxlag= past the window's half length is
-## capped to (fft1_n - 1) / 2 lags with no message. exits 0 when the
-## header carries a window count key and the cap is said on stderr,
-## 1 otherwise.
+'''
+finding N9: two silent items of the xcorr header and lag axis. (a)
+the stacked volume records no window count, so its amplitude (a sum
+over N_W windows under norm=none and norm=coherency) cannot be read
+back from the file. (b) maxlag= past the window's half length is
+capped to (fft1_n - 1) / 2 lags with no message. exits 0 when the
+header carries a window count key and the cap is said on stderr,
+1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E17: a task named from an output stem with a space ('my file.rsf' gives the name 'my file') is accepted at declaration; gb why on a consumer parses 'upstream my file will rebuild' with split()[1] and dies with KeyError: 'my'.
+# E17: a task named from an output stem with a space ('my file.rsf' gives the name 'my file') is accepted at declaration; gb why on a consumer parses 'upstream my file will rebuild' with split()[1] and dies with KeyError: 'my'.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E17: a task named from an output stem with a space ('my file.rsf'
-## gives the name 'my file') is accepted at declaration; gb why on a
-## consumer parses 'upstream my file will rebuild' with split()[1] and
-## dies with KeyError: 'my'. exit 1 when present.
+'''
+E17: a task named from an output stem with a space ('my file.rsf'
+gives the name 'my file') is accepted at declaration; gb why on a
+consumer parses 'upstream my file will rebuild' with split()[1] and
+dies with KeyError: 'my'. exit 1 when present.
+'''
 import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

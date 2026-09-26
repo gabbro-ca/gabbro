@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N6: hvsr's Konno-Ohmachi smoothing runs over the output band only, so the bins near fmin and fmax are smoothed with a one-sided, truncated kernel and are biased for any sloped ratio.
+# finding N6: hvsr's Konno-Ohmachi smoothing runs over the output band only, so the bins near fmin and fmax are smoothed with a one-sided, truncated kernel and are biased for any sloped ratio.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,17 +20,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N6: hvsr's Konno-Ohmachi smoothing runs over the output band
-## only, so the bins near fmin and fmax are smoothed with a one-sided,
-## truncated kernel and are biased for any sloped ratio. convention
-## (Konno and Ohmachi 1998): the window is applied over the whole
-## spectrum and the band is cut afterwards. fixture: H = G(f) V with
-## G linear in f, so H/V is a known line; the tool's band-limited
-## smoothing is compared with smoothing over a wide band then cutting.
-## exits 0 when the two agree at the band edges to 1 percent, 1 when
-## they do not.
+'''
+finding N6: hvsr's Konno-Ohmachi smoothing runs over the output band
+only, so the bins near fmin and fmax are smoothed with a one-sided,
+truncated kernel and are biased for any sloped ratio. convention
+(Konno and Ohmachi 1998): the window is applied over the whole
+spectrum and the band is cut afterwards. fixture: H = G(f) V with
+G linear in f, so H/V is a known line; the tool's band-limited
+smoothing is compared with smoothing over a wide band then cutting.
+exits 0 when the two agree at the band edges to 1 percent, 1 when
+they do not.
+'''
 import argparse
 from pathlib import Path
 import os

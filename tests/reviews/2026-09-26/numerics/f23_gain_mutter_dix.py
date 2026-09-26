@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F23, small closed forms: gain tpow on an axis starting at zero (t = 0 goes to zero, never inf or nan, as the description says); mutter's linear taper edge (zero on the line, one at tlen past it, the sample on the line under tlen=0 kept); dix on a mildly non-monotone rms accepted where the squared interval velocity stays positive and refused where it does not, and the exact round trip.
+# fixture F23, small closed forms: gain tpow on an axis starting at zero (t = 0 goes to zero, never inf or nan, as the description says); mutter's linear taper edge (zero on the line, one at tlen past it, the sample on the line under tlen=0 kept); dix on a mildly non-monotone rms accepted where the squared interval velocity stays positive and refused where it does not, and the exact round trip.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F23, small closed forms: gain tpow on an axis starting at
-## zero (t = 0 goes to zero, never inf or nan, as the description
-## says); mutter's linear taper edge (zero on the line, one at tlen
-## past it, the sample on the line under tlen=0 kept); dix on a mildly
-## non-monotone rms accepted where the squared interval velocity stays
-## positive and refused where it does not, and the exact round trip.
-## exits 0 when all hold.
+'''
+fixture F23, small closed forms: gain tpow on an axis starting at
+zero (t = 0 goes to zero, never inf or nan, as the description
+says); mutter's linear taper edge (zero on the line, one at tlen
+past it, the sample on the line under tlen=0 kept); dix on a mildly
+non-monotone rms accepted where the squared interval velocity stays
+positive and refused where it does not, and the exact round trip.
+exits 0 when all hold.
+'''
 import argparse
 from pathlib import Path
 import os

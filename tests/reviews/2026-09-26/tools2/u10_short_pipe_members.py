@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U10: the read-until-zero pattern of review 4.2 (dd, cp, noise, mask) has two more members, put (main.c:185-195) and scale axis=0 (main.c:138-148), and a mirror image nobody named: a stream with more bytes than the header declares makes mask, noise, scale and put write every element they read, so the output declares fewer elements than it holds, exit 0.
+# U10: the read-until-zero pattern of review 4.2 (dd, cp, noise, mask) has two more members, put (main.c:185-195) and scale axis=0 (main.c:138-148), and a mirror image nobody named: a stream with more bytes than the header declares makes mask, noise, scale and put write every element they read, so the output declares fewer elements than it holds, exit 0.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U10: the read-until-zero pattern of review 4.2 (dd, cp, noise, mask)
-## has two more members, put (main.c:185-195) and scale axis=0
-## (main.c:138-148), and a mirror image nobody named: a stream with
-## more bytes than the header declares makes mask, noise, scale and
-## put write every element they read, so the output declares fewer
-## elements than it holds, exit 0. exit 0 when each refuses, 1 otherwise.
-##   u10_short_pipe_members.py --build <dir>
+'''
+U10: the read-until-zero pattern of review 4.2 (dd, cp, noise, mask)
+has two more members, put (main.c:185-195) and scale axis=0
+(main.c:138-148), and a mirror image nobody named: a stream with
+more bytes than the header declares makes mask, noise, scale and
+put write every element they read, so the output declares fewer
+elements than it holds, exit 0. exit 0 when each refuses, 1 otherwise.
+  u10_short_pipe_members.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

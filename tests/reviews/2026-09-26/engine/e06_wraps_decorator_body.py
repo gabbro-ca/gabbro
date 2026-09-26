@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E6: an action decorated with a functools.wraps decorator is keyed by the wrapped function's source (inspect.getsource unwraps), so an edit to the decorator's wrapper body, which runs on every call, leaves the key.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E6: an action decorated with a functools.wraps decorator is keyed by
-## the wrapped function's source (inspect.getsource unwraps), so an edit
-## to the decorator's wrapper body, which runs on every call, leaves the
-## key. without wraps the wrapper's own text is keyed. exit 1 when the
-## wraps case leaves the key unchanged.
+'''
+E6: an action decorated with a functools.wraps decorator is keyed by
+the wrapped function's source (inspect.getsource unwraps), so an edit
+to the decorator's wrapper body, which runs on every call, leaves the
+key. without wraps the wrapper's own text is keyed. exit 1 when the
+wraps case leaves the key unchanged.
+'''
 NAME = 'e06_wraps_decorator_body'
 import json, os, shutil, subprocess, sys
 import tempfile

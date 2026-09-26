@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U9: a refusal after gb_open_write leaves the output behind.
+# U9: a refusal after gb_open_write leaves the output behind.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,19 +20,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U9: a refusal after gb_open_write leaves the output behind. no tool
-## and no library routine unlinks it (grep unlink src tools: only
-## winselect's scratch file). three routes: (1) gb_copy_meta refusing a
-## negative axis after the header file was created, a 0-byte header
-## (mask, math, noise, pad, scale, spray, stack); (2) "the input ended
-## early" after rows were written, a truncated packed output (math,
-## pad, psd, spray, stack, transp, window); (3) a side output that
-## cannot be created after the main output is complete (offgather
-## foldout=, pickpanel qout=, winselect keepout=). exit 0 when nothing
-## is left behind, 1 otherwise.
-##   u09_partial_output_left.py --build <dir>
+'''
+U9: a refusal after gb_open_write leaves the output behind. no tool
+and no library routine unlinks it (grep unlink src tools: only
+winselect's scratch file). three routes: (1) gb_copy_meta refusing a
+negative axis after the header file was created, a 0-byte header
+(mask, math, noise, pad, scale, spray, stack); (2) "the input ended
+early" after rows were written, a truncated packed output (math,
+pad, psd, spray, stack, transp, window); (3) a side output that
+cannot be created after the main output is complete (offgather
+foldout=, pickpanel qout=, winselect keepout=). exit 0 when nothing
+is left behind, 1 otherwise.
+  u09_partial_output_left.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

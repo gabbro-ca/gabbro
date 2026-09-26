@@ -1,4 +1,5 @@
-# !/bin/sh E20: do a15 to a18 still pass against deliberately broken variants of the four fixes they exist to hold? each variant is applied to a copy of the engine's python, run_adversarial.py is run against it, and the copy is discarded; the tree is never edited.
+#!/bin/sh
+# E20: do a15 to a18 still pass against deliberately broken variants of the four fixes they exist to hold? each variant is applied to a copy of the engine's python, run_adversarial.py is run against it, and the copy is discarded; the tree is never edited.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -21,7 +22,6 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 
-#!/bin/sh
 ## E20: do a15 to a18 still pass against deliberately broken variants of
 ## the four fixes they exist to hold? each variant is applied to a copy
 ## of the engine's python, run_adversarial.py is run against it, and the

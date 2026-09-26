@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U3: a parameter at its boundary reaches an (int) conversion or an int overflow and indexes memory: winselect keep=nan dies in percentile() (main.c:94-98); stretch power=1e300 in interp() (main.c:70-73); slant p0=nan and velan dv=inf in their (int)q (slant/main.c:243, velan/main.c:186); velan rect=2147483647 overflows i + rect - 1 (velan/main.c:205) and reads pfx[] below zero.
+# U3: a parameter at its boundary reaches an (int) conversion or an int overflow and indexes memory: winselect keep=nan dies in percentile() (main.c:94-98); stretch power=1e300 in interp() (main.c:70-73); slant p0=nan and velan dv=inf in their (int)q (slant/main.c:243, velan/main.c:186); velan rect=2147483647 overflows i + rect - 1 (velan/main.c:205) and reads pfx[] below zero.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,17 +20,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U3: a parameter at its boundary reaches an (int) conversion or an
-## int overflow and indexes memory: winselect keep=nan dies in
-## percentile() (main.c:94-98); stretch power=1e300 in interp()
-## (main.c:70-73); slant p0=nan and velan dv=inf in their (int)q
-## (slant/main.c:243, velan/main.c:186); velan rect=2147483647
-## overflows i + rect - 1 (velan/main.c:205) and reads pfx[] below
-## zero. quantile pct=nan wraps to data[0] and writes nan, exit 0.
-## exit 0 when every case refuses, 1 when one crashes.
-##   u03_nan_param_crash.py --build <dir>
+'''
+U3: a parameter at its boundary reaches an (int) conversion or an
+int overflow and indexes memory: winselect keep=nan dies in
+percentile() (main.c:94-98); stretch power=1e300 in interp()
+(main.c:70-73); slant p0=nan and velan dv=inf in their (int)q
+(slant/main.c:243, velan/main.c:186); velan rect=2147483647
+overflows i + rect - 1 (velan/main.c:205) and reads pfx[] below
+zero. quantile pct=nan wraps to data[0] and writes nan, exit 0.
+exit 0 when every case refuses, 1 when one crashes.
+  u03_nan_param_crash.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N1: histogram segfaults on an input that holds a NaN.
+# finding N1: histogram segfaults on an input that holds a NaN.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N1: histogram segfaults on an input that holds a NaN.
-## convention: a NaN sample is not countable; numpy.histogram raises,
-## the tool should refuse or drop it, never crash. exits 0 when the
-## tool exits cleanly (0 or a refusal), 1 on a signal.
+'''
+finding N1: histogram segfaults on an input that holds a NaN.
+convention: a NaN sample is not countable; numpy.histogram raises,
+the tool should refuse or drop it, never crash. exits 0 when the
+tool exits cleanly (0 or a refusal), 1 on a signal.
+'''
 import argparse
 from pathlib import Path
 import os

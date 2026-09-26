@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U5: window's squeeze (main.c:209-233) keeps axes with n > 1 and axes with n == 1, so an axis with n = 0 vanishes from the output header: on an n1=8 n2=0 n3=2 input, window f1=1 n1=2 writes a header declaring 2 x 2 x 2 = 8 elements over 0 bytes, exit 0.
+# U5: window's squeeze (main.c:209-233) keeps axes with n > 1 and axes with n == 1, so an axis with n = 0 vanishes from the output header: on an n1=8 n2=0 n3=2 input, window f1=1 n1=2 writes a header declaring 2 x 2 x 2 = 8 elements over 0 bytes, exit 0.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U5: window's squeeze (main.c:209-233) keeps axes with n > 1 and
-## axes with n == 1, so an axis with n = 0 vanishes from the output
-## header: on an n1=8 n2=0 n3=2 input, window f1=1 n1=2 writes a header
-## declaring 2 x 2 x 2 = 8 elements over 0 bytes, exit 0. exit 0 when
-## the output is consistent or refused, 1 when the header lies.
-##   u05_window_zero_axis.py --build <dir>
+'''
+U5: window's squeeze (main.c:209-233) keeps axes with n > 1 and
+axes with n == 1, so an axis with n = 0 vanishes from the output
+header: on an n1=8 n2=0 n3=2 input, window f1=1 n1=2 writes a header
+declaring 2 x 2 x 2 = 8 elements over 0 bytes, exit 0. exit 0 when
+the output is consistent or refused, 1 when the header lies.
+  u05_window_zero_axis.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

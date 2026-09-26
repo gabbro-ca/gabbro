@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U7: gbcli_axis_window (src/cli/gbcli.c:367,397) consults min<k>= and max<k>= only when the axis has d != 0, so on an axis with d=0 both are ignored and the whole axis is kept, exit 0; the description promises a window that selects nothing is refused.
+# U7: gbcli_axis_window (src/cli/gbcli.c:367,397) consults min<k>= and max<k>= only when the axis has d != 0, so on an axis with d=0 both are ignored and the whole axis is kept, exit 0; the description promises a window that selects nothing is refused.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,14 +20,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U7: gbcli_axis_window (src/cli/gbcli.c:367,397) consults min<k>= and
-## max<k>= only when the axis has d != 0, so on an axis with d=0 both
-## are ignored and the whole axis is kept, exit 0; the description
-## promises a window that selects nothing is refused. exit 0 when
-## refused, 1 when the bound is ignored.
-##   u07_window_minmax_d0.py --build <dir>
+'''
+U7: gbcli_axis_window (src/cli/gbcli.c:367,397) consults min<k>= and
+max<k>= only when the axis has d != 0, so on an axis with d=0 both
+are ignored and the whole axis is kept, exit 0; the description
+promises a window that selects nothing is refused. exit 0 when
+refused, 1 when the bound is ignored.
+  u07_window_minmax_d0.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

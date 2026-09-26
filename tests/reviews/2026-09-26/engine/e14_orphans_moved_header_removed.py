@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E14: a split header moved to another directory (mv a/x.rsf b/x.rsf) keeps an absolute in= and reads its binary fine; gb orphans looks for a claimant only in the directory the mirror inverts to, classifies the binary as orphan, and --remove deletes it: the moved header is then unreadable.
+# E14: a split header moved to another directory (mv a/x.rsf b/x.rsf) keeps an absolute in= and reads its binary fine; gb orphans looks for a claimant only in the directory the mirror inverts to, classifies the binary as orphan, and --remove deletes it: the moved header is then unreadable.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E14: a split header moved to another directory (mv a/x.rsf b/x.rsf)
-## keeps an absolute in= and reads its binary fine; gb orphans looks for
-## a claimant only in the directory the mirror inverts to, classifies the
-## binary as orphan, and --remove deletes it: the moved header is then
-## unreadable. exit 1 when present.
+'''
+E14: a split header moved to another directory (mv a/x.rsf b/x.rsf)
+keeps an absolute in= and reads its binary fine; gb orphans looks for
+a claimant only in the directory the mirror inverts to, classifies the
+binary as orphan, and --remove deletes it: the moved header is then
+unreadable. exit 1 when present.
+'''
 import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

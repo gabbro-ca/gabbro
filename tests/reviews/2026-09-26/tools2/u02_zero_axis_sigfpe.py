@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U2: an axis of length zero is divided by before the size guard runs: offgather (n1=0), pickpanel (n1=0), rotate (n1=0 or n2=0) and scale axis=1 (n1=0) die with SIGFPE; scale has already created the output and leaves a 0-byte file.
+# U2: an axis of length zero is divided by before the size guard runs: offgather (n1=0), pickpanel (n1=0), rotate (n1=0 or n2=0) and scale axis=1 (n1=0) die with SIGFPE; scale has already created the output and leaves a 0-byte file.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U2: an axis of length zero is divided by before the size guard runs:
-## offgather (n1=0), pickpanel (n1=0), rotate (n1=0 or n2=0) and
-## scale axis=1 (n1=0) die with SIGFPE; scale has already created the
-## output and leaves a 0-byte file. exit 0 when all refuse, 1 otherwise.
-##   u02_zero_axis_sigfpe.py --build <dir>
+'''
+U2: an axis of length zero is divided by before the size guard runs:
+offgather (n1=0), pickpanel (n1=0), rotate (n1=0 or n2=0) and
+scale axis=1 (n1=0) die with SIGFPE; scale has already created the
+output and leaves a 0-byte file. exit 0 when all refuse, 1 otherwise.
+  u02_zero_axis_sigfpe.py --build <dir>
+'''
 import argparse
 from pathlib import Path
 import os

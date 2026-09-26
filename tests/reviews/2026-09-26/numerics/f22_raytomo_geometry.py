@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F22, raytomo's ray operator and hitsout contract: a station on a cell boundary, a ray along a grid line, the corner-to-corner diagonal (lengths from plane geometry), a zero-length ray, stations on the outer boundary, and hitsout counting only the pairs picked at that frequency.
+# fixture F22, raytomo's ray operator and hitsout contract: a station on a cell boundary, a ray along a grid line, the corner-to-corner diagonal (lengths from plane geometry), a zero-length ray, stations on the outer boundary, and hitsout counting only the pairs picked at that frequency.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F22, raytomo's ray operator and hitsout contract: a station
-## on a cell boundary, a ray along a grid line, the corner-to-corner
-## diagonal (lengths from plane geometry), a zero-length ray, stations
-## on the outer boundary, and hitsout counting only the pairs picked at
-## that frequency. exits 0 when all hold.
+'''
+fixture F22, raytomo's ray operator and hitsout contract: a station
+on a cell boundary, a ray along a grid line, the corner-to-corner
+diagonal (lengths from plane geometry), a zero-length ray, stations
+on the outer boundary, and hitsout counting only the pairs picked at
+that frequency. exits 0 when all hold.
+'''
 import argparse
 from pathlib import Path
 import os

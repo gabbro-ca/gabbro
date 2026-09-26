@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E18: RunLock.acquire takes over a dead holder's lock by unlinking it and linking its own; two gb runs that both read the dead lock before either relinks both unlink (the second removes the first's fresh lock) and both end up holding the flow.
+# E18: RunLock.acquire takes over a dead holder's lock by unlinking it and linking its own; two gb runs that both read the dead lock before either relinks both unlink (the second removes the first's fresh lock) and both end up holding the flow.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E18: RunLock.acquire takes over a dead holder's lock by unlinking it
-## and linking its own; two gb runs that both read the dead lock before
-## either relinks both unlink (the second removes the first's fresh lock)
-## and both end up holding the flow. the race window is widened with a
-## sleep inside _dead, nothing else is patched. exit 1 when present.
+'''
+E18: RunLock.acquire takes over a dead holder's lock by unlinking it
+and linking its own; two gb runs that both read the dead lock before
+either relinks both unlink (the second removes the first's fresh lock)
+and both end up holding the flow. the race window is widened with a
+sleep inside _dead, nothing else is patched. exit 1 when present.
+'''
 import json, os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

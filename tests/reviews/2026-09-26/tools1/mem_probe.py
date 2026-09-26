@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 item 8: which tools read the whole cube for a per-trace operation. a
 header declaring a large float cube is piped in with /dev/zero behind

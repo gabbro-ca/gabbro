@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F18, xcorr lag axis and window arithmetic at odd and even fft1_n, with maxlag odd, even, equal to and beyond the window: the reference is the circular correlation c(l) = sum_t x_m(t+l) x_r(t) computed directly in the time domain (the spec's lag sentence), the zero lag must sit at o1 = 0 exactly on a symmetric axis, and the time-domain output must equal the inverse transform of the frequency-domain output.
+# fixture F18, xcorr lag axis and window arithmetic at odd and even fft1_n, with maxlag odd, even, equal to and beyond the window: the reference is the circular correlation c(l) = sum_t x_m(t+l) x_r(t) computed directly in the time domain (the spec's lag sentence), the zero lag must sit at o1 = 0 exactly on a symmetric axis, and the time-domain output must equal the inverse transform of the frequency-domain output.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,18 +20,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F18, xcorr lag axis and window arithmetic at odd and even
-## fft1_n, with maxlag odd, even, equal to and beyond the window: the
-## reference is the circular correlation c(l) = sum_t x_m(t+l) x_r(t)
-## computed directly in the time domain (the spec's lag sentence), the
-## zero lag must sit at o1 = 0 exactly on a symmetric axis, and the
-## time-domain output must equal the inverse transform of the
-## frequency-domain output. also a masters= list naming a receiver
-## twice, out of range, and negative. exits 0 when every value matches
-## to 1e-6 relative, the axes are symmetric with an exact zero, the two
-## domains agree, and the bad lists are refused.
+'''
+fixture F18, xcorr lag axis and window arithmetic at odd and even
+fft1_n, with maxlag odd, even, equal to and beyond the window: the
+reference is the circular correlation c(l) = sum_t x_m(t+l) x_r(t)
+computed directly in the time domain (the spec's lag sentence), the
+zero lag must sit at o1 = 0 exactly on a symmetric axis, and the
+time-domain output must equal the inverse transform of the
+frequency-domain output. also a masters= list naming a receiver
+twice, out of range, and negative. exits 0 when every value matches
+to 1e-6 relative, the axes are symmetric with an exact zero, the two
+domains agree, and the bad lists are refused.
+'''
 import argparse
 from pathlib import Path
 import os

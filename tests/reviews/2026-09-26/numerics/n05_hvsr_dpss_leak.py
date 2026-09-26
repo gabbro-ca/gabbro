@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N5: hvsr accepts ntaper above 2 nw - 1 and nw at or above n1/2 without a word, and the extra tapers are leakage-dominated.
+# finding N5: hvsr accepts ntaper above 2 nw - 1 and nw at or above n1/2 without a word, and the extra tapers are leakage-dominated.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N5: hvsr accepts ntaper above 2 nw - 1 and nw at or above
-## n1/2 without a word, and the extra tapers are leakage-dominated.
-## convention (Thomson 1982; Percival and Walden 1993 sect. 7.1): the
-## number of usable Slepian tapers is at most 2 NW - 1; a taper whose
-## band concentration is below about 0.9 estimates leakage. exits 0
-## when the tool refuses or warns on ntaper=5 nw=1 and on nw=200 for
-## n1=256, 1 when it runs silently.
+'''
+finding N5: hvsr accepts ntaper above 2 nw - 1 and nw at or above
+n1/2 without a word, and the extra tapers are leakage-dominated.
+convention (Thomson 1982; Percival and Walden 1993 sect. 7.1): the
+number of usable Slepian tapers is at most 2 NW - 1; a taper whose
+band concentration is below about 0.9 estimates leakage. exits 0
+when the tool refuses or warns on ntaper=5 nw=1 and on nw=200 for
+n1=256, 1 when it runs silently.
+'''
 import argparse
 from pathlib import Path
 import os

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F20, hvsr: a flat H/V of 2 stays flat to 1e-6 under Konno-Ohmachi smoothing at bandwidths 0.5, 5, 40 and 1e6 (the normalised window preserves a constant, Konno and Ohmachi 1998), and with one horizontal given twice the four combine= modes read sqrt(2) H/V, H/V, H/V and H/V.
+# fixture F20, hvsr: a flat H/V of 2 stays flat to 1e-6 under Konno-Ohmachi smoothing at bandwidths 0.5, 5, 40 and 1e6 (the normalised window preserves a constant, Konno and Ohmachi 1998), and with one horizontal given twice the four combine= modes read sqrt(2) H/V, H/V, H/V and H/V.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F20, hvsr: a flat H/V of 2 stays flat to 1e-6 under
-## Konno-Ohmachi smoothing at bandwidths 0.5, 5, 40 and 1e6 (the
-## normalised window preserves a constant, Konno and Ohmachi 1998), and
-## with one horizontal given twice the four combine= modes read
-## sqrt(2) H/V, H/V, H/V and H/V. exits 0 when both hold.
+'''
+fixture F20, hvsr: a flat H/V of 2 stays flat to 1e-6 under
+Konno-Ohmachi smoothing at bandwidths 0.5, 5, 40 and 1e6 (the
+normalised window preserves a constant, Konno and Ohmachi 1998), and
+with one horizontal given twice the four combine= modes read
+sqrt(2) H/V, H/V, H/V and H/V. exits 0 when both hold.
+'''
 import argparse
 from pathlib import Path
 import os

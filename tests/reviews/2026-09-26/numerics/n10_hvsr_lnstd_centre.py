@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N10: hvsr's lnstd output is the rms of log per-window combined ratios about the log of the receiver's smoothed, combined ratio, not about the mean of the same quantity, so it carries the smoothing residual and the combine's Jensen gap.
+# finding N10: hvsr's lnstd output is the rms of log per-window combined ratios about the log of the receiver's smoothed, combined ratio, not about the mean of the same quantity, so it carries the smoothing residual and the combine's Jensen gap.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,18 +20,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N10: hvsr's lnstd output is the rms of log per-window
-## combined ratios about the log of the receiver's smoothed, combined
-## ratio, not about the mean of the same quantity, so it carries the
-## smoothing residual and the combine's Jensen gap. convention: a
-## standard deviation is taken about the mean of the quantity whose
-## spread it reports (the spec's sect. 1 item 7 says so in words).
-## fixture: independent noise on three components, the tool's own
-## tapers, the per-window combined ratio rebuilt in numpy. exits 0 when
-## the tool's lnstd matches the direct std to 2 percent at every bin
-## under kob=40, 1 otherwise.
+'''
+finding N10: hvsr's lnstd output is the rms of log per-window
+combined ratios about the log of the receiver's smoothed, combined
+ratio, not about the mean of the same quantity, so it carries the
+smoothing residual and the combine's Jensen gap. convention: a
+standard deviation is taken about the mean of the quantity whose
+spread it reports (the spec's sect. 1 item 7 says so in words).
+fixture: independent noise on three components, the tool's own
+tapers, the per-window combined ratio rebuilt in numpy. exits 0 when
+the tool's lnstd matches the direct std to 2 percent at every bin
+under kob=40, 1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

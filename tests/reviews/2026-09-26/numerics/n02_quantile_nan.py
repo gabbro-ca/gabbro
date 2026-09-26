@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N2: quantile on an input holding NaN returns a garbled order statistic (the sort comparator treats NaN as equal to everything).
+# finding N2: quantile on an input holding NaN returns a garbled order statistic (the sort comparator treats NaN as equal to everything).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N2: quantile on an input holding NaN returns a garbled order
-## statistic (the sort comparator treats NaN as equal to everything).
-## convention: numpy.percentile propagates NaN; a tool must either
-## propagate NaN or refuse. exits 0 when every returned percentile is
-## NaN or the tool refuses, 1 when a finite wrong number comes back.
+'''
+finding N2: quantile on an input holding NaN returns a garbled order
+statistic (the sort comparator treats NaN as equal to everything).
+convention: numpy.percentile propagates NaN; a tool must either
+propagate NaN or refuse. exits 0 when every returned percentile is
+NaN or the tool refuses, 1 when a finite wrong number comes back.
+'''
 import argparse
 from pathlib import Path
 import os

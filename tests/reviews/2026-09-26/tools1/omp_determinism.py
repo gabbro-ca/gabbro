@@ -20,8 +20,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
 '''
 ADR 0018 check: every threaded tool in the registry (bandpass, detrend,
 fft1, psd, scale, winselect) must write the same bytes at any thread

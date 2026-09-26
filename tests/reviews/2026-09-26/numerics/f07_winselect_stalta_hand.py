@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F07, winselect stat=stalta: seven windows of prescribed rms, the ratio of each window's rms to the mean rms of a centred box of lta windows computed by hand; for even lta the box has no centre, the tool takes one more window after than before (finding 3.12 of the first review).
+# fixture F07, winselect stat=stalta: seven windows of prescribed rms, the ratio of each window's rms to the mean rms of a centred box of lta windows computed by hand; for even lta the box has no centre, the tool takes one more window after than before (finding 3.12 of the first review).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F07, winselect stat=stalta: seven windows of prescribed rms,
-## the ratio of each window's rms to the mean rms of a centred box of
-## lta windows computed by hand; for even lta the box has no centre,
-## the tool takes one more window after than before (finding 3.12 of
-## the first review). exits 0 when odd lta matches to 1e-6 and the
-## even case is either symmetric or documented as [i-(lta-1)//2,
-## i+lta//2], 1 otherwise.
+'''
+fixture F07, winselect stat=stalta: seven windows of prescribed rms,
+the ratio of each window's rms to the mean rms of a centred box of
+lta windows computed by hand; for even lta the box has no centre,
+the tool takes one more window after than before (finding 3.12 of
+the first review). exits 0 when odd lta matches to 1e-6 and the
+even case is either symmetric or documented as [i-(lta-1)//2,
+i+lta//2], 1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

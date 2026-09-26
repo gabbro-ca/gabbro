@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F09, slant: a linear event t = tau0 + p0 x of Gaussian shape maps to a point at (tau0, p0) of amplitude n2 (the stack sums the traces with no dx weight, as the description says), and the adjoint passes the dot-product test at odd sizes (Claerbout 1992, the dot-product test).
+# fixture F09, slant: a linear event t = tau0 + p0 x of Gaussian shape maps to a point at (tau0, p0) of amplitude n2 (the stack sums the traces with no dx weight, as the description says), and the adjoint passes the dot-product test at odd sizes (Claerbout 1992, the dot-product test).
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F09, slant: a linear event t = tau0 + p0 x of Gaussian
-## shape maps to a point at (tau0, p0) of amplitude n2 (the stack sums
-## the traces with no dx weight, as the description says), and the
-## adjoint passes the dot-product test at odd sizes (Claerbout 1992,
-## the dot-product test). exits 0 when the peak lands on the grid point
-## nearest (tau0, p0) with amplitude within 1 percent of n2 and the
-## dot test holds to 1e-6 at three odd shapes.
+'''
+fixture F09, slant: a linear event t = tau0 + p0 x of Gaussian
+shape maps to a point at (tau0, p0) of amplitude n2 (the stack sums
+the traces with no dx weight, as the description says), and the
+adjoint passes the dot-product test at odd sizes (Claerbout 1992,
+the dot-product test). exits 0 when the peak lands on the grid point
+nearest (tau0, p0) with amplitude within 1 percent of n2 and the
+dot test holds to 1e-6 at three odd shapes.
+'''
 import argparse
 from pathlib import Path
 import os

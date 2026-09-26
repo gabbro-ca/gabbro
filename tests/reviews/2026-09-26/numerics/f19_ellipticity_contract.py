@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F19, ellipticity's header contract: what it requires of an xcorr volume and what it does when a key is absent or wrong.
+# fixture F19, ellipticity's header contract: what it requires of an xcorr volume and what it does when a key is absent or wrong.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F19, ellipticity's header contract: what it requires of an
-## xcorr volume and what it does when a key is absent or wrong. the
-## checked contract: xcorr_blocks with ZR, RZ, ZZ; xcorr_rotate=1;
-## xcorr_decon=0; fft1_n consistent with n1 under side=; refusals
-## before any output. also recorded: a coherency volume passes (3.6 of
-## the first review, known) and o1 is not read. exits 0 when the
-## documented refusals fire and a good volume runs.
+'''
+fixture F19, ellipticity's header contract: what it requires of an
+xcorr volume and what it does when a key is absent or wrong. the
+checked contract: xcorr_blocks with ZR, RZ, ZZ; xcorr_rotate=1;
+xcorr_decon=0; fft1_n consistent with n1 under side=; refusals
+before any output. also recorded: a coherency volume passes (3.6 of
+the first review, known) and o1 is not read. exits 0 when the
+documented refusals fire and a good volume runs.
+'''
 import argparse
 from pathlib import Path
 import os

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N3: the hvsr STA/LTA gate never evaluates the STA over the first lta - sta seconds of a window, so a burst there is not rejected.
+# finding N3: the hvsr STA/LTA gate never evaluates the STA over the first lta - sta seconds of a window, so a burst there is not rejected.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N3: the hvsr STA/LTA gate never evaluates the STA over the
-## first lta - sta seconds of a window, so a burst there is not
-## rejected. convention (Allen 1978; Withers and others 1998): the
-## trigger is evaluated wherever the STA can be formed; a spike of 60
-## sigma anywhere in the window must reject it under sthr=3. exits 0
-## when a spike at sample 5, 50 and 89 (sta 10, lta 100 samples) each
-## reject the window, 1 otherwise.
+'''
+finding N3: the hvsr STA/LTA gate never evaluates the STA over the
+first lta - sta seconds of a window, so a burst there is not
+rejected. convention (Allen 1978; Withers and others 1998): the
+trigger is evaluated wherever the STA can be formed; a spike of 60
+sigma anywhere in the window must reject it under sthr=3. exits 0
+when a spike at sample 5, 50 and 89 (sta 10, lta 100 samples) each
+reject the window, 1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

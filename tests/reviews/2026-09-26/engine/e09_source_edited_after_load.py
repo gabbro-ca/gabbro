@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E9: the action key is taken from the source text on disk at decision time (inspect.getsource through linecache), not from the code object that was loaded and will run.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E9: the action key is taken from the source text on disk at decision
-## time (inspect.getsource through linecache), not from the code object
-## that was loaded and will run. editing the helper after gb run loaded
-## the flow but before the task's key was taken (the whole upstream
-## runtime under --jobs N) records the NEW source's key against the OLD
-## code's output: a false negative that survives every later plan.
-## exit 1 when present.
+'''
+E9: the action key is taken from the source text on disk at decision
+time (inspect.getsource through linecache), not from the code object
+that was loaded and will run. editing the helper after gb run loaded
+the flow but before the task's key was taken (the whole upstream
+runtime under --jobs N) records the NEW source's key against the OLD
+code's output: a false negative that survives every later plan.
+exit 1 when present.
+'''
 NAME = 'e09_source_edited_after_load'
 import json, os, shutil, subprocess, sys
 import tempfile

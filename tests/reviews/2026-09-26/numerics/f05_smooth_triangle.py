@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F05, smooth: the impulse response in the interior is the analytic triangle (r - |l|)/r^2, the sum of the output equals the sum of the input for every rect (the mirrored edge folds the weight back in), a constant stays constant with rect wider than the axis, and repeat=0 is refused.
+# fixture F05, smooth: the impulse response in the interior is the analytic triangle (r - |l|)/r^2, the sum of the output equals the sum of the input for every rect (the mirrored edge folds the weight back in), a constant stays constant with rect wider than the axis, and repeat=0 is refused.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F05, smooth: the impulse response in the interior is the
-## analytic triangle (r - |l|)/r^2, the sum of the output equals the
-## sum of the input for every rect (the mirrored edge folds the weight
-## back in), a constant stays constant with rect wider than the axis,
-## and repeat=0 is refused. exits 0 when all hold to 1e-6.
+'''
+fixture F05, smooth: the impulse response in the interior is the
+analytic triangle (r - |l|)/r^2, the sum of the output equals the
+sum of the input for every rect (the mirrored edge folds the weight
+back in), a constant stays constant with rect wider than the axis,
+and repeat=0 is refused. exits 0 when all hold to 1e-6.
+'''
 import argparse
 from pathlib import Path
 import os

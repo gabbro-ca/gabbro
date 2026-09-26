@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F02, bandpass and filter: a pure tone at an exact FFT bin is periodic in the window, so its circular and linear filtering agree and the output amplitude is the analytic response at that frequency: Butterworth |H| = 1/sqrt(1 + (f/fc)^(2n)) (Butterworth 1930) and the piecewise-linear trapezoid.
+# fixture F02, bandpass and filter: a pure tone at an exact FFT bin is periodic in the window, so its circular and linear filtering agree and the output amplitude is the analytic response at that frequency: Butterworth |H| = 1/sqrt(1 + (f/fc)^(2n)) (Butterworth 1930) and the piecewise-linear trapezoid.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,15 +20,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F02, bandpass and filter: a pure tone at an exact FFT bin is
-## periodic in the window, so its circular and linear filtering agree
-## and the output amplitude is the analytic response at that frequency:
-## Butterworth |H| = 1/sqrt(1 + (f/fc)^(2n)) (Butterworth 1930) and the
-## piecewise-linear trapezoid. the test suite's reference repeats the
-## tool's rfft construction; this one reads the response from the
-## output's own bin amplitude. exits 0 when every tone matches to 1e-6.
+'''
+fixture F02, bandpass and filter: a pure tone at an exact FFT bin is
+periodic in the window, so its circular and linear filtering agree
+and the output amplitude is the analytic response at that frequency:
+Butterworth |H| = 1/sqrt(1 + (f/fc)^(2n)) (Butterworth 1930) and the
+piecewise-linear trapezoid. the test suite's reference repeats the
+tool's rfft construction; this one reads the response from the
+output's own bin amplitude. exits 0 when every tone matches to 1e-6.
+'''
 import argparse
 from pathlib import Path
 import os

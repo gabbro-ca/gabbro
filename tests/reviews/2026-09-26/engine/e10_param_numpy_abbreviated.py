@@ -1,4 +1,4 @@
-# def keys_of(flowdir, seed='1', run=False): ## the keys as one gb process would compute them; seed varies hash randomization env = {**os.environ, 'PYTHONPATH': f'{ROOT}/python', 'PYTHONHASHSEED': seed} argv = [sys.executable, '-B', '-c', PROBE, str(flowdir)] + (['run'] if run else []) p = subprocess.run(argv, capture_output=True, text=True, env=env) if p.returncode != 0: return {'ERROR': p.stderr.strip().splitlines()[-1]} return json.loads(p.stdout)
+# E10: an action-backed task's params are keyed through json.dumps(default=str); a numpy array over numpy's print threshold (1000 elements) is abbreviated with "...", so two arrays that differ in the elided middle share one key.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,12 +20,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E10: an action-backed task's params are keyed through
-## json.dumps(default=str); a numpy array over numpy's print threshold
-## (1000 elements) is abbreviated with "...", so two arrays that differ
-## in the elided middle share one key. exit 1 when present.
+'''
+E10: an action-backed task's params are keyed through
+json.dumps(default=str); a numpy array over numpy's print threshold
+(1000 elements) is abbreviated with "...", so two arrays that differ
+in the elided middle share one key. exit 1 when present.
+'''
 NAME = 'e10_param_numpy_abbreviated'
 import json, os, shutil, subprocess, sys
 import tempfile

@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 E25: a worker re-executes the flow file, so f.fetch's glob is expanded again on the compute node.
+# E25: a worker re-executes the flow file, so f.fetch's glob is expanded again on the compute node.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## E25: a worker re-executes the flow file, so f.fetch's glob is expanded
-## again on the compute node. a raw file that appeared between submit
-## and run shifts every f.map index: the worker for element 1 reads a
-## different file than the driver planned, and records that under its
-## own key. exit 1 when the worker's output is not the planned element.
+'''
+E25: a worker re-executes the flow file, so f.fetch's glob is expanded
+again on the compute node. a raw file that appeared between submit
+and run shifts every f.map index: the worker for element 1 reads a
+different file than the driver planned, and records that under its
+own key. exit 1 when the worker's output is not the planned element.
+'''
 import json, os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path

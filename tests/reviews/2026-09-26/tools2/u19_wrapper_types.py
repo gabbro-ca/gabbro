@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 U19: python/gabbro/tools/__init__.py says each wrapper "checks its keyword arguments against the tool's declared parameters"; it checks names only.
+# U19: python/gabbro/tools/__init__.py says each wrapper "checks its keyword arguments against the tool's declared parameters"; it checks names only.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,17 +20,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## U19: python/gabbro/tools/__init__.py says each wrapper "checks its
-## keyword arguments against the tool's declared parameters"; it
-## checks names only. _pack passes n1=1.5, n1='abc' and rep='maybe'
-## through for int and bool params (the binary refuses or misreads
-## them later), renders seed=True as 'y' for an int, and refuses the
-## universal options (pack=, input=, output=, verbose=) every tool
-## accepts. exit 0 when the wrapper enforces types and knows the
-## universal options, 1 otherwise.
-##   u19_wrapper_types.py --root <worktree>
+'''
+U19: python/gabbro/tools/__init__.py says each wrapper "checks its
+keyword arguments against the tool's declared parameters"; it
+checks names only. _pack passes n1=1.5, n1='abc' and rep='maybe'
+through for int and bool params (the binary refuses or misreads
+them later), renders seed=True as 'y' for an int, and refuses the
+universal options (pack=, input=, output=, verbose=) every tool
+accepts. exit 0 when the wrapper enforces types and knows the
+universal options, 1 otherwise.
+  u19_wrapper_types.py --root <worktree>
+'''
 import argparse
 import importlib
 import sys

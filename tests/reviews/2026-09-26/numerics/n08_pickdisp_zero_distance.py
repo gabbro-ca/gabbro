@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N8: pickdisp skips a pair of coincident stations (r = 0) without a message and without counting it as dropped, so the stderr tally does not add up to the pair count.
+# finding N8: pickdisp skips a pair of coincident stations (r = 0) without a message and without counting it as dropped, so the stderr tally does not add up to the pair count.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N8: pickdisp skips a pair of coincident stations (r = 0)
-## without a message and without counting it as dropped, so the
-## stderr tally does not add up to the pair count. exits 0 when the
-## tool either refuses the geometry or counts the pair as dropped,
-## 1 when it is silently absent.
+'''
+finding N8: pickdisp skips a pair of coincident stations (r = 0)
+without a message and without counting it as dropped, so the
+stderr tally does not add up to the pair count. exits 0 when the
+tool either refuses the geometry or counts the pair as dropped,
+1 when it is silently absent.
+'''
 import argparse
 from pathlib import Path
 import os

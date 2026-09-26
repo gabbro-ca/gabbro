@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 finding N7: pickdisp tier 1 walks off by whole cycles on a long pair where the cycle jump falls below the proximity floor sigmin=50 m/s, and reports the walked curve with quality near one; tier 2 also mispicks the longest pair.
+# finding N7: pickdisp tier 1 walks off by whole cycles on a long pair where the cycle jump falls below the proximity floor sigmin=50 m/s, and reports the walked curve with quality near one; tier 2 also mispicks the longest pair.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,20 +20,20 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## finding N7: pickdisp tier 1 walks off by whole cycles on a long pair
-## where the cycle jump falls below the proximity floor sigmin=50 m/s,
-## and reports the walked curve with quality near one; tier 2 also
-## mispicks the longest pair. fixture: a diffuse-field volume whose
-## symmetric spectrum is w(f) J0(2 pi f r / c(f)) (Aki 1957) for the
-## exact c(f) = 1800 - 60 f, four stations on a line at 0, 1.5, 4.5 and
-## 10.5 km, the exact curve as ref=. the causal branch of that volume
-## carries the far-field phase -(k r - pi/4), so tier 1's expected bias
-## is +1/(8 r/lambda) (finding 3.1 of the first review, known); a miss
-## of several times that bias is a cycle walk. exits 0 when every pair's
-## picks sit within 3 times the pi/4 prediction plus one percent of
-## c(f) at every picked column, 1 otherwise.
+'''
+finding N7: pickdisp tier 1 walks off by whole cycles on a long pair
+where the cycle jump falls below the proximity floor sigmin=50 m/s,
+and reports the walked curve with quality near one; tier 2 also
+mispicks the longest pair. fixture: a diffuse-field volume whose
+symmetric spectrum is w(f) J0(2 pi f r / c(f)) (Aki 1957) for the
+exact c(f) = 1800 - 60 f, four stations on a line at 0, 1.5, 4.5 and
+10.5 km, the exact curve as ref=. the causal branch of that volume
+carries the far-field phase -(k r - pi/4), so tier 1's expected bias
+is +1/(8 r/lambda) (finding 3.1 of the first review, known); a miss
+of several times that bias is a cycle walk. exits 0 when every pair's
+picks sit within 3 times the pi/4 prediction plus one percent of
+c(f) at every picked column, 1 otherwise.
+'''
 import argparse
 from pathlib import Path
 import os

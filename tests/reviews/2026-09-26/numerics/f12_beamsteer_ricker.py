@@ -1,4 +1,4 @@
-# !/usr/bin/env python3 fixture F12, beamsteer: a Ricker plane wave built in the time domain with arrival times t0 + p .
+# fixture F12, beamsteer: a Ricker plane wave built in the time domain with arrival times t0 + p .
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
@@ -20,13 +20,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-
-#!/usr/bin/env python3
-## fixture F12, beamsteer: a Ricker plane wave built in the time domain
-## with arrival times t0 + p . (x_j - x_0), the physics of a wave whose
-## slowness vector p points along propagation (Rost and Thomas 2002).
-## the panel must peak at p with semblance one; the sign is the test.
-## a dead window gives zeros. exits 0 when both hold.
+'''
+fixture F12, beamsteer: a Ricker plane wave built in the time domain
+with arrival times t0 + p . (x_j - x_0), the physics of a wave whose
+slowness vector p points along propagation (Rost and Thomas 2002).
+the panel must peak at p with semblance one; the sign is the test.
+a dead window gives zeros. exits 0 when both hold.
+'''
 import argparse
 from pathlib import Path
 import os
