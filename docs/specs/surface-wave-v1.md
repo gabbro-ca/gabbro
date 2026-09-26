@@ -1,6 +1,13 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-09-26 11:13 MDT
+Updated 2026-09-26 11:20 MDT
+
+**Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
+`offsets=`, with `side=` kept as an alias.** The values are the
+offset's sign, not a lag branch, so the parameter is named for
+what it picks. `side=` binds as `offsets=` (the tool schema's
+`alias`), so a flow that says `side=` keeps working, and a call
+that says both is refused as one parameter given twice.
 
 **Change of 2026-09-26 11:13 MDT, the ruling on `norm=n`: the
 live count there too.** Under `norm=n` the sum was still divided
@@ -81,8 +88,8 @@ Input: a gather, float, `n1` = time ($\Delta t = d_1$), `n2` =
 traces at offsets $x_j$. Time runs from the source: a gather whose
 axis 1 starts before zero ($o_1 < 0$, a two-sided lag gather) is
 refused, naming `window min1=0` (added 2026-09-26, the first
-review's 3.10); `side=` (D1) picks offsets by sign, not a
-correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
+review's 3.10); `offsets=` (D1; `side=` is its alias) picks
+offsets by sign, not a correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
 when `x=` names a float file of `n1` = `n2` values, from that file,
 so an irregular virtual-shot gather from the correlator's
 `offset_gather` line needs no resampling. Offsets are taken as

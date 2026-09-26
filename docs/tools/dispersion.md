@@ -30,10 +30,13 @@ since a dead trace adds nothing to the sum (Park, Miller and Xia
 1998); the fewest at any frequency is written to the output header
 as dispersion_live=. Offsets enter
 by magnitude, so either branch of a virtual-shot gather images the
-same moveout; where the offsets carry both signs, side= says which
-to image, fold, causal (positive offsets) or acausal (negative),
-and those names are the offset's sign, not a correlation's lag
-branch, which is why a lag axis before zero is refused. In a
+same moveout; where the offsets carry both signs, offsets= says
+which to image, fold, causal (positive offsets) or acausal
+(negative), and those names are the offset's sign, not a
+correlation's lag branch, which is why a lag axis before zero is
+refused. side= is an alias of offsets=, its name before
+2026-09-26, kept so a flow that says side= keeps working; giving
+both is giving one parameter twice. In a
 directional noise field the two branches can differ in
 amplitude and in apparent moveout, the source distribution
 being asymmetric rather than the structure, and the fold
@@ -88,7 +91,8 @@ first for anything else.
 | `fmin=` | float | 0 | the lowest frequency kept, in cycles per time unit |
 | `fmax=` | float | nyquist | the highest frequency kept |
 | `x=` | string | `-` | a float file of one offset per trace, in place of o2 and d2 |
-| `side=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not |
+| `offsets=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not |
+| `side=` | alias of `offsets=` | `-` | the name offsets= had before 2026-09-26, kept as an alias: side=fold is offsets=fold |
 | `norm=` | bool | true | divide each trace's spectrum by its magnitude before summing, so the panel is a coherence |
 | `fnorm=` | bool | false | divide each frequency row of the panel by its maximum, for display |
 | `pad=` | int | n1 | transform length; longer than n1 zero-pads for a finer frequency axis |
@@ -130,7 +134,7 @@ gbspike n1=32 n2=5 d1=1 d2=1 o2=-2 | gbdispersion vmin=1 vmax=2 nv=4
 refuses with:
 
 ```
-dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative
+dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative
 ```
 
 ## References

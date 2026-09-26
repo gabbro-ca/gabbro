@@ -993,32 +993,35 @@ static const gb_example examples_disfil[] = {
 };
 
 static const gb_param params_dispersion[] = {
-    { "vmin",  "float",  "none",
+    { "vmin",    "float",  "none",
       "the lowest phase velocity of the panel, in offset units per "
       "time unit; must be given" },
-    { "vmax",  "float",  "none",
+    { "vmax",    "float",  "none",
       "the highest phase velocity; must be given and exceed vmin=" },
-    { "nv",    "int",    "none",
+    { "nv",      "int",    "none",
       "phase velocities from vmin= to vmax=, uniform in velocity; "
       "must be given, at least 2" },
-    { "fmin",  "float",  "0",
+    { "fmin",    "float",  "0",
       "the lowest frequency kept, in cycles per time unit" },
-    { "fmax",  "float",  "nyquist", "the highest frequency kept" },
-    { "x",     "string", NULL,
+    { "fmax",    "float",  "nyquist", "the highest frequency kept" },
+    { "x",       "string", NULL,
       "a float file of one offset per trace, in place of o2 and d2" },
-    { "side",  "enum",   "none",
+    { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
       "the branches are of offset sign, not of lag (a lag axis "
       "before zero is refused); required when the offsets carry "
       "both signs, ignored when they do not" },
-    { "norm",  "bool",   "true",
+    { "side",    "alias",  "offsets",
+      "the name offsets= had before 2026-09-26, kept as an alias: "
+      "side=fold is offsets=fold" },
+    { "norm",    "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence" },
-    { "fnorm", "bool",   "false",
+    { "fnorm",   "bool",   "false",
       "divide each frequency row of the panel by its maximum, for "
       "display" },
-    { "pad",   "int",    "n1",
+    { "pad",     "int",    "n1",
       "transform length; longer than n1 zero-pads for a finer "
       "frequency axis" },
 };
@@ -1043,10 +1046,13 @@ static const char desc_dispersion[] =
     "1998); the fewest at any frequency is written to the output header\n"
     "as dispersion_live=. Offsets enter\n"
     "by magnitude, so either branch of a virtual-shot gather images the\n"
-    "same moveout; where the offsets carry both signs, side= says which\n"
-    "to image, fold, causal (positive offsets) or acausal (negative),\n"
-    "and those names are the offset's sign, not a correlation's lag\n"
-    "branch, which is why a lag axis before zero is refused. In a\n"
+    "same moveout; where the offsets carry both signs, offsets= says\n"
+    "which to image, fold, causal (positive offsets) or acausal\n"
+    "(negative), and those names are the offset's sign, not a\n"
+    "correlation's lag branch, which is why a lag axis before zero is\n"
+    "refused. side= is an alias of offsets=, its name before\n"
+    "2026-09-26, kept so a flow that says side= keeps working; giving\n"
+    "both is giving one parameter twice. In a\n"
     "directional noise field the two branches can differ in\n"
     "amplitude and in apparent moveout, the source distribution\n"
     "being asymmetric rather than the structure, and the fold\n"
@@ -1101,7 +1107,7 @@ static const gb_example examples_dispersion[] = {
       "dispersion: nv= must be given, the count of phase velocities", 1 },
     { "A two-sided gather must say what to do with its branches",
       "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
-      "dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
+      "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",

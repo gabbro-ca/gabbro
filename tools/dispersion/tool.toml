@@ -59,10 +59,13 @@ since a dead trace adds nothing to the sum (Park, Miller and Xia
 1998); the fewest at any frequency is written to the output header
 as dispersion_live=. Offsets enter
 by magnitude, so either branch of a virtual-shot gather images the
-same moveout; where the offsets carry both signs, side= says which
-to image, fold, causal (positive offsets) or acausal (negative),
-and those names are the offset's sign, not a correlation's lag
-branch, which is why a lag axis before zero is refused. In a
+same moveout; where the offsets carry both signs, offsets= says
+which to image, fold, causal (positive offsets) or acausal
+(negative), and those names are the offset's sign, not a
+correlation's lag branch, which is why a lag axis before zero is
+refused. side= is an alias of offsets=, its name before
+2026-09-26, kept so a flow that says side= keeps working; giving
+both is giving one parameter twice. In a
 directional noise field the two branches can differ in
 amplitude and in apparent moveout, the source distribution
 being asymmetric rather than the structure, and the fold
@@ -164,14 +167,19 @@ doc  = "a float file of one offset per trace, in place of o2 and d2"
 [[example]]
 title   = "A two-sided gather must say what to do with its branches"
 cmd     = "{gb}spike n1=32 n2=5 d1=1 d2=1 o2=-2 | {gb}dispersion vmin=1 vmax=2 nv=4"
-expect  = "dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative"
+expect  = "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative"
 refuses = true
 
 [[param]]
-name = "side"
+name = "offsets"
 type = "enum"
 default = "none"
 doc  = "fold images both branches of a two-sided gather by |x|, causal keeps the positive offsets and acausal the negative; the branches are of offset sign, not of lag (a lag axis before zero is refused); required when the offsets carry both signs, ignored when they do not"
+
+[[param]]
+name  = "side"
+alias = "offsets"
+doc   = "the name offsets= had before 2026-09-26, kept as an alias: side=fold is offsets=fold"
 
 [[param]]
 name = "norm"

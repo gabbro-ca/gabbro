@@ -1,5 +1,7 @@
 # The tool schema: `gabbro.tool/1`
 
+Updated 2026-09-26 11:20 MDT
+
 The json a tool emits for `--describe`, and that `gb doc`, `--help`,
 the manuals, the python wrappers, and the flow engine's plan-time
 validation all read from the same registry. Normative: a consumer
@@ -46,6 +48,14 @@ remove or retype one, without bumping the version.
 - `params[].type` is one of `int`, `float`, `string`, `bool`, `enum`;
   `default` is text, `null` when the default is derived from the
   input.
+- `params[].alias`, present only on a parameter that is another name
+  for one declared beside it, names that parameter (added
+  2026-09-26, for `dispersion`'s `side=`, now `offsets=`). The alias
+  carries its target's `type`, a `null` `default`, and its own
+  `doc`; the tool binds the two names as one key, so a call that
+  gives both gives one parameter twice and is refused. In a
+  `tool.toml` an alias is a `[[param]]` with `name`, `alias`, and
+  `doc`, and no `type` or `default`.
 - `universal` lists the options every tool accepts; `pack` among
   them tells the flow engine the tool honours the layout knob.
 

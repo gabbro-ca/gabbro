@@ -117,11 +117,40 @@ def main():
     check('a tool with no parameters takes the universals',
           T.cp(pack=True) == ('cp', {'pack': 'y'}))
 
+    ## an alias is another name for a declared param (dispersion's
+    ## side= for offsets=, ruled 2026-09-26): the wrapper takes it,
+    ## checked as its target's type, and codegen refuses an alias
+    ## with a type of its own or with no param beside it to name.
+    check('an alias passes as its target',
+          T.dispersion(side='fold') == ('dispersion', {'side': 'fold'})
+          and T.dispersion(offsets='fold') == ('dispersion',
+                                               {'offsets': 'fold'}))
+    sys.path.insert(0, str(HERE.parent.parent / 'scripts'))
+    import codegen
+    good = {'param': [{'name': 'a', 'type': 'int', 'doc': 'a param'},
+                      {'name': 'b', 'alias': 'a', 'doc': 'its alias'}]}
+    check('codegen carries an alias as its target in the default slot',
+          codegen.load_params(good, 'test')[1] == ('b', 'alias', 'a',
+                                                   'its alias'))
+    for label, rows in [
+            ('an alias with a type', [{'name': 'a', 'type': 'int', 'doc': 'x y'},
+                                      {'name': 'b', 'alias': 'a', 'type': 'int',
+                                       'doc': 'x y'}]),
+            ('an alias of nothing', [{'name': 'b', 'alias': 'a', 'doc': 'x y'}]),
+            ('an alias of an alias', [{'name': 'a', 'type': 'int', 'doc': 'x y'},
+                                      {'name': 'b', 'alias': 'a', 'doc': 'x y'},
+                                      {'name': 'c', 'alias': 'b', 'doc': 'x y'}])]:
+        try:
+            codegen.load_params({'param': rows}, 'test')
+            check(f'codegen refuses {label}', False, 'no refusal')
+        except SystemExit:
+            check(f'codegen refuses {label}', True)
+
     ## the wrappers and the binaries come from the same toml; hold
     ## them together through --describe so neither can drift alone.
     gb = Path(args.build) / 'gb'
     if gb.exists():
-        for name in ('window', 'spike', 'put', 'math'):
+        for name in ('window', 'spike', 'put', 'math', 'dispersion'):
             p = subprocess.run([str(gb), name, '--describe'],
                                capture_output=True, text=True,
                                env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))

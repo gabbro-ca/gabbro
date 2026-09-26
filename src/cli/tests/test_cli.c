@@ -61,6 +61,22 @@ static const gb_tool open_tool = {
     NULL, 0, NULL, 0, NULL, 0, 1, NULL, NULL
 };
 
+/* a stand-in with aliases, as codegen writes them: type "alias", the
+ * target's name in the default slot. */
+static const gb_param alias_params[] = {
+    { "offsets", "enum",  "none",    "a parameter"       },
+    { "side",    "alias", "offsets", "its old name"      },
+    { "json",    "bool",  "false",   "a flag"            },
+    { "flag",    "alias", "json",    "a flag's old name" },
+};
+
+static const gb_tool alias_tool = {
+    "t", "a tool with aliases that exists only in this test",
+    "a description\n", test_usage, 1,
+    alias_params, (int)(sizeof alias_params / sizeof alias_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
 static void parse(gb_args *a, int argc, char **argv)
 {
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
@@ -500,6 +516,33 @@ int main(void)
         gb_error_clear(&e);
     }
 
+    /* an alias binds as its target, in either grammar, a bool's alias
+     * taking no value; a key and its alias are one key, and giving
+     * both is a repeat that names the alias (the ruling on
+     * dispersion's side=, 2026-09-26). */
+    {
+        char *v[] = { "t", "side=fold" };
+        char *w[] = { "t", "--side", "causal", "--flag", "a.rsf" };
+        char *x[] = { "t", "side=fold", "offsets=causal" };
+
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &alias_tool, 2, v, &e), 0);
+        CHECK_STR(gbcli_str(&a, "offsets", NULL), "fold");
+        CHECK_INT(gbcli_has(&a, "side"), 0);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &alias_tool, 5, w, &e), 0);
+        CHECK_STR(gbcli_str(&a, "offsets", NULL), "causal");
+        CHECK_INT(gbcli_bool(&a, "json", 0), 1);
+        CHECK_STR(gbcli_input(&a, 0), "a.rsf");
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &alias_tool, 3, x, &e), -1);
+        CHECK_STR(gb_error_msg(&e),
+                  "offsets= is given twice, as fold and as causal "
+                  "(side= is another name for it); say it once");
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
     /* an option the tool does not declare is a mistake, not a value.
      * before this was checked, `in --jsonn file.rsf` bound the filename
      * to 'jsonn' and then failed complaining about the header. */
@@ -618,7 +661,7 @@ int main(void)
      * (this binary is not a cuda build). a cpu-only tool emits no
      * device key at all. */
     {
-        char  out[8192];
+        char  out[16384];
         int   saved;
         size_t n;
         FILE *tmp = tmpfile();
@@ -629,6 +672,7 @@ int main(void)
         dup2(fileno(tmp), fileno(stdout));
         gbcli_describe(&dev_tool);
         gbcli_describe(gb_tool_find("window"));
+        gbcli_describe(&alias_tool);
         fflush(stdout);
         dup2(saved, fileno(stdout));
         close(saved);
@@ -646,6 +690,11 @@ int main(void)
             CHECK_NOT_NULL(w);
             if (w != NULL) CHECK_NULL(strstr(w, "\"device\""));
         }
+        /* an alias reports its target's type, no default of its own,
+         * and the target by name. */
+        CHECK_NOT_NULL(strstr(out,
+            "{\"name\":\"side\",\"type\":\"enum\",\"default\":null,"
+            "\"doc\":\"its old name\",\"alias\":\"offsets\"}"));
     }
 
     /* every registered tool resolves, and nothing else does. */

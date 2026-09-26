@@ -145,7 +145,7 @@ int gb_tool_dispersion(int argc, char **argv)
     nv    = gbcli_int  (&a, "nv",   0);
     fmin  = gbcli_float(&a, "fmin", 0.0);
     xpath = gbcli_str  (&a, "x",    NULL);
-    sides = gbcli_str  (&a, "side", NULL);
+    sides = gbcli_str  (&a, "offsets", NULL);
     norm  = gbcli_bool (&a, "norm",  1);
     fnorm = gbcli_bool (&a, "fnorm", 0);
     if (need_finite("vmin", vmin) || need_finite("vmax", vmax) ||
@@ -210,7 +210,7 @@ int gb_tool_dispersion(int argc, char **argv)
     /* time runs from the source: a two-sided lag gather, as offgather
      * writes one, starts before zero, and the transform would take
      * its acausal lags for arrivals (the first review of 2026-09-25,
-     * 3.10). side= picks offsets by sign, not a lag branch. */
+     * 3.10). offsets= picks offsets by sign, not a lag branch. */
     if (ax1.o < 0.0) {
         char b1[GB_NUM_MAX];
 
@@ -286,7 +286,8 @@ int gb_tool_dispersion(int argc, char **argv)
         for (j = 0; j < n2; j++) xoff[j] = (float)(ax2.o + j * ax2.d);
         xunit = ax2.unit;
     }
-    /* side=: surface-wave-v1.md D1, ruled 2026-09-24. a one-sided
+    /* offsets=, side= before the ruling of 2026-09-26 and its alias
+     * since: surface-wave-v1.md D1, ruled 2026-09-24. a one-sided
      * gather asks no question. a two-sided one must say what to do,
      * because folding is right for a split-spread shot gather and
      * quietly wrong for a directional noise field, where the branches
@@ -302,7 +303,7 @@ int gb_tool_dispersion(int argc, char **argv)
         two_sided = has_pos && has_neg;
     }
     if (two_sided && sides == NULL) {
-        rc = fail_msg("the offsets carry both signs, so side= must be "
+        rc = fail_msg("the offsets carry both signs, so offsets= must be "
                       "given: fold images both branches by |x|, causal "
                       "keeps the positive offsets, acausal the negative");
         goto done;
@@ -311,7 +312,7 @@ int gb_tool_dispersion(int argc, char **argv)
         strcmp(sides, "fold")   != 0 &&
         strcmp(sides, "causal") != 0 &&
         strcmp(sides, "acausal") != 0) {
-        fprintf(stderr, "dispersion: side=%s is not fold, causal, or "
+        fprintf(stderr, "dispersion: offsets=%s is not fold, causal, or "
                 "acausal\n", sides);
         rc = 1;
         goto done;
@@ -340,7 +341,7 @@ int gb_tool_dispersion(int argc, char **argv)
             kept++;
         }
         if (kept < 2) {
-            fprintf(stderr, "dispersion: side=%s leaves %d trace%s; the "
+            fprintf(stderr, "dispersion: offsets=%s leaves %d trace%s; the "
                     "transform needs at least two\n",
                     sides, kept, kept == 1 ? "" : "s");
             rc = 1;

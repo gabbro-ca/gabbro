@@ -3696,8 +3696,8 @@ def test_dispersion_side(build, work):
     out  = work / 'side_out.rsf'
 
     p = run(build, 'dispersion', *grid, f'x={xf}', two, out=out)
-    check('dispersion refuses a two-sided gather without side= (D1)',
-          p.returncode != 0 and 'side=' in p.stderr, p.stderr)
+    check('dispersion refuses a two-sided gather without offsets= (D1)',
+          p.returncode != 0 and 'offsets=' in p.stderr, p.stderr)
 
     p = run(build, 'dispersion', *grid, one, out=out)
     check('dispersion still takes a one-sided gather unasked (D1)',
@@ -3707,14 +3707,21 @@ def test_dispersion_side(build, work):
     check('dispersion refuses an unknown side=',
           p.returncode != 0, p.stderr)
 
+    ## offsets= is the name; side=, its name before 2026-09-26, is an
+    ## alias, so the two give the same panel bit for bit
     peak = {}
     for side in ('fold', 'causal', 'acausal'):
-        p = run(build, 'dispersion', *grid, f'x={xf}', f'side={side}',
+        p = run(build, 'dispersion', *grid, f'x={xf}', f'offsets={side}',
                 two, out=out)
-        check(f'dispersion side={side} runs', p.returncode == 0, p.stderr)
+        check(f'dispersion offsets={side} runs', p.returncode == 0, p.stderr)
         if p.returncode != 0:
             return
         got = read_output(out)
+        p = run(build, 'dispersion', *grid, f'x={xf}', f'side={side}',
+                two, out=out)
+        check(f'dispersion side={side} is offsets={side}',
+              p.returncode == 0 and np.array_equal(read_output(out), got),
+              p.stderr)
         g   = rsf.RsfFile(out)
         fk  = g.axes[0].o + g.axes[0].d * np.arange(g.axes[0].n)
         v   = g.axes[1].o + g.axes[1].d * np.arange(g.axes[1].n)

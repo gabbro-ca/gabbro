@@ -2242,6 +2242,21 @@ check "dispersion refuses two traces at one offset" "1" \
 refuses "dispersion refuses a time axis that starts before zero" \
     "dispersion: axis 1 starts at o1=-16, before zero, as a two-sided lag gather does; run window min1=0 first" \
     "$WORK/disp_lag.rsf" dispersion vmin=1 vmax=2 nv=2
+# offsets= picks the branch of a two-sided gather; side=, its name
+# before the ruling of 2026-09-26, is an alias: the same panel and
+# the same history line, and both at once are one key given twice.
+"$GB"spike n1=8 n2=6 nsp=2 k1=1,2 k2=5,6 d1=1 d2=1 o2=-3 > "$WORK/disp_two.rsf"
+check "dispersion offsets=causal aligns the positive branch at c = 1" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 offsets=causal < "$WORK/disp_two.rsf" | "$GB"disfil)"
+check "and side= is an alias of offsets=" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 side=causal < "$WORK/disp_two.rsf" | "$GB"disfil)"
+check "and stamps the history under the new name" "1" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 side=causal < "$WORK/disp_two.rsf" | grep -a '^# dispersion' | grep -c 'offsets:causal')"
+refuses "dispersion refuses side= and offsets= together" \
+    "dispersion: offsets= is given twice, as fold and as causal (side= is another name for it); say it once" \
+    "$WORK/disp_two.rsf" dispersion vmin=1 vmax=2 nv=2 side=fold offsets=causal
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \
