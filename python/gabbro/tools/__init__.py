@@ -2948,6 +2948,7 @@ def stack(
     *,
     axis=None,
     op=None,
+    count=None,
     input=None,
     output=None,
     out=None,
@@ -2959,6 +2960,7 @@ def stack(
     return _pack('stack', {
         'axis': axis,
         'op': op,
+        'count': count,
         'input': input,
         'output': output,
         'out': out,
@@ -2968,6 +2970,7 @@ def stack(
     }, {
         'axis': 'int',
         'op': 'enum',
+        'count': 'enum',
         'input': 'string',
         'output': 'string',
         'out': 'string',

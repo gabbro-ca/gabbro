@@ -3124,17 +3124,40 @@ static const gb_example examples_spray[] = {
 };
 
 static const gb_param params_stack[] = {
-    { "axis", "int",  "2",    "axis to collapse" },
-    { "op",   "enum", "mean", "mean, sum, rms, min, max, or prod" },
+    { "axis",  "int",  "2",    "axis to collapse" },
+    { "op",    "enum", "mean", "mean, sum, rms, min, max, prod, or median" },
+    { "count", "enum", "all",
+      "which samples mean, rms, and median take: all, or live, the "
+      "samples that are not exactly zero, dividing by the fold at "
+      "each sample" },
 };
 static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "Arithmetic runs in double. Float data only; run dd first\n"
     "for anything else. The input streams one block below the\n"
-    "stacked axis at a time; nothing is held whole.\n";
+    "stacked axis at a time; nothing is held whole, except under\n"
+    "op=median, which holds the blocks along the stacked axis at\n"
+    "once (for axis=2, the whole gather at each position above it)\n"
+    "to sort the values of each sample; an even count takes the mean\n"
+    "of the middle two, and a nan among them gives nan, as the mean\n"
+    "would.\n"
+    "\n"
+    "count= says which samples mean, rms, and median take. count=all,\n"
+    "the default, takes every sample along the axis. count=live takes\n"
+    "the live ones, a sample being live where it is not exactly zero,\n"
+    "and divides by their number, the fold at that sample: a dead\n"
+    "trace is zero at every sample and a mute or a pad zeroes a\n"
+    "stretch of a live one, and neither is data, so neither pulls the\n"
+    "mean or the rms toward zero. The test is per sample rather than\n"
+    "per trace so that the fold follows a mute down the trace, and so\n"
+    "that it needs nothing but the sample itself and the stack still\n"
+    "streams; the price is that a live trace's exact zero counts as\n"
+    "absent, which moves a mean but never a sum. A sample with no live\n"
+    "input is written as 0. count=live is refused with sum, min, max,\n"
+    "and prod, which divide by nothing.\n";
 static const char *const usage_stack[] = {
-    "" GB_CLI_PREFIX "stack [axis=2] [op=mean] in.rsf out.rsf",
-    "" GB_CLI_PREFIX "stack op=rms < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "stack [axis=2] [op=mean] [count=all] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
 };
 static const gb_input inputs_stack[] = {
     { "in.rsf", "one", "float",
@@ -3144,6 +3167,9 @@ static const gb_example examples_stack[] = {
     { "Sum three traces into one",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 mag=2 | " GB_CLI_PREFIX "stack axis=2 op=sum | " GB_CLI_PREFIX "disfil",
       "0:             6            6", 0 },
+    { "A dead trace left out of the mean",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k2=1,3 mag=2,4 | " GB_CLI_PREFIX "stack count=live | " GB_CLI_PREFIX "disfil",
+      "0:             3            3", 0 },
 };
 
 static const gb_param params_stretch[] = {

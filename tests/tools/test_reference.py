@@ -622,6 +622,45 @@ def test_stack(build, work):
               np.allclose(got, ref, rtol=1e-6, atol=1e-9),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## the fold-aware stack (the 2026-09-26 review's N11): a dead trace,
+    ## a muted stretch, and a sample dead on every trace, against numpy's
+    ## masked arrays, where a masked sample is absent by construction
+    ## rather than by a count kept in a loop.
+    dead = rng.standard_normal((2, 7, 9)).astype('=f4')
+    dead[:, 2, :]  = 0.0                    # a dead trace
+    dead[:, 4, :3] = 0.0                    # a mute at the top of trace 4
+    dead[:, :, 6]  = 0.0                    # a sample no trace carries
+    src = work / 'stk_dead.rsf'
+    write_input(src, dead, [rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+                            rsf.Axis(7, 1.0, 0.0, None, None),
+                            rsf.Axis(2, 1.0, 0.0, None, None)])
+    d = dead.astype('=f8')
+    m = np.ma.masked_equal(d, 0.0)
+    for args, ref in [
+        (['count=live'],             m.mean(axis=1, keepdims=True).filled(0.0)),
+        (['op=rms', 'count=live'],   np.ma.sqrt((m * m).mean(axis=1, keepdims=True)).filled(0.0)),
+        (['op=median'],              np.median(d, axis=1, keepdims=True)),
+        (['op=median', 'count=live'], np.ma.median(m, axis=1, keepdims=True).filled(0.0)),
+        (['op=median', 'axis=3'],    np.median(d, axis=0, keepdims=True)),
+        (['count=all'],              np.mean(d, axis=1, keepdims=True)),
+    ]:
+        out = work / 'stk_live.rsf'
+        p = run(build, 'stack', *args, src, out=out)
+        check(f'stack {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'stack {" ".join(args)} matches numpy on dead traces',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'shape {got.shape} vs {ref.shape}; max diff '
+              f'{np.max(np.abs(got - ref)) if got.shape == ref.shape else "-"}')
+    for args, want in [(['op=sum', 'count=live'], 'count=live changes mean, rms, and median only'),
+                       (['count=most'],           'count=most is not all or live')]:
+        p = run(build, 'stack', *args, src, out=work / 'stk_no.rsf')
+        check(f'stack {" ".join(args)} is refused by name',
+              p.returncode != 0 and want in p.stderr, p.stderr)
+
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 

@@ -1,6 +1,6 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-09-26 03:17 MDT
+Updated 2026-09-26 11:06 MDT
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
@@ -17,7 +17,7 @@ reference binaries show, verified black-box during development.
   `... | gbcat axis=2 - b.rsf`.
 - **`reverse` flips axis 1 by default** (`which=1`); the reference
   default is axis 2. Say `which=` explicitly when porting.
-- **`stack` takes one `op=` enum**, `op=mean|sum|rms|min|max|prod`,
+- **`stack` takes one `op=` enum**, `op=mean|sum|rms|min|max|prod|median`,
   in place of the `norm=/rms=/min=/max=/prod=` flag family. The
   default is the same mean over axis 2.
 - **`scale` refuses `dscale=` and `axis=` together**; the reference
