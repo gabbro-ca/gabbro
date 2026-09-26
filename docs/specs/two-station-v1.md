@@ -1,35 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 08:27 MDT
-
-**Changed 2026-09-26 07:56 MDT, the first review's 3.1: tier 1's
-image carries the far-field $\pi/4$.** The causal branch of a
-diffuse-field correlation has the far-field phase $-(kr - \pi/4)$
-(Yao and others 2006; Lin, Moschetti and Ritzwoller 2008; Boschi
-and others 2013), and the image of sect. 3 item 3 modelled it as a
-pure delay, so every tier 1 pick sat $1/(8 r/\lambda)$ above $c(f)$:
-9 percent at $r/\lambda = 1.4$, 3 at 4, 0.2 at 54 (`n07` of the
-2026-09-26 review). The image now carries the term, and T1 and T2
-(sect. 4) read the diffuse-field $J_0$ volume in place of the
-delayed pulse, which had no $\pi/4$ and so agreed with the
-omission. On that volume the picks sit within 0.3 m/s of $c(f)$ at
-$r = 3$ km over 2 to 7 Hz; the residual is the next term of the
-Hankel expansion, a phase of $1/(8x)$ with $x = 2\pi f r / c$, so a
-velocity miss of $c/(8x^2)$, and grows toward a wavelength, where
-`minlam=` is the gate (D7).
-
-**Changed 2026-09-26 08:09 MDT, the first review's 3.2: the branches
-folded, and a quality that is not one for noise.** Tier 1 read the
-causal half alone, so a field on the negative lags only was dropped
-or mispicked, and its quality was the image value at the pick,
-which is one at any pick: a column of the image is a unit cosine in
-$1/c$ for any input, noise included (noise-only pairs read 0.997).
-Tier 1 now transforms the fold of the two branches (Bensen and
-others 2007; sect. 3 item 2), and its quality is the image averaged
-over the frequencies around the pick (sect. 3 item 8): about 0.99 on
-the T1 ridge, 0.15 to 0.43 on noise-only pairs, whose expected level
-is $1/9$. D6's floor stays deferred; the noise floor it would be set
-against is now known.
+Updated 2026-09-26 08:48 MDT
 
 **Changed 2026-09-26 08:27 MDT, the 2026-09-26 review's 4.2 (N7,
 N8): the width's floor never above a cycle, and a column the
@@ -53,6 +24,35 @@ percent at 2 Hz, where a cycle (134 m/s) is inside the fallback's
 early-exit tolerance of 0.4 km/s RMS. A pair of coincident
 stations was skipped without a word; it is now dropped, counted,
 and named (N8).
+
+**Changed 2026-09-26 08:09 MDT, the first review's 3.2: the branches
+folded, and a quality that is not one for noise.** Tier 1 read the
+causal half alone, so a field on the negative lags only was dropped
+or mispicked, and its quality was the image value at the pick,
+which is one at any pick: a column of the image is a unit cosine in
+$1/c$ for any input, noise included (noise-only pairs read 0.997).
+Tier 1 now transforms the fold of the two branches (Bensen and
+others 2007; sect. 3 item 2), and its quality is the image averaged
+over the frequencies around the pick (sect. 3 item 8): about 0.99 on
+the T1 ridge, 0.15 to 0.43 on noise-only pairs, whose expected level
+is $1/9$. D6's floor stays deferred; the noise floor it would be set
+against is now known.
+
+**Changed 2026-09-26 07:56 MDT, the first review's 3.1: tier 1's
+image carries the far-field $\pi/4$.** The causal branch of a
+diffuse-field correlation has the far-field phase $-(kr - \pi/4)$
+(Yao and others 2006; Lin, Moschetti and Ritzwoller 2008; Boschi
+and others 2013), and the image of sect. 3 item 3 modelled it as a
+pure delay, so every tier 1 pick sat $1/(8 r/\lambda)$ above $c(f)$:
+9 percent at $r/\lambda = 1.4$, 3 at 4, 0.2 at 54 (`n07` of the
+2026-09-26 review). The image now carries the term, and T1 and T2
+(sect. 4) read the diffuse-field $J_0$ volume in place of the
+delayed pulse, which had no $\pi/4$ and so agreed with the
+omission. On that volume the picks sit within 0.3 m/s of $c(f)$ at
+$r = 3$ km over 2 to 7 Hz; the residual is the next term of the
+Hankel expansion, a phase of $1/(8x)$ with $x = 2\pi f r / c$, so a
+velocity miss of $c/(8x^2)$, and grows toward a wavelength, where
+`minlam=` is the gate (D7).
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule, with real data holding the veto. **Later
@@ -206,9 +206,12 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 7. **Zero crossings** (diagnostic, Kästle's enumeration as seislib
    does it): the sign changes of $\mathrm{Re}\,S_s$ between `fmin=`
    and `fmax=`, linearly interpolated in frequency; a crossing
-   with a negative left value matches the odd-numbered zeros of
-   $J_0$ and one with a positive left value the even-numbered
-   zeros (first zero numbered one), and each match gives
+   with a positive left value (the curve falling through zero, as
+   $J_0$ does at its first zero) matches the odd-numbered zeros of
+   $J_0$ and one with a negative left value the even-numbered
+   zeros (first zero numbered one; corrected 2026-09-26 to the
+   code, the first review's 3.12, this sentence had them the other
+   way), and each match gives
    $c = 2\pi f r / j_n$ within the search band, with branch index
    $n - k$ for the $k$-th crossing of its kind. $J_0$'s zeros come
    from McMahon's expansion refined by four Newton steps on a series
