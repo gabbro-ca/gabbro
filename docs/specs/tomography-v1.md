@@ -1,5 +1,18 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
+Updated 2026-09-26 08:19 MDT
+
+**Changed 2026-09-26 08:19 MDT, the first review's 3.3.** A cell whose slowness
+came out at or below zero was set to the reference with no word,
+and `hitsout=` still counted its rays as if it were measured: the
+class of error D2 refuses one line earlier. Now stderr says how many
+cells at which frequency, and `hitsout=` holds $-(1 + \text{rays})$
+there (sect. 3 item 4). The default L-curve sweep is now $10^2$ to
+$10^7$ (it was 0.1 to 1000, which D7 found never reaches the
+flagship's corner); `epsmode=` stays `fixed` by default, which is
+the maintainer's. The Fresnel-zone caveat D1 ordered into
+`tools/raytomo/tool.toml` is there.
+
 **Rulings of 2026-09-25 09:04 MDT: D1 to D6 all ruled, all stay
 pinned, none needs code today.** The value is in three couplings
 that were invisible before: D1 to D3 on what the smoothing is
@@ -66,7 +79,8 @@ frequency, the default and seislib's; `median`, the report's
 root of the picked fraction, the report's rule, so sparse
 frequencies are smoothed more; `lcurve`: chosen per frequency,
 below), `corner=` (`triangle` or `curvature`), `epsmin=`,
-`epsmax=`, `neps=` (0.1, 1000, 25: the log-spaced sweep), `ndamp=`
+`epsmax=`, `neps=` ($10^2$, $10^7$, 25: the log-spaced sweep; 0.1
+and 1000 before 2026-09-26), `ndamp=`
 (the norm weight toward the reference, default 0), `niter=` (CGLS
 iterations, 200), `tol=` (the relative residual at which CGLS
 stops, $10^{-8}$), `minrays=` (a frequency with fewer picked pairs
@@ -77,7 +91,8 @@ default).
 Outputs: the map, float, `n1` = x (`o1 = ox + dx/2`, the cell
 centres, unit m), `n2` = y likewise, `n3` = frequency (the input's
 axis 1, copied), phase velocity in m/s. `slowout=`: the same in
-s/m. `hitsout=`: rays per cell, float, the same axes. `resout=`:
+s/m. `hitsout=`: rays per cell, float, the same axes, and
+$-(1 + \text{rays})$ in a cell clamped under sect. 3 item 4. `resout=`:
 float, `n1` = frequency, the RMS traveltime residual after the
 inversion, in seconds, with `n2 = 2` (before, after). `epsout=`:
 the roughness weight used per frequency. `lcurveout=`: under
@@ -120,7 +135,11 @@ $t_k = r_k / c_k$:
    seislib solves with MINRES; CGLS is chosen because it never
    forms $G^\top G$ and stops at `niter=` or when the relative
    residual falls below `tol=`. $s = s_0 + \delta s$, $v = 1/s$,
-   clipped to `vmin=`, `vmax=` when given. A cell no ray crosses
+   clipped to `vmin=`, `vmax=` when given. A cell where
+   $s \le 0$ has no velocity: it is set to $s_0$, stderr says how
+   many such cells at which frequency, and `hitsout=` holds
+   $-(1 + \text{rays})$ there (added 2026-09-26, the first review's
+   3.3; it was set to $s_0$ silently). A cell no ray crosses
    stays at $s_0$ under $\rho = 0$ and is filled by its neighbours
    under $\rho > 0$; `hitsout=` says which is which.
 5. **The weight per frequency** (the report's contribution):
@@ -173,7 +192,13 @@ Numpy constructions from sect. 3, `rtol=1e-6` unless said:
   and said; `vmin=`/`vmax=` clip; a station outside the grid
   refuses; `resout=` before and after equal the numpy residuals;
   the output axes are the cell centres and the input frequency
-  axis.
+  axis. Added 2026-09-26 (the first review's 3.3): two cells where
+  one ray fixes the first and a faster one then needs a negative
+  slowness in the second, under the default `rdamp=0`: stderr says
+  "1 cell at 2.5 Hz", `hitsout=` reads $(2, -2)$, and the cell holds
+  $v_\mathrm{ref}$; and on six stations over 2 km with 15 rays on 24
+  by 24 cells, the default sweep's corner lies above $10^3$, past
+  the old sweep's end (it read 68 there).
 - **R6, the report's additions**: R3 and R4 hold under both
   `reg=` forms; the Laplacian operator is self-adjoint to
   $10^{-12}$ and annihilates a constant; on R3's checkerboard with
@@ -265,6 +290,8 @@ maintainer's and needs no offer.
   2.2$ km wide, comparable to the structure being imaged. A user
   reading a map has no way to tell which regime produced it, so
   this belongs in `tools/raytomo/tool.toml` as well as here.
+  **Done 2026-09-26**: the description states it, with these
+  numbers, and a smoke check holds it there.
 
   *The successor is not ray bending.* Read 2026-09-25: the
   maintainer's own `Meikonal_ant.c` is **eikonal tomography**, not
@@ -342,3 +369,9 @@ maintainer's and needs no offer.
   the two terms and the sweep's defaults hold at any scale; until
   then the flow sets `epsmin=`, `epsmax=` explicitly, and the
   anchors are re-tuned when the change lands. The maintainer's call.
+  **Changed 2026-09-26** (the first review's 3.3, ordered): the
+  default sweep is $10^2$ to $10^7$, bracketing the flagship's
+  corner, so `epsmode=lcurve` with no `epsmin=`, `epsmax=` no
+  longer returns a corner in a range that is all
+  under-regularised. The scaling itself, and `epsmode=`'s default,
+  stay the maintainer's.

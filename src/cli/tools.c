@@ -2562,10 +2562,10 @@ static const gb_param params_raytomo[] = {
     { "corner",    "enum",   "triangle",
       "epsmode=lcurve: triangle, the point farthest from the chord, "
       "or curvature" },
-    { "epsmin",    "float",  "0.1",
-      "epsmode=lcurve: the smallest weight swept" },
-    { "epsmax",    "float",  "1000",
-      "epsmode=lcurve: the largest weight swept" },
+    { "epsmin",    "float",  "100",
+      "epsmode=lcurve: the smallest weight swept, in metres" },
+    { "epsmax",    "float",  "1e7",
+      "epsmode=lcurve: the largest weight swept, in metres" },
     { "neps",      "int",    "25",
       "epsmode=lcurve: weights in the sweep, log-spaced" },
     { "ndamp",     "float",  "0",
@@ -2583,7 +2583,8 @@ static const gb_param params_raytomo[] = {
     { "slowout",   "string", NULL,
       "where to write the slowness map, s/m, the map's axes" },
     { "hitsout",   "string", NULL,
-      "where to write the rays per cell, the map's axes" },
+      "where to write the rays per cell, the map's axes; a cell "
+      "whose slowness was set to the reference holds -(1 + rays)" },
     { "resout",    "string", NULL,
       "where to write the RMS traveltime residual per frequency: n1 "
       "= frequency, n2 = 2 (before, after)" },
@@ -2604,7 +2605,14 @@ static const char desc_raytomo[] =
     "bounding box with a one-cell margin), a station outside the grid\n"
     "refusing the run. Per frequency, every pair with a pick becomes a\n"
     "straight ray between its stations with traveltime distance over\n"
-    "velocity; the ray operator holds the length of the ray in each\n"
+    "velocity. A straight ray is also an infinitely thin one, which\n"
+    "holds only where the Fresnel zone, about sqrt(lambda r / 2), is\n"
+    "small against the cells and the structure: at 0.5 Hz and 1000 m/s\n"
+    "over a 5 km path it is about 2.2 km wide (docs/specs/tomography-v1.md\n"
+    "D1), comparable to what is being imaged, and nothing in the map\n"
+    "says which regime made it; there the roughness term stands in for\n"
+    "the smoothing finite-frequency sensitivity would impose. The ray\n"
+    "operator holds the length of the ray in each\n"
     "cell it crosses, exactly, by the crossing method; the unknown is\n"
     "the slowness perturbation about vref=, the mean (default) or\n"
     "median of that frequency's picks or a velocity, fitted by CGLS on\n"
@@ -2617,13 +2625,19 @@ static const char desc_raytomo[] =
     "of the picked fraction under epsmode=coverage (sparser\n"
     "frequencies smoother), or chosen per frequency under\n"
     "epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=\n"
-    "are each inverted, the misfit and roughness norms drawn as an\n"
+    "(default 1e2 to 1e7, which brackets the corner of the chain's\n"
+    "flagship array; the weight carries units of metres, so the corner\n"
+    "moves with the ray lengths, tomography D7) are each inverted, the\n"
+    "misfit and roughness norms drawn as an\n"
     "L-curve in log-log, and the corner taken by corner=triangle (the\n"
     "point farthest from the chord between the ends) or\n"
     "corner=curvature; epsout= writes the weight used per frequency\n"
     "and lcurveout= the curves. A cell no ray crosses keeps vref=\n"
     "unless the roughness fills it from its neighbours; hitsout=\n"
-    "counts the rays per cell. A frequency with fewer than minrays=\n"
+    "counts the rays per cell. A cell whose slowness comes out at zero\n"
+    "or below has no velocity: it is set to 1/vref, stderr says how\n"
+    "many at which frequency, and hitsout= holds -(1 + its rays) there,\n"
+    "so it cannot pass for a measured cell. A frequency with fewer than minrays=\n"
     "picked pairs is zeros and said on stderr.\n"
     "Output: x on axis 1 and y on axis 2 at the cell centres, frequency\n"
     "on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\n"

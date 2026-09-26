@@ -4185,6 +4185,54 @@ def test_raytomo(build, work):
               np.isclose(eps[0], want0) and (eps[1] == 0.0 or np.isclose(eps[1], want1)),
               repr(eps))
 
+    ## the first review's 3.3: a slowness at or below zero is set to the
+    ## reference, said on stderr and marked in hitsout= as -(1 + rays).
+    ## two cells: ray b, 400 m inside cell 0 alone at 1000 m/s, fixes
+    ## s0 = 1/1000; ray a, 500 m in each at 3000 m/s, then needs
+    ## s1 = (1000/3000 - 0.5)/500 < 0 under the default rdamp=0
+    xa, ya = np.array([0.0, 50.0]), np.array([50.0, 50.0])
+    xb, yb = np.array([1000.0, 450.0]), np.array([50.0, 50.0])
+    cp, pp = rt_write(work, 'clamp', xa, ya, xb, yb, np.array([[3000.0], [1000.0]]),
+                      fo=2.5)
+    ho = work / 'rt_clamp_hits.rsf'
+    p = run(build, 'raytomo', f'pairs={pp}', 'nx=2', 'ny=1', 'dx=500', 'dy=100',
+            'ox=0', 'oy=0', 'minrays=1', f'hitsout={ho}', cp, out=out)
+    check('raytomo 3.3 runs on a model that goes negative', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('raytomo 3.3 a clamped cell is said on stderr, with its count and frequency',
+              '1 cell at 2.5 Hz' in p.stderr, p.stderr[-300:])
+        hits = read_output(ho).reshape(-1)
+        check('raytomo 3.3 hitsout= marks the clamped cell as -(1 + rays)',
+              np.array_equal(hits, [2.0, -2.0]), repr(hits))
+        check('raytomo 3.3 the clamped cell holds the reference velocity',
+              np.isclose(read_output(out).reshape(-1)[1], 2000.0), repr(read_output(out)))
+    ## the default L-curve sweep brackets the flagship's 1e2 to 1e7 (tomography
+    ## D7): six stations over 2 km, 15 rays, 24 by 24 cells, a 10 percent bump
+    ## and 1 percent traveltime noise, whose corner lies above 1e3, past the
+    ## old default sweep's end
+    rng = np.random.default_rng(7)
+    xy = rng.random((6, 2)) * 2000.0
+    ia, ib = np.triu_indices(6, 1)
+    xa, ya, xb, yb = xy[ia, 0], xy[ia, 1], xy[ib, 0], xy[ib, 1]
+    nx = ny = 24
+    dx = (xy[:, 0].max() - xy[:, 0].min()) / (nx - 2)
+    dy = (xy[:, 1].max() - xy[:, 1].min()) / (ny - 2)
+    ox, oy = xy[:, 0].min() - dx, xy[:, 1].min() - dy
+    X, Y = np.meshgrid(ox + dx * (np.arange(nx) + 0.5), oy + dy * (np.arange(ny) + 0.5))
+    vt = 1500.0 * (1.0 + 0.1 * np.exp(-((X - 1000.0) ** 2 + (Y - 1000.0) ** 2) / (2 * 500.0 ** 2)))
+    G = rt.ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
+    tt = rt_dense(G, len(xa), nx * ny) @ (1.0 / vt).ravel()
+    tt = tt * (1.0 + 0.01 * rng.standard_normal(len(tt)))
+    cp, pp = rt_write(work, 'lcdef', xa, ya, xb, yb, (np.hypot(xb - xa, yb - ya) / tt)[:, None])
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', 'epsmode=lcurve',
+            f'epsout={eo}', cp, out=out)
+    check('raytomo 3.3 epsmode=lcurve runs on its default sweep', p.returncode == 0,
+          p.stderr[-300:])
+    if p.returncode == 0:
+        eps = float(read_output(eo).reshape(-1)[0])
+        check('raytomo 3.3 the default sweep reaches a corner above 1e3, inside 1e2 to 1e7',
+              1e3 < eps < 1e7, f'eps {eps}')
+
 
 def main():
     ap = argparse.ArgumentParser()

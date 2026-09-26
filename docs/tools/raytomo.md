@@ -19,7 +19,14 @@ dx= by dy= metres from the edges ox=, oy= (defaults: the stations'
 bounding box with a one-cell margin), a station outside the grid
 refusing the run. Per frequency, every pair with a pick becomes a
 straight ray between its stations with traveltime distance over
-velocity; the ray operator holds the length of the ray in each
+velocity. A straight ray is also an infinitely thin one, which
+holds only where the Fresnel zone, about sqrt(lambda r / 2), is
+small against the cells and the structure: at 0.5 Hz and 1000 m/s
+over a 5 km path it is about 2.2 km wide (docs/specs/tomography-v1.md
+D1), comparable to what is being imaged, and nothing in the map
+says which regime made it; there the roughness term stands in for
+the smoothing finite-frequency sensitivity would impose. The ray
+operator holds the length of the ray in each
 cell it crosses, exactly, by the crossing method; the unknown is
 the slowness perturbation about vref=, the mean (default) or
 median of that frequency's picks or a velocity, fitted by CGLS on
@@ -32,13 +39,19 @@ weight is rdamp= under epsmode=fixed, rdamp= over the square root
 of the picked fraction under epsmode=coverage (sparser
 frequencies smoother), or chosen per frequency under
 epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=
-are each inverted, the misfit and roughness norms drawn as an
+(default 1e2 to 1e7, which brackets the corner of the chain's
+flagship array; the weight carries units of metres, so the corner
+moves with the ray lengths, tomography D7) are each inverted, the
+misfit and roughness norms drawn as an
 L-curve in log-log, and the corner taken by corner=triangle (the
 point farthest from the chord between the ends) or
 corner=curvature; epsout= writes the weight used per frequency
 and lcurveout= the curves. A cell no ray crosses keeps vref=
 unless the roughness fills it from its neighbours; hitsout=
-counts the rays per cell. A frequency with fewer than minrays=
+counts the rays per cell. A cell whose slowness comes out at zero
+or below has no velocity: it is set to 1/vref, stderr says how
+many at which frequency, and hitsout= holds -(1 + its rays) there,
+so it cannot pass for a measured cell. A frequency with fewer than minrays=
 picked pairs is zeros and said on stderr.
 Output: x on axis 1 and y on axis 2 at the cell centres, frequency
 on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when
@@ -69,8 +82,8 @@ data only.
 | `rdamp=` | float | 0 | the roughness weight, in metres; under epsmode=coverage the base weight |
 | `epsmode=` | enum | fixed | fixed uses rdamp=; coverage scales it by the picked fraction; lcurve picks it per frequency at the L-curve corner |
 | `corner=` | enum | triangle | epsmode=lcurve: triangle, the point farthest from the chord, or curvature |
-| `epsmin=` | float | 0.1 | epsmode=lcurve: the smallest weight swept |
-| `epsmax=` | float | 1000 | epsmode=lcurve: the largest weight swept |
+| `epsmin=` | float | 100 | epsmode=lcurve: the smallest weight swept, in metres |
+| `epsmax=` | float | 1e7 | epsmode=lcurve: the largest weight swept, in metres |
 | `neps=` | int | 25 | epsmode=lcurve: weights in the sweep, log-spaced |
 | `ndamp=` | float | 0 | the norm weight on the slowness perturbation, in metres |
 | `niter=` | int | 200 | CGLS iterations at most |
@@ -79,7 +92,7 @@ data only.
 | `vmin=` | float | off | a floor on the output velocity, m/s |
 | `vmax=` | float | off | a ceiling on the output velocity, m/s |
 | `slowout=` | string | `-` | where to write the slowness map, s/m, the map's axes |
-| `hitsout=` | string | `-` | where to write the rays per cell, the map's axes |
+| `hitsout=` | string | `-` | where to write the rays per cell, the map's axes; a cell whose slowness was set to the reference holds -(1 + rays) |
 | `resout=` | string | `-` | where to write the RMS traveltime residual per frequency: n1 = frequency, n2 = 2 (before, after) |
 | `epsout=` | string | `-` | where to write the roughness weight used per frequency: n1 = frequency |
 | `lcurveout=` | string | `-` | epsmode=lcurve: where to write the curves: n1 = 2 (log10 misfit, log10 roughness), n2 = neps, n3 = frequency |

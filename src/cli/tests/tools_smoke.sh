@@ -2273,6 +2273,11 @@ check "raytomo refuses a station outside the grid" "1" \
 else
     skips=$((skips + 3))
 fi
+# a straight ray is a thin one too, and the description says where
+# that fails, as tomography-v1.md D1 ordered; the registry answers
+# without python.
+check "raytomo's description states the Fresnel-zone limit of straight rays" "1" \
+    "$("$GB"raytomo --describe | grep -c 'the Fresnel zone, about sqrt(lambda r / 2)')"
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \
