@@ -5,6 +5,8 @@
 **Deciders:** aaronjgirard
 **Related:** ADR 0004 (flow engine), `docs/specs/rsf-v1.md`
 
+Updated 2026-09-26 07:23 MDT
+
 ## Context
 
 `PLAN.md` sect. 11 item 9 asks: *is bit-compatible RSF output with m8r a
@@ -61,8 +63,12 @@ eight per line with a trailing space before each newline, matching m8r's
 layout so that diffs between the two align. Byte identity is not claimed
 for this format, for the same precision reason.
 
-gabbro does not emit an m8r-style history line. Provenance is recorded
-in gabbro's own keys and in `.prov.json` (`PLAN.md` sect. 6.7).
+gabbro does not emit an m8r-style history line (a prose command line
+with a timestamp whose tokens parse as bindings). It emits its own
+stamp, one prose line per tool that no reader parses as a binding
+and that carries nothing from a clock (the amendment below;
+`docs/specs/rsf-v1.md`, the gabbro history line). Provenance is
+recorded in that stamp and in `.prov.json` (`PLAN.md` sect. 6.7).
 
 ## Why
 
@@ -94,10 +100,12 @@ upstream of us and nothing we write can recover it.
 - The Phase 1 writer needs a shortest-round-trip float formatter. In C99
   this is not free; `%.17g` plus a trim loop is the fallback, and the
   choice is an implementation detail behind one function.
-- A parity test asserts that `sfin` and `sfattr` agree with `gbin` and
-  `gbattr` on every file gabbro writes. Per `PLAN.md` sect. 5.5 these
-  are `@pytest.mark.parity`, local-only, never in CI, no committed
-  fixtures.
+- A parity check asserts that `sfin` and `sfattr` agree with `gbin`
+  and `gbattr` on every file gabbro writes. Per `PLAN.md` sect. 5.5
+  it is local-only, never in CI, with no committed fixtures: the
+  check is `scripts/parity_in.py` against the local corpus, and the
+  committed texts of `tests/io/golden.py` pin what `gbin` prints
+  (there is no pytest marker; the tree carries no pytest suite).
 - The Phase 1 exit criterion is unchanged. "`gbin` output agrees with
   `sfin` on 100% of the corpus" is a read-side criterion and is
   unaffected by this decision.

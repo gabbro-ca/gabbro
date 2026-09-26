@@ -7,6 +7,8 @@
 behaviour), ADR 0006, ADR 0009, `docs/getting-started.md` (the
 layout table), PLAN.md sect. 5.2, sect. 6.4
 
+Updated 2026-09-26 07:23 MDT
+
 ## Context
 
 An rsf file is a header and a binary, and `in=` says where the
@@ -102,8 +104,12 @@ engine), with one knob and one variable:
   until scratch is purged; move it to another machine and `pack=y`
   or a re-run is the answer. The self-contained file is one option
   away by design.
-- `myhome` is a reserved first segment under the root; no absolute
-  path can produce it, so the inverse is never ambiguous.
+- `myhome` is a reserved first segment under the root. A header under
+  the user's home produces it, and so would a header under a real
+  top-level directory of that name (`/myhome/x.rsf`), whose mirror
+  the inverse would read back as `$HOME/x.rsf`: that one path is the
+  ambiguity, documented rather than prevented (the first review of
+  2026-09-25, sect. 5); no site with a `/myhome` is known.
 - Every test harness that writes a named output sets a scratch
   `GB_DATAPATH`; the synthetic corpus asks for `binary='beside'`
   because the golden texts pin `in="<name>@"`.

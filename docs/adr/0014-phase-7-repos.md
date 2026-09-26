@@ -6,6 +6,8 @@
 **Related:** ADR 0002 (package naming), `docs/phase-7-handoff.md`
 sect. 2, `docs/design/passive-suite.md` sect. 3, PLAN.md sect. 5.4
 
+Updated 2026-09-26 07:23 MDT
+
 ## Context
 
 Phase 7's kernels live outside the core repo (PLAN sect. 5.4): the
@@ -56,8 +58,12 @@ fourth repo and a second version axis per sibling.
   disturb the siblings' calling convention. The trigger for
   revisiting is real cross-repo tooling churn, not anticipation of
   it.
-- A tooling fix is a core commit plus pin bumps in the siblings; a
-  sibling cannot silently run stale gates, but it also does not
-  pick up fixes until bumped.
+- A tooling fix is a core commit plus pin bumps in the siblings. A
+  sibling runs the gates of the core at its pin, and every sibling
+  job prints the sha the pin resolved to (`git -C build-core
+  rev-parse HEAD`), so which core it ran at is in the log: a moved
+  tag is visible, not prevented (the 2026-09-26 review, c04; a sha
+  beside the tag is a pending ruling). A sibling does not pick up
+  fixes until bumped.
 - The org-level self-hosted runners serve the sibling repos' ci
   as-is; jobs pin by the same labels core's ci uses.

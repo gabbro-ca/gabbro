@@ -5,6 +5,8 @@
 **Deciders:** aaronjgirard
 **Related:** ADR 0002 (package naming)
 
+Updated 2026-09-26 07:23 MDT
+
 ## Context
 
 `PLAN.md` sect. 11 item 6 asks whether we support Windows, noting that
@@ -60,6 +62,22 @@ This supersedes the "Windows is best-effort" line in `PLAN.md` sect.
   than implying broader support.
 - Reopening trigger: a named user with a funded need, or a contributor
   who brings both the shim and a commitment to maintain the CI job.
+
+## Amendment, 2026-09-26: what ci exercises today
+
+The first review of 2026-09-25 (sect. 5) held this ADR to `ci.yml`.
+What runs: the C core on three self-hosted linux legs (ubuntu24 with
+gcc 13, rocky9 with gcc 11, rhel8 with gcc 8.5 and glibc 2.28, which
+is the `manylinux_2_28` floor named above) and on macOS arm64 with
+clang, every leg warnings as errors. What does not: no aarch64 linux
+leg exists, so that platform is a target and not a tested one; and
+no job builds a wheel with `cibuildwheel` or anything else. The
+python distribution is pure (ADR 0009), one `py3-none-any` wheel
+that `pip wheel .` builds from `pyproject.toml`, so `cibuildwheel`
+has nothing to do here; the C tools are installed by `make install`
+or `cmake --install`, not shipped in a wheel. The three platforms
+stand as the support statement; the tested set is the four legs
+above.
 
 ## Amendment, 2026-09-11: notebook first, native Windows later
 
