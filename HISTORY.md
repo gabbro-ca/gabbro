@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
 - `daf3d53` (2026-09-26) docs: PLAN.md sect. 6.7's sketch points at the normative sidecar schema
 - `104e3ce` (2026-09-26) segy: a word float32 cannot hold exactly is refused, never rounded
 - `22ea673` (2026-09-26) fft3: a zero centred origin is written as 0, never -0

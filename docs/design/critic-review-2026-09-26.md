@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 07:20 MDT
+Updated 2026-09-26 07:39 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,62 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26, merge 80db8e5 (branch `fix-core-residue`).** Review
+4.11's S3 and the first review's sect. 5 IBM and PLAN 6.7 items:
+LANDED. `fft3 shift=y` writes a zero centred origin as `0`, never
+`-0` (a smoke check, failing first); `ibm_to_ieee` refuses a word
+float32 cannot hold exactly, where it had rounded 22 of 36 words
+probed in the subnormal band silently, and `segy-v1.md` states the
+band (`test_ibm_edges`, failing first); PLAN.md sect. 6.7's sketch
+carries a dated note sending a reader to `gabbro-prov-1.md`.
+
+**2026-09-26, merge 9db88ff (branch `fix-io`), the I/O boundary.**
+Review 3.10 to 3.12 (U12, U13, U15 to U20, U24), 5.1's spec and
+stderr sentence, 5.2 (F2 to F6, F10), 5.3 (F7 to F9), 5.4's python
+side (F11, F13, F14, F15), 5.6 (d01, d04, d05, c03 and c04's print),
+5.7 (p03), 5.8 (c01, c02), 5.9 (g01 to g05), and the first review's
+4.3, 4.9's python items, sect. 5's gates (PLAN 7.4 gates 1 and 3
+added, `reuse lint` and `check_licenses.py`, each loud when its tool
+is absent), the `seislib` and `pickdisp` provenance entries, the
+third-reader message, the licence texts in both installs and the
+wheel, the setuptools pin, and the stale claims (ADR 0006, 0007,
+0013, 0014; README; CONTRIBUTING): LANDED. The implementer was cut
+off by a rate limit after item 5; packaging and the documentation
+claims were finished by the coordinator, and `PROVENANCE.md`'s new
+per-tool lines were regenerated to quote each tool's own header and
+tool.toml references instead of asserting that nothing was
+consulted. Meeting the libgb branch, the python reader moved to the
+C rules on counts (`n1=+3`), integer `esize` (`0`, `-4`) and history
+lines (a line binds only when it opens with `key=`); crosscheck
+agrees on all 56 hostile cases (316 checks) and `rsf-v1.md` carries
+one merged list of reader rules. After the merge, on `main`, every
+suite and gate passes.
+
+Corrections to the review, found while landing it:
+
+- **5.8 called the adversarial mutant step sound.** It was not: a run
+  that died before any scenario (a misspelled engine) printed "ok:
+  rejected, every scenario". The step now requires the suite's own
+  summary with every scenario failed; c01 runs all three mutant
+  steps from `ci.yml` as written, with a misspelled engine (must be
+  red) and the real mutant (must be green).
+- **5.9's g01, second half, is withdrawn.** It said the m8r gate would
+  flag an `sf_` identifier of our own as a false positive; flagging
+  one is the gate's purpose. The gate as broadened on the branch did
+  fail the tree on the project's own names (`rsf_shape`, the SEG-Y
+  mnemonics `sfs` and `sfe`); it now fails on identifier patterns
+  with each of our own names allowlisted beside its reason, and
+  prints the words Madagascar, m8r and ahay as review notes that do
+  not fail (PLAN.md sect. 7.4 gate 6).
+- **u18 and c01 re-implemented the old gates** instead of running the
+  new ones, so neither could pass after a fix. Both now exercise the
+  gate itself. u18 mutates the tool's first numeric parameter in all
+  53 examples through `scripts/test_examples.py`: none still passes,
+  nine are exempt by construction, each with its reason, and `mask`'s
+  example now shows its inclusive bound.
+- **e16's script crashed on the refusal it asked for**; it now
+  reports it.
 
 **2026-09-26, the engine merge (branch `fix-engine`).** Review 1.1
 (E1 to E7), 1.2 (E10 to E12), 1.3 (E13), 1.5 (E15), 1.6 (E16), 1.7
