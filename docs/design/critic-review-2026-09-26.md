@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 15:48 MDT
+Updated 2026-09-26 15:57 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,27 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26 15:57 MDT, merge d931cd0 (branch `stream-tools`), ruling 5.**
+`clip` (915d5ec) and `gain` (033ff07) stream a chunk of 65536 samples
+at a time; `agc` (f257c9e) a block of traces, or with a window past
+axis 1 a sliding slab of the last `rectk` slabs and their prefix sums;
+`eventmask` (00909c6) a window at a time, a seekable file read twice
+per window a block of traces each time, a pipe one window held;
+`deburst` (e687dc5) a block of traces. None needs a statistic over the
+whole input, so nothing is approximated, and each tool.toml says what
+it now holds. Against the tools before, compared by exit status,
+stdout, stderr and every output at 1, 3 and 7 threads over 28 inputs
+and six modes: identical in 1512 to 2412 cases per tool, bar
+`eventmask`'s unwritable `maskout=`, now refused before any output;
+a short pipe now carries the blocks that arrived before the refusal,
+as `bandpass` and `scale` do, and a named output is still discarded.
+Under a 4 GB cap an 8 GB declared pipe ran out of memory in all five
+and now runs in 3 to 75 MB; `eventmask` on a pipe whose one window is
+the whole input still holds it. Tests: six memory checks in
+`tools_smoke` (758 checks), each failing on the old tool. After the
+merge, on `main` with OpenMP: `make check`, cmake with ctest, u18,
+t01 to t11, u09, u10, u22 and the OpenMP determinism script pass.
 
 **2026-09-26 15:48 MDT, the follow-ups after the response
 (`docs/design/reviews/2026-09-26-internal-response.md` sect. 6).**
@@ -545,7 +566,7 @@ are recorded here as given, with what follows from each.
 | 2 | E14, a header moved to another directory | `--remove` indexes every header's `in=` under the current working tree first and prints what would go, and deletes only with `--yes`; a binary any readable header names is never removed | RULED; LANDED (cb83aba) |
 | 3 | E19, `gb plan` writes files | amend the rule to name the cache directory as the one exception, and keep absorbing (the maintainer's clarification: the recommendation taken) | RULED; LANDED (f6d1e99) |
 | 4 | E25, the worker re-globs `f.fetch` | the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ | RULED; LANDED (15d2ac0) |
-| 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites queued in that order |
+| 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites LANDED (merge d931cd0) |
 | 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED; LANDED (cafaec3) |
 | 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED; LANDED (bf4ef5d) |
 | 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED; LANDED (561130a) |
