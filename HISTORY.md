@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `967e94f` (2026-09-26) clean: never walk into a subdirectory that holds another flow
 - `725d6fe` (2026-09-26) flow: a path the action reads inside the flow's tree keys relatively
 - `f6d1e99` (2026-09-26) docs: gb plan may write the work directory's cache and nothing else
 - `15d2ac0` (2026-09-26) slurm: the job manifest carries the planned inputs, and the worker holds the task to them

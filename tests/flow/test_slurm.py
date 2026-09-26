@@ -1114,6 +1114,20 @@ def body(root):
         check('status shows the queued loner with its reason',
               line_of(out, 'lone').startswith('pending') and
               'Priority' in line_of(out, 'lone'), out)
+
+        ## neither USER nor LOGNAME set (a cron job, a bare container):
+        ## the queue is read for the process's own user, from its
+        ## passwd entry, never for an empty name.
+        import pwd
+        me = pwd.getpwuid(os.getuid()).pw_name
+        with env_of({k: v for k, v in os.environ.items()
+                     if k not in ('USER', 'LOGNAME')}):
+            rc, bare = gb('status')
+        asked = calls(stub, 'squeue')[-1] if calls(stub, 'squeue') else ''
+        check('without USER or LOGNAME squeue is asked for the process\'s '
+              'user', f' -u {me} ' in f' {asked} ', asked)
+        check('and the queued loner still reads pending',
+              line_of(bare, 'lone').startswith('pending'), bare)
         check('status shows where an element ran',
               'n1' in line_of(out, 'w-0'), out)
         check('status sums it up', '4 done, 1 pending, 1 failed' in out, out)
@@ -1209,6 +1223,37 @@ def body(root):
           (suggest_time(100), suggest_time(400), suggest_time(3700)) ==
           ('00:05:00', '00:10:00', '01:33:00'),
           repr((suggest_time(100), suggest_time(400), suggest_time(3700))))
+
+    ## a cancelled array's elements come back from sacct as one
+    ## compressed row, 66_[0,2-3%2]: its index list, ranges and
+    ## %throttle are expanded into the elements, which then read as
+    ## the failures they are, not unknown.
+    from gabbro.flow.slurm import expand_ids
+    check('a compressed array row expands into its elements',
+          expand_ids('66_[0,2-3%2]') == ['66_0', '66_2', '66_3']
+          and expand_ids('7_[4]') == ['7_4']
+          and expand_ids('7_[1-5:2]') == ['7_1', '7_3', '7_5']
+          and expand_ids('66_3') == ['66_3'] and expand_ids('81') == ['81'],
+          repr([expand_ids(j) for j in ('66_[0,2-3%2]', '7_[4]',
+                                        '7_[1-5:2]')]))
+    work, flowfile = map_dir(root, 'compressed')
+    stub = stub_bin(work)
+    with env_of({**os.environ,
+                 'PATH': f'{stub}:{os.environ.get("PATH", "")}'}):
+        flow = load_flow(flowfile, '.gabbro')
+        ids  = SlurmArrayExecutor(flow, flowfile,
+                                  sbatch=str(stub / 'sbatch'),
+                                  scancel=str(stub / 'scancel')).submit()
+        base = ids['w-0'].split('_')[0]
+        (stub / 'sacct.out').write_text(
+            f'{base}_[0,2-3%2]|CANCELLED by 1000|0:0|00:00:00||None '
+            f'assigned\n'
+            f'{base}_1|CANCELLED by 1000|0:0|00:00:04||n1\n')
+        rc, out = gb('status')
+        for i in range(4):
+            check(f'the compressed row\'s element w-{i} reads failed',
+                  line_of(out, f'w-{i}').startswith('failed')
+                  and 'cancelled' in line_of(out, f'w-{i}'), out)
 
     print(f'slurm: {checks} checks, {len(fails)} failed')
     return 1 if fails else 0

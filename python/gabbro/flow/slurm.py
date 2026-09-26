@@ -76,6 +76,7 @@ the allocation. Step ids and hosts ride into the sidecars.
 import argparse
 import json
 import os
+import pwd
 import re
 import shlex
 import shutil
@@ -143,6 +144,45 @@ def rss_mb(text):
     return round(val * (unit if unit is not None else 1.0), 2)
 
 
+## sacct's compressed array row: 66_[0,2-3%2], a step suffix after it
+_ARRAY_ROW = re.compile(r'^(\d+)_\[([^\]]*)\](.*)$')
+
+
+def expand_ids(jobid):
+    '''the element ids of sacct's compressed array row: 66_[0,2-3%2]
+    is 66_0, 66_2 and 66_3 (an index list of numbers and ranges, a
+    range's :step honoured, the %throttle dropped), as sacct reports
+    the pending or cancelled elements of an array in one row. any
+    other id is itself.'''
+    m = _ARRAY_ROW.match(jobid)
+    if m is None:
+        return [jobid]
+    base, spec, tail = m.groups()
+    out = []
+    for part in spec.split('%')[0].split(','):
+        rng, _, step = part.strip().partition(':')
+        lo, _, hi = rng.partition('-')
+        try:
+            a, b, k = int(lo), int(hi or lo), int(step or 1)
+        except ValueError:
+            return [jobid]
+        out.extend(f'{base}_{i}{tail}' for i in range(a, b + 1, max(1, k)))
+    return out or [jobid]
+
+
+def queue_user():
+    '''the user whose jobs squeue lists: USER or LOGNAME, as a login
+    shell sets them, else the process's own passwd entry, so a cron
+    job or a bare container with neither set still reads its queue.'''
+    user = os.environ.get('USER') or os.environ.get('LOGNAME')
+    if user:
+        return user
+    try:
+        return pwd.getpwuid(os.getuid()).pw_name
+    except KeyError:
+        return ''
+
+
 def queue_state(jobids, sacct='sacct', squeue='squeue'):
     '''what slurm knows about these jobs: {jobid: {state, reason,
     exit, elapsed, max_rss_mb, node}}, sacct for the history and
@@ -164,7 +204,8 @@ def queue_state(jobids, sacct='sacct', squeue='squeue'):
         for line in p.stdout.splitlines():
             f = line.split('|')
             if len(f) >= 6:
-                rows[f[0]] = f
+                for jid in expand_ids(f[0]):
+                    rows[jid] = [jid] + f[1:]
         for j in ids:
             ## the peak lives on the steps (.batch, or the step
             ## itself), the state on the job row.
@@ -179,8 +220,7 @@ def queue_state(jobids, sacct='sacct', squeue='squeue'):
                 d.update(state=main[1].split()[0], exit=main[2],
                          elapsed=main[3], node=main[5], reason='')
             info[j] = d
-    user = os.environ.get('USER') or os.environ.get('LOGNAME') or ''
-    p = subprocess.run([squeue, '-h', '-r', '-u', user,
+    p = subprocess.run([squeue, '-h', '-r', '-u', queue_user(),
                         '-o', '%i|%T|%M|%R'],
                        capture_output=True, text=True)
     if p.returncode == 0:
