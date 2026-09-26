@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-09-01
+**Updated:** 2026-09-26 04:05 MDT
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5, sect. 8 (Phase 4), sect. 11 item 10,
 `docs/phase-4-handoff.md` sect. 5, ADR 0008, ADR 0010
@@ -98,3 +99,21 @@ the explicit `--requeue`), `PreemptMode=REQUEUE`. Array chunking at
 - The worker re-imports the flow file on the compute node, so the
   flow file and its inputs must be visible from the nodes, which is
   the normal shape of a cluster flow directory.
+
+## Amendment, 2026-09-26: a trusted input the worker read afresh
+
+The driver keys a trusted input (`f.fetch`, `--trust-inputs`) by the
+digest it recorded at first sight and never re-reads it; the worker
+keys the same task from a private empty cache, which reads the file.
+A trusted input replaced on disk therefore gave the worker a key the
+driver never computed, the record was absorbed under that key and
+never matched, and every `gb run --executor slurm` resubmitted the
+task until `--verify=hash` (review 2026-09-26, 1.3). Absorption now
+compares a verified record's parts with the driver's own: when they
+differ in nothing but a trusted input's digest, the driver adopts the
+worker's digest as that input's fingerprint (the one re-read trust
+permits, the same `--verify=hash` would have made) and stores the
+record under the key it then computes, which is the worker's. Any
+other difference leaves the record under the worker's key, a miss
+and a rebuild, as before. The worker still keys before it executes
+and still never opens `cache.db`.

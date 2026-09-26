@@ -56,7 +56,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import keys
-from .cache import Cache, digester
+from .cache import Cache, digester, rsf_binary
 
 
 class FlowError(ValueError):
@@ -792,9 +792,65 @@ class Flow:
 
         return None, parts
 
+    def _reconcile(self, name, key, parts):
+        '''a pending record against the driver's own view of the task
+        (review 2026-09-26, 1.3). a trusted input is never re-read
+        here: the driver keys it by the digest it recorded at first
+        sight. the sbatch worker keys it from a private empty cache,
+        which reads the file, so an input replaced on disk gives the
+        worker a key the driver never computes, and the driver
+        resubmits the task on every run until --verify=hash. when the
+        record's parts differ from the driver's in nothing but a
+        trusted input's digest, the driver adopts the worker's digest
+        as that input's fingerprint (the one re-read trust permits,
+        which --verify=hash would have made) and stores the record
+        under the key it then computes, which is the worker's. any
+        other difference leaves the record as the worker wrote it,
+        which is a miss and a rebuild, as before.'''
+        task = self.by_name.get(name)
+        if task is None or not isinstance(parts, dict):
+            return key, parts
+        try:
+            mine = self._parts(task, 'stat')
+        except (FileNotFoundError, FlowError):
+            return key, parts
+        theirs = parts.get('inputs')
+        if not (isinstance(theirs, list) and len(theirs) == len(task.inputs)
+                and {k for k in set(mine) | set(parts)
+                     if mine.get(k) != parts.get(k)} == {'inputs'}):
+            return key, parts
+        for path, have, want in zip(task.inputs, mine['inputs'], theirs):
+            if have == want:
+                continue
+            if path not in self.trusted and path not in self.trusted_stat:
+                return key, parts
+            if not self._adopt(path, want):
+                return key, parts
+        self.cache.forget()
+        mine = self._parts(task, 'stat')
+        if mine != parts:
+            return key, parts
+        return self._key(mine), mine
+
+    def _adopt(self, path, digest):
+        '''a worker's digest of a trusted input becomes the driver's
+        fingerprint of it: the header's, and its binary's when the
+        digest carries one. False when the shape does not fit.'''
+        side  = rsf_binary(path)
+        halves = str(digest).split('+')
+        files  = [path] + ([str(side)] if side is not None else [])
+        if len(halves) != len(files):
+            return False
+        try:
+            for f, d in zip(files, halves):
+                self.cache.remember(f, d)
+        except OSError:
+            return False
+        return True
+
     def plan(self, verify='stat'):
         '''[(task, needs_rebuild, reason)] in dependency order.'''
-        self.cache.absorb_pending()
+        self.cache.absorb_pending(self._reconcile)
         self.cache.forget()
         out, will_rebuild = [], set()
         for t in self._toposort():
@@ -815,7 +871,7 @@ class Flow:
         if name not in self.by_name:
             return f'no task named {name}'
 
-        self.cache.absorb_pending()
+        self.cache.absorb_pending(self._reconcile)
         reasons, will_rebuild = {}, set()
         for t in self._toposort():
             r = self._reason(t, will_rebuild, verify)
@@ -904,7 +960,7 @@ class Flow:
         which is the cluster executors' case (slurm allocates cards
         itself) and the pure-action flows'.
         '''
-        self.cache.absorb_pending()
+        self.cache.absorb_pending(self._reconcile)
         if jobs is None:
             jobs = getattr(executor, 'jobs', 1)
         tokens = self._gpu_tokens(executor, gpus)

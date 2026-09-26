@@ -188,6 +188,35 @@ echo $((n + 1)) > "$dir/count"
 echo "$n"
 '''
 
+## an sbatch that runs the job script to completion before it hands
+## back the jobid, so a worker's record is on disk when submit returns.
+SBATCH_RUN_STUB = '''#!/bin/sh
+dir=$(dirname "$0")
+n=$(cat "$dir/count" 2>/dev/null || echo 100)
+echo "$@" >> "$dir/sbatch.calls"
+echo $((n + 1)) > "$dir/count"
+for last; do :; done
+sh "$last" > "$dir/job.$n.log" 2>&1
+echo "$n"
+'''
+
+## a trusted raw input (f.fetch), for the key the worker takes of it.
+TRUSTFLOW = '''
+from pathlib import Path
+from gabbro.flow import Task
+
+
+def act(inputs, output, params):
+    Path(output).write_text(Path(inputs[0]).read_text() + '|'
+                            + str(params['v']))
+
+
+def build(f):
+    raw = f.fetch('raw.txt')
+    f.add(Task(name='t', tool='py', inputs=[raw], output='out.txt',
+               params={'v': %d}, action=act))
+'''
+
 SCANCEL_STUB = '''#!/bin/sh
 echo "$@" >> "$(dirname "$0")/scancel.calls"
 '''
@@ -243,8 +272,8 @@ def stub_bin(root):
     d = root / 'stub-bin'
     d.mkdir(parents=True)
     for name, text in (('sbatch', SBATCH_STUB), ('scancel', SCANCEL_STUB),
-                       ('srun', SRUN_STUB), ('sacct', SACCT_STUB),
-                       ('squeue', SQUEUE_STUB)):
+                       ('sbatch-run', SBATCH_RUN_STUB), ('srun', SRUN_STUB),
+                       ('sacct', SACCT_STUB), ('squeue', SQUEUE_STUB)):
         p = d / name
         p.write_text(text)
         p.chmod(0o755)
@@ -429,6 +458,51 @@ def body(root):
     check('the streamed record reads as up to date',
           not any(need for _, need, _ in flow.plan()),
           repr([(t.name, r) for t, need, r in flow.plan() if need]))
+
+    ## a trusted input replaced on disk (review 2026-09-26, 1.3): the
+    ## driver keys it by the digest it recorded at first sight, the
+    ## worker by reading the file, and the record landed under a key
+    ## the driver never computed, so every gb run --executor slurm
+    ## resubmitted the task. the driver now adopts the worker's digest
+    ## of a trusted input when the record differs in nothing else.
+    work = root / 'trusted'
+    work.mkdir()
+    os.chdir(work)
+    stub = stub_bin(work)
+    (work / 'raw.txt').write_text('version A\n')
+    trustfile = work / 'flow.py'
+    trustfile.write_text(TRUSTFLOW % 1)
+    env = {**os.environ, 'PYTHONPATH': str(HERE.parent.parent / 'python')}
+    with env_of(env):
+        flow = load_flow(trustfile, '.gabbro')
+        flow.run()                              # records the trusted digest
+        (work / 'raw.txt').write_text('version B, longer\n')
+        trustfile.write_text(TRUSTFLOW % 2)     # a param edit: a rebuild
+        flow = load_flow(trustfile, '.gabbro')
+        ids  = SlurmSubmitExecutor(flow, trustfile,
+                                   sbatch=str(stub / 'sbatch-run'),
+                                   scancel=str(stub / 'scancel')).submit()
+        check('the replaced trusted input is submitted once',
+              sorted(ids) == ['t'], repr(ids))
+        check('the worker ran the task on the new content',
+              (work / 'out.txt').read_text() == 'version B, longer\n|2',
+              repr((work / 'out.txt').read_text() if
+                   (work / 'out.txt').exists() else None))
+        flow = load_flow(trustfile, '.gabbro')
+        stale = {t.name for t, need, _ in flow.plan() if need}
+        check('the driver absorbs the record under its own key',
+              stale == set(), repr(stale))
+        from gabbro.flow import Cache
+        probe = Cache(work / 'probe.db')
+        check('the trusted fingerprint now carries the worker\'s digest',
+              flow.cache.content_hash(str(work / 'raw.txt'), verify='trust')
+              == probe.content_hash(str(work / 'raw.txt'), verify='hash'))
+        again = SlurmSubmitExecutor(flow, trustfile,
+                                    sbatch=str(stub / 'sbatch-run'),
+                                    scancel=str(stub / 'scancel')).submit()
+        check('a second gb run submits nothing', again == {}, repr(again))
+        check('verify=hash agrees',
+              not any(need for _, need, _ in flow.plan(verify='hash')))
 
     ## ---- the array executor ---------------------------------------
 
