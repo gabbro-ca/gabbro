@@ -65,17 +65,14 @@ is the same one, and do not reach for whichever curve is
 nearest to hand. Per pair
 with distance r between dmin= and dmax=, the correlation is muted
 inside |lag| < r/vfmax= with a cosine roll-on of mute= times that
-length, its two branches are folded, the causal and the
-time-reversed acausal averaged (Bensen and others 2007), so a field
-on either branch or on one alone is read, the folded trace is
-padded to pad= and transformed, and the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on nv=
-velocities from vmin= to vmax= and the frequency grid fmin= to
-fmax= step df= (default the transform's bin). The pi/4 is the
-far-field phase of the causal branch of a diffuse-field
-correlation (Lin, Moschetti and Ritzwoller 2008), so a pair a few
-wavelengths long picks c(f) and not 1/(8 r/lambda) above it;
-nearer than about a wavelength the far-field form fails, which is
-what minlam= gates. Column by column the local maxima
+length, its branches are folded (causal and reversed acausal
+averaged, Bensen and others 2007), padded to pad= and transformed,
+and the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on
+nv= velocities from vmin= to vmax= and the frequency grid fmin= to
+fmax= step df= (default the transform's bin); its pi/4 is a
+diffuse-field correlation's far-field phase (Lin and others 2008),
+good beyond about a wavelength (minlam=). Column by column the
+local maxima
 above amin= of the column's maximum are scored by their value
 times a Gaussian around the predicted velocity, the reference at
 first and then the last pick plus the reference's change, with
@@ -94,18 +91,12 @@ blended toward the picks; its picks are put on the grid the same
 way, and stderr says how many pairs it caught. Output: frequency
 on axis 1, one column
 per kept pair on axis 2, in (master, receiver) order with receiver
-above master. qout= writes the quality of every pick on the
-curves' own axes, zero where there is no pick. For tier 1 it is
-the image averaged around the pick, q = (1/N) sum_k Re[S_k/|S_k|
-exp(+i (2 pi f_k r / v_k - pi/4))] over the N transform bins f_k
-within 4/T of the pick's frequency, T the folded trace's length,
-with v_k the pick moved along the reference's shape: in [-1, 1],
-near one on a clean ridge, and for noise near 1/9 with a spread of
-about 0.24, since noise's phase is random away from the pick's own
-frequency. The image at one frequency is one at any pick, noise
-included, so no value of a single column tells them apart. For
-tier 2 it is the kernel-density amplitude of the fallback's
-picker. Those two are not the same quantity and are not
+above master. qout= writes each pick's quality on the curves'
+axes, zero where there is no pick: for tier 1 the image averaged
+over the bins within 4/T of the pick, T the fold's length
+(equation under qout=), near one on a ridge and 1/9 for noise; for
+tier 2 the fallback's kernel-density amplitude. Those two are not
+the same quantity and are not
 comparable, so tierout= says which tier made each pair's curve, 1
 or 2, one value per pair. Read them together before weighting or
 thresholding anything, and note that tier=auto calls the fallback
@@ -302,7 +293,7 @@ doc  = "the block picked, by name from xcorr_blocks= (default ZZ) or by index (d
 [[param]]
 name = "qout"
 type = "string"
-doc  = "the quality of every pick, on the curves' axes, zero where there is no pick; tier 1 writes the image averaged around the pick (near one on a ridge, near 1/9 for noise) and tier 2 the kernel-density amplitude, which are not comparable, so read tierout= alongside"
+doc  = "the quality of every pick, on the curves' axes, zero where there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 pi f_k r / v_k - pi/4))] over the transform bins f_k within 4/T of the pick, T the folded trace's length, v_k the pick moved along ref='s shape, near one on a ridge and 1/9 for noise; tier 2: the kernel-density amplitude; the two are not comparable, so read tierout= alongside"
 
 [[param]]
 name = "tierout"

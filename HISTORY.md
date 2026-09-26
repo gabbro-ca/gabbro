@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6c0e1c8` (2026-09-26) pickdisp: fold the branches; tier 1's quality is not one for noise
 - `1db6b41` (2026-09-26) pickdisp: tier 1's image carries the far-field pi/4
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
 - `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
