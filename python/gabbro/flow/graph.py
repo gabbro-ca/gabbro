@@ -53,7 +53,7 @@ import re
 import sysconfig
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from . import keys
@@ -331,7 +331,7 @@ def _instance_of(fn):
     return fn
 
 
-@dataclass
+@dataclass(init=False)
 class Resources:
     '''what a task needs to run (PLAN sect. 6.5), attached per task
     with a flow-level default. never part of the task key: resources
@@ -342,7 +342,12 @@ class Resources:
     else is running, nothing else is admitted beside it, and its
     tools run on the whole budget (OMP_NUM_THREADS); an srun step
     asks for the budget, an sbatch job for an exclusive node. for
-    the tail of a run and for a tool that scales across the node.'''
+    the tail of a run and for a tool that scales across the node.
+
+    what a flow states is told apart from a default (stated()): under
+    sbatch a stated value rides the command line, which beats the
+    site's SBATCH_* environment, while a default is an #SBATCH line
+    the environment may override.'''
     cpus:       int = 1             # 0 means all of the budget
     mem:        str = '4G'          # sbatch --mem syntax
     time:       str = '01:00:00'    # sbatch --time syntax
@@ -350,6 +355,31 @@ class Resources:
     partition:  str = None
     constraint: str = None
     account:    str = None
+
+    def __init__(self, *args, **kw):
+        names = [f.name for f in fields(Resources)]
+        if len(args) > len(names):
+            raise TypeError(f'Resources() takes at most {len(names)} '
+                            f'arguments, not {len(args)}')
+        given = dict(zip(names, args))
+        for k, v in kw.items():
+            if k not in names:
+                raise TypeError(f'Resources() got an unexpected keyword '
+                                f'argument {k!r}')
+            if k in given:
+                raise TypeError(f'Resources() got multiple values for '
+                                f'argument {k!r}')
+            given[k] = v
+        for f in fields(Resources):
+            setattr(self, f.name, given.get(f.name, f.default))
+        self._given = frozenset(given)
+
+    def stated(self):
+        '''the fields the flow states, in field order: each one given
+        when this was made, and any whose value is not the default
+        (set on it afterwards, say).'''
+        return [f.name for f in fields(self)
+                if f.name in self._given or getattr(self, f.name) != f.default]
 
     @property
     def takes_all(self):

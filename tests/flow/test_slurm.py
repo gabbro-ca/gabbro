@@ -395,6 +395,21 @@ def body(root):
     check('c depends on b via afterok',
           f'--dependency=afterok:{ids["b"]}' in got[1], got[1])
 
+    ## a value a task's Resources states rides the sbatch command line,
+    ## which beats sbatch's input environment (SBATCH_PARTITION and the
+    ## like), which beats the script's #SBATCH lines; a default stays an
+    ## #SBATCH line alone, for the environment to override.
+    for want in ('--cpus-per-task=4', '--mem=8G', '--time=00:10:00',
+                 '--partition=geop', '--account=2506251314'):
+        check(f'b states {want} on the sbatch command line',
+              f' {want} ' in f' {got[0]} ', got[0])
+    check('c states its gpus and constraint on the command line',
+          ' --gpus=2 ' in f' {got[1]} ' and ' --constraint=v100 ' in
+          f' {got[1]} ', got[1])
+    check('c leaves its defaults to the script\'s #SBATCH lines',
+          '--mem' not in got[1] and '--time' not in got[1]
+          and '--cpus-per-task' not in got[1], got[1])
+
     script_b = Path('.gabbro/slurm/b.sb').read_text()
     script_c = Path('.gabbro/slurm/c.sb').read_text()
     for want in ('--cpus-per-task=4', '--mem=8G', '--time=00:10:00',

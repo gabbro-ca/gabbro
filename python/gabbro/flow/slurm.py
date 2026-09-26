@@ -170,6 +170,27 @@ def expand_ids(jobid):
     return out or [jobid]
 
 
+def sbatch_options(res):
+    '''the sbatch command-line options for what a task's Resources
+    states: sbatch takes its command line over its input environment
+    (SBATCH_PARTITION, SBATCH_ACCOUNT and the like) and that over the
+    script's #SBATCH lines, so a value the flow states wins over the
+    site's environment, and a default, left to the #SBATCH lines,
+    gives way to it. gpus=0 asks for nothing.'''
+    out = []
+    for name in res.stated():
+        v = getattr(res, name)
+        if name == 'cpus':
+            out.append('--exclusive' if res.takes_all
+                       else f'--cpus-per-task={max(1, v)}')
+        elif name == 'gpus':
+            if v:
+                out.append(f'--gpus={v}')
+        elif v is not None:
+            out.append(f'--{name}={v}')
+    return out
+
+
 def queue_user():
     '''the user whose jobs squeue lists: USER or LOGNAME, as a login
     shell sets them, else the process's own passwd entry, so a cron
@@ -444,12 +465,16 @@ class SlurmSubmitExecutor:
         manifest.write_text(manifest_line(task) + '\n')
         script = sdir / f'{task.name}.sb'
         script.write_text(self._script(task, workdir, manifest))
-        jobids[task.name] = self._sbatch(deps, script)
+        jobids[task.name] = self._sbatch(deps, script,
+                                         self.flow.resources_of(task))
 
-    def _sbatch(self, deps, script):
+    def _sbatch(self, deps, script, res):
+        '''submit one script; what its Resources states rides the
+        argv as well as its #SBATCH lines (sbatch_options).'''
         argv = [self.sbatch, '--parsable']
         if deps:
             argv.append('--dependency=afterok:' + ':'.join(deps))
+        argv += sbatch_options(res)
         argv.append(str(script))
         p = subprocess.run(argv, capture_output=True, text=True)
         if p.returncode != 0:
@@ -654,7 +679,8 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
             script.write_text(self._sh(
                 ds, f'--manifest {shlex.quote(str(manifest.absolute()))}'
                     f' --index "$SLURM_ARRAY_TASK_ID"'))
-            base = self._sbatch(deps, script)
+            base = self._sbatch(deps, script,
+                                self.flow.resources_of(chunk[0]))
             for k, m in enumerate(chunk):
                 jobids[m.name] = f'{base}_{k}'
 
