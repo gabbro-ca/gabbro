@@ -359,7 +359,37 @@ def body(root):
     check('log directories exist before the jobs run',
           Path('.gabbro/logs/b').is_dir() and Path('.gabbro/logs/c').is_dir())
     recorded = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
-    check('submitted jobids are recorded', recorded == ids, repr(recorded))
+    check('submitted jobids are recorded', recorded['jobs'] == ids,
+          repr(recorded))
+
+    ## the plan is read against the queue too (review 2026-09-25,
+    ## 2.7): b's job is still pending, so a second gb run submits c
+    ## alone, waiting on b's live job, and the jobs file keeps c's
+    ## earlier id under history rather than forgetting it.
+    (stub / 'squeue.out').write_text(f'{ids["b"]}|PENDING|0:00|(Priority)\n')
+    flow = load_flow(flowfile, '.gabbro')
+    ex   = SlurmSubmitExecutor(flow, flowfile, sbatch=str(stub / 'sbatch'),
+                               scancel=str(stub / 'scancel'),
+                               sacct=str(stub / 'sacct'),
+                               squeue=str(stub / 'squeue'))
+    again = ex.submit()
+    got   = calls(stub, 'sbatch')
+    check('a task still queued is not resubmitted',
+          sorted(again) == ['c'] and ex.live == {'b': ids['b']},
+          f'{again} live={ex.live}')
+    check('one more submission on the wire', len(got) == 3, repr(got))
+    check('the resubmitted dependent waits on the live job',
+          f'--dependency=afterok:{ids["b"]}' in got[2], got[2])
+    recorded = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
+    check('the jobs file keeps the newest id per task',
+          recorded['jobs'] == {'b': ids['b'], 'c': again['c']},
+          repr(recorded))
+    check('and the earlier id under history',
+          recorded['history'] == {'c': [ids['c']]}, repr(recorded))
+    from gabbro.flow.slurm import load_jobs
+    check('load_jobs reads the newest ids',
+          load_jobs('.gabbro')[0] == recorded['jobs'])
+    (stub / 'squeue.out').unlink()
 
     ## a failing sbatch cancels what was already queued.
     write_flow(work, bv=3)
@@ -741,7 +771,7 @@ def body(root):
     check('step logs land under .gabbro/logs/<task>/',
           list(Path('.gabbro/logs/b').glob('4242.*.out')) != [],
           repr(list(Path('.gabbro/logs').rglob('*'))))
-    jobs = json.loads(Path('.gabbro/slurm_jobs.json').read_text())
+    jobs = json.loads(Path('.gabbro/slurm_jobs.json').read_text())['jobs']
     check('steps are recorded per task',
           sorted(jobs) == ['a', 'b', 'c', 'd'] and
           jobs['b'] == prov['slurm_job'], repr(jobs))

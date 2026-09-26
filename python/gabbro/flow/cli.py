@@ -312,15 +312,19 @@ def _run_slurm(flow, args):
               'allocates cards from Resources.gpus', file=sys.stderr)
         return 2
     from .slurm import SlurmArrayExecutor, SlurmError
+    ex = SlurmArrayExecutor(flow, args.file, throttle=args.throttle)
     try:
-        ids = SlurmArrayExecutor(flow, args.file,
-                                 throttle=args.throttle
-                                 ).submit(verify=args.verify)
+        ids = ex.submit(verify=args.verify)
     except (SlurmError, ActionError) as exc:
         print(f'error: {exc}', file=sys.stderr)
         return 1
+    if ex.live:
+        print(f'{len(ex.live)} task(s) still queued or running, not '
+              f'resubmitted: '
+              + ' '.join(f'{t}={j}' for t, j in sorted(ex.live.items())))
     if not ids:
-        print('nothing to submit; everything is up to date')
+        print('nothing new to submit' if ex.live
+              else 'nothing to submit; everything is up to date')
         return 0
     print(f'submitted {len(ids)} job(s): '
           + ' '.join(f'{t}={j}' for t, j in ids.items()))
@@ -332,12 +336,9 @@ def _run_slurm(flow, args):
 ## ---- the cluster's reporting surface (PLAN sect. 6.5, 6.6) ----------
 
 def _jobs_of(flow):
-    '''{task: jobid} from the last submission, or {}.'''
-    p = Path(flow.workdir) / 'slurm_jobs.json'
-    try:
-        return json.loads(p.read_text())
-    except (OSError, ValueError):
-        return {}
+    '''{task: jobid}, each task's newest, or {}.'''
+    from .slurm import load_jobs
+    return load_jobs(flow.workdir)[0]
 
 
 FAILED_STATES = {'FAILED', 'CANCELLED', 'TIMEOUT', 'OUT_OF_MEMORY',

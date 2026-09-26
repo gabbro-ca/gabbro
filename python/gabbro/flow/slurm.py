@@ -195,6 +195,44 @@ def queue_state(jobids, sacct='sacct', squeue='squeue'):
     return info
 
 
+## a job in one of these states is still the queue's: its task is
+## not resubmitted, and a task downstream of it waits on it
+LIVE_STATES = {'PENDING', 'RUNNING', 'REQUEUED', 'SUSPENDED', 'CONFIGURING',
+               'COMPLETING', 'RESIZING'}
+
+
+def live_jobs(jobs, sacct='sacct', squeue='squeue'):
+    '''{task: jobid} for the jobs of a prior submission the queue
+    still holds (review 2026-09-25, 2.7): a task whose job is queued
+    or running is not submitted again. a site without the commands,
+    or without the ids, knows nothing, and nothing is live.'''
+    if not jobs:
+        return {}
+    try:
+        q = queue_state(jobs.values(), sacct=sacct, squeue=squeue)
+    except FileNotFoundError:
+        return {}
+    return {t: j for t, j in jobs.items()
+            if q.get(j, {}).get('state') in LIVE_STATES}
+
+
+def load_jobs(workdir):
+    '''(jobs, history) from <workdir>/slurm_jobs.json: the newest
+    jobid per task, and the older ids each task had. the file is
+    appended to, never overwritten (review 2026-09-25, 2.7); the
+    flat form of earlier versions reads as jobs alone.'''
+    try:
+        d = json.loads((Path(workdir) / 'slurm_jobs.json').read_text())
+    except (OSError, ValueError):
+        return {}, {}
+    if not isinstance(d, dict):
+        return {}, {}
+    if 'jobs' in d and isinstance(d['jobs'], dict):
+        hist = d.get('history')
+        return dict(d['jobs']), dict(hist) if isinstance(hist, dict) else {}
+    return {k: v for k, v in d.items() if isinstance(v, str)}, {}
+
+
 def cancel_jobs(jobids, scancel='scancel'):
     '''scancel each id; the ids that refused, with the reason.'''
     refused = []
@@ -230,32 +268,52 @@ def _where():
 
 
 class SlurmSubmitExecutor:
-    '''one sbatch per rebuilding task, then exit.'''
+    '''one sbatch per rebuilding task, then exit. the plan is read
+    against the queue as well as the cache: a task whose job from an
+    earlier submission is still queued or running is not submitted
+    again, and what depends on it waits on that job (review
+    2026-09-25, 2.7); submit() leaves those in `live`.'''
 
-    def __init__(self, flow, flowfile, sbatch='sbatch', scancel='scancel'):
+    def __init__(self, flow, flowfile, sbatch='sbatch', scancel='scancel',
+                 sacct='sacct', squeue='squeue'):
         self.flow     = flow
         self.flowfile = Path(flowfile).absolute()
         self.sbatch   = sbatch
         self.scancel  = scancel
+        self.sacct    = sacct
+        self.squeue   = squeue
+        self.live     = {}
+
+    def _still_queued(self, workdir, rebuild):
+        '''the rebuilding tasks whose earlier job the queue holds.'''
+        jobs, _ = load_jobs(workdir)
+        self.live = live_jobs({t: j for t, j in jobs.items() if t in rebuild},
+                              sacct=self.sacct, squeue=self.squeue)
+        return self.live
 
     def submit(self, verify='stat'):
-        '''submit the whole rebuild set; {task name: jobid}. a failed
-        sbatch cancels everything queued so far and raises, leaving
+        '''submit the rebuild set less what the queue still holds;
+        {task name: jobid} of what was submitted now. a failed sbatch
+        cancels everything queued by this call and raises, leaving
         the site queue as it was found.'''
         flow    = self.flow
         workdir = Path(flow.workdir)
-        jobids  = {}
+        plan    = flow.plan(verify=verify)
+        live    = self._still_queued(workdir, {t.name for t, need, _ in plan
+                                               if need})
+        jobids  = dict(live)
         try:
-            for task, need, _ in flow.plan(verify=verify):
-                if not need:
+            for task, need, _ in plan:
+                if not need or task.name in live:
                     continue
                 self._submit_one(task, self._deps_of(task, jobids),
                                  workdir, jobids)
         except SlurmError:
-            self._cancel({j.split('_')[0] for j in jobids.values()})
+            self._cancel({j.split('_')[0] for t, j in jobids.items()
+                          if t not in live})
             raise
         self._record(workdir, jobids)
-        return jobids
+        return {t: j for t, j in jobids.items() if t not in live}
 
     def _deps_of(self, task, jobids):
         '''producer jobids, whole arrays: a member id A_i collapses
@@ -291,9 +349,22 @@ class SlurmSubmitExecutor:
 
     @staticmethod
     def _record(workdir, jobids):
-        if jobids:
-            (workdir / 'slurm_jobs.json').write_text(
-                json.dumps(jobids, sort_keys=True, indent=1) + '\n')
+        '''the newest jobid per task into slurm_jobs.json, a task's
+        earlier ids kept under history: the file is appended to,
+        never overwritten (review 2026-09-25, 2.7).'''
+        if not jobids:
+            return
+        jobs, hist = load_jobs(workdir)
+        for t, j in jobids.items():
+            old = jobs.get(t)
+            if old is not None and old != j:
+                hist.setdefault(t, [])
+                if old not in hist[t]:
+                    hist[t].append(old)
+            jobs[t] = j
+        (Path(workdir) / 'slurm_jobs.json').write_text(
+            json.dumps({'jobs': jobs, 'history': hist}, sort_keys=True,
+                       indent=1) + '\n')
 
     def _script(self, task, workdir):
         logdir = (workdir / 'logs' / task.name).absolute()
@@ -368,15 +439,17 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
     def submit(self, verify='stat'):
         flow    = self.flow
         workdir = Path(flow.workdir)
-        jobids  = {}
         plan    = flow.plan(verify=verify)
         rebuild = {t.name for t, need, _ in plan if need}
+        live    = self._still_queued(workdir, rebuild)
+        jobids  = dict(live)
         ## units are atomic submissions, a whole group or one task,
         ## in plan order; a unit goes out once every producer of
-        ## every member has a jobid or needs no rebuild.
+        ## every member has a jobid or needs no rebuild. a member the
+        ## queue still holds leaves its group and keeps its job.
         units, grouped = [], {}
         for t, need, _ in plan:
-            if not need:
+            if not need or t.name in live:
                 continue
             if t.group:
                 if t.group not in grouped:
@@ -408,10 +481,11 @@ class SlurmArrayExecutor(SlurmSubmitExecutor):
                                      'has a dependency cycle')
                 pending = left
         except SlurmError:
-            self._cancel({j.split('_')[0] for j in jobids.values()})
+            self._cancel({j.split('_')[0] for t, j in jobids.items()
+                          if t not in live})
             raise
         self._record(workdir, jobids)
-        return jobids
+        return {t: j for t, j in jobids.items() if t not in live}
 
     def _unit_deps(self, gname, members, jobids, rebuild):
         '''whole-array producer jobids for a unit, or None while a
