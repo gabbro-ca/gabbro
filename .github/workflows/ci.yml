@@ -616,30 +616,38 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: ctest --test-dir build-asan --output-on-failure
 
+  ## the maintainer's rulings of 2026-09-26: merges need a sign-off
+  ## and ci checks pushes too, and no AI assistant is an author,
+  ## committer, or co-author of a commit. every commit the event
+  ## introduces is checked, merge commits included, and existing
+  ## history is not: a pull request's base..head, a push's
+  ## before..after, or, for a new branch (before all zeros), the
+  ## commits not reachable from the default branch. the logic is
+  ## scripts/check_commits.py, which first proves it can fail.
   dco:
-    name: DCO sign-off check
+    name: DCO sign-off, and no AI assistant credited
     runs-on: [self-hosted, Linux]
-    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: verify every commit is signed off
+
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      - name: the check fails an unsigned merge and a Co-Authored-By Claude
+        run: python3 scripts/check_commits.py --self-test
+
+      - name: every commit the event adds is signed off and credits no AI
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          head="${{ github.event.pull_request.head.sha }}"
-          missing=$(git log --format='%H %s' "$base..$head" \
-            | while read -r sha subject; do
-                if ! git show --no-patch --format='%B' "$sha" \
-                    | grep -qE '^Signed-off-by: .+ <.+@.+>'; then
-                  echo "$sha $subject"
-                fi
-              done)
-          if [ -n "$missing" ]; then
-            echo "commits missing Signed-off-by:" >&2
-            echo "$missing" >&2
-            echo "" >&2
-            echo "run: git commit --amend -s   (or rebase -s) to add sign-off." >&2
-            exit 1
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            python3 scripts/check_commits.py --pr \
+              "${{ github.event.pull_request.base.sha }}" \
+              "${{ github.event.pull_request.head.sha }}"
+          else
+            python3 scripts/check_commits.py --push \
+              "${{ github.event.before }}" "${{ github.sha }}" \
+              --default-branch "${{ github.event.repository.default_branch }}"
           fi
-          echo "ok: every commit is DCO-signed."
