@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d5ab1d7` (2026-09-26) Merge fix-f13-case: f13 passes on a case-insensitive filesystem
 - `2c45bf4` (2026-09-26) reviews: f13 names its spectra apart from its inputs, not by case alone
 - `9de3a29` (2026-09-26) Merge records-streaming: ruling 5 recorded landed
 - `12387fb` (2026-09-26) docs: the triage records ruling 5's streaming rewrites landed
