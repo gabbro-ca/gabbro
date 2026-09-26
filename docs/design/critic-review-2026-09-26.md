@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 12:32 MDT
+Updated 2026-09-26 15:48 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,38 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26 15:48 MDT, the follow-ups after the response
+(`docs/design/reviews/2026-09-26-internal-response.md` sect. 6).**
+LANDED, each with its test:
+
+- `gb_discard` removed whatever path a refused output was named, so a
+  tool refusing after it opened `out=/dev/null`, run as root, deleted
+  the device node; this session's container lost its `/dev/null` so.
+  Only a regular file or a link is removed now (4ac3c0a, merge
+  8e8a316; `test_file`, two checks with a named pipe, failing first).
+- 4.9: `offgather`, the one core reference the review left without an
+  independent line, has one worked by hand from chain-tools-v1 sect. 4
+  (35b4436); the review's 20 core fixtures run in `make check` and on
+  every C core leg (6dbb016), and gabbro-passive runs f18 to f20 from
+  the core at its pin (its cc6bbad, on its designated branch), the
+  independent line its transcribed A1, A6, E2, H2 and H4 lacked.
+- u15, u16 and `codegen_scratch.py` reset the tree they were given
+  with `git checkout -- .` and `git clean`, which discarded
+  uncommitted work; they run in a disposable worktree now (2a7a305).
+- `scale axis=0` on an empty input is left as it is: it passes the
+  empty cube through as `add`, `math`, `cp`, `dd`, `put` and `noise`
+  do, and `axis=1` refuses as `gain` and `fft1` do.
+- The four observations of the phase 8 example flows are the methods'
+  behaviour, each shown by an independent check and said in its
+  README: `velan`'s highest sample off $t_0$ (e582797, semblance under
+  moveout stretch), `hvsr_peak` above the analog curve (gabbro-passive
+  f0a8d07, the multitaper expectation, a median 1.9 percent above it),
+  and wa_dnr's reference above 6 Hz (gabbro-passive ededd72, a panel
+  under its noise floor). `raytomo`'s share of the run is a
+  measurement and a ruling (sect. 9b).
+- n07 and the map above 2 Hz are diagnosed, with no commit: both are
+  the pinned design of the pickers, so both are rulings (sect. 9b).
 
 **2026-09-26 12:32 MDT, branch `fix-review-leftovers`, two review scripts
 still failing on `main`.** U2's `rotate` and `scale` half (u02), left
@@ -541,3 +573,17 @@ are recorded here as given, with what follows from each.
 | 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED, to land (A7 gains the cell; the card is ci's) |
 | 31 | the core tag `pin-2026-09-26` | made on the remote by the maintainer | LANDED; passive `main` fast-forwarded to 8c632ae |
 | 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; LANDED: the documents in both repositories, the sign-off and AI-credit check in the core (2117927) and in gabbro-passive (9cb1a40, inline until its pin carries the core script) |
+
+### 9b. Rulings requested after the response, 2026-09-26 15:48 MDT
+
+Each was measured on a scratch tree and none is implemented.
+
+| # | item | recommendation | evidence |
+|---|---|---|---|
+| 33 | n07: tier 2 on the 10.5 km pair returns a curve 2.5 cycles fast | refuse a tier 2 curve more than one cycle from `ref=` (ruling 17's measure above 2), counted and said | the seeded picker's start guard stops it (a 157 m/s jump at 1.60 Hz under a tenth of the 800 to 2500 m/s band) and the flat 2.0 km/s seed wins alone; with the refusal n07 passes, tier 2 drops only that pair, and the wa_dnr maps do not move |
+| 34 | the wa_dnr map above 2 Hz, +36 to +46 percent at 3 to 4 Hz | tier 1 takes no pick more than one local cycle jump from `ref=`; the column is unpicked and counted | tier 1's ridge chain slips fast (75 percent of its 3 to 5 Hz picks sit 1 to 5 cycles fast, none slow); with the rule the 192-window map is -0.7, +1.5, +1.5, +5.6, +1.1, +0.6 percent at 0.5 to 5 Hz, spread 1.6 percent (from +11.3 to +17.3 percent at 3 to 5 Hz); an ideal $J_0$ volume maps within 1.2 percent either way |
+| 35 | `raytomo` is 40 percent of the wa_dnr wall time, alone on one thread | run its independent frequencies in a process pool sized by the task's cpus | 736 CGLS solves; a pool gives byte-identical maps, hits, eps and residuals at 1, 3 and 7 workers and 16.6 s to 5.9 s at 3, about 32 MB a worker |
+| 36 | `raytomo`'s CGLS runs every solve to `niter=200` without reaching `tol=1e-8` | a default question: record the achieved residual per frequency, then revisit `niter=` | every one of the 736 solves hit the cap |
+| 37 | wa_dnr picks its reference above its own `pick.fmax`, where the panel is under its noise floor | window the ZZ panel to `pick.fmax` (5 Hz) before `pickpanel` | `pick.qmin` 0.2 of the panel maximum is 0.196, under $1/\sqrt{23} = 0.209$; the curve from 0.53 to 5 Hz does not change |
+| 38 | `offgather stackout=`'s sentence reads two ways once gaps are filled | say "summed over the receivers with a nonzero fold", as the code does | the hand-worked line checks the stack at `maxgap=0`, where both readings agree |
+| 39 | `two-station-v1.md` sect. 3b against `pickdisp` | the spec states what the code does, bar what the maintainer rules otherwise | the flat sweep's top is `ref_v[0]` in the code and $1.5\,v_{\mathrm{ref}}(f_{\min})$ in the spec; the 5 Hz cap on the flat references' span is not in the spec; "blended 0.35 toward the old" reads opposite to the code's 0.35 new and 0.65 old |
