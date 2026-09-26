@@ -58,6 +58,7 @@ from gabbro.io import rsf                                     # noqa: E402
 
 checks = 0
 fails  = 0
+skips  = 0
 
 
 def check(name, ok, detail=''):
@@ -66,6 +67,14 @@ def check(name, ok, detail=''):
     if not ok:
         fails += 1
         print(f'FAIL {name}\n  {detail}', file=sys.stderr)
+
+
+def skip(name, why):
+    '''a check that could not run here, said out loud and counted,
+    never a silent pass (review 2026-09-25, 1.4).'''
+    global skips
+    skips += 1
+    print(f'SKIP {name}: {why}', file=sys.stderr)
 
 
 def run(build, tool, *args, out=None):
@@ -3092,9 +3101,29 @@ def test_psd(build, work):
 ## ---- the thread count ---------------------------------------------------
 ## the streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
 ## transform a block of traces in parallel and must write the same
-## bytes at any thread count; a build without openmp passes trivially.
+## bytes at any thread count. a build without openmp runs one thread
+## at any count and cannot fail this, so it is skipped out loud and
+## counted rather than passed (review 2026-09-25, 1.4); the contract is
+## tested where the build has openmp (the gcc ci leg).
+
+def _has_openmp(build):
+    '''whether the gb binary links an openmp runtime: gcc's libgomp
+    imports GOMP_ symbols, llvm's libomp __kmpc_ ones, and the
+    library's own name appears in the dynamic section either way.'''
+    try:
+        data = (Path(build) / 'gb').read_bytes()
+    except OSError:
+        return False
+    return any(tag in data for tag in (b'GOMP_', b'__kmpc_', b'libgomp',
+                                       b'libomp'))
+
 
 def test_threads(build, work):
+    if not _has_openmp(build):
+        skip('threads: the same bytes at 1 and 3 threads',
+             'the build has no openmp, so every count is one thread; '
+             'tested on the gcc ci leg')
+        return
     rng = np.random.default_rng(20260918)
     n, m = 300, 41
     x = rng.standard_normal((m, n)).astype('=f4')
@@ -3779,8 +3808,9 @@ def test_pickdisp(build, work):
               and np.all(cm7[:, 2] > 0.0),
               f'{cm7.shape}')
     except ImportError:
-        print('pickdisp T7: seislib not importable, the translation is unchecked '
-              'against it here', file=sys.stderr)
+        skip('pickdisp T7 the translation against seislib',
+             'seislib not importable here; the translation is unchecked '
+             'against it')
     p = run(build, 'pickdisp', *args, 'block=ZR', src, out=out)
     check('pickdisp T4 refuses a block name the header lacks',
           p.returncode != 0)
@@ -4111,8 +4141,8 @@ def main():
         test_offgather(build, work)
         test_pipeline(build, work)
 
-    print(f'test_reference: {checks} checks, {fails} failed',
-          file=sys.stderr)
+    print(f'test_reference: {checks} checks, {fails} failed, '
+          f'{skips} skipped', file=sys.stderr)
     return 1 if fails else 0
 
 

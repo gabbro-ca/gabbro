@@ -36,6 +36,10 @@
 ## usage:
 ##     make                        build the library and the tests
 ##     make test                   build and run the tests
+##     make check                  the whole gate: test, then reference,
+##                                 wrappers, device, examples, properties,
+##                                 crosscheck, golden, plot, segy, and every
+##                                 flow suite (scenarios through flowbench)
 ##     make asan                   rebuild with asan + ubsan, then test
 ##     make corpus CORPUS=<dir>    round-trip a directory of .rsf files
 ##     make checklink              no fftw, gsl, or readline in the link map
@@ -169,7 +173,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover clean
+.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference wrappers device examples checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowbench clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -220,6 +224,16 @@ test: all
 	sh $(SMOKE) $(BUILD) $(CLI_PREFIX) $(SCRATCH)/tools $(PROJ_NAME) || rc=1; \
 	if [ $$rc -eq 0 ]; then echo "all tests passed"; else echo "FAILURES"; fi; \
 	exit $$rc
+
+## the gate the release is judged by, in one word: the C tests, then
+## every python suite ci runs, the flow suites last. each target is
+## its own line below, so a single suite can be rerun alone. the
+## suites needing numpy (reference, golden, segy, plot, properties)
+## say so and skip out loud when it is absent.
+check: test reference wrappers device examples properties crosscheck \
+       golden plot segy scenarios realtool adversarial flowcli flowpipe \
+       flowres flowslurm flowmap flowrecover flowbench
+	@echo "check: every suite passed"
 
 asan:
 	@$(MAKE) --no-print-directory test \
@@ -320,6 +334,13 @@ benchfft: $(BENCH_BIN)
 realtool: tools
 	@$(PYTHON) -B tests/flow/test_real_tool.py --build $(BUILD)
 
+## the phase 3 perturbation suite (PLAN sect. 8), serially and under
+## the pool, which must make the same decisions. stdlib python only,
+## no build needed.
+scenarios:
+	@$(PYTHON) -B tests/flow/run_scenarios.py
+	@$(PYTHON) -B tests/flow/run_scenarios.py --jobs 2
+
 ## the adversarial false-negative suite, phase 3 exit criterion.
 ## stdlib python only, no build needed.
 adversarial:
@@ -353,6 +374,11 @@ flowmap: tools
 ## GB_DATAPATH mirror, gb lineage reads the sidecars (ADR 0013).
 flowrecover: tools
 	@$(PYTHON) -B tests/flow/test_recovery.py --build $(BUILD)
+
+## the planning-time budgets of PLAN sect. 6.2, printed and asserted.
+## stdlib python only, no build needed.
+flowbench:
+	@$(PYTHON) -B tests/flow/bench.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

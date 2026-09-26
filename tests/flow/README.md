@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 07:05 MDT
+Updated 2026-09-26 07:30 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -23,7 +23,12 @@ python3 tests/flow/test_recovery.py  --build build-make      # gb orphans, gb li
 ```
 
 Stdlib only. No pytest, no engine import at the top level, so it runs
-on a machine with nothing installed. Every runner takes `--workdir`;
+on a machine with nothing installed. The suites are runners, not
+pytest tests: `pytest tests/flow` collects nothing by design, and the
+`conftest.py` here says so (one skipped module) rather than reporting
+an empty green run; `make check` runs every suite the project gates
+on, the flow suites through `make scenarios` to `make flowbench`.
+Every runner takes `--workdir`;
 without it each makes a fresh directory under the temp root (`TMPDIR`)
 and removes it when the suite passes, and a failing run leaves it for
 inspection.

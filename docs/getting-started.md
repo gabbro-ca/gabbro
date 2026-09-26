@@ -1,5 +1,7 @@
 # Getting started
 
+Updated 2026-09-26 07:30 MDT
+
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
 Coming from Madagascar, also read `m8r-differences.md`.
@@ -11,8 +13,17 @@ A C99 compiler and make are the only requirements:
 ```sh
 make                            # everything lands in build-make/
 make test WERROR=1              # the suite that needs nothing else
+make check                      # the whole gate, python suites included
 export PATH="$PWD/build-make:$PATH"
 ```
+
+`make test` is the C and shell suite; `make check` is the gate the
+project is judged by, running it and then every python suite ci
+runs (the numpy reference suite, the wrappers, the examples, the
+format crosscheck, and the flow engine's suites), each also a
+target of its own. The python suites are plain runners that print
+a summary and exit nonzero on a failure; pytest collects nothing
+from them, by design.
 
 There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
 links to it, so `gb window` and `gbwindow` are the same thing.
