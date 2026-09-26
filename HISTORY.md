@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2348603` (2026-09-26) Merge phase8-adr: forty-four ADRs backfilled from phases 0 to 7 and their inventory
 - `44548ca` (2026-09-26) docs: backfill ADRs 0022 to 0065 and their inventory
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
 - `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
