@@ -909,12 +909,17 @@ static const char *const refs_dip[] = {
 
 static const gb_param params_disfil[] = {
     { "number", "int", NULL,
-      "values per line; 5 for real data, 3 for complex" },
-    { "count",  "int", "0",  "stop after this many elements; 0 means all" },
+      "values per line, at least one; 5 for real data, 3 for "
+      "complex" },
+    { "count",  "int", "0",
+      "stop after this many elements; 0 means all, and a negative "
+      "count is refused" },
 };
 static const char desc_disfil[] =
     "Values are printed in storage order, axis 1 varying fastest,\n"
-    "each line prefixed with the index of its first element.\n";
+    "each line prefixed with the index of its first element. A\n"
+    "negative count and a number below one are refused. The input\n"
+    "streams block by block; nothing is held whole.\n";
 static const char *const usage_disfil[] = {
     "" GB_CLI_PREFIX "disfil [file]",
     "" GB_CLI_PREFIX "disfil < file",
@@ -1723,7 +1728,8 @@ static const gb_param params_math[] = {
 static const char desc_math[] =
     "Any name in the expression that is not input, x1..x9, or\n"
     "pi is a file bound with name=file.rsf, sharing the input's\n"
-    "shape.\n"
+    "shape. A coordinate x<k> past the frame's dimensionality is\n"
+    "refused.\n"
     "\n"
     "The destination takes every form the other tools take:\n"
     "-o/--output, out=, a positional, or the redirect.\n"
@@ -1731,7 +1737,8 @@ static const char desc_math[] =
     "Operators + - * / ^ and the functions sin cos tan asin\n"
     "acos atan sinh cosh tanh exp log log10 sqrt abs floor\n"
     "ceil. Arithmetic runs in double and writes float. Float\n"
-    "inputs only; run dd first.\n";
+    "inputs only; run dd first. The input and every bound file\n"
+    "stream one row of axis 1 at a time; nothing is held whole.\n";
 static const char *const usage_math[] = {
     "" GB_CLI_PREFIX "math result=\"input*2+1\" in.rsf out.rsf",
     "" GB_CLI_PREFIX "math n1=100 result=\"sin(2*pi*x1)\" > out.rsf",
@@ -2686,8 +2693,11 @@ static const gb_param params_scale[] = {
 };
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
-    "are refused. An all-zero block stays zero. Float data only;\n"
-    "run dd first for anything else.\n";
+    "are refused, and so are dscale= and rscale= together, which\n"
+    "name one parameter. An all-zero block stays zero. Float data\n"
+    "only; run dd first for anything else. A constant streams\n"
+    "block by block; a normalization holds a few blocks at a time,\n"
+    "never the whole input.\n";
 static const char *const usage_scale[] = {
     "" GB_CLI_PREFIX "scale dscale=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "scale axis=2 < in.rsf > out.rsf",

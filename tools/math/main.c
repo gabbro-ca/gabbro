@@ -206,6 +206,17 @@ int gb_tool_math(int argc, char **argv)
         }
     }
 
+    /* a coordinate names an axis the frame has, or it is a mistake:
+     * x5 on a 2-D frame was silently 0. */
+    for (i = 0; i < m.nvars; i++) {
+        if (vm[i].kind == V_COORD && vm[i].axis > nd) {
+            fprintf(stderr, "math: x%d names axis %d but the frame has %d\n",
+                    vm[i].axis, vm[i].axis, nd);
+            rc = 1;
+            goto done;
+        }
+    }
+
     for (i = 0; i < m.nvars; i++) {
         int f;
 

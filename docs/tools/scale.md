@@ -11,8 +11,11 @@ gbscale axis=2 < in.rsf > out.rsf
 ```
 
 One or the other: a constant and a normalization together
-are refused. An all-zero block stays zero. Float data only;
-run dd first for anything else.
+are refused, and so are dscale= and rscale= together, which
+name one parameter. An all-zero block stays zero. Float data
+only; run dd first for anything else. A constant streams
+block by block; a normalization holds a few blocks at a time,
+never the whole input.
 
 ## Inputs
 

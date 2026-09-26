@@ -560,6 +560,22 @@ check "attr want=min is positional" "-1234567" \
 check "a mem= refusal is positional" "1" \
     "$("$GB"transp mem=-0.00001 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'mem=-0.00001 must be positive')"
 
+# three descriptions the code did not keep: disfil took a negative
+# count as all and a number of 0 as 1, math's x5 on a 2-D frame was
+# silently 0, and scale let dscale= beat rscale= without a word.
+check "disfil refuses a negative count" "1" \
+    "$("$GB"disfil count=-1 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'count=-1 must not be negative')"
+check "disfil refuses number=0" "1" \
+    "$("$GB"disfil number=0 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'number=0 must be positive')"
+check "disfil count=0 still means all" "2" \
+    "$("$GB"disfil count=0 < "$WORK/a.rsf" | wc -l | tr -d ' ')"
+check "math refuses a coordinate past the frame" "1" \
+    "$("$GB"math result='x5+7' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'x5 names axis 5 but the frame has 2')"
+check "math still takes a coordinate the frame has" "2" \
+    "$("$GB"math result='x2' < "$WORK/a.rsf" | "$GB"attr want=max)"
+check "scale refuses dscale= with rscale=" "1" \
+    "$("$GB"scale dscale=2 rscale=3 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'name one parameter')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

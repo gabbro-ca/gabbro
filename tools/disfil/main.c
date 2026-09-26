@@ -127,8 +127,20 @@ int gb_tool_disfil(int argc, char **argv)
     w.col       = 0;
     w.per_line  = gbcli_int(&a, "number",
                             (fmt == GB_NATIVE_COMPLEX) ? 3 : 5);
-    if (w.per_line < 1) w.per_line = 1;
-    limit = (int64_t)gbcli_int(&a, "count", 0);
+    limit       = (int64_t)gbcli_int(&a, "count", 0);
+    if (w.per_line < 1) {
+        fprintf(stderr, "disfil: number=%d must be positive\n", w.per_line);
+        gb_close(f, &e);
+        gbcli_free(&a);
+        return 1;
+    }
+    if (limit < 0) {
+        fprintf(stderr, "disfil: count=%lld must not be negative; 0 means "
+                "all\n", (long long)limit);
+        gb_close(f, &e);
+        gbcli_free(&a);
+        return 1;
+    }
 
     for (;;) {
         ssize_t got;

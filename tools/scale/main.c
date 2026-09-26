@@ -88,6 +88,12 @@ int gb_tool_scale(int argc, char **argv)
 
     axis   = gbcli_int(&a, "axis", 0);
     factor = gbcli_float(&a, "dscale", gbcli_float(&a, "rscale", 1.0));
+    if (gbcli_has(&a, "dscale") && gbcli_has(&a, "rscale")) {
+        fprintf(stderr, "scale: dscale= and rscale= name one parameter; "
+                "give one\n");
+        gbcli_free(&a);
+        return 1;
+    }
     if (axis != 0 &&
         (gbcli_has(&a, "dscale") || gbcli_has(&a, "rscale"))) {
         fprintf(stderr,

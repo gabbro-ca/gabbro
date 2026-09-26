@@ -32,7 +32,9 @@ usage = [
 
 description = """
 Values are printed in storage order, axis 1 varying fastest,
-each line prefixed with the index of its first element.
+each line prefixed with the index of its first element. A
+negative count and a number below one are refused. The input
+streams block by block; nothing is held whole.
 """
 
 [[input]]
@@ -49,10 +51,10 @@ expect  = "0:             0            0            1            0            0"
 [[param]]
 name = "number"
 type = "int"
-doc  = "values per line; 5 for real data, 3 for complex"
+doc  = "values per line, at least one; 5 for real data, 3 for complex"
 
 [[param]]
 name = "count"
 type = "int"
 default = "0"
-doc  = "stop after this many elements; 0 means all"
+doc  = "stop after this many elements; 0 means all, and a negative count is refused"

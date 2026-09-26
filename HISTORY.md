@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c4eb9d3` (2026-09-26) attr, cli: max, min and the mem= refusal go through the formatter
 - `559dd5c` (2026-09-26) libgb: a token above 2^53 is its shortest digits, laid out whole
 - `fe0ae57` (2026-09-26) put: d<k>= and o<k>= must be numbers
 - `2f907a7` (2026-09-26) libgb: another program's history line is kept verbatim, unbound
