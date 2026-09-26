@@ -42,6 +42,7 @@ committer, or a Co-Authored-By trailer names an AI assistant.
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -195,6 +196,7 @@ def self_test():
     clean = check(revisions(argparse.Namespace(pr=(base, good)), work),
                   work, '  wrongly caught', sys.stdout)
 
+    shutil.rmtree(work, ignore_errors=True)
     ok = unsigned == 1 and credited == 1 and clean == 0
     print(f'check_commits self-test: an unsigned merge failed {unsigned} '
           f'commit (want 1), a Co-Authored-By: Claude trailer failed '

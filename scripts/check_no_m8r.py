@@ -196,6 +196,7 @@ def self_test() -> int:
     tracked = [h.split(':')[0] for h in sweep(work)[0]] == ['src/bad.c']
     shutil.rmtree(work / '.git')
     walked = sorted(h.split(':')[0] for h in sweep(work)[0]) == ['out.rsf', 'src/bad.c']
+    shutil.rmtree(work, ignore_errors=True)
     cases = [('an untracked run output is not read in a git checkout', untracked),
              ('a tracked source that spells an identifier fails', tracked),
              ('outside git the walk reads every file', walked)]

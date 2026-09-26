@@ -32,6 +32,7 @@ see PLAN.md sect. 2.4 and docs/adr/0001-name.md.
     scripts/check_hardcoded_name.py --self-test
 '''
 import re
+import shutil
 import sys
 import tempfile
 import tomllib
@@ -125,6 +126,7 @@ def self_test() -> int:
     (work / 'src').mkdir()
     (work / 'src/x.c').write_text(f'/* the {name} launcher */\n')
     caught = [v.split(':')[0] for v in violations_in(work, name)] == ['src/x.c']
+    shutil.rmtree(work, ignore_errors=True)
     cases = [('the three workflows may name the core', allowed),
              ('a source file that names it fails', caught)]
     for what, ok in cases:

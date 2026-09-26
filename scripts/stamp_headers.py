@@ -56,6 +56,7 @@ here.
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -319,6 +320,7 @@ def self_test():
     for name, ok in cases:
         print(f'{"ok  " if ok else "FAIL"} {name}')
     H.set_root(H.repo_root)
+    shutil.rmtree(work, ignore_errors=True)
     return 0 if all(ok for _, ok in cases) else 1
 
 
