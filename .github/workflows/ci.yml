@@ -68,7 +68,9 @@ jobs:
           python-version: '3.12'
 
       - name: check hardcoded project name (§2.4 gate 9b)
-        run: python3 scripts/check_hardcoded_name.py
+        run: |
+          python3 scripts/check_hardcoded_name.py --self-test
+          python3 scripts/check_hardcoded_name.py
 
       ## the files git tracks, never a run's outputs; the self-test
       ## proves a tracked identifier still fails.

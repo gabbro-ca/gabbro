@@ -27,9 +27,13 @@ check_hardcoded_name: fail if the project name literal appears outside
 the allowlist. keeps the name a single-constant configuration.
 
 see PLAN.md sect. 2.4 and docs/adr/0001-name.md.
+
+    scripts/check_hardcoded_name.py [--root DIR]
+    scripts/check_hardcoded_name.py --self-test
 '''
 import re
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -55,8 +59,12 @@ allow_files = {
     'scripts/generate_corner_cases.sh', # references the project in a comment
     'scripts/probe_m8r_formatting.sh',  # references the project in a comment
     'scripts/rsf_reader_prototype.py',  # references the project in a comment
+    ## the workflows check out the core's repository by name; a
+    ## sibling's nightly.yml does too (ADR 0014), so it is allowed the
+    ## same way rather than spelling the name through a shell expansion.
     '.github/workflows/ci.yml',
     '.github/workflows/release-gate.yml',
+    '.github/workflows/nightly.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
     'CLAUDE.md',               # temporary agent notes, deleted before release
 }
@@ -104,19 +112,46 @@ def is_allowed(rel: str) -> bool:
             return True
     return False
 
+def self_test() -> int:
+    '''a throwaway tree: each workflow may check out the core by name,
+    and a source file that spells the name still fails.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-name-'))
+    name = load_name()
+    for wf in ('ci.yml', 'release-gate.yml', 'nightly.yml'):
+        path = work / '.github/workflows' / wf
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f'repository: {name}-ca/{name}\n')
+    allowed = not violations_in(work, name)
+    (work / 'src').mkdir()
+    (work / 'src/x.c').write_text(f'/* the {name} launcher */\n')
+    caught = [v.split(':')[0] for v in violations_in(work, name)] == ['src/x.c']
+    cases = [('the three workflows may name the core', allowed),
+             ('a source file that names it fails', caught)]
+    for what, ok in cases:
+        print(f'{"ok  " if ok else "FAIL"} {what}')
+    return 0 if all(ok for _, ok in cases) else 1
+
+
 def main() -> int:
     ## --root: check a sibling tree with this same gate (ADR 0014); the
     ## name stays the core's, since the sibling builds against it.
     root = repo_root
     argv = sys.argv[1:]
+    if argv == ['--self-test']:
+        return self_test()
     if argv and argv[0] == '--root':
         if len(argv) < 2:
             print('usage: check_hardcoded_name.py [--root DIR]', file=sys.stderr)
             return 2
         root = Path(argv[1]).resolve()
-    name    = load_name()
-    pattern = re.compile(r'\b' + re.escape(name) + r'\b', re.IGNORECASE)
+    name = load_name()
+    return report(violations_in(root, name), name)
 
+
+def violations_in(root, name):
+    '''every line under root that names the project outside the
+    allowlist, as "path:line: text".'''
+    pattern    = re.compile(r'\b' + re.escape(name) + r'\b', re.IGNORECASE)
     violations = []
     for path in root.rglob('*'):
         if not path.is_file():
@@ -144,7 +179,10 @@ def main() -> int:
                 continue
             if pattern.search(line):
                 violations.append(f'{rel}:{i}: {line.strip()}')
+    return violations
 
+
+def report(violations, name) -> int:
     if violations:
         print('hardcoded project name found outside allowlist:', file=sys.stderr)
         for v in violations:
@@ -156,6 +194,7 @@ def main() -> int:
 
     print(f'ok: project name "{name}" only appears in allowed locations.')
     return 0
+
 
 if __name__ == '__main__':
     sys.exit(main())

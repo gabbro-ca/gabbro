@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `12ebeb8` (2026-09-26) libgb: the short-binary refusal names the header file, as gbin does
 - `3779c75` (2026-09-26) io: a failed rsf.create block leaves no file of zeros behind
 - `15c0927` (2026-09-26) gates: check_no_m8r reads the files git tracks, not a run's outputs
 - `67c18f9` (2026-09-26) headers: the author is the file's own or git's, and the stamper keeps layout
