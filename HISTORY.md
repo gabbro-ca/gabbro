@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `cef5e90` (2026-09-26) docs: ADR 0021 for gb repro; PLAN 6.6 amended; the prov spec names its consumer
 - `612b893` (2026-09-26) tests: gb repro through the launcher, the flow directory digested around every call
 - `c30d7a6` (2026-09-26) flow: gb repro reruns a flow in a scratch tree and holds it to its sidecars
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
