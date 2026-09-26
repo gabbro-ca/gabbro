@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `75782d2` (2026-09-26) Merge fix-numerics: batch 2, the core's passive numerics
 - `73073d1` (2026-09-26) docs: phase 8 progress records the tutorials, the guide, and what they found
 - `06081cb` (2026-09-26) tests: an independent line for every transcribed core reference
 - `01afc64` (2026-09-26) Merge phase8-docs: tutorials 1 to 4 and the guide's first four sections, run as written

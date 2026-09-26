@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 07:39 MDT
+Updated 2026-09-26 09:11 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -90,14 +90,14 @@ without the fix landed beside it.
 | # | finding | status | record |
 |---|---|---|---|
 | 4.1 | `xcorr rotate=y sym=y` signs a colocated pair wrongly; an undefined azimuth rotated (N4, N12) | BATCH 2 | refuse duplicated coordinates between distinct receivers (the safer of the two fixes); the same on the device |
-| 4.2 | `pickdisp` cycle walk at quality one (N7); a coincident pair skipped silently (N8) | BATCH 2 | `sigmin` a fraction of the local cycle jump; refuse an unseparated column; count and name the pair |
-| 4.3 | `dispersion` divides by dead traces (N13) | BATCH 2 | divide by the live count; write it |
+| 4.2 | `pickdisp` cycle walk at quality one (N7); a coincident pair skipped silently (N8) | LANDED / PENDING | `sigmin` a fraction of the local cycle jump; refuse an unseparated column; count and name the pair; landed in 75782d2 for tier 1, tier 2's walk is sect. 9 |
+| 4.3 | `dispersion` divides by dead traces (N13) | LANDED | divide by the live count; write it |
 | 4.4 | `hvsr`'s STA/LTA blind to the first `lta - sta` seconds (N3) | BATCH 2 | start the sweep at `sta_n` with the LTA clipped |
 | 4.5 | Konno-Ohmachi truncated at the band edge (N6) | BATCH 2 | smooth every bin, cut afterwards |
 | 4.6 | `hvsr` taper counts unchecked (N5); `lnstd` centred on the smoothed mean (N10) | BATCH 2 | refuse `ntaper > 2nw - 1` and `2nw >= n1`; centre on the per-window log-mean |
 | 4.7 | `xcorr` writes no window count; caps `maxlag` silently (N9) | BATCH 2 | `xcorr_nwin=`; say the cap |
 | 4.8 | `histogram` and `quantile` on a NaN (N1, N2); `stack op=rms` divides by dead traces (N11) | BATCH 3 / PENDING | N1 with 2.1; N2 partitions NaN out and says so; N11's fold-aware mode is a feature, in sect. 9 |
-| 4.9 | 22 references transcribe the C loop; 23 independent fixtures | BATCH 3 | the fixtures join `tests/tools/test_reference.py` as the independent line of each affected test |
+| 4.9 | 22 references transcribe the C loop; 23 independent fixtures | LANDED | the fixtures join `tests/tools/test_reference.py` as the independent line of each affected test |
 | 4.10 | the wa_dnr synthetic map is not the synthetic's curve | BATCH 2 | re-derived after 4.1 to 4.7 land (sect. 8) |
 | 4.11 | cuda by inspection (S1); `ellipticity` ignores `o1` (S2); `fft3` writes `o=-0` (S3) | NOTE / BATCH 2 / BATCH 3 | S1 needs a card; S2 refuses `o1 != 0` under `side=`; S3 is one `+ 0.0` |
 
@@ -118,6 +118,69 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26, merge 75782d2 (branch `fix-numerics`), batch 2 in the
+core.** The first review's 3.1 to 3.4, 3.9, 3.10 and the core half
+of 3.12, and this review's 4.2, 4.3 and 4.9: LANDED, each shown
+failing first. `pickdisp` tier 1's image carries the far-field
+$\pi/4$ (3.1, 1db6b41): on the $J_0$ volume T1 and T2 missed by
+45.6 and 56.7 m/s, the predicted bias, and now by 0.2 and 0.3 m/s,
+with `two-station-v1.md` amended. The branches are folded and the
+quality is a phase coherence over the bins within $4/T$ of the pick,
+not one for noise (3.2, 6c0e1c8): a noise-only pair read 0.997
+against a signal pair's 1.000 and now reads 0.03 against 0.99, and
+an acausal-only field that was dropped is picked; dropping a noise
+pair at the default `jump=` needs the D6 floor (sect. 9). `raytomo`
+says and marks a clamped cell (`hitsout=` writes $-(1 + \mathrm{rays})$),
+its default sweep runs $10^2$ to $10^7$ and reaches the L-curve
+corner (7499, where it stopped at the grid end, 68), and its
+description carries D1's Fresnel caveat (3.3, 0600dfb). `pickdisp`'s
+width floor is the smaller of `sigmin=` and the local cycle jump,
+and a column whose second candidate lies inside the width is
+refused and said (4.2's N7, db12f35): the 10.5 km pair kept 89
+columns, the worst 11.3 percent off, and keeps 44 within 0.2
+percent; a coincident pair is counted and named (N8). `dispersion
+norm=y` divides by the traces live at each frequency and writes
+`dispersion_live=` (4.3, 802c4a9; a panel's maximum read 0.50 and
+0.17 and reads 1). `bandpass` and `filter` take `pad=` for the
+linear convolution, the default circular and said (3.4, aba2011; the
+start-up burst was 2.5 and 7.2 times the rms, and is $2 \times
+10^{-7}$ and $5 \times 10^{-4}$ of it padded). `detrend` extends
+each end along its least-squares line before smoothing (3.9,
+5af971c; a line's ends were left at $\pm 0.117$, now under
+$10^{-4}$). `dispersion` refuses a time axis before zero and
+documents `side=` as the offset sign (3.10, a332d09). `resamp` says
+when it downsamples unfiltered (a31ba23), `add` refuses inputs whose
+origin or interval differ (c86e544), `winselect`'s `lta=` box is
+stated exactly (d97bc89), and `two-station-v1.md`'s zero-crossing
+parity reads as the code does (88aaecd). Six independent fixtures
+(F01, F02, F04, F05, F06, F23) join `tests/tools/test_reference.py`
+as the independent line of each affected test (4.9, 06081cb);
+`offgather` has none in the review and stays without. After the
+merge, on `main`: `make -j4 WERROR=1` with no warnings (and a strict
+clang build of the branch head), tools_smoke 740 checks, reference 674 (T7 skipped,
+seislib absent), examples 136. The review scripts f01 to f17, f21
+to f23, n01, n02, n08 and n13 exit 0; n07 still exits 1 on tier 2
+(below) and n11 is a ruling.
+
+Corrections to the review, found while landing batch 2:
+
+- **n07's tier 1 walk was partly the fixture's.** The 10.5 km pair's
+  group arrival lies past the fixture's 8 s of lag above about 4.4
+  Hz, so its image followed noise there; with 16 s of lag the old
+  code picks within 0.004 percent. The width refusal of 4.2 covers
+  that band at the default `sigmin=`. **Its tier 2 walk is real:**
+  with the lag axis doubled, tier 2 still misses the long pair by
+  18.7 percent at 2.03 Hz, since a cycle there (134 m/s) is inside
+  the fallback's early-exit tolerance of 0.4 km/s RMS. Tier 2 is
+  the maintainer's pinned design, so the fix is a ruling (sect. 9).
+- **n04 assumed one fix.** It read the output of a run that the
+  landed fix (refusing coincident receivers, the safer of the two
+  this triage named) now refuses; it accepts a refusal by name
+  under both `sym=` settings and still fails on the unfixed tree
+  (202d20d).
+- **f11 encoded the old normalization.** Its verdict is restated as
+  $0.7\, n_2/n_{\mathrm{live}}$, the scale `norm=y` now writes.
 
 **2026-09-26, merge 80db8e5 (branch `fix-core-residue`).** Review
 4.11's S3 and the first review's sect. 5 IBM and PLAN 6.7 items:
@@ -310,4 +373,21 @@ One line each, with the recommendation; nothing here was acted on.
 - **First review 3.7,** the name of `norm=coherency`: rename to what is built (per-window whitening) or re-derive Prieto's ensemble estimator. Recommendation: rename, and add the ensemble estimator as `norm=prieto` when wanted.
 - **First review 3.8,** `eventmask` under D8: settle the spec's sentence first. Recommendation: the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes.
 - **First review 4.9,** `esize` versus `data_format`: which side changes. Recommendation: refuse the disagreement on both sides (this review's 3.9 makes a copy refuse it regardless).
+- **D6's floor, a noise pair at the default `jump=`.** Recommendation: drop a pair whose mean tier 1 quality is under 0.5 (noise pairs measured 0.03 to 0.43, signal pairs at least 0.93).
+- **`pickdisp`'s quality window.** Fixed at $\pm 4$ independent frequencies. Recommendation: keep it fixed.
+- **`sigmin=50` now refuses every column where a cycle is under 50 m/s.** Recommendation: keep the default; a flow with an accurate reference lowers it.
+- **Tier 2's early exit at 0.4 km/s RMS** is wider than a cycle on a long pair (n07's residue, 18.7 percent at 2 Hz on 10.5 km). Recommendation: scale it to half the local cycle jump.
+- **No gate compares the group arrival with the lag axis.** Recommendation: unpick a column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies past the last lag, counted and said.
+- **`bandpass` and `filter` default to `pad=n`.** Recommendation: keep the default; flows set `pad=y` after `detrend`.
+- **`raytomo` defaults to `epsmode=fixed`, `rdamp=0`.** Recommendation: make `lcurve` the default now that the sweep reaches the corner.
+- **`hitsout=`'s $-(1 + \mathrm{rays})$ flag for a clamped cell.** Recommendation: keep it.
+- **`dispersion norm=n` still divides by $n_2$.** Recommendation: the live count there too.
+- **`dispersion side=`'s name.** Recommendation: `offsets=`, with `side=` kept as an alias.
+- **`hvsr`'s `lnstd` is now unsmoothed** (n10's criterion). Recommendation: keep it so.
+- **`hvsr`'s STA/LTA start-up.** The LTA is held at full length until the trailing window fits (landed); the review's literal "clipped to the samples present" cannot reject a spike at sample 5, since the ratio is bounded by $i/n_{\mathrm{sta}}$. Recommendation: keep the held window.
+- **`xcorr`'s $\pm n/2$ lag for an even `fft1_n`** is stated as not written. Recommendation: leave it out, so no flow's shapes change.
+- **Coincident receivers under `rotate=y`** are refused (landed), rather than given the self-pair sign n04 first expected. Recommendation: keep the refusal.
+- **`hvsr combine=`'s default, `nakamura`,** now documented as the vector sum whose peak can differ. Recommendation: keep it.
+- **A zero-power bin adds nothing to the stack**, which stays a sum. Recommendation: as landed.
+- **The device's float32 subnormal denominator** can give an infinite reciprocal where the host does not. Recommendation: check on a card with the zero-power cell of the xcorr anchors (A7).
 - **First review 5,** the DCO on merges and the AI co-author trailer policy, and the three documents on m8r `--help`: the maintainers'.
