@@ -307,6 +307,32 @@ def build(f):
                action=mk))
 '''
 
+## a raw input and a parameter path climbing out of the flow directory:
+## from the scratch tree each would name another file.
+CLIMBIN = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text(Path(inputs[0]).read_text())
+
+def build(f):
+    f.add(Task(name='climbin', tool='mk', inputs=['../shared/raw.txt'],
+               output='copy.txt', action=mk))
+'''
+
+CLIMBPARAM = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(output).write_text(Path(params['src']).read_text())
+
+def build(f):
+    f.add(Task(name='climbparam', tool='mk', inputs=[], output='copy.txt',
+               params={'src': '../shared/raw.txt'}, action=mk))
+'''
+
 FILEFLOW = '''\
 from pathlib import Path
 from gabbro.flow import Task
@@ -906,6 +932,22 @@ def main():
         check(f'refuse {name}: nothing written anywhere',
               not gone.exists() and not (d / '.gabbro').exists()
               and os.listdir(outside) == [], repr(os.listdir(d)))
+
+    ## a relative input or parameter path climbing out of the flow
+    ## directory resolves from the scratch tree to another file: refused
+    ## before anything exists, by task and path, as an output is.
+    (work / 'shared').mkdir()
+    (work / 'shared' / 'raw.txt').write_text('shared\n')
+    for name, text, what in (('climbin', CLIMBIN, 'climbin reads'),
+                             ('climbparam', CLIMBPARAM, 'climbparam names')):
+        d = flowdir(name, text, seed=False)
+        gb_run(d, 'run')
+        p = repro(d, expect=2)
+        check(f'refuse {name}: the task and the climbing path are named',
+              f'task {what} ../shared/raw.txt' in p.stderr
+              and 'Traceback' not in p.stderr, p.stderr)
+        check(f'refuse {name}: nothing made', scratches(d) == [],
+              repr(scratches(d)))
 
     p = repro(det, '-f', 'nosuch.py', expect=2)
     check('refuse: a flow file that is not there is a usage error',

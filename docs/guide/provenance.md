@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-26 10:59 MDT
+Updated 2026-09-26 11:33 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -490,7 +490,9 @@ names, and `gb orphans --remove --yes` deletes what it lists
 checks made before anything runs keep the rerun's outputs out of it:
 an output that is an absolute path or climbs out with `..` is refused
 (tutorial 5 shows one), a parameter naming a path inside the flow
-directory absolutely is refused, the `--into` directory must be absent
+directory absolutely is refused, a raw input or a parameter path
+climbing out with `..` is refused (from the scratch tree it would name
+another file), the `--into` directory must be absent
 or empty, and the flow loaded in the scratch tree must declare the
 same tasks, outputs, and inputs as it does in the flow directory. Each
 refusal is one sentence, exit 2, with no scratch tree left behind:

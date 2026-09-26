@@ -190,6 +190,39 @@ def _pinned(tasks, here):
                           f'written nothing')
 
 
+def _climbs(text):
+    '''whether a relative path climbs out of the directory it is
+    relative to.'''
+    if os.path.isabs(text):
+        return False
+    n = os.path.normpath(text)
+    return n == os.pardir or n.startswith(os.pardir + os.sep)
+
+
+def _climbing(tasks):
+    '''refuse, before anything exists, a raw input or a parameter path
+    that climbs out of the flow directory with ..: from the scratch
+    tree, a directory deeper, it would name another file, and the
+    rerun would differ, or fail, for a reason that is not the flow's.
+    an absolute path outside names the same file from both, and an
+    input another task writes is checked as that task's output.'''
+    for t in tasks:
+        for inp in t.inputs:
+            if _climbs(inp):
+                raise Refusal(f'task {t.name} reads {inp}, which climbs out '
+                              f'of the flow directory, so from the scratch '
+                              f'tree it would name another file; gb repro '
+                              f'refuses the whole rerun and has written '
+                              f'nothing')
+    for t, k, text in _named(tasks):
+        if _climbs(text):
+            raise Refusal(f'task {t.name} names {text} in {k}=, a path '
+                          f'climbing out of the flow directory, so from the '
+                          f'scratch tree it would name another file; gb '
+                          f'repro refuses the whole rerun and has written '
+                          f'nothing')
+
+
 def _scratch(into, workdir):
     '''(root, made): the scratch tree's directory, --into or a fresh
     repro-<time> under the work directory, and whether it was made
@@ -833,6 +866,7 @@ def _repro(here, args, load, run):
     tasks  = [t for t in flow._toposort() if t.name in keep]
     _escapes(tasks)
     _pinned(tasks, here)
+    _climbing(tasks)
     recs   = {t.name: _sidecar(here / t.output, t.output) for t in tasks}
     wd_rel = _rel(args.workdir, here) or '.gabbro'
 

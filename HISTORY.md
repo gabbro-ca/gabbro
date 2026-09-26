@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5e6d868` (2026-09-26) repro: say the file for a file, and name the part of a split output that truly differs
 - `a505691` (2026-09-26) lineage: no plan verdict in its drawings, an aligned listing, straight edges straight
 - `6426cc6` (2026-09-26) lineage: resolve recorded inputs against the directory the flow ran in
 - `d583658` (2026-09-26) plan: an output whose sidecar is lost is a reason to rebuild
