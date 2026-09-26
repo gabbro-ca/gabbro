@@ -1,0 +1,620 @@
+# The rebuild model and `gb why`
+
+Updated 2026-09-26 08:47 MDT
+
+This page explains how the flow engine decides that an output is
+current, what it compares to decide, how hard it looks at a file
+before trusting it, and what `gb why` says for each reason a task
+must run, with real output for each case. It ends with what the
+engine deliberately does not track, which is as much a part of the
+model as what it does. The normative pieces are elsewhere: the key's
+formula in `PLAN.md` sect. 6.4 (as amended 2026-09-26), the sidecar
+in `docs/specs/gabbro-prov-1.md`, and the behaviour itself in the
+suites that specify it, `tests/flow/scenarios.py` and
+`tests/flow/adversarial.py` (`tests/flow/README.md` is their tour).
+
+## When a task runs
+
+A task runs when either of two things is true, and not otherwise:
+
+1. its key is not in the cache, or
+2. its key is in the cache, but the output the cache recorded under
+   it is missing or no longer hashes to what was recorded.
+
+The second condition is what makes "change a parameter, run, change
+it back" safe: the old key is found, but the file on disk holds the
+other run's bytes, and the engine rebuilds instead of trusting the
+key alone. At plan time, a task downstream of one that will run is
+marked to run as well, without its key being computed, because its
+input does not yet have the content it will have. At run time the
+engine decides again after each upstream task finishes, so a producer
+that rebuilds to byte-identical output spares its consumers (an
+example below shows it).
+
+## The task key
+
+The key is a digest of six components:
+
+$$\text{key} = H(\text{tool identity} \,\|\, \text{canonical params} \,\|\, \text{input digests} \,\|\, \text{env subset} \,\|\, \text{engine version} \,\|\, \text{output})$$
+
+- **Tool identity**: the tool's name and version (`window@0.0.0`)
+  plus a digest of the binary that runs, so a tool rebuilt without a
+  version bump still invalidates. For a pipeline, one per stage.
+- **Canonical parameters**: the parameters as the tool sees them, as
+  command-line text, with every declared default filled in, sorted.
+  So `n1=400` and `n1=400, f1=0` are one task when `f1` defaults to 0,
+  and `j1=2` and `j1='2'` are one task. For a pipeline, one set per
+  stage.
+- **Input digests**: the content of every input, the header and the
+  binary it names (joined with `+` for a split file), taken through
+  the tiers below.
+- **Environment subset**: only the variables on the flow's allowlist,
+  which is empty unless the flow appends to `f.allowlist` in
+  `build()`.
+- **Engine version**: a constant raised only when the meaning of the
+  key changes; every record made under another version misses.
+- **Output**: the path the task writes, so two tasks with the same
+  computation and different outputs (a duplicate element in `f.map`)
+  are two keys and two records. This component joined on 2026-09-26,
+  which is what moved the engine version to 2:
+
+<!-- run -->
+```sh
+export PATH="$PWD/build-make:$PATH"     # the tools
+export PYTHONPATH="$PWD/python"         # import gabbro, no install needed
+python3 -c "from gabbro.flow import ENGINE_VERSION; print(ENGINE_VERSION)"
+```
+
+<!-- expect -->
+```text
+2
+```
+
+The digests are BLAKE2b at 128 bits. Every tool is a name of the one
+`gb` binary, so every tool's identity carries the digest of `gb`: a
+rebuild of `gb` that changes its bytes marks every tool task to run.
+We checked that by planning a two-task flow, built with one `gb`,
+with a second build of the tree (tutorial 4's, which has one more
+tool); this is the output, not a block the runner repeats:
+
+```text
+run   w  stage 1 (spike): tool changed; stage 2 (window): tool changed
+run   s  upstream w will rebuild
+2 of 2 task(s) would run
+```
+
+## What `gb why` says, case by case
+
+`gb why` takes a task name or an output path and prints the chain
+from that task back to the first cause. We build a two-task flow over
+a raw input and change one thing at a time. From the checkout root:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/rebuild-model/tasks && cd ~/gb-guide/rebuild-model/tasks
+gbspike n1=1000 n2=10 k1=300 | gbnoise seed=1 var=0.01 pack=y > raw.rsf
+```
+
+<!-- file: flow.py -->
+```python
+from gabbro import tools as T
+
+
+def build(f):
+    f.allowlist.append('GB_SITE_SWITCH')
+    wind = f.run('wind.rsf', inputs=['raw.rsf'],
+                 pipeline=[T.window(n1=400, j1=2)])
+    f.run('smooth.rsf', inputs=[wind], pipeline=[T.smooth(rect1=3)])
+```
+
+**Never run.**
+
+<!-- run -->
+```sh
+gb why smooth.rsf
+gb run --jobs 2
+```
+
+<!-- expect -->
+```text
+smooth will rebuild because:
+  upstream wind will rebuild
+  ... which rebuilds because:
+    this task has not run before
+local pool: 2 cpus (--jobs)
+2 task(s) ran, 0 up to date
+```
+
+**A default stated explicitly** changes nothing, because the key
+already held it:
+
+<!-- run -->
+```sh
+sed -i.bak 's/j1=2)/j1=2, f1=0)/' flow.py
+gb plan
+```
+
+<!-- expect -->
+```text
+ok    wind
+ok    smooth
+0 of 2 task(s) would run
+```
+
+**A parameter changed** is named, with its stage, old and new:
+
+<!-- run -->
+```sh
+sed -i.bak 's/rect1=3/rect1=5/' flow.py
+gb why smooth.rsf
+gb run --jobs 2
+```
+
+<!-- expect -->
+```text
+smooth will rebuild because:
+  stage 1 (smooth): param rect1 changed (3 -> 5)
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+```
+
+**An input touched** but not changed costs a rehash and no rebuild:
+the new modification time misses the stat fingerprint, the content
+is read, and its digest is the recorded one:
+
+<!-- run -->
+```sh
+touch raw.rsf
+gb plan
+```
+
+<!-- expect -->
+```text
+ok    wind
+ok    smooth
+0 of 2 task(s) would run
+```
+
+**An input changed** is named with both digests, the first twelve hex
+digits of each, and the chain walks down from it:
+
+<!-- run -->
+```sh
+gbspike n1=1000 n2=10 k1=300 | gbnoise seed=2 var=0.01 pack=y > raw.rsf
+gb why smooth.rsf
+gb run --jobs 2
+```
+
+<!-- output -->
+```text
+smooth will rebuild because:
+  upstream wind will rebuild
+  ... which rebuilds because:
+    input raw.rsf changed (288a2269db0d -> 53f768965d9a)
+local pool: 2 cpus (--jobs)
+2 task(s) ran, 0 up to date
+```
+<!-- expect: ... which rebuilds because: -->
+<!-- expect: input raw.rsf changed ( -->
+<!-- expect: 2 task(s) ran, 0 up to date -->
+
+For a split input the digest has two halves, header and binary, and
+the phrase names the half that moved. We make one in a flow of its
+own, then change one byte of its binary in the `GB_DATAPATH` mirror,
+behind a header that does not change:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/rebuild-model/split && cd ~/gb-guide/rebuild-model/split
+gbspike n1=100 n2=4 k1=30 > raw.rsf
+printf "from gabbro import tools as T\n\n\ndef build(f):\n    f.run('wind.rsf', inputs=['raw.rsf'], pipeline=[T.window(n1=50)])\n" > flow.py
+gb run --jobs 1
+python3 -c "
+from gabbro.io import rsf
+p = rsf.open('raw.rsf').binary_path
+data = bytearray(p.read_bytes())
+data[0] ^= 0x01
+p.write_bytes(data)"
+gb why wind.rsf
+cd ~/gb-guide/rebuild-model/tasks
+```
+
+<!-- output -->
+```text
+local pool: 1 cpus (--jobs)
+1 task(s) ran, 0 up to date
+wind will rebuild because:
+  input raw.rsf changed (binary 1e4119000510 -> ca1db195b9d4)
+```
+<!-- expect: input raw.rsf changed (binary -->
+
+**An allowlisted variable changed** reads as the environment, without
+naming the variable:
+
+<!-- run -->
+```sh
+GB_SITE_SWITCH=b gb why wind.rsf
+```
+
+<!-- expect -->
+```text
+wind will rebuild because:
+  env changed
+```
+
+**An output corrupted** after it was recorded, or **deleted**. The
+corrupted `wind` rebuilds to the bytes it had before, so at run time
+`smooth`, planned to run, is spared:
+
+<!-- run -->
+```sh
+printf 'x' >> wind.rsf
+gb why smooth.rsf
+gb run --jobs 2
+rm smooth.rsf
+gb why smooth.rsf
+gb run --jobs 2
+```
+
+<!-- expect -->
+```text
+smooth will rebuild because:
+  upstream wind will rebuild
+  ... which rebuilds because:
+    output wind.rsf does not match the cached result
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+smooth will rebuild because:
+  output smooth.rsf is missing
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+```
+
+**A stage added to a pipeline** changes its shape, and the per-stage
+comparison gives way to one phrase:
+
+<!-- run -->
+```sh
+sed -i.bak 's/pipeline=\[T.smooth(rect1=5)\]/pipeline=[T.smooth(rect1=5), T.scale(dscale=2)]/' flow.py
+gb why smooth.rsf
+```
+
+<!-- expect -->
+```text
+smooth will rebuild because:
+  the pipeline changed shape
+```
+
+**An output renamed** is a new task: the record is found by the
+output path, so the renamed task has none. The old output stays on
+disk with its sidecar; `gb clean` names such files, and `gb clean
+--orphans` removes them:
+
+<!-- run -->
+```sh
+sed -i.bak "s/'smooth.rsf'/'smooth2.rsf'/" flow.py
+gb why smooth2.rsf
+gb run --jobs 2
+gb clean --orphans
+```
+
+<!-- expect -->
+```text
+smooth2 will rebuild because:
+  this task has not run before
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+removed 2 orphaned file(s)
+```
+
+**An engine version changed** misses every record. The command line
+cannot show this without a new engine, so we drive two `Flow` objects
+from python with different versions:
+
+<!-- file: engine_version.py -->
+```python
+from pathlib import Path
+from gabbro.flow import Flow, Task
+
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+
+for ev in ('1', '2'):
+    f = Flow(workdir='.ev', engine_version=ev)
+    f.add(Task(name='t', tool='py', inputs=[], output='t.txt', action=mk))
+    if ev == '1':
+        f.run()
+    else:
+        print(f.why('t'))
+```
+
+<!-- run -->
+```sh
+python3 engine_version.py
+```
+
+<!-- expect -->
+```text
+t will rebuild because:
+  engine_version changed
+```
+
+## Verification tiers
+
+Hashing every input on every plan is not affordable at seismic sizes
+(PLAN sect. 6.4 works the numbers for a 200 GB input), so the engine
+looks at a file in tiers, and the tiers are a statement of how much
+we trust the filesystem:
+
+- **stat** (the default): each file's `(device, inode, size,
+  mtime_ns)` is fingerprinted in `.gabbro/cache.db`; while the
+  fingerprint matches, the digest recorded with it is reused, and when
+  it misses the file is read and hashed again.
+- **hash** (`--verify hash` on any verb): every file is read and
+  hashed, trusted ones included.
+- **trusted** (`f.fetch(...)`, or `--trust-inputs GLOB`): a raw input
+  we declare immutable is hashed once and never re-read by the stat
+  tier, whatever its fingerprint does.
+- **trusted by stat** (`f.fetch(..., trust='stat')`, or `--trust-by
+  stat`): a trusted input whose first fingerprint is its stat alone
+  (path, size, mtime), for an input too large to read even once per
+  work directory; `--verify hash` re-stats it, still without reading
+  it.
+
+The stat tier has a documented blind spot, an edit that keeps the
+size, the inode, and the modification time to the nanosecond. We make
+one on purpose, flipping the last byte of the raw input in place and
+putting its time back:
+
+<!-- run -->
+```python
+import os
+
+path = 'raw.rsf'
+st   = os.stat(path)
+data = bytearray(open(path, 'rb').read())
+data[-1] ^= 0xff                        # one byte of the last sample
+with open(path, 'r+b') as fh:
+    fh.write(data)
+os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns))
+```
+
+<!-- run -->
+```sh
+gb plan
+gb plan --verify hash
+gb run --jobs 2 --verify hash
+```
+
+<!-- output -->
+```text
+ok    wind
+ok    smooth2
+0 of 2 task(s) would run
+run   wind     input raw.rsf changed (53f768965d9a -> 703ed4d8fcef)
+run   smooth2  upstream wind will rebuild
+2 of 2 task(s) would run
+local pool: 2 cpus (--jobs)
+1 task(s) ran, 1 up to date
+```
+<!-- expect: 0 of 2 task(s) would run -->
+<!-- expect: run   wind     input raw.rsf changed ( -->
+<!-- expect: 2 of 2 task(s) would run -->
+<!-- expect: 1 task(s) ran, 1 up to date -->
+
+The stat tier missed the edit, as designed, and `--verify hash`
+caught it. The run then shows the decision made again at run time:
+the flipped byte sits in sample 1000 of the last trace, which
+`window n1=400 j1=2` does not keep, so `wind` rebuilt to the same
+bytes and `smooth2`, planned to run, was spared.
+
+A trusted input is the same trade made on purpose, for every change.
+In a flow of its own:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/rebuild-model/trusted && cd ~/gb-guide/rebuild-model/trusted
+gbspike n1=1000 n2=10 k1=300 | gbnoise seed=1 var=0.01 pack=y > raw.rsf
+```
+
+<!-- file: flow.py -->
+```python
+from gabbro import tools as T
+
+
+def build(f):
+    raw = f.fetch('raw.rsf')
+    f.run('wind.rsf', inputs=[raw], pipeline=[T.window(n1=400, j1=2)])
+```
+
+<!-- run -->
+```sh
+gb run --jobs 1
+gbspike n1=1000 n2=10 k1=300 | gbnoise seed=7 var=0.01 pack=y > raw.rsf
+gb plan
+gb plan --verify hash
+```
+
+<!-- output -->
+```text
+local pool: 1 cpus (--jobs)
+1 task(s) ran, 0 up to date
+ok    wind
+0 of 1 task(s) would run
+run   wind  input raw.rsf changed (288a2269db0d -> 05a6df25d0db)
+1 of 1 task(s) would run
+```
+<!-- expect: 0 of 1 task(s) would run -->
+<!-- expect: run   wind  input raw.rsf changed ( -->
+<!-- expect: 1 of 1 task(s) would run -->
+
+Trust is a statement we make about the data; the engine takes us at
+our word until `--verify hash`, which beats trust.
+
+## Tasks backed by python callables
+
+A task can run a python function instead of a tool,
+`f.add(Task(..., action=fn))`, with `fn(inputs, output, params)`.
+There is no binary to digest, so the tool slot of its key is the
+function's code identity: its source, and the source of what it
+reaches in the flow's own directory tree, helper functions, classes,
+module constants, followed through imports of the flow's own modules.
+Code from installed packages is the environment and is not followed.
+We keep a helper in a module beside the flow:
+
+<!-- run -->
+```sh
+mkdir -p ~/gb-guide/rebuild-model/actions && cd ~/gb-guide/rebuild-model/actions
+gbspike n1=4 n2=2 pack=y > raw.rsf
+```
+
+<!-- file: steps.py -->
+```python
+SCALE = 2.0                             # the factor the summary reports in
+
+
+def summary(arr):
+    return f'peak {SCALE * float(abs(arr).max())}'
+```
+
+<!-- file: flow.py -->
+```python
+from pathlib import Path
+from gabbro.flow import Task
+import steps
+
+
+def report(inputs, output, params):
+    from gabbro.io import rsf
+    arr = rsf.open(inputs[0]).array
+    Path(output).write_text(steps.summary(arr) + f" {params['tag']}\n")
+
+
+def build(f):
+    f.add(Task(name='report', tool='py', inputs=['raw.rsf'],
+               output='report.txt', params={'tag': 'a'}, action=report))
+```
+
+Editing the constant in the helper module the flow imports, which
+the action reaches only through `steps.summary`, rebuilds the task;
+the change shows as the tool:
+
+<!-- run -->
+```sh
+gb run --jobs 1
+cat report.txt
+sed -i.bak 's/SCALE = 2.0/SCALE = 3.0/' steps.py
+gb why report.txt
+gb run --jobs 1
+cat report.txt
+```
+
+<!-- expect -->
+```text
+local pool: 1 cpus (--jobs)
+1 task(s) ran, 0 up to date
+peak 2.0 a
+report will rebuild because:
+  tool changed
+local pool: 1 cpus (--jobs)
+1 task(s) ran, 0 up to date
+peak 3.0 a
+```
+
+The parameters of an action are keyed as the python values the
+function receives, folded by one encoder into a stable form (a set
+sorted, an array by its dtype, shape, and content digest). A value
+whose only identity is its address in memory cannot be keyed the same
+way in two processes, so it is refused at plan time, naming it:
+
+<!-- run: refuses -->
+```sh
+sed -i.bak "s/params={'tag': 'a'}/params={'tag': 'a', 'lock': __import__('threading').Lock()}/" flow.py
+gb plan
+```
+
+<!-- output -->
+```text
+error: task report: params['lock']: <unlocked _thread.lock object at 0x7fbb31e4f6c0> cannot be folded into a task key; give it a repr without an address, make it a dataclass, or keep its state in plain attributes
+```
+<!-- expect: cannot be folded into a task key -->
+
+The sidecar of an action task records the code identity where a tool
+task records the binary's digest, as `tool_hash`, prefixed `py-`. An
+action needs a source file to be keyed; one defined at an interactive
+prompt is refused:
+
+<!-- run -->
+```python
+from pathlib import Path
+from gabbro.flow import Flow, FlowError, Task
+
+
+def mk(inputs, output, params):
+    Path(output).write_text('x')
+
+
+f = Flow(workdir='.prompt')
+f.add(Task(name='t', tool='py', inputs=[], output='t.txt', action=mk))
+try:
+    f.plan()
+except FlowError as exc:
+    print(exc)
+```
+
+<!-- expect -->
+```text
+the action 'mk' has no retrievable source, so its task cannot be keyed; define it in a file
+```
+
+## What the engine does not track
+
+The engine is exact about what is in the key and blind, by decision,
+to what is not. Each of these is a choice with a reason, and each is
+a way to make it wrong if we do not know it:
+
+- **Where and how a task runs.** `Resources` (cpus, memory, time,
+  gpus, partition), the thread count the engine sets from
+  `Resources.cpus` (`OMP_NUM_THREADS`, ADR 0018), the gpu lease
+  (`CUDA_VISIBLE_DEVICES`), `GB_DATAPATH`, and a task's layout
+  (`pack=`) change where bytes are computed or stored, never what
+  they are, so changing any of them replans nothing. A tool whose
+  output depends on its thread count breaks that contract, and is a
+  bug in the tool (`test_threads` in `tests/tools/test_reference.py`
+  holds every threaded tool to it).
+- **The environment at large.** Only the allowlist is keyed, and it
+  is empty by default; a site variable that changes a tool's output
+  has to be appended to `f.allowlist` in `build()`, and `gb why` then
+  says "env changed" without naming it.
+- **Files a task reads without declaring them.** The engine digests
+  the `inputs=` of a task and nothing else. A file a tool reads through
+  a parameter (`winselect drop=idx.rsf`) must also be listed in
+  `inputs=`, or editing it rebuilds nothing.
+- **Installed code an action imports.** A new numpy under an action
+  is the environment, not the flow, and does not rebuild it.
+- **A tool that is not deterministic.** The model assumes the same
+  inputs, parameters, and binary make the same bytes. The tools keep
+  their side of that (`gbnoise` is seeded, 0 when unseeded, and no
+  header line reads a clock); a tool of our own that reads a clock or
+  an unseeded random source would defeat the model silently.
+- **What the stat tier cannot see.** An edit that keeps size, inode,
+  and modification time, and any edit to a trusted input, is invisible
+  until `--verify hash`, as shown above. An input trusted by stat is
+  never read at all: `--verify hash` re-stats it, so an edit that also
+  keeps its size and modification time stays invisible even then (we
+  checked: `0 of 1 task(s) would run` under `--verify hash` after such
+  an edit, `1 of 1` once the file was touched).
+- **Another flow's outputs.** `gb clean` counts every sidecar below the
+  flow's directory as the flow's own, so a second flow kept in a
+  subdirectory has its outputs listed as orphans, and `gb clean
+  --orphans` removes them. One flow per directory, and never one flow
+  inside another's directory.
+
+The last guarantee runs the other way: when the engine is unsure, it
+rebuilds. A lost or corrupt cache costs a full rebuild and never a
+stale result, a pending record from a cluster job is re-verified
+before it is believed (ADR 0011), and the adversarial suite holds the
+engine to that against the hostile cases in `tests/flow/README.md`.
+Any false-negative rebuild found by anyone reopens ADR 0008.

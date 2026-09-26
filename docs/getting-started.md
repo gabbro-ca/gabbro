@@ -1,10 +1,11 @@
 # Getting started
 
-Updated 2026-09-26 07:34 MDT
+Updated 2026-09-26 08:47 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
 Coming from Madagascar, also read `m8r-differences.md`.
+After it, the tutorials (`tutorials/README.md`) and the guide (`guide/README.md`) go further.
 
 ## Build
 
