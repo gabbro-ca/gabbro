@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8af9241` (2026-09-26) docs: ADR 0021 says what a parameter names is copied, and what is only detected
 - `966d787` (2026-09-26) flow: gb repro copies what a parameter names instead of linking it
 - `cef5e90` (2026-09-26) docs: ADR 0021 for gb repro; PLAN 6.6 amended; the prov spec names its consumer
 - `612b893` (2026-09-26) tests: gb repro through the launcher, the flow directory digested around every call
