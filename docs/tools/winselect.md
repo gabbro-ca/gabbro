@@ -33,7 +33,10 @@ statistic the selection used, rms or ratio, one per window in
 input order, before any refusal, so the diagnostic outlives a run
 that keeps nothing; keeping nothing is refused. An axis beyond 3 with
 more than one index is refused; put the windows on axis 3 first.
-Float data only; run dd first for anything else.
+A file input is read twice and never held whole, a few windows
+at a time in the ranking pass and one in the copying pass; a
+piped input is held whole within mem= and spilled to a scratch
+file past it. Float data only; run dd first for anything else.
 
 ## Inputs
 

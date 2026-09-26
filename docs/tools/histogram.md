@@ -23,7 +23,8 @@ said on stderr; an input of nothing but nan is refused. A range
 with min at or above max is refused, and so is a nan or inf min=
 or max=, a range too wide for its width to be finite, and a
 constant input with no explicit range, whose bins would all be
-one point. Float data only; run dd first for anything else.
+one point. The whole input is held in memory. Float data only;
+run dd first for anything else.
 
 ## Inputs
 

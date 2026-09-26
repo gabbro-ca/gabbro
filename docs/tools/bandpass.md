@@ -23,8 +23,9 @@ flo at or above fhi is refused.
 
 The response multiplies the trace's own discrete spectrum, which
 is a circular convolution in time: a very sharp filter on a trace
-that ends loud can wrap; taper first when that matters. Float
-data only; run dd first for anything else.
+that ends loud can wrap; taper first when that matters. Traces
+stream through block by block, so the input may be larger than
+memory. Float data only; run dd first for anything else.
 
 ## Inputs
 

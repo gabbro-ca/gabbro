@@ -37,8 +37,9 @@ that box. At the ends of an axis the box clips to the data, so an
 edge sample is judged by the neighbours it has, never by mirrored
 or repeated ones. Where the window holds only zeros the output is
 zero, not inf. At least one rect must be 2 or more; a window
-wider than its axis is refused. Float data only; run dd first for
-anything else.
+wider than its axis is refused. The whole input is held in
+memory, with two double arrays beside it, twenty bytes per
+sample. Float data only; run dd first for anything else.
 """
 
 references = [

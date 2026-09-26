@@ -45,7 +45,8 @@ exceeds str times its output time is zeroed, and the far, shallow
 corner that moveout would smear goes with it; str must be above
 1, and 0 (the default) mutes nothing. The time axis must start at
 or after zero, the offset axis must exist, and every velocity
-must be positive. Float data only; run dd first for anything
+must be positive. The whole input is held in memory, and the
+output beside it. Float data only; run dd first for anything
 else.
 """
 

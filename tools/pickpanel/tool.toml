@@ -66,8 +66,8 @@ not because pickers were compared and this one won: a path
 search would do better at mode jumps, at crossing modes, and
 wherever the panel is weak enough that the maximum wanders.
 Read the curve with that in mind, and check it against the
-panel it came from. Float data only; run dd first for anything
-else.
+panel it came from. The whole input is held in memory. Float
+data only; run dd first for anything else.
 """
 
 references = [

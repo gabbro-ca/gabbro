@@ -17,8 +17,8 @@ usual spherical-divergence correction, gpow=0.5 compresses the
 loud and raises the quiet. Where t is zero or negative, a nonzero
 tpow gains the sample to zero rather than to inf or nan. A call
 with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so
-is an exponent that is nan or inf. Float data only; run dd first
-for anything else.
+is an exponent that is nan or inf. The whole input is held in
+memory. Float data only; run dd first for anything else.
 
 ## Inputs
 

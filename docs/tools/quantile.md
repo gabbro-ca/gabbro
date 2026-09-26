@@ -25,7 +25,8 @@ because a QC flow sets a clip or a threshold from it, and a
 level of nan is no level at all, where the finite statistics
 with the count are what that flow needs. A percentile outside 0
 to 100 (nan included) is refused, and so is an input with no
-finite value. Float data only; run dd first for anything else.
+finite value. The whole input is held in memory and sorted in
+place. Float data only; run dd first for anything else.
 
 ## Inputs
 

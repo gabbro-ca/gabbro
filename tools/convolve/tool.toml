@@ -38,7 +38,8 @@ the data's d1), so a filter made with o1=0 is causal and one
 centred with a negative o1 is zero phase. The output stays on the
 input's grid; what the sum needs outside the input is zero (the
 transient convention), and nothing is trimmed. The filter must
-share the data's d1 exactly and hold a single trace. Float data
+share the data's d1 exactly and hold a single trace. The whole
+input is held in memory, and the output beside it. Float data
 only; run dd first for anything else.
 """
 

@@ -38,8 +38,8 @@ sample outside each end would be. beg=n or end=n leaves that end
 of every tapered axis alone (both at once taper nothing and are
 refused). A length may reach the axis length, and the two ends
 then overlap by multiplying; a longer one is refused before
-anything is written. Float data only; run dd first for anything
-else.
+anything is written. The whole input is held in memory. Float
+data only; run dd first for anything else.
 """
 
 [[input]]

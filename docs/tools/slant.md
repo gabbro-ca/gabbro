@@ -24,7 +24,8 @@ frequency domain (run slant inv=y, then bandpass, when an
 approximate inverse is wanted). The forward records the offset
 axis it replaced as slant_ keys and inv=y restores it as typed,
 or takes x0=/dx=/nx= when the keys are absent; a contradiction is
-refused. Float data only; run dd first for anything else.
+refused. The whole input is held in memory, and the output
+beside it. Float data only; run dd first for anything else.
 
 ## Inputs
 

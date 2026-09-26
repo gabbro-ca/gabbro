@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4e9397a` (2026-09-26) deburst, stretch, detrend: three sentences reworded to the code
 - `ada97eb` (2026-09-26) psd: refuse a d1 that is not finite
 - `807eb4c` (2026-09-26) beamsteer: refuse a negative ref= by name
 - `ec2df5c` (2026-09-26) gain, dip, threshold, mutter, pwd, pwsmooth: refuse a nan or inf parameter

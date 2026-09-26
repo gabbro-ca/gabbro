@@ -33,8 +33,8 @@ axis 1, py on axis 2, in s/m, one panel per window on axis 3, or
 stack=y sums the panels into one, the cumulative dip spectrum of
 the hour. The polar picture, apparent velocity 1/|p| and
 backazimuth, is the plot's. Each window's own circular transform
-is used; taper first when wrap matters. Float data only; run dd
-first for anything else.
+is used; taper first when wrap matters. The whole input is held
+in memory. Float data only; run dd first for anything else.
 
 ## Inputs
 

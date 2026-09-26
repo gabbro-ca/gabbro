@@ -26,7 +26,8 @@ multiplies every trace of the window, and maskout= writes it, one
 trace per window, so a panel can show what went. A quiet window
 loses its loudest pct= percent like any other; that is the
 published method. pct=0 and a window shorter than twice len= are
-refused. Float data only; run dd first for anything else.
+refused. The whole volume is held in memory, and the masks
+beside it. Float data only; run dd first for anything else.
 
 ## Inputs
 

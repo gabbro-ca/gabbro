@@ -46,8 +46,9 @@ for the linearization to pull the right way, as with any local
 method; p0= is where to say what you know. A start outside
 |p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.
 Axes beyond the
-second index panels. Float data only; run dd first for anything
-else.
+second index panels. The whole input is held in memory, and the
+slope field beside it. Float data only; run dd first for
+anything else.
 """
 
 references = [

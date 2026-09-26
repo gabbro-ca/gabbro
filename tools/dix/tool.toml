@@ -39,8 +39,8 @@ velocity must be positive, the time axis must start at or after
 zero, and an rms profile that falls fast enough to make a squared
 interval velocity negative is refused by name of the sample,
 never clamped into something that looks plausible. Each trace of
-a multi-trace input is treated on its own. Float data only; run
-dd first for anything else.
+a multi-trace input is treated on its own. The whole input is
+held in memory. Float data only; run dd first for anything else.
 """
 
 references = [

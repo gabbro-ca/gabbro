@@ -33,7 +33,8 @@ usage = [
 description = """
 rect=r averages with the weights (r-|lag|)/r^2 over lags
 -(r-1)..r-1, one axis at a time. The edges mirror, so a
-constant stays exactly constant. Float data only; run dd
+constant stays exactly constant. The whole input is held in
+memory, and a working copy beside it. Float data only; run dd
 first for anything else.
 """
 

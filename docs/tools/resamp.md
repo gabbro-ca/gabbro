@@ -20,7 +20,8 @@ that reaches outside is refused before anything is written.
 Interpolation is not protection: sampling coarser than the data's
 bandwidth aliases, exactly as it would in the field. Nothing here
 filters first; run a lowpass before decimating once the spectral
-family provides one. Float data only; run dd first for anything
+family provides one. The whole input is held in memory, and the
+output beside it. Float data only; run dd first for anything
 else.
 
 ## Inputs

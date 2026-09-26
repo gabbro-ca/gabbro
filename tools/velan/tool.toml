@@ -40,7 +40,8 @@ energy scores zero, not nan. v0=, dv=, and nv= lay out the
 velocity axis and must all be given, positive; rect= is 5 unless
 said. The gather's grammar is nmo's: time on axis 1 starting at
 or after zero, offset on axis 2; a third axis means one panel per
-gather. Float data only; run dd first for anything else.
+gather. The whole gather is held in memory, and the panel beside
+it. Float data only; run dd first for anything else.
 """
 
 references = [
