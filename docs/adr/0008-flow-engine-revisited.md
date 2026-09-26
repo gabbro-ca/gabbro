@@ -181,3 +181,46 @@ and stand unchanged.
   `spikes/flow_doit/` (the doit, Parsl, corruption, and overlap tests).
 - `PLAN.md` sect. 6, sect. 6.2, sect. 6.4, sect. 6.5, sect. 8, sect. 10.
 - ADR 0004, superseded by this document.
+
+## Reopened, 2026-09-25: the false-negative record broke before 1.0
+
+An external review of the tree at `eac8dbc`
+(`docs/design/critic-review-2026-09-25.md`, sect. 2) found four
+false-negative rebuilds in the shipped engine, each reproduced twice:
+the task key was computed after the task ran, so a binary rebuilt or
+an input replaced during a run was recorded as accounted for (2.1); a
+task backed by a python callable had no code identity, so editing
+the function never rebuilt its output (2.2); `--verify=hash` did not
+override `f.fetch`'s default trust (2.3); and a header over 64 KB was
+classified as self-contained and its binary never hashed (2.4). The
+package measured 3998 lines the same way the two amendments above
+measure it.
+
+The hard trigger reads "a false-negative rebuild found in the wild
+after 1.0". These were found before 1.0, by a reviewer rather than a
+user, which is the same finding at a cheaper time; and both
+amendments above rested on "the false-negative record is unbroken",
+which it now is not. So this ADR reopens on its own terms rather
+than taking a third amendment.
+
+What the four holes were, and were not. None is a DAG, scheduling,
+or dependency-resolution defect, the plumbing a dispatcher library
+supplies. All four are key policy: when the key is taken, what
+identifies a callable, whether the escape hatch beats trust, how
+long a header may be. `docs/design/flow-engine-tradeoff.md` said in
+August that the key policy is the part any engine has to write
+itself, and the bespoke core versus the doit spike differed in
+exactly that layer. The four are fixed on branch `critic-review`
+with adversarial scenarios a15 to a18 that fail against the engine
+as it stood and against `mutant-never`.
+
+**Ruled 2026-09-25 20:40 MDT, Aaron Girard: keep the bespoke core.** The
+question was the one this ADR asked in August: keep the bespoke
+core, or rescope onto a library. With the ruling, the triggers are
+rewritten as the session recommended: the line count is retired as
+a trigger (it was moved three times and measured nothing the review
+found); the exit-criterion trigger stands; and the "after 1.0"
+trigger becomes **any false-negative rebuild found by anyone, before
+or after 1.0, reopens this ADR**, with the finding and its
+adversarial scenario recorded here. The 2026-09-25 findings and
+a15 to a18 are the first entry under it.

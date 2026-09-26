@@ -44,6 +44,7 @@ real header+binary pairs, so a stale binary shows up as wrong bytes
 and not merely as a wrong verdict.
 '''
 import hashlib
+import importlib.util
 import os
 import shutil
 import sys
@@ -488,6 +489,127 @@ def a14_renamed_target_reads_up_to_date(eng, root):
                   critical=not ok)
 
 
+def a15_binary_rebuilt_while_task_runs(eng, root):
+    '''`make` while `gb run` is running (review 2026-09-25, 2.1): the
+    tool binary is replaced while its task executes. the key the
+    engine records must be the one it decided on, before the run;
+    a key taken afterwards carries the new binary's hash, the task
+    reads as accounted for under a binary that never produced its
+    output, and nothing ever reruns it.'''
+    flow = _steady(eng, root)
+    root = Path(root)
+    tool = root / 'bin' / 'gbfilt'
+    inner = act('filt')
+
+    def rebuild_then_act(inputs, output, params):
+        tool.write_bytes(b'fake filt binary v2' + b'\0' * 45)
+        inner(inputs, output, params)
+
+    flow2 = _build(eng, root)
+    flow2.by_name['t1'].params = {'a': 2}
+    flow2.by_name['t1'].action = rebuild_then_act
+    eng.run(flow2)
+    flow3 = _build(eng, root)
+    flow3.by_name['t1'].params = {'a': 2}
+    return _cmp('a15 binary rebuilt while the task runs',
+                eng.plan_set(flow3), {'t1', 't2'})
+
+
+def a16_action_source_edited(eng, root):
+    '''an action-backed task has no binary; its code is its
+    identity (PLAN sect. 6.3). editing the function that writes the
+    output must rebuild it (review 2026-09-25, 2.2). the function
+    lives in a file, as a flow's helpers do, and is reloaded the
+    way gb reloads a flow.'''
+    root = Path(root)
+    if root.exists():
+        shutil.rmtree(root)
+    (root / 'work').mkdir(parents=True)
+    (root / 'raw').mkdir()
+    write_pair(root / 'raw' / 'seed.rsf', bytes(range(64)))
+    mod = root / 'helpers.py'
+
+    def load(version):
+        mod.write_text(
+            'from pathlib import Path\n'
+            'def action(inputs, output, params):\n'
+            f'    Path(output).write_bytes(b"algorithm v{version}")\n')
+        spec = importlib.util.spec_from_file_location(
+            f'a16_helpers_{version}', mod)
+        m = importlib.util.module_from_spec(spec)
+        src = spec.loader.get_source(spec.name)
+        exec(compile(src, str(mod), 'exec'), m.__dict__)
+        return m.action
+
+    def build(version):
+        flow = eng.new_flow(root / '.flow')
+        flow.add(Task(name='t1', tool='py',
+                      inputs=[str(root / 'raw' / 'seed.rsf')],
+                      output=str(root / 'work' / 'out.txt'),
+                      params={}, action=load(version)))
+        return flow
+
+    eng.run(build(1))
+    flow = build(2)
+    got  = set(eng.plan_set(flow))
+    r = _cmp('a16 action source edited', got, {'t1'})
+    if not r.passed:
+        return r
+    eng.run(flow)
+    ok = (root / 'work' / 'out.txt').read_bytes() == b'algorithm v2'
+    return Result('a16 action source edited', ok,
+                  '' if ok else 'the output is still algorithm v1',
+                  critical=not ok)
+
+
+def a17_trusted_input_replaced_under_verify_hash(eng, root):
+    '''f.fetch trusts by default: an edited raw file is invisible to
+    the stat tier, by contract. --verify=hash is the escape hatch
+    PLAN sect. 6.4 names, and it must beat trust (review 2026-09-25,
+    2.3): a raw file a colleague replaced is seen by exactly that
+    verb.'''
+    root = Path(root)
+    flow = _steady(eng, root)
+    seed = root / 'raw' / 'seed.rsf'
+
+    def trusting():
+        f = _build(eng, root)
+        f.fetch(str(seed))
+        return f
+
+    eng.run(trusting())
+    write_pair(seed, bytes(range(63, -1, -1)))
+    stat_set = set(eng.plan_set(trusting()))
+    hash_set = set(eng.plan_set(trusting(), verify='hash'))
+    r1 = _cmp('a17 trusted input replaced (stat tier, by contract)',
+              stat_set, set(), critical_if_missing=False)
+    r2 = _cmp('a17 trusted input replaced (verify=hash)',
+              hash_set, {'t1', 't2'})
+    if not r2.passed:
+        return r2
+    if not r1.passed:
+        return r1
+    return Result('a17 trusted input replaced, seen by verify=hash', True)
+
+
+def a18_big_header_binary_swapped(eng, root):
+    '''a header longer than the engine's old 64 KB cap was treated
+    as self-contained and its binary never hashed (review
+    2026-09-25, 2.4): the a01 hole reopened by size. a header the
+    library reads (GB_HDR_MAX, 1 MB) is a header the key follows.'''
+    root = Path(root)
+    flow = _steady(eng, root)
+    seed = root / 'raw' / 'seed.rsf'
+    hist = ''.join(f'hist{i}="{"x" * 70}"\n' for i in range(1200))
+    seed.write_text(hist + f'n1=64\nesize=1\n'
+                    f'data_format="native_uchar"\nin="seed.rsf@"\n')
+    assert seed.stat().st_size > (1 << 16)
+    eng.run(_build(eng, root))
+    (root / 'raw' / 'seed.rsf@').write_bytes(bytes(range(63, -1, -1)))
+    return _cmp('a18 binary swapped behind a header over 64 KB',
+                eng.plan_set(_build(eng, root)), {'t1', 't2'})
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -514,4 +636,8 @@ ALL = [
     a12_header_without_data_format_still_folds,
     a13_truncated_binary_behind_intact_header,
     a14_renamed_target_reads_up_to_date,
+    a15_binary_rebuilt_while_task_runs,
+    a16_action_source_edited,
+    a17_trusted_input_replaced_under_verify_hash,
+    a18_big_header_binary_swapped,
 ]

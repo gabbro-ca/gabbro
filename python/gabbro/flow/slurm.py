@@ -589,6 +589,13 @@ def worker(flowfile, workdir, task_name):
     flow, task, tmp = _load_private(flowfile, workdir, task_name)
     try:
         Path(task.output).parent.mkdir(parents=True, exist_ok=True)
+        ## the key parts before the task runs, as the driver takes
+        ## them (graph._decide): under sbatch the window between
+        ## submit and completion is the whole job, and a binary
+        ## rebuilt or an input replaced inside it must not be
+        ## recorded as accounted for (review 2026-09-25, 2.1).
+        flow.cache.forget()
+        parts    = flow._parts(task, 'stat')
         t0 = time.time()
         try:
             extra = DispatchExecutor(flow).run(task)
@@ -596,8 +603,6 @@ def worker(flowfile, workdir, task_name):
             ProcExecutor._discard(task.output)
             raise
         wall_ms = int((time.time() - t0) * 1000)
-        flow.cache.forget()
-        parts    = flow._parts(task, 'stat')
         ## the digest taken as the output was written (ADR 0019),
         ## else a read of the file; the driver re-verifies either
         ## when it absorbs the record.

@@ -52,6 +52,20 @@ sect. 1:
    Absence of a header is absence of evidence, not a clean bill.
 3. Consent and the authorship offer are separate questions asked
    in the same conversation, recorded per upstream author.
+4. **Ruled 2026-09-25 by the maintainer: an `M*.c` program he wrote
+   himself is clean and may be read.** Rule 2 flags the shape of a
+   Madagascar user program; it does not make the maintainer's own
+   programs against that API a derivative of the library, and
+   reading them is reading his own work. One that was never
+   published is owned by him and is put to gabbro; the projects and
+   manuscripts that used it are cited only where necessary. This
+   resolves the contradiction the external review of 2026-09-25
+   named (sect. 1.1): the hvsr port's reading of `Mhvsr.c`,
+   `Mhvsr_gpu.c` and `Mhvsr_env.c` (`gabbro-passive/docs/specs/hvsr-v1.md`)
+   was permitted, and the `A, crosses` rows below stand. The rule
+   covers the maintainer's own programs only; another author's
+   `M*.c` is flagged as before. The ruling and the maintainer's
+   attestation are in `docs/design/maintainer-attestation.md`.
 
 ## Open items, consolidated
 

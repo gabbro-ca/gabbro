@@ -579,7 +579,7 @@ key = H( tool_identity || canonical_params || input_digests || env_subset || eng
 2. **Full content hash** with xxHash3 (multi-GB/s) computed lazily, only when the stat fingerprint misses.
 3. **`--verify=hash`** forces full re-hashing of everything. `--verify=stat` (default) trusts tier 1. `--trust-inputs raw/*.rsf` marks immutable raw data as never-rehashed.
 
-A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed.
+A trusted input's first fingerprint is its content by default, or its stat alone (path, size, mtime) under `f.fetch(..., trust='stat')` or `--trust-by stat`; after it, never rehashed by the stat tier. `--verify=hash` beats trust (item 3 above): a content-trusted input is rehashed and a stat-trusted one is re-stat'ed, still never read.
 
 For RSF specifically: the header is always hashed in full (it is kilobytes); the binary binary uses the tiering above.
 

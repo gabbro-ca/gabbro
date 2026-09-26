@@ -67,7 +67,8 @@ import time
 from pathlib import Path
 
 CHUNK     = 1 << 20
-HDR_MAX   = 1 << 16          # a header is kilobytes; bigger is not one
+HDR_MAX   = 1 << 20          # GB_HDR_MAX in src/libgb/hdr.h: a header the
+                             # library reads is a header the key follows
 SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: binary inline after this
 
 
@@ -215,9 +216,13 @@ class Cache:
         file is hashed once, like any other. verify='trust_stat' is
         the same tier with a stat-only first fingerprint: an unseen
         file gets a digest of its path, size, and mtime and is never
-        read, so a 124 GB cube costs a stat instead of minutes.'''
+        read, so a 124 GB cube costs a stat instead of minutes.
+        verify='restat' is the trust_stat tier's answer to
+        --verify=hash: the file is stat'ed and never read; one whose
+        fingerprint still matches keeps its recorded digest, one
+        that moved gets a fresh stat digest.'''
         memo_key = (path, 'stat')
-        if verify != 'hash' and memo_key in self._memo:
+        if verify not in ('hash', 'restat') and memo_key in self._memo:
             return self._memo[memo_key]
         if verify in ('trust', 'trust_stat'):
             row = self.conn.execute(
@@ -232,14 +237,14 @@ class Cache:
             'SELECT dev,inode,size,mtime_ns,content_hash '
             'FROM fingerprint WHERE path=?', (path,)).fetchone()
 
-        if verify == 'stat' and row is not None and tuple(row[:4]) == (
+        if verify in ('stat', 'restat') and row is not None and tuple(row[:4]) == (
                 _i64(st.st_dev), _i64(st.st_ino),
                 st.st_size, st.st_mtime_ns):
             self._memo[memo_key] = row[4]
             return row[4]
 
         h = digester()
-        if verify == 'trust_stat':
+        if verify in ('trust_stat', 'restat'):
             ## never the content: the user said it is immutable. the
             ## path is in, since two cubes can share size and mtime.
             h.update(f'{os.path.abspath(path)}\0{st.st_size}\0'

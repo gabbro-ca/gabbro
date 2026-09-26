@@ -89,7 +89,7 @@ def _in_value(header):
     '''the in= of a header, or None when unreadable.'''
     try:
         with open(header, 'rb') as f:
-            head = f.read(64 * 1024).split(b'\x0c\x0c\x04', 1)[0]
+            head = f.read(1 << 20).split(b'\x0c\x0c\x04', 1)[0]
         text = head.decode('ascii')
     except (OSError, UnicodeDecodeError):
         return None
@@ -101,17 +101,59 @@ def _in_value(header):
     return val
 
 
+def _claimant(binary, hdir, memo):
+    '''a header in the directory the mirror inverts to whose in=
+    names this binary, or None. `mv a.rsf b.rsf` keeps the in=
+    inside b.rsf, so a.rsf@ is in use whatever the mirror path says;
+    without this a renamed header's binary read as an orphan and
+    --remove deleted it (review 2026-09-25, 4.1). one directory
+    listing per directory, memoized across the walk.'''
+    if hdir not in memo:
+        table = {}
+        try:
+            entries = sorted(os.scandir(hdir), key=lambda e: e.name)
+        except OSError:
+            entries = []
+        for e in entries:
+            if e.name.endswith('@') or e.name.endswith('.prov.json'):
+                continue
+            try:
+                if not e.is_file():
+                    continue
+            except OSError:
+                continue
+            inv = _in_value(Path(e.path))
+            if inv is None or inv == 'stdin':
+                continue
+            target = Path(inv) if os.path.isabs(inv) else Path(e.path).parent / inv
+            try:
+                table[target.resolve()] = Path(e.path)
+            except OSError:
+                continue
+        memo[hdir] = table
+    try:
+        return memo[hdir].get(binary.resolve())
+    except OSError:
+        return None
+
+
 def scan(root):
     '''every binary under the root, classified: (binary, header,
     status, size). status is one of
         ok        the header exists and its in= names this binary
-        orphan    the header is gone
+        renamed   the header at the mirror's path is gone, but another
+                  header beside it names this binary (mv keeps in=)
+        orphan    the header is gone and nothing beside it names this
         detached  the header exists but names another binary
         misplaced a header or sidecar, i.e. work living under the root
         foreign   anything else that is not a mirrored binary
+    only orphan and detached are stale. a renamed header's binary is
+    in use and sits at the wrong mirror path; the header's in= is the
+    record, the mirror is the index.
     '''
-    root = Path(root).resolve()
-    out  = []
+    root  = Path(root).resolve()
+    out   = []
+    claim = {}
     for dirpath, dirnames, files in os.walk(root):
         dirnames.sort()
         for name in sorted(files):
@@ -127,7 +169,9 @@ def scan(root):
                 continue
             h = invert(b, root)
             if not h.exists():
-                out.append((b, h, 'orphan', size))
+                c = _claimant(b, h.parent, claim)
+                out.append((b, c, 'renamed', size) if c is not None
+                           else (b, h, 'orphan', size))
                 continue
             inv = _in_value(h)
             if inv is None:

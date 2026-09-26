@@ -29,8 +29,9 @@ Neither verb needs a flow file. gb orphans walks GB_DATAPATH, inverts
 every mirrored binary to the header it belongs to, and says which are
 stale: orphan (header gone), detached (header now names another
 binary), plus what is under the root and should not be (a header:
-misplaced; anything else: foreign). --remove deletes the stale ones
-and only those. gb lineage draws the ancestry of one file from its
+misplaced; anything else: foreign), and what is in use at the wrong
+mirror path (renamed: a header beside the inverted path names the
+binary). --remove deletes the stale ones and only those. gb lineage draws the ancestry of one file from its
 provenance sidecars, falling back to the header's history line, with
 the same renderers gb plan uses.
 
@@ -164,6 +165,26 @@ def main():
     p = run('orphans', '--remove')
     check('orphans --remove takes the orphan',
           'removed 1 stale' in p.stdout and not binaries(), p.stdout)
+
+    ## the header is renamed with mv, the documented route: its in=
+    ## still names the binary, so the binary is in use at the wrong
+    ## mirror path, reported as renamed and never removed.
+    tool('spike', 'n1=8', 'n2=2', 'k1=4', out=spikes)
+    moved = work / 'moved.rsf'
+    spikes.rename(moved)
+    p = run('orphans')
+    check('a renamed header\'s binary is reported renamed, not stale',
+          'renamed' in p.stdout and 'header renamed' in p.stdout
+          and str(moved.resolve()) in p.stdout and '0 stale' in p.stdout,
+          p.stdout)
+    p = run('orphans', '--remove')
+    check('orphans --remove leaves a renamed header\'s binary alone',
+          'removed 0 stale' in p.stdout and len(binaries()) == 1, p.stdout)
+    p = run('in', str(moved))
+    check('the renamed header still opens', p.returncode == 0, p.stderr)
+    moved.unlink()
+    run('orphans', '--remove')
+    check('after the rename is undone the binary is gone', not binaries())
 
     ## the header is rewritten packed: the old binary is detached,
     ## because the header now names another (in="stdin").

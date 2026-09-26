@@ -44,7 +44,7 @@ from pathlib import Path
 from .graph import Task
 
 SEPARATOR = b'\x0c\x0c\x04'
-HDR_MAX   = 64 * 1024
+HDR_MAX   = 1 << 20          # GB_HDR_MAX in src/libgb/hdr.h
 
 
 def _header_text(path):

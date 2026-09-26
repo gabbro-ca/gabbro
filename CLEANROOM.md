@@ -89,6 +89,9 @@ If any of 1 to 4 fails: reimplement from the algorithm. Do not vendor.
 - If you have read Madagascar source code in the last 12 months, do not
   contribute to `python/gabbro/io/rsf*` or `src/libgb/`. You may
   contribute elsewhere. Say so in your PR.
+- The maintainer's own attestation, and the ruling that a Madagascar
+  program he wrote himself is clean and may be read, are in
+  `docs/design/maintainer-attestation.md` (2026-09-25).
 - `PROVENANCE.md` records every external source consulted, per module.
   Update it in the same PR as the code that consulted it.
 

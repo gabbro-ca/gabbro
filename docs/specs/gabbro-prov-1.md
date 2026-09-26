@@ -32,7 +32,7 @@ A single JSON object. Keys, all required:
 | `key` | string | the five-component task key (PLAN sect. 6.4) |
 | `tool` | string | tool name |
 | `tool_id` | string | name plus version, e.g. `"window@0.3.1"` |
-| `tool_hash` | string or null | digest of the tool binary; null when no binary is registered |
+| `tool_hash` | string or null | digest of the tool binary; for a task backed by a python callable and no binary, the callable's code identity, `py-` and a digest (2026-09-25); null when neither |
 | `params` | object | canonical parameters: declared defaults resolved and included |
 | `inputs` | array | one `{"path": ..., "hash": ...}` per input, in task order |
 | `output_hash` | string | digest of the output, binary included |
