@@ -60,7 +60,8 @@ static const char desc_add[] =
     "Each input becomes scale*(value+add) and the results are\n"
     "combined in order. Every input must share one shape and a\n"
     "float format; run dd first for anything else. The standard\n"
-    "input joins only where a '-' names it.\n";
+    "input joins only where a '-' names it. The inputs stream block\n"
+    "by block; nothing is held whole.\n";
 static const char *const usage_add[] = {
     "" GB_CLI_PREFIX "add a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "add mode=mul scale=1,-1 - b.rsf > out.rsf",
@@ -138,7 +139,8 @@ static const gb_param params_attr[] = {
 static const char desc_attr[] =
     "For complex data the scalar statistics are taken over\n"
     "amplitude, and the extremes are reported separately for the\n"
-    "real and the imaginary part.\n";
+    "real and the imaginary part. The input streams block by\n"
+    "block; nothing is held whole.\n";
 static const char *const usage_attr[] = {
     "" GB_CLI_PREFIX "attr [file]",
     "" GB_CLI_PREFIX "attr < file",
@@ -276,7 +278,8 @@ static const char desc_cat[] =
     "the data format; the output takes its header from the first\n"
     "input. A created axis gets d=1 and o=0. The standard input\n"
     "joins only where a '-' names it. The output is the standard\n"
-    "output or -o; positionals are all inputs.\n";
+    "output or -o; positionals are all inputs. Each input streams\n"
+    "block by block; nothing is held whole.\n";
 static const char *const usage_cat[] = {
     "" GB_CLI_PREFIX "cat [axis=...] a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "cat axis=2 - b.rsf > out.rsf",
@@ -308,7 +311,7 @@ static const char desc_clip[] =
     "other side untouched. One grammar per call: clip= with lower= or\n"
     "upper= is refused, as is a lower above the upper, and a call with\n"
     "neither says nothing and is refused. Float data only; run dd\n"
-    "first for anything else.\n";
+    "first for anything else. The whole input is held in memory.\n";
 static const char *const usage_clip[] = {
     "" GB_CLI_PREFIX "clip clip=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "clip lower=... [upper=...] < in.rsf > out.rsf",
@@ -380,7 +383,9 @@ static const char desc_convert[] =
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"
     "writes big-endian rev 1 unless the segy_ keys say otherwise. The\n"
     "implementation lives in the python package, so this command needs\n"
-    "a python3 with numpy on PATH.\n";
+    "a python3 with numpy on PATH. The cube passes through numpy: a\n"
+    "memory-mapped read where the format allows, a whole copy where\n"
+    "samples are converted.\n";
 static const char *const usage_convert[] = {
     "" GB_CLI_PREFIX "convert from=segy to=rsf line.sgy line.rsf hdr=hdr.rsf",
     "" GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy hdr=hdr.rsf",
@@ -483,7 +488,8 @@ static const gb_param params_cp[] = {
 static const char desc_cp[] =
     "The binary is copied byte for byte and the header is\n"
     "rewritten, so the copy states its own binary location\n"
-    "rather than pointing at the original's.\n";
+    "rather than pointing at the original's. The binary streams\n"
+    "block by block; nothing is held whole.\n";
 static const char *const usage_cp[] = {
     "" GB_CLI_PREFIX "cp in.rsf out.rsf",
     "" GB_CLI_PREFIX "cp < in.rsf > out.rsf",
@@ -603,7 +609,9 @@ static const char desc_cut[] =
     "The complement of window: the same selection, erased in\n"
     "place of extracted, the shape and header untouched. An\n"
     "element is zeroed only where every axis selects it.\n"
-    "Float data only; run dd first for anything else.\n";
+    "Float data only; run dd first for anything else. A bound that\n"
+    "is not a number, or on an axis whose d is 0, is refused. The\n"
+    "input streams one row of axis 1 at a time.\n";
 static const char *const usage_cut[] = {
     "" GB_CLI_PREFIX "cut [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "cut min1=0.2 max1=0.4 < in.rsf > out.rsf",
@@ -632,7 +640,9 @@ static const char desc_dd[] =
     "Converting complex to a real type keeps the real part.\n"
     "Converting a real type to complex sets the imaginary part\n"
     "to zero. Narrowing to int truncates toward zero; narrowing\n"
-    "to uchar also clamps to 0..255.\n";
+    "to uchar also clamps to 0..255; past the range of either,\n"
+    "a value saturates at the limit, and nan becomes 0. The input\n"
+    "streams block by block; nothing is held whole.\n";
 static const char *const usage_dd[] = {
     "" GB_CLI_PREFIX "dd type=<t> form=<f> < in.rsf > out.rsf",
     "" GB_CLI_PREFIX "dd data_format=<d> in.rsf out.rsf",
@@ -1486,7 +1496,8 @@ static const char desc_headermath[] =
     "names, and N is the 0-based trace index. One value comes\n"
     "out per trace, float, with axis 1 collapsed to a single\n"
     "sample. int and float tables both work; the operators and\n"
-    "functions are math's.\n";
+    "functions are math's. The table streams one trace at a time;\n"
+    "nothing is held whole.\n";
 static const char *const usage_headermath[] = {
     "" GB_CLI_PREFIX "headermath expr=\"offset/2\" hdr.rsf out.rsf",
     "" GB_CLI_PREFIX "headermath expr=\"N+1\" < hdr.rsf > out.rsf",
@@ -1549,7 +1560,8 @@ static const char desc_in[] =
     "adds the chunk grid, the codecs, and the bytes actually stored,\n"
     "in the same layout, and --json carries the keys and the history.\n"
     "Describing a store needs a python3 with numpy and zarr on PATH;\n"
-    "rsf files need nothing.\n";
+    "rsf files need nothing. Only the header is read; the binary is\n"
+    "measured, never loaded.\n";
 static const char *const usage_in[] = {
     "" GB_CLI_PREFIX "in [file ...]",
     "" GB_CLI_PREFIX "in < file",
@@ -1618,7 +1630,8 @@ static const char desc_interleave[] =
     "grows by the input count, its planes alternating a1 b1 a2\n"
     "b2 ... The standard input joins only where a '-' names it.\n"
     "The output is the standard output or -o; positionals are\n"
-    "all inputs.\n";
+    "all inputs. The inputs stream one plane at a time; nothing is\n"
+    "held whole.\n";
 static const char *const usage_interleave[] = {
     "" GB_CLI_PREFIX "interleave [axis=2] a.rsf b.rsf ... > out.rsf",
     "... | " GB_CLI_PREFIX "interleave axis=1 - b.rsf > out.rsf",
@@ -1640,7 +1653,8 @@ static const gb_param params_mask[] = {
 static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
     "and zero per element outside; at least one bound must be\n"
-    "given. Float data only; run dd first for anything else.\n";
+    "given. Float data only; run dd first for anything else. The\n"
+    "input streams block by block; nothing is held whole.\n";
 static const char *const usage_mask[] = {
     "" GB_CLI_PREFIX "mask min=0 [max=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "mask max=0.5 < in.rsf > out.rsf",
@@ -1876,7 +1890,8 @@ static const char desc_noise[] =
     "means seed=0, every time, never the clock: two runs without\n"
     "a seed are identical, so give each realisation its own\n"
     "(seed=1, seed=2, ...). Float data only; run dd first for\n"
-    "anything else.\n";
+    "anything else. The input streams block by block; nothing is\n"
+    "held whole.\n";
 static const char *const usage_noise[] = {
     "" GB_CLI_PREFIX "noise seed=1 var=0.01 in.rsf out.rsf",
     "" GB_CLI_PREFIX "noise type=uniform range=0.5 rep=y < in.rsf",
@@ -2005,7 +2020,8 @@ static const gb_param params_pad[] = {
 };
 static const char desc_pad[] =
     "Padding never removes anything: an n#out smaller than what\n"
-    "the axis holds is refused, before the output exists.\n";
+    "the axis holds is refused, before the output exists. The input\n"
+    "streams one row of axis 1 at a time.\n";
 static const char *const usage_pad[] = {
     "" GB_CLI_PREFIX "pad [beg1=...] [end1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "pad n1out=512 < in.rsf > out.rsf",
@@ -2317,7 +2333,9 @@ static const char desc_put[] =
     "and relabel but never resize: the n1..n9 that come out\n"
     "must multiply to the element count that went in. The keys\n"
     "that describe the binary itself (in, esize, data_format)\n"
-    "are refused; dd changes those.\n";
+    "are refused; dd changes those, and a d<k> or o<k> that is not\n"
+    "a number is refused too. The binary streams block by block;\n"
+    "nothing is held whole.\n";
 static const char *const usage_put[] = {
     "" GB_CLI_PREFIX "put key=value ... in.rsf out.rsf",
     "" GB_CLI_PREFIX "put n1=12 n2=1 d1=0.002 < in.rsf > out.rsf",
@@ -2825,7 +2843,8 @@ static const gb_param params_sort[] = {
 static const char desc_sort[] =
     "The whole file sorts as one sequence and refills the same\n"
     "shape, which is what picking a threshold or a quantile\n"
-    "wants. Float data only; run dd first for anything else.\n";
+    "wants. Float data only; run dd first for anything else. The\n"
+    "whole input is held in memory.\n";
 static const char *const usage_sort[] = {
     "" GB_CLI_PREFIX "sort [order=desc] in.rsf out.rsf",
     "" GB_CLI_PREFIX "sort order=asc absolute=n < in.rsf > out.rsf",
@@ -2922,7 +2941,8 @@ static const char desc_spike[] =
     "Coincident spikes add. A magnitude or position list shorter\n"
     "than nsp repeats its last entry. With every k at 0, which is\n"
     "the default, each spike covers the whole cube, so plain\n"
-    "`" GB_CLI_PREFIX "spike n1=100` is one hundred ones.\n";
+    "`" GB_CLI_PREFIX "spike n1=100` is one hundred ones. One trace is generated\n"
+    "at a time; nothing is held whole.\n";
 static const char *const usage_spike[] = {
     "" GB_CLI_PREFIX "spike n1=... [n2=...] [out.rsf]",
     "" GB_CLI_PREFIX "spike n1=... > out.rsf",
@@ -2951,7 +2971,8 @@ static const gb_param params_spray[] = {
 };
 static const char desc_spray[] =
     "Every value is copied n times along the new axis. Works on\n"
-    "any element type; the binary is moved by raw bytes.\n";
+    "any element type; the binary is moved by raw bytes, one block\n"
+    "below the new axis at a time.\n";
 static const char *const usage_spray[] = {
     "" GB_CLI_PREFIX "spray axis=2 n=10 in.rsf out.rsf",
     "" GB_CLI_PREFIX "spray n=10 d=0.1 o=0 < in.rsf > out.rsf",
@@ -2973,7 +2994,8 @@ static const gb_param params_stack[] = {
 static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "Arithmetic runs in double. Float data only; run dd first\n"
-    "for anything else.\n";
+    "for anything else. The input streams one block below the\n"
+    "stacked axis at a time; nothing is held whole.\n";
 static const char *const usage_stack[] = {
     "" GB_CLI_PREFIX "stack [axis=2] [op=mean] in.rsf out.rsf",
     "" GB_CLI_PREFIX "stack op=rms < in.rsf > out.rsf",
@@ -3422,7 +3444,9 @@ static const char desc_window[] =
     "before the output exists. On a header table, rows= keeps\n"
     "axis-1 rows by the names key1=, key2=, ... give them, in\n"
     "the order listed, renamed key1..keym in the output; it\n"
-    "replaces f1, j1, n1, min1, and max1.\n";
+    "replaces f1, j1, n1, min1, and max1. A min or max on an axis\n"
+    "whose d is 0, or one that is not a number, is refused too. The\n"
+    "input streams one row of axis 1 at a time.\n";
 static const char *const usage_window[] = {
     "" GB_CLI_PREFIX "window [n1=...] [f1=...] [j1=...] in.rsf out.rsf",
     "" GB_CLI_PREFIX "window n1=400 j2=2 < in.rsf > out.rsf",

@@ -35,7 +35,8 @@ Every input must share one shape and one format; the axis
 grows by the input count, its planes alternating a1 b1 a2
 b2 ... The standard input joins only where a '-' names it.
 The output is the standard output or -o; positionals are
-all inputs.
+all inputs. The inputs stream one plane at a time; nothing is
+held whole.
 """
 
 [[input]]

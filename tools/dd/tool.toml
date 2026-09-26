@@ -38,7 +38,9 @@ error rather than a silent no-op.
 Converting complex to a real type keeps the real part.
 Converting a real type to complex sets the imaginary part
 to zero. Narrowing to int truncates toward zero; narrowing
-to uchar also clamps to 0..255.
+to uchar also clamps to 0..255; past the range of either,
+a value saturates at the limit, and nan becomes 0. The input
+streams block by block; nothing is held whole.
 """
 
 [[input]]

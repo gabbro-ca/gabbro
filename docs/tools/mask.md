@@ -12,7 +12,8 @@ gbmask max=0.5 < in.rsf > out.rsf
 
 The output is int data, one per element inside the bounds
 and zero per element outside; at least one bound must be
-given. Float data only; run dd first for anything else.
+given. Float data only; run dd first for anything else. The
+input streams block by block; nothing is held whole.
 
 ## Inputs
 

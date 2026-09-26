@@ -12,7 +12,8 @@ gbattr < file
 
 For complex data the scalar statistics are taken over
 amplitude, and the extremes are reported separately for the
-real and the imaginary part.
+real and the imaginary part. The input streams block by
+block; nothing is held whole.
 
 ## Inputs
 

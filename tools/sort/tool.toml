@@ -33,7 +33,8 @@ usage = [
 description = """
 The whole file sorts as one sequence and refills the same
 shape, which is what picking a threshold or a quantile
-wants. Float data only; run dd first for anything else.
+wants. Float data only; run dd first for anything else. The
+whole input is held in memory.
 """
 
 [[input]]

@@ -12,7 +12,8 @@ gbstack op=rms < in.rsf > out.rsf
 
 The axis stays in the header with one sample on it.
 Arithmetic runs in double. Float data only; run dd first
-for anything else.
+for anything else. The input streams one block below the
+stacked axis at a time; nothing is held whole.
 
 ## Inputs
 

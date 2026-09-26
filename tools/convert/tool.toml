@@ -52,7 +52,9 @@ dropped unless text= or xtext= names a dump file. Writing SEG-Y
 takes the cube, the table (hdr=, or a minimal one is built), and
 writes big-endian rev 1 unless the segy_ keys say otherwise. The
 implementation lives in the python package, so this command needs
-a python3 with numpy on PATH.
+a python3 with numpy on PATH. The cube passes through numpy: a
+memory-mapped read where the format allows, a whole copy where
+samples are converted.
 """
 
 references = [

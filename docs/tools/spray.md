@@ -11,7 +11,8 @@ gbspray n=10 d=0.1 o=0 < in.rsf > out.rsf
 ```
 
 Every value is copied n times along the new axis. Works on
-any element type; the binary is moved by raw bytes.
+any element type; the binary is moved by raw bytes, one block
+below the new axis at a time.
 
 ## Inputs
 

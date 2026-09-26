@@ -17,7 +17,9 @@ The binary passes through untouched, so put can reshape
 and relabel but never resize: the n1..n9 that come out
 must multiply to the element count that went in. The keys
 that describe the binary itself (in, esize, data_format)
-are refused; dd changes those.
+are refused; dd changes those, and a d<k> or o<k> that is not
+a number is refused too. The binary streams block by block;
+nothing is held whole.
 
 ## Inputs
 

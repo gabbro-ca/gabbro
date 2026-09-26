@@ -12,7 +12,8 @@ gbcp < in.rsf > out.rsf
 
 The binary is copied byte for byte and the header is
 rewritten, so the copy states its own binary location
-rather than pointing at the original's.
+rather than pointing at the original's. The binary streams
+block by block; nothing is held whole.
 
 ## Inputs
 
