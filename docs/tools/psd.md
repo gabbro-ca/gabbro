@@ -26,8 +26,8 @@ axis 1 was in s; every other axis is copied, so a windowed volume
 gives one spectrum per receiver per window and the recording-time
 panel of the thesis is the transpose of that. The tool never
 overlaps or segments; one input window is one spectrum. A d1 of
-zero or less is refused. Float data only; run dd first for
-anything else.
+zero or less, or one that is not finite, is refused. Float data
+only; run dd first for anything else.
 
 ## Inputs
 

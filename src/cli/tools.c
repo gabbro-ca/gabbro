@@ -2282,8 +2282,8 @@ static const char desc_psd[] =
     "gives one spectrum per receiver per window and the recording-time\n"
     "panel of the thesis is the transpose of that. The tool never\n"
     "overlaps or segments; one input window is one spectrum. A d1 of\n"
-    "zero or less is refused. Float data only; run dd first for\n"
-    "anything else.\n";
+    "zero or less, or one that is not finite, is refused. Float data\n"
+    "only; run dd first for anything else.\n";
 static const char *const usage_psd[] = {
     "" GB_CLI_PREFIX "psd [taper=hann] in.rsf out.rsf",
     "" GB_CLI_PREFIX "psd taper=none < win.rsf > psd.rsf",

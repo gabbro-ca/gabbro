@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `807eb4c` (2026-09-26) beamsteer: refuse a negative ref= by name
 - `ec2df5c` (2026-09-26) gain, dip, threshold, mutter, pwd, pwsmooth: refuse a nan or inf parameter
 - `947e11d` (2026-09-26) tools: every number in a message through gb_fmt_double, not %g
 - `b658e74` (2026-09-26) smooth: mirror by modular arithmetic, so a wide rect returns at once

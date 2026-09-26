@@ -1782,6 +1782,10 @@ check "psd puts frequency on axis 1" "1" \
     "$("$GB"spike n1=8 d1=0.5 | "$GB"psd | "$GB"in | grep -c 'n1=5 .*d1=0.25 .*label1="Frequency"')"
 check "psd refuses an unknown taper" "1" \
     "$("$GB"spike n1=8 | "$GB"psd taper=tukey > /dev/null 2>&1; echo $?)"
+# d1=inf passed "zero or less" and wrote a frequency axis of d1=0.
+"$GB"spike n1=8 | "$GB"put d1=inf > "$WORK/psd_dinf.rsf"
+refuses "psd refuses an inf interval in the header" "psd: d1=inf must be finite and positive" \
+    "$WORK/psd_dinf.rsf" psd
 
 # ---- dispersion ----------------------------------------------------
 # two spikes one sample apart at unit offset: coherence one at c = 1,
