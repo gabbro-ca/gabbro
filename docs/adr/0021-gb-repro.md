@@ -1,7 +1,8 @@
 # ADR 0021: gb repro reruns a flow in a scratch tree and holds every output to its sidecar
 
 **Status:** proposed
-**Date:** 2026-09-26 08:16 MDT (proposed)
+**Date:** 2026-09-26 08:16 MDT (proposed), 2026-09-26 08:30 MDT
+(revised: files a parameter names are copied, not linked)
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.6 and 6.7, ADR 0008 (stdlib only),
 ADR 0010 (the verbs and the reserved names), ADR 0013 (where a
@@ -10,7 +11,7 @@ budget), `docs/specs/gabbro-prov-1.md`,
 `docs/design/reviews/2026-09-25-external.md` item 2.9,
 `python/gabbro/flow/repro.py`, `tests/flow/test_repro.py`
 
-Updated 2026-09-26 08:16 MDT
+Updated 2026-09-26 08:30 MDT
 
 ## Context
 
@@ -67,10 +68,33 @@ for a reason that says nothing about the computation.
   mirrored the same way, one level down. The flow file, the modules
   it imports (`sys.path` is moved into the scratch tree for the load)
   and the raw inputs resolve through the links, so the rerun sees the
-  same relative paths the record saw, and no raw data is copied.
+  same relative paths the record saw, and no declared raw input is
+  copied.
+- **What a parameter names is copied, not linked.** Tools write side
+  outputs a parameter names (`offgather foldout=`, `winselect
+  keepout=`, `raytomo hitsout=`), and tools and actions read files a
+  parameter names (`fold=`, `pairs=`, a table an action opens), none
+  of them a declared output and none with a sidecar. Every string in
+  the parameters of every task to be rerun (plain parameters and each
+  pipeline stage's, containers walked) that names a path inside the
+  flow directory and is not a declared output is kept out of the
+  links: a file there is copied into the scratch tree (with its
+  binary when it is a split header whose binary lies in the flow
+  directory too; a binary under `GB_DATAPATH` is only ever read, and
+  a tool writing over the copied header puts its new binary in the
+  scratch tree's mirror), a directory there is made real, a path not
+  there is left absent, and every directory on the way to one is made
+  real. A copy serves an undeclared read (the bytes are the same) and
+  an undeclared write (it lands in the copy) alike, so no guess is
+  made about which a parameter is. The wa_dnr chain's first repro
+  wrote seven such files through links into the original; this is
+  what prevents it.
 - **Containment before anything runs.** An output that is an absolute
   path or climbs out with `..` (one built from `__file__` is absolute)
-  is refused before the scratch tree exists. The flow is then loaded
+  is refused before the scratch tree exists, and so is a parameter
+  naming a path inside the flow directory absolutely, which a rerun
+  would read or write in place whatever the scratch tree holds. The
+  flow is then loaded
   again inside the scratch tree with a fresh work directory there, and
   it must declare the same tasks, outputs, and inputs as it did in the
   flow directory (a build that globs its own outputs does not, and
@@ -110,14 +134,16 @@ for a reason that says nothing about the computation.
 - **The report.** One line per target in `gb plan`'s idiom (verdict,
   task, reason), then `repro: N of M reproduced`; `--json` is a list
   of per-target records on stdout, the rerun's own chatter on stderr.
+  When the rerun wrote files parameters name, one line names them:
+  they have no sidecars, so gb repro does not compare them.
   Exit 0 when every target reproduced, 1 when any differs or is not
   recorded, 2 for a refusal or a usage error (a flow that does not
   load is one).
 - **The scratch tree's fate.** Removed when everything reproduced,
-  with the binaries its split outputs put in the `GB_DATAPATH` mirror,
-  unless `--keep`; kept, and its path printed, when anything did not,
-  so the fresh outputs and sidecars can be inspected beside the
-  records.
+  with the binaries its split outputs and side outputs put in the
+  `GB_DATAPATH` mirror, unless `--keep`; kept, and its path printed,
+  when anything did not, so the fresh outputs and sidecars can be
+  inspected beside the records.
 - **Watching the flow directory.** Every file and link under the flow
   directory (less the work directory and the scratch tree) is listed
   by size, mtime, and inode before the rerun and after it. Any change
@@ -135,9 +161,12 @@ for a reason that says nothing about the computation.
   the answer says what moved, not only that something did.
 - Nothing of the flow directory is written by gb repro: the rerun's
   outputs, sidecars, cache, and work directory are all inside the
-  scratch tree, and the flow's links are read, never written. The
-  suite digests the whole flow directory around every call, every
-  outcome included.
+  scratch tree, the flow's links are read, and a file a parameter
+  names is a copy. The suite digests the whole flow directory around
+  every call, every outcome included.
+- The copies cost what they weigh. Side outputs are usually small;
+  a large raw file a parameter names (rather than an input) is copied
+  whole on every repro.
 - A repro costs a full rerun of the selected closure. Targets bound
   it; there is no partial comparison without running.
 - A kept scratch tree is the user's to remove, and its split binaries
@@ -151,10 +180,11 @@ for a reason that says nothing about the computation.
 ## What gb repro cannot prove
 
 - **A read it was never told about.** A tool or action that reads a
-  file it never declared reads it through the scratch tree's links,
-  the same file the record read, but no digest of it is in any key or
-  sidecar. If it changed since the record, a difference is reported
-  against whatever else moved, or as nondeterminism when nothing did.
+  file it never declared reads it through the scratch tree's links or
+  its copies, the same bytes the flow directory holds now, but no
+  digest of it is in any key or sidecar. If it changed since the
+  record, a difference is reported against whatever else moved, or as
+  nondeterminism when nothing did.
 - **A raw input with no sidecar to say what it was.** A raw input has
   no sidecar of its own; its digest lives in its consumer's. A change
   to it is seen and named, but the recorded bytes are gone and cannot
@@ -166,10 +196,17 @@ for a reason that says nothing about the computation.
   shows the bytes can be made again, not that they always will be: a
   race or an uninitialized read that happened to land the same way
   reads as reproduced.
-- **A write it was never told about.** A task that writes a file it
-  never declared writes the original through the scratch tree's link
-  to it. gb repro names the change afterwards and exits 1; it cannot
-  prevent it.
+- **A write through a path no parameter names.** A write to any
+  path a parameter names lands in the scratch tree's copy and is
+  prevented from reaching the original. A write to a path no
+  parameter names (one hardcoded in a python action, say) that exists
+  in the flow directory goes through the scratch tree's link into the
+  original. gb repro names that change afterwards and exits 1; it
+  cannot prevent it.
+- **A side output is not compared.** A file written through a
+  parameter has no sidecar, so the rerun's copy is named in the
+  report and not held to anything; only what a downstream task makes
+  of it is.
 - **What the key leaves out.** The environment beyond the allowlist,
   the libraries a tool links, the machine: a repro on the machine that
   made the record proves less than one on another.
