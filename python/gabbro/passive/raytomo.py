@@ -359,8 +359,8 @@ def main(argv):
         corner = opt.get('corner', 'triangle')
         if corner not in ('triangle', 'curvature'):
             fail(f'corner={corner} is not triangle or curvature')
-        epsmin = getf(opt, 'epsmin', 0.1)
-        epsmax = getf(opt, 'epsmax', 1000.0)
+        epsmin = getf(opt, 'epsmin', 1e2)
+        epsmax = getf(opt, 'epsmax', 1e7)
         neps = geti(opt, 'neps', 25)
         if epsmode == 'lcurve' and not (0 < epsmin < epsmax and neps >= 3):
             fail('epsmode=lcurve needs 0 < epsmin < epsmax and neps at least 3')
@@ -454,8 +454,20 @@ def main(argv):
                 epsused[jf] = eps
                 ds, h, rb, ra, it, _ = invert(G, sel, dist, tt, nx, ny, s0, eps, ndamp,
                                               niter, tol, reg)
+                ## a slowness at or below zero has no velocity: the cell is
+                ## set to the reference, said, and marked in hitsout= as
+                ## -(1 + rays), so no map passes it off as a measurement
                 s = s0 + ds
-                s = np.where(s > 0, s, s0)
+                bad = ~(s > 0)
+                if bad.any():
+                    nb = int(bad.sum())
+                    fq = float(f'{ax[0].o + jf * ax[0].d:.15g}')
+                    print(f'{PROG}: {nb} cell{"" if nb == 1 else "s"} at {rsf._fmt(fq)} Hz '
+                          'came out at a slowness of zero or below: set to the '
+                          'reference 1/vref, marked -(1 + rays) in hitsout=',
+                          file=sys.stderr)
+                s = np.where(bad, s0, s)
+                h = np.where(bad, -(h + 1.0), h)
                 v = 1.0 / s
                 if vmin is not None:
                     v = np.maximum(v, vmin)

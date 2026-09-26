@@ -6,7 +6,7 @@
 Shape the spectrum with a piecewise-linear amplitude response.
 
 ```sh
-gbfilter f=5,10,40,50 a=0,1,1,0 in.rsf out.rsf
+gbfilter f=5,10,40,50 a=0,1,1,0 [pad=n] in.rsf out.rsf
 gbfilter f=... a=... < in.rsf > out.rsf
 ```
 
@@ -20,9 +20,21 @@ must ascend strictly and stay at or below the Nyquist 1/(2 d1),
 the amplitudes must not be negative, the lists must match in
 length with at least two points, and a response that is one
 constant everywhere is refused: that is a scale, and scale does
-it without a transform. The multiplication is circular in time;
-taper first when edge wrap matters. The whole input is held in
-memory. Float data only; run dd first for anything else.
+it without a transform. The multiplication is circular in time:
+the trace's end wraps onto its start, and a trace that drifts, or
+ends away from where it starts, bursts at its start under any
+response that cuts low frequencies, not only under a sharp one.
+pad=y is the remedy for the wrap: it zero-pads each trace to a
+fast length at least n plus an effective length L and trims back.
+A piecewise-linear response has no exponential decay, since each
+break leaves a tail falling as 1/t^2 on the time scale 1/df of the
+narrowest interval, so L is 16/df and never less than n, and the
+result is the linear convolution to a residue under a thousandth
+of the output's rms. A trace that starts or ends away from zero still has an
+edge transient from its truncation; detrend or taper first for
+that. pad=n, the default, keeps the circular product. The whole
+input is held in memory. Float data only; run dd first for
+anything else.
 
 ## Inputs
 
@@ -36,6 +48,7 @@ memory. Float data only; run dd first for anything else.
 |---|---|---|---|
 | `f=` | string | none | breakpoint frequencies, comma-separated, strictly ascending, at or below Nyquist |
 | `a=` | string | none | breakpoint amplitudes, comma-separated, one per frequency, none negative |
+| `pad=` | bool | false | zero-pad each trace to a fast length at least n plus the response's effective length and trim back: the linear convolution, where the default is circular |
 
 ## Examples
 

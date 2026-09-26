@@ -211,6 +211,36 @@ def test_smooth(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'smooth {" ".join(args)} matches numpy', ok, detail)
 
+    ## independent of the reflection map above (the 2026-09-26 review's
+    ## F05): an interior impulse comes out as the analytic triangle
+    ## (r - |i - 10|)/r^2, the sum is conserved whatever the box's reach,
+    ## and a constant stays itself
+    imp = np.zeros((1, 21), dtype='=f4')
+    imp[0, 10] = 1.0
+    srci = work / 'sm_imp.rsf'
+    write_input(srci, imp, [rsf.Axis(21, 1.0, 0.0, None, None),
+                            rsf.Axis(1, 1.0, 0.0, None, None)])
+    out = work / 'sm_imp_out.rsf'
+    for rr in (2, 3, 5):
+        p = run(build, 'smooth', f'rect1={rr}', srci, out=out)
+        tri = np.array([(rr - abs(i - 10)) / rr ** 2 if abs(i - 10) < rr else 0.0
+                        for i in range(21)])
+        got = read_output(out).reshape(-1) if p.returncode == 0 else None
+        check(f'smooth rect1={rr} F05 an impulse is the analytic triangle',
+              got is not None and np.abs(got - tri).max() < 1e-6,
+              p.stderr if got is None else f'{np.abs(got - tri).max():.2e}')
+    p = run(build, 'smooth', 'rect1=40', srci, out=out)
+    check('smooth rect1=40 F05 conserves the sum past the trace\'s length',
+          p.returncode == 0 and abs(float(read_output(out).sum()) - 1.0) < 1e-6,
+          p.stderr)
+    write_input(srci, np.full((1, 21), 2.0, dtype='=f4'),
+                [rsf.Axis(21, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)])
+    p = run(build, 'smooth', 'rect1=40', srci, out=out)
+    check('smooth rect1=40 F05 keeps a constant',
+          p.returncode == 0 and np.abs(read_output(out) - 2.0).max() < 1e-6, p.stderr)
+    p = run(build, 'smooth', 'rect1=3', 'repeat=0', srci, out=out)
+    check('smooth F05 refuses repeat=0', p.returncode != 0)
+
 
 ## ---- attr ----------------------------------------------------------
 ## the statistics against numpy's, on data numpy generated.
@@ -1036,6 +1066,38 @@ def test_taper(build, work):
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'taper {" ".join(args)} matches numpy', ok, detail)
 
+    ## independent of the loop above (the 2026-09-26 review's F01): the
+    ## stated window evaluated from the index alone at every sample of a
+    ## trace of ones, u = (i + 1)/(L + 1) and sin^2(pi u/2) or u, each end
+    ## on its own, L up to the trace's length
+    ones = np.ones((1, 9), dtype='=f4')
+    srco = work / 'tp_ones.rsf'
+    write_input(srco, ones, [rsf.Axis(9, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    out = work / 'tp_ones_out.rsf'
+    worst, bad = 0.0, []
+    for L in (1, 3, 5, 8, 9):
+        u = np.arange(1, L + 1) / (L + 1)
+        for typ in ('hann', 'linear'):
+            ramp = u if typ == 'linear' else np.sin(np.pi * u / 2) ** 2
+            for beg, end in ((True, True), (True, False), (False, True)):
+                w = np.ones(9)
+                if beg:
+                    w[:L] *= ramp
+                if end:
+                    w[9 - L:] *= ramp[::-1]
+                p = run(build, 'taper', f'len1={L}', f'type={typ}',
+                        f'beg={"y" if beg else "n"}', f'end={"y" if end else "n"}',
+                        srco, out=out)
+                if p.returncode != 0:
+                    bad.append(f'L={L} {typ} {beg} {end}: {p.stderr.strip()}')
+                    continue
+                worst = max(worst, float(np.abs(read_output(out).reshape(-1) - w).max()))
+    check('taper F01 matches the analytic window at every sample, 30 cases',
+          not bad and worst < 1e-6, f'{bad[:2]} max diff {worst:.2e}')
+    p = run(build, 'taper', 'len1=10', srco, out=out)
+    check('taper F01 refuses len1= past the trace', p.returncode != 0)
+
 
 ## ---- agc -----------------------------------------------------------
 ## the sliding rms against a numpy construction from prefix sums,
@@ -1092,6 +1154,33 @@ def test_agc(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'agc {" ".join(args)} matches numpy', ok, detail)
+
+    ## independent of the prefix sums above (the 2026-09-26 review's F04):
+    ## a step of 2 after five zeros under rect1=3, by hand as the
+    ## description reads, each sample over the rms of the samples present
+    ## within two of it; all zeros stay zero; a window past the trace refuses
+    step = np.zeros((1, 10), dtype='=f4')
+    step[0, 5:] = 2.0
+    srcs = work / 'agc_step.rsf'
+    write_input(srcs, step, [rsf.Axis(10, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    hand = []
+    for i in range(10):
+        lo, hi = max(0, i - 2), min(9, i + 2)
+        ss = float((step[0, lo:hi + 1].astype('=f8') ** 2).sum())
+        hand.append(0.0 if ss == 0 else step[0, i] / np.sqrt(ss / (hi - lo + 1)))
+    out = work / 'agc_step_out.rsf'
+    p = run(build, 'agc', 'rect1=3', srcs, out=out)
+    check('agc rect1=3 F04 on a step is the hand rms',
+          p.returncode == 0 and np.abs(read_output(out).reshape(-1) - hand).max() < 1e-6,
+          p.stderr if p.returncode else f'{read_output(out).reshape(-1)} vs {np.round(hand, 4)}')
+    write_input(srcs, np.zeros((1, 10), dtype='=f4'),
+                [rsf.Axis(10, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)])
+    p = run(build, 'agc', 'rect1=3', srcs, out=out)
+    check('agc F04 leaves an all-zero trace zero',
+          p.returncode == 0 and np.all(read_output(out) == 0.0), p.stderr)
+    p = run(build, 'agc', 'rect1=6', srcs, out=out)
+    check('agc F04 refuses a window of 11 on 10 samples', p.returncode != 0)
 
 
 ## ---- gain ----------------------------------------------------------
@@ -1250,6 +1339,27 @@ def test_mutter(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'mutter {" ".join(args)} matches numpy', ok, detail)
+
+    ## independent of the construction above (the 2026-09-26 review's F23):
+    ## ones at 0.1 s on offsets 0 and 100 m, t0=0.2 slope=0.001 tlen=0.3,
+    ## the ramp (t - t0 - slope x)/tlen clipped to [0, 1] written out, and
+    ## the sharp mute's step at t0
+    ones = np.ones((2, 10), dtype='=f4')
+    srcm = work / 'mt_ones.rsf'
+    write_input(srcm, ones, [rsf.Axis(10, 0.1, 0.0, 'Time', 's'),
+                             rsf.Axis(2, 100.0, 0.0, 'Offset', 'm')])
+    out = work / 'mt_ones_out.rsf'
+    tt = 0.1 * np.arange(10)
+    want = np.stack([np.clip((tt - 0.2 - 0.001 * xo) / 0.3, 0.0, 1.0) for xo in (0.0, 100.0)])
+    p = run(build, 'mutter', 't0=0.2', 'slope=0.001', 'tlen=0.3', srcm, out=out)
+    check('mutter F23 the taper is the clipped ramp from t0 + slope x',
+          p.returncode == 0 and np.allclose(read_output(out), want, atol=1e-6),
+          p.stderr if p.returncode else repr(read_output(out)))
+    p = run(build, 'mutter', 't0=0.2', srcm, out=out)
+    check('mutter F23 with no tlen= steps from zero to one at t0',
+          p.returncode == 0 and np.array_equal(read_output(out)[0],
+                                               [0, 0, 1, 1, 1, 1, 1, 1, 1, 1]),
+          p.stderr if p.returncode else repr(read_output(out)[0]))
 
 
 ## ---- resamp --------------------------------------------------------
@@ -1633,6 +1743,65 @@ def bandpass_ref(arr, d, flo=None, fhi=None, nlo=4, nhi=4):
     return np.fft.irfft(np.fft.rfft(arr.astype('=f8')) * h, n)
 
 
+def bandpass_ref_h(f, flo=None, fhi=None, nlo=4, nhi=4):
+    '''the Butterworth amplitude response of the description.'''
+    h = np.ones_like(f)
+    if flo is not None:
+        with np.errstate(divide='ignore'):
+            h = h * np.where(f > 0, 1.0 / np.sqrt(1.0 + (flo / np.where(
+                f > 0, f, 1.0)) ** (2 * nlo)), 0.0)
+    if fhi is not None:
+        h = h * (1.0 / np.sqrt(1.0 + (f / fhi) ** (2 * nhi)))
+    return h
+
+
+def bin_tone_case(build, work, tool, cases):
+    '''the 2026-09-26 review's F02: a cosine on bin k of a 512-sample
+    trace at 4 ms is periodic in the window, so circular and linear
+    filtering agree and the output bin's amplitude is the response at
+    that frequency; cases is [(args, response)]. returns the worst
+    deviation over the tones at bins 10, 40, 100 and 200.'''
+    n, d = 512, 0.004
+    t = np.arange(n) * d
+    src = work / f'{tool}_tone.rsf'
+    out = work / f'{tool}_tone_out.rsf'
+    worst = 0.0
+    for k in (10, 40, 100, 200):
+        fk = k / (n * d)
+        write_input(src, np.cos(2 * np.pi * fk * t)[None, :].astype('=f4'),
+                    [rsf.Axis(n, d, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None)])
+        for args, resp in cases:
+            p = run(build, tool, *args, src, out=out)
+            if p.returncode != 0:
+                return float('inf')
+            y = read_output(out).reshape(-1).astype('=f8')
+            worst = max(worst, abs(2 * np.abs(np.fft.rfft(y)[k]) / n - resp(fk)))
+    return worst
+
+
+def drift_case(build, work, tool, args, resp):
+    '''noise on a drift from 0 to 5 counts, 4096 samples at 4 ms: the
+    linear convolution with resp (a transform 256 traces long) and the
+    tool's output with pad=y and without.'''
+    n, d = 4096, 0.004
+    rng = np.random.default_rng(20260926)
+    x = (rng.standard_normal(n) + 5.0 * np.arange(n) / (n - 1)).astype('=f4')
+    src = work / f'{tool}_drift.rsf'
+    write_input(src, x[None, :], [rsf.Axis(n, d, 0.0, 'Time', 's'),
+                                  rsf.Axis(1, 1.0, 0.0, None, None)])
+    m = 256 * n
+    lin = np.fft.irfft(np.fft.rfft(x.astype('=f8'), m) * resp(np.fft.rfftfreq(m, d)), m)[:n]
+    rms = float(np.sqrt(np.mean(lin[n // 4:-n // 4] ** 2)))
+    outs = []
+    for extra in (['pad=y'], []):
+        out = work / f'{tool}_drift_out.rsf'
+        p = run(build, tool, *args, *extra, src, out=out)
+        check(f'{tool} {" ".join(args + extra)} runs on the drifting trace',
+              p.returncode == 0, p.stderr)
+        outs.append(read_output(out).reshape(-1).astype('=f8') if p.returncode == 0 else None)
+    return x, rms, lin, outs[0], outs[1]
+
+
 def test_bandpass(build, work):
     rng = np.random.default_rng(20260917)
     arr = rng.standard_normal((4, 64)).astype('=f4')
@@ -1662,6 +1831,34 @@ def test_bandpass(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'bandpass {" ".join(args)} matches numpy', ok, detail)
+
+    ## the first review's 3.4: the product is circular. a trace that
+    ## drifts from 0 to 5 counts under the chain's flo=0.5, against the
+    ## linear convolution (the same response on a transform 256 traces
+    ## long, where nothing wraps): pad=y equals it to 1e-5 of its peak
+    ## (the pole's decay to a millionth is 2873 samples here), and the
+    ## default circular product misses it at the start by more than the
+    ## filtered rms, the end wrapped onto the start
+    dr, rms, lin, got_pad, got_circ = drift_case(build, work, 'bandpass',
+                                                 ['flo=0.5'],
+                                                 lambda f: bandpass_ref_h(f, flo=0.5))
+    if got_pad is not None:
+        check('bandpass 3.4 pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 1e-5 * np.abs(lin).max(),
+              f'max diff {np.abs(got_pad - lin).max() / rms:.2e} rms')
+    if got_circ is not None:
+        check('bandpass 3.4 the default is circular: the start bursts past the filtered rms',
+              np.abs(got_circ - lin)[:425].max() > rms,
+              f'{np.abs(got_circ - lin)[:425].max() / rms:.2f} rms')
+    ## independent of bandpass_ref's transcription (F02): bin tones against
+    ## the Butterworth magnitude at their frequency, three designs
+    worst = bin_tone_case(build, work, 'bandpass', [
+        (['flo=10'], lambda f: 1 / np.sqrt(1 + (10 / f) ** 8)),
+        (['fhi=40'], lambda f: 1 / np.sqrt(1 + (f / 40) ** 8)),
+        (['flo=10', 'fhi=60', 'nlo=2', 'nhi=8'],
+         lambda f: 1 / np.sqrt(1 + (10 / f) ** 4) / np.sqrt(1 + (f / 60) ** 16))])
+    check('bandpass F02 bin tones come out at the analytic response',
+          worst < 1e-6, f'max deviation {worst:.2e}')
 
 
 ## ---- filter --------------------------------------------------------
@@ -1700,6 +1897,30 @@ def test_filter(build, work):
         if not ok and got.shape == ref.shape:
             detail = f'max diff {np.max(np.abs(got - ref))}'
         check(f'filter {" ".join(args)} matches numpy', ok, detail)
+
+    ## the first review's 3.4 for filter: a trapezoid on the drifting
+    ## trace. its response has breaks, so its impulse response falls
+    ## only as 1/t^2 and no pad is exact; n + max(n, 16/df) leaves 4.7e-4
+    ## of the output rms (measured), held here to 2e-3, while the
+    ## default circular product misses the start by more than the rms
+    dr, rms, lin, got_pad, got_circ = drift_case(
+        build, work, 'filter', ['f=0.5,1,15,20', 'a=0,1,1,0'],
+        lambda f: np.interp(f, [0.5, 1, 15, 20], [0, 1, 1, 0]))
+    if got_pad is not None:
+        check('filter 3.4 pad=y is the linear convolution on a drifting trace',
+              np.abs(got_pad - lin).max() <= 2e-3 * rms,
+              f'max diff {np.abs(got_pad - lin).max() / rms:.2e} rms')
+    if got_circ is not None:
+        check('filter 3.4 the default is circular: the start bursts past the filtered rms',
+              np.abs(got_circ - lin)[:425].max() > rms,
+              f'{np.abs(got_circ - lin)[:425].max() / rms:.2f} rms')
+    ## independent of the interp transcription above (F02): bin tones
+    ## against the trapezoid at their frequency
+    worst = bin_tone_case(build, work, 'filter', [
+        (['f=5,10,40,50', 'a=0,1,1,0'],
+         lambda f: np.interp(f, [5, 10, 40, 50], [0, 1, 1, 0]))])
+    check('filter F02 bin tones come out at the analytic response',
+          worst < 1e-6, f'max deviation {worst:.2e}')
 
 
 ## ---- envelope ------------------------------------------------------
@@ -2606,6 +2827,35 @@ def test_eventmask(build, work):
             out=out)
     check('eventmask refuses pct+ramp of 100', p.returncode != 0, p.stderr)
 
+    ## independent of eventmask_ref's chain (the 2026-09-26 review's F06):
+    ## four bin tones whose amplitude steps to 4 over samples 400 to 500
+    ## and to 2.5 over 650 to 800. the envelope is the amplitude away from
+    ## the steps, so with pct=10 ramp=10 the top block is zeroed, the
+    ## middle one kept (the percentiles counted by hand put it under the
+    ## ramp), and the quiet stretches left at one
+    n1e, de = 1000, 0.01
+    tte = np.arange(n1e) * de
+    wv = 2 * np.pi * 50 / (n1e * de)
+    ampe = np.ones(n1e)
+    ampe[400:500] = 4.0
+    ampe[650:800] = 2.5
+    wine = np.stack([ampe * np.cos(wv * tte + 0.3 * j) for j in range(4)])[None].astype('=f4')
+    srce = work / 'em_levels.rsf'
+    write_input(srce, wine, [rsf.Axis(n1e, de, 0.0, 'Time', 's'),
+                             rsf.Axis(4, 1.0, 0.0, None, None),
+                             rsf.Axis(1, 1.0, 0.0, None, None)])
+    mo = work / 'em_levels_mask.rsf'
+    p = run(build, 'eventmask', 'pct=10', 'ramp=10', 'len=0', f'maskout={mo}', srce,
+            out=out)
+    if p.returncode == 0:
+        m = read_output(mo).reshape(-1)
+        check('eventmask F06 zeroes the top block and keeps the middle one and the quiet',
+              np.all(m[420:480] == 0) and m[670:780].min() > 0.95
+              and np.all(m[:380] == 1) and np.all(m[820:] == 1),
+              f'top max {m[420:480].max()}, middle min {m[670:780].min():.4f}')
+    else:
+        check('eventmask F06 runs on a two-level event', False, p.stderr)
+
 
 def test_winselect(build, work):
     rng = np.random.default_rng(20260916)
@@ -2704,6 +2954,32 @@ def test_winselect(build, work):
     p = run(build, 'winselect', 'stat=stalta', 'lta=0', src, out=out)
     check('winselect refuses lta=0 with stat=stalta', p.returncode != 0)
 
+    ## independent of the box's loop (the 2026-09-26 review's F07): seven
+    ## windows of set rms, the ratio by hand from each window's own rms
+    ## over the box the description states, [w - (lta-1)//2, w + lta//2]
+    ## clipped: centred for lta=3, one more after than before for lta=4
+    rng7 = np.random.default_rng(4)
+    rmsw = np.array([1.0, 2.0, 4.0, 1.0, 1.0, 3.0, 1.0])
+    arr7 = np.stack([g * v / np.sqrt(np.mean(g ** 2))
+                     for g, v in zip(rng7.standard_normal((7, 2, 20)), rmsw)]).astype('=f4')
+    src7 = work / 'ws_f07.rsf'
+    write_input(src7, arr7, [rsf.Axis(20, 0.1, 0.0, 'Time', 's'),
+                             rsf.Axis(2, 1.0, 0.0, None, None),
+                             rsf.Axis(7, 1.0, 0.0, 'Window', None)])
+    rms7 = np.sqrt(np.mean(arr7.astype('=f8') ** 2, axis=(1, 2)))
+    for lta7 in (3, 4):
+        hand = np.array([rms7[i] / rms7[max(0, i - (lta7 - 1) // 2):
+                                        min(7, i + lta7 // 2 + 1)].mean()
+                         for i in range(7)])
+        ro7 = work / 'ws_f07_ratio.rsf'
+        p = run(build, 'winselect', 'stat=stalta', f'lta={lta7}', 'keep=100',
+                f'rmsout={ro7}', src7, out=out)
+        check(f'winselect stat=stalta lta={lta7} is the hand ratio over the stated box',
+              p.returncode == 0 and np.allclose(read_output(ro7).reshape(-1), hand,
+                                                rtol=1e-6, atol=0),
+              p.stderr if p.returncode else
+              f'{np.abs(read_output(ro7).reshape(-1) - hand).max():.2e}')
+
     rout2 = work / 'ws_rms2.rsf'
     p = run(build, 'winselect', 'thresh=0.5', f'rmsout={rout2}', src,
             out=out)
@@ -2733,8 +3009,25 @@ def test_winselect(build, work):
           p.returncode != 0)
 
 
+def detrend_extend(v, h):
+    '''v with h samples added at each end along the least-squares line
+    (numpy.polyfit) through the h + 1 samples nearest that end.'''
+    n = len(v)
+    m = min(h + 1, n)
+    out = np.empty(n + 2 * h)
+    out[h:h + n] = v
+    for i0, idx in ((0, np.arange(-h, 0)), (n - m, np.arange(n, n + h))):
+        if h == 0:
+            break
+        xs = np.arange(i0, i0 + m, dtype=float)
+        b, a = np.polyfit(xs, v[i0:i0 + m], 1) if m > 1 else (0.0, v[i0])
+        out[idx + h] = a + b * idx
+    return out
+
+
 def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
-    '''natural cubic spline through knot means, the way detrend does it.'''
+    '''natural cubic spline through knot means, the way detrend does it,
+    each end extended along its least-squares line first (3.9).'''
     n  = len(y)
     kx = np.arange(0, n, knot_samples, dtype=float)
     if kx[-1] != n - 1:
@@ -2745,9 +3038,11 @@ def spline_trend_ref(y, knot_samples, smooth_samples, npass, conv):
     for _ in range(npass):
         if smooth_samples > 0:
             sig = float(smooth_samples)
-            w   = np.exp(-0.5 * ((x[:, None] - kx[None, :]) / sig) ** 2)
-            w[np.abs(x[:, None] - kx[None, :]) > 3.0 * sig] = 0.0
-            ky  = (w * r[:, None]).sum(0) / w.sum(0)
+            h   = int(np.ceil(3.0 * sig))
+            xe  = np.arange(n + 2 * h, dtype=float)
+            w   = np.exp(-0.5 * ((xe[:, None] - (kx[None, :] + h)) / sig) ** 2)
+            w[np.abs(xe[:, None] - (kx[None, :] + h)) > 3.0 * sig] = 0.0
+            ky  = (w * detrend_extend(r, h)[:, None]).sum(0) / w.sum(0)
         else:
             ky = r[kx.astype(int)]
         m  = len(kx)
@@ -2806,16 +3101,59 @@ def test_detrend(build, work):
     check('detrend type=gauss runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         sig  = 25 / 0.5                                   # samples
+        h    = int(np.ceil(3.0 * sig))
         ii   = np.arange(n1)
-        W    = np.exp(-0.5 * ((ii[:, None] - ii[None, :]) / sig) ** 2)
-        W[np.abs(ii[:, None] - ii[None, :]) > np.ceil(3.0 * sig)] = 0.0
-        ref  = arr - (arr.astype('=f8') @ W.T) / W.sum(1)[None, :]
-        check('detrend type=gauss matches the normalised numpy convolution',
+        ie   = np.arange(n1 + 2 * h)
+        W    = np.exp(-0.5 * ((ii[:, None] + h - ie[None, :]) / sig) ** 2)
+        W[np.abs(ii[:, None] + h - ie[None, :]) > np.ceil(3.0 * sig)] = 0.0
+        ext  = np.stack([detrend_extend(a.astype('=f8'), h) for a in arr])
+        ref  = arr - (ext @ W.T) / W.sum(1)[None, :]
+        check('detrend type=gauss matches the numpy convolution of the extended trace',
               np.allclose(read_output(out), ref, atol=1e-4),
               f'{np.abs(read_output(out) - ref).max()}')
     p = run(build, 'detrend', 'knot=2000', 'smooth=0', src, out=out)
     check('detrend refuses a trace shorter than two knots',
           p.returncode != 0)
+
+    ## the line C1's comment promises, which the first review's 3.9
+    ## found missing: a line of slope 0.01 comes off exactly under the
+    ## default smoothing and under type=gauss, where a one-sided window
+    ## at each end left slope x sigma x sqrt(2/pi), 0.12 here
+    line = (0.01 * x + 3.0)[None, :].astype('=f4')
+    srcl = work / 'dt_line.rsf'
+    write_input(srcl, line, [rsf.Axis(n1, 0.5, 0.0, 'Time', 's'),
+                             rsf.Axis(1, 1.0, 0.0, 'Station', None)])
+    for args in (['knot=30', 'smooth=15'], ['type=gauss', 'smooth=15']):
+        p = run(build, 'detrend', *args, srcl, out=out)
+        got = read_output(out).reshape(-1) if p.returncode == 0 else None
+        check(f'detrend {" ".join(args)} takes a line off exactly, ends included',
+              got is not None and np.abs(got).max() <= 1e-4,
+              p.stderr if got is None else f'max residual {np.abs(got).max():.4f} '
+              f'(ends {got[0]:+.4f} {got[-1]:+.4f})')
+
+    ## independent of the spline's loop (the 2026-09-26 review's F03): a
+    ## known cubic under noise 0.3, the trend against the cubic itself.
+    ## the interior holds to 0.03 rms; the ends to 0.1, where the one-sided
+    ## window left 0.11 and 0.35, a drift of 0.01 per second times the
+    ## width's mean reach
+    nc_, dc_ = 2000, 0.5
+    tc = np.arange(nc_) * dc_
+    poly = 2.0 + 0.01 * tc - 2e-5 * tc ** 2 + 1e-8 * tc ** 3
+    xc = (poly + 0.3 * np.random.default_rng(9).standard_normal(nc_))[None, :].astype('=f4')
+    srcc = work / 'dt_cubic.rsf'
+    write_input(srcc, xc, [rsf.Axis(nc_, dc_, 0.0, 'Time', 's'),
+                           rsf.Axis(1, 1.0, 0.0, 'Station', None)])
+    for args in (['knot=100', 'smooth=50', 'npass=3', 'conv=1e-6'],
+                 ['type=gauss', 'smooth=50']):
+        p = run(build, 'detrend', *args, f'trendout={tout}', srcc, out=out)
+        if p.returncode != 0:
+            check(f'detrend {" ".join(args)} runs on the cubic', False, p.stderr)
+            continue
+        e = read_output(tout).reshape(-1) - poly
+        rms = float(np.sqrt(np.mean(e[200:-200] ** 2)))
+        check(f'detrend {" ".join(args)} finds the cubic: interior and ends',
+              rms < 0.03 and abs(e[0]) < 0.1 and abs(e[-1]) < 0.1,
+              f'interior rms {rms:.3f}, ends {e[0]:+.3f} {e[-1]:+.3f}')
 
 
 def test_offgather(build, work):
@@ -3062,6 +3400,45 @@ def test_deburst(build, work):
 
     p = run(build, 'deburst', 'pct=70', src, out=out)
     check('deburst refuses a missing domain', p.returncode != 0)
+
+    ## independent of the transcribed iteration (the 2026-09-26 review's
+    ## F06): in frequency, 3 cos(w t) + 0.5 cos(2 w t) on bin 64 of 1024
+    ## under thresh=300 clips |X| at bin 64 from 1536 to 300 with its
+    ## phase kept and leaves bin 128 (256) alone; in time, a bin tone of
+    ## amplitude 1 stepped to 5 over samples 300 to 400 under thresh=1
+    ## leaves the quiet stretch and brings the loud block to amplitude 1
+    n1d, dd_ = 1024, 0.01
+    ttd = np.arange(n1d) * dd_
+    wd = 2 * np.pi * 64 / (n1d * dd_)
+    axd = [rsf.Axis(n1d, dd_, 0.0, 'Time', 's'), rsf.Axis(1, 1.0, 0.0, None, None)]
+    x2 = (3.0 * np.cos(wd * ttd) + 0.5 * np.cos(2 * wd * ttd)).astype('=f4')
+    srcd = work / 'db_tones.rsf'
+    write_input(srcd, x2[None, :], axd)
+    p = run(build, 'deburst', 'domain=freq', 'thresh=300', srcd, out=out)
+    if p.returncode == 0:
+        X2 = np.fft.rfft(x2.astype('=f8'))
+        Y2 = np.fft.rfft(read_output(out).reshape(-1).astype('=f8'))
+        check('deburst F06 domain=freq clips the loud bin to thresh= and keeps its phase',
+              abs(abs(Y2[64]) - 300.0) < 1e-3 and abs(abs(Y2[128]) - abs(X2[128])) < 1e-3
+              and abs(np.angle(Y2[64] * np.conj(X2[64]))) < 1e-6,
+              f'|Y| {abs(Y2[64]):.4f} at 64, {abs(Y2[128]):.4f} at 128')
+    else:
+        check('deburst F06 domain=freq runs', False, p.stderr)
+    ampd = np.ones(n1d)
+    ampd[300:400] = 5.0
+    xt = (ampd * np.cos(wd * ttd)).astype('=f4')
+    write_input(srcd, xt[None, :], axd)
+    p = run(build, 'deburst', 'domain=time', 'thresh=1', srcd, out=out)
+    if p.returncode == 0:
+        yt = read_output(out).reshape(-1).astype('=f8')
+        hw = np.hanning(80)
+        loud = np.abs(np.fft.rfft(yt[310:390] * hw)).max() / \
+            np.abs(np.fft.rfft(np.cos(wd * ttd)[310:390] * hw)).max()
+        check('deburst F06 domain=time leaves the quiet stretch and levels the loud block',
+              np.abs(yt[100:250] - xt[100:250]).max() < 0.05 and abs(loud - 1.0) < 0.03,
+              f'quiet change {np.abs(yt[100:250] - xt[100:250]).max():.4f}, loud {loud:.4f}')
+    else:
+        check('deburst F06 domain=time runs', False, p.stderr)
 
 
 def psd_ref(x, d, hann):
@@ -3400,6 +3777,35 @@ def test_dispersion(build, work):
     p = run(build, 'dispersion', 'vmin=200', 'vmax=400', src, out=out)
     check('dispersion refuses a missing nv=', p.returncode != 0)
 
+    ## the 2026-09-26 review's 4.3 (N13), independent of the transform's
+    ## loop: a time-domain Ricker plane wave at 300 m/s on 24 traces with
+    ## the last 12 or 20 dead. the coherence of the traces present is one
+    ## at c0 whatever the dead count (Park, Miller and Xia 1998, the sum
+    ## over the traces present), and the header says how many were live
+    tt = np.arange(1024) * 0.004
+    xr = np.arange(24) * 10.0 + 20.0
+    q = (np.pi * 15.0 * (tt[None, :] - 0.5 - xr[:, None] / 300.0)) ** 2
+    rk = ((1.0 - 2.0 * q) * np.exp(-q)).astype('=f4')
+    for dead in (12, 20):
+        gd = rk.copy()
+        gd[24 - dead:] = 0.0
+        srcd = work / 'disp_dead.rsf'
+        write_input(srcd, gd, [rsf.Axis(1024, 0.004, 0.0, 'Time', 's'),
+                               rsf.Axis(24, 10.0, 20.0, 'Offset', 'm')])
+        p = run(build, 'dispersion', 'vmin=100', 'vmax=600', 'nv=501', 'fmin=5',
+                'fmax=30', srcd, out=out)
+        if p.returncode == 0:
+            pd_ = read_output(out)
+            live = rsf.RsfFile(out).header.get('dispersion_live')
+            check(f'dispersion 4.3 with {dead} of 24 traces dead the panel is one at c0',
+                  abs(float(pd_.max()) - 1.0) < 1e-5
+                  and np.all(np.abs(pd_.argmax(axis=0) * 1.0 + 100.0 - 300.0) <= 1.0),
+                  f'max {pd_.max():.6f}')
+            check(f'dispersion 4.3 the header counts the {24 - dead} live traces',
+                  live is not None and int(float(live)) == 24 - dead, repr(live))
+        else:
+            check(f'dispersion 4.3 runs with {dead} dead traces', False, p.stderr)
+
     ## S2: the picker on this panel, then with a weaker second mode
     pk  = work / 'disp_pick.rsf'
     qo  = work / 'disp_q.rsf'
@@ -3576,10 +3982,23 @@ def pd_volume(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.0, seed=1):
     return src, recs, f, w
 
 
-def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
+def j0_ref(x):
+    '''J0 from scipy when it imports, else pickdisp's own series, whose
+    zeros T3 holds to scipy's; tier 1 evaluates no Bessel function, so
+    either way the fixture shares nothing with the image.'''
+    try:
+        from scipy.special import j0
+        return j0(x)
+    except ImportError:
+        return pickdisp_module().bessel_j0(x)
+
+
+def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2,
+                 name='pd_vol_j0.rsf'):
     '''a diffuse-field pair: the symmetric correlation whose spectrum is
-    w(f) J0(2 pi f r / c(f)), the Bessel picture the fallback assumes.'''
-    pd = pickdisp_module()
+    w(f) J0(2 pi f r / c(f)) (Aki 1957), the physics both tiers read. its
+    causal branch carries the far-field phase -(k r - pi/4) (Lin,
+    Moschetti and Ritzwoller 2008), which a delayed pulse does not.'''
     rng = np.random.default_rng(seed)
     o1 = -(n1 // 2) * dt
     f = np.fft.rfftfreq(n1, dt)
@@ -3587,7 +4006,7 @@ def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
     m = (f >= band[0]) & (f <= band[1])
     w[m] = np.sin(np.pi * (f[m] - band[0]) / (band[1] - band[0])) ** 2
     c = cfun(f)
-    S = w * pd.bessel_j0(2 * np.pi * f * r / np.where(c > 0, c, 1.0))
+    S = w * j0_ref(2 * np.pi * f * r / np.where(c > 0, c, 1.0))
     S = S + noise * rng.standard_normal(len(f))
     u = np.fft.irfft(S, n1)                          # symmetric about index 0
     i0 = n1 // 2
@@ -3597,12 +4016,16 @@ def pd_volume_j0(work, n1, dt, r, cfun, band=(1.0, 8.0), noise=0.02, seed=2):
     vol = np.zeros((2, 2, n1), dtype='=f4')
     vol[0, 1] = tr
     vol[1, 0] = tr[::-1]
-    src = work / 'pd_vol_j0.rsf'
+    src = work / name
     write_input(src, vol, [
         rsf.Axis(n1, dt, o1, 'Lag', 's'),
         rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
         rsf.Axis(2, 1.0, 0.0, 'Master', None)])
-    return src
+    recs = work / 'pd_recs.rsf'
+    write_input(recs, np.array([[0.0, 0.0], [r, 0.0]], dtype='=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(2, 1.0, 0.0, 'Receiver', None)])
+    return src, recs, f, w
 
 
 def pd_ref(work, fr, vr, name='pd_ref.rsf'):
@@ -3617,7 +4040,17 @@ def test_pickdisp(build, work):
     pd = pickdisp_module()
     n1, dt, r = 2001, 0.004, 3000.0
     c0 = 1500.0
-    src, recs, f, w = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
+    ## T1 and T2 read the diffuse-field volume, whose causal branch has
+    ## the far-field phase -(k r - pi/4); the delayed pulse they read
+    ## before has none, so it agreed with an image that left the pi/4
+    ## out (first review 3.1). the tolerance stays one image sample: the
+    ## far-field form's next term (the Hankel expansion, Abramowitz and
+    ## Stegun 1964 sect. 9.2) leaves a phase of 1/(8x), x = 2 pi f r/c,
+    ## so a miss of c/(8x^2), under 0.1 m/s at 2 Hz and r = 3 km; the
+    ## band edge adds 0.3 m/s (measured); the pi/4 left out is c/(8 r f/c),
+    ## 45 m/s at 2 Hz, nine samples.
+    src, recs, f, w = pd_volume_j0(work, n1, dt, r, lambda f: np.full_like(f, c0),
+                                   noise=0.0, name='pd_vol_t1.rsf')
     ref = pd_ref(work, [1.0, 8.0], [c0, c0])
     out, po, zo = work / 'pd_out.rsf', work / 'pd_pairs.rsf', work / 'pd_zc.rsf'
     qo, to = work / 'pd_q.rsf', work / 'pd_tier.rsf'
@@ -3626,6 +4059,7 @@ def test_pickdisp(build, work):
             f'qout={qo}', f'tierout={to}']
     p = run(build, 'pickdisp', *args, src, out=out)
     check('pickdisp T1 runs', p.returncode == 0, p.stderr)
+    cur1 = q1 = None
     if p.returncode == 0:
         ## two-station D6: the quality of every pick, and which tier made it
         cur1 = read_output(out)
@@ -3636,9 +4070,9 @@ def test_pickdisp(build, work):
         picked = cur1 > 0
         check('pickdisp D6 qout= is zero exactly where there is no pick',
               np.all(q1[~picked] == 0.0), f'{int((q1[~picked] != 0).sum())} stray')
-        ## tier 1's quality is the image value, in [-1, 1] and near one
-        ## on a clean synthetic ridge
-        check('pickdisp D6 tier 1 quality is an image value near one',
+        ## tier 1's quality lies in [-1, 1] and is near one on a clean
+        ## synthetic ridge
+        check('pickdisp D6 tier 1 quality is near one on a clean ridge',
               picked.any() and q1[picked].min() > 0.5
               and q1[picked].max() <= 1.0 + 1e-6,
               f'{q1[picked].min() if picked.any() else 0} to '
@@ -3673,7 +4107,8 @@ def test_pickdisp(build, work):
 
     ## T2: dispersive, reference off by ten percent; then a full cycle off
     cf = lambda f: 1800.0 - 60.0 * f
-    src2, recs2, _, _ = pd_volume(work, n1, dt, r, cf)
+    src2, recs2, _, _ = pd_volume_j0(work, n1, dt, r, cf, noise=0.0,
+                                     name='pd_vol_t2.rsf')
     ref2 = pd_ref(work, [1.0, 8.0], [1.1 * cf(1.0), 1.1 * cf(8.0)], 'pd_ref2.rsf')
     p = run(build, 'pickdisp', f'recs={recs2}', f'ref={ref2}', 'fmin=2',
             'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', src2, out=out)
@@ -3744,14 +4179,46 @@ def test_pickdisp(build, work):
             out=out)
     check('pickdisp T4 a noise-only pair is dropped and said under tier=1',
           p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    ## the first review's 3.2: the quality is not one for noise. at the
+    ## default jump= the noise pair against T1's clean one; the quality
+    ## averages the image over the frequencies around each pick (sect. 3
+    ## item 8), which noise leaves near 1/9 and a ridge near one
+    qn = work / 'pd_qn.rsf'
+    p = run(build, 'pickdisp', f'recs={recsn}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'tier=1', f'qout={qn}', srcn,
+            out=out)
+    if p.returncode == 0 and cur1 is not None:
+        cn, qnv = read_output(out)[0], read_output(qn)[0]
+        mn, ms = float(qnv[cn > 0].mean()), float(q1[cur1 > 0].mean())
+        check('pickdisp 3.2 a noise-only pair\'s quality is well below a signal pair\'s',
+              mn < 0.5 and ms > 0.9, f'noise mean {mn:.3f}, signal mean {ms:.3f}')
+    else:
+        check('pickdisp 3.2 a noise-only pair is dropped or picked with a quality',
+              p.returncode != 0 and 'dropped' in p.stderr, p.stderr[-200:])
+    ## an acausal-only field, energy on the negative lags alone (a one-way
+    ## source distribution): after the fold it picks T1's curve
+    vola = read_output(src)
+    vola[0, 1, n1 // 2 + 1:] = 0.0
+    vola[1, 0] = vola[0, 1][::-1]
+    srca = work / 'pd_vol_acausal.rsf'
+    write_input(srca, vola, [rsf.Axis(n1, dt, -(n1 // 2) * dt, 'Lag', 's'),
+                             rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(2, 1.0, 0.0, 'Master', None)])
+    p = run(build, 'pickdisp', f'recs={recs}', f'ref={ref}', 'fmin=2',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=1', srca,
+            out=out)
+    got = read_output(out)[0] if p.returncode == 0 else None
+    check('pickdisp 3.2 an acausal-only field picks c0 within one image sample after the fold',
+          got is not None and np.count_nonzero(got) == got.size
+          and np.all(np.abs(got - c0) <= dv + 1e-6),
+          p.stderr[-200:] if got is None else f'max miss {np.abs(got - c0).max()}')
     p = run(build, 'pickdisp', f'recs={recs}', 'fmin=2', 'fmax=7',
             'vmin=800', 'vmax=2500', src, out=out)
     check('pickdisp T4 refuses a missing ref=', p.returncode != 0)
     ## D7: the distance in wavelengths, per frequency. r = 3000 m and
     ## c0 = 1500 m/s, so minlam=6 keeps f >= 3 Hz and minlam=20 keeps
-    ## nothing for tier 1, while minlam2=1 lets the fallback in.
-    ## the T4 noise case rewrote the volume file; the clean one back.
-    src, recs, _, _ = pd_volume(work, n1, dt, r, lambda f: np.full_like(f, c0))
+    ## nothing for tier 1, while minlam2=1 lets the fallback in, on
+    ## T1's diffuse-field volume.
     p = run(build, 'pickdisp', *args, 'minlam=6', src, out=out)
     if p.returncode == 0:
         got = read_output(out)[0]
@@ -3775,7 +4242,7 @@ def test_pickdisp(build, work):
 
     ## T6: the fallback forced on a diffuse-field (J0) pair, the picture
     ## the Bessel picker assumes; the one-sided T1 fixture is not one
-    srcj = pd_volume_j0(work, 8192, dt, r, cf)
+    srcj, _, _, _ = pd_volume_j0(work, 8192, dt, r, cf)
     refj = pd_ref(work, [1.0, 8.0], [1.05 * cf(1.0), 1.05 * cf(8.0)], 'pd_refj.rsf')
     p = run(build, 'pickdisp', f'recs={recs}', f'ref={refj}', 'fmin=2',
             'fmax=7', 'vmin=800', 'vmax=2500', 'nv=341', 'tier=2', srcj,
@@ -3868,6 +4335,55 @@ def test_pickdisp(build, work):
     p = run(build, 'pickdisp', *args, 'block=ZR', src, out=out)
     check('pickdisp T4 refuses a block name the header lacks',
           p.returncode != 0)
+
+    ## the 2026-09-26 review's 4.2 (N7): a pair 10.5 km long on the
+    ## diffuse-field volume with the exact curve as ref=. above about
+    ## 4.4 Hz the cycle jump falls under sigmin=50 m/s, so the reference
+    ## cannot choose the cycle there; those columns are refused and said,
+    ## and every column kept sits within one percent of c(f), where a walk
+    ## went 11 percent high at 7 Hz
+    rl = 10500.0
+    srcl, recsl, _, _ = pd_volume_j0(work, 4001, dt, rl, cf, noise=0.0,
+                                     name='pd_vol_long.rsf')
+    refl = pd_ref(work, [1.0, 8.0], [cf(1.0), cf(8.0)], 'pd_refl.rsf')
+    p = run(build, 'pickdisp', f'recs={recsl}', f'ref={refl}', 'fmin=1.5',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=681', 'tier=1', srcl,
+            out=out)
+    if p.returncode == 0:
+        gl = read_output(out)[0]
+        fq = rsf.RsfFile(out).axes[0]
+        fl = fq.o + fq.d * np.arange(fq.n)
+        kept = gl > 0
+        miss = np.abs(gl[kept] - cf(fl[kept])) / cf(fl[kept])
+        check('pickdisp 4.2 a long pair never walks: every kept column within one percent',
+              kept.any() and miss.max() <= 0.01,
+              f'{int(kept.sum())} kept, worst {miss.max() if kept.any() else 0:.4f}')
+        check('pickdisp 4.2 the columns sigmin= leaves ambiguous are refused and said',
+              'refused' in p.stderr and not kept[fl > 5.0].any(), p.stderr[-300:])
+    else:
+        check('pickdisp 4.2 a long pair is picked or dropped and said',
+              'dropped' in p.stderr, p.stderr[-300:])
+    ## N8: two stations at one coordinate are a pair of zero distance,
+    ## dropped, counted, and named
+    vol3 = np.zeros((3, 3, n1), dtype='=f4')
+    tr = read_output(src)[0, 1]
+    for mm in (0, 1):
+        vol3[mm, 2] = tr
+        vol3[2, mm] = tr[::-1]
+    src3 = work / 'pd_vol_three.rsf'
+    write_input(src3, vol3, [rsf.Axis(n1, dt, -(n1 // 2) * dt, 'Lag', 's'),
+                             rsf.Axis(3, 1.0, 0.0, 'Receiver', None),
+                             rsf.Axis(3, 1.0, 0.0, 'Master', None)])
+    recs3 = work / 'pd_recs_three.rsf'
+    write_input(recs3, np.array([[0.0, 0.0], [0.0, 0.0], [r, 0.0]], dtype='=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(3, 1.0, 0.0, 'Receiver', None)])
+    p = run(build, 'pickdisp', f'recs={recs3}', f'ref={ref}', 'fmin=2', 'fmax=7',
+            'vmin=800', 'vmax=2500', 'nv=341', 'tier=1', src3, out=out)
+    check('pickdisp N8 a coincident pair is counted as dropped and named',
+          p.returncode == 0 and 'pair 0 1' in p.stderr
+          and '2 pairs picked (0 by the fallback), 1 dropped' in p.stderr,
+          p.stderr[-300:])
 
 
 ## ---- raytomo ---------------------------------------------------------
@@ -4123,6 +4639,54 @@ def test_raytomo(build, work):
         check('raytomo R6 coverage scales the weight by the picked fraction',
               np.isclose(eps[0], want0) and (eps[1] == 0.0 or np.isclose(eps[1], want1)),
               repr(eps))
+
+    ## the first review's 3.3: a slowness at or below zero is set to the
+    ## reference, said on stderr and marked in hitsout= as -(1 + rays).
+    ## two cells: ray b, 400 m inside cell 0 alone at 1000 m/s, fixes
+    ## s0 = 1/1000; ray a, 500 m in each at 3000 m/s, then needs
+    ## s1 = (1000/3000 - 0.5)/500 < 0 under the default rdamp=0
+    xa, ya = np.array([0.0, 50.0]), np.array([50.0, 50.0])
+    xb, yb = np.array([1000.0, 450.0]), np.array([50.0, 50.0])
+    cp, pp = rt_write(work, 'clamp', xa, ya, xb, yb, np.array([[3000.0], [1000.0]]),
+                      fo=2.5)
+    ho = work / 'rt_clamp_hits.rsf'
+    p = run(build, 'raytomo', f'pairs={pp}', 'nx=2', 'ny=1', 'dx=500', 'dy=100',
+            'ox=0', 'oy=0', 'minrays=1', f'hitsout={ho}', cp, out=out)
+    check('raytomo 3.3 runs on a model that goes negative', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        check('raytomo 3.3 a clamped cell is said on stderr, with its count and frequency',
+              '1 cell at 2.5 Hz' in p.stderr, p.stderr[-300:])
+        hits = read_output(ho).reshape(-1)
+        check('raytomo 3.3 hitsout= marks the clamped cell as -(1 + rays)',
+              np.array_equal(hits, [2.0, -2.0]), repr(hits))
+        check('raytomo 3.3 the clamped cell holds the reference velocity',
+              np.isclose(read_output(out).reshape(-1)[1], 2000.0), repr(read_output(out)))
+    ## the default L-curve sweep brackets the flagship's 1e2 to 1e7 (tomography
+    ## D7): six stations over 2 km, 15 rays, 24 by 24 cells, a 10 percent bump
+    ## and 1 percent traveltime noise, whose corner lies above 1e3, past the
+    ## old default sweep's end
+    rng = np.random.default_rng(7)
+    xy = rng.random((6, 2)) * 2000.0
+    ia, ib = np.triu_indices(6, 1)
+    xa, ya, xb, yb = xy[ia, 0], xy[ia, 1], xy[ib, 0], xy[ib, 1]
+    nx = ny = 24
+    dx = (xy[:, 0].max() - xy[:, 0].min()) / (nx - 2)
+    dy = (xy[:, 1].max() - xy[:, 1].min()) / (ny - 2)
+    ox, oy = xy[:, 0].min() - dx, xy[:, 1].min() - dy
+    X, Y = np.meshgrid(ox + dx * (np.arange(nx) + 0.5), oy + dy * (np.arange(ny) + 0.5))
+    vt = 1500.0 * (1.0 + 0.1 * np.exp(-((X - 1000.0) ** 2 + (Y - 1000.0) ** 2) / (2 * 500.0 ** 2)))
+    G = rt.ray_operator(xa, ya, xb, yb, ox, oy, dx, dy, nx, ny)
+    tt = rt_dense(G, len(xa), nx * ny) @ (1.0 / vt).ravel()
+    tt = tt * (1.0 + 0.01 * rng.standard_normal(len(tt)))
+    cp, pp = rt_write(work, 'lcdef', xa, ya, xb, yb, (np.hypot(xb - xa, yb - ya) / tt)[:, None])
+    p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', 'epsmode=lcurve',
+            f'epsout={eo}', cp, out=out)
+    check('raytomo 3.3 epsmode=lcurve runs on its default sweep', p.returncode == 0,
+          p.stderr[-300:])
+    if p.returncode == 0:
+        eps = float(read_output(eo).reshape(-1)[0])
+        check('raytomo 3.3 the default sweep reaches a corner above 1e3, inside 1e2 to 1e7',
+              1e3 < eps < 1e7, f'eps {eps}')
 
 
 def main():

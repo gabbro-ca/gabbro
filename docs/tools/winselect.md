@@ -24,9 +24,11 @@ of the windows survive and a tie at the level survives; thresh=T
 sets the level in amplitude units instead and overrides keep=,
 which is how a level found on one hour is applied unchanged to
 the rest of a survey. stat=stalta ranks each window by its rms
-over the long-term average, the mean rms of the lta= windows
-centred on it (clipped at the ends of the volume), so a window is
-judged against its own hour rather than the whole input: the
+over the long-term average, the mean rms of the lta= windows from
+w - floor((lta - 1)/2) to w + floor(lta/2) for window w, clipped at
+the ends of the volume: centred for an odd lta=, and with
+one more window after than before for an even one. A window is
+thus judged against its own hour rather than the whole input: the
 level then applies to that ratio, and a quiet hour keeps every
 window while a noisy one may keep none. rmsout= writes the
 statistic the selection used, rms or ratio, one per window in

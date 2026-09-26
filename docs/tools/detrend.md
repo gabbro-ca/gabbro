@@ -15,10 +15,16 @@ type=spline puts knots every knot= seconds from the trace's start,
 the last at its end, takes at each knot the Gaussian-weighted mean
 of the trace with standard deviation smooth= seconds (default
 knot/2; 0 takes the sample at the knot), weights truncated at three
-standard deviations and normalized over the samples present, and
-draws the natural cubic spline through the knots; type=gauss takes
-the Gaussian running mean with standard deviation smooth= as the
-trend. npass= passes each work on the residual of the last, and
+standard deviations, and draws the natural cubic spline through the
+knots; type=gauss takes the Gaussian running mean with standard
+deviation smooth= as the trend. Either way the trace is first
+extended by those three deviations at each end along the
+least-squares line through the three deviations nearest that end,
+so every window is whole and a line comes off exactly: a window
+clipped at an end is one-sided and would leave slope times smooth=
+times 0.8 there, a mirrored end keeps that bias, and one reflected
+through the end sample pins the trend to that sample's noise.
+npass= passes each work on the residual of the last, and
 stop early once a pass's trend rms falls below conv= times the
 data rms (0 never stops early). taper= seconds of cosine at both
 ends shape the trend estimate only; the subtraction uses the
@@ -49,7 +55,7 @@ Float data only; run dd first for anything else.
 | `taper=` | float | 0 | cosine taper at both ends, in axis-1 units, on the copy the trend is estimated from |
 | `subtract=` | bool | true | y writes the residual, n the trend |
 | `trendout=` | string | `-` | where to write the trend beside the residual |
-| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds three double copies of a trace, plus five doubles per knot under type=spline, or under type=gauss four copies of the transform length, the power of two at or above twice the trace, so eleven to nineteen trace copies in all); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
+| `mem=` | float | 70 percent of the memory limit | gigabytes the tool may hold at once, which sets how many traces it detrends in parallel (each thread holds three double copies of a trace and one of the trace extended by three smooth= widths at each end, plus five doubles per knot under type=spline, or under type=gauss four copies of the transform length, the power of two at or above twice the extended trace, so twelve to twenty trace copies in all when smooth= is short against the trace); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits |
 
 ## Examples
 

@@ -83,23 +83,38 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `73073d1` (2026-09-26) docs: phase 8 progress records the tutorials, the guide, and what they found
+- `06081cb` (2026-09-26) tests: an independent line for every transcribed core reference
 - `01afc64` (2026-09-26) Merge phase8-docs: tutorials 1 to 4 and the guide's first four sections, run as written
+- `d97bc89` (2026-09-26) winselect: state the lta= box exactly; f07 joins the reference
 - `36a31bb` (2026-09-26) Merge fix-slurm-real: the real-slurm suite reads the jobs file as it now is
 - `a3ad504` (2026-09-26) tests: the real-slurm suite reads the jobs file's jobs, not the whole record
 - `2d30a4b` (2026-09-26) docs: the guide's first four sections, and a pointer to them
 - `0cb3307` (2026-09-26) docs: tutorials 1 to 4, run as written in ci
+- `c86e544` (2026-09-26) add: refuse inputs whose origin or interval differ, by name
+- `a31ba23` (2026-09-26) resamp: say when it downsamples unfiltered, and name bandpass
+- `88aaecd` (2026-09-26) docs: two-station-v1's zero-crossing parity reads as the code does
+- `a332d09` (2026-09-26) dispersion: refuse a time axis before zero; side= is the offset sign
+- `5af971c` (2026-09-26) detrend: extend each end along its line before smoothing
+- `aba2011` (2026-09-26) bandpass, filter: pad= for the linear convolution; say it's circular
 - `96b640b` (2026-09-26) docs: phase 8 progress records gb repro and its run on the WA DNR synthetic
 - `5243de8` (2026-09-26) Merge phase8-repro: gb repro reruns a flow in a scratch tree and holds it to its sidecars
 - `2a7b2cd` (2026-09-26) check_hardcoded_name: the temporary CLAUDE.md is allowed, as check_no_m8r allows it
 - `8af9241` (2026-09-26) docs: ADR 0021 says what a parameter names is copied, and what is only detected
 - `966d787` (2026-09-26) flow: gb repro copies what a parameter names instead of linking it
 - `202d20d` (2026-09-26) tests/reviews: n04 accepts the coincident pair refused by name
+- `802c4a9` (2026-09-26) dispersion: norm=y divides by the traces live at each frequency
+- `db12f35` (2026-09-26) pickdisp: the width's floor never above a cycle; refuse, don't walk
 - `b2addd5` (2026-09-26) docs: phase 8 progress opens; record the ADR merge in HISTORY
 - `2348603` (2026-09-26) Merge phase8-adr: forty-four ADRs backfilled from phases 0 to 7 and their inventory
 - `44548ca` (2026-09-26) docs: backfill ADRs 0022 to 0065 and their inventory
+- `0600dfb` (2026-09-26) raytomo: say and mark a clamped cell; a sweep that reaches the corner
 - `cef5e90` (2026-09-26) docs: ADR 0021 for gb repro; PLAN 6.6 amended; the prov spec names its consumer
 - `612b893` (2026-09-26) tests: gb repro through the launcher, the flow directory digested around every call
 - `c30d7a6` (2026-09-26) flow: gb repro reruns a flow in a scratch tree and holds it to its sidecars
+- `42480af` (2026-09-26) smoke: pickdisp's pulse picks r/(r/c + 1/(8f)), not c
+- `25e74ec` (2026-09-26) pickdisp: keep the description within C99's string literal limit
+- `6c0e1c8` (2026-09-26) pickdisp: fold the branches; tier 1's quality is not one for noise
+- `1db6b41` (2026-09-26) pickdisp: tier 1's image carries the far-field pi/4
 - `a3e0466` (2026-09-26) docs: record the I/O and residue merges and the review's corrections
 - `80db8e5` (2026-09-26) Merge fix-core-residue: fft3's zero origin, the IBM subnormal band, PLAN 6.7's sketch
 - `daf3d53` (2026-09-26) docs: PLAN.md sect. 6.7's sketch points at the normative sidecar schema

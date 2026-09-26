@@ -6,7 +6,7 @@
 Zero-phase Butterworth bandpass along axis 1.
 
 ```sh
-gbbandpass flo=... fhi=... in.rsf out.rsf
+gbbandpass flo=... fhi=... [pad=n] in.rsf out.rsf
 gbbandpass fhi=60 [nhi=4] < in.rsf > out.rsf
 ```
 
@@ -22,8 +22,21 @@ neither corner, a corner at or past the Nyquist 1/(2 d1), or
 flo at or above fhi is refused.
 
 The response multiplies the trace's own discrete spectrum, which
-is a circular convolution in time: a very sharp filter on a trace
-that ends loud can wrap; taper first when that matters. Traces
+is a circular convolution in time: the trace's end wraps onto its
+start. That is not a corner case. Under the chain's own flo=0.5 a
+4096-sample window that drifts by 5 counts bursts at its start to
+2.5 times the filtered rms, and any trace that ends away from
+where it starts does the same. pad=y is the remedy for the wrap: it
+zero-pads each trace to a fast length at least n plus the filter's
+effective length L and trims back, so the product is the linear
+convolution. L is the time the slowest corner's envelope,
+exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the
+magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real
+axis), and at least n for an odd nlo=, whose |f|^n kink at zero
+frequency leaves a tail falling only as a power of t. The linear
+convolution of a trace that starts or ends away from zero still has
+an edge transient from that truncation; detrend or taper first for
+that. pad=n, the default, keeps the circular product. Traces
 stream through block by block, so the input may be larger than
 memory. Float data only; run dd first for anything else.
 
@@ -41,6 +54,7 @@ memory. Float data only; run dd first for anything else.
 | `fhi=` | float | none | high corner: cut above it; must sit below the Nyquist 1/(2 d1) |
 | `nlo=` | int | 4 | order of the low cut; steeper is closer to a wall |
 | `nhi=` | int | 4 | order of the high cut |
+| `pad=` | bool | false | zero-pad each trace to a fast length at least n plus the filter's effective length and trim back: the linear convolution, where the default is circular |
 
 ## Examples
 

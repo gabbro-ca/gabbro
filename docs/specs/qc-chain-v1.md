@@ -1,5 +1,7 @@
 # The ambient QC chain: spec, v1
 
+Updated 2026-09-26 08:53 MDT
+
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
 four tools are held to, and real data holds the veto.
@@ -232,9 +234,13 @@ hours have no remaining windows"):
 - `stat=` (`rms`, default, or `stalta`; ruling of 2026-09-16 on
   D2): `stalta` ranks each window by
   $\rho_k / \overline{\rho}_k$, where $\overline{\rho}_k$ is the
-  mean of $\rho$ over the `lta=` windows centred on $k$ (default
-  120, about an hour of 30 s windows), clipped at the ends of the
-  volume; a window is then judged against its own hour rather
+  mean of $\rho$ over the `lta=` windows from
+  $k - \lfloor(\texttt{lta} - 1)/2\rfloor$ to
+  $k + \lfloor \texttt{lta}/2 \rfloor$ (default 120, about an hour
+  of 30 s windows), clipped at the ends of the volume: centred for
+  an odd `lta=`, one more window after than before for an even one
+  (stated exactly 2026-09-26 08:53 MDT, the first review's 3.12; it read
+  "centred"); a window is then judged against its own hour rather
   than the whole input, and `keep=` and `thresh=` apply to that
   ratio. This is the thesis's "short- versus long-term average"
   made operative, with the window's own RMS as the short term.

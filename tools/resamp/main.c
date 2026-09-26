@@ -199,6 +199,19 @@ int gb_tool_resamp(int argc, char **argv)
         if (nnew < 1) nnew = 1;
     }
 
+    /* interpolation is not a filter: sampling coarser than the input
+     * aliases whatever lies above the new nyquist, so say so and name
+     * the remedy (the first review of 2026-09-25, 3.12) */
+    if (dnew > ax1.d) {
+        char b1[GB_NUM_MAX], b2[GB_NUM_MAX], b3[GB_NUM_MAX];
+
+        num(b3, gb_snap(0.5 / dnew));
+        fprintf(stderr, "resamp: d1=%s is coarser than the input's d1=%s "
+                "and no anti-alias filter is applied: energy above the "
+                "new Nyquist, %s, aliases; run bandpass fhi= at or below "
+                "%s first\n", num(b1, dnew), num(b2, ax1.d), b3, b3);
+    }
+
     total = gb_size(in);
     if (total <= 0 || (uint64_t)total > SIZE_MAX / sizeof(float)) {
         fprintf(stderr, "resamp: the input holds nothing to resample\n");

@@ -26,15 +26,19 @@
 #             Boschi and Meier (2016), Geophysical Journal International
 #             207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair
 #             image after Girard (2026), unpublished design, and Aki
-#             (1957), Bull. Earthq. Res. Inst. 35:415-456.
+#             (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field
+#             phase after Lin, Moschetti and Ritzwoller (2008),
+#             Geophysical Journal International 173(1):281-298,
+#             doi:10.1111/j.1365-246X.2008.03720.x.
 '''
 the pickdisp tool: docs/specs/two-station-v1.md, tier 1.
 
 The C shim (tools/pickdisp) validates the call against the registry
-and execs this module. Per station pair the causal half of the
-correlation is transformed, the per-pair image
-Re[S/|S| exp(+i 2 pi f r / c)] is built on a velocity grid, and its
-ridge is followed against a reference curve; the symmetric trace's
+and execs this module. Per station pair the correlation's two
+branches are folded and the causal half transformed, the per-pair
+image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on a velocity
+grid, and its ridge is followed against a reference curve and scored
+by the image around each pick; the symmetric trace's
 zero crossings and their Bessel branches are written as a
 diagnostic, and tier 2, the maintainer's sweeps around seislib's
 picker (seislib_pick, translated), catches the pairs the ridge
@@ -53,6 +57,7 @@ from . import seislib_pick as sp
 
 PROG = 'pickdisp'
 SAVGOL7 = np.array([-2.0, 3.0, 6.0, 7.0, 6.0, 3.0, -2.0]) / 21.0
+QWIN    = 4             # [independent frequencies] each side of a pick the quality spans
 
 
 def fail(msg):
@@ -162,27 +167,32 @@ def velocity_filter(us, dt, r, vfmin, vfmax, p=0.05):
 
 
 def pair_image(spec_c, freqs, r, kcols, vgrid):
-    '''Re[S/|S| exp(+i 2 pi f r / c)] on the grid columns kcols.'''
+    '''Re[S/|S| exp(+i (2 pi f r / c - pi/4))] on the grid columns kcols.
+    the causal branch of a diffuse-field correlation has the far-field
+    phase -(k r - pi/4) (Yao and others 2006; Lin, Moschetti and
+    Ritzwoller 2008), so the ridge sits at c(f) and not 1/(8 r/lambda)
+    above it.'''
     S = spec_c[kcols]
     mag = np.abs(S)
     unit = np.where(mag > 0, S / np.where(mag > 0, mag, 1.0), 0.0)
     f = freqs[kcols]
-    ph = np.exp(1j * 2 * np.pi * f[None, :] * r / vgrid[:, None])
+    ph = np.exp(1j * (2 * np.pi * f[None, :] * r / vgrid[:, None] - np.pi / 4))
     img = np.real(unit[None, :] * ph)
     return np.clip(img, -1.0, 1.0)                 # (nv, ncols)
 
 
 def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
                  jump, amin, minpicks):
-    '''sect. 3 item 5: returns (picked mask, velocities, quality, ok) on
-    the columns. the quality is the image value at the pick, which under
-    the sect. 3 item 3 definition lies in [-1, 1] and is one for a clean
-    ridge (two-station D6).'''
+    '''sect. 3 item 5: returns (picked mask, velocities, image value at
+    the pick, ok, columns refused) on the columns. the image value is
+    one at a pick by construction, for noise too; the pair's quality is
+    ridge_quality's.'''
     nv, nc = img.shape
     dv = vgrid[1] - vgrid[0]
     picked = np.zeros(nc, dtype=bool)
     vel = np.zeros(nc)
     qual = np.zeros(nc)
+    nref = 0
     last_v = last_f = None
     for ic in range(nc):
         col = img[:, ic]
@@ -196,7 +206,9 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         else:
             vpred = last_v + (rf - np.interp(last_f, ref_f, ref_v))
         cj = cycle_jump(f, vpred, r)
-        sg = min(max(0.5 * cj, sigmin), sigma)
+        ## the width, half the local cycle jump within sigmin= and sigma=,
+        ## its floor never above one cycle jump (the 2026-09-26 review, 4.2)
+        sg = min(max(0.5 * cj, min(sigmin, cj)), sigma)
         inner = np.arange(1, nv - 1)
         ismax = (col[inner] > col[inner - 1]) & (col[inner] >= col[inner + 1]) \
             & (col[inner] >= amin * cmax)
@@ -208,8 +220,15 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         sub = cand + np.where(den != 0, 0.5 * (dl - dr) / np.where(den != 0, den, 1.0), 0.0)
         vc = vgrid[0] + sub * dv
         score = dc * np.exp(-0.5 * ((vc - vpred) / sg) ** 2)
-        b = int(np.argmax(score))
+        order = np.argsort(-score, kind='stable')
+        b = int(order[0])
         best = vc[b]
+        ## the next alias inside the width too: the prediction cannot
+        ## choose the cycle (Kastle and others 2016), so the column is
+        ## refused and counted rather than walked
+        if len(order) > 1 and abs(vc[order[1]] - vpred) <= sg:
+            nref += 1
+            continue
         if best <= 0.0:
             continue
         if last_v is not None and abs(best - last_v) > jump * sg:
@@ -219,7 +238,7 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         qual[ic] = dc[b]
         last_v, last_f = best, f
     if picked.sum() < minpicks:
-        return picked, vel, qual, False
+        return picked, vel, qual, False, nref
     idx = np.nonzero(picked)[0]
     v = vel[idx]
     if len(v) >= 7:
@@ -228,7 +247,27 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
             sm[k] = np.dot(SAVGOL7, v[k - 3:k + 4])
         v = sm
     vel[idx] = v
-    return picked, vel, qual, True
+    return picked, vel, qual, True, nref
+
+
+def ridge_quality(spec, freqs, r, fcols, curve, ref_f, ref_v, span):
+    '''sect. 3 item 8: at every column the curve holds, the image averaged
+    over the transform bins within QWIN/span of it (span the folded
+    trace's length, so 2 QWIN + 1 independent frequencies), along the
+    reference's shape through the pick. a ridge stays near one there;
+    noise has a random phase away from the pick's own frequency, so it
+    averages toward 1/(2 QWIN + 1).'''
+    mag  = np.abs(spec)
+    unit = np.where(mag > 0, spec / np.where(mag > 0, mag, 1.0), 0.0)
+    qual = np.zeros(len(fcols))
+    for j in np.nonzero(curve > 0)[0]:
+        sel = np.abs(freqs - fcols[j]) <= QWIN / span
+        fk  = freqs[sel]
+        vk  = curve[j] + np.interp(fk, ref_f, ref_v) - np.interp(fcols[j], ref_f, ref_v)
+        ok  = vk > 0
+        ph  = np.exp(1j * (2 * np.pi * fk[ok] * r / vk[ok] - np.pi / 4))
+        qual[j] = np.sum(np.real(unit[sel][ok] * ph)) / len(fk)
+    return qual
 
 
 def curve_on_grid(picked, vel):
@@ -530,7 +569,13 @@ def main(argv):
             for m in range(n2):
                 for rr in range(m + 1, n2):
                     r = float(np.hypot(*(xy[rr] - xy[m])))
-                    if r < dmin or r > dmax or r <= 0:
+                    if r <= 0:
+                        dropped += 1
+                        print(f'{PROG}: pair {m} {rr} dropped: both stations sit at '
+                              f'({rsf._fmt(float(xy[m][0]))}, {rsf._fmt(float(xy[m][1]))}), '
+                              'a distance of zero', file=sys.stderr)
+                        continue
+                    if r < dmin or r > dmax:
                         continue
                     far1 = (r >= minlam * lam) & (fcols > 0)
                     far2 = (r >= minlam2 * lam) & (fcols > 0)
@@ -539,31 +584,40 @@ def main(argv):
                     if not (run1 or run2):
                         continue
                     u = zero_lag_mute(data[m, rr], i0, dt, r, vfmax, mute)
-                    ## the causal half, zero padded
-                    uc = np.zeros(pad)
-                    uc[:n1 - i0] = u[i0:]
-                    spec_c = np.fft.rfft(uc)
-                    img = pair_image(spec_c, freqs, r, kcols, vgrid)
-                    if not run1:
-                        picked, vel, qual, ok = (np.zeros(len(fcols), bool),
-                                                 np.zeros(len(fcols)),
-                                                 np.zeros(len(fcols)), False)
-                    else:
-                        picked, vel, qual, ok = ridge_follow(img, vgrid, fcols, ref_f, ref_v, r,
-                                                             sigma, sigmin, jump, amin, minpicks)
-                    ## the symmetric trace and its crossings, zero lag at index 0
+                    ## the branches folded, the causal and the time-reversed
+                    ## acausal averaged (Bensen and others 2007), zero lag at
+                    ## index 0, zero padded: the trace tier 1 transforms and
+                    ## the symmetric trace the crossings read
                     nsym = min(i0 + 1, n1 - i0)
                     us = np.zeros(pad)
                     us[:nsym] = 0.5 * (u[i0:i0 + nsym] + u[i0::-1][:nsym])
+                    spec_c = np.fft.rfft(us)
+                    img = pair_image(spec_c, freqs, r, kcols, vgrid)
+                    if not run1:
+                        picked, vel, qual, ok, nref = (np.zeros(len(fcols), bool),
+                                                       np.zeros(len(fcols)),
+                                                       np.zeros(len(fcols)), False, 0)
+                    else:
+                        picked, vel, qual, ok, nref = ridge_follow(img, vgrid, fcols, ref_f,
+                                                                   ref_v, r, sigma, sigmin,
+                                                                   jump, amin, minpicks)
+                    if nref:
+                        print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: {nref} '
+                              f'column{"" if nref == 1 else "s"} refused, the next cycle '
+                              'within one width of the prediction; sigmin= floors that '
+                              'width, so lower it only for a reference that close',
+                              file=sys.stderr)
+                    ## the symmetric trace's crossings
                     usf = velocity_filter(us, dt, r, vfmin, vfmax)
                     spec_sym = np.fft.rfft(usf)
                     zc = zero_crossings(freqs, np.real(spec_sym), r,
                                         fmin, fmax, vmin, vmax)
                     curve = near_cut(curve_on_grid(picked, vel), far1, minpicks) \
                         if ok else None
-                    ## tier 1's quality is the image value at the pick,
-                    ## carried onto the same columns the curve keeps
-                    cq  = curve_on_grid(picked, qual) if ok else None
+                    ## tier 1's quality, sect. 3 item 8, on the columns the
+                    ## curve keeps
+                    cq  = ridge_quality(spec_c, freqs, r, fcols, curve, ref_f, ref_v,
+                                        nsym * dt) if curve is not None else None
                     how = 'tier 1'
                     if curve is None and run2:
                         t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
@@ -602,10 +656,11 @@ def main(argv):
             if opt.get('qout'):
                 ## two-station D6: the quality of every pick, on the
                 ## curves' own axes, zero where there is no pick. tier 1
-                ## writes the image value at the pick, in [-1, 1]; tier 2
-                ## the kernel-density amplitude of seislib's picker, which
-                ## is not a coherence and is not comparable with it. read
-                ## tierout= alongside before comparing pairs.
+                ## writes the image averaged around the pick, in [-1, 1]
+                ## (sect. 3 item 8); tier 2 the kernel-density amplitude of
+                ## seislib's picker, which is not a coherence and is not
+                ## comparable with it. read tierout= alongside before
+                ## comparing pairs.
                 qa = np.array(quals, dtype='=f4')
                 with rsf.create(opt['qout'], axes, dtype='float32',
                                 history=line, pack=pack) as g:

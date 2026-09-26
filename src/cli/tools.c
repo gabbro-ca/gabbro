@@ -58,8 +58,11 @@ static const gb_param params_add[] = {
 };
 static const char desc_add[] =
     "Each input becomes scale*(value+add) and the results are\n"
-    "combined in order. Every input must share one shape and a\n"
-    "float format; run dd first for anything else. The standard\n"
+    "combined in order. Every input must share one shape, one grid\n"
+    "(the same origin and interval on every axis, since inputs of one\n"
+    "shape on different grids sample different points), and a float\n"
+    "format; a difference is refused by name, and dd converts the\n"
+    "format. The standard\n"
     "input joins only where a '-' names it. The inputs stream block\n"
     "by block; nothing is held whole.\n";
 static const char *const usage_add[] = {
@@ -167,7 +170,11 @@ static const gb_param params_bandpass[] = {
       "d1)" },
     { "nlo", "int",   "4",
       "order of the low cut; steeper is closer to a wall" },
-    { "nhi", "int",   "4",    "order of the high cut" },
+    { "nhi", "int",   "4",     "order of the high cut" },
+    { "pad", "bool",  "false",
+      "zero-pad each trace to a fast length at least n plus the "
+      "filter's effective length and trim back: the linear "
+      "convolution, where the default is circular" },
 };
 static const char desc_bandpass[] =
     "Each trace's spectrum is scaled by a Butterworth amplitude\n"
@@ -182,12 +189,25 @@ static const char desc_bandpass[] =
     "flo at or above fhi is refused.\n"
     "\n"
     "The response multiplies the trace's own discrete spectrum, which\n"
-    "is a circular convolution in time: a very sharp filter on a trace\n"
-    "that ends loud can wrap; taper first when that matters. Traces\n"
+    "is a circular convolution in time: the trace's end wraps onto its\n"
+    "start. That is not a corner case. Under the chain's own flo=0.5 a\n"
+    "4096-sample window that drifts by 5 counts bursts at its start to\n"
+    "2.5 times the filtered rms, and any trace that ends away from\n"
+    "where it starts does the same. pad=y is the remedy for the wrap: it\n"
+    "zero-pads each trace to a fast length at least n plus the filter's\n"
+    "effective length L and trims back, so the product is the linear\n"
+    "convolution. L is the time the slowest corner's envelope,\n"
+    "exp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\n"
+    "magnitude's nearest singularities sit fc sin(pi/(2 n)) off the real\n"
+    "axis), and at least n for an odd nlo=, whose |f|^n kink at zero\n"
+    "frequency leaves a tail falling only as a power of t. The linear\n"
+    "convolution of a trace that starts or ends away from zero still has\n"
+    "an edge transient from that truncation; detrend or taper first for\n"
+    "that. pad=n, the default, keeps the circular product. Traces\n"
     "stream through block by block, so the input may be larger than\n"
     "memory. Float data only; run dd first for anything else.\n";
 static const char *const usage_bandpass[] = {
-    "" GB_CLI_PREFIX "bandpass flo=... fhi=... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "bandpass flo=... fhi=... [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "bandpass fhi=60 [nhi=4] < in.rsf > out.rsf",
 };
 static const gb_input inputs_bandpass[] = {
@@ -835,12 +855,14 @@ static const gb_param params_detrend[] = {
     { "mem",      "float",  "70 percent of the memory limit",
       "gigabytes the tool may hold at once, which sets how many "
       "traces it detrends in parallel (each thread holds three "
-      "double copies of a trace, plus five doubles per knot under "
-      "type=spline, or under type=gauss four copies of the "
+      "double copies of a trace and one of the trace extended by "
+      "three smooth= widths at each end, plus five doubles per knot "
+      "under type=spline, or under type=gauss four copies of the "
       "transform length, the power of two at or above twice the "
-      "trace, so eleven to nineteen trace copies in all); the "
-      "default is 70 percent of the tightest of the cgroup, SLURM, "
-      "and node limits" },
+      "extended trace, so twelve to twenty trace copies in all when "
+      "smooth= is short against the trace); the default is 70 "
+      "percent of the tightest of the cgroup, SLURM, and node "
+      "limits" },
 };
 static const char desc_detrend[] =
     "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\n"
@@ -848,10 +870,16 @@ static const char desc_detrend[] =
     "the last at its end, takes at each knot the Gaussian-weighted mean\n"
     "of the trace with standard deviation smooth= seconds (default\n"
     "knot/2; 0 takes the sample at the knot), weights truncated at three\n"
-    "standard deviations and normalized over the samples present, and\n"
-    "draws the natural cubic spline through the knots; type=gauss takes\n"
-    "the Gaussian running mean with standard deviation smooth= as the\n"
-    "trend. npass= passes each work on the residual of the last, and\n"
+    "standard deviations, and draws the natural cubic spline through the\n"
+    "knots; type=gauss takes the Gaussian running mean with standard\n"
+    "deviation smooth= as the trend. Either way the trace is first\n"
+    "extended by those three deviations at each end along the\n"
+    "least-squares line through the three deviations nearest that end,\n"
+    "so every window is whole and a line comes off exactly: a window\n"
+    "clipped at an end is one-sided and would leave slope times smooth=\n"
+    "times 0.8 there, a mirrored end keeps that bias, and one reflected\n"
+    "through the end sample pins the trend to that sample's noise.\n"
+    "npass= passes each work on the residual of the last, and\n"
     "stop early once a pass's trend rms falls below conv= times the\n"
     "data rms (0 never stops early). taper= seconds of cosine at both\n"
     "ends shape the trend estimate only; the subtraction uses the\n"
@@ -978,8 +1006,9 @@ static const gb_param params_dispersion[] = {
     { "side",  "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
-      "required when the offsets carry both signs, ignored when "
-      "they do not" },
+      "the branches are of offset sign, not of lag (a lag axis "
+      "before zero is refused); required when the offsets carry "
+      "both signs, ignored when they do not" },
     { "norm",  "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence" },
@@ -994,15 +1023,27 @@ static const char desc_dispersion[] =
     "The phase-shift transform of Park, Miller and Xia (1998), the\n"
     "panel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\n"
     "input is a shot or virtual-shot gather, time on axis 1 and traces\n"
-    "at offsets on axis 2, the offsets from o2 and d2 or from x=, a\n"
+    "at offsets on axis 2. Time runs from the source, so a gather whose\n"
+    "axis 1 starts before zero is refused: a two-sided lag gather, as\n"
+    "offgather writes one, would have its acausal lags taken for\n"
+    "arrivals, so window min1=0 first. The offsets come from o2 and d2\n"
+    "or from x=, a\n"
     "float file of one offset per trace, so an irregular gather needs\n"
     "no resampling. Each trace is transformed along time, its\n"
     "spectrum divided by its magnitude (norm=y; norm=n keeps the\n"
     "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
     "velocity c, and the traces summed; the panel is the magnitude of\n"
-    "that sum over the trace count, one in [0, 1] where a mode travels\n"
-    "at c under norm=y. Offsets enter by magnitude, so either branch\n"
-    "of a virtual-shot gather images the same moveout. In a\n"
+    "that sum over the count of traces summed, one in [0, 1] where a\n"
+    "mode travels at c under norm=y. Under norm=y that count is, per\n"
+    "frequency, the traces whose spectrum is nonzero there, since a dead\n"
+    "trace adds nothing to the sum (Park, Miller and Xia 1998); the\n"
+    "fewest at any frequency is written to the output header as\n"
+    "dispersion_live=. Under norm=n it is every trace. Offsets enter\n"
+    "by magnitude, so either branch of a virtual-shot gather images the\n"
+    "same moveout; where the offsets carry both signs, side= says which\n"
+    "to image, fold, causal (positive offsets) or acausal (negative),\n"
+    "and those names are the offset's sign, not a correlation's lag\n"
+    "branch, which is why a lag axis before zero is refused. In a\n"
     "directional noise field the two branches can differ in\n"
     "amplitude and in apparent moveout, the source distribution\n"
     "being asymmetric rather than the structure, and the fold\n"
@@ -1030,7 +1071,8 @@ static const char desc_dispersion[] =
     "spectrum, and on real data that ceiling is usually reached well\n"
     "below Nyquist. It is free to measure rather than guess, because\n"
     "under norm=y this panel IS a coherence in [0, 1] and the noise\n"
-    "floor of an n2-trace sum is 1/sqrt(n2): the band where the\n"
+    "floor of an m-trace sum is 1/sqrt(m), m the live count\n"
+    "(dispersion_live=): the band where the\n"
     "panel's maximum clears that floor by a useful margin is the band\n"
     "worth picking. fnorm=y divides\n"
     "each frequency row by its maximum for display; pick from the\n"
@@ -1350,12 +1392,16 @@ static const char *const refs_fft3[] = {
 };
 
 static const gb_param params_filter[] = {
-    { "f", "string", "none",
+    { "f",   "string", "none",
       "breakpoint frequencies, comma-separated, strictly ascending, "
       "at or below Nyquist" },
-    { "a", "string", "none",
+    { "a",   "string", "none",
       "breakpoint amplitudes, comma-separated, one per frequency, "
       "none negative" },
+    { "pad", "bool",   "false",
+      "zero-pad each trace to a fast length at least n plus the "
+      "response's effective length and trim back: the linear "
+      "convolution, where the default is circular" },
 };
 static const char desc_filter[] =
     "f= and a= are matched lists of breakpoints: at frequency f[k] the\n"
@@ -1368,11 +1414,23 @@ static const char desc_filter[] =
     "the amplitudes must not be negative, the lists must match in\n"
     "length with at least two points, and a response that is one\n"
     "constant everywhere is refused: that is a scale, and scale does\n"
-    "it without a transform. The multiplication is circular in time;\n"
-    "taper first when edge wrap matters. The whole input is held in\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "it without a transform. The multiplication is circular in time:\n"
+    "the trace's end wraps onto its start, and a trace that drifts, or\n"
+    "ends away from where it starts, bursts at its start under any\n"
+    "response that cuts low frequencies, not only under a sharp one.\n"
+    "pad=y is the remedy for the wrap: it zero-pads each trace to a\n"
+    "fast length at least n plus an effective length L and trims back.\n"
+    "A piecewise-linear response has no exponential decay, since each\n"
+    "break leaves a tail falling as 1/t^2 on the time scale 1/df of the\n"
+    "narrowest interval, so L is 16/df and never less than n, and the\n"
+    "result is the linear convolution to a residue under a thousandth\n"
+    "of the output's rms. A trace that starts or ends away from zero still has an\n"
+    "edge transient from its truncation; detrend or taper first for\n"
+    "that. pad=n, the default, keeps the circular product. The whole\n"
+    "input is held in memory. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_filter[] = {
-    "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 in.rsf out.rsf",
+    "" GB_CLI_PREFIX "filter f=5,10,40,50 a=0,1,1,0 [pad=n] in.rsf out.rsf",
     "" GB_CLI_PREFIX "filter f=... a=... < in.rsf > out.rsf",
 };
 static const gb_input inputs_filter[] = {
@@ -2105,9 +2163,13 @@ static const gb_param params_pickdisp[] = {
     { "nv",       "int",    "300",
       "velocity samples of the per-pair image" },
     { "sigma",    "float",  "500",
-      "the proximity width's cap, m/s" },
+      "the proximity width's cap, m/s; the width is half the local "
+      "cycle jump within sigmin= and sigma=" },
     { "sigmin",   "float",  "50",
-      "the proximity width's floor, m/s" },
+      "the proximity width's floor, m/s, never above the local "
+      "cycle jump; where a cycle is narrower than this the next "
+      "alias falls inside the width and the column is refused, so "
+      "lower it only for a reference that close" },
     { "jump",     "float",  "0.65",
       "a pick further than this many widths from the last is "
       "skipped" },
@@ -2135,8 +2197,11 @@ static const gb_param params_pickdisp[] = {
       "by index (default 0)" },
     { "qout",     "string", NULL,
       "the quality of every pick, on the curves' axes, zero where "
-      "there is no pick; tier 1 writes the image value at the pick "
-      "and tier 2 the kernel-density amplitude, which are not "
+      "there is no pick; tier 1: q = mean_k Re[S_k/|S_k| exp(+i (2 "
+      "pi f_k r / v_k - pi/4))] over the transform bins f_k within "
+      "4/T of the pick, T the folded trace's length, v_k the pick "
+      "moved along ref='s shape, near one on a ridge and 1/9 for "
+      "noise; tier 2: the kernel-density amplitude; the two are not "
       "comparable, so read tierout= alongside" },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
@@ -2173,16 +2238,21 @@ static const char desc_pickdisp[] =
     "nearest to hand. Per pair\n"
     "with distance r between dmin= and dmax=, the correlation is muted\n"
     "inside |lag| < r/vfmax= with a cosine roll-on of mute= times that\n"
-    "length, its causal half is padded to pad= and transformed, and the\n"
-    "image Re[S/|S| exp(+i 2 pi f r / c)] is built on nv= velocities\n"
-    "from vmin= to vmax= and the frequency grid fmin= to fmax= step df=\n"
-    "(default the transform's bin). Column by column the local maxima\n"
+    "length, its branches are folded (Bensen and others 2007), padded\n"
+    "to pad= and transformed,\n"
+    "and the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on\n"
+    "nv= velocities from vmin= to vmax= and the frequency grid fmin= to\n"
+    "fmax= step df= (default the transform's bin); the pi/4 is the\n"
+    "far-field phase (Lin and others 2008), good beyond a wavelength\n"
+    "(minlam=). Column by column the local maxima\n"
     "above amin= of the column's maximum are scored by their value\n"
     "times a Gaussian around the predicted velocity, the reference at\n"
     "first and then the last pick plus the reference's change, with\n"
-    "width half the local cycle jump clamped to sigmin= and sigma=; a\n"
-    "pick further than jump= widths from the last is skipped; fewer\n"
-    "than minpicks= picks drops the pair, said on stderr. The picks are\n"
+    "width half the local cycle jump clamped to sigmin= and sigma=, its\n"
+    "floor never above one jump; a column whose next alias also lies\n"
+    "within the width is refused and said; a pick further than jump=\n"
+    "widths from the last is skipped; fewer than minpicks= picks, or\n"
+    "two stations at one point, drop the pair, said on stderr. The picks are\n"
     "smoothed by the seven-point quadratic Savitzky-Golay filter and\n"
     "written on the grid, linear between picked columns and zero\n"
     "outside the picked span. The fallback runs the symmetric,\n"
@@ -2195,11 +2265,12 @@ static const char desc_pickdisp[] =
     "way, and stderr says how many pairs it caught. Output: frequency\n"
     "on axis 1, one column\n"
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
-    "above master. qout= writes the quality of every pick on the\n"
-    "curves' own axes, zero where there is no pick: tier 1 the image\n"
-    "value at the pick, which lies in [-1, 1] and is one for a clean\n"
-    "ridge, tier 2 the kernel-density amplitude of the fallback's\n"
-    "picker. Those two are not the same quantity and are not\n"
+    "above master. qout= writes each pick's quality on the curves'\n"
+    "axes, zero where there is no pick: for tier 1 the image averaged\n"
+    "within 4/T of the pick, T the fold's length (see qout=), near one\n"
+    "on a ridge, 1/9 for noise; for tier 2 the fallback's\n"
+    "kernel-density amplitude. Those two are not\n"
+    "the same quantity and are not\n"
     "comparable, so tierout= says which tier made each pair's curve, 1\n"
     "or 2, one value per pair. Read them together before weighting or\n"
     "thresholding anything, and note that tier=auto calls the fallback\n"
@@ -2207,8 +2278,8 @@ static const char desc_pickdisp[] =
     "pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
     "zero crossings and their Bessel branches (Kastle and others 2016),\n"
-    "n1 = 4 (frequency, velocity, branch, pair column), the input of\n"
-    "the tier-2 fallback that v2 adds. Runs in the python package\n"
+    "n1 = 4 (frequency, velocity, branch, pair column). Runs in the\n"
+    "python package\n"
     "(numpy only); the outputs are named files, never a pipe. Float\n"
     "data only.\n";
 static const char *const usage_pickdisp[] = {
@@ -2231,6 +2302,10 @@ static const char *const refs_pickdisp[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
     "Kastle, E., Soomro, R., Weemstra, C., Boschi, L., and Meier, T., 2016, Two-receiver measurements of phase velocity: cross-validation of ambient-noise and earthquake-based observations: Geophysical Journal International, 207, 1493-1512, doi:10.1093/gji/ggw341.",
     "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.",
+    "Yao, H., van der Hilst, R. D., and de Hoop, M. V., 2006, Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis: I. Phase velocity maps: Geophysical Journal International, 166, 732-744, doi:10.1111/j.1365-246X.2006.03028.x.",
+    "Lin, F.-C., Moschetti, M. P., and Ritzwoller, M. H., 2008, Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps: Geophysical Journal International, 173, 281-298, doi:10.1111/j.1365-246X.2008.03720.x.",
+    "Boschi, L., Weemstra, C., Verbeke, J., Ekstrom, G., Zunino, A., and Giardini, D., 2013, On measuring surface wave phase velocity from station-station cross-correlation of ambient signal: Geophysical Journal International, 192, 346-358, doi:10.1093/gji/ggs023.",
+    "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x.",
 };
 
 static const gb_param params_pickpanel[] = {
@@ -2265,8 +2340,9 @@ static const char desc_pickpanel[] =
     "there, and the seed itself must clear it. Note what that\n"
     "fraction is of: the panel's own maximum, so the floor scales\n"
     "down with a weak panel instead of catching it. Under norm=y the\n"
-    "panel is a coherence in [0, 1] whose noise floor is 1/sqrt(n2)\n"
-    "for n2 traces, so check that qmin= times the panel maximum lands\n"
+    "panel is a coherence in [0, 1] whose noise floor is 1/sqrt(m) for\n"
+    "the m traces live at a frequency (dispersion writes the fewest as\n"
+    "dispersion_live=), so check that qmin= times the panel maximum lands\n"
     "comfortably above that floor; where it does not, the curve can\n"
     "follow noise while appearing to be guarded. Outside the curve the\n"
     "output is zero. qout= writes the panel value at every pick, the\n"
@@ -2550,10 +2626,10 @@ static const gb_param params_raytomo[] = {
     { "corner",    "enum",   "triangle",
       "epsmode=lcurve: triangle, the point farthest from the chord, "
       "or curvature" },
-    { "epsmin",    "float",  "0.1",
-      "epsmode=lcurve: the smallest weight swept" },
-    { "epsmax",    "float",  "1000",
-      "epsmode=lcurve: the largest weight swept" },
+    { "epsmin",    "float",  "100",
+      "epsmode=lcurve: the smallest weight swept, in metres" },
+    { "epsmax",    "float",  "1e7",
+      "epsmode=lcurve: the largest weight swept, in metres" },
     { "neps",      "int",    "25",
       "epsmode=lcurve: weights in the sweep, log-spaced" },
     { "ndamp",     "float",  "0",
@@ -2571,7 +2647,8 @@ static const gb_param params_raytomo[] = {
     { "slowout",   "string", NULL,
       "where to write the slowness map, s/m, the map's axes" },
     { "hitsout",   "string", NULL,
-      "where to write the rays per cell, the map's axes" },
+      "where to write the rays per cell, the map's axes; a cell "
+      "whose slowness was set to the reference holds -(1 + rays)" },
     { "resout",    "string", NULL,
       "where to write the RMS traveltime residual per frequency: n1 "
       "= frequency, n2 = 2 (before, after)" },
@@ -2592,7 +2669,14 @@ static const char desc_raytomo[] =
     "bounding box with a one-cell margin), a station outside the grid\n"
     "refusing the run. Per frequency, every pair with a pick becomes a\n"
     "straight ray between its stations with traveltime distance over\n"
-    "velocity; the ray operator holds the length of the ray in each\n"
+    "velocity. A straight ray is also an infinitely thin one, which\n"
+    "holds only where the Fresnel zone, about sqrt(lambda r / 2), is\n"
+    "small against the cells and the structure: at 0.5 Hz and 1000 m/s\n"
+    "over a 5 km path it is about 2.2 km wide (docs/specs/tomography-v1.md\n"
+    "D1), comparable to what is being imaged, and nothing in the map\n"
+    "says which regime made it; there the roughness term stands in for\n"
+    "the smoothing finite-frequency sensitivity would impose. The ray\n"
+    "operator holds the length of the ray in each\n"
     "cell it crosses, exactly, by the crossing method; the unknown is\n"
     "the slowness perturbation about vref=, the mean (default) or\n"
     "median of that frequency's picks or a velocity, fitted by CGLS on\n"
@@ -2605,13 +2689,19 @@ static const char desc_raytomo[] =
     "of the picked fraction under epsmode=coverage (sparser\n"
     "frequencies smoother), or chosen per frequency under\n"
     "epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=\n"
-    "are each inverted, the misfit and roughness norms drawn as an\n"
+    "(default 1e2 to 1e7, which brackets the corner of the chain's\n"
+    "flagship array; the weight carries units of metres, so the corner\n"
+    "moves with the ray lengths, tomography D7) are each inverted, the\n"
+    "misfit and roughness norms drawn as an\n"
     "L-curve in log-log, and the corner taken by corner=triangle (the\n"
     "point farthest from the chord between the ends) or\n"
     "corner=curvature; epsout= writes the weight used per frequency\n"
     "and lcurveout= the curves. A cell no ray crosses keeps vref=\n"
     "unless the roughness fills it from its neighbours; hitsout=\n"
-    "counts the rays per cell. A frequency with fewer than minrays=\n"
+    "counts the rays per cell. A cell whose slowness comes out at zero\n"
+    "or below has no velocity: it is set to 1/vref, stderr says how\n"
+    "many at which frequency, and hitsout= holds -(1 + its rays) there,\n"
+    "so it cannot pass for a measured cell. A frequency with fewer than minrays=\n"
     "picked pairs is zeros and said on stderr.\n"
     "Output: x on axis 1 and y on axis 2 at the cell centres, frequency\n"
     "on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\n"
@@ -2660,8 +2750,10 @@ static const char desc_resamp[] =
     "\n"
     "Interpolation is not protection: sampling coarser than the data's\n"
     "bandwidth aliases, exactly as it would in the field. Nothing here\n"
-    "filters first; run a lowpass before decimating once the spectral\n"
-    "family provides one. The whole input is held in memory, and the\n"
+    "filters first, and whenever the output samples coarser than the\n"
+    "input stderr says so and names the remedy: run bandpass fhi= at or\n"
+    "below the new Nyquist, 1/(2 d1), before resampling. The whole\n"
+    "input is held in memory, and the\n"
     "output beside it. Float data only; run dd first for anything\n"
     "else.\n";
 static const char *const usage_resamp[] = {
@@ -3562,9 +3654,11 @@ static const char desc_winselect[] =
     "sets the level in amplitude units instead and overrides keep=,\n"
     "which is how a level found on one hour is applied unchanged to\n"
     "the rest of a survey. stat=stalta ranks each window by its rms\n"
-    "over the long-term average, the mean rms of the lta= windows\n"
-    "centred on it (clipped at the ends of the volume), so a window is\n"
-    "judged against its own hour rather than the whole input: the\n"
+    "over the long-term average, the mean rms of the lta= windows from\n"
+    "w - floor((lta - 1)/2) to w + floor(lta/2) for window w, clipped at\n"
+    "the ends of the volume: centred for an odd lta=, and with\n"
+    "one more window after than before for an even one. A window is\n"
+    "thus judged against its own hour rather than the whole input: the\n"
     "level then applies to that ratio, and a quiet hour keeps every\n"
     "window while a noisy one may keep none. rmsout= writes the\n"
     "statistic the selection used, rms or ratio, one per window in\n"

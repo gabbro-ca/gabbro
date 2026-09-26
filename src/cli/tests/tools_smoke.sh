@@ -996,6 +996,17 @@ check "add refuses non-float data" "1" \
     "$("$GB"add "$WORK/a.rsf" "$WORK/ci.rsf" >/dev/null 2>&1; echo $?)"
 check "add rejects an unknown mode" "1" \
     "$("$GB"add mode=q "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# one shape is not one grid: inputs whose origins or intervals differ
+# on any axis sample different points, and are refused by name (the
+# first review's 3.12).
+"$GB"put o1=0 < "$WORK/a.rsf" > "$WORK/a_o1.rsf"
+"$GB"put d2=3 < "$WORK/a.rsf" > "$WORK/a_d2.rsf"
+refuses "add refuses inputs whose o1 differ, by name" \
+    "add: input 2 has o1=0, the first has o1=-1" \
+    "$WORK/a.rsf" add - "$WORK/a_o1.rsf"
+refuses "add refuses inputs whose d2 differ, by name" \
+    "add: input 2 has d2=3, the first has d2=2" \
+    "$WORK/a.rsf" add - "$WORK/a_d2.rsf"
 
 # ---- math ----------------------------------------------------------
 check "math arithmetic over the input" \
@@ -1620,6 +1631,14 @@ check "resamp refuses a missing d1=" "1" \
     "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
 check "resamp refuses an origin outside the axis" "1" \
     "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
+# resamp only interpolates: sampling coarser than the input, it says
+# no anti-alias filter ran and names the bandpass that would (the
+# first review's 3.12); sampling finer, it says nothing.
+check "resamp says it filters nothing when it downsamples, and names the remedy" \
+    "resamp: d1=0.01 is coarser than the input's d1=0.002 and no anti-alias filter is applied: energy above the new Nyquist, 50, aliases; run bandpass fhi= at or below 50 first" \
+    "$("$GB"spike n1=11 d1=0.002 | "$GB"resamp d1=0.01 2>&1 >/dev/null)"
+check "resamp says nothing when it upsamples" "" \
+    "$("$GB"spike n1=3 d1=1 | "$GB"resamp d1=0.5 2>&1 >/dev/null)"
 # the sample count saturates at INT_MAX rather than wrapping to
 # INT_MIN (and one sample, exit 0) as (int) of 2e300 does on x86-64.
 "$GB"spike n1=3 d1=1 o1=0 > "$WORK/rs_three.rsf"
@@ -2084,6 +2103,11 @@ check "winselect refuses keeping nothing" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect thresh=0.5 > /dev/null 2>&1; echo $?)"
 check "winselect stat=stalta judges a window against its neighbours" "n3=2" \
     "$("$GB"spike n1=2 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1,2,3 | "$GB"winselect stat=stalta lta=3 thresh=1 | "$GB"in | grep -o 'n3=2')"
+# the lta= box is [w - (lta-1)/2, w + lta/2] in integers: centred for
+# an odd lta, one more window after than before for an even one, and
+# the description says which (the first review's 3.12).
+check "winselect's description states the even lta= box" "1" \
+    "$("$GB"winselect --describe | grep -c 'one more window after than before')"
 check "winselect refuses an unknown stat" "1" \
     "$("$GB"spike n1=2 n2=1 n3=3 | "$GB"winselect stat=median > /dev/null 2>&1; echo $?)"
 check "winselect refuses keep=0" "1" \
@@ -2205,6 +2229,13 @@ check "dispersion refuses a missing nv=" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=1 | "$GB"dispersion vmin=1 vmax=2 > /dev/null 2>&1; echo $?)"
 check "dispersion refuses two traces at one offset" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 d2=0 | "$GB"dispersion vmin=1 vmax=2 nv=2 > /dev/null 2>&1; echo $?)"
+# a two-sided lag gather puts its time axis before zero, and the
+# transform would read the acausal lags as arrivals (the first
+# review's 3.10); the refusal names the window that fixes it.
+"$GB"spike n1=33 n2=4 d1=1 o1=-16 d2=1 o2=1 > "$WORK/disp_lag.rsf"
+refuses "dispersion refuses a time axis that starts before zero" \
+    "dispersion: axis 1 starts at o1=-16, before zero, as a two-sided lag gather does; run window min1=0 first" \
+    "$WORK/disp_lag.rsf" dispersion vmin=1 vmax=2 nv=2
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \
@@ -2238,16 +2269,18 @@ refuses "beamsteer refuses a negative ref=" "beamsteer: ref=-3 is negative; omit
     "$WORK/bs_in.rsf" beamsteer recs="$WORK/bs_recs.rsf" pmax=0.01 np=3 ref=-3
 
 # ---- pickdisp ------------------------------------------------------
-# a pulse delayed by r/c on the causal side of one pair picks c on
-# every grid column; the reference curve and recs= are required.
+# a pulse delayed by r/c = 1 s on the causal side of one pair carries
+# no far-field pi/4, which tier 1 undoes, so it picks r/(r/c + 1/(8f)):
+# 889, 941, 960, 970, 976 and 980 m/s at 1 to 6 Hz, mean 952.5. the
+# reference curve and recs= are required.
 if [ -n "$PY" ]; then
 "$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/pd_recs.rsf"
 "$GB"spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > "$WORK/pd_ref.rsf"
 check "pickdisp keeps the pair and writes its geometry" \
     "   0:             0            1            0            0         1000" \
     "$("$GB"spike n1=401 n2=2 n3=2 nsp=1 k1=301 k2=2 k3=1 d1=0.01 o1=-2 | "$GB"bandpass fhi=8 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 df=1 out="$WORK/pd_curves.rsf" pairout="$WORK/pd_pairs.rsf" 2>/dev/null && "$GB"disfil "$WORK/pd_pairs.rsf" | head -1)"
-check "pickdisp picks the pulse's velocity within one percent" "1" \
-    "$("$GB"attr < "$WORK/pd_curves.rsf" 2>/dev/null | grep -c 'mean *= *\(99[0-9]\|100[0-9]\)')"
+check "pickdisp picks the pulse at r/(r/c + 1/(8f)) within one percent" "1" \
+    "$("$GB"attr < "$WORK/pd_curves.rsf" 2>/dev/null | grep -c 'mean *= *\(94[3-9]\|95[0-9]\|96[0-2]\)')"
 check "pickdisp refuses a missing ref=" "1" \
     "$("$GB"spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
 check "pickdisp refuses a volume whose masters are not every station" "1" \
@@ -2271,6 +2304,11 @@ check "raytomo refuses a station outside the grid" "1" \
 else
     skips=$((skips + 3))
 fi
+# a straight ray is a thin one too, and the description says where
+# that fails, as tomography-v1.md D1 ordered; the registry answers
+# without python.
+check "raytomo's description states the Fresnel-zone limit of straight rays" "1" \
+    "$("$GB"raytomo --describe | grep -c 'the Fresnel zone, about sqrt(lambda r / 2)')"
 
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \

@@ -1,5 +1,59 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
+Updated 2026-09-26 08:48 MDT
+
+**Changed 2026-09-26 08:27 MDT, the 2026-09-26 review's 4.2 (N7,
+N8): the width's floor never above a cycle, and a column the
+reference cannot resolve is refused.** The proximity width was
+$\mathrm{clip}(\tfrac12 \Delta v, \texttt{sigmin}, \texttt{sigma})$,
+so on a long pair at high frequency, where a cycle $\Delta v$ is
+narrower than `sigmin=` (25 m/s at 10.5 km and 7 Hz against 50), several
+aliases sat inside one width and tier 1 followed a wrong one, 11
+percent high with a quality of one (`n07`). The floor is now
+$\min(\texttt{sigmin}, \Delta v)$, and a column whose second
+candidate also lies within the width of the prediction is refused,
+counted, and said per pair (Kästle and others 2016 on the cycle
+ambiguity): at the default `sigmin=` that is every column where a
+cycle is narrower than 50 m/s, since the reference is trusted to no
+better. On `n07` the 10.5 km pair keeps 44 columns, each within 0.2
+percent of $c(f)$. Two findings stay flagged: that pair's group
+arrival lies past the fixture's 8 s of lag above about 4.4 Hz,
+which is what its image followed there, and no gate compares the
+arrival with the lag axis; and tier 2 still mispicks it by 18
+percent at 2 Hz, where a cycle (134 m/s) is inside the fallback's
+early-exit tolerance of 0.4 km/s RMS. A pair of coincident
+stations was skipped without a word; it is now dropped, counted,
+and named (N8).
+
+**Changed 2026-09-26 08:09 MDT, the first review's 3.2: the branches
+folded, and a quality that is not one for noise.** Tier 1 read the
+causal half alone, so a field on the negative lags only was dropped
+or mispicked, and its quality was the image value at the pick,
+which is one at any pick: a column of the image is a unit cosine in
+$1/c$ for any input, noise included (noise-only pairs read 0.997).
+Tier 1 now transforms the fold of the two branches (Bensen and
+others 2007; sect. 3 item 2), and its quality is the image averaged
+over the frequencies around the pick (sect. 3 item 8): about 0.99 on
+the T1 ridge, 0.15 to 0.43 on noise-only pairs, whose expected level
+is $1/9$. D6's floor stays deferred; the noise floor it would be set
+against is now known.
+
+**Changed 2026-09-26 07:56 MDT, the first review's 3.1: tier 1's
+image carries the far-field $\pi/4$.** The causal branch of a
+diffuse-field correlation has the far-field phase $-(kr - \pi/4)$
+(Yao and others 2006; Lin, Moschetti and Ritzwoller 2008; Boschi
+and others 2013), and the image of sect. 3 item 3 modelled it as a
+pure delay, so every tier 1 pick sat $1/(8 r/\lambda)$ above $c(f)$:
+9 percent at $r/\lambda = 1.4$, 3 at 4, 0.2 at 54 (`n07` of the
+2026-09-26 review). The image now carries the term, and T1 and T2
+(sect. 4) read the diffuse-field $J_0$ volume in place of the
+delayed pulse, which had no $\pi/4$ and so agreed with the
+omission. On that volume the picks sit within 0.3 m/s of $c(f)$ at
+$r = 3$ km over 2 to 7 Hz; the residual is the next term of the
+Hankel expansion, a phase of $1/(8x)$ with $x = 2\pi f r / c$, so a
+velocity miss of $c/(8x^2)$, and grows toward a wavelength, where
+`minlam=` is the gate (D7).
+
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule, with real data holding the veto. **Later
 the same day: tier 1 landed; then, after the Wendian audit, tier 2
@@ -66,7 +120,8 @@ required, the search band), `vfmin=`, `vfmax=` (the velocity
 filter's passband, default the search band), `pad=` (transform
 length, default `n1`), `nv=` (velocity samples of the image, 300),
 `sigma=` and `sigmin=` (the proximity width's cap and floor, m/s,
-500 and 50), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
+500 and 50; the floor never above the local cycle jump, changed
+2026-09-26), `jump=` (0.65), `amin=` (0.25), `mute=` (the zero-lag
 mute's cosine roll-on as a fraction of the mute length, 0.2),
 `minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`.
 
@@ -79,8 +134,10 @@ index, receiver index, master x, y, receiver x, y), `n2` = pairs.
 column), `n2` = crossings over every kept pair.
 `qout=` (added 2026-09-25, D6): float, the curves' own axes, the
 quality of every pick and zero where there is no pick; tier 1
-writes the image value at the pick, in $[-1, 1]$, and tier 2 the
-kernel-density amplitude, which is a different quantity.
+writes the image averaged around the pick, sect. 3 item 8, in
+$[-1, 1]$ (changed 2026-09-26; it was the image value at the pick,
+which is one for noise), and tier 2 the kernel-density amplitude,
+which is a different quantity.
 `tierout=` (added 2026-09-25, D6): float, `n1` = pairs, 1 where
 the ridge produced the curve and 2 where the fallback did. The two
 qualities are not comparable, so a consumer that weights or
@@ -94,10 +151,14 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 
 1. **Zero-lag mute**: $u = 0$ for $|\tau| < r/v_{f\max}$, then a
    cosine roll-on of `mute=` times that length on each side.
-2. **The causal half** $u_c(\tau) = u(\tau)$ for $\tau \ge 0$, zero
-   otherwise, zero-padded to `pad=`; its spectrum $S_c(f)$ carries
-   the phase $-2\pi f r / c(f)$ of the arrival (the transform's
-   $e^{-i\omega t}$ sign). **The symmetric trace**
+2. **The folded causal half** $u_c(\tau) = \tfrac12(u(\tau) +
+   u(-\tau))$ for $\tau \ge 0$, the causal and the time-reversed
+   acausal branch averaged (Bensen and others 2007; changed
+   2026-09-26, the first review's 3.2, from the causal half alone),
+   zero otherwise, zero-padded to `pad=`; its spectrum $S_c(f)$
+   carries the phase $-2\pi f r / c(f) + \pi/4$ of the arrival (the
+   transform's $e^{-i\omega t}$ sign, the far-field term of item 3),
+   whichever branch the field's energy is on. **The symmetric trace**
    $u_s(\tau) = \tfrac12(u(\tau) + u(-\tau))$, velocity-filtered to
    $[r/v_{f\max},\, r/v_{f\min}]$ with seislib's 5 percent cosine
    ends, mirrored to negative lag; its real spectrum
@@ -105,12 +166,15 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
    $$I(f, c) = \mathrm{Re}\!\left[\frac{S_c(f)}{|S_c(f)|}\,
-   e^{+i 2\pi f r / c}\right] \in [-1, 1],$$
+   e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
-   or above each grid point). A mode at $c(f)$ is a ridge of value
-   one; cycle-skipped aliases are ridges beside it, one cycle apart
-   in $1/c$.
+   or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
+   first review's 3.1) undoes the far-field phase of the causal
+   branch, $S_c \propto e^{-i(kr - \pi/4)}$ for $kr \gg 1$, so a mode
+   at $c(f)$ is a ridge of value one at $c(f)$ and not
+   $1/(8 r/\lambda)$ above it; cycle-skipped aliases are ridges
+   beside it, one cycle apart in $1/c$.
 4. **The cycle jump** at $(f, v)$:
    $\Delta v = \big|v - 1/(1/(r f) + 1/v)\big|$, the velocity
    difference of one cycle in $r f / c$.
@@ -119,13 +183,21 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    first column and afterwards the last pick plus the reference
    curve's change since the last picked frequency; the proximity
    width is $\sigma = \mathrm{clip}(\tfrac12 \Delta v,\,
-   \texttt{sigmin},\, \texttt{sigma})$; every local maximum of the
-   column above `amin=` times the column's maximum is refined by
+   \min(\texttt{sigmin}, \Delta v),\, \texttt{sigma})$, its floor
+   never above one cycle (changed 2026-09-26, the 2026-09-26
+   review's 4.2; the floor was `sigmin=` alone); every local
+   maximum of the column above `amin=` times the column's maximum
+   is refined by
    parabolic interpolation and scored by its value times
-   $e^{-\frac12((v - v_{\mathrm{pred}})/\sigma)^2}$; the best is
-   the pick unless it sits more than `jump=` $\times\,\sigma$ from
-   the last pick, in which case the column is skipped. Fewer than
-   `minpicks=` picks fails the pair. The picks are smoothed by the
+   $e^{-\frac12((v - v_{\mathrm{pred}})/\sigma)^2}$; when the second
+   best of them also lies within $\sigma$ of $v_\mathrm{pred}$ the
+   reference cannot choose the cycle and the column is refused,
+   the count said per pair on stderr (added 2026-09-26); otherwise
+   the best is the pick unless it sits more than `jump=`
+   $\times\,\sigma$ from the last pick, in which case the column is
+   skipped. Fewer than `minpicks=` picks fails the pair. A pair of
+   stations at one point ($r = 0$) is dropped, counted, and named
+   (added 2026-09-26, N8). The picks are smoothed by the
    seven-point quadratic Savitzky-Golay filter
    $(-2, 3, 6, 7, 6, 3, -2)/21$, ends held.
 6. **Onto the grid**: picked columns keep their pick; unpicked
@@ -134,13 +206,34 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 7. **Zero crossings** (diagnostic, Kästle's enumeration as seislib
    does it): the sign changes of $\mathrm{Re}\,S_s$ between `fmin=`
    and `fmax=`, linearly interpolated in frequency; a crossing
-   with a negative left value matches the odd-numbered zeros of
-   $J_0$ and one with a positive left value the even-numbered
-   zeros (first zero numbered one), and each match gives
+   with a positive left value (the curve falling through zero, as
+   $J_0$ does at its first zero) matches the odd-numbered zeros of
+   $J_0$ and one with a negative left value the even-numbered
+   zeros (first zero numbered one; corrected 2026-09-26 to the
+   code, the first review's 3.12, this sentence had them the other
+   way), and each match gives
    $c = 2\pi f r / j_n$ within the search band, with branch index
    $n - k$ for the $k$-th crossing of its kind. $J_0$'s zeros come
    from McMahon's expansion refined by four Newton steps on a series
    evaluation of $J_0$ (numpy only; within $10^{-8}$ of scipy's).
+8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
+   at every column $j$ the curve holds, with velocity $v_j$:
+   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T}
+   \mathrm{Re}\!\left[\frac{S_c(f_k)}{|S_c(f_k)|}\,
+   e^{+i (2\pi f_k r / v_k - \pi/4)}\right],
+   \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+   over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
+   folded trace's length, so the window spans nine independent
+   frequencies, along the reference's shape through the pick. It
+   lies in $[-1, 1]$ and is near one on a ridge. The image at the
+   pick's own frequency is one by construction, for noise too, so
+   no statistic of one column separates the two; away from it
+   noise's phase is random, the image there has mean zero and
+   variance one half, and $q$ for noise sits near $1/9$ with a
+   spread of about $1/\sqrt{18} = 0.24$ (measured 0.15 to 0.43 over
+   the columns of six noise-only pairs, the columns being
+   correlated; 0.99 on T1's ridge, 0.93 on it with noise of 30
+   percent of its peak). A floor on $q$ is D6's and stays deferred.
 
 ## 3b. Tier 2, pinned
 
@@ -190,7 +283,8 @@ Two layers, with two provenances:
 
 The input to tier 2 is the symmetric, velocity-filtered trace's
 spectrum (sect. 3 item 2), the diffuse-field cross-spectrum the
-Bessel picture assumes; tier 1 reads the causal half. A pair that
+Bessel picture assumes; tier 1 reads the same fold unfiltered
+(changed 2026-09-26; it read the causal half alone). A pair that
 neither tier picks is dropped and said. The fallback is looser
 than the ridge: its flat-velocity sweeps with the last presets
 (pick threshold zero) can return a curve from a noise-only pair,
@@ -203,12 +297,17 @@ and a `qout=`-style quality for the fallback's picks is a follow-up
 Numpy constructions from sect. 3, `rtol=1e-6` where the tool does
 arithmetic the reference repeats, exact where it moves values:
 
-- **T1, a non-dispersive pair**: a band-limited pulse delayed by
-  $r/c_0$ on the causal side, mirrored acausally, through the tool
-  with a flat reference at $c_0$: the curve equals $c_0$ within one
-  velocity sample of the image across the band; `pairout=` holds
-  the pair's indices and coordinates exactly; the image the tool
-  built (recomputed in numpy) has a ridge of one at $c_0$.
+- **T1, a non-dispersive pair** (fixture changed 2026-09-26, the
+  first review's 3.1): the diffuse-field correlation whose
+  symmetric spectrum is $w(f)\,J_0(2\pi f r / c_0)$ (Aki 1957),
+  whose causal branch carries the far-field $\pi/4$ a delayed pulse
+  lacks, through the tool with a flat reference at $c_0$: the curve
+  equals $c_0$ within one velocity sample of the image across the
+  band, which holds because the residual of the far-field form,
+  $c/(8x^2)$, is under 0.1 m/s there and the band edge adds 0.3,
+  while the $\pi/4$ left out would miss by nine samples; `pairout=`
+  holds the pair's indices and coordinates exactly; the image the
+  tool built (recomputed in numpy) has a ridge near one at $c_0$.
 - **T2, a dispersive pair**: the same with $c(f)$ linear in $f$ and
   the reference offset by 10 percent: the curve tracks $c(f)$
   within two velocity samples; a reference offset by a full cycle
@@ -227,12 +326,24 @@ arithmetic the reference repeats, exact where it moves values:
   fallback's flat-velocity sweeps can pick a curve out of noise, as
   seislib's picker can; that is the method's own looseness, noted
   in sect. 3b and not hidden); `n3 != n2`, a missing `ref=`, and a
-  block name the header lacks refuse.
+  block name the header lacks refuse. Added 2026-09-26 (the first
+  review's 3.2): at the default `jump=` the noise-only pair's mean
+  quality is below 0.5 while T1's is above 0.9; and T1's volume with
+  its positive lags zeroed (a field on the acausal branch alone)
+  picks $c_0$ within one velocity sample after the fold. Whether the
+  noise-only pair is also dropped at the default `jump=` turns on a
+  floor, which is D6's and deferred. Added 2026-09-26 (the
+  2026-09-26 review's 4.2): a pair 10.5 km long on the $J_0$ volume
+  with the exact reference keeps only columns within one percent of
+  $c(f)$ and refuses, and says, those above 5 Hz, where a cycle is
+  narrower than `sigmin=`; and two coincident stations of three are
+  one pair dropped and named, the tally reading "2 pairs picked (0
+  by the fallback), 1 dropped".
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
-  noise (the Bessel picture the picker assumes; T1's one-sided
-  pulse is not one, its cosine zeros sit an eighth of a cycle off
-  the Bessel zeros) through `tier=2` with a reference 5 percent
+  noise (the Bessel picture the picker assumes; a one-sided
+  delayed pulse is not one, its cosine zeros sit an eighth of a
+  cycle off the Bessel zeros) through `tier=2` with a reference 5 percent
   off: the curve is within 2 percent of $c(f)$ wherever picked and
   covers at least a third of the band (the picker's early exit
   keeps the first curve that matches the reference's shape, which
@@ -274,7 +385,10 @@ tomography that consumes the curves (item 5).
                 1493-1512, doi:10.1093/gji/ggw341;
                 the per-pair image after Girard (2026), unpublished
                 design, and Aki (1957), Bull. Earthq. Res. Inst.
-                35:415-456.
+                35:415-456; its far-field phase after Lin, Moschetti
+                and Ritzwoller (2008), Geophysical Journal
+                International 173(1):281-298,
+                doi:10.1111/j.1365-246X.2008.03720.x.
 
 That is tier 1's and the tool's header. Tier 2's picker carries
 
@@ -288,16 +402,36 @@ sweeps are the maintainer's own.
 
 ## 7. Papers
 
+- Abramowitz, M. and Stegun, I. A. (1964). Handbook of Mathematical
+  Functions. National Bureau of Standards, sect. 9.2 (the Hankel
+  asymptotic expansion).
 - Aki, K. (1957). Space and time spectra of stationary stochastic
   waves, with special reference to microtremors. Bull. Earthq. Res.
   Inst. 35, 415-456.
+- Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L.,
+  Lin, F., Moschetti, M. P., Shapiro, N. M. and Yang, Y. (2007).
+  Processing seismic ambient noise data to obtain reliable
+  broad-band surface wave dispersion measurements. GJI 169(3),
+  1239-1260. doi:10.1111/j.1365-246X.2007.03374.x.
+- Boschi, L., Weemstra, C., Verbeke, J., Ekström, G., Zunino, A. and
+  Giardini, D. (2013). On measuring surface wave phase velocity from
+  station-station cross-correlation of ambient signal. GJI 192(1),
+  346-358. doi:10.1093/gji/ggs023.
 - Kästle, E., Soomro, R., Weemstra, C., Boschi, L. and Meier, T.
   (2016). Two-receiver measurements of phase velocity:
   cross-validation of ambient-noise and earthquake-based
   observations. GJI 207(3), 1493-1512. doi:10.1093/gji/ggw341.
+- Lin, F.-C., Moschetti, M. P. and Ritzwoller, M. H. (2008). Surface
+  wave tomography of the western United States from ambient seismic
+  noise: Rayleigh and Love wave phase velocity maps. GJI 173(1),
+  281-298. doi:10.1111/j.1365-246X.2008.03720.x.
 - Magrini, F., Lauro, S., Kästle, E. and Boschi, L. (2022).
   Surface-wave tomography using SeisLib. GJI 231(2), 1011-1030.
   doi:10.1093/gji/ggac236.
+- Yao, H., van der Hilst, R. D. and de Hoop, M. V. (2006).
+  Surface-wave array tomography in SE Tibet from ambient seismic
+  noise and two-station analysis: I. Phase velocity maps. GJI
+  166(2), 732-744. doi:10.1111/j.1365-246X.2006.03028.x.
 
 ## 8. Decisions taken here, and what is flagged
 
@@ -446,9 +580,12 @@ sweeps are the maintainer's own.
   **Built 2026-09-25**: `qout=` and `tierout=`, sect. 3 item 8.
 
   What each tier reports, and why they are separate outputs.
-  **Tier 1** writes the image value at the pick, `dc[b]` of the
-  ridge follower, which under the sect. 3 item 3 definition lies in
-  $[-1, 1]$ and is one for a clean ridge. **Tier 2** writes the
+  **Tier 1** writes the image averaged around the pick, sect. 3
+  item 8 (**changed 2026-09-26**, the first review's 3.2: it wrote
+  the image value at the pick, `dc[b]` of the ridge follower, which
+  is one at any pick, noise included, so it was not a quality). It
+  lies in $[-1, 1]$, near one on a ridge and near $1/9$ for noise.
+  **Tier 2** writes the
   kernel-density amplitude, which is `pick_velocity`'s `maxamp`,
   the very number its own threshold test uses. It was already
   column 2 of the picker's `picks` array; upstream drops it in the

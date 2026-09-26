@@ -84,6 +84,42 @@ static int sat_int(double v)
     return (int)v;
 }
 
+/* v extended by h samples at each end into ext (n + 2h), each end
+ * along the least-squares line through the h + 1 samples nearest it,
+ * the whole trace when shorter. a gaussian window of reach h then
+ * finds samples on both sides of every point of the trace, so a line
+ * comes out exactly: a window clipped at an end is one-sided, and its
+ * mean leaves slope x sigma x sqrt(2/pi) (the first review of
+ * 2026-09-25, 3.9). a mirrored end keeps that bias, and one reflected
+ * through the end sample pins the trend to that sample's noise; the
+ * line averages the noise over the window's reach. */
+static void extend_ends(const double *v, int n, int h, double *ext)
+{
+    int    m = h + 1 < n ? h + 1 : n;
+    int    e, i;
+
+    memcpy(ext + h, v, (size_t)n * sizeof *v);
+    if (h == 0) return;
+    for (e = 0; e < 2; e++) {
+        const int i0 = e == 0 ? 0 : n - m;
+        double    xb = 0.0, yb = 0.0, sxy = 0.0, sxx = 0.0, b, a0;
+
+        for (i = i0; i < i0 + m; i++) { xb += i; yb += v[i]; }
+        xb /= m;
+        yb /= m;
+        for (i = i0; i < i0 + m; i++) {
+            sxy += (i - xb) * (v[i] - yb);
+            sxx += (i - xb) * (i - xb);
+        }
+        b  = sxx > 0.0 ? sxy / sxx : 0.0;
+        a0 = yb - b * xb;
+        for (i = 1; i <= h; i++) {
+            if (e == 0) ext[h - i]         = a0 + b * (double)(-i);
+            else        ext[h + n - 1 + i] = a0 + b * (double)(n - 1 + i);
+        }
+    }
+}
+
 /* the gaussian-weighted mean of v around sample c with standard
  * deviation sig samples, truncated at three, normalized over the
  * samples present */
@@ -330,7 +366,7 @@ static double gauss_mean_tab(const double *v, const struct ktab *t, int k)
 
 /* what every thread needs of its own */
 struct scratch {
-    double   *work, *trend, *total;
+    double   *work, *trend, *total, *ext;
     double   *ky, *km, *krhs, *ksub, *kdg;
     double   *bufa, *bufb, *bufk;
     rfft_plan plan;
@@ -339,8 +375,9 @@ struct scratch {
 /* what every trace shares, read only */
 struct setup {
     int                type, nin, nk, nfft, ntap, npass, subtract;
+    int                h, next;       /* [samples] the end extension, and n + 2h */
     double             conv, sig;
-    const double      *kx;
+    const double      *kx, *kxe;      /* [samples] the knots, and on the extension */
     const struct ktab *tab;
 };
 
@@ -371,17 +408,19 @@ static int detrend_trace(const float *trace, float *res, float *tres,
             trend[i]              *= w;
             trend[s->nin - 1 - i] *= w;
         }
+        extend_ends(trend, s->nin, s->h, sc->ext);
         if (s->type == TYPE_SPLINE) {
             for (k = 0; k < s->nk; k++)
                 sc->ky[k] = s->tab != NULL
-                          ? gauss_mean_tab(trend, s->tab, k)
-                          : gauss_mean_at(trend, s->nin, s->kx[k], s->sig);
+                          ? gauss_mean_tab(sc->ext, s->tab, k)
+                          : gauss_mean_at(sc->ext, s->next, s->kxe[k], s->sig);
             natural_spline(s->kx, sc->ky, s->nk, s->nin, trend, sc->km,
                            sc->krhs, sc->ksub, sc->kdg);
         } else {
-            if (gauss_running(trend, s->nin, s->sig, trend, sc->bufa,
+            if (gauss_running(sc->ext, s->next, s->sig, sc->ext, sc->bufa,
                               sc->bufb, sc->bufk, sc->plan, s->nfft) != 0)
                 return -1;
+            memcpy(trend, sc->ext + s->h, (size_t)s->nin * sizeof *trend);
         }
         for (i = 0; i < s->nin; i++) {
             work[i]  -= trend[i];
@@ -404,14 +443,14 @@ int gb_tool_detrend(int argc, char **argv)
     gb_error        e;
     gb_file        *in = NULL, *out = NULL, *tf = NULL;
     float          *data = NULL, *tout = NULL;
-    double         *kx = NULL;
+    double         *kx = NULL, *kxe = NULL;
     struct ktab    *tab = NULL;
     struct scratch *scr = NULL;
     struct setup    s;
     const char     *tpath, *ts;
     gb_axis         ax1;
     double          knot, smooth, conv, taper, dt, sig;
-    int             type, npass, subtract, nin, nk, nfft = 0, ntap;
+    int             type, npass, subtract, nin, nk, nfft = 0, ntap, h, next;
     int             nthr = 1, nblk, tpt, t;
     int64_t         ntr, tr, budget, fixed, per_thread, per_trace, avail;
     int             k, rc = 0;
@@ -538,27 +577,36 @@ int gb_tool_detrend(int argc, char **argv)
      * detrended in parallel with a scratch set, and for gauss a
      * plan, per thread. a trace may be a station's year, so the
      * thread count and the block are what mem= allows: each thread
-     * holds three double copies of a trace, and never fewer than
-     * one thread and one trace, which is what ran before. */
+     * holds three double copies of a trace and one of the trace
+     * extended by the window's reach at each end, and never fewer
+     * than one thread and one trace, which is what ran before. */
     sig = smooth / dt;
+    if (sig > 0.0 && !(ceil(3.0 * sig) <= (double)(INT_MAX / 8 - nin))) {
+        rc = fail_msg("smooth= reaches further than an int counts samples");
+        goto done;
+    }
+    h    = sig > 0.0 ? sat_int(ceil(3.0 * sig)) : 0;
+    next = nin + 2 * h;
     if (type == TYPE_SPLINE) {
         int oom;
 
-        kx = malloc((size_t)nk * sizeof *kx);
-        if (kx == NULL) { rc = fail_msg("out of memory"); goto done; }
+        kx  = malloc((size_t)nk * sizeof *kx);
+        kxe = malloc((size_t)nk * sizeof *kxe);
+        if (kx == NULL || kxe == NULL) { rc = fail_msg("out of memory"); goto done; }
         for (k = 0; k < nk - 1; k++) kx[k] = k * knot / dt;
         kx[nk - 1] = (double)(nin - 1);
         if (kx[nk - 1] < kx[nk - 2] + 0.5) kx[nk - 2] = 0.5 * (kx[nk - 3 >= 0 ? nk - 3 : 0] + kx[nk - 1]);
+        for (k = 0; k < nk; k++) kxe[k] = kx[k] + (double)h;
         if (sig > 0.0) {
-            tab = ktab_make(kx, nk, nin, sig, &oom);
+            tab = ktab_make(kxe, nk, next, sig, &oom);
             if (oom) { rc = fail_msg("out of memory"); goto done; }
         }
     } else {
         nfft = 1;
-        while (nfft < 2 * nin) nfft *= 2;
+        while (nfft < 2 * next) nfft *= 2;
     }
-    fixed      = ktab_bytes(tab, nk) + nk * (int64_t)sizeof *kx;
-    per_thread = 3 * (int64_t)nin * (int64_t)sizeof(double)
+    fixed      = ktab_bytes(tab, nk) + 2 * nk * (int64_t)sizeof *kx;
+    per_thread = (3 * (int64_t)nin + (int64_t)next) * (int64_t)sizeof(double)
                + (type == TYPE_SPLINE
                   ? 5 * (int64_t)nk * (int64_t)sizeof(double)
                   : 4 * (int64_t)nfft * (int64_t)sizeof(double));
@@ -593,7 +641,9 @@ int gb_tool_detrend(int argc, char **argv)
         sc->work  = malloc((size_t)nin * sizeof *sc->work);
         sc->trend = malloc((size_t)nin * sizeof *sc->trend);
         sc->total = malloc((size_t)nin * sizeof *sc->total);
-        if (sc->work == NULL || sc->trend == NULL || sc->total == NULL) {
+        sc->ext   = malloc((size_t)next * sizeof *sc->ext);
+        if (sc->work == NULL || sc->trend == NULL || sc->total == NULL ||
+            sc->ext == NULL) {
             rc = fail_msg("out of memory");
             goto done;
         }
@@ -629,7 +679,10 @@ int gb_tool_detrend(int argc, char **argv)
     s.subtract = subtract;
     s.conv     = conv;
     s.sig      = sig;
+    s.h        = h;
+    s.next     = next;
     s.kx       = kx;
+    s.kxe      = kxe;
     s.tab      = tab;
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
@@ -693,6 +746,7 @@ done:
     free(data);
     free(tout);
     free(kx);
+    free(kxe);
     ktab_free(tab);
     if (scr != NULL) {
         for (t = 0; t < nthr; t++) {
@@ -701,6 +755,7 @@ done:
             free(sc->work);
             free(sc->trend);
             free(sc->total);
+            free(sc->ext);
             free(sc->ky);
             free(sc->km);
             free(sc->krhs);

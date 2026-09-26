@@ -1,5 +1,19 @@
 # The three tools the WA DNR chain still needed, and the chain's layout: spec, v1
 
+Updated 2026-09-26 08:43 MDT
+
+**Changed 2026-09-26 08:43 MDT, the first review's 3.9: `detrend`'s
+ends.** The Gaussian windows were normalized over the samples
+present, which at an end is a one-sided window: its mean of a line
+sits $\text{slope} \times \sigma \sqrt{2/\pi}$ inside the line, so
+the default smoothing left a ramp at each end (0.12 on a line of slope
+0.01 under `smooth=15`, 0.35 on a known cubic under `type=gauss`),
+and the test comment that promised "a line comes off exactly" had no
+such check. Each trace is now extended by the windows' reach at
+both ends along its least-squares line there before either type
+smooths (sect. 2), a line comes off to rounding, and the check
+exists.
+
 **Status: spec, written 2026-09-17, before any code**, per the
 spec-before-code rule; real data holds the veto, and this time the
 real data is named: the WA DNR Phase I raw cubes, which the
@@ -39,15 +53,26 @@ trend; `trendout=` writes the trend beside the residual.
   interval shorter); the knot value is the Gaussian-weighted mean
   of the residual around $t_k$ with standard deviation `smooth=`
   seconds (default `knot`/2; 0 takes the sample at the knot),
-  weights truncated at three standard deviations and normalized
-  over the samples present, so the ends are not biased by zeros;
-  the trend is the natural cubic spline through the knots (second
+  weights truncated at three standard deviations, on the residual
+  extended at both ends as below; the trend is the natural cubic
+  spline through the knots (second
   derivative zero at both ends, the tridiagonal system in the
   knots' second derivatives), evaluated at every sample.
 - **gauss**: the trend is the Gaussian running mean of the residual
   with standard deviation `smooth=` seconds (required for this
-  type), truncated at three standard deviations and normalized over
-  the samples present.
+  type), truncated at three standard deviations, on the residual
+  extended at both ends as below.
+- **the ends** (changed 2026-09-26, the first review's 3.9; the
+  windows were normalized over the samples present): before either
+  type smooths, the residual is extended by $h = \lceil 3\sigma
+  \rceil$ samples at each end along the least-squares line through
+  the $h + 1$ samples nearest that end (the whole trace when
+  shorter), so every window is whole. A line then comes off exactly.
+  A window clipped at an end is one-sided, and its mean of a line of
+  slope $s$ lies $s\,\sigma\sqrt{2/\pi}$ inside it; mirroring the
+  end keeps that bias, and reflecting through the end sample removes
+  it but pins the trend at the end to that one sample's noise. The
+  line averages the noise over the window's reach instead.
 
 A trace shorter than two knots is refused. The tool works along
 axis 1 only: the flow reshapes a `[samples][windows][stations]`
@@ -116,9 +141,14 @@ Numpy constructions from sect. 2 to 4, `rtol=1e-6`:
   at least 20 dB and the signal between 2 and 10 Hz is kept to
   1 percent in RMS; `trendout=` plus the residual equals the input
   exactly; `npass=3` on the residual equals three single passes;
-  a trace under two knots refuses.
+  a trace under two knots refuses. Added 2026-09-26: a line of
+  slope 0.01 comes off to $10^{-4}$ under `knot=30 smooth=15` and
+  under `type=gauss` (it left 0.12 at each end), and a known cubic
+  under noise 0.3 is found to 0.03 RMS inside and 0.1 at the ends
+  (it read 0.11 and 0.35 there), against the cubic itself.
 - **C2, `detrend gauss`**: the residual equals input minus the
-  numpy Gaussian running mean, edge-normalized, to `rtol=1e-6`.
+  numpy Gaussian running mean of the extended trace (sect. 2, the
+  ends; edge-normalized before 2026-09-26), to `rtol=1e-6`.
 - **C3, `winselect drop=`**: on Q2's fixture with two windows
   dropped, the survivors equal the numpy selection on the remaining
   windows, `keepout=` omits the dropped, `rmsout=` still has every

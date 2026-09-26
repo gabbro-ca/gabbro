@@ -35,16 +35,21 @@ is the same one, and do not reach for whichever curve is
 nearest to hand. Per pair
 with distance r between dmin= and dmax=, the correlation is muted
 inside |lag| < r/vfmax= with a cosine roll-on of mute= times that
-length, its causal half is padded to pad= and transformed, and the
-image Re[S/|S| exp(+i 2 pi f r / c)] is built on nv= velocities
-from vmin= to vmax= and the frequency grid fmin= to fmax= step df=
-(default the transform's bin). Column by column the local maxima
+length, its branches are folded (Bensen and others 2007), padded
+to pad= and transformed,
+and the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on
+nv= velocities from vmin= to vmax= and the frequency grid fmin= to
+fmax= step df= (default the transform's bin); the pi/4 is the
+far-field phase (Lin and others 2008), good beyond a wavelength
+(minlam=). Column by column the local maxima
 above amin= of the column's maximum are scored by their value
 times a Gaussian around the predicted velocity, the reference at
 first and then the last pick plus the reference's change, with
-width half the local cycle jump clamped to sigmin= and sigma=; a
-pick further than jump= widths from the last is skipped; fewer
-than minpicks= picks drops the pair, said on stderr. The picks are
+width half the local cycle jump clamped to sigmin= and sigma=, its
+floor never above one jump; a column whose next alias also lies
+within the width is refused and said; a pick further than jump=
+widths from the last is skipped; fewer than minpicks= picks, or
+two stations at one point, drop the pair, said on stderr. The picks are
 smoothed by the seven-point quadratic Savitzky-Golay filter and
 written on the grid, linear between picked columns and zero
 outside the picked span. The fallback runs the symmetric,
@@ -57,11 +62,12 @@ blended toward the picks; its picks are put on the grid the same
 way, and stderr says how many pairs it caught. Output: frequency
 on axis 1, one column
 per kept pair on axis 2, in (master, receiver) order with receiver
-above master. qout= writes the quality of every pick on the
-curves' own axes, zero where there is no pick: tier 1 the image
-value at the pick, which lies in [-1, 1] and is one for a clean
-ridge, tier 2 the kernel-density amplitude of the fallback's
-picker. Those two are not the same quantity and are not
+above master. qout= writes each pick's quality on the curves'
+axes, zero where there is no pick: for tier 1 the image averaged
+within 4/T of the pick, T the fold's length (see qout=), near one
+on a ridge, 1/9 for noise; for tier 2 the fallback's
+kernel-density amplitude. Those two are not
+the same quantity and are not
 comparable, so tierout= says which tier made each pair's curve, 1
 or 2, one value per pair. Read them together before weighting or
 thresholding anything, and note that tier=auto calls the fallback
@@ -69,8 +75,8 @@ precisely on the pairs the ridge could not follow.
 pairout= writes n1 = 6 (master, receiver, master x,
 y, receiver x, y) per pair; zcout= writes the symmetric trace's
 zero crossings and their Bessel branches (Kastle and others 2016),
-n1 = 4 (frequency, velocity, branch, pair column), the input of
-the tier-2 fallback that v2 adds. Runs in the python package
+n1 = 4 (frequency, velocity, branch, pair column). Runs in the
+python package
 (numpy only); the outputs are named files, never a pipe. Float
 data only.
 
@@ -99,8 +105,8 @@ data only.
 | `vfmax=` | float | vmax | the velocity filter's highest velocity, and the zero-lag mute's, m/s |
 | `pad=` | int | n1 | transform length; longer zero-pads for a finer frequency axis |
 | `nv=` | int | 300 | velocity samples of the per-pair image |
-| `sigma=` | float | 500 | the proximity width's cap, m/s |
-| `sigmin=` | float | 50 | the proximity width's floor, m/s |
+| `sigma=` | float | 500 | the proximity width's cap, m/s; the width is half the local cycle jump within sigmin= and sigma= |
+| `sigmin=` | float | 50 | the proximity width's floor, m/s, never above the local cycle jump; where a cycle is narrower than this the next alias falls inside the width and the column is refused, so lower it only for a reference that close |
 | `jump=` | float | 0.65 | a pick further than this many widths from the last is skipped |
 | `amin=` | float | 0.25 | a column's local maxima below this fraction of its maximum are ignored |
 | `mute=` | float | 0.2 | the zero-lag mute's cosine roll-on, as a fraction of the mute length |
@@ -110,7 +116,7 @@ data only.
 | `maxiter=` | int | 4 | tier 2: refinement passes with the reference blended toward the picks |
 | `minpicks=` | int | 4 | a pair with fewer picks is dropped |
 | `block=` | string | `-` | the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
-| `qout=` | string | `-` | the quality of every pick, on the curves' axes, zero where there is no pick; tier 1 writes the image value at the pick and tier 2 the kernel-density amplitude, which are not comparable, so read tierout= alongside |
+| `qout=` | string | `-` | the quality of every pick, on the curves' axes, zero where there is no pick; tier 1: q = mean_k Re[S_k/&#124;S_k&#124; exp(+i (2 pi f_k r / v_k - pi/4))] over the transform bins f_k within 4/T of the pick, T the folded trace's length, v_k the pick moved along ref='s shape, near one on a ridge and 1/9 for noise; tier 2: the kernel-density amplitude; the two are not comparable, so read tierout= alongside |
 | `tierout=` | string | `-` | which tier produced each pair's curve, 1 for the ridge and 2 for the fallback, one value per pair |
 | `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6, n2 = pairs |
 | `zcout=` | string | `-` | where to write the zero crossings and branches: float, n1 = 4, n2 = crossings |
@@ -148,5 +154,9 @@ pickdisp: ref= must be given
 - Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.
 - Kastle, E., Soomro, R., Weemstra, C., Boschi, L., and Meier, T., 2016, Two-receiver measurements of phase velocity: cross-validation of ambient-noise and earthquake-based observations: Geophysical Journal International, 207, 1493-1512, doi:10.1093/gji/ggw341.
 - Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.
+- Yao, H., van der Hilst, R. D., and de Hoop, M. V., 2006, Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis: I. Phase velocity maps: Geophysical Journal International, 166, 732-744, doi:10.1111/j.1365-246X.2006.03028.x.
+- Lin, F.-C., Moschetti, M. P., and Ritzwoller, M. H., 2008, Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps: Geophysical Journal International, 173, 281-298, doi:10.1111/j.1365-246X.2008.03720.x.
+- Boschi, L., Weemstra, C., Verbeke, J., Ekstrom, G., Zunino, A., and Giardini, D., 2013, On measuring surface wave phase velocity from station-station cross-correlation of ambient signal: Geophysical Journal International, 192, 346-358, doi:10.1093/gji/ggs023.
+- Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x.
 
 Every tool also takes the universal options (`gbpickdisp --help` lists them); `gbpickdisp --describe` emits this whole reference as json, `gb doc pickdisp` prints it.
