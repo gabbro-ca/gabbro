@@ -266,6 +266,22 @@ check "winselect refuses keepout= naming -o" "1" \
     "$("$GB"winselect keep=50 keepout="$WORK/sec_w.rsf" -o "$WORK/sec_w.rsf" < "$WORK/sec_in.rsf" \
        >/dev/null 2>&1; echo $?)"
 
+# the writer holds its own header to the reader's cap: an input whose
+# history sits just under 1 MiB reads, and the tool that would push it
+# past the cap with its own stamp refuses, naming the history, instead
+# of writing a header every reader then cuts at in=.
+awk 'BEGIN { for (i = 0; i < 16382; i++) print "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh";
+             print "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh" }' > "$WORK/cap_in.rsf"
+printf 'n1=3\nn2=2\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" >> "$WORK/cap_in.rsf"
+head -c 24 /dev/zero >> "$WORK/cap_in.rsf"
+check "a header just under the cap reads" "6" \
+    "$("$GB"attr want=total "$WORK/cap_in.rsf")"
+check "clip refuses to push it past the cap" "1" \
+    "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y >/dev/null 2>&1; echo $?)"
+check "the refusal names the cap and the history" "1" \
+    "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y 2>&1 >/dev/null \
+       | grep -c 'past the 1 MiB cap: its 16384 history lines')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"

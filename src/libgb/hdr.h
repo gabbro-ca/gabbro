@@ -44,6 +44,12 @@
  * that contains no token is ignored. later assignments win. */
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err);
 
+/* the quoted, escaped form of a token value, "..." with every quote
+ * and backslash escaped: its length, and the text into dst, which
+ * must hold that length plus a terminator. one rule, both writers. */
+size_t gb_hdr_quoted_len(const char *val);
+void   gb_hdr_quote     (char *dst, const char *val);
+
 /* emit val as a quoted, escaped header token value. */
 int gb_hdr_fput_quoted(FILE *fp, const char *val);
 

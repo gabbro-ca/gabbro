@@ -135,7 +135,11 @@ const char *gb_open_note(const gb_file *f);
 gb_file *gb_open_write(const char *path, gb_error *err);
 
 /* flush a pending write header. called implicitly by the first write.
- * after this point the axes, format, and keys are frozen. */
+ * after this point the axes, format, and keys are frozen. the text is
+ * composed whole and held to the reader's 1 MiB cap before a byte of
+ * it is written (a packed header must fit its separator inside the
+ * cap too); past it the flush fails with GB_E_RANGE naming the
+ * history that took the room, and nothing is written. */
 int gb_flush_header(gb_file *f, gb_error *err);
 
 /* finishes any pending write, closes owned streams, frees the handle.

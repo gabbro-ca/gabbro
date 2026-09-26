@@ -1294,27 +1294,78 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     return f;
 }
 
-static int emit_kv(FILE *fp, const char *key, const char *val, int quoted)
+/* the header text is composed whole before a byte of it is written:
+ * its length decides whether it can be written at all, and one write
+ * of the finished text is what makes a failed binary creation leave
+ * one header behind rather than two. */
+typedef struct {
+    char  *s;
+    size_t len;
+    size_t cap;
+    int    oom;
+} hbuf;
+
+/* room for n more bytes and a terminator; an allocation that fails
+ * marks the buffer and every later put is a no-op. */
+static int hb_reserve(hbuf *b, size_t n)
 {
-    if (fprintf(fp, "%s=", key) < 0) return -1;
-    if (quoted) return gb_hdr_fput_quoted(fp, val);
-    return (fputs(val, fp) == EOF) ? -1 : 0;
+    size_t cap = (b->cap == 0) ? 1024 : b->cap;
+    char  *p;
+
+    if (b->oom) return -1;
+    if (b->len + n + 1 <= b->cap) return 0;
+    while (cap < b->len + n + 1) cap *= 2;
+    p = realloc(b->s, cap);
+    if (p == NULL) { b->oom = 1; return -1; }
+    b->s   = p;
+    b->cap = cap;
+    return 0;
 }
 
-static int emit_key(gb_file *f, const char *key)
+static void hb_put(hbuf *b, const char *s, size_t n)
+{
+    if (hb_reserve(b, n) != 0) return;
+    memcpy(b->s + b->len, s, n);
+    b->len      += n;
+    b->s[b->len] = '\0';
+}
+
+static void hb_puts(hbuf *b, const char *s)
+{
+    hb_put(b, s, strlen(s));
+}
+
+static void hb_kv(hbuf *b, const char *key, const char *val, int quoted)
+{
+    hb_puts(b, key);
+    hb_put(b, "=", 1);
+    if (quoted) {
+        size_t n = gb_hdr_quoted_len(val);
+
+        if (hb_reserve(b, n) != 0) return;
+        gb_hdr_quote(b->s + b->len, val);
+        b->len += n;
+    } else {
+        hb_puts(b, val);
+    }
+    hb_put(b, "\n", 1);
+}
+
+static void hb_key(hbuf *b, const gb_file *f, const char *key)
 {
     const char *v = gb_dict_get(&f->dict, key);
 
-    if (v == NULL) return 0;
-    if (emit_kv(f->hdr_fp, key, v, gb_dict_quoted(&f->dict, key)) != 0) return -1;
-    return (fputc('\n', f->hdr_fp) == EOF) ? -1 : 0;
+    if (v != NULL) hb_kv(b, key, v, gb_dict_quoted(&f->dict, key));
 }
 
 int gb_flush_header(gb_file *f, gb_error *err)
 {
-    int nd;
-    int i;
-    int k;
+    hbuf   b = { NULL, 0, 0, 0 };
+    size_t hist_bytes = 0;
+    size_t need;
+    int    nd;
+    int    i;
+    int    k;
 
     if (f == NULL)   return gb_error_set(err, GB_E_USAGE, "null file handle");
     if (!f->writing) return gb_error_set(err, GB_E_USAGE, "handle is read-only");
@@ -1329,14 +1380,14 @@ int gb_flush_header(gb_file *f, gb_error *err)
      * stamp, so lineage reads top to bottom. all of it is prose to
      * every parser. */
     for (k = 0; k < f->nhist; k++) {
-        if (fputs(f->hist[k], f->hdr_fp) == EOF ||
-            fputc('\n', f->hdr_fp) == EOF)
-            return gb_error_set(err, GB_E_IO, "cannot write header");
+        hb_puts(&b, f->hist[k]);
+        hb_put(&b, "\n", 1);
     }
-    if (f->stamp != NULL &&
-        (fputs(f->stamp, f->hdr_fp) == EOF ||
-         fputc('\n', f->hdr_fp) == EOF))
-        return gb_error_set(err, GB_E_IO, "cannot write header");
+    if (f->stamp != NULL) {
+        hb_puts(&b, f->stamp);
+        hb_put(&b, "\n", 1);
+    }
+    hist_bytes = b.len;
 
     /* free keys first, shape keys last: the last binding wins, so the
      * shape a caller declared cannot be shadowed by a stray key. */
@@ -1344,10 +1395,8 @@ int gb_flush_header(gb_file *f, gb_error *err)
         const char *key = gb_dict_key_at(&f->dict, k);
 
         if (is_reserved(key)) continue;
-        if (emit_kv(f->hdr_fp, key, gb_dict_val_at(&f->dict, k),
-                    gb_dict_quoted(&f->dict, key)) != 0 ||
-            fputc('\n', f->hdr_fp) == EOF)
-            return gb_error_set(err, GB_E_IO, "cannot write header");
+        hb_kv(&b, key, gb_dict_val_at(&f->dict, k),
+              gb_dict_quoted(&f->dict, key));
     }
 
     for (i = 1; i <= nd; i++) {
@@ -1358,22 +1407,57 @@ int gb_flush_header(gb_file *f, gb_error *err)
             char key[16];
 
             axkey(key, sizeof key, stems[s], i);
-            if (emit_key(f, key) != 0)
-                return gb_error_set(err, GB_E_IO, "cannot write header");
+            hb_key(&b, f, key);
         }
     }
 
-    if (emit_key(f, "esize")       != 0 ||
-        emit_key(f, "data_format") != 0 ||
-        emit_key(f, "in")          != 0)
-        return gb_error_set(err, GB_E_IO, "cannot write header");
+    hb_key(&b, f, "esize");
+    hb_key(&b, f, "data_format");
+    hb_key(&b, f, "in");
+
+    if (b.oom) {
+        free(b.s);
+        return gb_error_set(err, GB_E_NOMEM, "cannot compose header");
+    }
+
+    /* the cap the reader holds a header to (GB_HDR_MAX): a split header
+     * must end inside it, and a packed one must fit its blank line and
+     * the separator inside it too, or the reader cuts the text and
+     * misreads the shape. refused here, before any byte is written,
+     * naming the history that took the room. */
+    need = b.len + (f->inlined ? 1 + GB_SEP_LEN : 1);
+    if (need > GB_HDR_MAX) {
+        size_t len = b.len;
+
+        free(b.s);
+        return gb_error_set(err, GB_E_RANGE,
+                            "header would be %zu bytes, past the 1 MiB "
+                            "cap: its %d history lines take %zu bytes",
+                            len, f->nhist + (f->stamp != NULL ? 1 : 0),
+                            hist_bytes);
+    }
 
     if (f->inlined) {
         /* a blank line closes the header text, then the separator, then
          * the binary, all in the one stream. */
-        if (fputc('\n', f->hdr_fp) == EOF ||
-            fwrite(GB_SEP, 1, GB_SEP_LEN, f->hdr_fp) != GB_SEP_LEN)
-            return gb_error_set(err, GB_E_IO, "cannot write binary separator");
+        hb_put(&b, "\n", 1);
+        hb_put(&b, GB_SEP, GB_SEP_LEN);
+        if (b.oom) {
+            free(b.s);
+            return gb_error_set(err, GB_E_NOMEM, "cannot compose header");
+        }
+    }
+
+    if (fwrite(b.s, 1, b.len, f->hdr_fp) != b.len) {
+        free(b.s);
+        return gb_error_set(err, GB_E_IO, "cannot write header");
+    }
+    free(b.s);
+    /* the text is out, once: whatever fails below must not emit it
+     * again through gb_close. */
+    f->flushed = 1;
+
+    if (f->inlined) {
         f->bin_fp  = f->hdr_fp;
         f->own_bin = 0;
         f->bin_off = ftello(f->hdr_fp);
@@ -1388,8 +1472,6 @@ int gb_flush_header(gb_file *f, gb_error *err)
         f->own_bin = 1;
         f->bin_off = 0;
     }
-
-    f->flushed = 1;
     return 0;
 }
 
@@ -1437,7 +1519,7 @@ static int io_guard(gb_file *f, int writing, gb_format want_a, gb_format want_b,
     if (nelem > (size_t)INT64_MAX / 8)
         return gb_error_set(err, GB_E_RANGE, "element count too large");
     if (writing && !f->flushed && gb_flush_header(f, err) != 0) return -1;
-    if (!writing && f->bin_fp == NULL)
+    if (f->bin_fp == NULL)
         return gb_error_set(err, GB_E_IO, "no binary stream");
     return 0;
 }
@@ -1644,6 +1726,7 @@ ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err)
         return gb_error_set(err, GB_E_FORMAT,
                             "ascii_float has no fixed-width binary");
     if (!f->flushed && gb_flush_header(f, err) != 0) return -1;
+    if (f->bin_fp == NULL) return gb_error_set(err, GB_E_IO, "no binary stream");
 
     put = fwrite(buf, 1, nbytes, f->bin_fp);
     if (put != nbytes) return gb_error_set(err, GB_E_IO, "cannot write binary");

@@ -156,15 +156,37 @@ int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
     return 0;
 }
 
-int gb_hdr_fput_quoted(FILE *fp, const char *val)
+size_t gb_hdr_quoted_len(const char *val)
+{
+    const char *p;
+    size_t      n = 2;
+
+    for (p = val; *p != '\0'; p++) n += (*p == '"' || *p == '\\') ? 2 : 1;
+    return n;
+}
+
+void gb_hdr_quote(char *dst, const char *val)
 {
     const char *p;
 
-    if (fputc('"', fp) == EOF) return -1;
+    *dst++ = '"';
     for (p = val; *p != '\0'; p++) {
-        if ((*p == '"' || *p == '\\') && fputc('\\', fp) == EOF) return -1;
-        if (fputc(*p, fp) == EOF) return -1;
+        if (*p == '"' || *p == '\\') *dst++ = '\\';
+        *dst++ = *p;
     }
-    if (fputc('"', fp) == EOF) return -1;
-    return 0;
+    *dst++ = '"';
+    *dst   = '\0';
+}
+
+int gb_hdr_fput_quoted(FILE *fp, const char *val)
+{
+    size_t n   = gb_hdr_quoted_len(val);
+    char  *tok = malloc(n + 1);
+    int    rc;
+
+    if (tok == NULL) return -1;
+    gb_hdr_quote(tok, val);
+    rc = (fwrite(tok, 1, n, fp) == n) ? 0 : -1;
+    free(tok);
+    return rc;
 }
