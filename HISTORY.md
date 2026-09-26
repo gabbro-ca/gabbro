@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c436b4a` (2026-09-26) slurm: what a task's Resources states rides the sbatch command line
 - `249f551` (2026-09-26) proc: under salloc the allocation's per-node count bounds the local budget
 - `7bfed50` (2026-09-26) status: read the queue for the process's user, and expand sacct's compressed array rows
 - `967e94f` (2026-09-26) clean: never walk into a subdirectory that holds another flow
