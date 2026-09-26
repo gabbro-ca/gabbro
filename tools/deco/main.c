@@ -284,6 +284,7 @@ done:
     free(wa);
     free(wt);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("deco", &e);
     gbcli_free(&a);
     return rc;

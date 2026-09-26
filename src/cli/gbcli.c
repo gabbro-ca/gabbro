@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +32,7 @@
 #include "fmt.h"
 #include "gbcli.h"
 #include "gbutil.h"
+#include "hdr.h"
 
 #define GB_PATH_MAX_CLI 4096
 #include "tools.h"
@@ -55,6 +57,46 @@ static int is_long_opt(const char *s)
     return s[0] == '-' && s[1] == '-' && s[2] != '\0';
 }
 
+/* the spellings a bool takes, in any case. */
+static int parse_bool(const char *v, int *out)
+{
+    static const char *const yes[] = { "y", "yes", "true",  "1" };
+    static const char *const no[]  = { "n", "no",  "false", "0" };
+    char   low[8];
+    size_t i, n = strlen(v);
+
+    if (n == 0 || n >= sizeof low) return 0;
+    for (i = 0; i < n; i++)
+        low[i] = (v[i] >= 'A' && v[i] <= 'Z') ? (char)(v[i] - 'A' + 'a') : v[i];
+    low[n] = '\0';
+    for (i = 0; i < sizeof yes / sizeof yes[0]; i++) {
+        if (strcmp(low, yes[i]) == 0) { *out = 1; return 1; }
+        if (strcmp(low, no[i])  == 0) { *out = 0; return 1; }
+    }
+    return 0;
+}
+
+/* help=, version=, describe= and verbose= are the flags in the older
+ * spelling: bound to the flag, never to the dict, so a stamp never
+ * carries them. 1 when key is one of them (val judged and applied,
+ * or refused into err with -1), 0 when it is an ordinary key. */
+static int flag_key(gb_args *a, const char *key, const char *val,
+                    gb_error *err)
+{
+    int *flag;
+    int  on;
+
+    if (strcmp(key, "help") == 0)          flag = &a->help;
+    else if (strcmp(key, "version") == 0)  flag = &a->version;
+    else if (strcmp(key, "describe") == 0) flag = &a->describe;
+    else if (strcmp(key, "verbose") == 0)  flag = &a->verbose;
+    else                                   return 0;
+    if (!parse_bool(val, &on))
+        return gb_error_set(err, GB_E_USAGE, "%s=%s is not y or n", key, val);
+    if (on) *flag = 1;
+    return 1;
+}
+
 /* a bool parameter is a flag: it takes no value. anything else takes
  * the next argument. an unknown name is neither, and is refused. */
 static int takes_no_value(const gb_tool *tool, const char *name)
@@ -76,10 +118,30 @@ static int reject_unknown(const gb_tool *tool, const char *name,
                         "no option named '%s'. try --help", name);
 }
 
+/* one binding, whichever grammar spelled it: the name is held to the
+ * table, the four flag keys go to their flags, the rest to the dict. */
+static int bind(gb_args *a, const gb_tool *tool, const char *key,
+                const char *val, gb_error *err)
+{
+    int rc;
+
+    if (reject_unknown(tool, key, err) != 0) return -1;
+    /* a value lands in a header as one line: one holding a newline
+     * or the separator would write a header the reader splits
+     * elsewhere, so it is refused here, before anything is written. */
+    if (!gb_hdr_value_ok(val))
+        return gb_error_set(err, GB_E_USAGE, "%s= holds a newline or the "
+                            "binary separator; a value is one line", key);
+    rc = flag_key(a, key, val, err);
+    if (rc != 0) return rc < 0 ? -1 : 0;
+    return gb_dict_set(&a->opt, key, val, 0, err);
+}
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
     int i;
+    int bv;
 
     memset(a, 0, sizeof *a);
     gb_dict_init(&a->opt);
@@ -88,6 +150,14 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
     for (i = 1; i < argc; i++) {
         char *s = argv[i];
 
+        /* a bare -- ends the options: a file whose name starts with
+         * two dashes can be named after it. */
+        if (strcmp(s, "--") == 0) {
+            for (i++; i < argc; i++) {
+                if (push_pos(a, argv[i], err) != 0) return -1;
+            }
+            break;
+        }
         if (strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0) {
             a->help = 1;
             continue;
@@ -123,15 +193,19 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                     return gb_error_set(err, GB_E_USAGE, "option name too long");
                 memcpy(key, s + 2, n);
                 key[n] = '\0';
-                if (reject_unknown(tool, key, err) != 0)               return -1;
-                if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0)    return -1;
+                if (bind(a, tool, key, eq + 1, err) != 0) return -1;
             } else if (reject_unknown(tool, s + 2, err) != 0) {
                 return -1;
             } else if (i + 1 < argc && !is_long_opt(argv[i + 1]) &&
                        !takes_no_value(tool, s + 2)) {
-                if (gb_dict_set(&a->opt, s + 2, argv[++i], 0, err) != 0) return -1;
+                if (bind(a, tool, s + 2, argv[++i], err) != 0) return -1;
+            } else if (i + 1 < argc && takes_no_value(tool, s + 2) &&
+                       parse_bool(argv[i + 1], &bv)) {
+                /* a flag followed by a boolean takes it: --pack y is
+                 * pack=y, not a flag and a file named y. */
+                if (bind(a, tool, s + 2, argv[++i], err) != 0) return -1;
             } else {
-                if (gb_dict_set(&a->opt, s + 2, "y", 0, err) != 0) return -1;
+                if (bind(a, tool, s + 2, "y", err) != 0) return -1;
             }
             continue;
         }
@@ -159,8 +233,7 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                     key[n] = '\0';
                     /* the older grammar is held to the same standard:
                      * a typo here is a mistake, not a filename. */
-                    if (reject_unknown(tool, key, err) != 0)            return -1;
-                    if (gb_dict_set(&a->opt, key, eq + 1, 0, err) != 0) return -1;
+                    if (bind(a, tool, key, eq + 1, err) != 0) return -1;
                     continue;
                 }
             }
@@ -200,8 +273,7 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
             if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not a number", key, val);
-            if (strcmp(p->type, "bool") == 0 &&
-                strchr("yYnNtTfF01", val[0] ? val[0] : 'x') == NULL)
+            if (strcmp(p->type, "bool") == 0 && !parse_bool(val, &iv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not y or n", key, val);
         }
@@ -273,13 +345,10 @@ const char *gbcli_str(const gb_args *a, const char *key, const char *def)
 int gbcli_bool(const gb_args *a, const char *key, int def)
 {
     const char *v = gb_dict_get(&a->opt, key);
+    int         out;
 
     if (v == NULL) return def;
-    if (v[0] == 'y' || v[0] == 'Y' || v[0] == '1' ||
-        v[0] == 't' || v[0] == 'T') return 1;
-    if (v[0] == 'n' || v[0] == 'N' || v[0] == '0' ||
-        v[0] == 'f' || v[0] == 'F') return 0;
-    return def;
+    return parse_bool(v, &out) ? out : def;
 }
 
 /* the default probe says what this build can say. a cuda build
@@ -335,6 +404,41 @@ int gbcli_device_select(const gb_args *a, gb_device *dev)
  * still selects it. */
 #define COORD_EPS 1e-9
 
+/* the sample index a coordinate bound names on an axis, rounded up
+ * (a lower bound) or down (an upper one), saturated to int so that a
+ * bound far past the axis reads as its end on every architecture. -1
+ * with a message when the bound is not a number or the axis has no
+ * coordinate to place it by. */
+static int coord_index(const gb_args *a, const char *prog, int ax,
+                       const char *key, gb_axis in, int up, int *idx)
+{
+    const char *tok = gbcli_str(a, key, "");
+    double      c   = gbcli_float(a, key, 0.0);
+    double      t;
+
+    if (in.d == 0.0) {
+        fprintf(stderr, "%s: %s= on axis %d, whose d%d=0 gives no "
+                "coordinate to select by; use f%d= and n%d=\n",
+                prog, key, ax, ax, ax, ax);
+        return -1;
+    }
+    if (!(c == c)) {
+        fprintf(stderr, "%s: %s=%s is not a coordinate\n", prog, key, tok);
+        return -1;
+    }
+    t = (c - in.o) / in.d;
+    if (!(t == t)) {
+        fprintf(stderr, "%s: %s=%s cannot be placed on axis %d\n",
+                prog, key, tok, ax);
+        return -1;
+    }
+    t = up ? ceil(t - COORD_EPS) : floor(t + COORD_EPS);
+    if (t >= 2147483647.0)       *idx = INT_MAX;
+    else if (t <= -2147483648.0) *idx = INT_MIN;
+    else                         *idx = (int)t;
+    return 0;
+}
+
 int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
                       gb_axis in, gb_win *w)
 {
@@ -354,7 +458,9 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
     }
 
     /* the coordinate bounds turn into indices; which bound sets the
-     * start depends on the sign of d. an explicit f or n wins. */
+     * start depends on the sign of d. an explicit f or n wins. an
+     * axis with d = 0 has no coordinates, so a bound on it is refused
+     * rather than ignored. */
     w->f = 0;
     if (gbcli_has(a, fkey)) {
         w->f = gbcli_int(a, fkey, 0);
@@ -364,13 +470,13 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
                 prog, ax, gbcli_int(a, fkey, 0), in.n);
             return -1;
         }
-    } else if (in.d != 0.0) {
-        const char *key = in.d > 0.0 ? minkey : maxkey;
+    } else {
+        const char *key = in.d >= 0.0 ? minkey : maxkey;
 
         if (gbcli_has(a, key)) {
-            double t = (gbcli_float(a, key, 0.0) - in.o) / in.d;
-            int    lo = (int)ceil(t - COORD_EPS);
+            int lo;
 
+            if (coord_index(a, prog, ax, key, in, 1, &lo) != 0) return -1;
             if (lo > last) {
                 fprintf(stderr, "%s: %s selects nothing on axis %d\n",
                         prog, key, ax);
@@ -394,21 +500,19 @@ int gbcli_axis_window(const gb_args *a, const char *prog, int ax,
             return -1;
         }
     } else {
-        if (in.d != 0.0) {
-            const char *key = in.d > 0.0 ? maxkey : minkey;
+        const char *key = in.d >= 0.0 ? maxkey : minkey;
 
-            if (gbcli_has(a, key)) {
-                double t  = (gbcli_float(a, key, 0.0) - in.o) / in.d;
-                int    hi = (int)floor(t + COORD_EPS);
+        if (gbcli_has(a, key)) {
+            int hi;
 
-                if (hi < w->f) {
-                    fprintf(stderr,
-                            "%s: %s selects nothing on axis %d\n",
-                            prog, key, ax);
-                    return -1;
-                }
-                if (hi < last) last = hi;
+            if (coord_index(a, prog, ax, key, in, 0, &hi) != 0) return -1;
+            if (hi < w->f) {
+                fprintf(stderr,
+                        "%s: %s selects nothing on axis %d\n",
+                        prog, key, ax);
+                return -1;
             }
+            if (hi < last) last = hi;
         }
         w->n = (last - w->f) / w->j + 1;
     }
@@ -497,6 +601,14 @@ const char *gbcli_output(const gb_args *a, int pos_idx)
     int         i;
 
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
+    /* a positional past the destination is never read: a typo, or a
+     * third file the tool has no slot for, and it is refused rather
+     * than ignored. */
+    if (pos_idx >= 0 && a->npos > pos_idx + 1) {
+        fprintf(stderr, "%s: expected %s, got %d positionals\n", a->prog,
+                pos_idx == 0 ? "an output" : "input and output", a->npos);
+        exit(1);
+    }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
     if (v == NULL || strcmp(v, "-") == 0) return NULL;
 
@@ -517,6 +629,39 @@ clash:
     fprintf(stderr, "%s: output '%s' is also an input; a tool cannot read "
                     "and overwrite one file. write to another name, then "
                     "mv\n", a->prog, v);
+    exit(1);
+}
+
+const char *gbcli_output_named(const gb_args *a, const char *key)
+{
+    static const char *const routes[] = { "input", "output", "out" };
+    const char *v = gb_dict_get(&a->opt, key);
+    size_t      r;
+    int         i;
+
+    if (v == NULL) return NULL;
+    if (v[0] == '\0') {
+        fprintf(stderr, "%s: %s= names no file\n", a->prog, key);
+        exit(1);
+    }
+    /* the same rule as the primary output, against every positional
+     * (the inputs and the primary output alike) and the routed names:
+     * fopen("wb") on an input truncates it while it is being read, and
+     * two handles on one output write one header in turn. */
+    for (i = 0; i < a->npos; i++) {
+        if (same_file(a->pos[i], v)) goto clash;
+    }
+    for (r = 0; r < sizeof routes / sizeof routes[0]; r++) {
+        const char *o = gb_dict_get(&a->opt, routes[r]);
+
+        if (o != NULL && same_file(o, v)) goto clash;
+    }
+    return v;
+clash:
+    fprintf(stderr, "%s: %s='%s' is also an input or the output; a tool "
+                    "cannot read and overwrite one file, or write one "
+                    "file twice. write to another name, then mv\n",
+            a->prog, key, v);
     exit(1);
 }
 
@@ -546,8 +691,9 @@ static int sb_put(gb_sbuf *b, const char *s, int sane)
         char c = s[i];
 
         if (sane) {
-            if (c == '=')                            c = ':';
-            if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+            if (c == '=')                              c = ':';
+            if (c == '\n' || c == '\r' || c == '\t')   c = ' ';
+            if (c == '\x0c')                           c = ' ';
         }
         b->s[b->len++] = c;
     }

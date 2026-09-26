@@ -228,6 +228,7 @@ done:
     free(res);
     gb_close(in, &e);
     gb_close(fin, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("convolve", &e);
     gbcli_free(&a);
     return rc;

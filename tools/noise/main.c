@@ -88,6 +88,7 @@ int gb_tool_noise(int argc, char **argv)
     const char *type;
     double      mean, sdev, range;
     int         normal, rep;
+    int64_t     left;
     ssize_t     got, i;
     int         rc = 0;
 
@@ -175,10 +176,20 @@ int gb_tool_noise(int argc, char **argv)
         goto done;
     }
 
-    for (;;) {
-        got = gb_read_floats(in, buf, CHUNK, &e);
-        if (got < 0)  { rc = gbcli_fail("noise", &e); goto done; }
-        if (got == 0) break;
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream and a long one are both
+     * found here, and neither is written under the declared shape. */
+    left = gb_size(in);
+    while (left > 0) {
+        size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+        got = gb_read_floats(in, buf, want, &e);
+        if (got < 0) { rc = gbcli_fail("noise", &e); goto done; }
+        if ((size_t)got < want) {
+            fprintf(stderr, "noise: the input ended early\n");
+            rc = 1;
+            goto done;
+        }
         for (i = 0; i < got; i++) {
             double n = mean + (normal
                        ? sdev * next_normal(&r)
@@ -190,11 +201,20 @@ int gb_tool_noise(int argc, char **argv)
             rc = gbcli_fail("noise", &e);
             goto done;
         }
+        left -= got;
+    }
+    got = gb_read_floats(in, buf, 1, &e);
+    if (got < 0) { rc = gbcli_fail("noise", &e); goto done; }
+    if (got > 0) {
+        fprintf(stderr, "noise: the input holds more than the header declares\n");
+        rc = 1;
+        goto done;
     }
 
 done:
     free(buf);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("noise", &e);
     gbcli_free(&a);
     return rc;

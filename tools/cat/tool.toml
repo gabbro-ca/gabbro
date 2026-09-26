@@ -35,7 +35,8 @@ Every other axis must agree across the inputs, and so must
 the data format; the output takes its header from the first
 input. A created axis gets d=1 and o=0. The standard input
 joins only where a '-' names it. The output is the standard
-output or -o; positionals are all inputs.
+output or -o; positionals are all inputs. Each input streams
+block by block; nothing is held whole.
 """
 
 [[input]]

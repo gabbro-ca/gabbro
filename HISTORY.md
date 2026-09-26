@@ -82,21 +82,43 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bf63bbe` (2026-09-26) tests: spell the separator literal in octal for clang
+- `49f52b3` (2026-09-26) tests: two slips in this batch's own cases
+- `59b28ad` (2026-09-26) docs: each owned tool's description says what it holds in memory
+- `3305589` (2026-09-26) disfil, math, scale: the code keeps the sentence
+- `c4eb9d3` (2026-09-26) attr, cli: max, min and the mem= refusal go through the formatter
+- `559dd5c` (2026-09-26) libgb: a token above 2^53 is its shortest digits, laid out whole
+- `fe0ae57` (2026-09-26) put: d<k>= and o<k>= must be numbers
+- `2f907a7` (2026-09-26) libgb: another program's history line is kept verbatim, unbound
+- `5e4433a` (2026-09-26) in: --json is utf-8 whatever bytes a label holds
+- `705cbce` (2026-09-26) libgb: the header dict answers a lookup in constant time
 - `2133400` (2026-09-26) docs: record the numerical-tools merge in the triage and HISTORY
 - `95d838a` (2026-09-26) Merge fix-ctools: the numerical C tools refuse the values they cannot use
 - `318349d` (2026-09-26) tools: float-to-int conversions of a parameter or header saturate
+- `2ee20ab` (2026-09-26) cli: coordinate windows refuse d=0 and nan; narrowing saturates
+- `8de960a` (2026-09-26) libgb, cli: a header value is one line, refused before writing
 - `34be80a` (2026-09-26) tools: say in each description what the tool holds in memory
 - `4e9397a` (2026-09-26) deburst, stretch, detrend: three sentences reworded to the code
+- `b1ec76d` (2026-09-26) cli: a link named after a missing tool names the tool, not argv[1]
+- `8f80ada` (2026-09-26) pad: beg+n+end is summed in int64 and refused past the int limit
+- `6c6e6c9` (2026-09-26) cli: the expression parser refuses nesting past a cap
 - `ada97eb` (2026-09-26) psd: refuse a d1 that is not finite
 - `807eb4c` (2026-09-26) beamsteer: refuse a negative ref= by name
 - `ec2df5c` (2026-09-26) gain, dip, threshold, mutter, pwd, pwsmooth: refuse a nan or inf parameter
+- `691d865` (2026-09-26) cli: the grammar's gaps closed, one binding path for both spellings
+- `e1d7358` (2026-09-26) tools: shapes are held to the reader's rule before the output opens
 - `947e11d` (2026-09-26) tools: every number in a message through gb_fmt_double, not %g
+- `c0e6698` (2026-09-26) tools: dd, cp, noise, mask, put and scale count the input
+- `36e541c` (2026-09-26) libgb: gb_discard removes a refused output, in every tool
 - `b658e74` (2026-09-26) smooth: mirror by modular arithmetic, so a wide rect returns at once
 - `3aa8459` (2026-09-26) quantile: leave nan and inf out of the sort, say how many, rank the rest
+- `5af440c` (2026-09-26) libgb: the writer holds its header to the cap, written once
 - `0239c1b` (2026-09-26) histogram: drop and count nan samples, refuse a nan or inf min= or max=
 - `3313774` (2026-09-26) winselect: refuse keep=nan and thresh=nan
 - `4789f20` (2026-09-26) deburst, eventmask: refuse pct=nan and ramp=nan
+- `7ab9d23` (2026-09-26) cli: a named secondary output is held to the same-file rule
 - `0245bd3` (2026-09-26) agc, dip, eventmask: window arithmetic in int64_t, wider than the axis refused
+- `6cbb5c7` (2026-09-26) libgb: refuse a broken shape, esize, NUL or cap at open
 - `5ef6000` (2026-09-26) offgather, pickpanel: refuse an empty input before dividing by its axes
 - `78fcd01` (2026-09-26) nmo, inmo, velan, resamp, stretch, slant: refuse a nan or inf axis
 - `995d950` (2026-09-26) docs: triage of the 2026-09-26 review, the batch plan and the rulings needed

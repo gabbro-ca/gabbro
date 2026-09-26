@@ -32,7 +32,8 @@ usage = [
 
 description = """
 Every value is copied n times along the new axis. Works on
-any element type; the binary is moved by raw bytes.
+any element type; the binary is moved by raw bytes, one block
+below the new axis at a time.
 """
 
 [[input]]

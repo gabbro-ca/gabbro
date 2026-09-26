@@ -13,7 +13,8 @@ gbmath y=other.rsf result="input-y" < in.rsf
 
 Any name in the expression that is not input, x1..x9, or
 pi is a file bound with name=file.rsf, sharing the input's
-shape.
+shape. A coordinate x<k> past the frame's dimensionality is
+refused.
 
 The destination takes every form the other tools take:
 -o/--output, out=, a positional, or the redirect.
@@ -21,7 +22,8 @@ The destination takes every form the other tools take:
 Operators + - * / ^ and the functions sin cos tan asin
 acos atan sinh cosh tanh exp log log10 sqrt abs floor
 ceil. Arithmetic runs in double and writes float. Float
-inputs only; run dd first.
+inputs only; run dd first. The input and every bound file
+stream one row of axis 1 at a time; nothing is held whole.
 
 ## Inputs
 

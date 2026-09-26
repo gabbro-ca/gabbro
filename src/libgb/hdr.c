@@ -71,10 +71,35 @@ static long find_close(const char *src, size_t len, char quote)
     return -1;
 }
 
+/* the key=value token starting at s[i], if one does: the index just
+ * past its '=' (with blanks skipped either side), or 0. */
+static size_t token_at(const char *s, size_t len, size_t i)
+{
+    if (i >= len || !is_key_start((unsigned char)s[i])) return 0;
+    while (i < len && is_key_char((unsigned char)s[i])) i++;
+    while (i < len && is_blank((unsigned char)s[i])) i++;
+    if (i >= len || s[i] != '=') return 0;
+    return i + 1;
+}
+
+gb_line_kind gb_hdr_line_kind(const char *s, size_t len)
+{
+    size_t i = 0;
+
+    while (i < len && is_blank((unsigned char)s[i])) i++;
+    if (i + 1 < len && s[i] == '#' && s[i + 1] == ' ') return GB_LINE_HISTORY;
+    if (token_at(s, len, i) != 0) return GB_LINE_KEYS;
+    for (; i < len; i++) {
+        if (token_at(s, len, i) != 0) return GB_LINE_HISTORY;
+    }
+    return GB_LINE_PROSE;
+}
+
 static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
 {
     size_t i = 0;
 
+    if (gb_hdr_line_kind(s, len) != GB_LINE_KEYS) return 0;
     while (i < len) {
         size_t kbeg;
         size_t kend;
@@ -141,6 +166,12 @@ static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
     return 0;
 }
 
+int gb_hdr_value_ok(const char *v)
+{
+    if (v == NULL) return 0;
+    return strchr(v, '\n') == NULL && strstr(v, GB_SEP) == NULL;
+}
+
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
 {
     size_t beg = 0;
@@ -156,15 +187,37 @@ int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
     return 0;
 }
 
-int gb_hdr_fput_quoted(FILE *fp, const char *val)
+size_t gb_hdr_quoted_len(const char *val)
+{
+    const char *p;
+    size_t      n = 2;
+
+    for (p = val; *p != '\0'; p++) n += (*p == '"' || *p == '\\') ? 2 : 1;
+    return n;
+}
+
+void gb_hdr_quote(char *dst, const char *val)
 {
     const char *p;
 
-    if (fputc('"', fp) == EOF) return -1;
+    *dst++ = '"';
     for (p = val; *p != '\0'; p++) {
-        if ((*p == '"' || *p == '\\') && fputc('\\', fp) == EOF) return -1;
-        if (fputc(*p, fp) == EOF) return -1;
+        if (*p == '"' || *p == '\\') *dst++ = '\\';
+        *dst++ = *p;
     }
-    if (fputc('"', fp) == EOF) return -1;
-    return 0;
+    *dst++ = '"';
+    *dst   = '\0';
+}
+
+int gb_hdr_fput_quoted(FILE *fp, const char *val)
+{
+    size_t n   = gb_hdr_quoted_len(val);
+    char  *tok = malloc(n + 1);
+    int    rc;
+
+    if (tok == NULL) return -1;
+    gb_hdr_quote(tok, val);
+    rc = (fwrite(tok, 1, n, fp) == n) ? 0 : -1;
+    free(tok);
+    return rc;
 }

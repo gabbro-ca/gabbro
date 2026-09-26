@@ -13,7 +13,8 @@ gbadd a.rsf b.rsf ... > out.rsf
 Each input becomes scale*(value+add) and the results are
 combined in order. Every input must share one shape and a
 float format; run dd first for anything else. The standard
-input joins only where a '-' names it.
+input joins only where a '-' names it. The inputs stream block
+by block; nothing is held whole.
 
 ## Inputs
 

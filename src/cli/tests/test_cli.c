@@ -321,6 +321,135 @@ int main(void)
         gb_error_clear(&e);
     }
 
+    /* a bool is one of y, yes, true, 1, n, no, false, 0 in any case;
+     * before this it was judged by its first character, so json=yellow
+     * was true and json=nope was false. */
+    {
+        static const char *const yes[] = { "json=y", "json=YES", "json=True",
+                                           "json=1" };
+        static const char *const no[]  = { "json=n", "json=No", "json=FALSE",
+                                           "json=0" };
+        static const char *const bad[] = { "json=yellow", "json=nope",
+                                           "json=maybe", "json=", "json=10" };
+        size_t k;
+
+        for (k = 0; k < sizeof yes / sizeof yes[0]; k++) {
+            char *v[] = { "t", (char *)yes[k] };
+
+            parse(&a, 2, v);
+            CHECK_INT(gbcli_bool(&a, "json", 0), 1);
+            gbcli_free(&a);
+        }
+        for (k = 0; k < sizeof no / sizeof no[0]; k++) {
+            char *v[] = { "t", (char *)no[k] };
+
+            parse(&a, 2, v);
+            CHECK_INT(gbcli_bool(&a, "json", 1), 0);
+            gbcli_free(&a);
+        }
+        for (k = 0; k < sizeof bad / sizeof bad[0]; k++) {
+            char *v[] = { "t", (char *)bad[k] };
+
+            CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
+            CHECK(strstr(gb_error_msg(&e), "not y or n") != NULL);
+            gbcli_free(&a);
+            gb_error_clear(&e);
+        }
+    }
+
+    /* help=, version=, describe= and verbose= are the flags in the
+     * older spelling, never parameters: they set the flag and are not
+     * bound, so a stamp cannot carry help:y. */
+    {
+        char *v[] = { "t", "n1=5", "help=y" };
+        char *w[] = { "t", "--verbose=true", "describe=Y", "version=0" };
+        char *x[] = { "t", "help=maybe" };
+
+        parse(&a, 3, v);
+        CHECK_INT(a.help, 1);
+        CHECK_INT(gbcli_has(&a, "help"), 0);
+        CHECK_INT(gbcli_int(&a, "n1", 0), 5);
+        gbcli_free(&a);
+        parse(&a, 4, w);
+        CHECK_INT(a.verbose, 1);
+        CHECK_INT(a.describe, 1);
+        CHECK_INT(a.version, 0);
+        CHECK_INT(gb_dict_count(&a.opt), 0);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, x, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "help=maybe is not y or n") != NULL);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* a flag followed by a boolean takes it as its value: --json y is
+     * json=y and not a flag plus a file named y; a filename after a
+     * flag is still a filename. */
+    {
+        char *v[] = { "t", "--json", "y", "a.rsf" };
+        char *w[] = { "t", "--json", "No", "a.rsf" };
+
+        parse(&a, 4, v);
+        CHECK_INT(gbcli_bool(&a, "json", 0), 1);
+        CHECK_INT(gbcli_npos(&a), 1);
+        CHECK_STR(gbcli_pos(&a, 0), "a.rsf");
+        gbcli_free(&a);
+        parse(&a, 4, w);
+        CHECK_INT(gbcli_bool(&a, "json", 1), 0);
+        CHECK_INT(gbcli_npos(&a), 1);
+        gbcli_free(&a);
+    }
+
+    /* a bare -- ends the options: what follows is positional, dashes
+     * and equals signs included. */
+    {
+        char *v[] = { "t", "n1=5", "--", "--odd.rsf", "j1=2", "-" };
+
+        parse(&a, 6, v);
+        CHECK_INT(gbcli_int(&a, "n1", 0), 5);
+        CHECK_INT(gbcli_has(&a, "j1"), 0);
+        CHECK_INT(gbcli_npos(&a), 3);
+        CHECK_STR(gbcli_pos(&a, 0), "--odd.rsf");
+        CHECK_STR(gbcli_pos(&a, 1), "j1=2");
+        CHECK_STR(gbcli_pos(&a, 2), "-");
+        gbcli_free(&a);
+    }
+
+    /* an int is digits and an optional minus: +5 and a padded token
+     * are refused like 1e2, since a header never carries either. */
+    {
+        char *v[] = { "t", "n1=+5" };
+        char *w[] = { "t", "n1= 5" };
+        char *x[] = { "t", "--n1", "5 " };
+
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "not an integer") != NULL);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, w, &e), -1);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 3, x, &e), -1);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* a value is one line: a newline would write a header whose rest
+     * binds as keys, the separator one that ends early. refused at
+     * parse, before any tool opens anything. */
+    {
+        char *v[] = { "t", "label1=a\nn1=1\nb" };
+        char *w[] = { "t", "--label1", "a\014\014\004b" };
+
+        CHECK_INT(gbcli_parse(&a, &test_tool, 2, v, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "one line") != NULL);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 3, w, &e), -1);
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
     /* a bare parameter name as a positional is `n1 = 10` with spaces
      * or a forgotten value, never a file. */
     {

@@ -39,6 +39,7 @@
 #define GB_EXPR_MAXOPS  256
 #define GB_EXPR_MAXVARS 24
 #define GB_EXPR_MAXSTK  64
+#define GB_EXPR_MAXDEPTH 64     /* nesting the recursive parser allows */
 
 typedef struct {
     int    kind;
@@ -55,6 +56,7 @@ typedef struct {
     int         nops;
     char        vars[GB_EXPR_MAXVARS][32];
     int         nvars;
+    int         depth;      /* parser nesting, held to GB_EXPR_MAXDEPTH */
     int         err;
 } gb_expr;
 

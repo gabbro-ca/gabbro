@@ -96,6 +96,11 @@ int gb_tool_spike(int argc, char **argv)
             goto done;
         }
     }
+    if (gb_shape_size(n + 1, nd) < 0) {
+        fprintf(stderr, "spike: the product n1*..*n%d overflows int64\n", nd);
+        rc = 1;
+        goto done;
+    }
 
     nsp = gbcli_int(&a, "nsp", 1);
     if (nsp < 0) {
@@ -219,6 +224,7 @@ done:
     free(mag);
     free(kd);
     for (ax = 0; ax <= GB_MAX_DIM; ax++) free(k[ax]);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("spike", &e);
     gbcli_free(&a);
     return rc;

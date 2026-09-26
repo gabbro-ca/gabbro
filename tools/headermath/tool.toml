@@ -36,7 +36,8 @@ key3="offset" names row 3, the expression uses those
 names, and N is the 0-based trace index. One value comes
 out per trace, float, with axis 1 collapsed to a single
 sample. int and float tables both work; the operators and
-functions are math's.
+functions are math's. The table streams one trace at a time;
+nothing is held whole.
 """
 
 [[input]]

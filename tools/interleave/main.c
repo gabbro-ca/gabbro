@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -113,6 +114,12 @@ int gb_tool_interleave(int argc, char **argv)
         }
     }
     na = gb_axis_get(in[0], axis).n;
+    if ((int64_t)na * nin > INT_MAX) {
+        fprintf(stderr, "interleave: axis %d would hold %lld samples, past "
+                "the int limit\n", axis, (long long)na * nin);
+        rc = 1;
+        goto done;
+    }
 
     out = gb_open_write(gbcli_output(&a, -1), &e);
     if (out == NULL) { rc = gbcli_fail("interleave", &e); goto done; }
@@ -192,6 +199,7 @@ int gb_tool_interleave(int argc, char **argv)
 done:
     free(blk);
     for (i = 0; i < MAXIN; i++) if (in[i] != NULL) gb_close(in[i], &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("interleave", &e);
     gbcli_free(&a);
     return rc;

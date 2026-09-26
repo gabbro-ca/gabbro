@@ -452,7 +452,7 @@ int gb_tool_detrend(int argc, char **argv)
     conv     = gbcli_float(&a, "conv", 1e-4);
     taper    = gbcli_float(&a, "taper", 0.0);
     subtract = gbcli_bool (&a, "subtract", 1);
-    tpath    = gbcli_str  (&a, "trendout", NULL);
+    tpath    = gbcli_output_named(&a, "trendout");
     if (need_finite("conv", conv) || need_finite("taper", taper)) {
         rc = 1;
         goto done;
@@ -714,6 +714,7 @@ done:
         free(scr);
     }
     gb_close(in, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(tf); }
     gb_close(tf, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("detrend", &e);
     gbcli_free(&a);

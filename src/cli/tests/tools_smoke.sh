@@ -211,6 +211,386 @@ check "the refusal says why" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
        2>&1 >/dev/null | grep -c 'header declares')"
 
+# a header no tool could act on is refused at open, on a pipe as on a
+# file, and the refusal names the axis or the key: before this, `in`
+# printed "-1 elements" for a negative n on a pipe and exited 0, a raw
+# copy moved eight bytes per element under a header saying esize=4,
+# and a header past the cap was reported as a missing in= key.
+SEP=$(printf '\014\014\004')
+neg_hdr() {
+    printf 'n1=-20\nn2=6\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP"
+    head -c 480 /dev/zero
+}
+check "in refuses a negative n on a pipe" "1" \
+    "$(neg_hdr | "$GB"in >/dev/null 2>&1; echo $?)"
+check "the refusal names the axis" "1" \
+    "$(neg_hdr | "$GB"in 2>&1 >/dev/null | grep -c 'axis 1 has n=-20')"
+check "attr refuses a negative n on a pipe" "1" \
+    "$(neg_hdr | "$GB"attr want=total >/dev/null 2>&1; echo $?)"
+check "an overflowing shape is refused on a pipe" "1" \
+    "$(printf 'n1=70000\nn2=70000\nn3=70000\nn4=70000\nn5=70000\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'overflows')"
+check "an n that is not a count is refused" "1" \
+    "$(printf 'n1=5abc\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'axis 1 has n=5abc')"
+check "an esize the format does not have is refused" "1" \
+    "$( (printf 'n1=8\nn2=2\nesize=8\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP"; head -c 128 /dev/zero) \
+       | "$GB"window f1=1 n1=2 2>&1 >/dev/null | grep -c 'esize=8 disagrees with native_float')"
+check "a NUL byte in the header is refused by name" "1" \
+    "$( (printf 'n1=3'; printf '\000'; printf '9\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP") \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'NUL byte')"
+check "a header past the cap is refused naming the cap" "1" \
+    "$( (awk 'BEGIN { for (i = 0; i < 18000; i++) print "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh" }'; \
+         printf 'n1=3\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP") \
+       | "$GB"in 2>&1 >/dev/null | grep -c 'exceeds 1 MiB')"
+# an ascii body shorter than the header declares cannot be measured at
+# open; the read that meets the end refuses, so dd never propagates it.
+printf 'n1=3\nn2=2\nesize=4\ndata_format="ascii_float"\nin="stdin"\n\n%s1 2 3 4\n' "$SEP" \
+    > "$WORK/ascii_short.rsf"
+check "dd refuses a short ascii body" "1" \
+    "$("$GB"dd data_format=native_float "$WORK/ascii_short.rsf" "$WORK/ascii_short_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "the refusal counts the elements" "1" \
+    "$("$GB"dd data_format=native_float "$WORK/ascii_short.rsf" "$WORK/ascii_short_out.rsf" \
+       2>&1 >/dev/null | grep -c 'holds 4 elements, header declares 6')"
+check "attr refuses a short ascii body" "1" \
+    "$("$GB"attr want=total "$WORK/ascii_short.rsf" >/dev/null 2>&1; echo $?)"
+
+# a secondary output (trendout=, maskout=, keepout=, rmsout=, foldout=,
+# stackout=, qout=) is held to the same rule as the primary one: naming
+# the input truncated it while it was read, naming the output put two
+# handles on one file, and an empty name was accepted. all refused
+# before any output exists.
+"$GB"spike n1=100 pack=y > "$WORK/sec_in.rsf"
+cp "$WORK/sec_in.rsf" "$WORK/sec_in.bak"
+check "detrend refuses trendout= naming the input" "1" \
+    "$("$GB"detrend knot=10 smooth=0 trendout="$WORK/sec_in.rsf" "$WORK/sec_in.rsf" "$WORK/sec_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "the input is untouched" "same" \
+    "$(cmp -s "$WORK/sec_in.rsf" "$WORK/sec_in.bak" && echo same || echo changed)"
+check "detrend wrote no output from it" "absent" \
+    "$(test -e "$WORK/sec_out.rsf" && echo present || echo absent)"
+check "eventmask refuses maskout= naming the output" "1" \
+    "$("$GB"eventmask len=0 pct=25 ramp=0 maskout="$WORK/sec_out.rsf" "$WORK/sec_in.rsf" "$WORK/sec_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "pickpanel refuses an empty qout=" "1" \
+    "$("$GB"spike n1=8 n2=4 | "$GB"pickpanel qout= out="$WORK/sec_q.rsf" pack=y >/dev/null 2>&1; echo $?)"
+check "pickpanel wrote nothing from it" "absent" \
+    "$(test -e "$WORK/sec_q.rsf" && echo present || echo absent)"
+check "winselect refuses keepout= naming -o" "1" \
+    "$("$GB"winselect keep=50 keepout="$WORK/sec_w.rsf" -o "$WORK/sec_w.rsf" < "$WORK/sec_in.rsf" \
+       >/dev/null 2>&1; echo $?)"
+
+# the writer holds its own header to the reader's cap: an input whose
+# history sits just under 1 MiB reads, and the tool that would push it
+# past the cap with its own stamp refuses, naming the history, instead
+# of writing a header every reader then cuts at in=.
+awk 'BEGIN { for (i = 0; i < 16382; i++) print "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh";
+             print "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhh" }' > "$WORK/cap_in.rsf"
+printf 'n1=3\nn2=2\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" >> "$WORK/cap_in.rsf"
+head -c 24 /dev/zero >> "$WORK/cap_in.rsf"
+check "a header just under the cap reads" "6" \
+    "$("$GB"attr want=total "$WORK/cap_in.rsf")"
+check "clip refuses to push it past the cap" "1" \
+    "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y >/dev/null 2>&1; echo $?)"
+check "the refusal names the cap and the history" "1" \
+    "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y 2>&1 >/dev/null \
+       | grep -c 'past the 1 MiB cap: its 16384 history lines')"
+
+# a refusal after the output was opened removes it: before this, a
+# streaming tool whose input ended early exited 1 with the truncated
+# output on disk, a whole-cube tool left an empty header, and a side
+# output that could not be created was found after the main one was
+# complete. nothing is left, whichever route.
+"$GB"spike n1=1000 n2=60 pack=y > "$WORK/trunc_full.rsf"
+head -c 100000 "$WORK/trunc_full.rsf" > "$WORK/trunc_half.rsf"
+for t in add bandpass cat cut detrend fft1 headermath pad window stack transp math; do
+    case $t in
+        bandpass)   args="fhi=60" ;;
+        cat)        args="axis=2" ;;
+        cut)        args="f1=0 n1=3" ;;
+        detrend)    args="knot=1 smooth=0" ;;
+        headermath) args="expr=N+1" ;;
+        pad)        args="end1=1" ;;
+        window)     args="f1=1 n1=2" ;;
+        stack)      args="axis=2" ;;
+        transp)     args="plane=12" ;;
+        math)       args="result=input" ;;
+        *)          args="" ;;
+    esac
+    # through cat, so the stream cannot be measured at open and the
+    # end is met only after the output exists.
+    check "$t on a half-delivered pipe exits 1" "1" \
+        "$(cat "$WORK/trunc_half.rsf" | "$GB"$t $args - pack=y -o "$WORK/trunc_$t.rsf" >/dev/null 2>&1; echo $?)"
+    check "$t says the input ended early" "1" \
+        "$(cat "$WORK/trunc_half.rsf" | "$GB"$t $args - pack=y -o "$WORK/trunc_$t.rsf" 2>&1 >/dev/null | grep -c 'ended early')"
+    check "$t left nothing behind" "absent" \
+        "$(test -e "$WORK/trunc_$t.rsf" && echo present || echo absent)"
+done
+check "a half-delivered pipe through a redirect leaves nothing" "absent" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y > "$WORK/trunc_redir.rsf" 2>/dev/null; \
+       test -e "$WORK/trunc_redir.rsf" && echo present || echo absent)"
+check "a split output discarded takes its binary too" "absent" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/trunc_split.rsf" >/dev/null 2>&1; \
+       find "$GB_DATAPATH" -name 'trunc_split*' | grep -c . | sed 's/^[1-9].*/present/; s/^0$/absent/')"
+check "clip past the cap leaves nothing" "absent" \
+    "$("$GB"clip clip=0.5 "$WORK/cap_in.rsf" "$WORK/cap_out.rsf" pack=y >/dev/null 2>&1; \
+       test -e "$WORK/cap_out.rsf" && echo present || echo absent)"
+# a binary that cannot be created: one header, then none.
+mkdir -p "$WORK/nobin.rsf@"
+check "a binary that cannot be created is a refusal" "1" \
+    "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
+check "and its header is removed" "absent" \
+    "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# in reports a truncated packed file as truncated, not as present by
+# construction, whenever the stream can be measured.
+check "in reports a truncated packed file" "1" \
+    "$("$GB"in "$WORK/trunc_half.rsf" 2>&1 >/dev/null | grep -c 'the packed binary holds 99')"
+check "in exits nonzero on it" "1" \
+    "$("$GB"in "$WORK/trunc_half.rsf" >/dev/null 2>&1; echo $?)"
+check "in still reads a whole packed file" "0" \
+    "$("$GB"in "$WORK/trunc_full.rsf" >/dev/null 2>&1; echo $?)"
+
+# dd, cp, noise, mask, put and scale read until zero: a short pipe was
+# success under a header declaring more, and a long one (extra bytes
+# on the stream, or a doubled binary) was written whole under the
+# copied shape. both are held to the header now, through a pipe, and
+# a refusal leaves nothing.
+"$GB"spike n1=64 pack=y > "$WORK/rz_full.rsf"
+head -c 200 "$WORK/rz_full.rsf" > "$WORK/rz_short.rsf"
+"$GB"spike n1=16 pack=y > "$WORK/rz_long.rsf"
+head -c 128 /dev/zero >> "$WORK/rz_long.rsf"
+for t in dd cp noise mask put scale scale_axis; do
+    case $t in
+        dd)         cmd="$GB"dd; args="type=int" ;;
+        mask)       cmd="$GB"mask; args="min=0" ;;
+        put)        cmd="$GB"put; args="label1=x" ;;
+        scale)      cmd="$GB"scale; args="dscale=2" ;;
+        scale_axis) cmd="$GB"scale; args="axis=1" ;;
+        *)          cmd="$GB"$t; args="" ;;
+    esac
+    check "$t refuses a short pipe" "1" \
+        "$(cat "$WORK/rz_short.rsf" | $cmd $args - pack=y -o "$WORK/rz_$t.rsf" 2>&1 >/dev/null | grep -c 'ended early')"
+    check "$t left nothing from it" "absent" \
+        "$(test -e "$WORK/rz_$t.rsf" && echo present || echo absent)"
+    check "$t refuses a long pipe" "1" \
+        "$(cat "$WORK/rz_long.rsf" | $cmd $args - pack=y -o "$WORK/rz_$t.rsf" 2>&1 >/dev/null | grep -c 'holds more than the header declares')"
+    check "$t still copies a whole pipe" "64" \
+        "$(cat "$WORK/rz_full.rsf" | $cmd $args - | "$GB"attr want=total)"
+done
+check "dd through a redirect exits nonzero on a short pipe" "1" \
+    "$(cat "$WORK/rz_short.rsf" | "$GB"dd type=int > "$WORK/rz_redir.rsf" 2>/dev/null; echo $?)"
+check "and leaves nothing" "absent" \
+    "$(test -e "$WORK/rz_redir.rsf" && echo present || echo absent)"
+
+# a shape whose product overflows int64 is a refusal before the output
+# exists, not a header the reader computes as -1 over whatever was
+# written; a grown axis past INT_MAX likewise; an empty axis keeps its
+# place through window, and stack over one is refused.
+check "spike refuses an overflowing shape" "1" \
+    "$("$GB"spike n1=1 n2=65536 n3=65536 n4=65536 n5=65536 "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
+check "spike wrote nothing from it" "absent" \
+    "$(test -e "$WORK/ovf.rsf" && echo present || echo absent)"
+check "math refuses an overflowing shape" "1" \
+    "$("$GB"math n1=1 n2=65536 n3=65536 n4=65536 n5=65536 result=1 "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
+check "pad refuses an overflowing shape" "1" \
+    "$("$GB"spike n1=1 n2=1 n3=1 n4=1 n5=1 | "$GB"pad end2=65535 end3=65535 end4=65535 end5=65535 \
+       -o "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
+check "pad wrote nothing from it" "absent" \
+    "$(test -e "$WORK/ovf.rsf" && echo present || echo absent)"
+printf 'n1=8\nn2=0\nn3=2\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" > "$WORK/empty2.rsf"
+check "window keeps an empty axis in its place" "n1=2 n2=0 n3=2" \
+    "$("$GB"window f1=1 n1=2 < "$WORK/empty2.rsf" | "$GB"in | grep -o 'n[0-9]=[0-9]*' | tr '\n' ' ' | sed 's/ $//')"
+check "and declares the zero elements the binary holds" "1" \
+    "$("$GB"window f1=1 n1=2 < "$WORK/empty2.rsf" | "$GB"in | grep -c '0 elements 0 bytes')"
+check "stack refuses an empty axis" "1" \
+    "$("$GB"stack axis=2 < "$WORK/empty2.rsf" 2>&1 >/dev/null | grep -c 'holds no samples to stack')"
+# two headers over pipes that cannot be measured, so the grown axis is
+# computed before any byte is read.
+mkfifo "$WORK/big1" "$WORK/big2"
+big_hdr() { printf 'n1=1\nn2=1500000000\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP"; }
+big_hdr > "$WORK/big1" &
+big_hdr > "$WORK/big2" &
+check "cat refuses a grown axis past the int limit" "1" \
+    "$("$GB"cat axis=2 "$WORK/big1" "$WORK/big2" -o "$WORK/big_out.rsf" 2>&1 >/dev/null | grep -c 'past the int limit')"
+wait
+big_hdr > "$WORK/big1" &
+big_hdr > "$WORK/big2" &
+check "interleave refuses a grown axis past the int limit" "1" \
+    "$("$GB"interleave axis=2 "$WORK/big1" "$WORK/big2" -o "$WORK/big_out.rsf" 2>&1 >/dev/null | grep -c 'past the int limit')"
+wait
+check "neither wrote anything" "absent" \
+    "$(test -e "$WORK/big_out.rsf" && echo present || echo absent)"
+
+# the grammar's gaps: help= ran the tool and stamped help:y, --pack y
+# wrote a file named y, a third positional was ignored, +5 was an int,
+# and a file whose name starts with two dashes could not be named.
+check "help=y prints the help like --help" "0" \
+    "$("$GB"spike n1=5 help=y >/dev/null 2>&1; echo $?)"
+check "and it is the help" "1" \
+    "$("$GB"spike n1=5 help=y 2>&1 >/dev/null | grep -c '^usage:')"
+check "verbose=y is not stamped into provenance" "0" \
+    "$("$GB"spike n1=5 verbose=y | grep -a '^# spike' | grep -c 'verbose')"
+check "--pack y is pack=y" 'in="stdin"' \
+    "$(cd "$WORK" && "$GB"spike n1=5 --pack y > pack_y.rsf && "$GB"in pack_y.rsf | grep -o 'in="stdin"')"
+check "and names no file y" "absent" \
+    "$(test -e "$WORK/y" && echo present || echo absent)"
+check "a third positional is refused" "1" \
+    "$("$GB"mask min=0 "$WORK/a.rsf" "$WORK/pos_o.rsf" "$WORK/never_read.rsf" 2>&1 >/dev/null \
+       | grep -c 'expected input and output, got 3 positionals')"
+check "and nothing was written" "absent" \
+    "$(test -e "$WORK/pos_o.rsf" && echo present || echo absent)"
+check "a generator refuses a second positional" "1" \
+    "$("$GB"spike n1=5 "$WORK/pos_g.rsf" "$WORK/pos_g2.rsf" 2>&1 >/dev/null \
+       | grep -c 'expected an output, got 2 positionals')"
+check "an int refuses +5" "1" \
+    "$("$GB"window n1=+2 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'not an integer')"
+check "a bool refuses yellow" "1" \
+    "$("$GB"spike n1=5 pack=yellow 2>&1 >/dev/null | grep -c 'not y or n')"
+check "a bool takes True" "0" \
+    "$("$GB"spike n1=5 pack=True >/dev/null 2>&1; echo $?)"
+"$GB"spike n1=4 pack=y > "$WORK/--odd.rsf"
+check "a bare -- ends the options" "0" \
+    "$(cd "$WORK" && "$GB"in -- --odd.rsf >/dev/null 2>&1; echo $?)"
+
+# the expression parser recurses per parenthesis and unary sign; a
+# formula nested past its cap is refused with a sentence instead of
+# overflowing the stack.
+deep_parens=$(awk 'BEGIN { for (i = 0; i < 30000; i++) printf "("; printf "1"; for (i = 0; i < 30000; i++) printf ")" }')
+deep_minus=$(awk 'BEGIN { for (i = 0; i < 60000; i++) printf "-"; printf "input" }')
+check "math refuses a formula nested past the cap" "1" \
+    "$("$GB"math result="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+check "math refuses a chain of unary signs past the cap" "1" \
+    "$("$GB"math result="$deep_minus" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+check "a formula nested under the cap still runs" "6" \
+    "$("$GB"math result="$(awk 'BEGIN { for (i = 0; i < 60; i++) printf "("; printf "input"; for (i = 0; i < 60; i++) printf ")" }')" < "$WORK/a.rsf" | "$GB"attr want=max)"
+check "headermath refuses the same" "1" \
+    "$("$GB"headermath expr="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+
+# pad's beg+n+end wrapped in int; it is refused past the int limit.
+check "pad refuses padding past the int limit" "1" \
+    "$("$GB"pad end1=2147483647 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'past the int limit')"
+check "pad refuses n1out past the int limit by the same rule" "1" \
+    "$("$GB"pad beg1=2147483647 n1out=2147483647 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'holds less than the axis')"
+
+# a link named after a tool that does not exist names itself, not
+# its first argument.
+ln -sf "$GB" "$WORK/${PREFIX}nosuchtool"
+check "a stale link names the missing tool" "1" \
+    "$("$WORK/${PREFIX}nosuchtool" n1=5 2>&1 >/dev/null | grep -c "no tool named 'nosuchtool'")"
+
+# a string value is one line: a newline in label1= wrote a header
+# whose rest bound as keys (n1=1 for an n1=4 file), the separator one
+# that ended early. both are refused before any output exists.
+check "put refuses a newline in a value" "1" \
+    "$("$GB"put label1="$(printf 'a\nn1=1\nb')" "$WORK/a.rsf" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
+check "put wrote nothing from it" "absent" \
+    "$(test -e "$WORK/nl.rsf" && echo present || echo absent)"
+check "put refuses the separator in a value" "1" \
+    "$("$GB"put label1="a${SEP}b" "$WORK/a.rsf" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
+check "spike refuses a newline in a label" "1" \
+    "$("$GB"spike n1=5 label1="$(printf 'a\nb')" "$WORK/nl.rsf" 2>&1 >/dev/null | grep -c 'one line')"
+
+# a coordinate window on an axis with d=0 was silently ignored, a
+# min1=nan zeroed or kept the whole axis, and a bound far past the
+# axis turned into an index by an undefined cast that x86-64 and arm64
+# answer differently. refused, refused, and saturated.
+for t in window cut; do
+    check "$t refuses min1= on an axis with d1=0" "1" \
+        "$("$GB"spike n1=5 d1=0 | "$GB"$t min1=5 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
+    check "$t refuses max1= on an axis with d1=0" "1" \
+        "$("$GB"spike n1=5 d1=0 | "$GB"$t max1=-1 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
+    check "$t refuses min1=nan" "1" \
+        "$("$GB"$t min1=nan < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'min1=nan is not a coordinate')"
+    check "$t refuses max1=nan" "1" \
+        "$("$GB"$t max1=nan < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'max1=nan is not a coordinate')"
+done
+check "window min1 far past the axis selects nothing" "1" \
+    "$("$GB"window min1=1e308 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'selects nothing')"
+check "window max1 far past the axis keeps it whole" "3" \
+    "$("$GB"window max1=1e308 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+check "window min1 far below the axis keeps it whole" "3" \
+    "$("$GB"window min1=-1e308 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+check "window still honours a coordinate window" "2" \
+    "$("$GB"window min1=-0.5 max1=0 < "$WORK/a.rsf" | "$GB"in | grep -o 'n1=[0-9]*' | sed 's/n1=//')"
+# dd's narrowing saturates: past int it is the limit, nan is 0, and a
+# uchar clamps the same way.
+check "dd type=int saturates a value past int" \
+    "   0:    2147483647  -2147483648            0            3" \
+    "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=1e10,-1e10,nan,3.7 | "$GB"dd type=int | "$GB"disfil)"
+check "dd type=uchar clamps and drops nan" \
+    "   0:           255            0            0            3" \
+    "$("$GB"spike n1=4 nsp=4 k1=1,2,3,4 mag=300,-5,nan,3.7 | "$GB"dd type=uchar | "$GB"disfil)"
+
+# gbin --json is utf-8 whatever bytes a label holds: a latin-1 byte
+# goes out as \u00xx and a utf-8 label passes through.
+printf 'n1=3\nlabel1="\305"\nlabel2="\303\205ngstr\303\266m"\nn2=2\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" \
+    > "$WORK/latin.rsf"
+head -c 24 /dev/zero >> "$WORK/latin.rsf"
+check "gbin --json escapes a latin-1 byte" '\u00c5' \
+    "$("$GB"in --json "$WORK/latin.rsf" | grep -o '\\u00c5')"
+if [ -n "$PY" ]; then
+check "gbin --json parses as json and keeps a utf-8 label" "Å|Ångström" \
+    "$("$GB"in --json "$WORK/latin.rsf" | python3 -c 'import json,sys
+d = json.loads(sys.stdin.buffer.read())
+print(d["axes"][0]["label"] + "|" + d["axes"][1]["label"])')"
+else
+    skips=$((skips + 1))
+fi
+
+# put holds an axis coordinate to a number: d1=abc was written and then
+# silently replaced by the default on every read.
+check "put refuses d1=abc" "1" \
+    "$("$GB"put d1=abc "$WORK/a.rsf" "$WORK/put_abc.rsf" 2>&1 >/dev/null | grep -c 'd1=abc is not a number')"
+check "put refuses o2=nope" "1" \
+    "$("$GB"put o2=nope "$WORK/a.rsf" "$WORK/put_abc.rsf" 2>&1 >/dev/null | grep -c 'o2=nope is not a number')"
+check "put still takes a coordinate" "o1=2.5" \
+    "$("$GB"put o1=2.5 < "$WORK/a.rsf" | grep -a '^o1=')"
+
+# a numeric token above 2^53 is the shortest digits that round-trip,
+# laid out positionally: 1e23 is a 1 and twenty-three zeros, not the
+# exact binary expansion 99999999999999991611392.
+check "a token above 2^53 is its shortest digits" "d1=100000000000000000000000" \
+    "$("$GB"put d1=1e23 < "$WORK/a.rsf" | grep -a '^d1=')"
+check "and 2^53+1 as a float is the double it became" "o1=9007199254740992" \
+    "$("$GB"put o1=9007199254740993.0 < "$WORK/a.rsf" | grep -a '^o1=')"
+check "while an integer token stays exact" "o1=9007199254740993" \
+    "$("$GB"put o1=9007199254740993 < "$WORK/a.rsf" | grep -a '^o1=')"
+
+# a header of many keys costs the key count, not its square (the
+# bound is test_dict's); twenty thousand keys is what fits under the
+# cap with their stamp, and every one comes out.
+many=$(awk 'BEGIN { for (i = 0; i < 20000; i++) printf "k%d=%d ", i, i }')
+check "put with twenty thousand keys writes every one" "20000" \
+    "$("$GB"put $many < "$WORK/a.rsf" | grep -ac '^k[0-9]*=')"
+
+# every number a tool prints goes through the formatter: attr want=max
+# printed 1.23457e+06 for 1234567, and a mem= refusal echoed 1e-05.
+check "attr want=max is positional" "1234567" \
+    "$("$GB"spike n1=6 k1=3 mag=1234567 | "$GB"attr want=max)"
+check "attr want=max keeps every digit" "0.00001234" \
+    "$("$GB"spike n1=6 k1=3 mag=0.00001234 | "$GB"attr want=max)"
+check "attr want=min is positional" "-1234567" \
+    "$("$GB"spike n1=6 k1=3 mag=-1234567 | "$GB"attr want=min)"
+check "a mem= refusal is positional" "1" \
+    "$("$GB"transp mem=-0.00001 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'mem=-0.00001 must be positive')"
+
+# three descriptions the code did not keep: disfil took a negative
+# count as all and a number of 0 as 1, math's x5 on a 2-D frame was
+# silently 0, and scale let dscale= beat rscale= without a word.
+check "disfil refuses a negative count" "1" \
+    "$("$GB"disfil count=-1 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'count=-1 must not be negative')"
+check "disfil refuses number=0" "1" \
+    "$("$GB"disfil number=0 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'number=0 must be positive')"
+check "disfil count=0 still means all" "2" \
+    "$("$GB"disfil count=0 < "$WORK/a.rsf" | wc -l | tr -d ' ')"
+check "math refuses a coordinate past the frame" "1" \
+    "$("$GB"math result='x5+7' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'x5 names axis 5 but the frame has 2')"
+check "math still takes a coordinate the frame has" "2" \
+    "$("$GB"math result='x2' < "$WORK/a.rsf" | "$GB"attr want=max)"
+check "scale refuses dscale= with rscale=" "1" \
+    "$("$GB"scale dscale=2 rscale=3 < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'name one parameter')"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
@@ -588,7 +968,7 @@ check "scale accepts the older spelling" \
 check "scale axis=1 normalizes per trace" \
     "   0:    0.33333334    0.6666667            1    0.6666667    0.8333333" \
     "$("$GB"scale axis=1 < "$WORK/a.rsf" | "$GB"disfil | sed -n 1p)"
-check "scale axis=2 normalizes the pane" "0.166667" \
+check "scale axis=2 normalizes the pane" "0.16666667" \
     "$("$GB"scale axis=2 < "$WORK/a.rsf" | "$GB"attr want=min)"
 check "scale refuses a constant and a normalization together" "1" \
     "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"

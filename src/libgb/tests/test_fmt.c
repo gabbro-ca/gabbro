@@ -25,6 +25,7 @@
  */
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "fmt.h"
 #include "gbtest.h"
@@ -78,6 +79,28 @@ int main(void)
     check_token(1.5e20,  "150000000000000000000");
     check_token(512345.67, "512345.67");
     check_token(4712345.678, "4712345.678");
+
+    /* above 2^53 the shortest digits that round-trip are laid out
+     * positionally, the rest zeros: what python's repr says, and not
+     * the exact binary expansion (99999999999999991611392 for 1e23)
+     * whose trailing digits mean nothing. */
+    check_token(1e23, "100000000000000000000000");
+    check_token(9007199254740993.0, "9007199254740992");
+    check_token(1.2345678901234568e29, "123456789012345680000000000000");
+    check_token(12345678901234567.0, "12345678901234568");
+    check_token(1e16, "10000000000000000");
+    check_token(-1e23, "-100000000000000000000000");
+    {
+        char want[GB_NUM_MAX];
+
+        memset(want, '0', sizeof want);
+        want[0]   = '1';
+        want[1]   = '5';
+        want[301] = '\0';               /* 15 then 299 zeros: 1.5e300 */
+        check_token(1.5e300, want);
+    }
+    check_roundtrip(1e23);
+    check_roundtrip(1.7976931348623157e308);
 
     /* round-tripping at precision 1 lays 100 out as 100, not 1e+02. */
     check_token(100.0,   "100");
@@ -148,8 +171,16 @@ int main(void)
     /* strict parsing: a token must be consumed whole. */
     CHECK_INT(gb_parse_int("42", &iv), 1);
     CHECK_INT(iv, 42);
-    CHECK_INT(gb_parse_int("  -7  ", &iv), 1);
+    CHECK_INT(gb_parse_int("-7", &iv), 1);
     CHECK_INT(iv, -7);
+    /* digits and an optional minus, nothing else: +5 and a padded
+     * token are refused, since a header never carries either and a
+     * parameter that needs either was typed by mistake. */
+    CHECK_INT(gb_parse_int("  -7  ", &iv), 0);
+    CHECK_INT(gb_parse_int("+5", &iv), 0);
+    CHECK_INT(gb_parse_int(" 5", &iv), 0);
+    CHECK_INT(gb_parse_int("5 ", &iv), 0);
+    CHECK_INT(gb_parse_int("-", &iv), 0);
     CHECK_INT(gb_parse_int("42abc", &iv), 0);
     CHECK_INT(gb_parse_int("", &iv), 0);
     CHECK_INT(gb_parse_int("abc", &iv), 0);

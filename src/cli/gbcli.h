@@ -77,13 +77,20 @@ typedef struct {
  *
  * whether an option takes a value: `--json file.rsf` and `--n1 400`
  * look identical, so without the declaration `--json` swallows the
- * filename. a parameter of type bool takes no value; everything else
+ * filename. a parameter of type bool takes no value, unless the next
+ * argument spells a boolean (`--pack y` is pack=y); everything else
  * takes the next argument unless that argument is itself a long
- * option, which is what keeps `--o1 -5` working.
+ * option, which is what keeps `--o1 -5` working. a bare `--` ends the
+ * options: everything after it is a positional.
  *
  * whether an option exists at all: a name in neither the tool's table
  * nor the universal set is a mistake, and saying so beats binding it
- * and failing later with an unrelated message. */
+ * and failing later with an unrelated message.
+ *
+ * a bool is one of y, yes, true, 1, n, no, false, 0, in any case, and
+ * anything else is refused. help=, version=, describe= and verbose=
+ * are the flags in the older spelling: they set the flag and are
+ * never bound as parameters, so nothing stamps them into provenance. */
 int  gbcli_parse(gb_args *a, const struct gb_tool *tool, int argc, char **argv,
                  gb_error *err);
 
@@ -152,6 +159,13 @@ int         gbcli_ninput(const gb_args *a);
  * a tool that takes no positional destination. null means stdout, and
  * so does a literal "-" in any of those places. */
 const char *gbcli_output(const gb_args *a, int pos_idx);
+
+/* a secondary output named by a parameter (detrend trendout=, pickpanel
+ * qout=): its value, held to the same-file rule against every input
+ * and the primary output, or null when the parameter is absent. an
+ * empty value is refused. call it where the parameter is read, before
+ * the primary output opens, so that a refusal leaves nothing behind. */
+const char *gbcli_output_named(const gb_args *a, const char *key);
 
 /* compose and set the output's history line: "# <tool> <version>
  * <params> < <inputs>", every = in a rendered token turned into :

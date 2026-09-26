@@ -234,12 +234,18 @@ def python_writes_c_reads(build, work):
 
 ## ---- neither writes an exponent -----------------------------------------
 
-TOKEN = re.compile(r'^(?:[dno]\d)=(\S+)$', re.M)
+TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
 
 
 def _numeric_tokens(path):
     text = Path(path).read_bytes().split(b'\x0c\x0c\x04', 1)[0]
-    return TOKEN.findall(text.decode('latin-1'))
+    return [v for _k, v in TOKEN.findall(text.decode('latin-1'))]
+
+
+def _axis_tokens(path):
+    '''the axis tokens by key, as the header spells them.'''
+    text = Path(path).read_bytes().split(b'\x0c\x0c\x04', 1)[0]
+    return dict(TOKEN.findall(text.decode('latin-1')))
 
 
 def no_exponent_written(build, work):
@@ -285,6 +291,32 @@ def no_exponent_written(build, work):
     rc, _o, err = run(build, 'window', 'n1=1e2', str(path), str(work / 'no.rsf'))
     check('an int parameter refuses 1e2',
           rc != 0 and 'digits only' in err, err.strip())
+
+    ## above 2^53 both writers lay out the shortest digits that round
+    ## trip and pad with zeros, never the exact binary expansion, so a
+    ## token like 1e23 is the same bytes from either side.
+    big = {'d1': 1e23, 'o1': 9007199254740993.0, 'd2': 1.2345678901234568e29,
+           'o2': 12345678901234567.0}
+    path = work / 'py_big.rsf'
+    with rsf.create(path, axes=[rsf.Axis(3, big['d1'], big['o1'], 't', 's'),
+                                rsf.Axis(2, big['d2'], big['o2'], 'x', 'm')],
+                    pack=True) as w:
+        w.array[:] = 0.0
+    py_toks = _axis_tokens(path)
+    out = work / 'c_big.rsf'
+    rc, _o, err = run(build, 'put', 'd1=1e23', 'o1=9007199254740993.0',
+                      'd2=1.2345678901234568e29', 'o2=12345678901234567.0',
+                      'pack=y', str(path), str(out))
+    check('C accepts the large tokens', rc == 0, err.strip())
+    if rc == 0:
+        c_toks = _axis_tokens(out)
+        for key in big:
+            check(f'both write {key} above 2^53 alike',
+                  c_toks.get(key) == py_toks.get(key) and 'e' not in c_toks.get(key, 'e'),
+                  f'C {c_toks.get(key)} vs py {py_toks.get(key)}')
+            check(f'{key} above 2^53 reads back exactly',
+                  same_num(float(c_toks.get(key, 'nan')), big[key]),
+                  c_toks.get(key))
 
 
 ## ---- direction 3: both read the same file -------------------------------
@@ -340,6 +372,43 @@ def both_read(build, files):
                 agree = ((math.isnan(got) and math.isnan(want)) or
                          abs(got - want) <= 1e-4 * max(1.0, abs(want)))
                 check(f'{name}: mean agrees', agree, f'C {got} vs py {want}')
+
+
+## ---- headers no reader should act on ------------------------------------
+
+## raw bytes, since neither writer would emit them: a negative n, an n
+## that is not a count, a NUL byte inside a value. the C library refuses
+## each at open, by name; python refuses at open or at the first payload
+## read. what matters is that neither side reads a shape from them.
+HOSTILE = {
+    'neg_n.rsf':  b'n1=-20\nn2=6\nesize=4\ndata_format="native_float"\n',
+    'n_abc.rsf':  b'n1=5abc\nn2=6\nesize=4\ndata_format="native_float"\n',
+    'nul.rsf':    b'n1=3\x009\nn2=2\nesize=4\ndata_format="native_float"\n',
+}
+
+
+def write_hostile(outdir):
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    for name, text in HOSTILE.items():
+        (outdir / name).write_bytes(text + b'in="stdin"\n\n\x0c\x0c\x04'
+                                    + np.zeros(120, '<f4').tobytes())
+    return sorted(HOSTILE)
+
+
+def neither_reads(build, files):
+    for path in files:
+        name = Path(path).name
+        rc, _o, err = run(build, 'in', str(path))
+        check(f'{name}: C refuses it', rc != 0, 'C read it')
+        check(f'{name}: C names the cause',
+              'axis 1 has n=' in err or 'NUL byte' in err, err.strip())
+        try:
+            f = gabbro.open(path)
+            check(f'{name}: python refuses it', not payload_ok(f),
+                  'python read it')
+        except Exception:
+            check(f'{name}: python refuses it', True)
 
 
 def load_rsf_io(where):
@@ -462,6 +531,10 @@ def main():
 
     generated = (sorted(str(p) for p in work.glob('*.rsf')) +
                  [str(work / 'synth' / n) for n in names])
+
+    print('== neither reads a hostile header ==')
+    neither_reads(args.build, [str(work / 'hostile' / n)
+                               for n in write_hostile(work / 'hostile')])
 
     corpus = []
     if args.corpus:

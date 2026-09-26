@@ -388,6 +388,7 @@ done:
     if (plan) destroy_rfft_plan(plan);
     gb_close(in, &e);
     gb_close(rf, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("beamsteer", &e);
     gbcli_free(&a);
     return rc;

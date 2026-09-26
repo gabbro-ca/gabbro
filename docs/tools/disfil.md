@@ -11,7 +11,9 @@ gbdisfil < file
 ```
 
 Values are printed in storage order, axis 1 varying fastest,
-each line prefixed with the index of its first element.
+each line prefixed with the index of its first element. A
+negative count and a number below one are refused. The input
+streams block by block; nothing is held whole.
 
 ## Inputs
 
@@ -23,8 +25,8 @@ each line prefixed with the index of its first element.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `number=` | int | `-` | values per line; 5 for real data, 3 for complex |
-| `count=` | int | 0 | stop after this many elements; 0 means all |
+| `number=` | int | `-` | values per line, at least one; 5 for real data, 3 for complex |
+| `count=` | int | 0 | stop after this many elements; 0 means all, and a negative count is refused |
 
 ## Examples
 

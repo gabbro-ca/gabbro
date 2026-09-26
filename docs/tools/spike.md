@@ -13,7 +13,8 @@ gbspike n1=... > out.rsf
 Coincident spikes add. A magnitude or position list shorter
 than nsp repeats its last entry. With every k at 0, which is
 the default, each spike covers the whole cube, so plain
-`gbspike n1=100` is one hundred ones.
+`gbspike n1=100` is one hundred ones. One trace is generated
+at a time; nothing is held whole.
 
 ## Inputs
 

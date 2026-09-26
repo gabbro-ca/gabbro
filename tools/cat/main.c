@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -126,6 +127,12 @@ int gb_tool_cat(int argc, char **argv)
             }
         }
     }
+    if (nsum > INT_MAX) {
+        fprintf(stderr, "cat: axis %d would hold %lld samples, past the "
+                "int limit\n", axis, (long long)nsum);
+        rc = 1;
+        goto done;
+    }
 
     out = gb_open_write(gbcli_output(&a, -1), &e);
     if (out == NULL) { rc = gbcli_fail("cat", &e); goto done; }
@@ -209,6 +216,7 @@ int gb_tool_cat(int argc, char **argv)
 done:
     free(buf);
     for (i = 0; i < nin; i++) if (in[i] != NULL) gb_close(in[i], &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("cat", &e);
     gbcli_free(&a);
     return rc;

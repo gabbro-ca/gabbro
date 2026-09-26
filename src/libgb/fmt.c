@@ -63,26 +63,51 @@ static int fmt_nonfinite(char *buf, size_t cap, double v)
     return (int)n;
 }
 
-/* v laid out positionally with prec significant digits: the decimal
- * exponent comes from %e, and the count of decimals follows from it.
- * a value at or above 10^prec prints every integer digit exactly,
- * which is more digits than prec but never a wrong one. */
+/* v laid out positionally with prec significant digits: the digits
+ * and the decimal exponent come from %e, and the token is those
+ * digits placed about the point, padded with zeros on whichever side
+ * the exponent asks. a value at or above 10^prec is therefore its
+ * prec digits and zeros (1e23 is 1 and twenty-three zeros), never the
+ * exact binary expansion %f would print, which carries digits that
+ * mean nothing and that no other writer emits. */
 static int fmt_positional(char *buf, size_t cap, double v, int prec)
 {
-    char  e[GB_NUM_MAX];
-    char *ep;
-    int   n, ex, dec;
+    char   e[GB_NUM_MAX];
+    char   dig[GB_SIG_MAX + 1];
+    char  *p;
+    size_t len = 0;
+    int    n, ex, nd, i;
 
     n = snprintf(e, sizeof e, "%.*e", prec - 1, v);
     if (n < 0 || (size_t)n >= sizeof e) return -1;
-    ep = strchr(e, 'e');
-    if (ep == NULL) return -1;
-    ex  = atoi(ep + 1);
-    dec = prec - 1 - ex;
-    if (dec < 0) dec = 0;
-    n = snprintf(buf, cap, "%.*f", dec, v);
-    if (n < 0 || (size_t)n >= cap) return -1;
-    return n;
+    p = strchr(e, 'e');
+    if (p == NULL) return -1;
+    ex = atoi(p + 1);
+
+    /* the significant digits, sign and point stripped */
+    nd = 0;
+    for (p = e; *p != 'e'; p++) {
+        if (*p >= '0' && *p <= '9' && nd < GB_SIG_MAX) dig[nd++] = *p;
+    }
+    dig[nd] = '\0';
+
+#define PUT(c) do { if (len + 1 >= cap) return -1; buf[len++] = (c); } while (0)
+    if (v < 0 || (v == 0 && signbit(v))) PUT('-');
+    if (ex < 0) {
+        PUT('0');
+        PUT('.');
+        for (i = 1; i < -ex; i++) PUT('0');
+        for (i = 0; i < nd; i++) PUT(dig[i]);
+    } else {
+        for (i = 0; i <= ex; i++) PUT(i < nd ? dig[i] : '0');
+        if (nd > ex + 1) {
+            PUT('.');
+            for (i = ex + 1; i < nd; i++) PUT(dig[i]);
+        }
+    }
+#undef PUT
+    buf[len] = '\0';
+    return (int)len;
 }
 
 int gb_fmt_double(char *buf, size_t cap, double v)
@@ -150,16 +175,26 @@ static int tail_is_blank(const char *end)
     return 1;
 }
 
+/* an int is digits, with an optional leading minus and nothing else:
+ * no sign of its own for a positive value, no whitespace on either
+ * side, since a token that needs either was typed by mistake and a
+ * header never carries one. */
 int gb_parse_int64(const char *s, int64_t *out)
 {
-    char     *end;
-    long long v;
+    const char *p;
+    char       *end;
+    long long   v;
 
     if (s == NULL || *s == '\0') return 0;
+    p = s + (s[0] == '-' ? 1 : 0);
+    if (*p == '\0') return 0;
+    for (; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') return 0;
+    }
     errno = 0;
     v     = strtoll(s, &end, 10);
-    if (end == s || !tail_is_blank(end)) return 0;
-    if (errno == ERANGE)                 return 0;
+    if (end == s || *end != '\0') return 0;
+    if (errno == ERANGE)          return 0;
     *out = (int64_t)v;
     return 1;
 }

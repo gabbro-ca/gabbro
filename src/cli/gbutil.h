@@ -47,6 +47,14 @@ int gb_copy_meta_skip(const gb_file *in, gb_file *out, const char *prefix,
 /* turn a linear element index into 1-based per-axis indices. */
 void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
 
+/* float to int, the same on every architecture: the fraction is
+ * dropped toward zero, a value past the type's range saturates at its
+ * limit, and NaN is 0. a plain cast leaves the last two undefined,
+ * and x86-64 and arm64 answer them differently, so a golden or a
+ * content-addressed key could not be trusted across the two. */
+int32_t gb_sat_int32(double v);
+uint8_t gb_sat_uchar(double v);
+
 /* the bytes a tool may hold at once, for the tools that would
  * otherwise buffer an input larger than the node: mem= in gigabytes
  * when the user gave one, else 70 percent of the tightest limit the

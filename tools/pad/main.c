@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
  */
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,8 +94,9 @@ int gb_tool_pad(int argc, char **argv)
     /* the whole padding is settled and checked before the output
      * exists, so a refusal leaves nothing behind. */
     for (ax = 1; ax <= nd; ax++) {
-        char bkey[16], ekey[16], okey[16];
-        int  end;
+        char    bkey[16], ekey[16], okey[16];
+        int     end;
+        int64_t sum;                    /* beg + n + end, past int */
 
         snprintf(bkey, sizeof bkey, "beg%d",  ax);
         snprintf(ekey, sizeof ekey, "end%d",  ax);
@@ -108,20 +110,21 @@ int gb_tool_pad(int argc, char **argv)
             rc = 1;
             goto done;
         }
+        sum = (int64_t)beg[ax] + nin[ax] + end;
         if (gbcli_has(&a, okey)) {
             int total = gbcli_int(&a, okey, 0);
 
             if (gbcli_has(&a, ekey)) {
-                if (total != beg[ax] + nin[ax] + end) {
+                if (total != sum) {
                     fprintf(stderr,
-                            "pad: %s=%d disagrees with beg+n+end=%d\n",
-                            okey, total, beg[ax] + nin[ax] + end);
+                            "pad: %s=%d disagrees with beg+n+end=%lld\n",
+                            okey, total, (long long)sum);
                     rc = 1;
                     goto done;
                 }
             } else {
-                end = total - beg[ax] - nin[ax];
-                if (end < 0) {
+                sum = (int64_t)total;
+                if (sum - beg[ax] - nin[ax] < 0) {
                     fprintf(stderr,
                             "pad: %s=%d holds less than the axis; pad "
                             "never removes anything\n", okey, total);
@@ -130,7 +133,19 @@ int gb_tool_pad(int argc, char **argv)
                 }
             }
         }
-        nout[ax] = beg[ax] + nin[ax] + end;
+        if (sum > INT_MAX) {
+            fprintf(stderr, "pad: axis %d would hold %lld samples, past "
+                    "the int limit\n", ax, (long long)sum);
+            rc = 1;
+            goto done;
+        }
+        nout[ax] = (int)sum;
+    }
+    if (gb_shape_size(nout + 1, nd) < 0) {
+        fprintf(stderr, "pad: the padded shape n1*..*n%d overflows int64\n",
+                nd);
+        rc = 1;
+        goto done;
     }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
@@ -209,6 +224,7 @@ int gb_tool_pad(int argc, char **argv)
 done:
     free(row);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("pad", &e);
     gbcli_free(&a);
     return rc;

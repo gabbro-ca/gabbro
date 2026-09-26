@@ -183,6 +183,12 @@ int gb_tool_math(int argc, char **argv)
             }
             n[ax] = oax[ax].n;
         }
+        if (gb_shape_size(n + 1, nd) < 0) {
+            fprintf(stderr, "math: the product n1*..*n%d overflows int64\n",
+                    nd);
+            rc = 1;
+            goto done;
+        }
     } else {
         in = gb_open_read(gbcli_input(&a, 0), &e);
         if (in == NULL) { rc = gbcli_fail("math", &e); goto done; }
@@ -197,6 +203,17 @@ int gb_tool_math(int argc, char **argv)
         for (ax = 1; ax <= nd; ax++) {
             oax[ax] = gb_axis_get(in, ax);
             n[ax]   = oax[ax].n;
+        }
+    }
+
+    /* a coordinate names an axis the frame has, or it is a mistake:
+     * x5 on a 2-D frame was silently 0. */
+    for (i = 0; i < m.nvars; i++) {
+        if (vm[i].kind == V_COORD && vm[i].axis > nd) {
+            fprintf(stderr, "math: x%d names axis %d but the frame has %d\n",
+                    vm[i].axis, vm[i].axis, nd);
+            rc = 1;
+            goto done;
         }
     }
 
@@ -341,6 +358,7 @@ done:
     gb_close(in, &e);
     for (i = 0; i < GB_EXPR_MAXVARS; i++)
         if (vf[i] != NULL) gb_close(vf[i], &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("math", &e);
     gbcli_free(&a);
     return rc;

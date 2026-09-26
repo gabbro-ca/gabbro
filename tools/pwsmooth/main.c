@@ -323,6 +323,7 @@ done:
     free(wsum);
     gb_close(in, &e);
     gb_close(df, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("pwsmooth", &e);
     gbcli_free(&a);
     return rc;

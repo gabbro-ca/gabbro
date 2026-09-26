@@ -205,13 +205,15 @@ int gb_tool_window(int argc, char **argv)
 
     /* squeezing moves every length-1 axis behind the others, axes
      * keeping their order otherwise. the binary does not care: a
-     * length-1 axis contributes nothing to the linearization. */
+     * length-1 axis contributes nothing to the linearization. an
+     * empty axis (n = 0) is not length 1 and keeps its place, so the
+     * header still declares the zero elements the binary holds. */
     nu = 0;
     if (gbcli_bool(&a, "squeeze", 1)) {
         int fell_back = 0;
 
         for (ax = 1; ax <= nd; ax++)
-            if (oax[ax].n > 1) {
+            if (oax[ax].n != 1) {
                 if (gb_axis_set(out, ++nu, oax[ax], &e) != 0) {
                     rc = gbcli_fail("window", &e);
                     goto done;
@@ -303,6 +305,7 @@ done:
     free(rname);
     free(ridx);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("window", &e);
     gbcli_free(&a);
     return rc;

@@ -16,7 +16,8 @@ converted cube; docs/specs/chunkstore-v1.md): the report then
 adds the chunk grid, the codecs, and the bytes actually stored,
 in the same layout, and --json carries the keys and the history.
 Describing a store needs a python3 with numpy and zarr on PATH;
-rsf files need nothing.
+rsf files need nothing. Only the header is read; the binary is
+measured, never loaded.
 
 ## Inputs
 

@@ -1,5 +1,7 @@
 # Getting started
 
+Updated 2026-09-26 03:45 MDT
+
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
 Coming from Madagascar, also read `m8r-differences.md`.
@@ -408,5 +410,9 @@ window outside the input, a shape mismatch between inputs, a value
 that is not what its parameter declares (`n1=10.5`, `n1=1e2`), an
 output that
 names an input, or a reshape that changes the element count is an
-error before any output exists, not a corrupt file after. If a tool says "run dd
+error before any output exists, not a corrupt file after. A refusal
+that can only be found once the output is open (a pipe that ends
+early, a header that would pass the 1 MiB cap, a side output that
+cannot be created) removes the output again, so a nonzero exit never
+leaves a plausible file behind. If a tool says "run dd
 first", it wants float data: `gbdd type=float < in.rsf | ...`.

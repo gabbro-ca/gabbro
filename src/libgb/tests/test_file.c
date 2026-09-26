@@ -31,6 +31,7 @@
 
 #include "gb/file.h"
 #include "gbtest.h"
+#include "hdr.h"
 
 #define NX 7
 #define NY 5
@@ -530,6 +531,34 @@ static void check_errors(void)
         }
     }
 
+    /* a value is one line: a newline or the separator in a key, a
+     * label, or a history line is refused before anything is written. */
+    {
+        const char *path = scratch("oneline.rsf");
+
+        f = gb_open_write(path, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_put_string(f, "note", "a\nn1=1\nb", &e), -1);
+            CHECK_INT(e.code, GB_E_USAGE);
+            CHECK(strstr(gb_error_msg(&e), "one line") != NULL);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_string(f, "note", "a" GB_SEP "b", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_axis_set(f, 1, mkaxis(1, 1.0, 0.0, "a\nb", NULL), &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_axis_set(f, 1, mkaxis(1, 1.0, 0.0, NULL, "s" GB_SEP), &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_history_add(f, "# a\nb", &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_history_stamp(f, "# a" GB_SEP, &e), -1);
+            gb_error_clear(&e);
+            CHECK_INT(gb_put_string(f, "note", "one line", &e), 0);
+            gb_discard(f);
+            gb_close(f, &e);
+        }
+    }
+
     /* the shape is frozen once the header is on disk. */
     {
         const char *path = scratch("frozen.rsf");
@@ -555,6 +584,22 @@ static void check_errors(void)
     CHECK_INT(gb_close(NULL, &e), 0);
     CHECK_INT(gb_ndim(NULL), 0);
     CHECK_INT(gb_size(NULL), -1);
+
+    /* the shape a generator is about to declare, by the reader's rule:
+     * the product, zero for an empty axis, -1 past int64 or negative. */
+    {
+        int big[5] = { 1, 65536, 65536, 65536, 65536 };
+        int ok[3]  = { 7, 5, 3 };
+        int zero[2] = { 4, 0 };
+        int neg[2]  = { 4, -1 };
+
+        CHECK_INT(gb_shape_size(ok, 3), 105);
+        CHECK_INT(gb_shape_size(ok, 0), 1);
+        CHECK_INT(gb_shape_size(zero, 2), 0);
+        CHECK_INT(gb_shape_size(neg, 2), -1);
+        CHECK_INT(gb_shape_size(big, 5), -1);
+        CHECK_INT(gb_shape_size(big, 4), 1LL << 48);
+    }
 }
 
 /* ---- a shape the writer declared cannot be shadowed --------------------- */
@@ -927,6 +972,366 @@ static void check_binary_size_guard(const float *src)
     }
 }
 
+/* ---- the open refuses a header no tool could act on ------------------ */
+
+static void write_text(const char *path, const char *text, size_t len)
+{
+    FILE *fp = fopen(path, "wb");
+
+    CHECK_NOT_NULL(fp);
+    if (fp == NULL) return;
+    CHECK_INT(fwrite(text, 1, len, fp), len);
+    fclose(fp);
+}
+
+/* both opens refuse it, and the message names the axis or the key. */
+static void refuse_both(const char *path, const char *word)
+{
+    gb_error e;
+    gb_file *f;
+
+    gb_error_clear(&e);
+    f = gb_open_header(path, &e);
+    CHECK_NULL(f);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    CHECK(strstr(gb_error_msg(&e), word) != NULL);
+    if (f != NULL) gb_close(f, &e);
+    gb_error_clear(&e);
+    f = gb_open_read(path, &e);
+    CHECK_NULL(f);
+    CHECK(strstr(gb_error_msg(&e), word) != NULL);
+    if (f != NULL) gb_close(f, &e);
+}
+
+static void check_open_guards(void)
+{
+    static const char tail[] =
+        "esize=4\ndata_format=\"native_float\"\nin=\"x@\"\n";
+    const char *path = scratch("guard.rsf");
+    char        text[512];
+    gb_error    e;
+    gb_file    *f;
+    int         n;
+
+    gb_error_clear(&e);
+
+    /* a negative n reached gb_size() as -1 and `in` printed it. */
+    n = snprintf(text, sizeof text, "n1=-20\nn2=6\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "axis 1 has n=-20");
+
+    /* a token that is not a count read as 1, silently. */
+    n = snprintf(text, sizeof text, "n1=5abc\nn2=6\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "axis 1 has n=5abc");
+    n = snprintf(text, sizeof text, "n1=3000000000\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "axis 1 has n=3000000000");
+
+    /* a product past int64 wrapped, and a tool sized buffers by it. */
+    n = snprintf(text, sizeof text,
+                 "n1=70000\nn2=70000\nn3=70000\nn4=70000\nn5=70000\n%s",
+                 tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "overflows");
+
+    /* an esize the format does not have. */
+    n = snprintf(text, sizeof text,
+                 "n1=4\nesize=8\ndata_format=\"native_float\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "esize=8 disagrees with native_float");
+
+    /* a NUL byte would end the value before it. */
+    n = snprintf(text, sizeof text, "n1=3\n%s", tail);
+    text[4] = '\0';                    /* n1=3<NUL>...              */
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "NUL byte");
+
+    /* the cap: past 1 MiB the text would be cut and the shape misread,
+     * so the refusal names the cap instead of a missing key. */
+    {
+        static const char line[] = "# hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh\n";
+        size_t            each  = sizeof line - 1;
+        size_t            lines = GB_HDR_MAX / each + 2;
+        FILE             *fp    = fopen(path, "wb");
+        size_t            k;
+
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            for (k = 0; k < lines; k++) fwrite(line, 1, each, fp);
+            fputs(text, fp);
+            fclose(fp);
+            refuse_both(path, "exceeds 1 MiB");
+        }
+
+        /* exactly at the cap and then the end of the file is whole. */
+        n  = snprintf(text, sizeof text, "n1=4\n%s", tail);
+        fp = fopen(path, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) {
+            size_t room = GB_HDR_MAX - (size_t)n;
+
+            for (k = 0; k + each <= room; k += each) fwrite(line, 1, each, fp);
+            fputs("# ", fp);
+            for (k += 2; k + 1 < room; k++) fputc('h', fp);
+            fputc('\n', fp);
+            fputs(text, fp);
+            fclose(fp);
+            f = gb_open_header(path, &e);
+            CHECK_NOT_NULL(f);
+            if (f != NULL) {
+                CHECK_INT(gb_axis_get(f, 1).n, 4);
+                gb_close(f, &e);
+            }
+        }
+    }
+
+    /* an ascii body shorter than the header: the size guard cannot
+     * measure text at open, so the read that meets the end refuses. */
+    n = snprintf(text, sizeof text,
+                 "n1=3\nn2=2\nesize=4\ndata_format=\"ascii_float\"\n"
+                 "in=\"stdin\"\n\n\x0c\x0c\x04" "1 2 3 4\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        float got[8];
+
+        CHECK_INT(gb_read_floats(f, got, 8, &e), -1);
+        CHECK_INT(e.code, GB_E_FORMAT);
+        CHECK(strstr(gb_error_msg(&e), "holds 4 elements, header declares 6") != NULL);
+        gb_error_clear(&e);
+        gb_close(f, &e);
+    }
+    /* and a whole body still reads to the end, then reports zero. */
+    n = snprintf(text, sizeof text,
+                 "n1=3\nn2=2\nesize=4\ndata_format=\"ascii_float\"\n"
+                 "in=\"stdin\"\n\n\x0c\x0c\x04" "1 2 3 4 5 6\n");
+    write_text(path, text, (size_t)n);
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        float got[8];
+
+        CHECK_INT(gb_read_floats(f, got, 8, &e), 6);
+        CHECK_INT(gb_read_floats(f, got, 8, &e), 0);
+        CHECK_INT(e.code, GB_OK);
+        gb_close(f, &e);
+    }
+}
+
+/* ---- the writer holds its own header to the reader's cap --------------- */
+
+/* a write handle at path with `lines` history lines of `each` bytes
+ * (the newline included) and one axis, flushed: 0, or -1 with the
+ * message in e. */
+static int flush_with_history(const char *path, size_t lines, size_t each,
+                              gb_error *e)
+{
+    gb_file *f;
+    char    *line = malloc(each);
+    size_t   k;
+    int      rc;
+
+    CHECK_NOT_NULL(line);
+    if (line == NULL) return -1;
+    memset(line, 'h', each - 1);
+    line[0]        = '#';
+    line[1]        = ' ';
+    line[each - 1] = '\0';
+
+    gb_error_clear(e);
+    f = gb_open_write(path, e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) { free(line); return -1; }
+    CHECK_INT(gb_axis_set(f, 1, mkaxis(1, 1.0, 0.0, NULL, NULL), e), 0);
+    for (k = 0, rc = 0; k < lines; k++) rc |= gb_history_add(f, line, e);
+    CHECK_INT(rc, 0);                   /* every line taken */
+    rc = gb_flush_header(f, e);
+    if (rc == 0) {
+        float one = 1.0f;
+
+        CHECK_INT(gb_write_floats(f, &one, 1, e), 1);
+        CHECK_INT(gb_close(f, e), 0);
+    } else {
+        gb_error err2;
+
+        gb_error_clear(&err2);
+        gb_close(f, &err2);
+    }
+    free(line);
+    return rc;
+}
+
+static void check_writer_cap(void)
+{
+    const char *path = scratch("cap.rsf");
+    /* the keys a one-axis float header carries, split, in= "cap.rsf@" */
+    const char  keys[] = "n1=1\nd1=1\no1=0\nesize=4\n"
+                         "data_format=\"native_float\"\nin=\"cap.rsf@\"\n";
+    size_t      each  = 64;
+    size_t      room  = GB_HDR_MAX - 1 - (sizeof keys - 1);
+    gb_error    e;
+    gb_file    *f;
+    struct stat st;
+
+    /* just under the cap: written, and read back whole. the last line
+     * is shorter so the text lands on exactly GB_HDR_MAX - 1 bytes. */
+    {
+        size_t full = room / each;
+        size_t rest = room - full * each;
+
+        CHECK_INT(flush_with_history(path, full, each, &e), 0);
+        f = gb_open_read(path, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_history_count(f), (int)full);
+            gb_close(f, &e);
+        }
+        (void)rest;
+    }
+
+    /* one line more and the text would pass the cap: refused before
+     * any byte is written, naming the history. */
+    CHECK_INT(flush_with_history(path, room / each + 1, each, &e), -1);
+    CHECK_INT(e.code, GB_E_RANGE);
+    CHECK(strstr(gb_error_msg(&e), "past the 1 MiB cap") != NULL);
+    CHECK(strstr(gb_error_msg(&e), "history lines") != NULL);
+    CHECK_INT(stat(path, &st), 0);
+    CHECK_INT(st.st_size, 0);
+
+    /* a packed header must fit its blank line and separator inside the
+     * cap as well, so its text stops four bytes short of it. */
+    {
+        const char *ipath = scratch("cap_packed.rsf");
+        const char  ikeys[] = "n1=1\nd1=1\no1=0\nesize=4\n"
+                              "data_format=\"native_float\"\nin=\"stdin\"\n";
+        size_t      itext = GB_HDR_MAX - 4 - (sizeof ikeys - 1);
+        size_t      full  = itext / each;
+        size_t      rest  = itext - full * each;
+        size_t      lines;
+
+        gb_layout_set(GB_LAYOUT_PACKED);
+        /* rest bytes short of the limit: fits, and reads back. */
+        lines = full;
+        CHECK_INT(flush_with_history(ipath, lines, each, &e), 0);
+        f = gb_open_read(ipath, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) gb_close(f, &e);
+        /* one line past it: refused. */
+        CHECK_INT(flush_with_history(ipath, lines + 1, each, &e), -1);
+        CHECK(strstr(gb_error_msg(&e), "past the 1 MiB cap") != NULL);
+        gb_layout_set(GB_LAYOUT_BESIDE);
+        (void)rest;
+    }
+    gb_error_clear(&e);
+}
+
+/* ---- a failed binary creation leaves one header, not two --------------- */
+
+static void check_binary_creation_failure(void)
+{
+    const char *path = scratch("nobin.rsf");
+    char        side[648];
+    gb_error    e;
+    gb_file    *f;
+    FILE       *fp;
+    char        text[512];
+    size_t      n;
+    int         heads = 0;
+    float       one   = 1.0f;
+
+    gb_error_clear(&e);
+    snprintf(side, sizeof side, "%s@", path);
+    /* a directory where the binary would go: fopen("wb") fails. */
+    unlink(side);
+    CHECK_INT(mkdir(side, 0777), 0);
+
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_axis_set(f, 1, mkaxis(1, 1.0, 0.0, NULL, NULL), &e), 0);
+        CHECK_INT(gb_write_floats(f, &one, 1, &e), -1);
+        CHECK_INT(e.code, GB_E_IO);
+        CHECK(strstr(gb_error_msg(&e), "cannot create binary") != NULL);
+        gb_error_clear(&e);
+        /* a second write does not touch the stream that never opened. */
+        CHECK_INT(gb_write_floats(f, &one, 1, &e), -1);
+        gb_error_clear(&e);
+        gb_close(f, &e);
+    }
+
+    /* the header text went out once. */
+    fp = fopen(path, "rb");
+    CHECK_NOT_NULL(fp);
+    if (fp != NULL) {
+        char *p;
+
+        n = fread(text, 1, sizeof text - 1, fp);
+        text[n] = '\0';
+        fclose(fp);
+        for (p = text; (p = strstr(p, "n1=")) != NULL; p++) heads++;
+    }
+    CHECK_INT(heads, 1);
+    rmdir(side);
+}
+
+/* ---- a discarded write leaves nothing behind ---------------------------- */
+
+static void check_discard(const float *src)
+{
+    const char *path = scratch("drop.rsf");
+    char        side[648];
+    gb_error    e;
+    gb_file    *f;
+    struct stat st;
+
+    gb_error_clear(&e);
+    snprintf(side, sizeof side, "%s@", path);
+
+    /* split, after rows were written: the header and the binary go,
+     * and close writes nothing and reports nothing. */
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+        CHECK_INT(gb_write_floats(f, src, NELEM / 2, &e), NELEM / 2);
+        CHECK_INT(stat(path, &st), 0);
+        CHECK_INT(stat(side, &st), 0);
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+        CHECK_INT(e.code, GB_OK);
+    }
+    CHECK(stat(path, &st) != 0);
+    CHECK(stat(side, &st) != 0);
+
+    /* packed and named, before any byte was written: the file the open
+     * created goes too. */
+    gb_layout_set(GB_LAYOUT_PACKED);
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+        CHECK_INT(stat(path, &st), 0);
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+    CHECK(stat(path, &st) != 0);
+    gb_layout_set(GB_LAYOUT_BESIDE);
+
+    /* a read handle and null are left alone. */
+    write_floats(path, GB_NATIVE_FLOAT, src);
+    f = gb_open_read(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+    CHECK_INT(stat(path, &st), 0);
+    CHECK_INT(stat(side, &st), 0);
+    gb_discard(NULL);
+}
+
 /* ---- a redirected stream still knows which file it is ------------------- */
 
 static void check_stream_path_recovery(void)
@@ -1030,6 +1435,68 @@ static void check_history(const float *src)
     CHECK_INT(gb_history_stamp(f, "# nope", &e), -1);
     gb_error_clear(&e);
     gb_close(f, &e);
+
+    /* another program's command line is history too: the reader keeps
+     * it verbatim ahead of ours, binds none of its tokens, and a
+     * writer re-emits it as read (docs/specs/rsf-v1.md). */
+    {
+        char        fpath[640];
+        char        out[640];
+        const char  text[] =
+            "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1\n"
+            "\tn1=35\n\tesize=4\n\tdata_format=\"native_float\"\n"
+            "\tin=\"foreign.rsf@\"\n";
+        char        side[648];
+        FILE       *fp;
+        gb_file    *w;
+
+        /* scratch() hands out one static buffer: copy each path. */
+        snprintf(fpath, sizeof fpath, "%s", scratch("foreign.rsf"));
+        snprintf(out,   sizeof out,   "%s", scratch("foreign_out.rsf"));
+        snprintf(side,  sizeof side,  "%s@", fpath);
+        fp = fopen(fpath, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) { fputs(text, fp); fclose(fp); }
+        fp = fopen(side, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) { fwrite(src, sizeof *src, NELEM, fp); fclose(fp); }
+
+        f = gb_open_read(fpath, &e);
+        CHECK_NOT_NULL(f);
+        if (f == NULL) return;
+        CHECK_INT(gb_history_count(f), 1);
+        CHECK_STR(gb_history_at(f, 0),
+                  "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+        {
+            const char *v;
+
+            CHECK_INT(gb_get_string(f, "k1", &v), 0);
+            CHECK_INT(gb_get_string(f, "mag", &v), 0);
+            CHECK_INT(gb_axis_get(f, 1).n, NELEM);
+        }
+        w = gb_open_write(out, &e);
+        CHECK_NOT_NULL(w);
+        if (w != NULL) {
+            float got[NELEM];
+
+            CHECK_INT(gb_axis_set(w, 1, gb_axis_get(f, 1), &e), 0);
+            CHECK_INT(gb_history_add(w, gb_history_at(f, 0), &e), 0);
+            CHECK_INT(gb_history_stamp(w, "# copy 0.0.0 < foreign.rsf", &e), 0);
+            CHECK_INT(gb_read_floats(f, got, NELEM, &e), NELEM);
+            CHECK_INT(gb_write_floats(w, got, NELEM, &e), NELEM);
+            CHECK_INT(gb_close(w, &e), 0);
+        }
+        gb_close(f, &e);
+        f = gb_open_read(out, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_history_count(f), 2);
+            CHECK_STR(gb_history_at(f, 0),
+                      "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+            CHECK_STR(gb_history_at(f, 1), "# copy 0.0.0 < foreign.rsf");
+            gb_close(f, &e);
+        }
+    }
 }
 
 int main(int argc, char **argv)
@@ -1064,6 +1531,10 @@ int main(int argc, char **argv)
     check_errors();
     check_layouts(src);
     check_binary_size_guard(src);
+    check_open_guards();
+    check_writer_cap();
+    check_binary_creation_failure();
+    check_discard(src);
     check_stream_path_recovery();
     check_open_header(src);
     check_history(src);

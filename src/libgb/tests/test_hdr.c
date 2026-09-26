@@ -104,13 +104,38 @@ int main(void)
     CHECK_NULL(gb_dict_get(&d, "n1"));
     CHECK_STR(gb_dict_get(&d, "n2"), "5");
 
-    /* an identifier that is not followed by '=' is prose. */
-    parse("input n1=3\n");
+    /* a line that opens with prose and carries a token after it is
+     * another program's command line, a history line: kept verbatim
+     * by the reader and none of its tokens binds. a line that opens
+     * with a binding binds every token, a tab before it or not. */
+    parse("input n1=3\n\tn2=5\n");
     CHECK_NULL(gb_dict_get(&d, "input"));
-    CHECK_STR(gb_dict_get(&d, "n1"), "3");
+    CHECK_NULL(gb_dict_get(&d, "n1"));
+    CHECK_STR(gb_dict_get(&d, "n2"), "5");
+    parse("sfspike n1=10 k1=2 mag=3 : someone@somewhere Mon Jan 1\n"
+          "\tn1=10\n");
+    CHECK_NULL(gb_dict_get(&d, "k1"));
+    CHECK_NULL(gb_dict_get(&d, "mag"));
+    CHECK_STR(gb_dict_get(&d, "n1"), "10");
+    CHECK_INT(gb_dict_count(&d), 1);
+    CHECK_INT(gb_hdr_line_kind("sfspike n1=10 k1=2", 18), GB_LINE_HISTORY);
+    CHECK_INT(gb_hdr_line_kind("# spike 0.0.0 n1:5", 18), GB_LINE_HISTORY);
+    CHECK_INT(gb_hdr_line_kind("\tn1=10 n2=3", 11), GB_LINE_KEYS);
+    CHECK_INT(gb_hdr_line_kind("n1 = 10", 7), GB_LINE_KEYS);
+    CHECK_INT(gb_hdr_line_kind("made on a tuesday", 17), GB_LINE_PROSE);
+    CHECK_INT(gb_hdr_line_kind("", 0), GB_LINE_PROSE);
 
     parse("");
     CHECK_INT(gb_dict_count(&d), 0);
+
+    /* a value is one line: a newline would bind the rest as keys, and
+     * the separator would end the header early. */
+    CHECK_INT(gb_hdr_value_ok("Two Way Time"), 1);
+    CHECK_INT(gb_hdr_value_ok(""), 1);
+    CHECK_INT(gb_hdr_value_ok("a\nn1=1\nb"), 0);
+    CHECK_INT(gb_hdr_value_ok("a" GB_SEP "b"), 0);
+    CHECK_INT(gb_hdr_value_ok("a\x0cb"), 1);
+    CHECK_INT(gb_hdr_value_ok(NULL), 0);
 
     /* the writer escapes exactly what the reader unescapes, so a value
      * carrying both a quote and a backslash survives a full trip out

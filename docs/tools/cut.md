@@ -13,7 +13,9 @@ gbcut min1=0.2 max1=0.4 < in.rsf > out.rsf
 The complement of window: the same selection, erased in
 place of extracted, the shape and header untouched. An
 element is zeroed only where every axis selects it.
-Float data only; run dd first for anything else.
+Float data only; run dd first for anything else. A bound that
+is not a number, or on an axis whose d is 0, is refused. The
+input streams one row of axis 1 at a time.
 
 ## Inputs
 

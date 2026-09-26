@@ -413,6 +413,7 @@ done:
     if (cplan) destroy_cfft_plan(cplan);
     if (rplan) destroy_rfft_plan(rplan);
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("deburst", &e);
     gbcli_free(&a);
     return rc;

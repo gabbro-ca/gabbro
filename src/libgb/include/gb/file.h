@@ -83,7 +83,12 @@ typedef struct {
  * from the same stream when a header/binary separator is present.
  * a measurable binary whose size disagrees with what the header
  * declares fails the open with GB_E_FORMAT; an unmeasurable one (a
- * pipe) is accepted and a shortfall surfaces as a short read. */
+ * pipe) is accepted and a shortfall surfaces as a short read, or, for
+ * ascii, as a GB_E_FORMAT error from the read that meets the end.
+ * refused at open, by name, on a pipe as on a file: an n that is
+ * negative or not a count, a shape whose product overflows int64, an
+ * esize that disagrees with the format's width, a NUL byte in the
+ * header, and a header past the 1 MiB cap. */
 gb_file *gb_open_read (const char *path, gb_error *err);
 
 /* the same, but the binary is never opened. the shape, the format,
@@ -130,11 +135,25 @@ const char *gb_open_note(const gb_file *f);
 gb_file *gb_open_write(const char *path, gb_error *err);
 
 /* flush a pending write header. called implicitly by the first write.
- * after this point the axes, format, and keys are frozen. */
+ * after this point the axes, format, and keys are frozen. the text is
+ * composed whole and held to the reader's 1 MiB cap before a byte of
+ * it is written (a packed header must fit its separator inside the
+ * cap too); past it the flush fails with GB_E_RANGE naming the
+ * history that took the room, and nothing is written. */
 int gb_flush_header(gb_file *f, gb_error *err);
 
+/* abandon a write: the header file (a named output, or the file behind
+ * a redirected stdout) and the planned binary (mirror or beside) are
+ * unlinked, and gb_close then writes nothing. a tool calls it on every
+ * failure after gb_open_write, so that a refusal after the output was
+ * opened (an input that ends early, a side output that cannot be
+ * created) leaves no plausible file behind. a pipe has nothing to
+ * unlink. a read handle, or null, is left alone. */
+void gb_discard(gb_file *f);
+
 /* finishes any pending write, closes owned streams, frees the handle.
- * returns -1 if a final flush failed, but frees the handle either way. */
+ * returns -1 if a final flush failed, but frees the handle either way.
+ * a discarded handle flushes nothing and returns 0. */
 int gb_close(gb_file *f, gb_error *err);
 
 /* ---- shape and format ----------------------------------------------- */
@@ -147,6 +166,13 @@ int       gb_format_set(gb_file *f, gb_format fmt, gb_error *err);
 size_t    gb_esize     (const gb_file *f);
 int64_t   gb_size      (const gb_file *f);          /* product of every n */
 int64_t   gb_leftsize  (const gb_file *f, int i);   /* product of n_{i+1..ndim} */
+
+/* the element count of a shape a tool is about to declare, by the
+ * reader's rule: the product of n[0..nd-1], or -1 when any n is
+ * negative or the product overflows int64. a generator asks this
+ * before gb_open_write, so an overflowing shape is a refusal and not
+ * a header the reader computes as -1 over whatever was written. */
+int64_t   gb_shape_size(const int *n, int nd);
 
 const char *gb_format_name (gb_format fmt);
 gb_format   gb_format_parse(const char *name);      /* GB_FORMAT_UNKNOWN if unrecognized */

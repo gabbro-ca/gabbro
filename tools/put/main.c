@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fmt.h"
 #include "gb/file.h"
 #include "gbcli.h"
 #include "gbutil.h"
@@ -59,7 +60,8 @@ int gb_tool_put(int argc, char **argv)
     gb_file    *in  = NULL;
     gb_file    *out = NULL;
     int         i, ax;
-    int64_t     total;
+    int64_t     total, left;
+    ssize_t     got;
     int         rc = 0;
 
     gb_error_clear(&e);
@@ -92,11 +94,22 @@ int gb_tool_put(int argc, char **argv)
      * the input's on each axis. */
     for (i = 0; i < gb_dict_count(&a.opt); i++) {
         const char *key = gb_dict_key_at(&a.opt, i);
+        const char *val = gb_dict_val_at(&a.opt, i);
+        double      dv;
 
         if (reserved(key)) {
             fprintf(stderr,
                     "put: %s describes the binary; dd changes that\n",
                     key);
+            rc = 1;
+            goto done;
+        }
+        /* d<k> and o<k> are the axis coordinates every reader parses
+         * as numbers; a value that is not one would be written and
+         * then silently replaced by the default on every read. */
+        if ((key[0] == 'd' || key[0] == 'o') && key[1] >= '1' &&
+            key[1] <= '9' && key[2] == '\0' && !gb_parse_double(val, &dv)) {
+            fprintf(stderr, "put: %s=%s is not a number\n", key, val);
             rc = 1;
             goto done;
         }
@@ -169,34 +182,63 @@ int gb_tool_put(int argc, char **argv)
         }
     }
 
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream and a long one are both
+     * found here, and neither is passed through under the declared
+     * shape. */
     if (gb_format_get(in) == GB_ASCII_FLOAT) {
-        for (;;) {
-            float   buf[4096];
-            ssize_t got = gb_read_floats(in, buf, 4096, &e);
+        float buf[4096];
 
-            if (got < 0)  { rc = gbcli_fail("put", &e); goto done; }
-            if (got == 0) break;
+        left = gb_size(in);
+        while (left > 0) {
+            size_t want = left > 4096 ? 4096 : (size_t)left;
+
+            got = gb_read_floats(in, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("put", &e); goto done; }
+            if ((size_t)got < want) {
+                fprintf(stderr, "put: the input ended early\n");
+                rc = 1;
+                goto done;
+            }
             if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
                 rc = gbcli_fail("put", &e);
                 goto done;
             }
+            left -= got;
         }
+        got = gb_read_floats(in, buf, 1, &e);
     } else {
-        for (;;) {
-            unsigned char buf[CHUNK];
-            ssize_t       got = gb_read_raw(in, buf, sizeof buf, &e);
+        unsigned char buf[CHUNK];
 
-            if (got < 0)  { rc = gbcli_fail("put", &e); goto done; }
-            if (got == 0) break;
+        left = gb_size(in) * (int64_t)gb_esize(in);
+        while (left > 0) {
+            size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+            got = gb_read_raw(in, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("put", &e); goto done; }
+            if ((size_t)got < want) {
+                fprintf(stderr, "put: the input ended early\n");
+                rc = 1;
+                goto done;
+            }
             if (gb_write_raw(out, buf, (size_t)got, &e) < 0) {
                 rc = gbcli_fail("put", &e);
                 goto done;
             }
+            left -= got;
         }
+        got = gb_read_raw(in, buf, 1, &e);
+    }
+    if (got < 0) { rc = gbcli_fail("put", &e); goto done; }
+    if (got > 0) {
+        fprintf(stderr, "put: the input holds more than the header declares\n");
+        rc = 1;
+        goto done;
     }
 
 done:
     gb_close(in, &e);
+    if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("put", &e);
     gbcli_free(&a);
     return rc;

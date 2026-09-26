@@ -66,9 +66,10 @@ def main():
     dst = e.path('clip.rsf')
     rc, _, err = e.run([e.gb('clip'), 'clip=0.5', src, dst, 'pack=y'])
     rc2, out2, err2 = e.run([e.gb('in'), dst])
+    size = common.os.path.getsize(dst) if common.os.path.exists(dst) else 'no'
     bad += common.verdict(ok_in and rc == 0 and rc2 != 0,
                           f'clip on a {HDR_MAX - 1}-byte header: rc={rc}, its output is '
-                          f'{common.os.path.getsize(dst)} bytes and in says '
+                          f'{size} bytes and in says '
                           f'{common.first_line(err2)!r} (rc={rc2})')
 
     return 1 if bad else 0

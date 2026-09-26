@@ -169,7 +169,7 @@ int gb_tool_eventmask(int argc, char **argv)
     ramp  = gbcli_float(&a, "ramp", 10.0);
     len   = gbcli_int  (&a, "len",  150);
     rect  = gbcli_int  (&a, "rect", 1);
-    mpath = gbcli_str  (&a, "maskout", NULL);
+    mpath = gbcli_output_named(&a, "maskout");
 
     if (!(pct > 0.0 && pct < 100.0)) {
         char b1[GB_NUM_MAX];
@@ -358,6 +358,7 @@ done:
     free(pfx);
     if (plan) destroy_cfft_plan(plan);
     gb_close(in, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(mout); }
     gb_close(mout, &e);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("eventmask", &e);
     gbcli_free(&a);

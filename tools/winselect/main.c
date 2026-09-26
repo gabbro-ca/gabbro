@@ -170,8 +170,8 @@ int gb_tool_winselect(int argc, char **argv)
     budget = gbcli_mem_budget(&a, "winselect");
     if (budget < 0) { gbcli_free(&a); return 1; }
     keep  = gbcli_float(&a, "keep", 60.0);
-    kpath = gbcli_str  (&a, "keepout", NULL);
-    rpath = gbcli_str  (&a, "rmsout",  NULL);
+    kpath = gbcli_output_named(&a, "keepout");
+    rpath = gbcli_output_named(&a, "rmsout");
     stat  = gbcli_str  (&a, "stat",    "rms");
     dpath = gbcli_str  (&a, "drop",    NULL);
     lta   = gbcli_int  (&a, "lta",     120);
@@ -473,6 +473,7 @@ done:
     free(dropi);
     if (spill != NULL) fclose(spill);
     gb_close(in, &e);
+    if (rc != 0) { gb_discard(out); gb_discard(rout); gb_discard(kout); }
     gb_close(rout, &e);
     gb_close(kout, &e);
     gb_close(df, &e);

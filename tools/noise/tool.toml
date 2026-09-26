@@ -36,7 +36,8 @@ reproducing an experiment needs only the seed. No seed=
 means seed=0, every time, never the clock: two runs without
 a seed are identical, so give each realisation its own
 (seed=1, seed=2, ...). Float data only; run dd first for
-anything else.
+anything else. The input streams block by block; nothing is
+held whole.
 """
 
 [[input]]
