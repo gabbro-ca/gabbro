@@ -648,6 +648,41 @@ def main():
           p.stderr)
     check('a finished run leaves no lock', not lock.exists())
 
+    ## two runs racing on a dead lock (review 2026-09-26, 1.8): each
+    ## reads the dead holder, and with unlink-then-link each linked its
+    ## own after the other's unlink, two holders. the window is widened
+    ## by a sleep inside _dead and nothing else is patched.
+    race = (
+        "import os, sys, time\n"
+        "sys.path.insert(0, sys.argv[2])\n"
+        "from gabbro.flow import lock\n"
+        "real = lock.RunLock._dead\n"
+        "def slow(self, holder):\n"
+        "    r = real(self, holder)\n"
+        "    time.sleep(1.0)\n"
+        "    return r\n"
+        "lock.RunLock._dead = slow\n"
+        "rl = lock.RunLock(sys.argv[1], 'run', argv=[])\n"
+        "try:\n"
+        "    rl.acquire()\n"
+        "    print('held', os.getpid(), flush=True)\n"
+        "    time.sleep(2.0)\n"
+        "    rl.release()\n"
+        "except lock.LockHeld:\n"
+        "    print('refused', os.getpid())\n")
+    hold(dead.pid)
+    pydir = str(Path(__file__).resolve().parents[2] / 'python')
+    procs = [subprocess.Popen([sys.executable, '-B', '-c', race,
+                               str(work / '.gabbro'), pydir],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              text=True, env=dict(env, PYTHONPATH=pydir))
+             for _ in range(2)]
+    outs = [q.communicate()[0].strip() for q in procs]
+    check('two runs racing on a dead lock leave exactly one holder',
+          sorted(o.split()[0] for o in outs) == ['held', 'refused'],
+          repr(outs))
+    check('the race leaves no lock behind', not lock.exists())
+
     hold(dead.pid, where='elsewhere.example')
     p = run('run', expect=2)
     check('a lock from another host is honoured',

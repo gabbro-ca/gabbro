@@ -88,13 +88,9 @@ class RunLock:
                 try:
                     os.link(tmp, self.path)
                 except FileExistsError:
-                    holder = self._holder()
+                    holder, ino = self._holder()
                     if attempt == 0 and self._dead(holder):
-                        print(f'note: {self.path} was left by pid '
-                              f'{holder["pid"]} on {holder["host"]}, '
-                              f'which is no longer running; taking over',
-                              file=sys.stderr)
-                        self.path.unlink(missing_ok=True)
+                        self._take_over(holder, ino)
                         continue
                     raise LockHeld(self._message(holder))
                 self.held = True
@@ -107,7 +103,37 @@ class RunLock:
             if signal.getsignal(signal.SIGTERM) == signal.SIG_DFL:
                 self._prev = signal.signal(signal.SIGTERM, _terminate)
             return
-        raise LockHeld(self._message(self._holder()))
+        raise LockHeld(self._message(self._holder()[0]))
+
+    def _take_over(self, holder, ino):
+        '''move a dead holder's lock out of the way. two runs that both
+        read the dead pid would each unlink and each link, the second
+        unlink removing the first's fresh lock, and both would hold
+        the flow (review 2026-09-26, 1.8). a rename is atomic and
+        succeeds for one of them: the other finds the name gone, and
+        its link then either takes the free name or meets the
+        winner's live lock. the file moved is checked by inode
+        against the one whose pid was read; a newer lock linked in
+        between is put back and left to the second attempt.'''
+        stale = self.path.with_name(f'{LOCK}.stale.{os.getpid()}')
+        try:
+            os.rename(self.path, stale)
+        except FileNotFoundError:
+            return
+        try:
+            moved = os.stat(stale).st_ino == ino
+        except OSError:
+            moved = False
+        if moved:
+            print(f'note: {self.path} was left by pid {holder["pid"]} on '
+                  f'{holder["host"]}, which is no longer running; taking '
+                  f'over', file=sys.stderr)
+        else:
+            try:
+                os.link(stale, self.path)
+            except FileExistsError:
+                pass
+        stale.unlink(missing_ok=True)
 
     def release(self):
         if not self.held:
@@ -119,15 +145,21 @@ class RunLock:
         self.path.unlink(missing_ok=True)
 
     def _holder(self):
+        '''who holds the lock, and the inode of the file that says so,
+        read together so a takeover can tell the file it read from
+        one linked since.'''
         try:
-            d = json.loads(self.path.read_text())
+            with open(self.path) as f:
+                text = f.read()
+                ino  = os.fstat(f.fileno()).st_ino
+            d = json.loads(text)
             return {'host':    str(d.get('host', '?')),
                     'pid':     int(d['pid']),
                     'started': str(d.get('started', '?')),
-                    'command': str(d.get('command', '?'))}
+                    'command': str(d.get('command', '?'))}, ino
         except (OSError, ValueError, KeyError, TypeError):
             return {'host': '?', 'pid': None, 'started': '?',
-                    'command': '?'}
+                    'command': '?'}, None
 
     def _dead(self, holder):
         '''only a pid on this host can be checked; anywhere else, and
