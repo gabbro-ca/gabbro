@@ -1,0 +1,74 @@
+## the reproducible examples, nightly (PLAN.md sect. 7.5.5): every
+## flow under examples/ is built from a clean checkout on each of the
+## project's self-hosted toolchains, run in a copy, held to its own
+## check.py, planned idle, and rerun apart under gb repro, which must
+## reproduce every output bit for bit. the c-core job of ci.yml runs
+## the same gate on every push; this runs it on a schedule as well,
+## so an example that stops reproducing is found in a week with no
+## pushes, and the step summary keeps each night's timings.
+##
+## the runner labels, the checkout, and the python idioms are
+## ci.yml's: one leg per toolchain, pinned by label, and setup-python
+## only on a github-hosted fallback.
+
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  examples:
+    name: example flows (${{ matrix.leg }})
+    runs-on: ${{ matrix.labels }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg:    ubuntu24
+            labels: [self-hosted, ubuntu24]
+          - leg:    rocky9
+            labels: [self-hosted, rocky9]
+          - leg:    rhel8
+            labels: [self-hosted, rhel8]
+          - leg:    macos
+            labels: [self-hosted, macOS]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      - name: build the tools
+        run: make tools
+
+      ## the examples read their outputs with numpy and draw with
+      ## matplotlib; without either the gate skips out loud, so both
+      ## are installed here and the gate never skips.
+      - name: install numpy and matplotlib
+        run: python3 -m pip install --quiet numpy matplotlib
+
+      - name: the gates can fail
+        run: python3 -B scripts/test_examples.py --build build-make --self-test
+
+      - name: every example flow runs, checks its claim, and reproduces
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 -B scripts/test_examples.py --build build-make \
+              --flows examples | tee "$RUNNER_TEMP/flows.txt"
+
+      - name: record the night's timings
+        if: always()
+        shell: bash
+        run: |
+          { echo '### example flows (scripts/test_examples.py --flows examples)';
+            echo '```'; cat "$RUNNER_TEMP/flows.txt" 2>/dev/null || true;
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"

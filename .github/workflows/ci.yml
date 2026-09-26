@@ -314,6 +314,16 @@ jobs:
       - name: every documented example runs and prints what it says
         run: python3 -B scripts/test_examples.py --build build-make
 
+      ## the reproducible examples (PLAN sect. 7.5.5): each flow under
+      ## examples/ runs in a copy, holds its outputs to its own
+      ## check.py, plans idle, and reproduces bit for bit under gb
+      ## repro. the self-test first proves both gates can fail. about
+      ## 25 s in all; nightly.yml runs the same gate on a schedule.
+      - name: every example flow runs, checks its claim, and reproduces
+        run: |
+          python3 -B scripts/test_examples.py --build build-make --self-test
+          python3 -B scripts/test_examples.py --build build-make --flows examples
+
       - name: install hypothesis
         run: python3 -m pip install --quiet hypothesis
 
