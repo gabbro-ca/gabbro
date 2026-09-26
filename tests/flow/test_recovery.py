@@ -200,6 +200,36 @@ def main():
     check('the packed header is untouched', spikes.exists()
           and b'in="stdin"' in spikes.read_bytes())
 
+    ## a header the library reads is a header the walk reads (review
+    ## 2026-09-26, 1.5): in= on a line with other keys, and in= in
+    ## single quotes, both open with gbattr and are both in place,
+    ## not unreadable and not detached, which --remove would delete.
+    for label, name, rewrite in (
+            ('mid-line', 'one.rsf',
+             lambda ls: [' '.join(l for l in ls if not l.startswith('#'))]),
+            ('single-quoted', 'two.rsf',
+             lambda ls: [l.replace('in="', "in='").replace('@"', "@'")
+                         for l in ls])):
+        hdr = work / name
+        tool('spike', 'n1=10', 'pack=n', out=hdr)
+        hdr.write_text('\n'.join(rewrite(hdr.read_text().splitlines()))
+                       + '\n')
+        p = run('attr', str(hdr))
+        check(f'a header with {label} in= opens', p.returncode == 0, p.stderr)
+        p = run('orphans')
+        line = next((l for l in p.stdout.splitlines() if name in l), '')
+        check(f'a header with {label} in= is in place',
+              'stale' in p.stdout and '0 stale' in p.stdout
+              and not line.startswith(('unreadable', 'detached')),
+              p.stdout)
+        p = run('orphans', '--remove')
+        check(f'--remove leaves a header with {label} in= its binary',
+              'removed 0 stale' in p.stdout and len(binaries()) == 1,
+              p.stdout)
+        hdr.unlink()
+        run('orphans', '--remove')
+    check('the in= parsing headers are cleared away', not binaries())
+
     ## what is under the root and should not be: a header is work in
     ## scratch (misplaced), anything else is not gabbro's (foreign).
     ## neither is ever removed.

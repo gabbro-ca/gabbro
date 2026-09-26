@@ -124,16 +124,27 @@ def rsf_binary(path):
         return None
     if not (_N1_KEY.search(text) and _FMT_KEY.search(text)):
         return None
-    hits = _IN_KEY.findall(text)
-    if not hits:
-        return None
-    val = hits[-1]              # history accumulates; last binding wins
-    if val[:1] in ('"', "'") and val[-1:] == val[:1]:
-        val = val[1:-1]
-    if val == 'stdin' or val == '':
+    val = in_value(text)
+    if val is None or val == 'stdin' or val == '':
         return None
     q = Path(val)
     return q if q.is_absolute() else p.parent / q
+
+
+def in_value(text):
+    '''the in= binding of a header's text, unquoted, or None when it
+    binds none: anywhere on a line, double- or single-quoted or bare,
+    the last binding winning as history accumulates. the one parser
+    for the key (rsf_binary) and for gb orphans (datapath), so the
+    two never disagree about which binary a header names (review
+    2026-09-26, 1.5).'''
+    hits = _IN_KEY.findall(text)
+    if not hits:
+        return None
+    val = hits[-1]
+    if val[:1] in ('"', "'") and val[-1:] == val[:1]:
+        val = val[1:-1]
+    return val
 
 
 class Cache:

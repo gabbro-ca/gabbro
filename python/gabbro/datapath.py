@@ -86,19 +86,19 @@ def invert(binary, root):
 
 
 def _in_value(header):
-    '''the in= of a header, or None when unreadable.'''
+    '''the in= of a header, or None when unreadable or unbound. the
+    parser is the key's (flow.cache.in_value): mid-line and
+    single-quoted bindings the library reads are read here too, so a
+    live binary is never reported detached (review 2026-09-26, 1.5).
+    imported on the call, since the flow package imports this one.'''
+    from .flow.cache import in_value
     try:
         with open(header, 'rb') as f:
             head = f.read(1 << 20).split(b'\x0c\x0c\x04', 1)[0]
         text = head.decode('ascii')
     except (OSError, UnicodeDecodeError):
         return None
-    val = None
-    for line in text.splitlines():
-        line = line.strip()
-        if line.startswith('in='):
-            val = line[3:].strip().strip('"')
-    return val
+    return in_value(text)
 
 
 def _claimant(binary, hdir, memo):
