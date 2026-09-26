@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 11:26 MDT
+Updated 2026-09-26 12:18 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -556,7 +556,7 @@ peak 3.0 a
 <!-- expect: report will rebuild because: -->
 <!-- expect:   tool changed -->
 <!-- expect: reached and not followed, the environment (installed packages, the standard library, gabbro): -->
-<!-- expect: /pathlib.py -->
+<!-- expect: /pathlib -->
 <!-- expect: peak 3.0 a -->
 
 The parameters of an action are keyed as the python values the
