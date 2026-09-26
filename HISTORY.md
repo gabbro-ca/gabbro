@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3ec8daa` (2026-09-26) Merge adr-0049-rename: norm=whiten, as ruled
 - `4593d0f` (2026-09-26) docs: ADR 0049 records the rename of norm=coherency to norm=whiten, as ruled
 - `fd86940` (2026-09-26) docs: passive main green on the card; the H5 cause and fix recorded
 - `2ee9144` (2026-09-26) Merge ruling-32: sign-off on merges, no AI co-authors, and --help, as ruled
