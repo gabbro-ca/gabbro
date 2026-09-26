@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `12387fb` (2026-09-26) docs: the triage records ruling 5's streaming rewrites landed
 - `d931cd0` (2026-09-26) Merge stream-tools: clip, gain, agc, eventmask and deburst stream (ruling 5)
 - `e687dc5` (2026-09-26) deburst: stream a block of traces instead of holding the cube (T10, ruling 5)
 - `00909c6` (2026-09-26) eventmask: stream a window at a time, a file read twice (T10, ruling 5)
