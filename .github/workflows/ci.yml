@@ -29,6 +29,9 @@ concurrency:
 on:
   push:
     branches: [main]
+    ## tags run too, for the release gate below: a tagged release must
+    ## not carry the temporary CLAUDE.md files (PLAN.md phase 10).
+    tags: ['v*']
     paths-ignore:
       - 'docs/**'
       - '*.md'
@@ -54,6 +57,13 @@ jobs:
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
+
+      ## PLAN.md phase 10: CLAUDE.md is a private working aid for agent
+      ## sessions and must not survive into a tagged release. tags only,
+      ## so it stays out of the way on main.
+      - name: no temporary CLAUDE.md in a release (PLAN sect. phase 10)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test ! -e CLAUDE.md
 
       - name: check hardcoded project name (§2.4 gate 9b)
         run: python3 scripts/check_hardcoded_name.py
