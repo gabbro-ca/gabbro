@@ -89,10 +89,13 @@ static void running_median(const double *v, int n, int r, double *out,
     int i, k;
 
     for (i = 0; i < n; i++) {
-        int lo = i - r + 1 < 0 ? 0 : i - r + 1;
-        int hi = i + r - 1 > n - 1 ? n - 1 : i + r - 1;
-        int m  = hi - lo + 1;
+        int64_t lo = (int64_t)i - r + 1;
+        int64_t hi = (int64_t)i + r - 1;
+        int     m;
 
+        if (lo < 0)     lo = 0;
+        if (hi > n - 1) hi = n - 1;
+        m = (int)(hi - lo + 1);
         for (k = 0; k < m; k++) scratch[k] = v[lo + k];
         qsort(scratch, (size_t)m, sizeof *scratch, cmp_double);
         out[i] = m % 2 ? scratch[m / 2]
@@ -292,13 +295,13 @@ int gb_tool_deburst(int argc, char **argv)
     }
     if (!local) rect = 0;
 
-    if (pct <= 0.0 || pct >= 100.0) {
+    if (!(pct > 0.0 && pct < 100.0)) {
         fprintf(stderr, "deburst: pct=%g must lie strictly between 0 and "
                 "100\n", pct);
         rc = 1;
         goto done;
     }
-    if (has_thr && thr < 0.0) {
+    if (has_thr && !(thr >= 0.0)) {
         fprintf(stderr, "deburst: thresh=%g must not be negative\n", thr);
         rc = 1;
         goto done;
@@ -308,7 +311,7 @@ int gb_tool_deburst(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    if (tol < 0.0) {
+    if (!(tol >= 0.0)) {
         fprintf(stderr, "deburst: tol=%g must not be negative\n", tol);
         rc = 1;
         goto done;

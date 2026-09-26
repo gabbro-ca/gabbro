@@ -162,13 +162,13 @@ int gb_tool_eventmask(int argc, char **argv)
     rect  = gbcli_int  (&a, "rect", 1);
     mpath = gbcli_str  (&a, "maskout", NULL);
 
-    if (pct <= 0.0 || pct >= 100.0) {
+    if (!(pct > 0.0 && pct < 100.0)) {
         fprintf(stderr, "eventmask: pct=%g must lie strictly between 0 "
                 "and 100; pct=0 would mask nothing\n", pct);
         rc = 1;
         goto done;
     }
-    if (ramp < 0.0 || pct + ramp >= 100.0) {
+    if (!(ramp >= 0.0 && pct + ramp < 100.0)) {
         fprintf(stderr, "eventmask: ramp=%g must not be negative and "
                 "pct+ramp=%g must stay below 100\n", ramp, pct + ramp);
         rc = 1;

@@ -1610,6 +1610,12 @@ refuses "eventmask refuses len=2147483647" "eventmask: len=2147483647 tapers 429
     "$WORK/win8.rsf" eventmask len=2147483647 pct=25 ramp=0
 refuses "eventmask refuses rect=2147483647" "eventmask: rect=2147483647 puts a 4294967293-sample box" \
     "$WORK/win8.rsf" eventmask len=0 rect=2147483647 pct=25 ramp=0
+# a nan percent passes "at or below 0 or at or above 100" and would
+# index the sorted excess; the range tests are written to fail it.
+refuses "eventmask refuses pct=nan" "eventmask: pct=nan must lie strictly between 0 and 100" \
+    "$WORK/win8.rsf" eventmask len=0 pct=nan ramp=0
+refuses "eventmask refuses ramp=nan" "eventmask: ramp=nan must not be negative" \
+    "$WORK/win8.rsf" eventmask len=0 pct=25 ramp=nan
 
 # ---- winselect -----------------------------------------------------
 # windows of rms 1, 2, 3: the 50th percentile is 2, so two survive; an
@@ -1689,6 +1695,10 @@ check "deburst refuses a missing domain" "1" \
     "$("$GB"spike n1=5 k1=3 | "$GB"deburst > /dev/null 2>&1; echo $?)"
 check "deburst refuses an unknown domain" "1" \
     "$("$GB"spike n1=5 k1=3 | "$GB"deburst domain=lag > /dev/null 2>&1; echo $?)"
+refuses "deburst refuses pct=nan in the time domain" "deburst: pct=nan must lie strictly between 0 and 100" \
+    "$WORK/win8.rsf" deburst domain=time pct=nan
+refuses "deburst refuses pct=nan in the frequency domain" "deburst: pct=nan must lie strictly between 0 and 100" \
+    "$WORK/win8.rsf" deburst domain=freq pct=nan
 
 # ---- psd -----------------------------------------------------------
 # a spike's spectrum is flat: 2 d1/n1 per bin, half at bin 0 (and at
