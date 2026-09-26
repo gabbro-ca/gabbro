@@ -1085,6 +1085,48 @@ def a28_unfoldable_value_refused(eng, root):
                   f'that keys by its address', critical=True)
 
 
+def a29_edges_by_normalised_path(eng, root):
+    '''the producer names `work/b.rsf`, the consumer `work/./b.rsf`:
+    one file, two spellings (review 2026-09-25, 2.5). matched by
+    string, the consumer's input has no producer, the pool runs both
+    at once, and the consumer reads a file that is not there yet or
+    is stale. the edge must hold: the consumer rebuilds with its
+    producer, why walks to it, and a pooled run works.'''
+    flow = _steady(eng, root)
+    root = Path(root)
+    flow2 = eng.new_flow(root / '.flow')
+    flow2.tool(ToolInfo(name='filt', tool_id='filt@1',
+                        binary=str(root / 'bin' / 'gbfilt')))
+    flow2.tool(ToolInfo(name='stk', tool_id='stk@1',
+                        binary=str(root / 'bin' / 'gbstk')))
+    flow2.add(Task(name='t1', tool='filt',
+                   inputs=[str(root / 'raw' / 'seed.rsf')],
+                   output=str(root / 'work' / 'b.rsf'),
+                   params={'a': 1}, action=act('filt')))
+    flow2.add(Task(name='t2', tool='stk',
+                   inputs=[f'{root}/work/./b.rsf'],
+                   output=f'{root}/work/../work/c.rsf',
+                   params={}, action=act('stk')))
+    write_pair(root / 'raw' / 'seed.rsf', bytes(range(63, -1, -1)))
+    r = _cmp('a29 edges matched by normalised path', eng.plan_set(flow2),
+             {'t1', 't2'})
+    if not r.passed:
+        return r
+    why = eng.why(flow2, 't2')
+    if 'upstream t1' not in why:
+        return Result(r.name, False, f'why does not see the producer: '
+                                     f'{why!r}')
+    try:
+        flow2.run(jobs=2)
+    except Exception as exc:                                  # noqa: BLE001
+        return Result(r.name, False, f'a pooled run died: '
+                                     f'{type(exc).__name__}: {exc}')
+    want = b'stk' + _digest_of(root, 'work/b.rsf', {})
+    ok   = read_binary(root / 'work' / 'c.rsf') == want
+    return Result(r.name, ok, '' if ok else 'the consumer read a stale '
+                                            'producer output', critical=not ok)
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -1127,4 +1169,5 @@ ALL = [
     a26_function_defaults,
     a27_params_through_the_encoder,
     a28_unfoldable_value_refused,
+    a29_edges_by_normalised_path,
 ]

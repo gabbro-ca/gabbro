@@ -1,6 +1,6 @@
 # Flow engine perturbation suite
 
-Updated 2026-09-26 04:55 MDT
+Updated 2026-09-26 05:25 MDT
 
 The Phase 3 exit criterion from `PLAN.md` sect. 8, written as an
 executable specification **before** the engine it judges. The engine is
@@ -168,6 +168,10 @@ an unlucky filesystem or a hostile user would:
   which is refused at plan time with a sentence naming it. One
   encoder, `keys.canonical`, folds every value the key sees, and
   the walk follows code found inside a value.
+- **a29** an edge matched by the file, not its spelling (external
+  review 2026-09-25, 2.5): the producer names `work/b.rsf`, the
+  consumer `work/./b.rsf`; the consumer rebuilds with its producer,
+  `why` walks to it, and a pooled run reads a finished output.
 
 Unlike `scenarios.py`, this suite imports the shipped engine directly:
 the attacks aim at binary semantics and the sqlite file itself, which

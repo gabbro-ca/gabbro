@@ -49,7 +49,7 @@ from pathlib import Path
 
 from . import lineage, viz
 from .. import datapath
-from .graph import ActionError, Flow, FlowError, run_action
+from .graph import ActionError, Flow, FlowError, normpath, run_action
 from .lock import LockHeld, RunLock
 from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
                    local_budget, node_cpus, output_files, resolve)
@@ -229,8 +229,8 @@ def cmd_plan(flow, args):
 
 def cmd_why(flow, args):
     name = args.target
-    if name not in flow.by_name and name in flow.by_out:
-        name = flow.by_out[name].name
+    if name not in flow.by_name and normpath(name) in flow.by_out:
+        name = flow.by_out[normpath(name)].name
     if name not in flow.by_name:
         print(f'no task or output named {args.target!r}', file=sys.stderr)
         return 2
@@ -474,8 +474,8 @@ def cmd_cancel(flow, args):
         for want in args.targets:
             if want in flow.by_name:
                 names.add(want)
-            elif want in flow.by_out:
-                names.add(flow.by_out[want].name)
+            elif normpath(want) in flow.by_out:
+                names.add(flow.by_out[normpath(want)].name)
             else:
                 print(f'no task or output named {want!r}', file=sys.stderr)
                 return 2
@@ -578,10 +578,13 @@ def _clean(flow, args):
 
     tasks = flow.tasks
     if args.targets:
-        wanted = set(args.targets)
+        wanted = {w for w in args.targets} | {normpath(w) for w in args.targets}
         tasks  = [t for t in flow.tasks
                   if t.name in wanted or t.output in wanted]
-        missed = wanted - {t.name for t in tasks} - {t.output for t in tasks}
+        missed = (set(args.targets) - {t.name for t in tasks}
+                  - {t.output for t in tasks}
+                  - {w for w in args.targets if normpath(w) in
+                     {t.output for t in tasks}})
         if missed:
             print(f'no task or output named {sorted(missed)}',
                   file=sys.stderr)

@@ -113,6 +113,13 @@ class ToolInfo:
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
 
 
+def normpath(path):
+    '''a path as the graph keys it: one spelling per file, so that
+    `./work/a.txt`, `work/a.txt` and `work/../work/a.txt` name one
+    edge (review 2026-09-25, 2.5). lexical, like os.path.normpath.'''
+    return os.path.normpath(str(path))
+
+
 def _co_names(code):
     '''every name a code object and its nested code objects load.'''
     names = set(code.co_names) | set(code.co_freevars)
@@ -326,7 +333,12 @@ class Flow:
     def add(self, task: Task):
         '''one task per output: two tasks naming one file would race
         for it, and both records would vouch for whichever finished
-        last (review 2026-09-26, 1.6). refused here, naming both.'''
+        last (review 2026-09-26, 1.6). refused here, naming both. the
+        task's paths are normalised first, so an edge is matched by
+        the file and not by its spelling (review 2026-09-25, 2.5):
+        `./work/a.txt` and `work/a.txt` are one file.'''
+        task.inputs = [normpath(i) for i in task.inputs]
+        task.output = normpath(task.output)
         other = self.by_out.get(task.output)
         if other is not None:
             raise FlowError(f'tasks {other.name!r} and {task.name!r} both '
@@ -376,7 +388,7 @@ class Flow:
             raise FlowError('remote datasets are not built yet; '
                             'fetch takes a local path or glob')
         pat  = str(pattern)
-        hits = sorted(globmod.glob(pat))
+        hits = sorted(normpath(h) for h in globmod.glob(pat))
         if not hits:
             raise FlowError(f'fetch matched nothing at {pat!r}')
         if trust == 'stat':
@@ -429,7 +441,7 @@ class Flow:
         one must be produced by this flow; returns the paths.'''
         if isinstance(outputs, (str, Task)):
             outputs = [outputs]
-        outs = [str(o.output) if isinstance(o, Task) else str(o)
+        outs = [normpath(o.output if isinstance(o, Task) else o)
                 for o in outputs]
         if not outs:
             raise FlowError(f'result {name!r} names no outputs')
@@ -462,10 +474,10 @@ class Flow:
                                 'n' if v is False else v)
                             for k, v in (params or {}).items()}))
 
-        ins = [str(i.output) if isinstance(i, Task) else str(i)
-               for i in inputs]
-        if any(os.path.normpath(i) == os.path.normpath(str(target))
-               for i in ins):
+        ins    = [normpath(i.output if isinstance(i, Task) else i)
+                  for i in inputs]
+        target = normpath(target)
+        if target in ins:
             raise FlowError(f'task output {target!r} is also one of its '
                             f'inputs; a task cannot read and overwrite '
                             f'one file. give the output another name')
@@ -486,7 +498,7 @@ class Flow:
                             f'pass name= to disambiguate')
         return self.add(Task(name=tname,
                              tool='|'.join(t for t, _ in stages),
-                             inputs=ins, output=str(target),
+                             inputs=ins, output=target,
                              pipeline=stages, resources=resources,
                              group=group, pack=pack))
 
