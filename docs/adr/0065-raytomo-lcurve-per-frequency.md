@@ -7,7 +7,7 @@
 2026-09-25 09:04 MDT, sect. 2 (`epsmode=`), sect. 3 item 5 and
 sect. 8 D6 and D7, ADR 0062, `docs/adr/backfill-2026-09-26.md`
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-09-26 11:05 MDT
 
 Backfilled on 2026-09-26 from `docs/specs/tomography-v1.md` sect. 8
 D6, "RULED 2026-09-25: stays pinned, and it is entangled with D7",
@@ -48,3 +48,13 @@ worth revisiting."
   bracket the useful range.
 - The records disagree on whether D7 has been ruled; the backfill
   inventory lists it as open for that reason.
+
+## Addendum (2026-09-26 11:05 MDT): `lcurve` is the default
+
+Ruling 20 of the 2026-09-26 triage
+(`docs/design/critic-review-2026-09-26.md` sect. 9a): "make lcurve
+the default now that the sweep reaches the corner". `epsmode=` now
+defaults to `lcurve`, where it was `fixed`; the choice stays per
+frequency and per run as decided above, and `rdamp=` is read only
+under `fixed` and `coverage`. Recorded in `tomography-v1.md` (the
+note of 2026-09-26 11:05 MDT, sect. 2 and D6).

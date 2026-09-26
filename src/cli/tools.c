@@ -2617,12 +2617,13 @@ static const gb_param params_raytomo[] = {
       "laplacian penalises the 5-point Laplacian with Neumann "
       "edges; diff the first differences between neighbours" },
     { "rdamp",     "float",  "0",
-      "the roughness weight, in metres; under epsmode=coverage the "
-      "base weight" },
-    { "epsmode",   "enum",   "fixed",
-      "fixed uses rdamp=; coverage scales it by the picked "
-      "fraction; lcurve picks it per frequency at the L-curve "
-      "corner" },
+      "the roughness weight, in metres, under epsmode=fixed; under "
+      "epsmode=coverage the base weight; not read under "
+      "epsmode=lcurve, the default" },
+    { "epsmode",   "enum",   "lcurve",
+      "lcurve picks the weight per frequency at the L-curve corner, "
+      "and rdamp= is not read; fixed uses rdamp=; coverage scales "
+      "it by the picked fraction" },
     { "corner",    "enum",   "triangle",
       "epsmode=lcurve: triangle, the point farthest from the chord, "
       "or curvature" },
@@ -2688,7 +2689,8 @@ static const char desc_raytomo[] =
     "weight is rdamp= under epsmode=fixed, rdamp= over the square root\n"
     "of the picked fraction under epsmode=coverage (sparser\n"
     "frequencies smoother), or chosen per frequency under\n"
-    "epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=\n"
+    "epsmode=lcurve, the default: neps= weights log-spaced from\n"
+    "epsmin= to epsmax=\n"
     "(default 1e2 to 1e7, which brackets the corner of the chain's\n"
     "flagship array; the weight carries units of metres, so the corner\n"
     "moves with the ray lengths, tomography D7) are each inverted, the\n"
@@ -2710,7 +2712,7 @@ static const char desc_raytomo[] =
     "python package (numpy only); the outputs are named files. Float\n"
     "data only.\n";
 static const char *const usage_raytomo[] = {
-    "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=fixed] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
+    "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
 };
 static const gb_input inputs_raytomo[] = {

@@ -4487,7 +4487,7 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r2', xa, ya, xb, yb, c[:, None])
     out = work / 'rt_r2_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'niter=2000', 'tol=1e-13',
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'niter=2000', 'tol=1e-13',
             f'resout={work / "rt_r2_res.rsf"}', f'hitsout={work / "rt_r2_hits.rsf"}',
             cp, out=out)
     check('raytomo R2 runs', p.returncode == 0, p.stderr)
@@ -4524,7 +4524,8 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r3', xa, ya, xb, yb, c[:, None])
     out = work / 'rt_r3_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'rdamp=20', 'niter=1000', 'vref=1500', cp, out=out)
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=20', 'niter=1000',
+            'vref=1500', cp, out=out)
     check('raytomo R3 runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out).reshape(-1)
@@ -4545,7 +4546,8 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r4', xa, ya, xb, yb, c[:, None])
     out = work / 'rt_r4_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'rdamp=20', 'niter=1000', cp, out=out)
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=20', 'niter=1000', cp,
+            out=out)
     check('raytomo R4 runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out).reshape(-1)
@@ -4559,7 +4561,8 @@ def test_raytomo(build, work):
     cp, pp = rt_write(work, 'r5', xa, ya, xb, yb, two)
     out = work / 'rt_r5_map.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}', f'dy={dy}',
-            f'ox={ox}', f'oy={oy}', 'vmin=1300', 'vmax=1700', cp, out=out)
+            f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'vmin=1300', 'vmax=1700', cp,
+            out=out)
     check('raytomo R5 runs with a sparse frequency', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         got = read_output(out)
@@ -4588,7 +4591,8 @@ def test_raytomo(build, work):
         tt = M @ (1.0 / vt).ravel()
         cpd, ppd = rt_write(work, tag + 'd', xa, ya, xb, yb, (dist / tt)[:, None])
         p = run(build, 'raytomo', f'pairs={ppd}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
-                f'dy={dy}', f'ox={ox}', f'oy={oy}', 'reg=diff', 'rdamp=20', 'niter=1000',
+                f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'reg=diff',
+                'rdamp=20', 'niter=1000',
                 'vref=1500', cpd, out=out)
         check(f'raytomo R6 reg=diff runs on {tag}', p.returncode == 0, p.stderr)
         if p.returncode != 0:
@@ -4651,7 +4655,8 @@ def test_raytomo(build, work):
                       fo=2.5)
     ho = work / 'rt_clamp_hits.rsf'
     p = run(build, 'raytomo', f'pairs={pp}', 'nx=2', 'ny=1', 'dx=500', 'dy=100',
-            'ox=0', 'oy=0', 'minrays=1', f'hitsout={ho}', cp, out=out)
+            'ox=0', 'oy=0', 'epsmode=fixed', 'minrays=1', f'hitsout={ho}', cp,
+            out=out)
     check('raytomo 3.3 runs on a model that goes negative', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         check('raytomo 3.3 a clamped cell is said on stderr, with its count and frequency',
@@ -4687,6 +4692,13 @@ def test_raytomo(build, work):
         eps = float(read_output(eo).reshape(-1)[0])
         check('raytomo 3.3 the default sweep reaches a corner above 1e3, inside 1e2 to 1e7',
               1e3 < eps < 1e7, f'eps {eps}')
+        ## tomography D6, ruled 2026-09-26 (ruling 20): with no epsmode= the
+        ## weight is the same corner, not rdamp=0
+        p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'epsout={eo}',
+                cp, out=out)
+        got = float(read_output(eo).reshape(-1)[0]) if p.returncode == 0 else None
+        check('raytomo 20 the default epsmode is lcurve', got == eps,
+              f'{p.stderr[-200:]} eps {got} against {eps}')
 
 
 def main():

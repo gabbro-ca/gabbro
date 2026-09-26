@@ -353,7 +353,9 @@ def main(argv):
         reg = opt.get('reg', 'laplacian')
         if reg not in ('laplacian', 'diff'):
             fail(f'reg={reg} is not laplacian or diff')
-        epsmode = opt.get('epsmode', 'fixed')
+        ## the L-curve by default since its sweep reaches the corner
+        ## (tomography D6, ruled 2026-09-26; it was fixed)
+        epsmode = opt.get('epsmode', 'lcurve')
         if epsmode not in ('fixed', 'coverage', 'lcurve'):
             fail(f'epsmode={epsmode} is not fixed, coverage, or lcurve')
         corner = opt.get('corner', 'triangle')

@@ -6,7 +6,7 @@
 Straight-ray phase-velocity tomography on a grid, one inversion per frequency.
 
 ```sh
-gbraytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=fixed] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf
+gbraytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf
 gbraytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf
 ```
 
@@ -38,7 +38,8 @@ the first differences between neighbouring cells. The roughness
 weight is rdamp= under epsmode=fixed, rdamp= over the square root
 of the picked fraction under epsmode=coverage (sparser
 frequencies smoother), or chosen per frequency under
-epsmode=lcurve: neps= weights log-spaced from epsmin= to epsmax=
+epsmode=lcurve, the default: neps= weights log-spaced from
+epsmin= to epsmax=
 (default 1e2 to 1e7, which brackets the corner of the chain's
 flagship array; the weight carries units of metres, so the corner
 moves with the ray lengths, tomography D7) are each inverted, the
@@ -79,8 +80,8 @@ data only.
 | `oy=` | float | one cell below the box | the bottom edge of cell 0, metres |
 | `vref=` | string | mean | the reference velocity the perturbation is about: mean or median of each frequency's picks, or a velocity in m/s |
 | `reg=` | enum | laplacian | laplacian penalises the 5-point Laplacian with Neumann edges; diff the first differences between neighbours |
-| `rdamp=` | float | 0 | the roughness weight, in metres; under epsmode=coverage the base weight |
-| `epsmode=` | enum | fixed | fixed uses rdamp=; coverage scales it by the picked fraction; lcurve picks it per frequency at the L-curve corner |
+| `rdamp=` | float | 0 | the roughness weight, in metres, under epsmode=fixed; under epsmode=coverage the base weight; not read under epsmode=lcurve, the default |
+| `epsmode=` | enum | lcurve | lcurve picks the weight per frequency at the L-curve corner, and rdamp= is not read; fixed uses rdamp=; coverage scales it by the picked fraction |
 | `corner=` | enum | triangle | epsmode=lcurve: triangle, the point farthest from the chord, or curvature |
 | `epsmin=` | float | 100 | epsmode=lcurve: the smallest weight swept, in metres |
 | `epsmax=` | float | 1e7 | epsmode=lcurve: the largest weight swept, in metres |
