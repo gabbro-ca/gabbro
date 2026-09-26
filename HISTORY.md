@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `890cb72` (2026-09-26) Merge phase8-docs2: tutorial 5 and the guide's provenance and gb repro page
 - `3fb71dd` (2026-09-26) tests: the tutorial runner lists in byte order, whatever the runner's locale
+- `6eac2ef` (2026-09-26) docs: the migration guide, coming from Madagascar, run in ci with the tutorials
 - `3bdd950` (2026-09-26) docs: tutorial 5 makes a result reproducible, and the guide gains provenance and gb repro
 - `dcf0747` (2026-09-26) Merge fix-ci-main: gb repro on a linked path, and tutorial 1 free of the locale
 - `0ba6a40` (2026-09-26) docs: tutorial 1 lists the one file the tool wrote
