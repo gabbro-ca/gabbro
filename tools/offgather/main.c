@@ -85,8 +85,8 @@ int gb_tool_offgather(int argc, char **argv)
     }
 
     rpath   = gbcli_str (&a, "recs", NULL);
-    fpath   = gbcli_str (&a, "foldout", NULL);
-    spath   = gbcli_str (&a, "stackout", NULL);
+    fpath   = gbcli_output_named(&a, "foldout");
+    spath   = gbcli_output_named(&a, "stackout");
     maxgap  = gbcli_int (&a, "maxgap", 0);
     minfold = gbcli_int (&a, "minfold", 1);
     norm    = gbcli_bool(&a, "norm", 0);

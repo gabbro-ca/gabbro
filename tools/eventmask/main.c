@@ -158,7 +158,7 @@ int gb_tool_eventmask(int argc, char **argv)
     ramp  = gbcli_float(&a, "ramp", 10.0);
     len   = gbcli_int  (&a, "len",  150);
     rect  = gbcli_int  (&a, "rect", 1);
-    mpath = gbcli_str  (&a, "maskout", NULL);
+    mpath = gbcli_output_named(&a, "maskout");
 
     if (pct <= 0.0 || pct >= 100.0) {
         fprintf(stderr, "eventmask: pct=%g must lie strictly between 0 "

@@ -153,6 +153,13 @@ int         gbcli_ninput(const gb_args *a);
  * so does a literal "-" in any of those places. */
 const char *gbcli_output(const gb_args *a, int pos_idx);
 
+/* a secondary output named by a parameter (detrend trendout=, pickpanel
+ * qout=): its value, held to the same-file rule against every input
+ * and the primary output, or null when the parameter is absent. an
+ * empty value is refused. call it where the parameter is read, before
+ * the primary output opens, so that a refusal leaves nothing behind. */
+const char *gbcli_output_named(const gb_args *a, const char *key);
+
 /* compose and set the output's history line: "# <tool> <version>
  * <params> < <inputs>", every = in a rendered token turned into :
  * so nothing in the line can parse as a key binding, and nothing

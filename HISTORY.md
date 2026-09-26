@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6cbb5c7` (2026-09-26) libgb: refuse a broken shape, esize, NUL or cap at open
 - `5201134` (2026-09-26) docs: the internal review of 2026-09-26, with its reproduction scripts
 - `c7a1efd` (2026-09-26) tests: reproduction scripts of the 2026-09-26 review, engine, tools and numerics
 - `0604e47` (2026-09-26) docs: the external review of 2026-09-25, committed for the record

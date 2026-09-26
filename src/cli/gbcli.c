@@ -520,6 +520,39 @@ clash:
     exit(1);
 }
 
+const char *gbcli_output_named(const gb_args *a, const char *key)
+{
+    static const char *const routes[] = { "input", "output", "out" };
+    const char *v = gb_dict_get(&a->opt, key);
+    size_t      r;
+    int         i;
+
+    if (v == NULL) return NULL;
+    if (v[0] == '\0') {
+        fprintf(stderr, "%s: %s= names no file\n", a->prog, key);
+        exit(1);
+    }
+    /* the same rule as the primary output, against every positional
+     * (the inputs and the primary output alike) and the routed names:
+     * fopen("wb") on an input truncates it while it is being read, and
+     * two handles on one output write one header in turn. */
+    for (i = 0; i < a->npos; i++) {
+        if (same_file(a->pos[i], v)) goto clash;
+    }
+    for (r = 0; r < sizeof routes / sizeof routes[0]; r++) {
+        const char *o = gb_dict_get(&a->opt, routes[r]);
+
+        if (o != NULL && same_file(o, v)) goto clash;
+    }
+    return v;
+clash:
+    fprintf(stderr, "%s: %s='%s' is also an input or the output; a tool "
+                    "cannot read and overwrite one file, or write one "
+                    "file twice. write to another name, then mv\n",
+            a->prog, key, v);
+    exit(1);
+}
+
 /* a small growable string for composing the history line. */
 typedef struct {
     char  *s;

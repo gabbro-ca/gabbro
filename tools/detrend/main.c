@@ -420,7 +420,7 @@ int gb_tool_detrend(int argc, char **argv)
     conv     = gbcli_float(&a, "conv", 1e-4);
     taper    = gbcli_float(&a, "taper", 0.0);
     subtract = gbcli_bool (&a, "subtract", 1);
-    tpath    = gbcli_str  (&a, "trendout", NULL);
+    tpath    = gbcli_output_named(&a, "trendout");
     if (type == TYPE_SPLINE) {
         if (!gbcli_has(&a, "knot")) {
             rc = fail_msg("type=spline needs knot=, the knot spacing");

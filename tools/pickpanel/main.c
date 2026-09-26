@@ -131,7 +131,7 @@ int gb_tool_pickpanel(int argc, char **argv)
 
     corr  = gbcli_float(&a, "corr", 0.2);
     qmin  = gbcli_float(&a, "qmin", 0.0);
-    qpath = gbcli_str  (&a, "qout", NULL);
+    qpath = gbcli_output_named(&a, "qout");
     if (corr < 0.0) {
         fprintf(stderr, "pickpanel: corr=%g must not be negative\n", corr);
         rc = 1;

@@ -241,6 +241,31 @@ check "the refusal counts the elements" "1" \
 check "attr refuses a short ascii body" "1" \
     "$("$GB"attr want=total "$WORK/ascii_short.rsf" >/dev/null 2>&1; echo $?)"
 
+# a secondary output (trendout=, maskout=, keepout=, rmsout=, foldout=,
+# stackout=, qout=) is held to the same rule as the primary one: naming
+# the input truncated it while it was read, naming the output put two
+# handles on one file, and an empty name was accepted. all refused
+# before any output exists.
+"$GB"spike n1=100 pack=y > "$WORK/sec_in.rsf"
+cp "$WORK/sec_in.rsf" "$WORK/sec_in.bak"
+check "detrend refuses trendout= naming the input" "1" \
+    "$("$GB"detrend knot=10 smooth=0 trendout="$WORK/sec_in.rsf" "$WORK/sec_in.rsf" "$WORK/sec_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "the input is untouched" "same" \
+    "$(cmp -s "$WORK/sec_in.rsf" "$WORK/sec_in.bak" && echo same || echo changed)"
+check "detrend wrote no output from it" "absent" \
+    "$(test -e "$WORK/sec_out.rsf" && echo present || echo absent)"
+check "eventmask refuses maskout= naming the output" "1" \
+    "$("$GB"eventmask len=0 pct=25 ramp=0 maskout="$WORK/sec_out.rsf" "$WORK/sec_in.rsf" "$WORK/sec_out.rsf" \
+       >/dev/null 2>&1; echo $?)"
+check "pickpanel refuses an empty qout=" "1" \
+    "$("$GB"spike n1=8 n2=4 | "$GB"pickpanel qout= out="$WORK/sec_q.rsf" pack=y >/dev/null 2>&1; echo $?)"
+check "pickpanel wrote nothing from it" "absent" \
+    "$(test -e "$WORK/sec_q.rsf" && echo present || echo absent)"
+check "winselect refuses keepout= naming -o" "1" \
+    "$("$GB"winselect keep=50 keepout="$WORK/sec_w.rsf" -o "$WORK/sec_w.rsf" < "$WORK/sec_in.rsf" \
+       >/dev/null 2>&1; echo $?)"
+
 # a healthy file says nothing on stderr and exits zero.
 check "healthy file is quiet on stderr" "" \
     "$("$GB"in "$WORK/a.rsf" 2>&1 >/dev/null)"
