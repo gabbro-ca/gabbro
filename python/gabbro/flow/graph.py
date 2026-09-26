@@ -969,6 +969,18 @@ class Flow:
                 return producer
         return None
 
+    def _upstreams(self, task, will_rebuild):
+        '''every producer of the task's inputs that will rebuild, in
+        input order: all of them are the reason, so a task over
+        several is not explained by the first alone.'''
+        out = []
+        for inp in task.inputs:
+            producer = self.by_out.get(inp)
+            if (producer is not None and producer.name in will_rebuild
+                    and producer not in out):
+                out.append(producer)
+        return out
+
     def _decide(self, task, will_rebuild, verify):
         '''(why this task must run, or None) and the key parts that
         decided it. the parts are computed once, here, before the
@@ -978,9 +990,11 @@ class Flow:
         an input replaced while the task ran would be recorded as
         already accounted for and never rerun (review 2026-09-25,
         2.1). the parts are None when the decision needed none.'''
-        producer = self._upstream(task, will_rebuild)
-        if producer is not None:
-            return f'upstream {producer.name} will rebuild', None
+        ups = [p.name for p in self._upstreams(task, will_rebuild)]
+        if ups:
+            names = ups[0] if len(ups) == 1 else \
+                f'{", ".join(ups[:-1])} and {ups[-1]}'
+            return f'upstream {names} will rebuild', None
 
         for inp in task.inputs:
             if self.by_out.get(inp) is None and not Path(inp).exists():

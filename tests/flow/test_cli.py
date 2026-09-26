@@ -241,6 +241,48 @@ def seed_rsf(path):
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
 
 
+## a task over two producers, both edited.
+MULTIFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(tag):
+    def run(inputs, output, params):
+        Path(output).write_text(tag + ''.join(Path(i).read_text()
+                                              for i in inputs))
+    return run
+
+def build(f):
+    for n in ('a', 'b'):
+        f.add(Task(name=n, tool='mk', inputs=[], output=n + '.txt',
+                   params={'v': %d}, action=mk(n)))
+    f.add(Task(name='c', tool='mk', inputs=['a.txt', 'b.txt'],
+               output='c.txt', action=mk('c')))
+'''
+
+
+def every_upstream(gb, env):
+    '''a task with several inputs names every upstream that will
+    rebuild as its reason, in plan and plan --tree alike (the example
+    writers' rough edge).'''
+    work = Path(tempfile.mkdtemp(prefix='gb-multi-'))
+    try:
+        (work / 'flow.py').write_text(MULTIFLOW % 1)
+        subprocess.run([str(gb), 'run', '--jobs', '1'], cwd=work, env=env,
+                       capture_output=True, text=True)
+        (work / 'flow.py').write_text(MULTIFLOW % 2)
+        for argv in (('plan',), ('plan', '--tree')):
+            p = subprocess.run([str(gb), *argv], cwd=work, env=env,
+                               capture_output=True, text=True)
+            line = next((l for l in p.stdout.splitlines()
+                         if 'upstream' in l and ' c ' in f' {l} '), '')
+            check(f'gb {" ".join(argv)} names every upstream that will '
+                  f'rebuild', 'upstream a and b will rebuild' in line,
+                  p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 ## a task keyed on two allowlisted variables, one named as a secret.
 ENVFLOW = '''\
 from pathlib import Path
@@ -1099,6 +1141,7 @@ def main():
 
     identity_boundary(gb, env, _load_flow)
     why_env(gb, env)
+    every_upstream(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')
     if auto and not fails:
