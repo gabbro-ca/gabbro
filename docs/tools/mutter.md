@@ -34,7 +34,7 @@ run dd first for anything else.
 | `t0=` | float | 0 | the mute time at x = x0 |
 | `slope=` | float | 0 | the line's slope in time per offset unit; v0= says the same as a velocity |
 | `v0=` | float | none | the line's slope as a velocity, slope = 1/v0; not with slope= |
-| `x0=` | float | 0 | the offset the line is centred on; the line uses |x - x0| |
+| `x0=` | float | 0 | the offset the line is centred on; the line uses &#124;x - x0&#124; |
 | `tlen=` | float | 0 | linear taper length in time past the line; 0 cuts sharp |
 | `inner=` | bool | false | zero after the line instead of before it |
 

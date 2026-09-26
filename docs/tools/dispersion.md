@@ -74,7 +74,7 @@ Float data only; run dd first for anything else.
 | `fmin=` | float | 0 | the lowest frequency kept, in cycles per time unit |
 | `fmax=` | float | nyquist | the highest frequency kept |
 | `x=` | string | `-` | a float file of one offset per trace, in place of o2 and d2 |
-| `side=` | enum | none | fold images both branches of a two-sided gather by |x|, causal keeps the positive offsets and acausal the negative; required when the offsets carry both signs, ignored when they do not |
+| `side=` | enum | none | fold images both branches of a two-sided gather by &#124;x&#124;, causal keeps the positive offsets and acausal the negative; required when the offsets carry both signs, ignored when they do not |
 | `norm=` | bool | true | divide each trace's spectrum by its magnitude before summing, so the panel is a coherence |
 | `fnorm=` | bool | false | divide each frequency row of the panel by its maximum, for display |
 | `pad=` | int | n1 | transform length; longer than n1 zero-pads for a finer frequency axis |

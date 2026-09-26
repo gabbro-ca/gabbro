@@ -31,7 +31,7 @@ first for anything else.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `pct=` | string | 50 | percentiles to read, comma-separated, each from 0 to 100 |
-| `abs=` | bool | false | take the percentiles of |x| instead of x |
+| `abs=` | bool | false | take the percentiles of &#124;x&#124; instead of x |
 
 ## Examples
 

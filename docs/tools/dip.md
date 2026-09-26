@@ -40,7 +40,7 @@ else.
 | `rect2=` | int | 1 | update-smoothing half-width plus one across traces |
 | `niter=` | int | 5 | Gauss-Newton passes |
 | `p0=` | float | 0 | starting slope, in time samples per trace |
-| `pmax=` | float | 2 | the estimate is clipped to |p| <= pmax; must be positive |
+| `pmax=` | float | 2 | the estimate is clipped to &#124;p&#124; <= pmax; must be positive |
 
 ## Examples
 

@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `feae59e` (2026-09-26) io: one argument grammar and one stamp for the python tools
 - `d7bc4a6` (2026-09-26) io: the converter refuses what it used to round, drop or zero
 - `1dc5e4b` (2026-09-26) io: python reader matches the C grammar on hostile headers
 - `5201134` (2026-09-26) docs: the internal review of 2026-09-26, with its reproduction scripts
