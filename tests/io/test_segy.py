@@ -164,6 +164,18 @@ def test_ibm_edges():
         np.array([0x7F800001], dtype=np.uint32)),
         'ibm beyond ieee range', 'range')
 
+    ## the float32 subnormal band keeps fewer than 24 bits: a word it
+    ## cannot hold exactly is a refusal, never a silent rounding, and
+    ## one it can hold (a power of two at 2^-140) reads exactly (the
+    ## 2026-09-26 review; spec, conversion rules).
+    refuses(lambda: segy.ibm_to_ieee(
+        np.array([(64 - 36) << 24 | 0x123457], dtype=np.uint32)),
+        'ibm in the subnormal band, inexact', 'exactly')
+    exact, _ = segy.ibm_to_ieee(np.array([(64 - 35) << 24 | 0x100000],
+                                         dtype=np.uint32))
+    check(float(exact[0]) == 2.0 ** -144,
+          f'ibm 2^-144 read as {float(exact[0])!r}, want exactly 2^-144')
+
 
 ## ---- a hand-built rev 1 file ----------------------------------------
 
