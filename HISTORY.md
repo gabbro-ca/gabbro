@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `15c0927` (2026-09-26) gates: check_no_m8r reads the files git tracks, not a run's outputs
 - `67c18f9` (2026-09-26) headers: the author is the file's own or git's, and the stamper keeps layout
 - `81959c5` (2026-09-26) tests: the tool count comes from the registry, so a new tool needs no edit
 - `2117927` (2026-09-26) ci: the dco job checks pushes too, merges included, and refuses AI credit
