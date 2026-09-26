@@ -30,6 +30,7 @@
  *             and Girard and others (2024), Geophysical Journal
  *             International 239(1):17-36, doi:10.1093/gji/ggae249.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,6 +59,28 @@ static const char *num(char *buf, double v)
 {
     if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
     return buf;
+}
+
+/* refuse a value the tool computes an index from when it is nan or
+ * inf: every range test is false for nan, and the index would
+ * saturate to an end the user did not ask for. */
+static int need_finite(const char *key, double v)
+{
+    char b[GB_NUM_MAX];
+
+    if (isfinite(v)) return 0;
+    fprintf(stderr, "dispersion: %s=%s is not finite\n", key, num(b, v));
+    return 1;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
 }
 
 int gb_tool_dispersion(int argc, char **argv)
@@ -122,6 +145,11 @@ int gb_tool_dispersion(int argc, char **argv)
     sides = gbcli_str  (&a, "side", NULL);
     norm  = gbcli_bool (&a, "norm",  1);
     fnorm = gbcli_bool (&a, "fnorm", 0);
+    if (need_finite("vmin", vmin) || need_finite("vmax", vmax) ||
+        need_finite("fmin", fmin)) {
+        rc = 1;
+        goto done;
+    }
     if (!(vmin > 0.0) || !(vmax > vmin)) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
@@ -135,7 +163,7 @@ int gb_tool_dispersion(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    if (fmin < 0.0) {
+    if (!(fmin >= 0.0)) {
         char b1[GB_NUM_MAX];
 
         fprintf(stderr, "dispersion: fmin=%s must not be negative\n",
@@ -187,7 +215,11 @@ int gb_tool_dispersion(int argc, char **argv)
     nf   = nfft / 2 + 1;
     fmax = gbcli_has(&a, "fmax") ? gbcli_float(&a, "fmax", 0.0)
                                  : 0.5 / ax1.d;
-    if (fmax < fmin) {
+    if (need_finite("fmax", fmax)) {
+        rc = 1;
+        goto done;
+    }
+    if (!(fmax >= fmin)) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 
         fprintf(stderr, "dispersion: fmax=%s is below fmin=%s\n",
@@ -195,8 +227,8 @@ int gb_tool_dispersion(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    kmin = (int)ceil (fmin / df - 1e-9);
-    kmax = (int)floor(fmax / df + 1e-9);
+    kmin = sat_int(ceil (fmin / df - 1e-9));
+    kmax = sat_int(floor(fmax / df + 1e-9));
     if (kmin < 0) kmin = 0;
     if (kmax > nf - 1) kmax = nf - 1;
     if (kmax < kmin) {

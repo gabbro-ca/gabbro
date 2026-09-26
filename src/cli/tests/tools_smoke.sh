@@ -1234,6 +1234,12 @@ check "resamp refuses a missing d1=" "1" \
     "$("$GB"spike n1=3 | "$GB"resamp > /dev/null 2>&1; echo $?)"
 check "resamp refuses an origin outside the axis" "1" \
     "$("$GB"spike n1=3 d1=1 o1=0 | "$GB"resamp d1=1 o1=5 > /dev/null 2>&1; echo $?)"
+# the sample count saturates at INT_MAX rather than wrapping to
+# INT_MIN (and one sample, exit 0) as (int) of 2e300 does on x86-64.
+"$GB"spike n1=3 d1=1 o1=0 > "$WORK/rs_three.rsf"
+refuses "resamp refuses an interval that puts more samples than an int counts" \
+    "resamp: more samples than an int can count" \
+    "$WORK/rs_three.rsf" resamp d1=1e-300
 # a nan or inf axis value passes every range test and would be indexed
 # with; it is refused by name before anything is read.
 "$GB"spike n1=8 d1=1 | "$GB"put o1=nan > "$WORK/rs_onan.rsf"
@@ -1297,6 +1303,11 @@ check "convolve honours the filter's origin as a lag" \
     "$("$GB"spike n1=2 d1=1 o1=-1 nsp=2 k1=1,2 mag=1,2 | "$GB"convolve "$WORK/cnv_in.rsf" - | "$GB"disfil)"
 check "convolve refuses a filter off the grid" "1" \
     "$("$GB"spike n1=2 d1=1 o1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
+# a nan origin passed the grid test (fabs(nan - lag0) > 1e-6 is false)
+# and (int) of nan started the sum from INT_MIN.
+"$GB"spike n1=2 d1=1 | "$GB"put o1=nan > "$WORK/cnv_onan.rsf"
+refuses "convolve refuses a filter whose origin is nan" "convolve: the filter's o1=nan is not finite" \
+    "$WORK/cnv_onan.rsf" convolve "$WORK/cnv_in.rsf" -
 check "convolve refuses a mismatched interval" "1" \
     "$("$GB"spike n1=2 d1=0.5 | "$GB"convolve "$WORK/cnv_in.rsf" - > /dev/null 2>&1; echo $?)"
 check "convolve refuses a filter of more than one trace" "1" \
@@ -1715,6 +1726,13 @@ check "detrend type=gauss takes a constant out to roundoff" \
     "$("$GB"math n1=10 d1=1 result="3" | "$GB"detrend type=gauss smooth=2 | "$GB"math result="floor(abs(input)*1e6)" | "$GB"disfil | head -1)"
 check "detrend refuses a trace shorter than two knots" "1" \
     "$("$GB"spike n1=10 d1=1 | "$GB"detrend knot=20 smooth=0 > /dev/null 2>&1; echo $?)"
+# taper=1e300 wrapped (int)floor(1e300) to INT_MIN on x86-64, so
+# 2 * ntap was 0 and "covers more than the trace" passed.
+"$GB"spike n1=10 d1=1 > "$WORK/dt_ten.rsf"
+refuses "detrend refuses a taper past any int" "detrend: taper= covers more than the trace" \
+    "$WORK/dt_ten.rsf" detrend knot=2 taper=1e300
+refuses "detrend refuses smooth=nan" "detrend: smooth=nan is not finite" \
+    "$WORK/dt_ten.rsf" detrend type=gauss smooth=nan
 
 # ---- offgather -----------------------------------------------------
 # two stations 100 m apart: bin 0 holds each self-pair (1 for station
@@ -1740,6 +1758,10 @@ refuses "offgather refuses an empty volume" "offgather: the input holds nothing"
 # 123.456789 typed into recs= is the float 123.456787109375.
 "$GB"spike n1=2 n2=3 nsp=3 k1=1,1,1 k2=1,2,3 mag=0,123.456789,1000 > "$WORK/og_recs3.rsf"
 "$GB"spike n1=3 n2=3 n3=3 | "$GB"offgather recs="$WORK/og_recs3.rsf" > "$WORK/og3.rsf" 2> "$WORK/og3.err"
+# maxoff=1e300 wrapped the bin count negative on x86-64; it saturates.
+"$GB"spike n1=3 n2=2 n3=2 > "$WORK/og_in.rsf"
+refuses "offgather refuses a maxoff past any int of bins" "offgather: more offset bins than an int can count" \
+    "$WORK/og_in.rsf" offgather recs="$WORK/og_recs.rsf" doff=1 maxoff=1e300
 check "offgather says the doff the header holds" \
     "offgather: doff=123.456787109375, the 10th percentile of the pair distances d3=123.456787109375" \
     "$(head -n 1 "$WORK/og3.err") $("$GB"in "$WORK/og3.rsf" | grep -o 'd3=[0-9.]*')"

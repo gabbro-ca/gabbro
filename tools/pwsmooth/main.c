@@ -21,6 +21,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,11 +58,21 @@ static int need_finite(const char *key, double v)
     return 1;
 }
 
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
+}
+
 /* read a trace at fractional position q with the clamped three-point
  * lagrange stencil pwd uses. */
 static double read3(const float *tr, int n1, double q)
 {
-    int    c = (int)floor(q + 0.5);
+    int    c = sat_int(floor(q + 0.5));
     double u, w0, w1, w2;
 
     if (c < 1)      c = 1;
@@ -83,9 +94,9 @@ static double slope_at(const float *dip, double pconst, int n1,
     double f;
 
     if (dip == NULL) return pconst;
-    if (q < 0.0)             q = 0.0;
+    if (!(q >= 0.0))          q = 0.0;
     if (q > (double)(n1 - 1)) q = (double)(n1 - 1);
-    k = (int)q;
+    k = sat_int(q);
     if (k > n1 - 2) k = n1 - 2;
     f = q - (double)k;
     return (1.0 - f) * (double)dip[at + k]

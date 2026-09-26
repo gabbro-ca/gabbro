@@ -21,6 +21,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +45,16 @@ static const char *num(char *buf, double v)
 {
     if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
     return buf;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
 }
 
 static int float_format(const gb_file *f)
@@ -134,7 +145,15 @@ int gb_tool_convolve(int argc, char **argv)
         goto done;
     }
     lag = axf.o / ax1.d;
-    lag0 = (int)floor(lag + 0.5);
+    if (!isfinite(lag)) {
+        char b1[GB_NUM_MAX];
+
+        fprintf(stderr, "convolve: the filter's o1=%s is not finite\n",
+                num(b1, axf.o));
+        rc = 1;
+        goto done;
+    }
+    lag0 = sat_int(floor(lag + 0.5));
     if (fabs(lag - (double)lag0) > 1e-6) {
         char b1[GB_NUM_MAX], b2[GB_NUM_MAX];
 

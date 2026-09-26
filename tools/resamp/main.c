@@ -21,6 +21,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,6 +51,16 @@ static int need_finite(const char *key, double v)
     if (isfinite(v)) return 0;
     fprintf(stderr, "resamp: %s=%s is not finite\n", key, num(b, v));
     return 1;
+}
+
+/* (int) of a double past int's range is undefined, and arm64 and
+ * x86-64 give different bytes for it; saturate instead, so both
+ * give the same. nan lands at INT_MIN. */
+static int sat_int(double v)
+{
+    if (v >= 2147483647.0)    return INT_MAX;
+    if (!(v > -2147483648.0)) return INT_MIN;
+    return (int)v;
 }
 
 int gb_tool_resamp(int argc, char **argv)
@@ -174,7 +185,17 @@ int gb_tool_resamp(int argc, char **argv)
             goto done;
         }
     } else {
-        nnew = (int)floor((tend - onew) / dnew + 1e-9) + 1;
+        double nd = floor((tend - onew) / dnew + 1e-9) + 1.0;
+
+        if (nd > (double)INT_MAX) {
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "resamp: more samples than an int can count: "
+                    "d1=%s across the input's span\n", num(b1, dnew));
+            rc = 1;
+            goto done;
+        }
+        nnew = sat_int(nd);
         if (nnew < 1) nnew = 1;
     }
 
@@ -185,6 +206,12 @@ int gb_tool_resamp(int argc, char **argv)
         goto done;
     }
     ntr  = total / nin;
+    if ((uint64_t)nnew > SIZE_MAX / sizeof(float) / (uint64_t)ntr) {
+        fprintf(stderr, "resamp: an output of n1=%d samples over %lld "
+                "traces is too large to allocate\n", nnew, (long long)ntr);
+        rc = 1;
+        goto done;
+    }
     data = malloc((size_t)total * sizeof *data);
     res  = malloc((size_t)ntr * (size_t)nnew * sizeof *res);
     if (data == NULL || res == NULL) {
