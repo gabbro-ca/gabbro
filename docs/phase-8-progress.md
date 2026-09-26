@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 08:38 MDT
+Updated 2026-09-26 09:00 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,65 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-26 09:00 MDT: tutorials 1 to 4 and four guide sections merged
+
+- `01afc64` merges `phase8-docs`: `docs/tutorials/01` to `04` (read
+  and plot; a first flow; the same flow on SLURM; a first tool), the
+  guide's data model, axis ordering, rebuild model and `gb why`, and
+  resources and executors (`docs/guide/`), and
+  `tests/docs/run_tutorials.py`, which runs every block the pages
+  mark and holds the output they show. It runs in `make check` and
+  in ci's c-core job; pushes touching `docs/tutorials/` or
+  `docs/guide/` now trigger ci. 218 checks, 0 failed, on merged
+  main; a one-character change to an expected line fails it.
+- Tutorial 3 ran against a real one-node SLURM 23.11.4 (slurmctld,
+  slurmd, slurmdbd with MariaDB accounting) started by hand in the
+  container: `run_tutorials.py --real-slurm`, 218 checks, 0 failed,
+  and the output it shows is that cluster's. ci runs the same
+  blocks against the stubbed scheduler; the tutorial says so.
+- `36a31bb` merges `fix-slurm-real`: `tests/flow/test_slurm_real.py`
+  still read `slurm_jobs.json` as a flat map after the engine's
+  batch 3 made it `{jobs, history}` (b7d45ee), so ci's real-slurm
+  job would have failed; on the live cluster it crashed before the
+  fix and passes 20 checks after.
+- Axis ordering appears three times: tutorial 1 (python), tutorial
+  4 (the C loop), and `docs/guide/axis-ordering.md`; ADR 0022
+  records why.
+
+Rough edges the tutorials found, reproduced, not fixed (scope):
+
+1. `docs/getting-started.md` says a `Resources` partition wins over
+   `SBATCH_PARTITION`; on the real cluster the environment won,
+   since the engine writes `#SBATCH` lines, which sbatch's
+   environment overrides. The resources guide states what happens.
+2. `gb clean --orphans` walks subdirectories and removed a nested
+   flow's output and sidecar (`python/gabbro/flow/cli.py`,
+   `_orphans`).
+3. `gb status` reads the queue only for `USER` or `LOGNAME`; with
+   neither set, pending jobs show as unknown (`slurm.py`,
+   `queue_state`).
+4. A cancelled array's elements come back from sacct as one
+   compressed row (`66_[0,2-3%2]`), which `gb status` does not
+   expand, so they show as unknown.
+5. Under `salloc <cmd>` the command runs without
+   `SLURM_CPUS_ON_NODE`, so ADR 0020's allocation bound does not
+   apply there; inside a step or batch job it holds.
+6. Adding a tool fails `make test` until the tool count (67) is
+   bumped in `src/cli/tests/test_cli.c` and `tools_smoke.sh`;
+   getting-started says "67 links".
+7. `scripts/gbheader.py` writes the maintainer's name as author on
+   every file it stamps, a new contributor's included.
+8. `stamp_headers.py` puts the header above a shebang followed
+   directly by a docstring, repeats a banner comment, and leaves no
+   blank line before `name =` in a stamped `tool.toml`.
+9. A `with rsf.create(...)` block that raises leaves a full-size
+   file of zeros behind.
+10. A picture tool cannot be a plain pipeline stage, and task names
+    from output stems make `g.rsf` and `g.png` collide.
+11. `gb why` says "env changed" without the variable; `gbattr`'s
+    short-binary refusal does not name the file; the prov spec's
+    table still says "five-component".
 
 ## 2026-09-26 08:38 MDT: `gb repro` merged
 
