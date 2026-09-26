@@ -206,6 +206,55 @@ def build(f):
           name='slow')
 '''
 
+## side outputs parameters name (detrend trendout=), from a plain
+## task and from pipeline stages, packed and split; one is read back
+## by an action through a parameter, as the wa_dnr chain reads its
+## fold, and the action also reads a raw table no task declares.
+SIDEFLOW = '''\
+import os
+from pathlib import Path
+from gabbro import tools as T
+from gabbro.flow import Task, describe
+
+BUILD = os.environ['GB_TEST_BUILD']
+
+def weigh(inputs, output, params):
+    trend = Path(params['trend']).read_bytes()
+    table = Path(params['table']).read_text()
+    Path(output).write_text(f'{len(trend)} {table}')
+
+def build(f):
+    f.tool(describe(BUILD + '/gbdetrend'))
+    f.add(Task(name='plain', tool='detrend', inputs=['seed.rsf'],
+               output='resid.rsf',
+               params={'type': 'gauss', 'smooth': 0.5,
+                       'trendout': 'trend_a.rsf'}))
+    wind = f.run('piped.rsf', pipeline=[
+        T.spike(n1=50, n2=3),
+        T.detrend(type='gauss', smooth=0.02, trendout='side/trend_b.rsf')])
+    f.run('split.rsf', inputs=[wind], pack=False, pipeline=[
+        T.detrend(type='gauss', smooth=0.02, trendout='trend_c.rsf')])
+    f.add(Task(name='weigh', tool='py', inputs=['resid.rsf'],
+               output='weight.txt', action=weigh,
+               params={'trend': 'trend_a.rsf', 'table': 'raw/table.txt'}))
+'''
+
+## a parameter naming a path inside the flow directory absolutely,
+## which no scratch tree can keep a write away from.
+PINFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mk(inputs, output, params):
+    Path(params['log']).write_text('x\\n')
+    Path(output).write_text('x\\n')
+
+def build(f):
+    f.add(Task(name='pinned', tool='mk', inputs=[], output='pinned.txt',
+               params={'log': str(Path('pinned.log').resolve())},
+               action=mk))
+'''
+
 ## outputs that cannot be kept inside a scratch tree.
 ABSFLOW = '''\
 import os
@@ -276,7 +325,7 @@ def build(f):
                action=mk))
 '''
 
-## an action that writes a file it never declared.
+## an action that writes a file no output and no parameter names.
 LEAKFLOW = '''\
 import time
 from pathlib import Path
@@ -325,6 +374,16 @@ def snapshot(root):
                 h = hashlib.sha256(Path(p).read_bytes()).hexdigest()
                 out[r] = (h, os.stat(p).st_mtime_ns)
     return out
+
+
+def binary_of(header):
+    '''the binary a split header names, or None.'''
+    m = re.search(r'in="([^"]+)"', Path(header).read_text(errors='replace'))
+    return Path(m.group(1)) if m and m.group(1) != 'stdin' else None
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def changed(a, b):
@@ -509,7 +568,7 @@ def main():
     check('det: --into an empty directory leaves it empty',
           empty.is_dir() and os.listdir(empty) == [], repr(os.listdir(empty)))
 
-    ## ---- target selection ---------------------------------------------
+    ## ---- target selection ----------------------------------------------
 
     p = repro(det, '--keep', 'copy')
     r = kept(p.stdout)
@@ -681,7 +740,81 @@ def main():
               repr(sorted(os.listdir(r))))
         shutil.rmtree(r)
 
-    ## ---- refusals: exit 2, nothing written ------------------------------
+    ## ---- side outputs a parameter names --------------------------------
+
+    side = flowdir('side', SIDEFLOW)
+    (side / 'side').mkdir()
+    (side / 'side' / 'readme.txt').write_text('not an output\n')
+    (side / 'raw').mkdir()
+    (side / 'raw' / 'table.txt').write_text('7 11 13\n')
+    (side / 'raw' / 'other.txt').write_text('unread\n')
+    gb_run(side, 'run')
+    check('side: the real run wrote every side output',
+          all((side / n).is_file() for n in
+              ('trend_a.rsf', 'side/trend_b.rsf', 'trend_c.rsf')),
+          repr(sorted(os.listdir(side))))
+    c_bin  = binary_of(side / 'trend_c.rsf')
+    c_hash = digest(c_bin) if c_bin is not None else None
+    check('side: the split side output has its binary in the mirror',
+          c_bin is not None and c_bin.is_file(), repr(c_bin))
+    p = repro(side)
+    check('side: side outputs written by a plain task and by pipeline '
+          'stages leave the originals alone and reproduce',
+          'repro: 4 of 4 reproduced' in p.stdout and not p.moved, p.stdout)
+    note = [ln for ln in p.stdout.splitlines() if ln.startswith('side outputs:')]
+    check('side: the report names the side outputs once',
+          len(note) == 1 and all(n in note[0] for n in
+                                 ('trend_a.rsf', 'side/trend_b.rsf',
+                                  'trend_c.rsf'))
+          and 'no sidecars' in note[0], p.stdout)
+    check('side: a file a parameter names and the rerun only read is no '
+          'side output', note and 'table.txt' not in note[0], p.stdout)
+    check('side: the original split side output keeps its binary',
+          c_bin is not None and c_bin.is_file()
+          and digest(c_bin) == c_hash, repr(c_bin))
+    left = [q for q in Path(GB_DATAPATH_DIR).rglob('*@')
+            if '/side/.gabbro/repro-' in str(q)]
+    check('side: the scratch side output binary leaves the mirror too',
+          left == [], repr(left))
+
+    p = repro(side, '--keep', '--json')
+    try:
+        check('side: --json stays one record per target',
+              [r['task'] for r in json.loads(p.stdout)] ==
+              ['plain', 'piped', 'split', 'weigh'], p.stdout)
+    except ValueError as exc:
+        check('side: --json is json', False, f'{exc}: {p.stdout[:200]}')
+    check('side: --json puts the side-output note on stderr',
+          'side outputs:' in p.stderr and 'side outputs:' not in p.stdout,
+          p.stderr)
+    r = kept(p.stderr)
+    if r is not None:
+        check('side: a file a parameter names is a copy, not a link',
+              all((r / n).is_file() and not (r / n).is_symlink() for n in
+                  ('raw/table.txt', 'trend_a.rsf', 'side/trend_b.rsf')),
+              repr(sorted(os.listdir(r))))
+        check('side: its directory is real and its neighbours are links',
+              (r / 'raw').is_dir() and not (r / 'raw').is_symlink()
+              and (r / 'raw' / 'other.txt').is_symlink()
+              and (r / 'side' / 'readme.txt').is_symlink())
+        check('side: the undeclared raw table was found and read',
+              (r / 'weight.txt').read_text().endswith('7 11 13\n'),
+              (r / 'weight.txt').read_text())
+        for q in Path(GB_DATAPATH_DIR).rglob('*@'):
+            if '/side/.gabbro/repro-' in str(q):
+                q.unlink()
+        shutil.rmtree(r)
+
+    ## ---- refusals: exit 2, nothing written -----------------------------
+
+    pin = flowdir('pin', PINFLOW, seed=False)
+    p = repro(pin, expect=2)
+    check('refuse pin: an absolute parameter path into the flow directory '
+          'is refused by task and parameter',
+          'task pinned names' in p.stderr and 'log=' in p.stderr, p.stderr)
+    check('refuse pin: nothing written',
+          not (pin / 'pinned.log').exists() and not (pin / '.gabbro').exists(),
+          repr(os.listdir(pin)))
 
     outside = work / 'outside'
     outside.mkdir()
@@ -722,13 +855,14 @@ def main():
     check('refuse glob: a build that reads its own outputs is refused',
           'another graph' in p.stderr and scratches(glob_) == [], p.stderr)
 
-    ## ---- an undeclared write is caught, not prevented -------------------
+    ## ---- a write no parameter names is caught, not prevented -----------
 
     leak = flowdir('leak', LEAKFLOW, seed=False)
     gb_run(leak, 'run')
     p = repro(leak, expect=1, untouched=False)
     check('leak: the file written through a link is named',
-          'side.log' in p.stderr and 'never declared' in p.stderr, p.stderr)
+          'side.log' in p.stderr and 'no output or parameter names'
+          in p.stderr, p.stderr)
     check('leak: that file and nothing else moved', p.moved == ['side.log'],
           repr(p.moved))
     r = kept(p.stdout)

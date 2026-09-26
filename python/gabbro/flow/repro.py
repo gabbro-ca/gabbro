@@ -33,10 +33,13 @@ scratch directory: every entry of the flow directory is linked into
 it except the work directory, the flow's outputs and the files that
 belong to them (a binary beside a header, a sidecar), and a directory
 holding an output is made real and mirrored the same way one level
-down. The flow is loaded again there with a work directory of its
-own, every output is checked to land inside the scratch tree, and
-gb run's own local path runs it; raw inputs, the flow file and the
-modules it imports are read through the links. The engine never
+down. A file a task parameter names (a side output such as
+offgather foldout=, or a table an action reads) is copied rather
+than linked, so a write to it lands in the copy and a read finds the
+same bytes. The flow is loaded again there with a work directory of
+its own, every output is checked to land inside the scratch tree,
+and gb run's own local path runs it; raw inputs, the flow file and
+the modules it imports are read through the links. The engine never
 writes under the flow directory during a repro.
 
 Per target the recorded sidecar and the fresh one are compared:
@@ -145,6 +148,46 @@ def _escapes(tasks):
                           f'refuses the whole rerun and has written nothing')
 
 
+def _strings(value):
+    '''every string inside a parameter value, containers walked.'''
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _strings(v)
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        for v in value:
+            yield from _strings(v)
+
+
+def _named(tasks):
+    '''(task, param, string) for every string a task's parameters hold,
+    a pipeline's stage by stage: the paths a tool or an action may read
+    or write without declaring them.'''
+    for t in tasks:
+        for _, params in list(t.pipeline or []) + [(t.tool, t.params)]:
+            for k, v in (params or {}).items():
+                for text in _strings(v):
+                    if text and '\0' not in text:
+                        yield t, k, text
+
+
+def _pinned(tasks, here):
+    '''refuse, before anything exists, a parameter naming a path inside
+    the flow directory absolutely: the rerun would read or write the
+    original there, which neither a link nor a copy can prevent.'''
+    for t, k, text in _named(tasks):
+        if not os.path.isabs(text):
+            continue
+        if (_inside(os.path.normpath(text), here)
+                or _inside(os.path.realpath(text), here)):
+            raise Refusal(f'task {t.name} names {text} in {k}=, a path '
+                          f'inside the flow directory given absolutely, '
+                          f'so its rerun would read or write the original '
+                          f'there; gb repro refuses the whole rerun and has '
+                          f'written nothing')
+
+
 def _scratch(into, workdir):
     '''(root, made): the scratch tree's directory, --into or a fresh
     repro-<time> under the work directory, and whether it was made
@@ -175,11 +218,14 @@ def _scratch(into, workdir):
                   f'{base}; name one with --into')
 
 
-def _skipped(flow, here, extra):
-    '''(skip, real): the flow-relative paths the shadow tree leaves
-    out, every output and the files that belong to it plus extra (the
-    work directory, the scratch tree), and the directories on the way
-    to any of them, which are made real rather than linked.'''
+def _skipped(flow, tasks, here, extra):
+    '''(skip, side, real): the flow-relative paths the shadow tree
+    leaves out, every output and the files that belong to it plus
+    extra (the work directory, the scratch tree); the paths the
+    rerun's parameters name, less those, which are copied (a split
+    header with its binary when that lies here too); and the
+    directories on the way to any of them, which are made real rather
+    than linked, so a write below one lands in the scratch tree.'''
     skip = set()
     for t in flow.tasks:
         for p in output_files(os.path.join(here, t.output)):
@@ -190,19 +236,28 @@ def _skipped(flow, here, extra):
         r = _rel(p, here)
         if r is not None:
             skip.add(r)
+    named = {_rel(text, here) for _, _, text in _named(tasks)}
+    side  = set()
+    for r in sorted(named - skip - {None}):
+        side.add(r)
+        b  = rsf_binary(os.path.join(here, r))
+        rb = None if b is None else _rel(b, here)
+        if rb is not None and rb not in skip:
+            side.add(rb)
     real = set()
-    for r in skip:
+    for r in skip | side:
         parts = Path(r).parts
         for i in range(1, len(parts)):
             real.add(os.path.join(*parts[:i]))
-    return skip, real
+    return skip, side, real
 
 
-def _shadow(src, dst, rel, skip, real, stop):
+def _shadow(src, dst, rel, skip, side, real, stop):
     '''mirror src into dst by links, lndir style: an entry in skip is
-    left out, one in real is made a real directory and mirrored in
-    turn, anything else is one link to the original. stop holds the
-    real paths never mirrored whatever they are called here.'''
+    left out, a file in side is copied (a directory in side is made
+    real), one in real is made a real directory and mirrored in turn,
+    anything else is one link to the original. stop holds the real
+    paths never mirrored whatever they are called here.'''
     with os.scandir(src) as it:
         entries = sorted(it, key=lambda e: e.name)
     for e in entries:
@@ -210,11 +265,28 @@ def _shadow(src, dst, rel, skip, real, stop):
         if r in skip or os.path.realpath(e.path) in stop:
             continue
         dest = os.path.join(dst, e.name)
-        if r in real and e.is_dir():
+        if (r in real or r in side) and e.is_dir():
             os.mkdir(dest)
-            _shadow(e.path, dest, r, skip, real, stop)
+            _shadow(e.path, dest, r, skip, side, real, stop)
+        elif r in side:
+            if e.is_file():
+                shutil.copy2(e.path, dest)
         else:
             os.symlink(e.path, dest)
+
+
+def _states(root, paths):
+    '''each path under root by lstat, None where absent: what the
+    rerun is seen to have written, by difference.'''
+    out = {}
+    for r in paths:
+        try:
+            st = os.lstat(os.path.join(root, r))
+        except OSError:
+            out[r] = None
+            continue
+        out[r] = (st.st_size, st.st_mtime_ns, st.st_ino)
+    return out
 
 
 def _census(here, fence):
@@ -329,18 +401,27 @@ def _contained(flow, root):
                           f'refuses the whole rerun and has written nothing')
 
 
-def _clear(root, made, outputs):
-    '''remove the scratch tree, and the binaries its split-layout
-    outputs put in the GB_DATAPATH mirror (the mirror of the scratch
-    tree, which nothing else writes); nothing reached through a link
-    is ever removed.'''
+def _mirrored(root):
+    '''the real files of the scratch tree, never through a link.'''
+    for d, _, files in os.walk(root):
+        for x in files:
+            p = os.path.join(d, x)
+            if not os.path.islink(p):
+                yield p
+
+
+def _clear(root, made):
+    '''remove the scratch tree, and the binaries its split-layout files
+    (outputs and side outputs alike) put in the GB_DATAPATH mirror of
+    the scratch tree, which nothing else writes. a copied header whose
+    binary is the original's mirrors the flow directory, not the
+    scratch tree, and its binary stays; nothing reached through a
+    link is ever removed.'''
     mroot = datapath.root()
     real  = os.path.realpath(root)
-    for out in outputs:
-        side = rsf_binary(os.path.join(root, out))
-        if side is None or mroot is None:
-            continue
-        if _inside(os.path.realpath(side), real):
+    for p in (list(_mirrored(root)) if mroot is not None else ()):
+        side = rsf_binary(p)
+        if side is None or _inside(os.path.realpath(side), real):
             continue
         try:
             hdr = datapath.invert(side, mroot)
@@ -688,15 +769,16 @@ def _repro(here, args, load, run):
     keep   = _upstream(flow, chosen)
     tasks  = [t for t in flow._toposort() if t.name in keep]
     _escapes(tasks)
+    _pinned(tasks, here)
     recs   = {t.name: _sidecar(here / t.output, t.output) for t in tasks}
     wd_rel = _rel(args.workdir, here) or '.gabbro'
 
     root, made = _scratch(args.into, args.workdir)
     try:
-        rflow, news, moved = _rerun(here, root, flow, tasks, keep, wd_rel,
+        news, moved, wrote = _rerun(here, root, flow, tasks, keep, wd_rel,
                                     args, load, run)
     except Refusal:
-        _clear(root, made, ())
+        _clear(root, made)
         raise
     except BaseException:
         print(f'gb repro stopped; the scratch tree is kept at {root}',
@@ -719,14 +801,18 @@ def _repro(here, args, load, run):
         print(json.dumps([_public(r) for r in rows], indent=1))
     else:
         _report(rows)
+    if wrote:
+        print(f'side outputs: {", ".join(wrote)}; the rerun wrote them '
+              f'through parameters, not as task outputs, so they have no '
+              f'sidecars and gb repro does not compare them', file=shown)
     if moved:
         print(f'warning: {len(moved)} file(s) under {here} changed while '
               f'the rerun ran: {", ".join(moved)}. a task that writes a '
-              f'file it never declared writes the original through the '
-              f'scratch tree\'s link to it; something else working here '
-              f'would show the same', file=sys.stderr)
+              f'file no output or parameter names writes the original '
+              f'through the scratch tree\'s link to it; something else '
+              f'working here would show the same', file=sys.stderr)
     if ok and not args.keep:
-        _clear(root, made, [t.output for t in rflow.tasks])
+        _clear(root, made)
     else:
         print(f'scratch tree kept at {root}', file=shown)
     return 0 if ok else 1
@@ -735,12 +821,13 @@ def _repro(here, args, load, run):
 def _rerun(here, root, flow, tasks, keep, wd_rel, args, load, run):
     '''build the shadow tree, load the flow there, check it, and run
     it; the cwd and sys.path are restored however this ends. returns
-    the scratch flow, its sidecars per task, and the files under the
-    flow directory that changed meanwhile.'''
-    wd_here    = here / wd_rel
-    skip, real = _skipped(flow, here, [wd_here, root])
-    stop       = {os.path.realpath(p) for p in (wd_here, root)}
-    _shadow(str(here), str(root), '', skip, real, stop)
+    its sidecars per task, the files under the flow directory that
+    changed meanwhile, and the parameter-named files it wrote.'''
+    wd_here          = here / wd_rel
+    skip, side, real = _skipped(flow, tasks, here, [wd_here, root])
+    stop             = {os.path.realpath(p) for p in (wd_here, root)}
+    _shadow(str(here), str(root), '', skip, side, real, stop)
+    held = _states(root, side)
 
     fence = set(stop)
     if datapath.root() is not None:
@@ -777,5 +864,7 @@ def _rerun(here, root, flow, tasks, keep, wd_rel, args, load, run):
     after = _census(str(here), fence)
     moved = sorted(os.path.relpath(p, here) for p in set(before) | set(after)
                    if before.get(p) != after.get(p))
+    now   = _states(root, side)
+    wrote = sorted(r for r in side if now[r] is not None and now[r] != held[r])
     news  = {t.name: _sidecar(root / t.output, t.output) for t in tasks}
-    return rflow, news, moved
+    return news, moved, wrote
