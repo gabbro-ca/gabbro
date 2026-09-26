@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a5d180c` (2026-09-26) docs: the response to the internal review of 2026-09-26
 - `de41e7c` (2026-09-26) Merge fix-review-leftovers: rotate and scale refuse an empty axis; the readers agree on ascii's width
 - `b5b2472` (2026-09-26) docs: the triage records u02 and the ascii esize fixed
 - `b71bac4` (2026-09-26) rsf: the python reader gives ascii_float no element width, as the C reader does
