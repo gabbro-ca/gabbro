@@ -543,11 +543,11 @@ static void free_handle(gb_file *f)
 
 /* a history line opens with "# " and renders every = as :, so no
  * token in it can parse as a key binding (docs/specs/rsf-v1.md, the
- * history-line section). the reader keeps such lines verbatim; the
+ * history-line section); another program's command line, prose that
+ * carries key=value tokens, is a history line too, and binds nothing
+ * (gb_hdr_line_kind). the reader keeps such lines verbatim; the
  * writer re-emits them ahead of its own stamp, so lineage reads top
  * to bottom. */
-#define GB_HIST_MARK     "# "
-#define GB_HIST_MARK_LEN 2
 
 static int hist_push(gb_file *f, const char *line, size_t len,
                      gb_error *err)
@@ -580,8 +580,8 @@ static int collect_history(gb_file *f, const char *text, size_t len,
 
     for (i = 0; i <= len; i++) {
         if (i == len || text[i] == '\n') {
-            if (i - beg > GB_HIST_MARK_LEN &&
-                memcmp(text + beg, GB_HIST_MARK, GB_HIST_MARK_LEN) == 0 &&
+            if (i > beg &&
+                gb_hdr_line_kind(text + beg, i - beg) == GB_LINE_HISTORY &&
                 hist_push(f, text + beg, i - beg, err) != 0)
                 return -1;
             beg = i + 1;

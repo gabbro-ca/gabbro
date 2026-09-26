@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-09-26 03:20 MDT
+Updated 2026-09-26 04:30 MDT
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -314,6 +314,18 @@ The reference implementation writes its own history differently (a
 prose command line with a timestamp, whose `key=value` tokens do
 parse and are overridden by later bindings); this section describes
 gabbro's files only, and readers need no knowledge of either form.
+
+### Another program's history line (gabbro convention, 2026-09-26)
+
+A line that opens with prose and carries a `key=value` token somewhere
+after it is another program's command line: a history line. The
+gabbro reader keeps it verbatim, in order with the `# ` lines, and
+binds none of its tokens; a gabbro writer re-emits it verbatim ahead
+of its own stamp, as it does its own lines. The effective bindings of
+such a file are the lines that open with a binding (a tab before it or
+not), which is where the reference writer puts them. A line with no
+token at all is prose and is ignored, as above. The C reader follows
+this rule; the python reader is being brought to it.
 
 ## What the reader refuses (gabbro convention, 2026-09-26)
 

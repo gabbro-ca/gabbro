@@ -71,10 +71,35 @@ static long find_close(const char *src, size_t len, char quote)
     return -1;
 }
 
+/* the key=value token starting at s[i], if one does: the index just
+ * past its '=' (with blanks skipped either side), or 0. */
+static size_t token_at(const char *s, size_t len, size_t i)
+{
+    if (i >= len || !is_key_start((unsigned char)s[i])) return 0;
+    while (i < len && is_key_char((unsigned char)s[i])) i++;
+    while (i < len && is_blank((unsigned char)s[i])) i++;
+    if (i >= len || s[i] != '=') return 0;
+    return i + 1;
+}
+
+gb_line_kind gb_hdr_line_kind(const char *s, size_t len)
+{
+    size_t i = 0;
+
+    while (i < len && is_blank((unsigned char)s[i])) i++;
+    if (i + 1 < len && s[i] == '#' && s[i + 1] == ' ') return GB_LINE_HISTORY;
+    if (token_at(s, len, i) != 0) return GB_LINE_KEYS;
+    for (; i < len; i++) {
+        if (token_at(s, len, i) != 0) return GB_LINE_HISTORY;
+    }
+    return GB_LINE_PROSE;
+}
+
 static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
 {
     size_t i = 0;
 
+    if (gb_hdr_line_kind(s, len) != GB_LINE_KEYS) return 0;
     while (i < len) {
         size_t kbeg;
         size_t kend;

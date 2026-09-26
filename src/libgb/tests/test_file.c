@@ -1435,6 +1435,65 @@ static void check_history(const float *src)
     CHECK_INT(gb_history_stamp(f, "# nope", &e), -1);
     gb_error_clear(&e);
     gb_close(f, &e);
+
+    /* another program's command line is history too: the reader keeps
+     * it verbatim ahead of ours, binds none of its tokens, and a
+     * writer re-emits it as read (docs/specs/rsf-v1.md). */
+    {
+        const char *fpath = scratch("foreign.rsf");
+        const char *out   = scratch("foreign_out.rsf");
+        const char  text[] =
+            "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1\n"
+            "\tn1=35\n\tesize=4\n\tdata_format=\"native_float\"\n"
+            "\tin=\"foreign.rsf@\"\n";
+        char        side[648];
+        FILE       *fp;
+        gb_file    *w;
+
+        snprintf(side, sizeof side, "%s@", fpath);
+        fp = fopen(fpath, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) { fputs(text, fp); fclose(fp); }
+        fp = fopen(side, "wb");
+        CHECK_NOT_NULL(fp);
+        if (fp != NULL) { fwrite(src, sizeof *src, NELEM, fp); fclose(fp); }
+
+        f = gb_open_read(fpath, &e);
+        CHECK_NOT_NULL(f);
+        if (f == NULL) return;
+        CHECK_INT(gb_history_count(f), 1);
+        CHECK_STR(gb_history_at(f, 0),
+                  "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+        {
+            const char *v;
+
+            CHECK_INT(gb_get_string(f, "k1", &v), 0);
+            CHECK_INT(gb_get_string(f, "mag", &v), 0);
+            CHECK_INT(gb_axis_get(f, 1).n, NELEM);
+        }
+        w = gb_open_write(out, &e);
+        CHECK_NOT_NULL(w);
+        if (w != NULL) {
+            float got[NELEM];
+
+            CHECK_INT(gb_axis_set(w, 1, gb_axis_get(f, 1), &e), 0);
+            CHECK_INT(gb_history_add(w, gb_history_at(f, 0), &e), 0);
+            CHECK_INT(gb_history_stamp(w, "# copy 0.0.0 < foreign.rsf", &e), 0);
+            CHECK_INT(gb_read_floats(f, got, NELEM, &e), NELEM);
+            CHECK_INT(gb_write_floats(w, got, NELEM, &e), NELEM);
+            CHECK_INT(gb_close(w, &e), 0);
+        }
+        gb_close(f, &e);
+        f = gb_open_read(out, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_history_count(f), 2);
+            CHECK_STR(gb_history_at(f, 0),
+                      "sfspike n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+            CHECK_STR(gb_history_at(f, 1), "# copy 0.0.0 < foreign.rsf");
+            gb_close(f, &e);
+        }
+    }
 }
 
 int main(int argc, char **argv)
