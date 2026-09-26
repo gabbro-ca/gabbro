@@ -27,10 +27,19 @@
 #include <string.h>
 
 #include "gb/file.h"
+#include "fmt.h"
 #include "gbcli.h"
 #include "tools.h"
 
 #define MAX_PCT 128
+
+/* a number for a message, through the header formatter: positional,
+ * never an exponent. */
+static const char *num(char *buf, double v)
+{
+    if (gb_fmt_double(buf, GB_NUM_MAX, v) < 0) snprintf(buf, GB_NUM_MAX, "?");
+    return buf;
+}
 
 static int cmp_float(const void *pa, const void *pb)
 {
@@ -49,10 +58,11 @@ int gb_tool_quantile(int argc, char **argv)
     float      *data = NULL;
     float      *res  = NULL;
     gb_axis     oax;
+    char        b1[GB_NUM_MAX];
     double      pct[MAX_PCT];
     const char *pct_s, *p;
     int         npct, use_abs, k;
-    int64_t     total, i;
+    int64_t     total, nfin, i;
     ssize_t     got;
     int         rc = 0;
 
@@ -94,9 +104,9 @@ int gb_tool_quantile(int argc, char **argv)
         goto done;
     }
     for (k = 0; k < npct; k++) {
-        if (pct[k] < 0.0 || pct[k] > 100.0) {
-            fprintf(stderr, "quantile: pct=%g is not between 0 and "
-                    "100\n", pct[k]);
+        if (!(pct[k] >= 0.0 && pct[k] <= 100.0)) {
+            fprintf(stderr, "quantile: pct=%s is not between 0 and "
+                    "100\n", num(b1, pct[k]));
             rc = 1;
             goto done;
         }
@@ -135,17 +145,33 @@ int gb_tool_quantile(int argc, char **argv)
         goto done;
     }
 
-    if (use_abs)
-        for (i = 0; i < total; i++)
-            data[i] = fabsf(data[i]);
-    qsort(data, (size_t)total, sizeof *data, cmp_float);
+    /* a nan or inf is not an order statistic and would break the
+     * sort's ordering: the finite values are packed to the front,
+     * the rest counted and said, and the percentiles are of the
+     * finite values alone. */
+    nfin = 0;
+    for (i = 0; i < total; i++) {
+        float v = use_abs ? fabsf(data[i]) : data[i];
+
+        if (isfinite(v)) data[nfin++] = v;
+    }
+    if (nfin < total)
+        fprintf(stderr, "quantile: %lld nan or inf values left out; the "
+                "percentiles are of the %lld finite values\n",
+                (long long)(total - nfin), (long long)nfin);
+    if (nfin == 0) {
+        fprintf(stderr, "quantile: no value is finite; nothing to rank\n");
+        rc = 1;
+        goto done;
+    }
+    qsort(data, (size_t)nfin, sizeof *data, cmp_float);
 
     for (k = 0; k < npct; k++) {
-        double  h  = pct[k] / 100.0 * (double)(total - 1);
+        double  h  = pct[k] / 100.0 * (double)(nfin - 1);
         int64_t lo = (int64_t)h;
         double  f  = h - (double)lo;
 
-        res[k] = lo + 1 < total
+        res[k] = lo + 1 < nfin
                ? (float)((1.0 - f) * (double)data[lo]
                        + f         * (double)data[lo + 1])
                : data[lo];

@@ -1573,6 +1573,38 @@ def test_quantile(build, work):
         check(f'quantile {" ".join(args)} matches numpy.percentile', ok,
               f'{got} vs {ref}')
 
+    ## a nan or inf is left out and said (the tool's rule, against
+    ## numpy's propagation: a QC flow wants the finite statistics and
+    ## the count), so the reference is numpy over the finite values.
+    arrn = arr.copy()
+    arrn[0, 3]  = np.nan
+    arrn[2, 40] = np.nan
+    arrn[4, 7]  = np.inf
+    srcn = work / 'qnt_nan.rsf'
+    write_input(srcn, arrn, [
+        rsf.Axis(300, 0.004, 0.0, 'Time', 's'),
+        rsf.Axis(5, 0.1, 0.0, None, None)])
+    for args, pcts, use_abs in [
+        (['pct=0,50,100'],        [0.0, 50.0, 100.0],  False),
+        (['pct=5,95', 'abs=y'],   [5.0, 95.0],         True),
+    ]:
+        out = work / 'qnt_nan_out.rsf'
+        p = run(build, 'quantile', *args, srcn, out=out)
+        check(f'quantile {" ".join(args)} runs on a nan input',
+              p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        fin = arrn[np.isfinite(arrn)].astype('=f8')
+        base = np.abs(fin) if use_abs else fin
+        ref = np.percentile(base, pcts)
+        got = read_output(out)
+        ok = got.shape == ref.shape and np.allclose(
+            got, ref, rtol=1e-6, atol=1e-7)
+        check(f'quantile {" ".join(args)} on a nan input ranks the '
+              f'finite values', ok, f'{got} vs {ref}')
+        check(f'quantile {" ".join(args)} says how many it left out',
+              '3 nan or inf values left out' in p.stderr, p.stderr)
+
 
 ## ---- bandpass ------------------------------------------------------
 ## the butterworth response against numpy's rfft/irfft with the same

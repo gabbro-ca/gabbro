@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0239c1b` (2026-09-26) histogram: drop and count nan samples, refuse a nan or inf min= or max=
 - `3313774` (2026-09-26) winselect: refuse keep=nan and thresh=nan
 - `4789f20` (2026-09-26) deburst, eventmask: refuse pct=nan and ramp=nan
 - `0245bd3` (2026-09-26) agc, dip, eventmask: window arithmetic in int64_t, wider than the axis refused

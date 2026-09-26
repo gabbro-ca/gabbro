@@ -24,8 +24,11 @@
 finding N2: quantile on an input holding NaN returns a garbled order
 statistic (the sort comparator treats NaN as equal to everything).
 convention: numpy.percentile propagates NaN; a tool must either
-propagate NaN or refuse. exits 0 when every returned percentile is
-NaN or the tool refuses, 1 when a finite wrong number comes back.
+propagate NaN, refuse, or (the rule the maintainer chose for the
+fix, critic-review-2026-09-26 sect. 4: "N2 partitions NaN out and
+says so") leave every NaN out, say how many on stderr, and return
+the percentiles of the finite values. exits 0 on any of the three,
+1 when a finite wrong number comes back or the count is not said.
 '''
 import argparse
 from pathlib import Path
@@ -98,8 +101,10 @@ def main():
     if rc != 0:
         return verdict(True, f'quantile refused a NaN input: {err[:80]}')
     q, _ = gb.read('q.rsf')
-    ok = bool(np.all(np.isnan(q)))
-    return verdict(ok, f'quantile pct=0,50,100 on [1 nan 3 2 nan 0] returned {q} (numpy: nan nan nan; the finite values 0..3 would give 0 1.5 3)')
+    fin = np.array([0.0, 1.5, 3.0])
+    ok  = bool(np.all(np.isnan(q))) or \
+          (bool(np.allclose(q, fin)) and 'left out' in err)
+    return verdict(ok, f'quantile pct=0,50,100 on [1 nan 3 2 nan 0] returned {q} (numpy: nan nan nan; the finite values 0..3 give 0 1.5 3, with the count on stderr: {err[:90]!r})')
 
 
 if __name__ == '__main__':

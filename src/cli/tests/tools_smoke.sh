@@ -1337,6 +1337,17 @@ check "quantile abs=y ranks magnitudes" \
     "$("$GB"spike n1=3 mag=-2 | "$GB"quantile pct=50 abs=y | "$GB"disfil)"
 check "quantile refuses a percentile past 100" "1" \
     "$("$GB"spike n1=5 | "$GB"quantile pct=150 > /dev/null 2>&1; echo $?)"
+# [1 nan 3 2 nan 0]: the finite values 0..3 give 0, 1.5 and 3, and the
+# two left out are said; a nan percentile is refused like any other.
+"$GB"spike n1=6 nsp=6 k1=1,2,3,4,5,6 mag=1,nan,3,2,nan,0 > "$WORK/qn_nan.rsf"
+check "quantile ranks the finite values when a nan is present" \
+    "   0:             0          1.5            3" \
+    "$("$GB"quantile pct=0,50,100 < "$WORK/qn_nan.rsf" 2>/dev/null | "$GB"disfil)"
+check "quantile says how many values it left out" \
+    "quantile: 2 nan or inf values left out; the percentiles are of the 4 finite values" \
+    "$("$GB"quantile pct=50 < "$WORK/qn_nan.rsf" 2>&1 > /dev/null)"
+refuses "quantile refuses pct=nan" "quantile: pct=nan is not between 0 and 100" \
+    "$WORK/a.rsf" quantile pct=nan
 
 # ---- bandpass ------------------------------------------------------
 # a lowpass keeps a constant exactly, a highpass zeroes it, and a

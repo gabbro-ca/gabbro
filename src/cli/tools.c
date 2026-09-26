@@ -2438,9 +2438,16 @@ static const char desc_quantile[] =
     "as numpy.percentile does by default. abs=y takes the percentiles\n"
     "of |x| instead, which is how a clip for the loudest one percent\n"
     "is found: quantile pct=99 abs=y, then clip. The output is one\n"
-    "float per requested percentile on a bare index axis. A\n"
-    "percentile outside 0 to 100 is refused. Float data only; run dd\n"
-    "first for anything else.\n";
+    "float per requested percentile on a bare index axis. A value\n"
+    "that is nan or inf is not an order statistic: every such value\n"
+    "is left out before the sort, how many were left out is said on\n"
+    "stderr, and the percentiles are those of the finite values.\n"
+    "numpy.percentile propagates nan instead; this tool does not,\n"
+    "because a QC flow sets a clip or a threshold from it, and a\n"
+    "level of nan is no level at all, where the finite statistics\n"
+    "with the count are what that flow needs. A percentile outside 0\n"
+    "to 100 (nan included) is refused, and so is an input with no\n"
+    "finite value. Float data only; run dd first for anything else.\n";
 static const char *const usage_quantile[] = {
     "" GB_CLI_PREFIX "quantile pct=50 in.rsf out.rsf",
     "" GB_CLI_PREFIX "quantile pct=5,50,95 [abs=n] < in.rsf > q.rsf",
