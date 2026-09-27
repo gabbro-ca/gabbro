@@ -2029,7 +2029,8 @@ static const gb_param params_offgather[] = {
     { "foldout",  "string", NULL,
       "where to write the fold: float, n1 = receivers, n2 = bins" },
     { "stackout", "string", NULL,
-      "where to write the gather summed over receivers: lag, bins, "
+      "where to write the gather summed over the receivers with a "
+      "nonzero fold in each bin, over their count: lag, bins, "
       "blocks" },
 };
 static const char desc_offgather[] =
@@ -2052,9 +2053,10 @@ static const char desc_offgather[] =
     "divides every trace by its own rms. Output: lag on axis 1,\n"
     "receivers on axis 2, offset bins on axis 3 (from 0 by doff, in\n"
     "metres), blocks on axis 4. foldout= writes the fold (n1 =\n"
-    "receivers, n2 = bins); stackout= the gather summed over receivers\n"
-    "and divided by the count of receivers with a nonzero fold in each\n"
-    "bin (lag, bins, blocks). The input is read one master slice at a\n"
+    "receivers, n2 = bins); stackout= the gather summed over the\n"
+    "receivers with a nonzero fold in each bin and divided by their\n"
+    "count, so a trace the gap fill made is not in it (lag, bins,\n"
+    "blocks). The input is read one master slice at a\n"
     "time; the whole output gather is held in memory. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_offgather[] = {

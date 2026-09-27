@@ -3333,7 +3333,10 @@ def test_offgather_hand(build, work):
     filled       = gather.copy()
     filled[2, 0] = 16
     filled[1, 2] = 18
-    ## the stack: each bin's live traces summed, over their count
+    ## the stack: each bin's live traces summed, over their count; a
+    ## filled trace has fold zero and is not in it (ruling 38), so the
+    ## stack is the same at maxgap=1, where bin 1 would otherwise read
+    ## (11 + 2 + 18) / 2
     stack = np.array([(1 + 12 + 23) / 3, (11 + 2) / 2, (22 + 13) / 2,
                       (21 + 3) / 2], dtype='=f4')
 
@@ -3357,14 +3360,14 @@ def test_offgather_hand(build, work):
         check(f'offgather by hand, maxgap={gap}: the fold, fill left at zero',
               np.array_equal(read_output(fout), fold),
               f'{read_output(fout)}')
-        if gap == 0:
-            sg  = read_output(sout)
-            exs = np.stack([np.repeat(stack[:, None], 4, axis=1),
-                            np.repeat(-2 * stack[:, None], 4, axis=1)])
-            ok  = sg.size == exs.size and \
-                np.allclose(sg.reshape(exs.shape), exs, atol=1e-6)
-            check('offgather by hand: the stack is each bin\'s live mean',
-                  ok, f'{sg.reshape(-1)[:16]}')
+        sg  = read_output(sout)
+        exs = np.stack([np.repeat(stack[:, None], 4, axis=1),
+                        np.repeat(-2 * stack[:, None], 4, axis=1)])
+        ok  = sg.size == exs.size and \
+            np.allclose(sg.reshape(exs.shape), exs, atol=1e-6)
+        check(f'offgather by hand, maxgap={gap}: the stack is each bin\'s live mean',
+              ok, f'{sg.reshape(-1)[:16]}')
+
 
 def deburst_time_ref(x, pct, niter, tol, thresh=None):
     x = x.astype('=f8').copy()
