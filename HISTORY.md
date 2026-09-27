@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `05833ad` (2026-09-27) docs: the stamps of today's records set to the times the records were made
 - `6c2933a` (2026-09-27) docs: the phase 8 review and the testers' protocol; README and getting-started point to the examples
 - `a50d794` (2026-09-27) Merge adr-0066: two-station D8 recorded as an ADR
 - `ffdef5f` (2026-09-27) docs: ADR 0066, the re-pick and the near-field floor as a flow's settings (two-station D8)
