@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e03acd9` (2026-09-27) docs: the progress log says what phase 8 waits on
 - `2e02f3c` (2026-09-27) Merge review-caveats: two more caveats in the phase 8 review
 - `eb1e3fd` (2026-09-27) docs: the phase 8 review notes the unbuilt last-verified stamp and the paper's stale results paragraph
 - `8c7be07` (2026-09-27) Merge phase8-review: the review, the testers' protocol, and the new user's path
