@@ -1,6 +1,6 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-09-27 12:37 MDT
+Updated 2026-09-27 12:41 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
@@ -109,6 +109,19 @@ rulings 33 and 34 (ADR 0066).
   nights, and there has been one.
 - The rehearsal of sect. 2.2 is an agent on a container, which says
   the path runs and nothing about how long a person takes to read it.
+- `PLAN.md` sect. 7.5.5 ends with "every doc page carries a 'last
+  verified against version X' stamp, emitted by the build". Nothing
+  emits one: the pages carry an `Updated` time, and the checks that
+  verify them (`make tutorials`, the example gate, `make checkdocs`)
+  record nothing on the page. The build that renders pages is phase
+  9's site, where each page can be stamped with the commit its checks
+  last passed on; the exit does not name it, so it does not block.
+- The paper draft's results (`docs/paper/paper.md`, the paragraph
+  after the WA DNR run) still says the synthetic map is high by 36 to
+  51 percent at 3 to 5 Hz, "a residue in the picks". The residue was
+  the ridge's cycle slips and the near-field bias, and the wa_dnr
+  configuration now carries both fixes (ADR 0066); the draft is the
+  maintainers', so the sentence is left for them.
 
 ## 6. Carried into phase 9, none blocking
 
