@@ -1,6 +1,6 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-09-27 13:55 MDT
+Updated 2026-09-27 14:05 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
@@ -124,12 +124,11 @@ rulings 33 and 34 (ADR 0066).
   record nothing on the page. The build that renders pages is phase
   9's site, where each page can be stamped with the commit its checks
   last passed on; the exit does not name it, so it does not block.
-- The paper draft's results (`docs/paper/paper.md`, the paragraph
-  after the WA DNR run) still says the synthetic map is high by 36 to
-  51 percent at 3 to 5 Hz, "a residue in the picks". The residue was
-  the ridge's cycle slips and the near-field bias, and the wa_dnr
-  configuration now carries both fixes (ADR 0066); the draft is the
-  maintainers', so the sentence is left for them.
+- The paper draft's results paragraph (`docs/paper/paper.md`, after
+  the WA DNR run) was rewritten on 2026-09-27 14:05 MDT at the maintainer's
+  request, to the cycle slips, the near-field bias and ADR 0066's
+  fixes (2.7 percent on the 64-window synthetic). Its body is now
+  1750 words, JOSS's ceiling, so anything added needs a cut.
 
 ## 6. Carried into phase 9, none blocking
 

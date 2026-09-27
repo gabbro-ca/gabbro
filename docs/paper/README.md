@@ -1,6 +1,6 @@
 # The software paper, draft
 
-Updated 2026-09-26 11:57 MDT
+Updated 2026-09-27 14:05 MDT
 
 This directory holds a draft of the project's software paper in the
 form the Journal of Open Source Software (JOSS) asks for: `paper.md`
@@ -10,9 +10,9 @@ form the Journal of Open Source Software (JOSS) asks for: `paper.md`
 drafting a *Seismica* report separately, outside this repository.
 
 **Status: a draft for the maintainers** (the two named in ADR 0005).
-It has not been submitted, built, or reviewed. Its body is 1745 words
+It has not been submitted, built, or reviewed. Its body is 1750 words
 counted with `split()` after the front matter (code block and display
-equation included; 1708 without them), inside the 750 to 1750 words
+equation included; 1713 without them), inside the 750 to 1750 words
 JOSS asks for; rendered citations will add some. JOSS reviews software
 in a public repository, so submission follows the public release.
 
@@ -47,7 +47,8 @@ Every number in the paper, and where it was checked on 2026-09-26:
 | four false-negative rebuilds before 1.0 | ADR 0008, "Reopened, 2026-09-25" |
 | 144 nodes, 1200 windows, three 124 GB cubes, 119 tasks; identical digests; 118 of 119 under SLURM | `docs/phase-7-evidence.md` sect. 2; `docs/phase-7-review.md` |
 | 119 of 119 reproduced in 60 s on the synthetic | `docs/phase-8-progress.md`, entry of 2026-09-26 08:38 MDT (recorded, not rerun here) |
-| 72.8 and 29.8 percent; 2 Hz; 36 to 51 percent at 3 to 5 Hz; 46 frequencies; the synthetic's curve | `docs/design/critic-review-2026-09-26.md` sect. 6 |
+| 72.8 and 29.8 percent; 46 frequencies; the synthetic's curve | `docs/design/critic-review-2026-09-26.md` sect. 6 |
+| cycle slips above 2 Hz; pairs under 0.383 wavelengths read slow; the re-pick; 2.7 percent | ADR 0066; `docs/phase-8-progress.md`, entry of 2026-09-27 14:05 MDT |
 | a DOI expected in October 2026 | `docs/phase-8-handoff.md` sect. 4; `docs/phase-7-review.md` |
 
 ## Placeholders and open decisions
@@ -78,10 +79,10 @@ Every number in the paper, and where it was checked on 2026-09-26:
 - The passive batch 2 fixes were on a branch awaiting the core tag
   when this was drafted; they have since merged, and passive `main` is
   green on the card (critic review sect. 6, noted 2026-09-26 11:51 MDT). The
-  29.8 percent map bias was measured on the 64-window synthetic; the
-  ci example now runs 192 windows, where the map holds within 12
-  percent below 2 Hz. Whether the paper quotes the one or the other is
-  the maintainers' call.
+  29.8 percent map bias was measured on the 64-window synthetic, and
+  the paper's 2.7 percent (2026-09-27) on the same; the ci example
+  runs 192 windows and claims its map from 0.5 to 5 Hz. Whether the
+  paper quotes the one or the other is the maintainers' call.
 
 ## Building it
 
