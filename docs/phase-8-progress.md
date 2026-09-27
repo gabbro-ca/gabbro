@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-27 11:06 MDT
+Updated 2026-09-27 12:20 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,23 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-27 12:20 MDT: the two defaults ruled; the phase 8 close-out begun
+
+- The maintainer merged `fix/tutorial-wait` (e2a7016) and ruled the
+  two defaults of two-station D8: "repick+ is set only in the wa_dnr
+  config", read as `repick=y` and `minlam=0.383` in the wa_dnr
+  configuration, with neither tool default changed. The triage rows
+  33 and 34 and D8 record it; `n07` asks for `repick=y`, its
+  reference being the exact curve, and passes.
+- The maintainer asked for phase 8's completion while away for about
+  four hours. In order: the wa_dnr configuration and its claims
+  (gabbro-passive, pinned to a core tag the maintainer creates), an
+  audit of the exit's three clauses and the deliverables, then
+  `docs/phase-8-review.md` and a protocol for the three testers.
+- The local tree was cleaned at the maintainer's request: 23 clean
+  worktrees and 38 merged branches removed, none holding a commit
+  that is not on `main`.
 
 ## 2026-09-27 11:06 MDT: rulings 33 and 34 as `repick=`, two defaults flagged
 
