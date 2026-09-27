@@ -1,13 +1,13 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-09-27 12:41 MDT
+Updated 2026-09-27 13:55 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
 three clauses are met and held by ci on every push; the third needs
-three people who are not us, whom only the maintainer can recruit,
-and its first words ask for an install path that the project's own
-ruled packaging does not provide (sect. 2.1). This file says where
+three people who are not us, whom only the maintainer can recruit.
+Its first words, which asked for an install path the project's
+packaging does not provide, were amended on 2026-09-27 (sect. 2.1). This file says where
 each clause stands, what the phase produced, and what closing it
 takes. `docs/phase-8-progress.md` is the running record it is drawn
 from.
@@ -16,13 +16,13 @@ from.
 
 | clause | verdict | evidence |
 |---|---|---|
-| a new user with no seismic background goes from `pip install gabbro` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us | **open** | sect. 2 |
+| a new user with no seismic background goes from a source checkout built with `make` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us (amended 2026-09-27; it read "from `pip install gabbro`") | **open** | sect. 2 |
 | every `[[example]]` in every `tool.toml` passes in ci | **met** | 137 in the core's 67 tools and 7 in gabbro-passive's 3, none failing; the core's ci step "every documented example runs and prints what it says" on each of its four platform legs (run 200 on 14aa54f, green), and gabbro-passive's `make examples` (run 32 on 555a738, green) |
 | the doc coverage gate is at 100% | **met** | `scripts/check_docs.py`: "67 tools documented: summary, description, usage, inputs, examples, every parameter", and the same for gabbro-passive's 3; ci's "every tool is documented" |
 
 ## 2. The first clause
 
-### 2.1 What `pip install gabbro` gives
+### 2.1 What `pip install gabbro` gives, and the ruling
 
 ADR 0009 and the phase 1 review (sect. 3.4) made the python
 distribution one pure wheel, `py3-none-any`, numpy its only
@@ -42,8 +42,16 @@ First, amend the clause to the path every tutorial assumes, "from a
 source checkout (`make`, `docs/getting-started.md`)", and the testers
 can begin now. Second, keep `pip install gabbro` and make it true with
 compiled wheels carrying `gb` and its links, which reverses the phase
-1 ruling and brings phase 10's packaging forward. We recommend the
-first, and recording the second as phase 10's.
+1 ruling and brings phase 10's packaging forward. We recommended the
+first.
+
+**Ruled 2026-09-27 13:55 MDT**, the maintainer: "It is ok to require the
+make." A user of the tools needs the C code built for their machine,
+and on a card the CUDA backends built against its toolkit, which a
+wheel would carry badly; `pip` stays what ADR 0009 made it, the way
+the python package and its numpy and matplotlib reach an environment.
+`PLAN.md` sect. 8 now reads "from a source checkout built with
+`make`", with a dated note.
 
 ### 2.2 The documented path, rehearsed
 
@@ -143,10 +151,9 @@ rulings 33 and 34 (ADR 0066).
 
 ## 7. What closing it takes
 
-1. The maintainer's ruling on the clause's first words (sect. 2.1).
-2. Three testers through `docs/phase-8-user-test.md`, each within 20
+1. Three testers through `docs/phase-8-user-test.md`, each within 20
    minutes and unaided, their rows filled in sect. 5 of that file.
-3. A human review of this file, as `PLAN.md` sect. 8 asks.
+2. A human review of this file, as `PLAN.md` sect. 8 asks.
 
 Not exit items, and pending at the time of writing: the core tag
 `pin-2026-09-27` at 14aa54f (run 200, green), the maintainer's to

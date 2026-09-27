@@ -1,21 +1,19 @@
 # Phase 8 exit: the protocol for the three testers
 
-Updated 2026-09-27 12:37 MDT
+Updated 2026-09-27 13:55 MDT
 
 This file is the protocol for the one part of phase 8's exit that an
 agent cannot do, and the sheet its results are written on. `PLAN.md`
-sect. 8: "a new user with no seismic background goes from `pip
-install gabbro` to a windowed, filtered, plotted shot gather in 20
-minutes, tested on three real humans who are not us." It holds no
-names: a tester is a code (T1, T2, T3), and who they are stays with
-the maintainer.
+sect. 8: "a new user with no seismic background goes from a source
+checkout built with `make` to a windowed, filtered, plotted shot
+gather in 20 minutes, tested on three real humans who are not us." It
+holds no names: a tester is a code (T1, T2, T3), and who they are
+stays with the maintainer.
 
-The clause's first words are open (`docs/phase-8-review.md` sect.
-2.1): `pip install gabbro` installs the python package alone, by ADR
-0009, and the tools that window and filter are built with `make`.
-This protocol follows the documented path, a source checkout; if the
-ruling keeps `pip install gabbro`, sect. 2 changes to that command
-once a wheel carrying the tools exists, and nothing else does.
+The clause read "from `pip install gabbro`" until 2026-09-27, when
+the maintainer ruled that requiring `make` is right
+(`docs/phase-8-review.md` sect. 2.1): the tools that window and
+filter are C, built for the tester's machine.
 
 ## 1. Who counts
 

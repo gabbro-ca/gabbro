@@ -1013,7 +1013,9 @@ CPU programs land as core registry tools through `tool.toml` and codegen. The GP
 
 The five tutorials (§7.5.5), the guide, the migration guide, ≥ 10 reproducible examples running nightly, ADRs backfilled for every decision made in Phases 0 through 7, a paper draft (JOSS or a *Geophysics* software note). The passive chain flow on an open dataset, nightly, is the first of the ten reproducible examples.
 
-**Exit:** a new user with no seismic background goes from `pip install gabbro` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us. Every `[[example]]` in every `tool.toml` passes in CI. The doc coverage gate is at 100%.
+**Exit:** a new user with no seismic background goes from a source checkout built with `make` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us. Every `[[example]]` in every `tool.toml` passes in CI. The doc coverage gate is at 100%.
+
+*Amended 2026-09-27 13:55 MDT, the maintainer's ruling: "It is ok to require the make." The clause read "from `pip install gabbro`", which by ADR 0009 installs the python package alone, without the C tools that window and filter or the CUDA backends; `docs/phase-8-review.md` sect. 2.1.*
 
 ### Phase 9: The website
 

@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-27 12:42 MDT
+Updated 2026-09-27 13:56 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,15 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-27 13:56 MDT: the exit's first words ruled
+
+- The maintainer: "It is ok to require the make." `PLAN.md` sect. 8's
+  exit now reads "from a source checkout built with `make`", with a
+  dated note; the review's sect. 2.1 and the testers' protocol say so.
+  What phase 8 waits on is now the three testers and the human review
+  of `docs/phase-8-review.md`, with the core tag and gabbro-passive's
+  fast-forward beside them.
 
 ## 2026-09-27 12:42 MDT: what phase 8 waits on
 
