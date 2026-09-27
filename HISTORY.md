@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9b07cb6` (2026-09-27) Merge records-33-34: the D8 defaults ruled
 - `2a9ba97` (2026-09-27) docs: the two D8 defaults ruled, repick= and the floor in wa_dnr's configuration only; n07 asks for repick=y
 <<<<<<< HEAD
 - `bb4ac3d` (2026-09-27) Merge fix-pickdisp-desc: the cmake legs build again
