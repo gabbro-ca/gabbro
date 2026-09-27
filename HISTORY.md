@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9b5d430` (2026-09-27) docs: the response to the internal reviewer of 2026-09-26
 - `3dbc9f0` (2026-09-27) docs: the two reviews reconciled, four misalignments in the internal one
 - `1c2975e` (2026-09-26) Merge paper-bib: the maintainer's bibliography
 - `d1bf094` (2026-09-26) docs: the paper's bibliography, completed and checked by the maintainer
