@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-27 12:31 MDT
+Updated 2026-09-27 12:29 MDT
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled

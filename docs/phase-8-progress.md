@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-27 12:20 MDT
+Updated 2026-09-27 12:35 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -13,7 +13,28 @@ gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
 
-## 2026-09-27 12:20 MDT: the two defaults ruled; the phase 8 close-out begun
+## 2026-09-27 12:35 MDT: the review written, the exit's first clause open
+
+- `docs/phase-8-review.md`: clauses 2 and 3 of the exit are met (137
+  and 7 `[[example]]`s, 70 tools documented, all in ci); clause 1 is
+  open on two counts. Its first words, "from `pip install gabbro`",
+  describe a path ADR 0009's pure wheel does not give (no tools), a
+  ruling for the maintainer with a recommendation; and its three
+  testers have not run. `docs/phase-8-user-test.md` is their protocol.
+- The path a tester follows was rehearsed from a fresh clone: 13 s of
+  `pip`, 5 s of `make`, 2 s for the shot gather example with its
+  check and `gb repro`. It found that `README.md` and
+  `docs/getting-started.md` did not point to the examples; both do
+  now, and `README.md` says phase 8 is in review.
+- ADR 0066 records two-station D8, with an addendum to ADR 0044.
+- All 127 finding scripts of the 2026-09-26 review exit 0 on `main`.
+- gabbro-passive's designated branch (247e5be) sets `repick=y` and
+  `minlam=0.383` in wa_dnr's configuration, claims its picks and map
+  from 0.5 to 5 Hz (held on seeds 2026, 7 and 11), and pins
+  `pin-2026-09-27` at 14aa54f (ci run 200, green); the tag and the
+  fast-forward are the maintainer's.
+
+## 2026-09-27 12:17 MDT: the two defaults ruled; the phase 8 close-out begun
 
 - The maintainer merged `fix/tutorial-wait` (e2a7016) and ruled the
   two defaults of two-station D8: "repick+ is set only in the wa_dnr

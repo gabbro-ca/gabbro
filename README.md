@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-09-26 07:23 MDT
+Updated 2026-09-27 12:35 MDT
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -23,8 +23,9 @@ continuous vendor file. `docs/phase-6-review.md` is phase 6's gate
 packet. Phase 7 (the sibling repositories, ADR 0014, and the
 passive-seismic tools) closed on 2026-09-25; `docs/phase-7-review.md`
 is its gate packet. **Phase 8 (narrative documentation and
-reproducible examples) is next**; `docs/phase-8-handoff.md` is its
-prompt. See `PLAN.md`
+reproducible examples) is in review**: its deliverables are in the
+tree, and `docs/phase-8-review.md` says which exit clauses are met
+and what closing it takes. See `PLAN.md`
 for the full design and roadmap, and the
 `docs/phase-*-review.md` files for what each gate measured.
 
@@ -86,11 +87,18 @@ Madagascar, read `docs/m8r-differences.md`.
 ## Reading order
 
 1. `docs/getting-started.md` to use the software.
-2. `PLAN.md` for the complete design, legal reasoning, and roadmap.
-3. `CLEANROOM.md` for the binding contribution rules. Read before writing
+2. `docs/tutorials/README.md`, five tutorials meant to be followed in
+   order, and `examples/README.md`, ten flows that each hold their
+   outputs to a known answer; `examples/shot_gather` makes a gather,
+   windows it, filters it, and plots it.
+3. `docs/guide/README.md` for the data model, axis ordering, the
+   rebuild model, resources and executors, and provenance; coming
+   from Madagascar, `docs/migrating/from-madagascar.md`.
+4. `PLAN.md` for the complete design, legal reasoning, and roadmap.
+5. `CLEANROOM.md` for the binding contribution rules. Read before writing
    any code that touches I/O, tool interfaces, or the flow engine.
-4. `CONTRIBUTING.md` for the DCO sign-off and PR workflow.
-5. `docs/adr/` for the decisions already made.
+6. `CONTRIBUTING.md` for the DCO sign-off and PR workflow.
+7. `docs/adr/` for the decisions already made.
 
 ## Non-goals
 
