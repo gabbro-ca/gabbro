@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ced8d61` (2026-09-27) Merge branch 'rulings-35-39': rulings 35, 36, 38 and 39
 - `52cd684` (2026-09-27) docs: record rulings 33 to 39 in the triage and the progress log
 - `681fdf5` (2026-09-27) docs: two-station-v1 sect. 3b states tier 2's sweep and blend as the code has them (ruling 39)
 - `f83f9dd` (2026-09-27) offgather: stackout= says it sums the receivers with a nonzero fold (ruling 38)
