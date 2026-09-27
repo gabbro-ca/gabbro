@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 17:48 MDT
+Updated 2026-09-27 10:19 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,25 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-27 10:19 MDT: rulings 35 to 39 landed, 33 and 34 back to the maintainer
+
+- The maintainer took rulings 35 to 39 as recommended (triage
+  sect. 9c). In the core: the `raytomo` process pool and its
+  convergence record (865bd9e), `offgather stackout=`'s wording
+  (f83f9dd), `two-station-v1.md` sect. 3b as the code has it
+  (681fdf5). In gabbro-passive: wa_dnr picks its reference only up
+  to `pick.fmax` (555a738, on the designated branch).
+- `make check` passed on the rulings branch before the merge; in
+  gabbro-passive `make test` and `make exampleflows` passed against
+  that core, and the policy gates passed.
+- Rulings 33 and 34 were not taken: a pick refused by default and
+  never picked again may leave too little data. An alternative that
+  re-picks a slipped pick goes back to the maintainer, and n07 stays
+  open.
+- Passive `main` wants a fast-forward to 555a738. Its ci runs the
+  core at `pin-2026-09-26c`, which `555a738` needs nothing beyond;
+  the `raytomo` pool reaches gabbro-passive with the next core tag.
 
 ## 2026-09-26 17:48 MDT: gabbro-passive at pin-2026-09-26c, the card green
 
