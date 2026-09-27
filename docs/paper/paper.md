@@ -25,7 +25,7 @@ date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-09-26 11:51 MDT. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-09-27 14:02 MDT. A draft for the maintainers; see README.md. -->
 
 # Summary
 
@@ -81,7 +81,7 @@ This section presents ambient-noise processing, the first release's focus, since
 
 The chain ran on the Washington Department of Natural Resources (WA DNR) Horse Heaven Hills array: 144 three-component nodes, 1200 one-hour windows, three 124 GB input cubes and 119 tasks to a velocity map. Three runs (one cancelled at 117 tasks) gave identical digests for every output they share, and a fourth, under SLURM, matched 118 of 119, the map differing only by grid. On a 64-window, eight-station synthetic with phase velocity $c(f) = 800 + 1200\,e^{-f/2}$ m/s, `gb repro` reproduced 119 of 119 targets bit for bit in 60 s.
 
-An interesting question is what that says about correctness. Builds of that vintage, before numerical fixes found in review, gave the synthetic map a mean bias of 72.8 percent against the true curve over 46 frequencies; after the fixes it is 29.8 percent, following the curve below about 2 Hz and high by 36 to 51 percent at 3 to 5 Hz, which we interpret as a residue in the picks. We stress that bit-for-bit reproduction shows a result can be made again, not that it is right.
+An interesting question is what that says about correctness. Those builds gave the synthetic map a 72.8 percent mean bias against the true curve over 46 frequencies; numerical fixes from review cut it to 29.8 percent. We traced the residue to the picks: above 2 Hz they slipped whole cycles, and on pairs shorter than 0.383 wavelengths the far-field phase read slow. Re-picking on the reference's branch, without those pairs, brings the bias to 2.7 percent. We stress that bit-for-bit reproduction shows a result can be made again, not that it is right.
 
 # Discussion
 

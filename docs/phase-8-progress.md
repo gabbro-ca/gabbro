@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-27 13:56 MDT
+Updated 2026-09-27 14:05 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,20 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-27 14:05 MDT: the paper's results paragraph
+
+- At the maintainer's request, the paragraph of `docs/paper/paper.md`
+  after the WA DNR run is rewritten: it traces the 29.8 percent to the
+  cycle slips above 2 Hz and the near-field reading of pairs under
+  0.383 wavelengths, and gives the map with the re-pick and the floor.
+  The body is 1750 words, JOSS's ceiling.
+- The figure it quotes, measured for it: the wa_dnr synthetic as the
+  72.8 and 29.8 percent were measured (64 windows, 8 stations, seed
+  2026, `neps` 30), with `repick=y` and `minlam=0.383`, and the same
+  measure (per frequency, the mean over crossed cells against $c(f)$;
+  the mean of its absolute value over 46 frequencies): 2.7 percent,
+  the worst +4.8 at 2.5 Hz, and +3.5, +0.2 and +2.4 at 3, 4 and 5 Hz.
 
 ## 2026-09-27 13:56 MDT: the exit's first words ruled
 
