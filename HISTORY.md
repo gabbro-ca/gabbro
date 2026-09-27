@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ca3a9ea` (2026-09-27) docs: the response of 2026-09-27 cut to an addendum
 - `9b5d430` (2026-09-27) docs: the response to the internal reviewer of 2026-09-26
 - `3dbc9f0` (2026-09-27) docs: the two reviews reconciled, four misalignments in the internal one
 - `ced8d61` (2026-09-27) Merge branch 'rulings-35-39': rulings 35, 36, 38 and 39
