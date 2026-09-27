@@ -7,7 +7,7 @@
 `minlam2=`) and sect. 8 D7, `docs/phase-7-plan-review.md` sect. 5,
 ADR 0043
 
-Updated 2026-09-26 11:12 MDT
+Updated 2026-09-27 12:31 MDT
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D7, "Ruled
 2026-09-17 and built: the maintainer accepted it with two changes".
@@ -61,3 +61,14 @@ tried. Unlike this ADR's gate it has no parameter and is always on:
 the fold's last lag is a property of the input, not a choice.
 Recorded in `two-station-v1.md` (the note of 2026-09-26 11:12 MDT, sect. 3
 item 9, sect. 3b and T4).
+
+## Addendum (2026-09-27 12:31 MDT): the default stays off; wa_dnr sets 0.383
+
+Two-station D8, ruled 2026-09-27 12:16 MDT (ADR 0066): tier 1's
+far-field phase reads low below about half a wavelength, and a floor
+at 0.383 wavelengths, the first zero of $J_0$ over $2\pi$, removed no
+pick within 3 percent of $c(f)$ on the wa_dnr synthetic while taking
+its map at 0.5 Hz from $-6.8$ to $+2.1$ percent. Making it this gate's
+default would have reversed the ruling above, so it is set in the
+wa_dnr flow's configuration only, `minlam=0.383`, and `minlam=` stays
+off by default for the small arrays that need their short pairs.

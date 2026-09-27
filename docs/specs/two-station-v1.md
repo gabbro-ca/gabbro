@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-27 12:18 MDT
+Updated 2026-09-27 12:31 MDT
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -849,4 +849,4 @@ sweeps are the maintainer's own.
   "repick+ is set only in the wa_dnr config", read as the re-pick and
   the floor together: both are set in the wa_dnr flow's configuration
   only, `repick=y` and `minlam=0.383`, and neither default changes;
-  D7's "off by default" stands.
+  D7's "off by default" stands (ADR 0066).
