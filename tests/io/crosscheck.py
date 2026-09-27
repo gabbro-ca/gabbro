@@ -71,6 +71,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import warnings
 from pathlib import Path
 
 ## where the tools put the binaries of named outputs during this run
@@ -162,6 +163,37 @@ def zero_axis_refused(work):
     except rsf.RsfError as exc:
         check('a zero-length axis is refused', 'at least one sample' in str(exc),
               str(exc))
+
+
+def failed_block_discarded(work):
+    '''a `with rsf.create(...)` block that raises leaves no header and
+    no binary behind, in each layout: a full-size file of zeros with a
+    healthy header would read as data.'''
+    dp  = work / 'discard-dp'
+    was = os.environ.get('GB_DATAPATH')
+    os.environ['GB_DATAPATH'] = str(dp)
+    try:
+        for how, kw in (('packed', {'pack': True}), ('split', {}),
+                        ('beside', {'binary': 'beside'})):
+            path = work / f'discard_{how}.rsf'
+            made = []
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore', rsf.RsfLayoutWarning)
+                    with rsf.create(path, axes=[64, 32], **kw) as w:
+                        made = [path] + ([w.binary] if w.binary else [])
+                        w.array[:2] = 1.0
+                        raise RuntimeError('the block failed')
+            except RuntimeError:
+                pass
+            left = [str(q) for q in made if q.exists()]
+            check(f'a failed {how} block leaves nothing behind',
+                  len(made) >= 1 and not left, f'left {left}')
+    finally:
+        if was is None:
+            os.environ.pop('GB_DATAPATH', None)
+        else:
+            os.environ['GB_DATAPATH'] = was
 
 
 def c_writes_python_reads(build, work):
@@ -512,8 +544,8 @@ def _write_hostile(work, k, hdr, binary, split):
 
 
 def _c_verdict(build, path):
-    '''((shape, labels), '') when the C reader reads the file through
-    its size guard, else (None, why).'''
+    '''((shape, labels, esize), '') when the C reader reads the file
+    through its size guard, else (None, why).'''
     rc, _o, err = run(build, 'attr', 'want=total', str(path))
     if rc != 0:
         return None, err.strip()
@@ -523,7 +555,8 @@ def _c_verdict(build, path):
     except ValueError as exc:
         return 'unparseable', f'gbin --json is not JSON: {exc}'
     return (tuple(a['n'] for a in meta['axes']),
-            tuple(a.get('label') for a in meta['axes'])), ''
+            tuple(a.get('label') for a in meta['axes']),
+            meta['esize']), ''
 
 
 def _py_verdict(path):
@@ -532,12 +565,12 @@ def _py_verdict(path):
         f.array
     except (rsf.RsfError, ValueError, OSError) as exc:
         return None, f'{type(exc).__name__}: {exc}'
-    return (f.rsf_shape, tuple(a.label for a in f.axes)), ''
+    return (f.rsf_shape, tuple(a.label for a in f.axes), f.esize), ''
 
 
 def hostile_headers(build, work):
     '''the readers must agree on every hostile header: both refuse, or
-    both read the same shape and labels. the two long headers are
+    both read the same shape, labels and element size. the two long headers are
     also timed, since the python tokenizer was quadratic once.'''
     work.mkdir(parents=True, exist_ok=True)
     for k, (name, hdr, binary, split, note) in enumerate(hostile_cases()):
@@ -664,6 +697,7 @@ def main():
     print('== C writes, python reads ==')
     c_writes_python_reads(args.build, work)
     zero_axis_refused(work)
+    failed_block_discarded(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     print('== neither writes an exponent ==')

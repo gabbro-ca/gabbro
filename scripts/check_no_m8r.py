@@ -31,9 +31,19 @@ must clear. see PLAN.md sect. 7.4 gate 6 and gate 10.
 
 exempt: PLAN.md, CLEANROOM.md, and anything under docs/ that
 legitimately discusses the relationship (adrs, migration guide).
+
+in a git checkout only the files git tracks are read, so the rsf and
+png outputs of an in-place run, whose bytes can spell an identifier,
+are never swept; outside one, the tree is walked as before.
+
+    scripts/check_no_m8r.py [--root DIR]
+    scripts/check_no_m8r.py --self-test
 '''
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
@@ -127,19 +137,20 @@ def is_allowed(rel: str) -> bool:
             return True
     return False
 
-def main() -> int:
-    ## --root: sweep a sibling tree with this same gate (ADR 0014:
-    ## the script grows an argument, never a fork in the sibling).
-    root = repo_root
-    argv = sys.argv[1:]
-    if argv and argv[0] == '--root':
-        if len(argv) < 2:
-            print('usage: check_no_m8r.py [--root DIR]', file=sys.stderr)
-            return 2
-        root = Path(argv[1]).resolve()
+def candidates(root):
+    '''the files to read: those git tracks under root, or, outside a
+    git checkout, every file the walk finds.'''
+    p = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'],
+                       capture_output=True, text=True)
+    if p.returncode == 0:
+        return [root / f for f in p.stdout.split('\0') if f]
+    return list(root.rglob('*'))
 
+
+def sweep(root):
+    '''(hits, notes) over the files under root.'''
     hits, notes = [], []
-    for path in root.rglob('*'):
+    for path in candidates(root):
         if not path.is_file():
             continue
         rel = path.relative_to(root).as_posix()
@@ -160,7 +171,54 @@ def main() -> int:
             m = prose.search(line)
             if m:
                 notes.append(f'{rel}:{i}: [{m.group(0)}] {line.strip()}')
+    return hits, notes
 
+
+def self_test() -> int:
+    '''a throwaway tree: an untracked run output that spells an
+    identifier passes in a git checkout, a tracked source that does
+    fails, and outside git the walk still finds the output.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-no-m8r-'))
+
+    def git(*args):
+        subprocess.run(['git', '-c', 'core.hooksPath=/dev/null',
+                        '-c', 'commit.gpgsign=false', *args], cwd=work,
+                       check=True, capture_output=True)
+
+    (work / 'src').mkdir()
+    (work / 'src/clean.c').write_text('int clean(void) { return 0; }\n')
+    (work / 'out.rsf').write_bytes(b'n1=4\n\x0c\x0c\x04sf_q\x01\x02')
+    git('init', '-q')
+    git('add', 'src/clean.c')
+    untracked = not sweep(work)[0]
+    (work / 'src/bad.c').write_text('int sf_getpar(void);\n')
+    git('add', 'src/bad.c')
+    tracked = [h.split(':')[0] for h in sweep(work)[0]] == ['src/bad.c']
+    shutil.rmtree(work / '.git')
+    walked = sorted(h.split(':')[0] for h in sweep(work)[0]) == ['out.rsf', 'src/bad.c']
+    shutil.rmtree(work, ignore_errors=True)
+    cases = [('an untracked run output is not read in a git checkout', untracked),
+             ('a tracked source that spells an identifier fails', tracked),
+             ('outside git the walk reads every file', walked)]
+    for name, ok in cases:
+        print(f'{"ok  " if ok else "FAIL"} {name}')
+    return 0 if all(ok for _, ok in cases) else 1
+
+
+def main() -> int:
+    ## --root: sweep a sibling tree with this same gate (ADR 0014:
+    ## the script grows an argument, never a fork in the sibling).
+    root = repo_root
+    argv = sys.argv[1:]
+    if argv == ['--self-test']:
+        return self_test()
+    if argv and argv[0] == '--root':
+        if len(argv) < 2:
+            print('usage: check_no_m8r.py [--root DIR]', file=sys.stderr)
+            return 2
+        root = Path(argv[1]).resolve()
+
+    hits, notes = sweep(root)
     if notes:
         print('review notes (prose naming the relationship; not failures):',
               file=sys.stderr)

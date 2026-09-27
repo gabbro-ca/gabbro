@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 11:51 MDT
+Updated 2026-09-27 10:18 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -118,6 +118,74 @@ without the fix landed beside it.
 ## 6. What landed
 
 Filled in as each batch lands, newest first, with the test named.
+
+**2026-09-26 15:57 MDT, merge d931cd0 (branch `stream-tools`), ruling 5.**
+`clip` (915d5ec) and `gain` (033ff07) stream a chunk of 65536 samples
+at a time; `agc` (f257c9e) a block of traces, or with a window past
+axis 1 a sliding slab of the last `rectk` slabs and their prefix sums;
+`eventmask` (00909c6) a window at a time, a seekable file read twice
+per window a block of traces each time, a pipe one window held;
+`deburst` (e687dc5) a block of traces. None needs a statistic over the
+whole input, so nothing is approximated, and each tool.toml says what
+it now holds. Against the tools before, compared by exit status,
+stdout, stderr and every output at 1, 3 and 7 threads over 28 inputs
+and six modes: identical in 1512 to 2412 cases per tool, bar
+`eventmask`'s unwritable `maskout=`, now refused before any output;
+a short pipe now carries the blocks that arrived before the refusal,
+as `bandpass` and `scale` do, and a named output is still discarded.
+Under a 4 GB cap an 8 GB declared pipe ran out of memory in all five
+and now runs in 3 to 75 MB; `eventmask` on a pipe whose one window is
+the whole input still holds it. Tests: six memory checks in
+`tools_smoke` (758 checks), each failing on the old tool. After the
+merge, on `main` with OpenMP: `make check`, cmake with ctest, u18,
+t01 to t11, u09, u10, u22 and the OpenMP determinism script pass.
+
+**2026-09-26 15:48 MDT, the follow-ups after the response
+(`docs/design/reviews/2026-09-26-internal-response.md` sect. 6).**
+LANDED, each with its test:
+
+- `gb_discard` removed whatever path a refused output was named, so a
+  tool refusing after it opened `out=/dev/null`, run as root, deleted
+  the device node; this session's container lost its `/dev/null` so.
+  Only a regular file or a link is removed now (4ac3c0a, merge
+  8e8a316; `test_file`, two checks with a named pipe, failing first).
+- 4.9: `offgather`, the one core reference the review left without an
+  independent line, has one worked by hand from chain-tools-v1 sect. 4
+  (35b4436); the review's 20 core fixtures run in `make check` and on
+  every C core leg (6dbb016), and gabbro-passive runs f18 to f20 from
+  the core at its pin (its cc6bbad, on its designated branch), the
+  independent line its transcribed A1, A6, E2, H2 and H4 lacked.
+- u15, u16 and `codegen_scratch.py` reset the tree they were given
+  with `git checkout -- .` and `git clean`, which discarded
+  uncommitted work; they run in a disposable worktree now (2a7a305).
+- `scale axis=0` on an empty input is left as it is: it passes the
+  empty cube through as `add`, `math`, `cp`, `dd`, `put` and `noise`
+  do, and `axis=1` refuses as `gain` and `fft1` do.
+- The four observations of the phase 8 example flows are the methods'
+  behaviour, each shown by an independent check and said in its
+  README: `velan`'s highest sample off $t_0$ (e582797, semblance under
+  moveout stretch), `hvsr_peak` above the analog curve (gabbro-passive
+  f0a8d07, the multitaper expectation, a median 1.9 percent above it),
+  and wa_dnr's reference above 6 Hz (gabbro-passive ededd72, a panel
+  under its noise floor). `raytomo`'s share of the run is a
+  measurement and a ruling (sect. 9b).
+- n07 and the map above 2 Hz are diagnosed, with no commit: both are
+  the pinned design of the pickers, so both are rulings (sect. 9b).
+
+**2026-09-26 12:32 MDT, branch `fix-review-leftovers`, two review scripts
+still failing on `main`.** U2's `rotate` and `scale` half (u02), left
+by the libgb branch: `rotate` took each shift modulo its axis before
+its guard on an empty input ran, and `scale axis=1` divided by an
+empty block after opening its output, so both died with SIGFPE and
+`scale` left a 0-byte file; `rotate` now guards first and `scale`
+refuses an empty axis in the block before the output opens (0f4d0c2).
+The readers' last disagreement (`crosscheck_hostile`, "ascii_float
+with ascii body"): the python reader reported the header's `esize=4`
+for `ascii_float`, which has no width on disk and which the C reader
+reports as 0; it now reports 0 too (b71bac4). Tests: three smoke
+checks (752 in all) and the reader crosscheck comparing every hostile
+case's element size, each shown failing on the old sources; u02 and
+`crosscheck_hostile` (61 cases) exit 0.
 
 **2026-09-26, gabbro-passive batch 2 (branch `fix-passive`, pushed as
 `claude/peaceful-archimedes-h875qv` at 8c632ae; passive `main` waits
@@ -498,13 +566,13 @@ are recorded here as given, with what follows from each.
 | 2 | E14, a header moved to another directory | `--remove` indexes every header's `in=` under the current working tree first and prints what would go, and deletes only with `--yes`; a binary any readable header names is never removed | RULED; LANDED (cb83aba) |
 | 3 | E19, `gb plan` writes files | amend the rule to name the cache directory as the one exception, and keep absorbing (the maintainer's clarification: the recommendation taken) | RULED; LANDED (f6d1e99) |
 | 4 | E25, the worker re-globs `f.fetch` | the job manifest carries the planned input paths and the worker refuses when the reloaded task's inputs differ | RULED; LANDED (15d2ac0) |
-| 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites queued in that order |
-| 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED, to land |
-| 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED, to land |
-| 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED, to land |
-| 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED, to land |
-| 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs to land, the required checks are a repository setting |
-| 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED, the rename to land |
+| 5 | T10 and U22's memory sentences | the sentence lands now; the streaming rewrites of `clip`, `gain`, `agc`, `eventmask` and `deburst` are phase 8 or later work, in that order | RULED; the sentence LANDED (95d838a), the rewrites LANDED (merge d931cd0) |
+| 6 | U21, a parameter given twice | refuse in `gbcli_parse`; a repeat is a typo more often than an override | RULED; LANDED (cafaec3) |
+| 7 | N11, a fold-aware `stack` | a `count=live` option for `mean` and `rms` and a `median` op, as one feature | RULED; LANDED (bf4ef5d) |
+| 8 | F1, the default SEG-Y sample format | code 5 (IEEE, exact) for a cube that did not come from SEG-Y; code 1 only when read or asked for; the `segy-v1.md` table corrected either way | RULED; LANDED (561130a) |
+| 9 | c04, the core pin | pin a sha beside the tag in `meta/CORE_PIN` and print the resolved sha in every passive job | RULED; LANDED (gabbro-passive c8d387d, `meta/CORE_PIN` the tag and its sha, held by `make core-pin`; now `pin-2026-09-26c` at 48e0317) |
+| 10 | c05 and the pinned runners | a venv per job, and every job a required check | RULED; the venvs LANDED (317ebcf in the core, 935c809 in gabbro-passive); the required checks are a repository setting, the maintainer's |
+| 11 | first review 3.7, the name of `norm=coherency` | rename, and add the ensemble estimator as `norm=prieto` when wanted | RULED; LANDED (gabbro-passive 5ba4ff3, `norm=whiten` with the old name refused; ADR 0049 amended in 3ec8daa) |
 | 12 | first review 3.8, `eventmask` under D8 | the code's behaviour (a hard step at the RMS crossing) is the anchor; the spec's "exactly zero" ends sentence goes | RULED; LANDED (0a27fc9) |
 | 13 | first review 4.9, `esize` versus `data_format` | refuse the disagreement on both sides | RULED; LANDED (both readers refuse it by name, checked 2026-09-26) |
 | 14 | D6's floor, a noise pair at the default `jump=` | not dropped automatically: a user-set parameter rather than a hard 0.5 | RULED; LANDED (27f0468) |
@@ -515,14 +583,40 @@ are recorded here as given, with what follows from each.
 | 19 | `bandpass` and `filter` default to `pad=n` | keep the default; flows set `pad=y` after `detrend` | RULED; no change |
 | 20 | `raytomo`'s default `epsmode` | make `lcurve` the default now that the sweep reaches the corner | RULED; LANDED (f9a55f2) |
 | 21 | `hitsout=`'s flag for a clamped cell | keep it | RULED; no change |
-| 22 | `dispersion norm=n` divides by $n_2$ | the live count there too | RULED, to land |
-| 23 | `dispersion side=`'s name | `offsets=`, with `side=` kept as an alias | RULED, to land |
+| 22 | `dispersion norm=n` divides by $n_2$ | the live count there too | RULED; LANDED (a835907) |
+| 23 | `dispersion side=`'s name | `offsets=`, with `side=` kept as an alias | RULED; LANDED (8986892) |
 | 24 | `hvsr`'s unsmoothed `lnstd` | keep it so | RULED; no change |
 | 25 | `hvsr`'s STA/LTA start-up | keep the held window | RULED; no change |
 | 26 | `xcorr`'s $\pm n/2$ lag | leave it out, so no flow's shapes change | RULED; no change |
 | 27 | coincident receivers under `rotate=y` | keep the refusal | RULED; no change |
 | 28 | `hvsr combine=`'s default | keep it | RULED; no change |
 | 29 | a zero-power bin adds nothing | as landed | RULED; no change |
-| 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED, to land (A7 gains the cell; the card is ci's) |
+| 30 | the device's float32 subnormal denominator | check on a card with the zero-power cell of the xcorr anchors (A7) | RULED; LANDED (gabbro-passive fe86649, A7's zero-power cell, and 93bcdd9, the card divides by the denominator; passive ci run 30's cuda job passed A7 and H5 on the card) |
 | 31 | the core tag `pin-2026-09-26` | made on the remote by the maintainer | LANDED; passive `main` fast-forwarded to 8c632ae |
-| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; the documents LANDED in both repositories, the ci checks to land (the tools and passive branches) |
+| 32 | first review 5: the DCO on merges, the AI co-author trailer policy, the three documents on m8r `--help` | merges need a sign-off, and ci checks pushes too; never add Claude as a user, author, or co-author; as long as the GPL2 code is not touched, black-box comparison and reading `--help` are permitted, and every document says the same | RULED; LANDED: the documents in both repositories, the sign-off and AI-credit check in the core (2117927) and in gabbro-passive (9cb1a40, since bda033d the core's script run at the pin) |
+
+### 9b. Rulings requested after the response, 2026-09-26 15:48 MDT
+
+Each was measured on a scratch tree; sect. 9c records the rulings.
+
+| # | item | recommendation | evidence |
+|---|---|---|---|
+| 33 | n07: tier 2 on the 10.5 km pair returns a curve 2.5 cycles fast | refuse a tier 2 curve more than one cycle from `ref=` (ruling 17's measure above 2), counted and said | the seeded picker's start guard stops it (a 157 m/s jump at 1.60 Hz under a tenth of the 800 to 2500 m/s band) and the flat 2.0 km/s seed wins alone; with the refusal n07 passes, tier 2 drops only that pair, and the wa_dnr maps do not move |
+| 34 | the wa_dnr map above 2 Hz, +36 to +46 percent at 3 to 4 Hz | tier 1 takes no pick more than one local cycle jump from `ref=`; the column is unpicked and counted | tier 1's ridge chain slips fast (75 percent of its 3 to 5 Hz picks sit 1 to 5 cycles fast, none slow); with the rule the 192-window map is -0.7, +1.5, +1.5, +5.6, +1.1, +0.6 percent at 0.5 to 5 Hz, spread 1.6 percent (from +11.3 to +17.3 percent at 3 to 5 Hz); an ideal $J_0$ volume maps within 1.2 percent either way |
+| 35 | `raytomo` is 40 percent of the wa_dnr wall time, alone on one thread | run its independent frequencies in a process pool sized by the task's cpus | 736 CGLS solves; a pool gives byte-identical maps, hits, eps and residuals at 1, 3 and 7 workers and 16.6 s to 5.9 s at 3, about 32 MB a worker |
+| 36 | `raytomo`'s CGLS runs every solve to `niter=200` without reaching `tol=1e-8` | a default question: record the achieved residual per frequency, then revisit `niter=` | every one of the 736 solves hit the cap |
+| 37 | wa_dnr picks its reference above its own `pick.fmax`, where the panel is under its noise floor | window the ZZ panel to `pick.fmax` (5 Hz) before `pickpanel` | `pick.qmin` 0.2 of the panel maximum is 0.196, under $1/\sqrt{23} = 0.209$; the curve from 0.53 to 5 Hz does not change |
+| 38 | `offgather stackout=`'s sentence reads two ways once gaps are filled | say "summed over the receivers with a nonzero fold", as the code does | the hand-worked line checks the stack at `maxgap=0`, where both readings agree |
+| 39 | `two-station-v1.md` sect. 3b against `pickdisp` | the spec states what the code does, bar what the maintainer rules otherwise | the flat sweep's top is `ref_v[0]` in the code and $1.5\,v_{\mathrm{ref}}(f_{\min})$ in the spec; the 5 Hz cap on the flat references' span is not in the spec; "blended 0.35 toward the old" reads opposite to the code's 0.35 new and 0.65 old |
+
+### 9c. Rulings of 2026-09-27, recorded 10:18 MDT
+
+| # | ruling | status |
+|---|---|---|
+| 33 | not as recommended: a pick refused by default, and never picked again, may leave too little data | OPEN; an alternative that re-picks a slipped pick rather than dropping it goes back to the maintainer; n07 stays open |
+| 34 | as 33 | OPEN; as 33 |
+| 35 | as recommended | RULED; LANDED (865bd9e): `solve_all` runs the frequencies in a `ProcessPoolExecutor` of the task's cpus (`OMP_NUM_THREADS`, else the affinity mask); on the 192-window picks (46 frequencies, 24 by 24) 20.6 s before, 17.6 s at 1 worker, 6.2 s at 3, 4.7 s at 7, and all six outputs byte-identical; `test_raytomo_pool` holds 1 and 3 workers to the same bytes |
+| 36 | as recommended; `niter=` revisited once the recorded residuals are read | RULED; LANDED (865bd9e): the map's header carries `raytomo_iters=` and `raytomo_relres=` per frequency, and stderr says how many solves stopped at `niter=`; on the same picks the final solve of all 46 frequencies did, with a relative residual of median 0.056, upper quartile 0.21, largest 13.5; the `niter=` default stays 200 |
+| 37 | as recommended | RULED; LANDED (gabbro-passive 555a738): the reference from 0.5 to 5 Hz is the same to the bit; `pickdisp` had read the reference above 5 Hz in places, so 2 of the 28 pairs change (one gains 4 picks, shared picks move at most 0.5 percent) and the map's medians move at most 0.6 m/s; `check.py`'s lines are unchanged |
+| 38 | as recommended | RULED; LANDED (f83f9dd): the description and `chain-tools-v1.md` sect. 4 item 6 say it; `test_offgather_hand` checks the stack at `maxgap=0` and `1` |
+| 39 | the spec states what the code does | RULED; LANDED (681fdf5): sect. 3b gives the flat references' span, the sweep's top $\max(\min(v_{\max}, 1.5\,v_{\mathrm{ref},0}), v_{\min} + 0.3)$, and the blend as 0.35 of the new median plus 0.65 of the old |

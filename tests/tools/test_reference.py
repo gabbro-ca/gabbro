@@ -622,6 +622,45 @@ def test_stack(build, work):
               np.allclose(got, ref, rtol=1e-6, atol=1e-9),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## the fold-aware stack (the 2026-09-26 review's N11): a dead trace,
+    ## a muted stretch, and a sample dead on every trace, against numpy's
+    ## masked arrays, where a masked sample is absent by construction
+    ## rather than by a count kept in a loop.
+    dead = rng.standard_normal((2, 7, 9)).astype('=f4')
+    dead[:, 2, :]  = 0.0                    # a dead trace
+    dead[:, 4, :3] = 0.0                    # a mute at the top of trace 4
+    dead[:, :, 6]  = 0.0                    # a sample no trace carries
+    src = work / 'stk_dead.rsf'
+    write_input(src, dead, [rsf.Axis(9, 0.004, 0.0, 'Time', 's'),
+                            rsf.Axis(7, 1.0, 0.0, None, None),
+                            rsf.Axis(2, 1.0, 0.0, None, None)])
+    d = dead.astype('=f8')
+    m = np.ma.masked_equal(d, 0.0)
+    for args, ref in [
+        (['count=live'],             m.mean(axis=1, keepdims=True).filled(0.0)),
+        (['op=rms', 'count=live'],   np.ma.sqrt((m * m).mean(axis=1, keepdims=True)).filled(0.0)),
+        (['op=median'],              np.median(d, axis=1, keepdims=True)),
+        (['op=median', 'count=live'], np.ma.median(m, axis=1, keepdims=True).filled(0.0)),
+        (['op=median', 'axis=3'],    np.median(d, axis=0, keepdims=True)),
+        (['count=all'],              np.mean(d, axis=1, keepdims=True)),
+    ]:
+        out = work / 'stk_live.rsf'
+        p = run(build, 'stack', *args, src, out=out)
+        check(f'stack {" ".join(args)} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        check(f'stack {" ".join(args)} matches numpy on dead traces',
+              got.shape == ref.shape and
+              np.allclose(got, ref, rtol=1e-6, atol=1e-9),
+              f'shape {got.shape} vs {ref.shape}; max diff '
+              f'{np.max(np.abs(got - ref)) if got.shape == ref.shape else "-"}')
+    for args, want in [(['op=sum', 'count=live'], 'count=live changes mean, rms, and median only'),
+                       (['count=most'],           'count=most is not all or live')]:
+        p = run(build, 'stack', *args, src, out=work / 'stk_no.rsf')
+        check(f'stack {" ".join(args)} is refused by name',
+              p.returncode != 0 and want in p.stderr, p.stderr)
+
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 
@@ -3257,6 +3296,79 @@ def test_offgather(build, work):
               f'{got.shape} vs {acc2.shape}')
 
 
+
+def test_offgather_hand(build, work):
+    ## the independent line: three stations at x = 0, 100 and 300 m, so
+    ## the pair distances are 100, 200 and 300 m and doff = 100 puts
+    ## them in bins 1, 2 and 3; master m's trace at receiver r is the
+    ## constant 10 m + r + 1 (block 2 is -2 times block 1), and every
+    ## value below is worked by hand from the spec (chain-tools-v1
+    ## sect. 4), not from a loop.
+    xy = np.array([[0, 0], [100, 0], [300, 0]], dtype='=f4')
+    recs = work / 'ogh_recs.rsf'
+    write_input(recs, xy, [rsf.Axis(2, 1.0, 0.0, None, 'm'),
+                           rsf.Axis(3, 1.0, 0.0, 'Station', None)])
+    val = np.array([[1, 2, 3], [11, 12, 13], [21, 22, 23]], dtype='=f4')
+    c   = np.empty((2, 3, 3, 4), dtype='=f4')
+    c[0] = val[:, :, None]
+    c[1] = -2 * val[:, :, None]
+    src = work / 'ogh_in.rsf'
+    write_input(src, c, [rsf.Axis(4, 0.1, -0.2, 'Lag', 's'),
+                         rsf.Axis(3, 1.0, 0.0, 'Receiver', None),
+                         rsf.Axis(3, 1.0, 0.0, 'Master', None),
+                         rsf.Axis(2, 1.0, 0.0, 'Block', None)])
+    ## gather[bin][receiver], block 1, without gap filling
+    gather = np.array([[ 1, 12, 23],
+                       [11,  2,  0],
+                       [ 0, 22, 13],
+                       [21,  0,  3]], dtype='=f4')
+    ## fold[bin][receiver], as foldout= reads back
+    fold   = np.array([[1, 1, 1],
+                       [1, 1, 0],
+                       [0, 1, 1],
+                       [1, 0, 1]], dtype='=f4')
+    ## receiver 0's empty bin 2 lies between bins 1 and 3: (11 + 21)/2;
+    ## receiver 2's empty bin 1 between bins 0 and 2: (23 + 13)/2;
+    ## receiver 1's empty bin 3 is at the end and stays empty
+    filled       = gather.copy()
+    filled[2, 0] = 16
+    filled[1, 2] = 18
+    ## the stack: each bin's live traces summed, over their count; a
+    ## filled trace has fold zero and is not in it (ruling 38), so the
+    ## stack is the same at maxgap=1, where bin 1 would otherwise read
+    ## (11 + 2 + 18) / 2
+    stack = np.array([(1 + 12 + 23) / 3, (11 + 2) / 2, (22 + 13) / 2,
+                      (21 + 3) / 2], dtype='=f4')
+
+    for gap, want in ((0, gather), (1, filled)):
+        out, fout, sout = (work / f'ogh_out{gap}.rsf',
+                           work / f'ogh_fold{gap}.rsf',
+                           work / f'ogh_stack{gap}.rsf')
+        p = run(build, 'offgather', f'recs={recs}', 'doff=100',
+                'maxoff=300', f'maxgap={gap}', f'foldout={fout}',
+                f'stackout={sout}', src, out=out)
+        check(f'offgather by hand, maxgap={gap}: runs', p.returncode == 0,
+              p.stderr)
+        if p.returncode != 0:
+            continue
+        got = read_output(out)
+        exp = np.stack([np.repeat(want[:, :, None], 4, axis=2),
+                        np.repeat(-2 * want[:, :, None], 4, axis=2)])
+        check(f'offgather by hand, maxgap={gap}: the gather',
+              got.shape == exp.shape and np.allclose(got, exp, atol=1e-6),
+              f'{got[0, :, :, 0] if got.ndim == 4 else got.shape}')
+        check(f'offgather by hand, maxgap={gap}: the fold, fill left at zero',
+              np.array_equal(read_output(fout), fold),
+              f'{read_output(fout)}')
+        sg  = read_output(sout)
+        exs = np.stack([np.repeat(stack[:, None], 4, axis=1),
+                        np.repeat(-2 * stack[:, None], 4, axis=1)])
+        ok  = sg.size == exs.size and \
+            np.allclose(sg.reshape(exs.shape), exs, atol=1e-6)
+        check(f'offgather by hand, maxgap={gap}: the stack is each bin\'s live mean',
+              ok, f'{sg.reshape(-1)[:16]}')
+
+
 def deburst_time_ref(x, pct, niter, tol, thresh=None):
     x = x.astype('=f8').copy()
     R = None
@@ -3667,8 +3779,8 @@ def test_dispersion_side(build, work):
     out  = work / 'side_out.rsf'
 
     p = run(build, 'dispersion', *grid, f'x={xf}', two, out=out)
-    check('dispersion refuses a two-sided gather without side= (D1)',
-          p.returncode != 0 and 'side=' in p.stderr, p.stderr)
+    check('dispersion refuses a two-sided gather without offsets= (D1)',
+          p.returncode != 0 and 'offsets=' in p.stderr, p.stderr)
 
     p = run(build, 'dispersion', *grid, one, out=out)
     check('dispersion still takes a one-sided gather unasked (D1)',
@@ -3678,14 +3790,21 @@ def test_dispersion_side(build, work):
     check('dispersion refuses an unknown side=',
           p.returncode != 0, p.stderr)
 
+    ## offsets= is the name; side=, its name before 2026-09-26, is an
+    ## alias, so the two give the same panel bit for bit
     peak = {}
     for side in ('fold', 'causal', 'acausal'):
-        p = run(build, 'dispersion', *grid, f'x={xf}', f'side={side}',
+        p = run(build, 'dispersion', *grid, f'x={xf}', f'offsets={side}',
                 two, out=out)
-        check(f'dispersion side={side} runs', p.returncode == 0, p.stderr)
+        check(f'dispersion offsets={side} runs', p.returncode == 0, p.stderr)
         if p.returncode != 0:
             return
         got = read_output(out)
+        p = run(build, 'dispersion', *grid, f'x={xf}', f'side={side}',
+                two, out=out)
+        check(f'dispersion side={side} is offsets={side}',
+              p.returncode == 0 and np.array_equal(read_output(out), got),
+              p.stderr)
         g   = rsf.RsfFile(out)
         fk  = g.axes[0].o + g.axes[0].d * np.arange(g.axes[0].n)
         v   = g.axes[1].o + g.axes[1].d * np.arange(g.axes[1].n)
@@ -3815,6 +3934,24 @@ def test_dispersion(build, work):
                   live is not None and int(float(live)) == 24 - dead, repr(live))
         else:
             check(f'dispersion 4.3 runs with {dead} dead traces', False, p.stderr)
+        ## norm=n divides by the live count too (ruled 2026-09-26): the
+        ## live traces are one trace shifted, so at c0 their sum is the
+        ## live count times one trace's amplitude spectrum, and the panel
+        ## there is that spectrum whatever the dead count
+        p = run(build, 'dispersion', 'vmin=100', 'vmax=600', 'nv=501', 'fmin=5',
+                'fmax=30', 'norm=n', srcd, out=out)
+        check(f'dispersion norm=n runs with {dead} dead traces',
+              p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            pn   = read_output(out)
+            fr   = np.fft.rfftfreq(1024, 0.004)
+            band = (fr >= 5.0 - 1e-9) & (fr <= 30.0 + 1e-9)
+            amp  = np.abs(np.fft.rfft(rk[0].astype('=f8')))[band] * 0.004
+            check(f'dispersion norm=n with {dead} of 24 traces dead is one '
+                  f'trace\'s spectrum at c0',
+                  pn.shape[1] == amp.size
+                  and np.allclose(pn[200], amp, rtol=1e-5, atol=1e-6 * amp.max()),
+                  f'max ratio {np.max(pn[200] / amp) if pn.shape[1] == amp.size else "-"}')
 
     ## S2: the picker on this panel, then with a weaker second mode
     pk  = work / 'disp_pick.rsf'
@@ -4517,6 +4654,55 @@ def rt_perimeter(nx, ny, dx, dy, ox, oy, per_side):
     return pts[ia, 0], pts[ia, 1], pts[ib, 0], pts[ib, 1]
 
 
+def test_raytomo_pool(build, work):
+    ## rulings 35 and 36: the frequencies are inverted by a pool of worker
+    ## processes, with the same bytes at any count, and the map's header
+    ## records each final solve's iterations and relative residual
+    nx, ny, dx, dy, ox, oy = 6, 5, 100.0, 100.0, 0.0, 0.0
+    xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 6)
+    dist = np.hypot(xb - xa, yb - ya)
+    nf   = 5
+    rng  = np.random.default_rng(20260927)
+    c    = 1500.0 + 40.0 * rng.standard_normal((len(xa), nf))
+    cp, pp = rt_write(work, 'pool', xa, ya, xb, yb, c, fo=0.5, fd=0.5)
+    outs = {}
+    keep = os.environ.get('OMP_NUM_THREADS')
+    try:
+        for n in ('1', '3'):
+            os.environ['OMP_NUM_THREADS'] = n
+            o = {k: work / f'rt_pool{n}_{k}.rsf' for k in ('map', 'hits', 'eps', 'res')}
+            p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+                    f'dy={dy}', f'ox={ox}', f'oy={oy}', 'neps=5', f'hitsout={o["hits"]}',
+                    f'epsout={o["eps"]}', f'resout={o["res"]}', cp, out=o['map'])
+            check(f'raytomo pool runs on {n} cpus', p.returncode == 0, p.stderr)
+            outs[n] = o
+        os.environ['OMP_NUM_THREADS'] = '1'
+        cap = work / 'rt_pool_cap.rsf'
+        pc  = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+                  f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=1e3',
+                  'niter=1', cp, out=cap)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    if all(outs[n]['map'].exists() for n in outs):
+        same = all(np.array_equal(read_output(outs['1'][k]), read_output(outs['3'][k]))
+                   for k in ('map', 'hits', 'eps', 'res'))
+        check('raytomo pool: the map, hits, weights and residuals are the same '
+              'bytes on 1 and 3 cpus', same)
+        h   = rsf.RsfFile(outs['3']['map']).header
+        its = h.get('raytomo_iters', '').split(',')
+        rel = h.get('raytomo_relres', '').split(',')
+        check('raytomo records each frequency\'s iterations and relative residual',
+              len(its) == nf and len(rel) == nf
+              and all(0 < int(i) <= 200 for i in its if i)
+              and all(float(r) >= 0 for r in rel if r), repr(h.get('raytomo_iters')))
+    check('raytomo says when every solve stopped at niter= first',
+          pc.returncode == 0 and f'{nf} of {nf} frequencies stopped at niter=1' in pc.stderr
+          and rsf.RsfFile(cap).header.get('raytomo_iters') == ','.join(['1'] * nf),
+          pc.stderr)
+
 def test_raytomo(build, work):
     rt = raytomo_module()
     rng = np.random.default_rng(20260916)
@@ -4852,9 +5038,11 @@ def main():
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_raytomo(build, work)
+        test_raytomo_pool(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)
+        test_offgather_hand(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '

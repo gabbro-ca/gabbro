@@ -111,9 +111,12 @@ static const char desc_agc[] =
     "edge sample is judged by the neighbours it has, never by mirrored\n"
     "or repeated ones. Where the window holds only zeros the output is\n"
     "zero, not inf. At least one rect must be 2 or more; a window\n"
-    "wider than its axis is refused. The whole input is held in\n"
-    "memory, with two double arrays beside it, twenty bytes per\n"
-    "sample. Float data only; run dd first for anything else.\n";
+    "wider than its axis is refused. The input streams. With rect1\n"
+    "alone it is held a block of traces at a time; a window on a\n"
+    "higher axis k holds rectk blocks of axes 1..k-1, each sample\n"
+    "with two running sums in double, twenty bytes a sample, so\n"
+    "memory grows with rectk and not with the length of axis k.\n"
+    "Float data only; run dd first for anything else.\n";
 static const char *const usage_agc[] = {
     "" GB_CLI_PREFIX "agc rect1=... [rect2=...] [level=1] in.rsf out.rsf",
     "" GB_CLI_PREFIX "agc rect1=125 < in.rsf > out.rsf",
@@ -336,7 +339,8 @@ static const char desc_clip[] =
     "other side untouched. One grammar per call: clip= with lower= or\n"
     "upper= is refused, as is a lower above the upper, and a call with\n"
     "neither says nothing and is refused. Float data only; run dd\n"
-    "first for anything else. The whole input is held in memory.\n";
+    "first for anything else. The input streams through 65536\n"
+    "samples at a time, so it may be larger than memory.\n";
 static const char *const usage_clip[] = {
     "" GB_CLI_PREFIX "clip clip=... in.rsf out.rsf",
     "" GB_CLI_PREFIX "clip lower=... [upper=...] < in.rsf > out.rsf",
@@ -371,8 +375,9 @@ static const gb_param params_convert[] = {
       "file" },
     { "format", "int",    NULL,
       "writing segy: the data sample format code; unset, the "
-      "segy_format key of the cube, else 1 (IBM) for float and 2 "
-      "for int" },
+      "segy_format key a SEG-Y read left on the cube, else 5 (IEEE, "
+      "exact) for float and 2 for int; 1 (IBM) rounds a float32 no "
+      "IBM word holds" },
     { "endian", "enum",   NULL,
       "reading segy: force big or little; unset, the rev 2 constant "
       "then the format code settle it" },
@@ -406,7 +411,9 @@ static const char desc_convert[] =
     "nothing is lost by default; the textual headers are prose,\n"
     "dropped unless text= or xtext= names a dump file. Writing SEG-Y\n"
     "takes the cube, the table (hdr=, or a minimal one is built), and\n"
-    "writes big-endian rev 1 unless the segy_ keys say otherwise. The\n"
+    "writes big-endian rev 1 unless the segy_ keys say otherwise, with\n"
+    "float samples as IEEE (format 5, exact) unless the cube was read\n"
+    "from SEG-Y as IBM (format 1) or format= asks for another. The\n"
     "implementation lives in the python package, so this command needs\n"
     "a python3 with numpy on PATH. The cube passes through numpy: a\n"
     "memory-mapped read where the format allows, a whole copy where\n"
@@ -420,7 +427,7 @@ static const gb_input inputs_convert[] = {
       "the file to convert, in the from= format; a named seekable file, never a pipe" },
 };
 static const gb_example examples_convert[] = {
-    { "A cube goes to SEG-Y (IBM floats) and comes back exact",
+    { "A cube goes to SEG-Y (IEEE floats, the default) and comes back exact",
       "" GB_CLI_PREFIX "spike n1=4 n2=3 mag=2.5 pack=y > line.rsf && " GB_CLI_PREFIX "convert from=rsf to=segy line.rsf line.sgy && " GB_CLI_PREFIX "convert from=segy to=rsf line.sgy back.rsf hdr=hdr.rsf pack=y && " GB_CLI_PREFIX "disfil < back.rsf",
       "0:           2.5          2.5          2.5          2.5          2.5", 0 },
     { "SU is the same traces with no reel header, native endian",
@@ -747,8 +754,9 @@ static const char desc_deburst[] =
     "magnitude of the trace's real-to-complex spectrum, gains each bin,\n"
     "and transforms back with the phase untouched; one pass is exact\n"
     "there, and niter= is ignored. domain= must be given. Axis 1\n"
-    "needs at least two samples. The whole input is held in memory.\n"
-    "Float data only; run dd first for anything else.\n";
+    "needs at least two samples. Traces stream through a block at\n"
+    "a time, so the input may be larger than memory. Float data\n"
+    "only; run dd first for anything else.\n";
 static const char *const usage_deburst[] = {
     "" GB_CLI_PREFIX "deburst domain=time|freq [pct=70] [thresh=...] [clip=hard] [back=global] [rect=...] [ratio=3] [niter=1] [tol=1e-3] in.rsf out.rsf",
     "" GB_CLI_PREFIX "deburst domain=freq pct=70 < win.rsf > out.rsf",
@@ -990,32 +998,35 @@ static const gb_example examples_disfil[] = {
 };
 
 static const gb_param params_dispersion[] = {
-    { "vmin",  "float",  "none",
+    { "vmin",    "float",  "none",
       "the lowest phase velocity of the panel, in offset units per "
       "time unit; must be given" },
-    { "vmax",  "float",  "none",
+    { "vmax",    "float",  "none",
       "the highest phase velocity; must be given and exceed vmin=" },
-    { "nv",    "int",    "none",
+    { "nv",      "int",    "none",
       "phase velocities from vmin= to vmax=, uniform in velocity; "
       "must be given, at least 2" },
-    { "fmin",  "float",  "0",
+    { "fmin",    "float",  "0",
       "the lowest frequency kept, in cycles per time unit" },
-    { "fmax",  "float",  "nyquist", "the highest frequency kept" },
-    { "x",     "string", NULL,
+    { "fmax",    "float",  "nyquist", "the highest frequency kept" },
+    { "x",       "string", NULL,
       "a float file of one offset per trace, in place of o2 and d2" },
-    { "side",  "enum",   "none",
+    { "offsets", "enum",   "none",
       "fold images both branches of a two-sided gather by |x|, "
       "causal keeps the positive offsets and acausal the negative; "
       "the branches are of offset sign, not of lag (a lag axis "
       "before zero is refused); required when the offsets carry "
       "both signs, ignored when they do not" },
-    { "norm",  "bool",   "true",
+    { "side",    "alias",  "offsets",
+      "the name offsets= had before 2026-09-26, kept as an alias: "
+      "side=fold is offsets=fold" },
+    { "norm",    "bool",   "true",
       "divide each trace's spectrum by its magnitude before "
       "summing, so the panel is a coherence" },
-    { "fnorm", "bool",   "false",
+    { "fnorm",   "bool",   "false",
       "divide each frequency row of the panel by its maximum, for "
       "display" },
-    { "pad",   "int",    "n1",
+    { "pad",     "int",    "n1",
       "transform length; longer than n1 zero-pads for a finer "
       "frequency axis" },
 };
@@ -1034,16 +1045,19 @@ static const char desc_dispersion[] =
     "amplitudes), multiplied by exp(+i w |x| / c) for every trial phase\n"
     "velocity c, and the traces summed; the panel is the magnitude of\n"
     "that sum over the count of traces summed, one in [0, 1] where a\n"
-    "mode travels at c under norm=y. Under norm=y that count is, per\n"
-    "frequency, the traces whose spectrum is nonzero there, since a dead\n"
-    "trace adds nothing to the sum (Park, Miller and Xia 1998); the\n"
-    "fewest at any frequency is written to the output header as\n"
-    "dispersion_live=. Under norm=n it is every trace. Offsets enter\n"
+    "mode travels at c under norm=y. That count is, per frequency and\n"
+    "under either norm=, the traces whose spectrum is nonzero there,\n"
+    "since a dead trace adds nothing to the sum (Park, Miller and Xia\n"
+    "1998); the fewest at any frequency is written to the output header\n"
+    "as dispersion_live=. Offsets enter\n"
     "by magnitude, so either branch of a virtual-shot gather images the\n"
-    "same moveout; where the offsets carry both signs, side= says which\n"
-    "to image, fold, causal (positive offsets) or acausal (negative),\n"
-    "and those names are the offset's sign, not a correlation's lag\n"
-    "branch, which is why a lag axis before zero is refused. In a\n"
+    "same moveout; where the offsets carry both signs, offsets= says\n"
+    "which to image, fold, causal (positive offsets) or acausal\n"
+    "(negative), and those names are the offset's sign, not a\n"
+    "correlation's lag branch, which is why a lag axis before zero is\n"
+    "refused. side= is an alias of offsets=, its name before\n"
+    "2026-09-26, kept so a flow that says side= keeps working; giving\n"
+    "both is giving one parameter twice. In a\n"
     "directional noise field the two branches can differ in\n"
     "amplitude and in apparent moveout, the source distribution\n"
     "being asymmetric rather than the structure, and the fold\n"
@@ -1098,7 +1112,7 @@ static const gb_example examples_dispersion[] = {
       "dispersion: nv= must be given, the count of phase velocities", 1 },
     { "A two-sided gather must say what to do with its branches",
       "" GB_CLI_PREFIX "spike n1=32 n2=5 d1=1 d2=1 o2=-2 | " GB_CLI_PREFIX "dispersion vmin=1 vmax=2 nv=4",
-      "dispersion: the offsets carry both signs, so side= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
+      "dispersion: the offsets carry both signs, so offsets= must be given: fold images both branches by |x|, causal keeps the positive offsets, acausal the negative", 1 },
 };
 static const char *const refs_dispersion[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
@@ -1212,8 +1226,11 @@ static const char desc_eventmask[] =
     "trace per window, so a panel can show what went. A quiet window\n"
     "loses its loudest pct= percent like any other; that is the\n"
     "published method. pct=0 and a window shorter than twice len= are\n"
-    "refused. The whole volume is held in memory, and the masks\n"
-    "beside it. Float data only; run dd first for anything else.\n";
+    "refused. The input streams a window at a time: a file is read\n"
+    "twice, a block of traces each time, once for the stack and once\n"
+    "for the mask, so only a few traces are in memory; a pipe, which\n"
+    "cannot be read twice, holds one window whole in memory. Float\n"
+    "data only; run dd first for anything else.\n";
 static const char *const usage_eventmask[] = {
     "" GB_CLI_PREFIX "eventmask [pct=20] [ramp=10] [len=150] [rect=1] [maskout=mask.rsf] in.rsf out.rsf",
     "" GB_CLI_PREFIX "eventmask pct=20 < win.rsf > masked.rsf",
@@ -1463,8 +1480,10 @@ static const char desc_gain[] =
     "loud and raises the quiet. Where t is zero or negative, a nonzero\n"
     "tpow gains the sample to zero rather than to inf or nan. A call\n"
     "with tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\n"
-    "is an exponent that is nan or inf. The whole input is held in\n"
-    "memory. Float data only; run dd first for anything else.\n";
+    "is an exponent that is nan or inf. The input streams through\n"
+    "65536 samples at a time, beside one trace's factors, so it may\n"
+    "be larger than memory. Float data only; run dd first for\n"
+    "anything else.\n";
 static const char *const usage_gain[] = {
     "" GB_CLI_PREFIX "gain tpow=2 in.rsf out.rsf",
     "" GB_CLI_PREFIX "gain tpow=... [epow=...] [gpow=...] < in.rsf > out.rsf",
@@ -2010,7 +2029,8 @@ static const gb_param params_offgather[] = {
     { "foldout",  "string", NULL,
       "where to write the fold: float, n1 = receivers, n2 = bins" },
     { "stackout", "string", NULL,
-      "where to write the gather summed over receivers: lag, bins, "
+      "where to write the gather summed over the receivers with a "
+      "nonzero fold in each bin, over their count: lag, bins, "
       "blocks" },
 };
 static const char desc_offgather[] =
@@ -2033,9 +2053,10 @@ static const char desc_offgather[] =
     "divides every trace by its own rms. Output: lag on axis 1,\n"
     "receivers on axis 2, offset bins on axis 3 (from 0 by doff, in\n"
     "metres), blocks on axis 4. foldout= writes the fold (n1 =\n"
-    "receivers, n2 = bins); stackout= the gather summed over receivers\n"
-    "and divided by the count of receivers with a nonzero fold in each\n"
-    "bin (lag, bins, blocks). The input is read one master slice at a\n"
+    "receivers, n2 = bins); stackout= the gather summed over the\n"
+    "receivers with a nonzero fold in each bin and divided by their\n"
+    "count, so a trace the gap fill made is not in it (lag, bins,\n"
+    "blocks). The input is read one master slice at a\n"
     "time; the whole output gather is held in memory. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_offgather[] = {
@@ -2717,9 +2738,16 @@ static const char desc_raytomo[] =
     "Output: x on axis 1 and y on axis 2 at the cell centres, frequency\n"
     "on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\n"
     "given; slowout= the same in s/m; resout= the RMS traveltime\n"
-    "residual per frequency before and after, in seconds. Runs in the\n"
-    "python package (numpy only); the outputs are named files. Float\n"
-    "data only.\n";
+    "residual per frequency before and after, in seconds. The map's\n"
+    "header carries raytomo_iters=, the CGLS iterations of each\n"
+    "frequency's final solve, and raytomo_relres=, the normal-equation\n"
+    "residual it left relative to its start, which tol= bounds; stderr\n"
+    "says how many frequencies stopped at niter= first. Runs in the\n"
+    "python package (numpy only); the frequencies are independent and\n"
+    "are inverted by as many worker processes as the task's cpus\n"
+    "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
+    "the ray operator, with the same bytes at any count. The outputs are\n"
+    "named files. Float data only.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",
@@ -3135,17 +3163,40 @@ static const gb_example examples_spray[] = {
 };
 
 static const gb_param params_stack[] = {
-    { "axis", "int",  "2",    "axis to collapse" },
-    { "op",   "enum", "mean", "mean, sum, rms, min, max, or prod" },
+    { "axis",  "int",  "2",    "axis to collapse" },
+    { "op",    "enum", "mean", "mean, sum, rms, min, max, prod, or median" },
+    { "count", "enum", "all",
+      "which samples mean, rms, and median take: all, or live, the "
+      "samples that are not exactly zero, dividing by the fold at "
+      "each sample" },
 };
 static const char desc_stack[] =
     "The axis stays in the header with one sample on it.\n"
     "Arithmetic runs in double. Float data only; run dd first\n"
     "for anything else. The input streams one block below the\n"
-    "stacked axis at a time; nothing is held whole.\n";
+    "stacked axis at a time; nothing is held whole, except under\n"
+    "op=median, which holds the blocks along the stacked axis at\n"
+    "once (for axis=2, the whole gather at each position above it)\n"
+    "to sort the values of each sample; an even count takes the mean\n"
+    "of the middle two, and a nan among them gives nan, as the mean\n"
+    "would.\n"
+    "\n"
+    "count= says which samples mean, rms, and median take. count=all,\n"
+    "the default, takes every sample along the axis. count=live takes\n"
+    "the live ones, a sample being live where it is not exactly zero,\n"
+    "and divides by their number, the fold at that sample: a dead\n"
+    "trace is zero at every sample and a mute or a pad zeroes a\n"
+    "stretch of a live one, and neither is data, so neither pulls the\n"
+    "mean or the rms toward zero. The test is per sample rather than\n"
+    "per trace so that the fold follows a mute down the trace, and so\n"
+    "that it needs nothing but the sample itself and the stack still\n"
+    "streams; the price is that a live trace's exact zero counts as\n"
+    "absent, which moves a mean but never a sum. A sample with no live\n"
+    "input is written as 0. count=live is refused with sum, min, max,\n"
+    "and prod, which divide by nothing.\n";
 static const char *const usage_stack[] = {
-    "" GB_CLI_PREFIX "stack [axis=2] [op=mean] in.rsf out.rsf",
-    "" GB_CLI_PREFIX "stack op=rms < in.rsf > out.rsf",
+    "" GB_CLI_PREFIX "stack [axis=2] [op=mean] [count=all] in.rsf out.rsf",
+    "" GB_CLI_PREFIX "stack op=rms count=live < in.rsf > out.rsf",
 };
 static const gb_input inputs_stack[] = {
     { "in.rsf", "one", "float",
@@ -3155,6 +3206,9 @@ static const gb_example examples_stack[] = {
     { "Sum three traces into one",
       "" GB_CLI_PREFIX "spike n1=2 n2=3 mag=2 | " GB_CLI_PREFIX "stack axis=2 op=sum | " GB_CLI_PREFIX "disfil",
       "0:             6            6", 0 },
+    { "A dead trace left out of the mean",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k2=1,3 mag=2,4 | " GB_CLI_PREFIX "stack count=live | " GB_CLI_PREFIX "disfil",
+      "0:             3            3", 0 },
 };
 
 static const gb_param params_stretch[] = {

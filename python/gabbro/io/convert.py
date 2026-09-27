@@ -318,6 +318,10 @@ def _store_to_segy(src, dst, opt, kind):
     data = arr.reshape(-1, ns)
     ntraces = data.shape[0]
 
+    ## the format: format= when asked, else the segy_format= a SEG-Y
+    ## read left on the cube, else the writer's default, code 5 (IEEE,
+    ## exact) for float data (spec, sample formats; the ruling of
+    ## 2026-09-26 on F1): code 1 rounds a float32 no IBM word holds.
     reel, binhdr = _reel_from_keys(f.header)
     fmt = opt.get('format')
     if fmt is not None:
@@ -325,14 +329,6 @@ def _store_to_segy(src, dst, opt, kind):
     else:
         stated = f.header.get('segy_format')
         fmt = int(stated) if stated is not None else None
-    ## the default for fresh float data is code 1, which rounds (spec,
-    ## sample formats; the default itself is a pending ruling), so the
-    ## write says so and names the exact one.
-    if fmt is None and np.issubdtype(data.dtype, np.floating):
-        print(f'{PROG}: {dst}: no segy_format= on the cube, so the samples '
-              f'are written as format 1 (IBM float), which rounds a float32 '
-              f'to 24 fraction bits after hex alignment; format=5 (IEEE) '
-              f'is exact', file=sys.stderr)
 
     ## the sample interval moves to hdt, or to the rev 2 field when
     ## its microsecond count does not fit two bytes (spec, axes). a

@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-09-26 07:39 MDT
+Updated 2026-09-26 11:09 MDT
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -312,7 +312,7 @@ follows. The original code is recorded on the RSF cube as
 | 2  | 4-byte two's complement | `native_int` | exact both ways |
 | 3  | 2-byte two's complement | `native_int` | widened; write-back refuses a value outside int16 |
 | 4  | 4-byte fixed point with gain | refused | obsolete since rev 1; no lossless meaning |
-| 5  | 4-byte IEEE float     | `native_float` | exact both ways |
+| 5  | 4-byte IEEE float     | `native_float` | exact both ways; the default for a fresh float write |
 | 6  | 8-byte IEEE float     | refused for RSF | RSF has no 8-byte format; convert to Zarr instead |
 | 7  | 3-byte two's complement | `native_int` | widened; write-back refuses a value outside int24 |
 | 8  | 1-byte two's complement | `native_int` | widened; write-back refuses a value outside int8 |
@@ -323,12 +323,14 @@ follows. The original code is recorded on the RSF cube as
 | 15 | 3-byte unsigned       | `native_int` | widened; write-back refuses a value outside uint24 |
 | 16 | 1-byte unsigned       | `native_uchar` | exact both ways |
 
-A fresh SEG-Y write (a cube with no `segy_format=` key) defaults to
-code 1 for float data and code 2 for int data; `format=` overrides.
-Code 1 rounds fresh float32 data (the IBM section below), so the
-converter says so on stderr and names `format=5`, the exact one, on
-every such write. Whether the default itself moves to code 5 is a
-pending ruling (the 2026-09-26 review, F1).
+A fresh SEG-Y write (a cube with no `segy_format=` key, one that did
+not come from SEG-Y) defaults to code 5 for float data, exact both
+ways, and code 2 for int data; `format=` overrides. Code 1 is written
+only for a cube read as code 1 (its `segy_format=1`) or when
+`format=1` asks for it, because IEEE to IBM rounds a float32 that no
+IBM word holds (the IBM section below); a cube read as code 1 and
+written back unchanged rounds nothing. (Ruled 2026-09-26 on the
+review's F1; the default was code 1 before.)
 The writer stamps rev 1 (`rmajor=1`, `rminor=0`) unless the cube
 carries `segy_rmajor=`/`segy_rminor=` keys from a read.
 

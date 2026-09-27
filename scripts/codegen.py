@@ -109,7 +109,7 @@ def load_params(table, where):
     out  = []
     seen = set()
     for p in table.get('param', []):
-        for key in ('name', 'type', 'doc'):
+        for key in ('name', 'alias' if 'alias' in p else 'type', 'doc'):
             if key not in p:
                 fail(f'{where}: a param lacks {key!r}')
         name = p['name']
@@ -119,6 +119,15 @@ def load_params(table, where):
         if name in seen:
             fail(f'{where}: param {name!r} is declared twice')
         seen.add(name)
+        ## an alias is another name for a param declared beside it: no
+        ## type or default of its own, the target's name in the
+        ## default slot, and the cli binds the two as one key.
+        if 'alias' in p:
+            if 'type' in p or 'default' in p:
+                fail(f'{where}: alias {name!r} takes its type and default '
+                     f'from {p["alias"]!r}; declare neither')
+            out.append((name, 'alias', p['alias'], p['doc']))
+            continue
         if p['type'] not in TYPES:
             fail(f"{where}: param {name!r} has unknown type "
                  f"{p['type']!r} (one of {sorted(TYPES)})")
@@ -133,7 +142,19 @@ def load_params(table, where):
                 fail(f"{where}: param {name!r} default {default!r} does not "
                      f"parse as {p['type']}")
         out.append((name, p['type'], default, p['doc']))
+    kinds = {q[0]: q[1] for q in out}
+    for name, ptype, target, _ in out:
+        if ptype == 'alias' and kinds.get(target) in (None, 'alias'):
+            fail(f'{where}: alias {name!r} names {target!r}, which is not '
+                 f'a param declared beside it')
     return out
+
+
+def kind_of(params, p):
+    '''the type a param takes: its own, or its target's for an alias.'''
+    if p[1] != 'alias':
+        return p[1]
+    return next(q[1] for q in params if q[0] == p[2])
 
 
 ## a tool may never take the name of a gb subcommand: the launcher
@@ -567,6 +588,10 @@ def gen_doc_md(t):
         out.append('| parameter | type | default | meaning |')
         out.append('|---|---|---|---|')
         for pname, ptype, pdef, pdoc in params:
+            if ptype == 'alias':
+                out.append(f'| `{pname}=` | alias of `{pdef}=` | `-` | '
+                           f'{cell(pdoc)} |')
+                continue
             dv = cell(pdef) if pdef is not None else '`-`'
             out.append(f'| `{pname}=` | {ptype} | {dv} | {cell(pdoc)} |')
         out.append('')
@@ -725,7 +750,7 @@ def gen_python(tools, universal):
             out.append(f"        '{p[0]}': {arg},")
         out.append('    }, {')
         for p in params:
-            out.append(f"        '{p[0]}': '{p[1]}',")
+            out.append(f"        '{p[0]}': '{kind_of(params, p)}',")
         out.append('    }' + (', extra)' if open_ else ')'))
     out.append('')
     return '\n'.join(out) + '\n'
@@ -790,7 +815,13 @@ def main():
                          'the universal params and the cli prefix stay '
                          "the core's, and python wrappers and "
                          'completions are not generated there')
+    ap.add_argument('--author', default=None, metavar='NAME',
+                    help='the author a new generated file names; unset, '
+                         'git config user.name. a file already written '
+                         'keeps its own')
     args = ap.parse_args()
+    if args.author:
+        H.set_author(args.author)
 
     out_root  = Path(args.root).resolve() if args.root else repo_root
     check_verbs(repo_root)

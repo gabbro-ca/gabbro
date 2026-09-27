@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-26 11:14 MDT
+Updated 2026-09-27 10:19 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,109 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-27 10:19 MDT: rulings 35 to 39 landed, 33 and 34 back to the maintainer
+
+- The maintainer took rulings 35 to 39 as recommended (triage
+  sect. 9c). In the core: the `raytomo` process pool and its
+  convergence record (865bd9e), `offgather stackout=`'s wording
+  (f83f9dd), `two-station-v1.md` sect. 3b as the code has it
+  (681fdf5). In gabbro-passive: wa_dnr picks its reference only up
+  to `pick.fmax` (555a738, on the designated branch).
+- `make check` passed on the rulings branch before the merge; in
+  gabbro-passive `make test` and `make exampleflows` passed against
+  that core, and the policy gates passed.
+- Rulings 33 and 34 were not taken: a pick refused by default and
+  never picked again may leave too little data. An alternative that
+  re-picks a slipped pick goes back to the maintainer, and n07 stays
+  open.
+- Passive `main` wants a fast-forward to 555a738. Its ci runs the
+  core at `pin-2026-09-26c`, which `555a738` needs nothing beyond;
+  the `raytomo` pool reaches gabbro-passive with the next core tag.
+
+## 2026-09-26 17:48 MDT: gabbro-passive at pin-2026-09-26c, the card green
+
+- The maintainer created the core tag `pin-2026-09-26c` at 48e0317 and
+  fast-forwarded gabbro-passive `main` to 54e4afb. Its ci run 30:
+  the cuda job passed A7, with the zero-power cell, and H5 on the
+  card, so ruling 30 landed as verified; the dco job, now the core's
+  `check_commits.py` at the pin, passed; the policy gates passed.
+- The anchors job failed in the ci contract alone: D2 ran the core's
+  script by the relative `--core build-core` from inside its scratch
+  repository (10 of 56 checks). Fixed on the designated branch at
+  1633efb (the path resolved first; 10 failed before, 0 after, with
+  `--core build-core` as ci passes it); passive `main` takes it with
+  the next fast-forward.
+- The triage marks rulings 9, 11 and 30 landed.
+- `/dev/null` in this container is a device again.
+
+## 2026-09-26 15:57 MDT: the streaming rewrites merged
+
+- **Item 6.** `clip`, `gain`, `agc`, `eventmask` and `deburst` stream
+  (merge d931cd0; triage sect. 6 has the numbers). Core `main` is at
+  the records commit after 4a94759; `make check` with OpenMP, ctest
+  and the tool review scripts pass there.
+- This container's `/dev/null` is a plain file, so the Makefile's
+  OpenMP probe fails and a plain `make` builds without threads; every
+  build since about 15:30 MDT was checked again with `OPENMP=y`.
+- Next: a core tag at a green `main`, gabbro-passive's pin moved to
+  it (passive tools link the core's libgb, and so need the
+  `gb_discard` fix), passive `main` fast-forwarded, then the Part 3
+  report.
+
+## 2026-09-26 15:48 MDT: the follow-ups after the review response
+
+The maintainer asked for items 1 to 6 of the response's "what is
+next" before a Wendian run. Core `main` is at 311e52f.
+
+- **Item 1.** Core tag `pin-2026-09-26b` at 2785d74 (the maintainer's
+  push); gabbro-passive's `meta/CORE_PIN` names it (4f805dd), its dco
+  job runs the core's `check_commits.py` at the pin (bda033d), and it
+  runs the review's f18 to f20 (cc6bbad). All sit on gabbro-passive's
+  designated branch at c6417b5; passive `main` is still 50d1e20, so
+  the fast-forward, ci on the card (A7's zero-power cell, H5) and
+  rulings 9, 11 and 30 landed wait on it.
+- **Item 2.** n07 and the map above 2 Hz are diagnosed with no commit:
+  both are the pickers' pinned design, so both are rulings (triage
+  sect. 9b, rows 33 and 34, with the measured maps).
+- **Item 4.** `offgather`'s independent line, the review's fixtures in
+  `make check` and ci, the codegen probes in a scratch worktree;
+  `scale axis=0` unchanged, as its peers behave. Found on the way:
+  `gb_discard` deleted a refused output that was a device, which is how
+  this container lost `/dev/null`; fixed (4ac3c0a). `/dev/null` is
+  still a plain file here and needs the maintainer to recreate it.
+- **Item 5.** The four observations are the methods' behaviour, each
+  said in its README with an independent check (e582797; passive
+  f0a8d07 and ededd72); `raytomo` is a ruling (rows 35 and 36), and so
+  is windowing wa_dnr's panel to `pick.fmax` (row 37).
+- **Item 6.** The streaming rewrites of `clip`, `gain`, `agc`,
+  `eventmask` and `deburst` are in progress on `stream-tools`.
+- **Item 3,** the Part 3 report, follows item 6.
+
+## 2026-09-26 12:20 MDT: the core rulings merged, a core tag wanted
+
+- The core's rulings are on `main`: `rulings-picks` (c80a59e: rulings
+  12, 14, 17, 18, 20 and the stale spec records), `rulings-engine`
+  (4560d1c: rulings 1 to 4 and the engine follow-ups),
+  `rulings-tools` (3f34471: rulings 6, 7, 8, 22, 23, 10's venvs, the
+  sign-off and AI-credit check of ruling 32, and the tool follow-ups),
+  and the paper's ORCIDs, author order and the maintainer's
+  bibliography (07aa890, 1c2975e). Sect. 9a of the triage marks each
+  row landed with its commit (e8dc918, f524d75).
+- ci run 188 on 293cf8f was red on one leg, ubuntu24's tutorials: its
+  python 3.13 makes `pathlib` a package, so the rebuild guide's
+  `/pathlib.py` expectation never matched. Reproduced under a local
+  3.13, fixed in 28f3896 (merge 5bd1e8e), and every tutorial and guide
+  page passes under 3.11 and 3.13 (385 checks).
+- Passive rulings 9, 11, 30 and 10's venvs, the passive examples, the
+  item-32 documents and the xcorr stack kernel's quotient fix wait
+  together on the passive designated branch (aa33f03). They need the
+  core's `--flows` gate and the sign-off script, which landed after
+  `pin-2026-09-26`, so they reach passive `main` with the next core
+  tag and the pin moved to it.
+- Next: a core tag at a green `main`, the maintainer's to push (the
+  session's proxy refuses tag pushes); then the pin, the passive
+  gates at that tag, and passive `main` fast-forwarded.
 
 ## 2026-09-26 11:14 MDT: gabbro-passive main green on the card
 

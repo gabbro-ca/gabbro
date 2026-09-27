@@ -42,6 +42,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch_tree import scratch_tree
+
 DEFAULT_ROOT = str(Path(__file__).resolve().parents[4])
 
 TOML = '''# scratch tool for the review; never committed
@@ -85,7 +87,11 @@ def revert(root):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=DEFAULT_ROOT)
-    root = Path(ap.parse_args().root).resolve()
+    with scratch_tree(Path(ap.parse_args().root).resolve()) as root:
+        return probe(root)
+
+
+def probe(root):
     fooled = []
     try:
         ## 1 to 3: reserved names, through --check (reads only)

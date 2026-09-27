@@ -30,17 +30,19 @@
 #include "gbutil.h"
 #include "tools.h"
 
+#define CHUNK 65536     /* floats held at a time */
+
 int gb_tool_clip(int argc, char **argv)
 {
     gb_args   a;
     gb_error  e;
     gb_file  *in   = NULL;
     gb_file  *out  = NULL;
-    float    *data = NULL;
+    float    *buf  = NULL;
     double    clip, lower, upper;
     float     lo, hi;
     int       have_clip, have_lo, have_hi;
-    int64_t   total, i;
+    int64_t   total, left, i;
     ssize_t   got;
     int       rc = 0;
 
@@ -122,24 +124,11 @@ int gb_tool_clip(int argc, char **argv)
         rc = 1;
         goto done;
     }
-    data = malloc((size_t)total * sizeof *data);
-    if (data == NULL) {
+    buf = malloc(CHUNK * sizeof *buf);
+    if (buf == NULL) {
         fprintf(stderr, "clip: out of memory\n");
         rc = 1;
         goto done;
-    }
-
-    got = gb_read_floats(in, data, (size_t)total, &e);
-    if (got < 0) { rc = gbcli_fail("clip", &e); goto done; }
-    if (got < (ssize_t)total) {
-        fprintf(stderr, "clip: the input ended early\n");
-        rc = 1;
-        goto done;
-    }
-
-    for (i = 0; i < total; i++) {
-        if (have_lo && data[i] < lo) data[i] = lo;
-        if (have_hi && data[i] > hi) data[i] = hi;
     }
 
     out = gb_open_write(gbcli_output(&a, 1), &e);
@@ -152,13 +141,34 @@ int gb_tool_clip(int argc, char **argv)
         rc = gbcli_fail("clip", &e);
         goto done;
     }
-    if (gb_write_floats(out, data, (size_t)total, &e) < 0) {
-        rc = gbcli_fail("clip", &e);
-        goto done;
+
+    /* one pass, a chunk at a time, the count the header's: a pipe
+     * cannot be measured at open, so a short stream is found here,
+     * after the output exists, and the refusal discards it. */
+    left = total;
+    while (left > 0) {
+        size_t want = left > CHUNK ? CHUNK : (size_t)left;
+
+        got = gb_read_floats(in, buf, want, &e);
+        if (got < 0) { rc = gbcli_fail("clip", &e); goto done; }
+        if ((size_t)got < want) {
+            fprintf(stderr, "clip: the input ended early\n");
+            rc = 1;
+            goto done;
+        }
+        for (i = 0; i < got; i++) {
+            if (have_lo && buf[i] < lo) buf[i] = lo;
+            if (have_hi && buf[i] > hi) buf[i] = hi;
+        }
+        if (gb_write_floats(out, buf, (size_t)got, &e) < 0) {
+            rc = gbcli_fail("clip", &e);
+            goto done;
+        }
+        left -= got;
     }
 
 done:
-    free(data);
+    free(buf);
     gb_close(in, &e);
     if (rc != 0) gb_discard(out);
     if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail("clip", &e);

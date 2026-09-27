@@ -37,6 +37,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch_tree import scratch_tree
+
 DEFAULT_ROOT = str(Path(__file__).resolve().parents[4])
 TOML = '''name    = "oddname"
 summary = "A scratch tool."
@@ -77,7 +79,11 @@ def scratch(root, params):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=DEFAULT_ROOT)
-    root = Path(ap.parse_args().root).resolve()
+    with scratch_tree(Path(ap.parse_args().root).resolve()) as root:
+        return probe(root)
+
+
+def probe(root):
     bad = []
     try:
         scratch(root, '[[param]]\nname = "max-lag"\ntype = "int"\ndefault = "1"\ndoc = "a lag"\n')

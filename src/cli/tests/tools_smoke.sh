@@ -207,6 +207,14 @@ check "cp refuses a truncated binary" "1" \
        >/dev/null 2>&1; echo $?)"
 check "attr refuses a truncated binary" "1" \
     "$("$GB"attr want=mean "$WORK/short.rsf" >/dev/null 2>&1; echo $?)"
+check "and names the file, as in does" "1" \
+    "$("$GB"attr want=mean "$WORK/short.rsf" 2>&1 >/dev/null \
+       | grep -cF "attr: $WORK/short.rsf: binary holds 8 bytes, header declares 24")"
+"$GB"spike n1=6 pack=y > "$WORK/pk_full.rsf"
+head -c $(( $(wc -c < "$WORK/pk_full.rsf") - 8 )) "$WORK/pk_full.rsf" > "$WORK/pk_short.rsf"
+check "a short packed file is named too" "1" \
+    "$("$GB"attr want=mean "$WORK/pk_short.rsf" 2>&1 >/dev/null \
+       | grep -cF "attr: $WORK/pk_short.rsf: packed binary holds 16 bytes, header declares 24")"
 check "the refusal says why" "1" \
     "$("$GB"dd type=int "$WORK/short.rsf" "$WORK/short_out.rsf" \
        2>&1 >/dev/null | grep -c 'header declares')"
@@ -383,6 +391,62 @@ check "dd through a redirect exits nonzero on a short pipe" "1" \
 check "and leaves nothing" "absent" \
     "$(test -e "$WORK/rz_redir.rsf" && echo present || echo absent)"
 
+# the tools that read the whole cube before the first output byte
+# (the internal review of 2026-09-26, T10; ruling 5) now stream. each
+# is fed a pipe declaring 2e15 floats, past any address space, of
+# which 4 MiB arrive: a whole-cube tool says "out of memory" at once
+# and writes nothing, a streaming one writes what arrived and then
+# refuses the short stream. the tool runs under a 1 GiB address-space
+# cap wherever the build starts under one; a sanitizer build reserves
+# terabytes of shadow, cannot, and runs uncapped.
+if [ -n "$PY" ]; then
+streams() {
+    # streams <n1,n2,...> <tool> [args...]: the exit status, whether
+    # output began before the refusal, and the refusal's first line.
+    "$PY" -c '
+import resource, subprocess, sys
+dims, argv = sys.argv[1].split(","), sys.argv[2:]
+keys = "".join("n%d=%s\n" % (i + 1, n) for i, n in enumerate(dims))
+head = (keys + "esize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n\n").encode()
+cap  = 1 << 30
+def capped():
+    try:
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    except (ValueError, OSError):
+        pass
+fits = subprocess.run([argv[0], "--version"], capture_output=True,
+                      preexec_fn=capped).returncode == 0
+p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                     stderr=subprocess.PIPE, preexec_fn=capped if fits else None)
+out, err = p.communicate(head + b"\x0c\x0c\x04" + bytes(4 << 20))
+sep = out.find(b"\x0c\x0c\x04")
+err = err.decode().splitlines()
+print(p.returncode, "began" if 0 <= sep < len(out) - 3 else "silent",
+      err[0] if err else "")
+' "$@"
+}
+check "clip streams a pipe past any address space" \
+    "1 began clip: the input ended early" \
+    "$(streams 1000000,2000000000 "$GB"clip clip=0.5)"
+check "gain streams a pipe past any address space" \
+    "1 began gain: the input ended early" \
+    "$(streams 1000000,2000000000 "$GB"gain tpow=1)"
+check "agc streams a pipe past any address space, a trace at a time" \
+    "1 began agc: the input ended early" \
+    "$(streams 1000000,2000000000 "$GB"agc rect1=3)"
+check "agc streams it with a window on axis 2, a few traces held" \
+    "1 began agc: the input ended early" \
+    "$(streams 1000,2000000000,1000 "$GB"agc rect1=3 rect2=3)"
+check "eventmask streams a pipe past any address space, a window at a time" \
+    "1 began eventmask: the input ended early" \
+    "$(streams 1000,1000,2000000000 "$GB"eventmask len=0 pct=25 ramp=0)"
+check "deburst streams a pipe past any address space, a block of traces at a time" \
+    "1 began deburst: the input ended early" \
+    "$(streams 1000,2000000000,1000 "$GB"deburst domain=time thresh=0.5)"
+else
+    skips=$((skips + 6))
+fi
+
 # a shape whose product overflows int64 is a refusal before the output
 # exists, not a header the reader computes as -1 over whatever was
 # written; a grown axis past INT_MAX likewise; an empty axis keeps its
@@ -440,6 +504,12 @@ check "a third positional is refused" "1" \
        | grep -c 'expected input and output, got 3 positionals')"
 check "and nothing was written" "absent" \
     "$(test -e "$WORK/pos_o.rsf" && echo present || echo absent)"
+check "a parameter given twice is refused, naming both values" "1" \
+    "$("$GB"window n1=2 n1=3 < "$WORK/a.rsf" 2>&1 >/dev/null \
+       | grep -c '^window: n1= is given twice, as 2 and as 3; say it once$')"
+check "in either grammar, and nothing was written" "1 absent" \
+    "$("$GB"window n1=2 --n1 3 "$WORK/a.rsf" "$WORK/dup_o.rsf" 2>&1 >/dev/null \
+       | grep -c 'n1= is given twice') $(test -e "$WORK/dup_o.rsf" && echo present || echo absent)"
 check "a generator refuses a second positional" "1" \
     "$("$GB"spike n1=5 "$WORK/pos_g.rsf" "$WORK/pos_g2.rsf" 2>&1 >/dev/null \
        | grep -c 'expected an output, got 2 positionals')"
@@ -974,6 +1044,11 @@ check "scale refuses a constant and a normalization together" "1" \
     "$("$GB"scale dscale=2 axis=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "scale rejects an axis the input lacks" "1" \
     "$("$GB"scale axis=5 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# an empty axis inside the block is refused before the output opens.
+printf 'n1=0\nn2=3\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/sc_empty.rsf"
+refuses "scale axis=1 refuses an empty axis 1" "scale: axis 1 is empty" \
+    "$WORK/sc_empty.rsf" scale axis=1
 
 # ---- add -----------------------------------------------------------
 check "add sums element by element" \
@@ -1111,6 +1186,15 @@ check "rotate leaves the header alone" \
     "$("$GB"rotate rot1=1 < "$WORK/a.rsf" | "$GB"in | sed -n 4p)"
 check "rotate rejects an axis the input lacks" "1" \
     "$("$GB"rotate rot5=1 < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+# an empty axis is refused before the wrap takes its modulus.
+printf 'n1=0\nn2=3\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/rot_empty1.rsf"
+printf 'n1=3\nn2=0\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n\014\014\004' \
+    > "$WORK/rot_empty2.rsf"
+refuses "rotate refuses an empty axis 1" "rotate: the input holds nothing" \
+    "$WORK/rot_empty1.rsf" rotate rot1=1
+refuses "rotate refuses an empty axis 2" "rotate: the input holds nothing" \
+    "$WORK/rot_empty2.rsf" rotate rot1=1
 
 # ---- sort ----------------------------------------------------------
 # input-4 makes the values -3..2, so magnitude and sign differ.
@@ -1317,8 +1401,13 @@ check "help shows the universal options too" "1" \
     "$("$GB"cp --help 2>&1 | grep -c 'universal options:')"
 check "unknown tool exits 1" "1" \
     "$("$GB" nosuchtool > /dev/null 2>&1; echo $?)"
-check "list names every tool" "67" \
+# the registry's own count, from the tool list codegen writes beside
+# the sources, so a new tool moves it with no edit here.
+ntools=$(sed -n 's/^TOOL_NAMES = //p' "$(dirname "$0")/../tools.mk" | wc -w | tr -d ' ')
+check "list names every tool" "$ntools" \
     "$("$GB" list | wc -l | tr -d ' ')"
+check "and the registry's tool list is not empty" "yes" \
+    "$(test "$ntools" -gt 0 && echo yes || echo no)"
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"
@@ -2236,6 +2325,21 @@ check "dispersion refuses two traces at one offset" "1" \
 refuses "dispersion refuses a time axis that starts before zero" \
     "dispersion: axis 1 starts at o1=-16, before zero, as a two-sided lag gather does; run window min1=0 first" \
     "$WORK/disp_lag.rsf" dispersion vmin=1 vmax=2 nv=2
+# offsets= picks the branch of a two-sided gather; side=, its name
+# before the ruling of 2026-09-26, is an alias: the same panel and
+# the same history line, and both at once are one key given twice.
+"$GB"spike n1=8 n2=6 nsp=2 k1=1,2 k2=5,6 d1=1 d2=1 o2=-3 > "$WORK/disp_two.rsf"
+check "dispersion offsets=causal aligns the positive branch at c = 1" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 offsets=causal < "$WORK/disp_two.rsf" | "$GB"disfil)"
+check "and side= is an alias of offsets=" \
+    "   0:             1   0.98078525" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 fmin=0.125 fmax=0.125 side=causal < "$WORK/disp_two.rsf" | "$GB"disfil)"
+check "and stamps the history under the new name" "1" \
+    "$("$GB"dispersion vmin=1 vmax=2 nv=2 side=causal < "$WORK/disp_two.rsf" | grep -a '^# dispersion' | grep -c 'offsets:causal')"
+refuses "dispersion refuses side= and offsets= together" \
+    "dispersion: offsets= is given twice, as fold and as causal (side= is another name for it); say it once" \
+    "$WORK/disp_two.rsf" dispersion vmin=1 vmax=2 nv=2 side=fold offsets=causal
 
 # ---- pickpanel ------------------------------------------------------
 check "pickpanel picks a ridge at 2 on every frequency" \

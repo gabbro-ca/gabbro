@@ -6,14 +6,33 @@
 Collapse an axis to one sample.
 
 ```sh
-gbstack [axis=2] [op=mean] in.rsf out.rsf
-gbstack op=rms < in.rsf > out.rsf
+gbstack [axis=2] [op=mean] [count=all] in.rsf out.rsf
+gbstack op=rms count=live < in.rsf > out.rsf
 ```
 
 The axis stays in the header with one sample on it.
 Arithmetic runs in double. Float data only; run dd first
 for anything else. The input streams one block below the
-stacked axis at a time; nothing is held whole.
+stacked axis at a time; nothing is held whole, except under
+op=median, which holds the blocks along the stacked axis at
+once (for axis=2, the whole gather at each position above it)
+to sort the values of each sample; an even count takes the mean
+of the middle two, and a nan among them gives nan, as the mean
+would.
+
+count= says which samples mean, rms, and median take. count=all,
+the default, takes every sample along the axis. count=live takes
+the live ones, a sample being live where it is not exactly zero,
+and divides by their number, the fold at that sample: a dead
+trace is zero at every sample and a mute or a pad zeroes a
+stretch of a live one, and neither is data, so neither pulls the
+mean or the rms toward zero. The test is per sample rather than
+per trace so that the fold follows a mute down the trace, and so
+that it needs nothing but the sample itself and the stack still
+streams; the price is that a live trace's exact zero counts as
+absent, which moves a mean but never a sum. A sample with no live
+input is written as 0. count=live is refused with sum, min, max,
+and prod, which divide by nothing.
 
 ## Inputs
 
@@ -26,7 +45,8 @@ stacked axis at a time; nothing is held whole.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `axis=` | int | 2 | axis to collapse |
-| `op=` | enum | mean | mean, sum, rms, min, max, or prod |
+| `op=` | enum | mean | mean, sum, rms, min, max, prod, or median |
+| `count=` | enum | all | which samples mean, rms, and median take: all, or live, the samples that are not exactly zero, dividing by the fold at each sample |
 
 ## Examples
 
@@ -42,6 +62,18 @@ prints:
 
 ```
 0:             6            6
+```
+
+**A dead trace left out of the mean**
+
+```sh
+gbspike n1=2 n2=3 nsp=2 k2=1,3 mag=2,4 | gbstack count=live | gbdisfil
+```
+
+prints:
+
+```
+0:             3            3
 ```
 
 Every tool also takes the universal options (`gbstack --help` lists them); `gbstack --describe` emits this whole reference as json, `gb doc stack` prints it.

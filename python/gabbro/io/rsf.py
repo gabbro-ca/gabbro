@@ -259,7 +259,10 @@ class RsfFile:
             raise RsfError(f'{path}: esize={stated} disagrees with '
                            f'{self.data_format}, {self.dtype.itemsize} bytes '
                            f'per element')
-        self.esize = stated if stated and stated > 0 else self.dtype.itemsize
+        if self.data_format == 'ascii_float':
+            self.esize = 0
+        else:
+            self.esize = stated if stated and stated > 0 else self.dtype.itemsize
 
         self._inline_offset = inline
         self._binary_path  = None if inline is not None else self._binary_file()
@@ -445,6 +448,9 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
     history is a prose line (or list of lines) written ahead of the
     keys, the "# tool version params < inputs" stamp of the C tools;
     prose parses as nothing, so a reader is unaffected.
+
+    used as `with rsf.create(...) as w:`, a block that raises removes
+    the header and the binary the writer made.
     '''
     return RsfWriter(path, axes, dtype, data_format, keys, pack, binary,
                      history)
@@ -574,9 +580,22 @@ class RsfWriter:
             self._array.flush()
             self._array = None
 
+    def discard(self):
+        '''drop what this writer made, the header and a binary of its
+        own: a block that failed must not leave a full-size file of
+        zeros under a healthy header, which a reader takes for data
+        (the C tools' gb_discard).'''
+        self._array = None
+        for p in (self.path, self.binary):
+            if p is not None:
+                Path(p).unlink(missing_ok=True)
+
     def __enter__(self):
         return self
 
-    def __exit__(self, *exc):
-        self.close()
+    def __exit__(self, kind, *exc):
+        if kind is not None:
+            self.discard()
+        else:
+            self.close()
         return False

@@ -89,7 +89,7 @@ def make_line(path, ntraces=6, ns=25):
     table[:, segy.TRACE_NAMES['cdp'] - 1] = 41
     reel = {'hdt': 2000, 'lino': 12, 'tsort': 2, 'mfeet': 1,
             'fold': 30}
-    segy.write(path, data, headers=table, reel=reel)
+    segy.write(path, data, headers=table, reel=reel, fmt=1)
     return path.read_bytes(), data, table
 
 
@@ -277,10 +277,11 @@ def main():
                 f'hdr={line}', 'pack=y')
 
         ## a zero or negative sample interval is refused before writing
-        ## (F5); a fresh float write says on stderr that IBM rounds and
-        ## names format=5 (F1, the default itself pending); an origin
-        ## below a millisecond travels through tscal, and one no scalar
-        ## carries is refused (F4).
+        ## (F5); a cube that did not come from SEG-Y is written as code
+        ## 5, IEEE, bit for bit and with nothing to say, and code 1 only
+        ## when asked or read (F1, ruled 2026-09-26); an origin below a
+        ## millisecond travels through tscal, and one no scalar carries
+        ## is refused (F4).
         for d1 in (0.0, -0.002):
             bad = tmp / f'd{d1}.rsf'
             with rsf.create(bad, axes=[rsf.Axis(8, d1, 0.0), rsf.Axis(3)],
@@ -295,8 +296,29 @@ def main():
             w.array[:] = 1.0
         err = ok('sub-millisecond o1 to segy', 'from=rsf', 'to=segy',
                  'hdr=none', str(sub), str(tmp / 'sub.sgy'))
-        check('IBM' in err and 'format=5' in err,
-              f'the default IBM write did not say it rounds: {err!r}')
+        check('IBM' not in err and 'round' not in err,
+              f'the default write spoke of rounding: {err!r}')
+        rng  = np.random.default_rng(3)
+        vals = (rng.standard_normal((3, 8)) * 1e-3).astype(np.float32)
+        with rsf.create(tmp / 'fresh.rsf', axes=[rsf.Axis(8, 0.002, 0.0),
+                                                 rsf.Axis(3)],
+                        pack=True) as w:
+            w.array[:] = vals
+        ok('a fresh float cube to segy', 'from=rsf', 'to=segy', 'hdr=none',
+           str(tmp / 'fresh.rsf'), str(tmp / 'fresh.sgy'))
+        g = segy.open(tmp / 'fresh.sgy')
+        check(g.format == 5 and np.array_equal(g.data.view(np.uint32),
+                                               vals.view(np.uint32)),
+              f'a fresh float cube was written as format {g.format}, '
+              f'{int((g.data != vals).sum())} of {vals.size} samples changed')
+        ok('format=1 asked', 'from=rsf', 'to=segy', 'hdr=none', 'format=1',
+           str(tmp / 'fresh.rsf'), str(tmp / 'fresh1.sgy'))
+        check(segy.open(tmp / 'fresh1.sgy').format == 1,
+              'format=1 did not write IBM')
+        ok('an IBM line read, written back', 'from=rsf', 'to=segy',
+           'hdr=none', str(cube), str(tmp / 'again.sgy'))
+        check(segy.open(tmp / 'again.sgy').format == 1,
+              'a cube read as format 1 was not written as format 1')
         h = segy.open(tmp / 'sub.sgy').headers[0]
         delrt = int(h[segy.TRACE_NAMES['delrt'] - 1])
         tscal = int(h[segy.TRACE_NAMES['tscal'] - 1])

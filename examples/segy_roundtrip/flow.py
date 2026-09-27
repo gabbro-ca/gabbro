@@ -29,11 +29,12 @@ A python action writes the input cube through the io layer: seeded
 random values of both signs spread over six decades, so the IBM
 conversion rounds at every exponent. convert runs as plain tasks,
 since it reads and writes named files, never pipes: the cube goes to
-SEG-Y with IBM floats (format 1, the default for fresh float data)
-and with IEEE floats (format=5), each comes back to RSF, and the IBM
-cube read back is written to SEG-Y a second time. Reading SEG-Y takes
-hdr=none, stating that the trace header table is dropped: a task has
-one output, and the table would be a second.
+SEG-Y with IEEE floats (format 5, the default for a cube that did not
+come from SEG-Y) and with IBM floats (format=1, asked for), each
+comes back to RSF, and the IBM cube read back is written to SEG-Y a
+second time, as format 1 again because it was read so. Reading SEG-Y
+takes hdr=none, stating that the trace header table is dropped: a
+task has one output, and the table would be a second.
 
     gb plan --tree
     gb run
@@ -95,10 +96,10 @@ def build(f):
                            output='cube.rsf', params=dict(CFG),
                            action=make_cube))
     ibm       = f.add(Task(name='ibm', tool='convert', inputs=[cube.output],
-                           output='ibm.sgy', params=to_segy))
+                           output='ibm.sgy',
+                           params={**to_segy, 'format': 1}))
     ieee      = f.add(Task(name='ieee', tool='convert', inputs=[cube.output],
-                           output='ieee.sgy',
-                           params={**to_segy, 'format': 5}))
+                           output='ieee.sgy', params=to_segy))
     ibm_back  = f.add(Task(name='ibm-back', tool='convert',
                            inputs=[ibm.output], output='ibm-back.rsf',
                            params=to_rsf))

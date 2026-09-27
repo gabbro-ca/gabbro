@@ -17,9 +17,12 @@ that box. At the ends of an axis the box clips to the data, so an
 edge sample is judged by the neighbours it has, never by mirrored
 or repeated ones. Where the window holds only zeros the output is
 zero, not inf. At least one rect must be 2 or more; a window
-wider than its axis is refused. The whole input is held in
-memory, with two double arrays beside it, twenty bytes per
-sample. Float data only; run dd first for anything else.
+wider than its axis is refused. The input streams. With rect1
+alone it is held a block of traces at a time; a window on a
+higher axis k holds rectk blocks of axes 1..k-1, each sample
+with two running sums in double, twenty bytes a sample, so
+memory grows with rectk and not with the length of axis k.
+Float data only; run dd first for anything else.
 
 ## Inputs
 

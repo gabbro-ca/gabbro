@@ -68,10 +68,16 @@ jobs:
           python-version: '3.12'
 
       - name: check hardcoded project name (§2.4 gate 9b)
-        run: python3 scripts/check_hardcoded_name.py
+        run: |
+          python3 scripts/check_hardcoded_name.py --self-test
+          python3 scripts/check_hardcoded_name.py
 
+      ## the files git tracks, never a run's outputs; the self-test
+      ## proves a tracked identifier still fails.
       - name: check for m8r identifiers (§7.4 gate 6)
-        run: python3 scripts/check_no_m8r.py
+        run: |
+          python3 scripts/check_no_m8r.py --self-test
+          python3 scripts/check_no_m8r.py
 
       - name: check SPDX and provenance headers (§7.4 gate 2)
         run: python3 scripts/check_provenance.py
@@ -135,9 +141,13 @@ jobs:
         run: python3 scripts/check_docs.py
 
       ## every source file carries the uniform header of
-      ## scripts/gbheader.py, its months true to git history.
+      ## scripts/gbheader.py, its months true to git history. the
+      ## self-test stamps a throwaway repository first: its author from
+      ## git, a shebang kept on line 1, no banner said twice.
       - name: every source file carries the header, months true to git
-        run: python3 scripts/stamp_headers.py --check
+        run: |
+          python3 scripts/stamp_headers.py --self-test
+          python3 scripts/stamp_headers.py --check
 
       - name: rename script self-test
         run: |
@@ -209,6 +219,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      ## the python package implements the format a second time, so the
+      ## two implementations are held against each other. ADR 0009 makes
+      ## this a condition of that decision, not a follow-up to it.
+      ## setup-python cannot serve a self-hosted runner here: its
+      ## macos builds hardcode the hosted tool cache under
+      ## /Users/runner, and it prebuilds no python for rocky 9. both
+      ## legs use their machine's own python 3.12 instead.
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      ## a venv per job (the 2026-09-26 review, c05): every python step
+      ## below, and every package the installs below add, runs in a
+      ## fresh venv of this job's own, never in the runner's python, so
+      ## a step before an install really runs without that package.
+      ## the runner's python must carry the venv module (rhel8's too).
+      ## numpy goes in first: the smoke suite under ctest and make test
+      ## runs pickdisp and raytomo, python tools that import it.
+      - name: a fresh venv for this job, with numpy
+        run: sh scripts/ci_venv.sh --new numpy
+
       - name: configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
@@ -221,18 +253,6 @@ jobs:
       ## the transportable path: compiler and make, nothing else.
       - name: build and test with make alone
         run: make test WERROR=1
-
-      ## the python package implements the format a second time, so the
-      ## two implementations are held against each other. ADR 0009 makes
-      ## this a condition of that decision, not a follow-up to it.
-      ## setup-python cannot serve a self-hosted runner here: its
-      ## macos builds hardcode the hosted tool cache under
-      ## /Users/runner, and it prebuilds no python for rocky 9. both
-      ## legs use their machine's own python 3.12 instead.
-      - uses: actions/setup-python@v6
-        if: runner.environment == 'github-hosted'
-        with:
-          python-version: '3.12'
 
       ## nothing built under either build system references or links
       ## fftw, gsl, or readline: every object, archive, and executable
@@ -255,9 +275,6 @@ jobs:
             echo '```'; cat /tmp/fft.txt; echo '```'; } \
             >> "$GITHUB_STEP_SUMMARY"
 
-      - name: install numpy
-        run: python3 -m pip install --quiet numpy
-
       - name: the two rsf implementations must agree
         run: python3 -B tests/io/crosscheck.py --build build-make
 
@@ -278,7 +295,7 @@ jobs:
       ## dependency-policy row), installed here so its suite and the
       ## zarr example run for real rather than skipping.
       - name: install zarr
-        run: python3 -m pip install --quiet zarr
+        run: sh scripts/ci_venv.sh zarr
 
       - name: the chunkstore carries the cube, keys, and history
         run: python3 -B tests/io/test_zarr.py
@@ -287,7 +304,7 @@ jobs:
       ## zarr; installed here so its suite and the picture-writing
       ## examples run for real rather than skipping.
       - name: install matplotlib
-        run: python3 -m pip install --quiet matplotlib
+        run: sh scripts/ci_venv.sh matplotlib
 
       - name: the three drawings hold their geometry and refusals
         run: python3 -B tests/plot/test_plot.py
@@ -305,6 +322,11 @@ jobs:
       ## implementation's committed output.
       - name: tools match their numpy references
         run: python3 -B tests/tools/test_reference.py --build build-make
+
+      ## the review's fixtures: each tool against an analytic or
+      ## hand-worked answer, not a transcription of its loop.
+      - name: tools agree with the review's independent fixtures
+        run: python3 -B tests/tools/test_fixtures.py --build build-make
 
       - name: the generated wrappers match the registry
         run: python3 -B tests/tools/test_wrappers.py --build build-make
@@ -325,13 +347,15 @@ jobs:
       ## check.py, plans idle, and reproduces bit for bit under gb
       ## repro. the self-test first proves both gates can fail. about
       ## 25 s in all; nightly.yml runs the same gate on a schedule.
+      ## --require-deps: a venv that lost numpy or matplotlib fails
+      ## here instead of skipping green.
       - name: every example flow runs, checks its claim, and reproduces
         run: |
           python3 -B scripts/test_examples.py --build build-make --self-test
-          python3 -B scripts/test_examples.py --build build-make --flows examples
+          python3 -B scripts/test_examples.py --build build-make --flows examples --require-deps
 
       - name: install hypothesis
-        run: python3 -m pip install --quiet hypothesis
+        run: sh scripts/ci_venv.sh hypothesis
 
       - name: read(write(x)) == x  (PLAN sect. 7.3)
         run: GB_BUILD=build-make python3 -B tests/io/test_properties.py
@@ -609,30 +633,38 @@ jobs:
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: ctest --test-dir build-asan --output-on-failure
 
+  ## the maintainer's rulings of 2026-09-26: merges need a sign-off
+  ## and ci checks pushes too, and no AI assistant is an author,
+  ## committer, or co-author of a commit. every commit the event
+  ## introduces is checked, merge commits included, and existing
+  ## history is not: a pull request's base..head, a push's
+  ## before..after, or, for a new branch (before all zeros), the
+  ## commits not reachable from the default branch. the logic is
+  ## scripts/check_commits.py, which first proves it can fail.
   dco:
-    name: DCO sign-off check
+    name: DCO sign-off, and no AI assistant credited
     runs-on: [self-hosted, Linux]
-    if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: verify every commit is signed off
+
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      - name: the check fails an unsigned merge and a Co-Authored-By Claude
+        run: python3 scripts/check_commits.py --self-test
+
+      - name: every commit the event adds is signed off and credits no AI
         run: |
-          base="${{ github.event.pull_request.base.sha }}"
-          head="${{ github.event.pull_request.head.sha }}"
-          missing=$(git log --format='%H %s' "$base..$head" \
-            | while read -r sha subject; do
-                if ! git show --no-patch --format='%B' "$sha" \
-                    | grep -qE '^Signed-off-by: .+ <.+@.+>'; then
-                  echo "$sha $subject"
-                fi
-              done)
-          if [ -n "$missing" ]; then
-            echo "commits missing Signed-off-by:" >&2
-            echo "$missing" >&2
-            echo "" >&2
-            echo "run: git commit --amend -s   (or rebase -s) to add sign-off." >&2
-            exit 1
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            python3 scripts/check_commits.py --pr \
+              "${{ github.event.pull_request.base.sha }}" \
+              "${{ github.event.pull_request.head.sha }}"
+          else
+            python3 scripts/check_commits.py --push \
+              "${{ github.event.before }}" "${{ github.sha }}" \
+              --default-branch "${{ github.event.repository.default_branch }}"
           fi
-          echo "ok: every commit is DCO-signed."

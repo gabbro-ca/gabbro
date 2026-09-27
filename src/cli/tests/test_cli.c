@@ -61,6 +61,22 @@ static const gb_tool open_tool = {
     NULL, 0, NULL, 0, NULL, 0, 1, NULL, NULL
 };
 
+/* a stand-in with aliases, as codegen writes them: type "alias", the
+ * target's name in the default slot. */
+static const gb_param alias_params[] = {
+    { "offsets", "enum",  "none",    "a parameter"       },
+    { "side",    "alias", "offsets", "its old name"      },
+    { "json",    "bool",  "false",   "a flag"            },
+    { "flag",    "alias", "json",    "a flag's old name" },
+};
+
+static const gb_tool alias_tool = {
+    "t", "a tool with aliases that exists only in this test",
+    "a description\n", test_usage, 1,
+    alias_params, (int)(sizeof alias_params / sizeof alias_params[0]),
+    NULL, 0, NULL, 0, NULL, 0, 0, NULL, NULL
+};
+
 static void parse(gb_args *a, int argc, char **argv)
 {
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
@@ -473,13 +489,58 @@ int main(void)
         gbcli_free(&a);
     }
 
-    /* last assignment wins, matching how a header accumulates. */
+    /* a key given twice is refused in either grammar, naming the key
+     * and both values: a repeat is a typo more often than an override
+     * (the 2026-09-26 review, U21). -i and input= are one key. */
     {
-        char *v[] = { "t", "n1=1", "n1=2", "--n1", "3" };
+        char *v[] = { "t", "n1=1", "n1=2" };
+        char *w[] = { "t", "n1=1", "--n1", "3" };
+        char *x[] = { "t", "-i", "a.rsf", "input=b.rsf" };
 
-        parse(&a, 5, v);
-        CHECK_INT(gbcli_int(&a, "n1", 0), 3);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 3, v, &e), -1);
+        CHECK_INT(e.code, GB_E_USAGE);
+        CHECK_STR(gb_error_msg(&e),
+                  "n1= is given twice, as 1 and as 2; say it once");
         gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 4, w, &e), -1);
+        CHECK_STR(gb_error_msg(&e),
+                  "n1= is given twice, as 1 and as 3; say it once");
+        gbcli_free(&a);
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &test_tool, 4, x, &e), -1);
+        CHECK_STR(gb_error_msg(&e),
+                  "input= is given twice, as a.rsf and as b.rsf; say it once");
+        gbcli_free(&a);
+        gb_error_clear(&e);
+    }
+
+    /* an alias binds as its target, in either grammar, a bool's alias
+     * taking no value; a key and its alias are one key, and giving
+     * both is a repeat that names the alias (the ruling on
+     * dispersion's side=, 2026-09-26). */
+    {
+        char *v[] = { "t", "side=fold" };
+        char *w[] = { "t", "--side", "causal", "--flag", "a.rsf" };
+        char *x[] = { "t", "side=fold", "offsets=causal" };
+
+        gb_error_clear(&e);
+        CHECK_INT(gbcli_parse(&a, &alias_tool, 2, v, &e), 0);
+        CHECK_STR(gbcli_str(&a, "offsets", NULL), "fold");
+        CHECK_INT(gbcli_has(&a, "side"), 0);
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &alias_tool, 5, w, &e), 0);
+        CHECK_STR(gbcli_str(&a, "offsets", NULL), "causal");
+        CHECK_INT(gbcli_bool(&a, "json", 0), 1);
+        CHECK_STR(gbcli_input(&a, 0), "a.rsf");
+        gbcli_free(&a);
+        CHECK_INT(gbcli_parse(&a, &alias_tool, 3, x, &e), -1);
+        CHECK_STR(gb_error_msg(&e),
+                  "offsets= is given twice, as fold and as causal "
+                  "(side= is another name for it); say it once");
+        gbcli_free(&a);
+        gb_error_clear(&e);
     }
 
     /* an option the tool does not declare is a mistake, not a value.
@@ -600,7 +661,7 @@ int main(void)
      * (this binary is not a cuda build). a cpu-only tool emits no
      * device key at all. */
     {
-        char  out[8192];
+        char  out[16384];
         int   saved;
         size_t n;
         FILE *tmp = tmpfile();
@@ -611,6 +672,7 @@ int main(void)
         dup2(fileno(tmp), fileno(stdout));
         gbcli_describe(&dev_tool);
         gbcli_describe(gb_tool_find("window"));
+        gbcli_describe(&alias_tool);
         fflush(stdout);
         dup2(saved, fileno(stdout));
         close(saved);
@@ -628,10 +690,27 @@ int main(void)
             CHECK_NOT_NULL(w);
             if (w != NULL) CHECK_NULL(strstr(w, "\"device\""));
         }
+        /* an alias reports its target's type, no default of its own,
+         * and the target by name. */
+        CHECK_NOT_NULL(strstr(out,
+            "{\"name\":\"side\",\"type\":\"enum\",\"default\":null,"
+            "\"doc\":\"its old name\",\"alias\":\"offsets\"}"));
     }
 
-    /* every registered tool resolves, and nothing else does. */
-    CHECK_INT(gb_tool_count, 67);
+    /* every registered tool resolves to its own row, in codegen's
+     * alphabetical order, so no name is registered twice, and nothing
+     * else resolves. the count is the registry's own: a new tool
+     * moves it with no edit here. */
+    CHECK(gb_tool_count > 0);
+    {
+        int i;
+
+        for (i = 0; i < gb_tool_count; i++) {
+            CHECK(gb_tool_find(gb_tools[i].name) == &gb_tools[i]);
+            if (i > 0)
+                CHECK(strcmp(gb_tools[i - 1].name, gb_tools[i].name) < 0);
+        }
+    }
     CHECK_NOT_NULL(gb_tool_find("in"));
     CHECK_NOT_NULL(gb_tool_find("attr"));
     CHECK_NOT_NULL(gb_tool_find("disfil"));

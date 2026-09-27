@@ -34,6 +34,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from scratch_tree import scratch_tree
+
 DEFAULT_ROOT = str(Path(__file__).resolve().parents[4])
 TOML = '''name    = "{name}"
 summary = "A scratch tool."
@@ -61,7 +63,11 @@ def sh(args, cwd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--root', default=DEFAULT_ROOT)
-    root = Path(ap.parse_args().root).resolve()
+    with scratch_tree(Path(ap.parse_args().root).resolve()) as root:
+        return probe(root)
+
+
+def probe(root):
     verbs = (root / 'src/cli/main.c').read_text().split('flow_verbs[]')[1].split('}')[0]
     bad = []
     try:

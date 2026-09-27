@@ -1,6 +1,20 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-09-26 11:13 MDT
+Updated 2026-09-26 12:11 MDT
+
+**Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
+`offsets=`, with `side=` kept as an alias.** The values are the
+offset's sign, not a lag branch, so the parameter is named for
+what it picks. `side=` binds as `offsets=` (the tool schema's
+`alias`), so a flow that says `side=` keeps working, and a call
+that says both is refused as one parameter given twice.
+
+**Change of 2026-09-26 11:13 MDT, the ruling on `norm=n`: the
+live count there too.** Under `norm=n` the sum was still divided
+by $n_2$, dead traces included, so the panel of a gather with
+empty offset bins read low by the dead fraction. It is now divided
+by the same $m(\omega)$ as under `norm=y` (sect. 2), so the dead
+traces no longer scale a mode down.
 
 **Change of 2026-09-26 08:46 MDT, the first review's 3.10: time
 starts at the source.** `dispersion` read `o1` nowhere, so a
@@ -74,8 +88,8 @@ Input: a gather, float, `n1` = time ($\Delta t = d_1$), `n2` =
 traces at offsets $x_j$. Time runs from the source: a gather whose
 axis 1 starts before zero ($o_1 < 0$, a two-sided lag gather) is
 refused, naming `window min1=0` (added 2026-09-26, the first
-review's 3.10); `side=` (D1) picks offsets by sign, not a
-correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
+review's 3.10); `offsets=` (D1; `side=` is its alias) picks
+offsets by sign, not a correlation's lag branch. Offsets come from axis 2 (`o2`, `d2`) or,
 when `x=` names a float file of `n1` = `n2` values, from that file,
 so an irregular virtual-shot gather from the correlator's
 `offset_gather` line needs no resampling. Offsets are taken as
@@ -104,8 +118,9 @@ $e^{+i\omega|x|/c}$; pinned here so the sign is never rediscovered.
 `norm=y` (default) divides each trace's spectrum by its magnitude,
 Park's whitening, which makes the panel a coherence in $[0, 1]$;
 `norm=n` keeps the amplitudes and the panel is then in the data's
-units, and its sum is divided by $n_2$. A bin where $|U_j| = 0$
-contributes nothing under either.
+units, and its sum is divided by the same $m(\omega)$ (changed
+2026-09-26 by the maintainer's ruling; it was $n_2$). A bin where
+$|U_j| = 0$ contributes nothing under either.
 `fnorm=y` (default n) divides each frequency row by its maximum,
 the display convention of MASWaves, for a panel to look at rather
 than to pick from (the picker wants the unnormalised one).
