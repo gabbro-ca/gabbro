@@ -4586,6 +4586,68 @@ def test_pickdisp(build, work):
             check('pickdisp 18 tier 1 keeps the columns before it within one percent',
                   kept.any() and miss.max() <= 0.01,
                   f'{int(kept.sum())} kept, worst {miss.max() if kept.any() else 0:.4f}')
+    ## rulings 33 and 34 of the 2026-09-26 triage: under repick=y a walked
+    ## pick is re-picked on the reference's branch, not dropped. tier 2 on
+    ## the same pair sits four zero-crossing branches fast, 18 percent at
+    ## worst; repick=y moves it whole to the branch nearest ref= and says so
+    p = run(build, 'pickdisp', f'recs={recsl}', f'ref={refl}', 'fmin=1.5',
+            'fmax=7', 'vmin=800', 'vmax=2500', 'nv=681', 'tier=2', 'repick=y',
+            srcl, out=out)
+    if p.returncode == 0:
+        gl = read_output(out)[0]
+        fq = rsf.RsfFile(out).axes[0]
+        fl = fq.o + fq.d * np.arange(fq.n)
+        kept = gl > 0
+        miss = np.abs(gl[kept] - cf(fl[kept])) / cf(fl[kept])
+        check('pickdisp 33 repick=y moves a walked tier 2 curve to the branch nearest ref=',
+              kept.sum() >= 30 and miss.max() <= 0.01,
+              f'{int(kept.sum())} kept, worst {miss.max() if kept.any() else 0:.4f}')
+        check('pickdisp 33 repick=y says it moved the curve',
+              'moved 4 zero-crossing branches slower' in p.stderr, p.stderr[-300:])
+    else:
+        check('pickdisp 33 repick=y runs on the long pair', False, p.stderr[-300:])
+    ## tier 1 on the pure function: a ridge that drifts 0.3 of a cycle a
+    ## column for four columns and then returns to c0, with jump=1 so the
+    ## chain follows the drift. without repick the chain ends on the alias
+    ## a cycle slow for the rest of the band; with it, a candidate more
+    ## than half a cycle from ref= is picked afresh on ref='s branch
+    fd = np.arange(2.0, 7.0 + 1e-9, 0.1)
+    vd = np.linspace(800.0, 2500.0, 3401)
+    dl = np.zeros(len(fd))
+    dl[10:14] = [0.3, 0.6, 0.9, 1.2]                  # [cycles] the drift, slower
+    vr = 1.0 / (1.0 / c0 + dl / (r * fd))
+    img = np.cos(2 * np.pi * fd[None, :] * r * (1.0 / vd[:, None] - 1.0 / vr[None, :]))
+    tail = np.arange(len(fd)) >= 17
+    for rp in (False, True):
+        pkd, veld, _, okd, _, nset = pd.ridge_follow(img, vd, fd, np.array([1.0, 8.0]),
+                                                     np.array([c0, c0]), r, 500.0, 50.0,
+                                                     1.0, 0.25, 4, rp)
+        miss = np.abs(veld[tail] - c0) / c0
+        if rp:
+            check('pickdisp 34 repick=y re-picks a walked chain on ref=\'s branch, every column kept',
+                  okd and pkd.all() and nset >= 1 and miss.max() <= 0.01,
+                  f'{int(pkd.sum())} picked, {nset} re-picked, worst after the drift {miss.max():.4f}')
+        else:
+            cyc = r * fd[tail] * (1.0 / veld[tail] - 1.0 / c0)
+            check('pickdisp 34 without repick= the walked chain stays a cycle off, as before',
+                  okd and nset == 0 and np.all(np.abs(cyc - 1.0) <= 0.1),
+                  f'{nset} re-picked, {cyc.min():.2f} to {cyc.max():.2f} cycles off after the drift')
+    ## tier 2's move on the pure function: a curve five branches (two and
+    ## a half cycles) fast moves back onto ref= exactly; one within a
+    ## cycle is left as picked
+    rk = 10.5                                         # [km]
+    fc = np.linspace(1.5, 4.0, 30)
+    cc = (1800.0 - 60.0 * fc) * 1e-3                  # [km/s]
+    xc = 2 * np.pi * fc * rk / cc
+    walked = np.column_stack([fc, 2 * np.pi * fc * rk / (xc - 5 * np.pi), np.ones(len(fc))])
+    mv, k = pd.nearest_branch(walked, fc, cc, rk)
+    check('pickdisp 33 nearest_branch moves a curve five branches fast back onto ref=',
+          k == 5 and np.allclose(mv[:, 1], cc, rtol=1e-9, atol=0.0), f'moved {k}')
+    near = walked.copy()
+    near[:, 1] = 1.004 * cc
+    mv, k = pd.nearest_branch(near, fc, cc, rk)
+    check('pickdisp 33 nearest_branch leaves a curve within a cycle of ref= as picked',
+          k == 0 and np.array_equal(mv, near), f'moved {k}')
     ## N8: two stations at one coordinate are a pair of zero distance,
     ## dropped, counted, and named
     vol3 = np.zeros((3, 3, n1), dtype='=f4')

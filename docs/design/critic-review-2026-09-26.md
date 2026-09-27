@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-27 10:18 MDT
+Updated 2026-09-27 11:06 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -613,8 +613,8 @@ Each was measured on a scratch tree; sect. 9c records the rulings.
 
 | # | ruling | status |
 |---|---|---|
-| 33 | not as recommended: a pick refused by default, and never picked again, may leave too little data | OPEN; an alternative that re-picks a slipped pick rather than dropping it goes back to the maintainer; n07 stays open |
-| 34 | as 33 | OPEN; as 33 |
+| 33 | not as recommended: a pick refused by default, and never picked again, may leave too little data; then, 2026-09-27: re-pick rather than drop, and find and fix the 0.5 Hz shift | RULED; LANDED (d41359b) as `repick=`, off by default: a tier 2 curve more than a cycle from `ref=` moves whole to the zero-crossing branch nearest it; `n07`'s 10.5 km pair goes from +18.2 to +0.7 percent at worst under `repick=y`, and `n07` stays open at the default. Re-picking trusts `ref=` to half a cycle: with a reference 10 percent off and six unpicked columns in 40 noisy images, a variant that re-picked after any gap put 767 of 1117 picks more than 3 percent off, the ridge alone 9. The default is flagged (two-station D8) |
+| 34 | as 33 | RULED; LANDED (d41359b): under `repick=y` a tier 1 candidate more than half a cycle from `ref=` is picked afresh around it; the 192-window map at 3, 4 and 5 Hz goes from +11.3, +16.1 and +17.3 percent to +2.4, +1.8 and +0.1, picks within 3 percent from 372 to 624. The 0.5 Hz shift (to $-6.8$ percent) is not the re-pick's: it lets two pairs 0.09 and 0.19 wavelengths long into tier 1, whose far-field phase is biased low there ($-36$ percent median under 0.2 wavelengths). A floor at 0.383 wavelengths, the first zero of $J_0$, takes it to +2.0 and drops no pick within 3 percent; as `minlam=`'s default it would reverse D7, so it is flagged (two-station D8), not built |
 | 35 | as recommended | RULED; LANDED (865bd9e): `solve_all` runs the frequencies in a `ProcessPoolExecutor` of the task's cpus (`OMP_NUM_THREADS`, else the affinity mask); on the 192-window picks (46 frequencies, 24 by 24) 20.6 s before, 17.6 s at 1 worker, 6.2 s at 3, 4.7 s at 7, and all six outputs byte-identical; `test_raytomo_pool` holds 1 and 3 workers to the same bytes |
 | 36 | as recommended; `niter=` revisited once the recorded residuals are read | RULED; LANDED (865bd9e): the map's header carries `raytomo_iters=` and `raytomo_relres=` per frequency, and stderr says how many solves stopped at `niter=`; on the same picks the final solve of all 46 frequencies did, with a relative residual of median 0.056, upper quartile 0.21, largest 13.5; the `niter=` default stays 200 |
 | 37 | as recommended | RULED; LANDED (gabbro-passive 555a738): the reference from 0.5 to 5 Hz is the same to the bit; `pickdisp` had read the reference above 5 Hz in places, so 2 of the 28 pairs change (one gains 4 picks, shared picks move at most 0.5 percent) and the map's medians move at most 0.6 m/s; `check.py`'s lines are unchanged |

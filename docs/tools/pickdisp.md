@@ -61,7 +61,15 @@ from the preset's width down to xstep= in nstep= steps, seeded by
 ref= and then by flat velocities, keeps the result closest in
 shape to ref=, and refines it maxiter= times with the reference
 blended toward the picks; its picks are put on the grid the same
-way, and stderr says how many pairs it caught. Output: frequency
+way, and stderr says how many pairs it caught. With repick=y a
+tier 1 candidate more than half a cycle from ref= is picked afresh
+on the reference's branch and held to jump= against it, and a
+fallback curve more than a cycle from ref= is moved whole to the
+zero-crossing branch nearest it; stderr counts both. That trusts
+ref= to within half a cycle of the pair's true curve, as a
+reference picked from these data can be; a poorer one pulls
+correct picks onto its own branch, so it is off by default.
+Output: frequency
 on axis 1, one column
 per kept pair on axis 2, in (master, receiver) order with receiver
 above master. qout= writes each pick's quality on the curves'
@@ -119,6 +127,7 @@ data only.
 | `block=` | string | `-` | the block picked, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `qout=` | string | `-` | the quality of every pick, on the curves' axes, zero where there is no pick; tier 1: q = mean_k Re[S_k/&#124;S_k&#124; exp(+i (2 pi f_k r / v_k - pi/4))] over the transform bins f_k within 4/T of the pick, T the folded trace's length, v_k the pick moved along ref='s shape, near one on a ridge and 1/9 for noise; tier 2: the kernel-density amplitude; the two are not comparable, so read tierout= alongside |
 | `qfloor=` | float | off | drop a tier 1 pair whose mean quality over its picks (qout=) is under this, named on stderr, without trying the fallback on it; between -1 and 1. There is no default floor: on the synthetics of docs/design/critic-review-2026-09-26.md, noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 and above, which is guidance for choosing one, not a value to copy |
+| `repick=` | bool | false | re-pick a tier 1 column more than half a cycle from ref= on the reference's branch, and move a fallback curve more than a cycle from it to the zero-crossing branch nearest it, rather than keep the walked picks; only for a reference within half a cycle of the true curve |
 | `tierout=` | string | `-` | which tier produced each pair's curve, 1 for the ridge and 2 for the fallback, one value per pair |
 | `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6, n2 = pairs |
 | `zcout=` | string | `-` | where to write the zero crossings and branches: float, n1 = 4, n2 = crossings |

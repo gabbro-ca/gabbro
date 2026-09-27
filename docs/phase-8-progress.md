@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-27 10:19 MDT
+Updated 2026-09-27 11:06 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -12,6 +12,31 @@ clean-room document; every example is a `flow.py` plus `README.md`
 gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
+
+## 2026-09-27 11:06 MDT: rulings 33 and 34 as `repick=`, two defaults flagged
+
+- The maintainer ruled re-picking over dropping, and asked for the
+  0.5 Hz shift the re-pick showed to be found and fixed. `pickdisp
+  repick=` landed (d41359b): tier 1 re-picks a candidate more than
+  half a cycle from `ref=` around the reference, tier 2 moves a curve
+  more than a cycle off to the nearest zero-crossing branch, stderr
+  counts both, nothing is dropped.
+- It is off by default. Re-picking trusts `ref=` to half a cycle,
+  and on a reference 10 percent off with gaps a re-pick after any gap
+  put 767 of 1117 picks more than 3 percent off (the ridge alone: 9).
+  Without it every output is byte for byte as before on wa_dnr.
+- The 0.5 Hz shift is tier 1's near-field bias, which the re-pick
+  exposed by keeping two pairs of 0.09 and 0.19 wavelengths in tier 1.
+  A floor at 0.383 wavelengths fixes it (+2.0 percent at 0.5 Hz at 192
+  windows, $-1.5$ at 64) and drops no pick within 3 percent of $c(f)$;
+  as `minlam=`'s default it would reverse the D7 ruling, so it is
+  flagged in two-station D8 and not built.
+- `make check` passed on the branch (test_reference 725 checks);
+  `n07` passes under `repick=y` and stays open at the default. Core ci
+  run 196 on b8b3efb: 8 of 9 jobs green; the slurm job was cancelled
+  in the queue before a step ran and is re-running.
+- gabbro-passive can use `repick=` once a core tag carries it; its
+  wa_dnr flow does not set it yet.
 
 ## 2026-09-27 10:19 MDT: rulings 35 to 39 landed, 33 and 34 back to the maintainer
 
