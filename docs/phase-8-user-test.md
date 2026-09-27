@@ -1,6 +1,6 @@
 # Phase 8 exit: the protocol for the three testers
 
-Updated 2026-09-27 12:40 MDT
+Updated 2026-09-27 12:35 MDT
 
 This file is the protocol for the one part of phase 8's exit that an
 agent cannot do, and the sheet its results are written on. `PLAN.md`

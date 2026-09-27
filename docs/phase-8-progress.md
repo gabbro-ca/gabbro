@@ -1,6 +1,6 @@
 # Phase 8 progress
 
-Updated 2026-09-27 12:52 MDT
+Updated 2026-09-27 12:35 MDT
 
 The running record of where phase 8 stands, for whoever picks it up
 next. `docs/phase-8-handoff.md` is the brief, read with the
@@ -13,7 +13,7 @@ gated by `scripts/test_examples.py` and run nightly; ADRs backfilled
 from the phase 7 D items). This file says which items are done, what
 landed with each, and what is next. Newest entry first.
 
-## 2026-09-27 12:52 MDT: the review written, the exit's first clause open
+## 2026-09-27 12:35 MDT: the review written, the exit's first clause open
 
 - `docs/phase-8-review.md`: clauses 2 and 3 of the exit are met (137
   and 7 `[[example]]`s, 70 tools documented, all in ci); clause 1 is
@@ -34,7 +34,7 @@ landed with each, and what is next. Newest entry first.
   `pin-2026-09-27` at 14aa54f (ci run 200, green); the tag and the
   fast-forward are the maintainer's.
 
-## 2026-09-27 12:20 MDT: the two defaults ruled; the phase 8 close-out begun
+## 2026-09-27 12:17 MDT: the two defaults ruled; the phase 8 close-out begun
 
 - The maintainer merged `fix/tutorial-wait` (e2a7016) and ruled the
   two defaults of two-station D8: "repick+ is set only in the wa_dnr

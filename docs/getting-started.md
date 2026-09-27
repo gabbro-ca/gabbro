@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-09-27 12:36 MDT
+Updated 2026-09-27 12:35 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.

@@ -8,7 +8,7 @@
 `docs/design/critic-review-2026-09-26.md` sect. 9b and 9c, rows 33
 and 34; ADR 0044, ADR 0057
 
-Updated 2026-09-27 12:30 MDT
+Updated 2026-09-27 12:29 MDT
 
 ## Context
 

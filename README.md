@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-09-27 12:36 MDT
+Updated 2026-09-27 12:35 MDT
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.

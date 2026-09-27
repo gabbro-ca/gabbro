@@ -7,7 +7,7 @@
 `minlam2=`) and sect. 8 D7, `docs/phase-7-plan-review.md` sect. 5,
 ADR 0043
 
-Updated 2026-09-27 12:31 MDT
+Updated 2026-09-27 12:29 MDT
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D7, "Ruled
 2026-09-17 and built: the maintainer accepted it with two changes".
@@ -62,7 +62,7 @@ the fold's last lag is a property of the input, not a choice.
 Recorded in `two-station-v1.md` (the note of 2026-09-26 11:12 MDT, sect. 3
 item 9, sect. 3b and T4).
 
-## Addendum (2026-09-27 12:31 MDT): the default stays off; wa_dnr sets 0.383
+## Addendum (2026-09-27 12:29 MDT): the default stays off; wa_dnr sets 0.383
 
 Two-station D8, ruled 2026-09-27 12:16 MDT (ADR 0066): tier 1's
 far-field phase reads low below about half a wavelength, and a floor
