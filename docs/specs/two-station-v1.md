@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-26 11:13 MDT
+Updated 2026-09-27 10:08 MDT
 
 **Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
 of the 2026-09-26 triage: "unpick a column whose arrival
@@ -356,13 +356,21 @@ Two layers, with two provenances:
   (*changed 2026-09-26 11:11 MDT, ruling 17: within half the local cycle
   jump, RMS, each pick at its own frequency; the note of that time
   at the head of this spec*), else
-  sweeps flat references from `vmin=` to $\min(v_{\max}, 1.5\,
-  v_{\mathrm{ref}}(f_{\min}))$ in 0.3 km/s steps and keeps the best
-  score $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
+  sweeps flat references, each constant over $\max(0.1, f_{\min})$
+  to $\min(f_{\max}, 5)$ Hz, from `vmin=` to $\max(\min(v_{\max},
+  1.5\, v_{\mathrm{ref},0}),\ v_{\min} + 0.3)$ in 0.3 km/s steps, at most
+  29 of them, where $v_{\mathrm{ref},0}$ is the reference's first value,
+  at its lowest frequency, and keeps the best score
+  $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
   `maxiter=` refinements, each the first preset and step that yields
   four picks, with the reference replaced by the binned median of
-  the picks (0.05 Hz bins, Savitzky-Golay) blended 0.35 toward the
-  old (0.5 after the bootstrap). The result is put on the grid as
+  the picks (0.05 Hz bins, Savitzky-Golay), blended as 0.35 of that
+  median and 0.65 of the old reference (half and half after the
+  bootstrap) (*changed 2026-09-27 10:08 MDT, ruling 39: the flat sweep's
+  span, top and count and the blend's weights are stated as the
+  code has them; the text had read the top as the reference at
+  $f_{\min}$, left the span and the count unsaid, and the blend
+  the other way round*). The result is put on the grid as
   tier 1's is (D3). The tree's `Mpickdisp.c` did the same sweeps in
   C; this is a fresh writing of the maintainer's own design.
 
