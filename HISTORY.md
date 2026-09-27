@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8c7be07` (2026-09-27) Merge phase8-review: the review, the testers' protocol, and the new user's path
 - `7225e8f` (2026-09-27) docs: the examples' index installs numpy and matplotlib in a venv, run verbatim from a fresh clone
 - `05833ad` (2026-09-27) docs: the stamps of today's records set to the times the records were made
 - `6c2933a` (2026-09-27) docs: the phase 8 review and the testers' protocol; README and getting-started point to the examples
