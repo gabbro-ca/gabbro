@@ -82,6 +82,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `865bd9e` (2026-09-27) raytomo: frequencies in a process pool, and each solve's convergence recorded
 - `c5fd7ed` (2026-09-26) Merge records-rows-9-11-30: rulings 9, 11 and 30 recorded landed
 - `b3fc7e2` (2026-09-26) docs: rulings 9, 11 and 30 landed, verified on the card in passive ci
 - `d5ab1d7` (2026-09-26) Merge fix-f13-case: f13 passes on a case-insensitive filesystem
