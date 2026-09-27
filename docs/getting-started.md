@@ -1,12 +1,12 @@
 # Getting started
 
-Updated 2026-09-26 12:11 MDT
+Updated 2026-09-27 12:36 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
 Coming from Madagascar, also read `m8r-differences.md`.
 The migration guide, `migrating/from-madagascar.md`, maps the tool names and walks one of our flows.
-After it, the tutorials (`tutorials/README.md`) and the guide (`guide/README.md`) go further.
+After it, the tutorials (`tutorials/README.md`) and the guide (`guide/README.md`) go further, and the examples (`../examples/README.md`) are flows that each check their own answer, the first a shot gather windowed, filtered and plotted.
 
 ## Build
 
