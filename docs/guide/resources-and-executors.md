@@ -1,6 +1,6 @@
 # Resources and executors
 
-Updated 2026-09-26 11:21 MDT
+Updated 2026-09-27 10:51 MDT
 
 This page explains how a flow says what its tasks need, how the local
 pool spends a machine's cores on them, how the same flow runs on
@@ -337,7 +337,7 @@ def build(f):
 ```sh
 SBATCH_PARTITION=ci gb run --executor slurm -f part.py
 id=$(python3 -c "import json; print(json.load(open('.gabbro/slurm_jobs.json'))['jobs']['part'])")
-while squeue -h -u "$USER" | grep -q .; do sleep 2; done
+while squeue -h -j "$id" 2>/dev/null | grep -q .; do sleep 2; done
 sacct -X -n -P -o JobID,JobName,Partition -j "$id"
 ```
 

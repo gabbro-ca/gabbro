@@ -1,6 +1,6 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-09-26 11:21 MDT
+Updated 2026-09-27 10:40 MDT
 
 In this tutorial we take the `flow.py` of tutorial 2, unchanged, and
 run it on a SLURM cluster: we submit it and let the driver exit, watch
@@ -121,15 +121,16 @@ pending     figure              61  Dependency
 1 running, 2 pending
 ```
 
-Once the queue is empty, the next driving verb (`gb plan`, `gb why`,
-`gb run`) absorbs the records the jobs left: it hashes each output
-again, folds the ones that match into the cache, and discards any
-that do not, which costs a rebuild and never a stale result. We wait
-for our jobs to leave the queue, then plan:
+Once our jobs have left the queue, the next driving verb (`gb plan`,
+`gb why`, `gb run`) absorbs the records the jobs left: it hashes each
+output again, folds the ones that match into the cache, and discards
+any that do not, which costs a rebuild and never a stale result. We
+wait until `gb status` shows none of our tasks pending or running,
+then plan:
 
 <!-- run -->
 ```sh
-while squeue -h -u "$USER" | grep -q .; do sleep 5; done
+while gb status | grep -qE '^(pending|running) '; do sleep 5; done
 gb plan
 gb status
 ```
@@ -144,16 +145,16 @@ done        gather              59   00:00:01       3.46M  vm
 done        filtered            60   00:00:00       3.48M  vm
 done        figure              61   00:00:01        3.6M  vm
 3 done
-3 sidecar(s) amended from sacct
 ```
 <!-- expect: 0 of 3 task(s) would run -->
 <!-- expect: 3 done -->
 
-The loop waits for every job of ours, so on an account with other
-work in the queue we watch `gb status` instead. Where the site keeps
-accounting, `gb status` also writes each job's peak memory into its
-sidecar (`max_rss_mb`), which is what `gb resources suggest` reads
-later. A resubmission now finds nothing to do:
+The loop asks `gb status`, which looks up this flow's jobs and no
+others, so an interactive allocation or another flow's jobs in our
+queue do not keep it waiting, as `squeue -u "$USER"` would. Where the
+site keeps accounting, `gb status` also writes each job's peak memory
+into its sidecar (`max_rss_mb`), which is what `gb resources suggest`
+reads later. A resubmission now finds nothing to do:
 
 <!-- run -->
 ```sh
@@ -277,7 +278,7 @@ well:
 
 <!-- run -->
 ```sh
-while squeue -h -u "$USER" | grep -q .; do sleep 5; done
+while gb status | grep -qE '^(pending|running) '; do sleep 5; done
 gb status
 ```
 
@@ -294,7 +295,6 @@ failed      filt-3         178_3  cancelled exit 0:0; see .gabbro/logs/filt/
 failed      mean             179  cancelled exit 0:0; see .gabbro/logs/mean/
 3 done, 5 failed, 1 unknown
 result mean: 0 of 1 up to date
-3 sidecar(s) amended from sacct
 ```
 
 Two things in that table are worth reading carefully. The recordings
@@ -314,7 +314,7 @@ missing and submits only that:
 <!-- run -->
 ```sh
 gb run --executor slurm --throttle 2
-while squeue -h -u "$USER" | grep -q .; do sleep 5; done
+while gb status | grep -qE '^(pending|running) '; do sleep 5; done
 gb plan
 gb status
 ```
@@ -344,7 +344,6 @@ done        filt-3         181_3   00:00:00       3.23M  vm
 done        mean             182   00:00:00       3.21M  vm
 9 done
 result mean: 1 of 1 up to date
-6 sidecar(s) amended from sacct
 ```
 <!-- expect: 0 of 9 task(s) would run -->
 <!-- expect: 9 done -->

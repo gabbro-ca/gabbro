@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-26 11:37 MDT
+Updated 2026-09-27 10:51 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -266,7 +266,8 @@ def build(f):
 <!-- run -->
 ```sh
 gb run --executor slurm
-while squeue -h -u "$USER" | grep -q .; do sleep 5; done
+ids=$(python3 -c "import json; print(','.join(json.load(open('.gabbro/slurm_jobs.json'))['jobs'].values()))")
+while squeue -h -j "$ids" 2>/dev/null | grep -q .; do sleep 5; done
 gb plan
 ```
 
