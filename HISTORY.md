@@ -84,12 +84,16 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+<<<<<<< HEAD
 - `bb4ac3d` (2026-09-27) Merge fix-pickdisp-desc: the cmake legs build again
 - `9d7d3e2` (2026-09-27) pickdisp: repick='s explanation in its parameter, not the description
 - `7190204` (2026-09-27) Merge origin/main: the two reviews reconciled, the response and its addendum
 - `9b01670` (2026-09-27) Merge branch 'repick': rulings 33 and 34 as pickdisp repick=
 - `21529e6` (2026-09-27) docs: record rulings 33 and 34 as repick= and flag two defaults
 - `d41359b` (2026-09-27) pickdisp: repick= re-picks a walked pick on the reference's branch (rulings 33 and 34)
+=======
+- `7f9d91f` (2026-09-27) docs: wait on the flow's own jobs, not the user's whole queue
+>>>>>>> origin/fix/tutorial-wait
 - `ca3a9ea` (2026-09-27) docs: the response of 2026-09-27 cut to an addendum
 - `9b5d430` (2026-09-27) docs: the response to the internal reviewer of 2026-09-26
 - `3dbc9f0` (2026-09-27) docs: the two reviews reconciled, four misalignments in the internal one
