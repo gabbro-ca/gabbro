@@ -1,6 +1,6 @@
 # Phase 8 exit: the protocol for the three testers
 
-Updated 2026-09-27 12:35 MDT
+Updated 2026-09-27 12:37 MDT
 
 This file is the protocol for the one part of phase 8's exit that an
 agent cannot do, and the sheet its results are written on. `PLAN.md`
@@ -82,6 +82,8 @@ set as `examples/README.md` says, `gb plan --tree`, `gb run` (11
 tasks), `python3 check.py` (every claim ok) and `gb repro` (11 of 11
 reproduced) in 2 s, `shot.png` holding both panels. The machine's
 share of the 20 minutes is under a minute; the rest is reading, which
-only the testers can measure. The rehearsal found one gap and it was
-fixed before this protocol: neither `README.md` nor
-`docs/getting-started.md` pointed to the examples.
+only the testers can measure. The rehearsal found two gaps, fixed
+before this protocol: neither `README.md` nor
+`docs/getting-started.md` pointed to the examples, and
+`examples/README.md` did not say how to install numpy and matplotlib;
+it now does, in a `venv`.

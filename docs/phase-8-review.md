@@ -1,6 +1,6 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-09-27 12:35 MDT
+Updated 2026-09-27 12:37 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
@@ -54,8 +54,12 @@ from a fresh clone and a fresh `venv`: `pip install -e ".[plot]"` in
 `gb repro` (11 of 11 reproduced) in 2 s, `shot.png` holding the
 windowed gather and its filtered version. The machine's share of the
 20 minutes is under a minute; the rest is reading, which is what the
-testers measure. The rehearsal found that neither `README.md` nor
-`docs/getting-started.md` pointed to the examples, and both now do.
+testers measure. The rehearsal found two gaps, both fixed: neither
+`README.md` nor `docs/getting-started.md` pointed to the examples; and
+`examples/README.md` named numpy and matplotlib without saying how to
+install them, where a bare `pip install` is refused by the system
+python of some distributions. It now installs them in a `venv`, and
+its block was run verbatim from a fresh clone.
 
 ### 2.3 The testers
 

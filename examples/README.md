@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-09-26 11:47 MDT
+Updated 2026-09-27 12:36 MDT
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -34,6 +34,9 @@ figures are written by the flows and are not kept in the repository.
 From a source checkout, after `make`:
 
 ```sh
+python3 -m venv .venv                 # a python of its own,
+. .venv/bin/activate                  # used from here on
+python3 -m pip install -e ".[plot]"   # the package, numpy and matplotlib
 export PATH=$PWD/build-make:$PATH     # gb and the tools
 export PYTHONPATH=$PWD/python         # the package, for check.py
 cd examples/shot_gather
@@ -45,16 +48,17 @@ gb clean --all                        # remove the outputs and the cache
 ```
 
 `gb` finds the package on its own; `check.py` is plain python, so it
-needs the package on `PYTHONPATH`. Clean up with `gb clean --all`
-before running the repository's policy scripts: `check_no_m8r.py`
-reads every file in the tree, binary outputs included, and after an
-in-place run of all ten it failed on 19 outputs whose random bytes
-happened to spell an identifier it looks for. The flows' python actions and every
-`check.py` read outputs with numpy, and seven of the flows draw with
-matplotlib. Every number an example depends on lives in the `CFG`
-dictionary at the top of its `flow.py`, and its `check.py` reads its
-known answers from there, so an example is changed, or reused, in one
-place.
+needs the package installed or on `PYTHONPATH`. The `venv` keeps the
+install out of the system's python, which some distributions refuse to
+change. Clean up with `gb clean --all` before running the repository's
+policy scripts: `check_no_m8r.py` reads every file in the tree, binary
+outputs included, and after an in-place run of all ten it failed on 19
+outputs whose random bytes happened to spell an identifier it looks
+for. The flows' python actions and every `check.py` read outputs with
+numpy, and seven of the flows draw with matplotlib. Every number an
+example depends on lives in the `CFG` dictionary at the top of its
+`flow.py`, and its `check.py` reads its known answers from there, so
+an example is changed, or reused, in one place.
 
 ## The gate
 
