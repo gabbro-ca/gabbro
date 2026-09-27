@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7f9d91f` (2026-09-27) docs: wait on the flow's own jobs, not the user's whole queue
 - `ca3a9ea` (2026-09-27) docs: the response of 2026-09-27 cut to an addendum
 - `9b5d430` (2026-09-27) docs: the response to the internal reviewer of 2026-09-26
 - `3dbc9f0` (2026-09-27) docs: the two reviews reconciled, four misalignments in the internal one
