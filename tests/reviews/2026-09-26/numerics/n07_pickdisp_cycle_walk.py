@@ -127,9 +127,14 @@ def main():
     gb.write('recs.rsf', recs, [gb.axis(2, 1.0, 0.0, None, 'm'), gb.axis(nr, 1.0, 0.0, 'Receiver', None)])
     gb.write('ref.rsf', np.array([[1.0, c_of(1.0)], [8.0, c_of(8.0)]]), [gb.axis(2), gb.axis(2, 1.0, 0.0, 'Point', None)])
     lines, ok = [], True
+    ## rulings 33 and 34 of the triage, 2026-09-27: a walked pick is
+    ## re-picked on the reference's branch under repick=y, which the
+    ## maintainer set in the flows that trust their reference and not in
+    ## the tool's default. this reference is the exact curve, the case it
+    ## is for, so the fixture asks for it
     for tier in ('1', '2'):
         rc, err = gb.run('pickdisp', 'recs=recs.rsf', 'ref=ref.rsf', 'fmin=1.5', 'fmax=7', 'vmin=800', 'vmax=2500',
-                         'nv=681', f'tier={tier}', 'pairout=po.rsf', 'qout=q.rsf', 'vol.rsf', 'cv.rsf')
+                         'nv=681', f'tier={tier}', 'repick=y', 'pairout=po.rsf', 'qout=q.rsf', 'vol.rsf', 'cv.rsf')
         if rc != 0:
             lines.append(f'tier {tier}: rc {rc} {err[-80:]}')
             ok = False

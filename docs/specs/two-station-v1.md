@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-27 11:04 MDT
+Updated 2026-09-27 12:18 MDT
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -21,8 +21,8 @@ reference to half a cycle, which the tool cannot check: with a
 reference 10 percent off (T2's) and six unpicked columns in each of
 40 noisy images, a rule that re-picked after any gap put 767 of 1117
 picks more than 3 percent off in all 40, where the ridge alone put 9
-in 8. So `repick=` is off by default, and the default is flagged for
-the maintainer (sect. 8).
+in 8. So `repick=` is off by default, and the default was flagged for
+the maintainer (sect. 8); ruled 2026-09-27 12:16 MDT, D8.
 
 **Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
 of the 2026-09-26 triage: "unpick a column whose arrival
@@ -845,4 +845,8 @@ sweeps are the maintainer's own.
   within 3 percent of $c(f)$; on the ideal volume it removes 48 and
   the map's RMS error goes from 2.3 to 1.1 percent. It would reverse
   D7's "off by default"; the pairs from 0.383 of a wavelength to one,
-  which D7's small arrays need, stay.
+  which D7's small arrays need, stay. **Ruled 2026-09-27 12:16 MDT**,
+  "repick+ is set only in the wa_dnr config", read as the re-pick and
+  the floor together: both are set in the wa_dnr flow's configuration
+  only, `repick=y` and `minlam=0.383`, and neither default changes;
+  D7's "off by default" stands.
