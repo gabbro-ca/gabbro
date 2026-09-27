@@ -84,6 +84,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7190204` (2026-09-27) Merge origin/main: the two reviews reconciled, the response and its addendum
+- `9b01670` (2026-09-27) Merge branch 'repick': rulings 33 and 34 as pickdisp repick=
 - `21529e6` (2026-09-27) docs: record rulings 33 and 34 as repick= and flag two defaults
 - `d41359b` (2026-09-27) pickdisp: repick= re-picks a walked pick on the reference's branch (rulings 33 and 34)
 - `ca3a9ea` (2026-09-27) docs: the response of 2026-09-27 cut to an addendum
