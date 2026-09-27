@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a50d794` (2026-09-27) Merge adr-0066: two-station D8 recorded as an ADR
 - `ffdef5f` (2026-09-27) docs: ADR 0066, the re-pick and the near-field floor as a flow's settings (two-station D8)
 - `9b07cb6` (2026-09-27) Merge records-33-34: the D8 defaults ruled
 - `2a9ba97` (2026-09-27) docs: the two D8 defaults ruled, repick= and the floor in wa_dnr's configuration only; n07 asks for repick=y
