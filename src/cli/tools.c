@@ -2029,7 +2029,8 @@ static const gb_param params_offgather[] = {
     { "foldout",  "string", NULL,
       "where to write the fold: float, n1 = receivers, n2 = bins" },
     { "stackout", "string", NULL,
-      "where to write the gather summed over receivers: lag, bins, "
+      "where to write the gather summed over the receivers with a "
+      "nonzero fold in each bin, over their count: lag, bins, "
       "blocks" },
 };
 static const char desc_offgather[] =
@@ -2052,9 +2053,10 @@ static const char desc_offgather[] =
     "divides every trace by its own rms. Output: lag on axis 1,\n"
     "receivers on axis 2, offset bins on axis 3 (from 0 by doff, in\n"
     "metres), blocks on axis 4. foldout= writes the fold (n1 =\n"
-    "receivers, n2 = bins); stackout= the gather summed over receivers\n"
-    "and divided by the count of receivers with a nonzero fold in each\n"
-    "bin (lag, bins, blocks). The input is read one master slice at a\n"
+    "receivers, n2 = bins); stackout= the gather summed over the\n"
+    "receivers with a nonzero fold in each bin and divided by their\n"
+    "count, so a trace the gap fill made is not in it (lag, bins,\n"
+    "blocks). The input is read one master slice at a\n"
     "time; the whole output gather is held in memory. Float data\n"
     "only; run dd first for anything else.\n";
 static const char *const usage_offgather[] = {
@@ -2736,9 +2738,16 @@ static const char desc_raytomo[] =
     "Output: x on axis 1 and y on axis 2 at the cell centres, frequency\n"
     "on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\n"
     "given; slowout= the same in s/m; resout= the RMS traveltime\n"
-    "residual per frequency before and after, in seconds. Runs in the\n"
-    "python package (numpy only); the outputs are named files. Float\n"
-    "data only.\n";
+    "residual per frequency before and after, in seconds. The map's\n"
+    "header carries raytomo_iters=, the CGLS iterations of each\n"
+    "frequency's final solve, and raytomo_relres=, the normal-equation\n"
+    "residual it left relative to its start, which tol= bounds; stderr\n"
+    "says how many frequencies stopped at niter= first. Runs in the\n"
+    "python package (numpy only); the frequencies are independent and\n"
+    "are inverted by as many worker processes as the task's cpus\n"
+    "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
+    "the ray operator, with the same bytes at any count. The outputs are\n"
+    "named files. Float data only.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",

@@ -29,9 +29,10 @@ its fold left at zero so foldout= tells it apart; norm=y then
 divides every trace by its own rms. Output: lag on axis 1,
 receivers on axis 2, offset bins on axis 3 (from 0 by doff, in
 metres), blocks on axis 4. foldout= writes the fold (n1 =
-receivers, n2 = bins); stackout= the gather summed over receivers
-and divided by the count of receivers with a nonzero fold in each
-bin (lag, bins, blocks). The input is read one master slice at a
+receivers, n2 = bins); stackout= the gather summed over the
+receivers with a nonzero fold in each bin and divided by their
+count, so a trace the gap fill made is not in it (lag, bins,
+blocks). The input is read one master slice at a
 time; the whole output gather is held in memory. Float data
 only; run dd first for anything else.
 
@@ -52,7 +53,7 @@ only; run dd first for anything else.
 | `minfold=` | int | 1 | a stacked trace with a smaller fold is zeroed |
 | `norm=` | bool | false | divide every gathered trace by its own rms |
 | `foldout=` | string | `-` | where to write the fold: float, n1 = receivers, n2 = bins |
-| `stackout=` | string | `-` | where to write the gather summed over receivers: lag, bins, blocks |
+| `stackout=` | string | `-` | where to write the gather summed over the receivers with a nonzero fold in each bin, over their count: lag, bins, blocks |
 
 ## Examples
 

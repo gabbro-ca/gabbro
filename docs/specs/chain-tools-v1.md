@@ -1,6 +1,6 @@
 # The three tools the WA DNR chain still needed, and the chain's layout: spec, v1
 
-Updated 2026-09-26 11:13 MDT
+Updated 2026-09-27 10:06 MDT
 
 **Changed 2026-09-26 08:43 MDT, the first review's 3.9: `detrend`'s
 ends.** The Gaussian windows were normalized over the samples
@@ -125,10 +125,13 @@ program defines it:
 5. **`norm=y`**: every trace of the gather divided by its own RMS
    after the steps above (off by default: amplitude versus offset
    is information).
-6. **`stackout=`**: the gather summed over receivers, `n1` = lag,
-   `n2` = bins, `n3` = blocks, each bin divided by the count of
-   receivers with a nonzero fold there (the deliverable's `*9off`
-   panels), zeros where none.
+6. **`stackout=`**: the gather summed over the receivers with a
+   nonzero fold in each bin and divided by their count, so a trace
+   the gap interpolation made (fold zero) is not in it; `n1` = lag,
+   `n2` = bins, `n3` = blocks (the deliverable's `*9off` panels),
+   zeros where no receiver has a fold. The wording is the
+   maintainer's ruling of 2026-09-27 (critic review 2026-09-26,
+   ruling 38).
 
 ## 5. Verification
 

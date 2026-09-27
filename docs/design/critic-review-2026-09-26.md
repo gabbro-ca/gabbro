@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-26 17:48 MDT
+Updated 2026-09-27 10:18 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -597,7 +597,7 @@ are recorded here as given, with what follows from each.
 
 ### 9b. Rulings requested after the response, 2026-09-26 15:48 MDT
 
-Each was measured on a scratch tree and none is implemented.
+Each was measured on a scratch tree; sect. 9c records the rulings.
 
 | # | item | recommendation | evidence |
 |---|---|---|---|
@@ -608,3 +608,15 @@ Each was measured on a scratch tree and none is implemented.
 | 37 | wa_dnr picks its reference above its own `pick.fmax`, where the panel is under its noise floor | window the ZZ panel to `pick.fmax` (5 Hz) before `pickpanel` | `pick.qmin` 0.2 of the panel maximum is 0.196, under $1/\sqrt{23} = 0.209$; the curve from 0.53 to 5 Hz does not change |
 | 38 | `offgather stackout=`'s sentence reads two ways once gaps are filled | say "summed over the receivers with a nonzero fold", as the code does | the hand-worked line checks the stack at `maxgap=0`, where both readings agree |
 | 39 | `two-station-v1.md` sect. 3b against `pickdisp` | the spec states what the code does, bar what the maintainer rules otherwise | the flat sweep's top is `ref_v[0]` in the code and $1.5\,v_{\mathrm{ref}}(f_{\min})$ in the spec; the 5 Hz cap on the flat references' span is not in the spec; "blended 0.35 toward the old" reads opposite to the code's 0.35 new and 0.65 old |
+
+### 9c. Rulings of 2026-09-27, recorded 10:18 MDT
+
+| # | ruling | status |
+|---|---|---|
+| 33 | not as recommended: a pick refused by default, and never picked again, may leave too little data | OPEN; an alternative that re-picks a slipped pick rather than dropping it goes back to the maintainer; n07 stays open |
+| 34 | as 33 | OPEN; as 33 |
+| 35 | as recommended | RULED; LANDED (865bd9e): `solve_all` runs the frequencies in a `ProcessPoolExecutor` of the task's cpus (`OMP_NUM_THREADS`, else the affinity mask); on the 192-window picks (46 frequencies, 24 by 24) 20.6 s before, 17.6 s at 1 worker, 6.2 s at 3, 4.7 s at 7, and all six outputs byte-identical; `test_raytomo_pool` holds 1 and 3 workers to the same bytes |
+| 36 | as recommended; `niter=` revisited once the recorded residuals are read | RULED; LANDED (865bd9e): the map's header carries `raytomo_iters=` and `raytomo_relres=` per frequency, and stderr says how many solves stopped at `niter=`; on the same picks the final solve of all 46 frequencies did, with a relative residual of median 0.056, upper quartile 0.21, largest 13.5; the `niter=` default stays 200 |
+| 37 | as recommended | RULED; LANDED (gabbro-passive 555a738): the reference from 0.5 to 5 Hz is the same to the bit; `pickdisp` had read the reference above 5 Hz in places, so 2 of the 28 pairs change (one gains 4 picks, shared picks move at most 0.5 percent) and the map's medians move at most 0.6 m/s; `check.py`'s lines are unchanged |
+| 38 | as recommended | RULED; LANDED (f83f9dd): the description and `chain-tools-v1.md` sect. 4 item 6 say it; `test_offgather_hand` checks the stack at `maxgap=0` and `1` |
+| 39 | the spec states what the code does | RULED; LANDED (681fdf5): sect. 3b gives the flat references' span, the sweep's top $\max(\min(v_{\max}, 1.5\,v_{\mathrm{ref},0}), v_{\min} + 0.3)$, and the blend as 0.35 of the new median plus 0.65 of the old |
