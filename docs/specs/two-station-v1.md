@@ -1,6 +1,28 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-27 10:08 MDT
+Updated 2026-09-27 11:04 MDT
+
+**Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
+pick re-picked on the reference's branch.** The maintainer ruled
+re-picking over refusing: "I am afraid that default dumping of picks
+and not coming back to them results in worse results from
+potentially not enough data input." Under `repick=y` a tier 1
+candidate more than half a cycle from `ref=` is picked afresh around
+the reference (sect. 3 item 5), and a tier 2 curve more than a cycle
+from it is moved whole to the zero-crossing branch nearest it (sect.
+3b); stderr counts both, and nothing is dropped. On wa_dnr's 192
+windows, whose reference is picked from its own panel, the map at 3,
+4 and 5 Hz goes from +11.3, +16.1 and +17.3 percent to +2.4, +1.8 and
++0.1, the picks within 3 percent of $c(f)$ from 372 to 624 and those
+more than 10 percent off from 371 to 100; `n07`'s 10.5 km pair under
+tier 2 goes from +18.2 percent at worst to +0.7 on the same 38
+columns; the ideal $J_0$ volume does not change. It trusts the
+reference to half a cycle, which the tool cannot check: with a
+reference 10 percent off (T2's) and six unpicked columns in each of
+40 noisy images, a rule that re-picked after any gap put 767 of 1117
+picks more than 3 percent off in all 40, where the ridge alone put 9
+in 8. So `repick=` is off by default, and the default is flagged for
+the maintainer (sect. 8).
 
 **Changed 2026-09-26 11:12 MDT, a gate on the group arrival.** Ruling 18
 of the 2026-09-26 triage: "unpick a column whose arrival
@@ -188,7 +210,9 @@ length, default `n1`), `nv=` (velocity samples of the image, 300),
 mute's cosine roll-on as a fraction of the mute length, 0.2),
 `minpicks=` (4), `pairout=`, `zcout=`, `qout=`, `tierout=`,
 `qfloor=` (the floor on a tier 1 pair's mean quality, off unless
-given; added 2026-09-26, D6).
+given; added 2026-09-26, D6), `repick=` (y or n, n; added 2026-09-27,
+rulings 33 and 34: re-pick a walked pick on the reference's branch,
+sect. 3 item 5 and sect. 3b).
 
 Outputs: the curves, float, `n1` = frequency (`o1 = fmin`,
 `d1 = df`), `n2` = pairs that passed the distance gate and the
@@ -260,7 +284,13 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    the count said per pair on stderr (added 2026-09-26); otherwise
    the best is the pick unless it sits more than `jump=`
    $\times\,\sigma$ from the last pick, in which case the column is
-   skipped. Fewer than `minpicks=` picks fails the pair. A pair of
+   skipped. Under `repick=y` (added 2026-09-27, rulings 33 and 34) a
+   best more than half a cycle, $\tfrac12 \Delta v(f, c_{\mathrm{ref}})$,
+   from the reference is set aside and the column chosen again with
+   $v_\mathrm{pred} = c_{\mathrm{ref}}(f)$, as at the first column,
+   the pick held to `jump=` $\times\,\sigma$ from the reference
+   rather than from the last pick; the count of such columns is said
+   per pair. Fewer than `minpicks=` picks fails the pair. A pair of
    stations at one point ($r = 0$) is dropped, counted, and named
    (added 2026-09-26, N8). The picks are smoothed by the
    seven-point quadratic Savitzky-Golay filter
@@ -371,7 +401,13 @@ Two layers, with two provenances:
   code has them; the text had read the top as the reference at
   $f_{\min}$, left the span and the count unsaid, and the blend
   the other way round*). The result is put on the grid as
-  tier 1's is (D3). The tree's `Mpickdisp.c` did the same sweeps in
+  tier 1's is (D3). Under `repick=y` (added 2026-09-27, rulings 33
+  and 34) a result more than a cycle from the reference, its
+  `cycle_rms` above 2 (ruling 17's measure), is moved whole by the
+  whole number $k$ of zero-crossing branches, $\pi$ each in
+  $x = 2\pi f r / c$, that brings it nearest the reference in RMS,
+  $c' = 2\pi f r / (x + k\pi)$, its shape kept, and the move said
+  per pair. The tree's `Mpickdisp.c` did the same sweeps in
   C; this is a fresh writing of the maintainer's own design.
 
 The input to tier 2 is the symmetric, velocity-filtered trace's
@@ -441,7 +477,16 @@ arithmetic the reference repeats, exact where it moves values:
   18): on the same 10.5 km volume, under `tier=1 sigmin=10` and under
   `tier=2`, no column above 4.38 Hz, where the arrival passes the 8 s
   of lag, is kept, and stderr says the 43 unpicked; the columns tier
-  1 keeps sit within one percent of $c(f)$.
+  1 keeps sit within one percent of $c(f)$. Added 2026-09-27 11:04 MDT
+  (rulings 33 and 34): under `tier=2 repick=y` the same pair keeps 38
+  columns within one percent of $c(f)$ and stderr says the curve
+  moved four branches slower; on an image whose ridge drifts 0.3 of
+  a cycle a column for four columns under `jump=1`, the ridge alone
+  ends a cycle slow and `repick=y` keeps every column and ends within
+  one percent of $c_0$; a curve five branches fast moves back onto
+  the reference exactly, and one within a cycle is left as picked;
+  without `repick=` every output is as before, byte for byte on
+  wa_dnr's 192 windows.
 - **T6, the fallback**: a diffuse-field pair whose symmetric
   correlation has the spectrum $w(f)\,J_0(2\pi f r / c(f))$ with
   noise (the Bessel picture the picker assumes; a one-sided
@@ -783,3 +828,21 @@ sweeps are the maintainer's own.
   because every ridge failure runs the fallback's full sweep; on
   144 stations that is hours, so the full run will want `tier=1`
   first and the fallback only on the pairs it lost.
+- **D8, two defaults flagged 2026-09-27 11:04 MDT for the
+  maintainer.** First, `repick=`'s, built off (the head note).
+  Second, `minlam=`'s: tier 1's far-field phase fails in the near
+  field. On wa_dnr's synthetic its median pick error is $-36$,
+  $-20$, $-10$ and $-7.5$ percent for pairs under 0.2, 0.2 to 0.3,
+  0.3 to 0.383 and 0.383 to 0.5 wavelengths, and within a few
+  percent beyond; on the ideal $J_0$ volume $-9$, $-7$, $-3$ and
+  $-2$. The two volumes disagree below 0.383, since the near-field
+  phase of the fold depends on the band and the dispersion, so a
+  model of it would not carry to real data. A floor at the first
+  zero of $J_0$, $r = z_1 \lambda / 2\pi = 0.383\,\lambda$, is where
+  tier 2 finds no zero crossing either. Under `repick=y` it takes
+  wa_dnr's map at 0.5 Hz from $-6.8$ to $+2.0$ percent at 192
+  windows and from $-8.2$ to $-1.5$ at 64, and removes 53 picks, none
+  within 3 percent of $c(f)$; on the ideal volume it removes 48 and
+  the map's RMS error goes from 2.3 to 1.1 percent. It would reverse
+  D7's "off by default"; the pairs from 0.383 of a wavelength to one,
+  which D7's small arrays need, stay.

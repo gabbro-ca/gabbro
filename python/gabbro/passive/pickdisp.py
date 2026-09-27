@@ -192,19 +192,34 @@ def pair_image(spec_c, freqs, r, kcols, vgrid):
     return np.clip(img, -1.0, 1.0)                 # (nv, ncols)
 
 
+def ridge_choose(vc, dc, vpred, f, r, sigma, sigmin):
+    '''sect. 3 item 5's choice among a column's maxima vc of image value
+    dc around the prediction vpred: returns (index of the best, width,
+    whether the next alias sits inside the width too).'''
+    cj = cycle_jump(f, vpred, r)
+    ## the width, half the local cycle jump within sigmin= and sigma=,
+    ## its floor never above one cycle jump (the 2026-09-26 review, 4.2)
+    sg = min(max(0.5 * cj, min(sigmin, cj)), sigma)
+    score = dc * np.exp(-0.5 * ((vc - vpred) / sg) ** 2)
+    order = np.argsort(-score, kind='stable')
+    return int(order[0]), sg, len(order) > 1 and abs(vc[order[1]] - vpred) <= sg
+
+
 def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
-                 jump, amin, minpicks):
+                 jump, amin, minpicks, repick=False):
     '''sect. 3 item 5: returns (picked mask, velocities, image value at
-    the pick, ok, columns refused) on the columns. the image value is
-    one at a pick by construction, for noise too; the pair's quality is
-    ridge_quality's.'''
+    the pick, ok, columns refused, columns re-picked) on the columns.
+    the image value is one at a pick by construction, for noise too;
+    the pair's quality is ridge_quality's. repick keeps every pick on
+    the reference's branch.'''
     nv, nc = img.shape
     dv = vgrid[1] - vgrid[0]
     picked = np.zeros(nc, dtype=bool)
     vel = np.zeros(nc)
     qual = np.zeros(nc)
-    nref = 0
+    nref = nset = 0
     last_v = last_f = None
+    inner = np.arange(1, nv - 1)
     for ic in range(nc):
         col = img[:, ic]
         cmax = col.max()
@@ -212,15 +227,6 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
             continue
         f = fcols[ic]
         rf = np.interp(f, ref_f, ref_v)
-        if last_v is None:
-            vpred = rf
-        else:
-            vpred = last_v + (rf - np.interp(last_f, ref_f, ref_v))
-        cj = cycle_jump(f, vpred, r)
-        ## the width, half the local cycle jump within sigmin= and sigma=,
-        ## its floor never above one cycle jump (the 2026-09-26 review, 4.2)
-        sg = min(max(0.5 * cj, min(sigmin, cj)), sigma)
-        inner = np.arange(1, nv - 1)
         ismax = (col[inner] > col[inner - 1]) & (col[inner] >= col[inner + 1]) \
             & (col[inner] >= amin * cmax)
         cand = inner[ismax]
@@ -230,26 +236,35 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
         den = dl - 2.0 * dc + dr
         sub = cand + np.where(den != 0, 0.5 * (dl - dr) / np.where(den != 0, den, 1.0), 0.0)
         vc = vgrid[0] + sub * dv
-        score = dc * np.exp(-0.5 * ((vc - vpred) / sg) ** 2)
-        order = np.argsort(-score, kind='stable')
-        b = int(order[0])
-        best = vc[b]
+        fresh = last_v is None
+        vpred = rf if fresh else last_v + (rf - np.interp(last_f, ref_f, ref_v))
+        b, sg, alias = ridge_choose(vc, dc, vpred, f, r, sigma, sigmin)
+        ## repick: a candidate more than half a cycle from the reference
+        ## has left its branch, so the column is picked afresh from the
+        ## reference and held to jump= against it, rather than walked onto
+        ## the next cycle or dropped (rulings 33 and 34 of the 2026-09-26
+        ## triage); sound only for a reference within half a cycle of c(f)
+        again = repick and not fresh and abs(vc[b] - rf) > 0.5 * cycle_jump(f, rf, r)
+        if again:
+            b, sg, alias = ridge_choose(vc, dc, rf, f, r, sigma, sigmin)
         ## the next alias inside the width too: the prediction cannot
         ## choose the cycle (Kastle and others 2016), so the column is
         ## refused and counted rather than walked
-        if len(order) > 1 and abs(vc[order[1]] - vpred) <= sg:
+        if alias:
             nref += 1
             continue
+        best = vc[b]
         if best <= 0.0:
             continue
-        if last_v is not None and abs(best - last_v) > jump * sg:
+        if not fresh and abs(best - (rf if again else last_v)) > jump * sg:
             continue
+        nset += int(again)
         picked[ic] = True
         vel[ic] = best
         qual[ic] = dc[b]
         last_v, last_f = best, f
     if picked.sum() < minpicks:
-        return picked, vel, qual, False, nref
+        return picked, vel, qual, False, nref, nset
     idx = np.nonzero(picked)[0]
     v = vel[idx]
     if len(v) >= 7:
@@ -258,7 +273,7 @@ def ridge_follow(img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin,
             sm[k] = np.dot(SAVGOL7, v[k - 3:k + 4])
         v = sm
     vel[idx] = v
-    return picked, vel, qual, True, nref
+    return picked, vel, qual, True, nref, nset
 
 
 def ridge_quality(spec, freqs, r, fcols, curve, ref_f, ref_v, span):
@@ -333,6 +348,35 @@ def cycle_rms(curve, ref_f, ref_v, r_km):
     rv  = np.interp(curve[:, 0], ref_f, ref_v)
     tol = GOOD_CYC * cycle_jump(curve[:, 0], rv, r_km)
     return float(np.sqrt(np.mean(((curve[:, 1] - rv) / tol) ** 2)))
+
+
+def nearest_branch(curve, ref_f, ref_v, r_km):
+    '''a curve more than one cycle from the reference (cycle_rms above
+    2) moved whole by the number of J0 zero-crossing branches, half a
+    cycle each (pi in 2 pi f r / c), that brings it nearest the
+    reference in rms; the curve's own shape is kept (rulings 33 and 34
+    of the 2026-09-26 triage: re-picked, not dropped). returns (curve,
+    branches moved, positive toward lower velocity).'''
+    if cycle_rms(curve, ref_f, ref_v, r_km) <= 2.0:
+        return curve, 0
+    f, v = curve[:, 0], curve[:, 1]
+    rv   = np.interp(f, ref_f, ref_v)
+    x    = 2 * np.pi * f * r_km / v
+    k0   = int(np.round(np.median((2 * np.pi * f * r_km / rv - x) / np.pi)))
+    best = (np.inf, 0, v)
+    for k in range(k0 - 2, k0 + 3):
+        xk = x + k * np.pi
+        if np.any(xk <= 0):
+            continue
+        vk  = 2 * np.pi * f * r_km / xk
+        rms = float(np.sqrt(np.mean((vk - rv) ** 2)))
+        if rms < best[0]:
+            best = (rms, k, vk)
+    if best[1] == 0:
+        return curve, 0
+    out = curve.copy()
+    out[:, 1] = best[2]
+    return out, best[1]
 
 
 def xstep_schedule(fw, x_step_min=0.05, n_steps=6):
@@ -446,9 +490,10 @@ def refine(freqs, spec, r_km, curve, ref_f, ref_v, fmin, fmax, vmin, vmax,
 
 
 def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
-                fcols, x_step_min=0.05, n_steps=6, max_iter=4):
+                fcols, x_step_min=0.05, n_steps=6, max_iter=4, repick=False):
     '''the fallback in metres in and out: returns the curve on the grid
-    columns (zero outside the picked span) or None.'''
+    columns (zero outside the picked span), its quality, and the
+    branches nearest_branch moved it under repick, or None.'''
     km = 1e-3
     curve, seed = bootstrap(freqs, spec_sym, r * km, np.asarray(ref_f), np.asarray(ref_v) * km,
                             fmin, fmax, vmin * km, vmax * km, x_step_min, n_steps)
@@ -463,6 +508,9 @@ def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
                    max_iter, x_step_min, n_steps)
     if len(curve) < 4:
         return None
+    moved = 0
+    if repick:
+        curve, moved = nearest_branch(curve, np.asarray(ref_f), np.asarray(ref_v) * km, r * km)
     out  = np.zeros(len(fcols))
     qual = np.zeros(len(fcols))
     span = (fcols >= curve[0, 0]) & (fcols <= curve[-1, 0])
@@ -472,7 +520,7 @@ def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
     ## the tier marker is what tells them apart.
     if curve.shape[1] > 2:
         qual[span] = np.interp(fcols[span], curve[:, 0], curve[:, 2])
-    return out, qual
+    return out, qual, moved
 
 
 ## ---- the tool ---------------------------------------------------------
@@ -534,6 +582,10 @@ def main(argv):
         ## the floor on a tier 1 pair's mean quality (two-station D6,
         ## ruled 2026-09-26: the user's to set, off unless given)
         qfloor = getf(opt, 'qfloor') if 'qfloor' in opt else None
+        ## rulings 33 and 34 of the 2026-09-26 triage: a pick off the
+        ## reference's branch re-picked on it, not dropped; the user's to
+        ## ask for, since it trusts the reference to half a cycle
+        repick = opt.get('repick', 'n').lower() in ('y', '1', 'true')
         if qfloor is not None and not (-1.0 <= qfloor <= 1.0):
             fail('need -1 <= qfloor <= 1, the range of the tier 1 quality')
 
@@ -635,13 +687,13 @@ def main(argv):
                     img = pair_image(spec_c, freqs, r, kcols, vgrid)
                     img[:, late] = 0.0                     # a zero column is never picked
                     if not run1:
-                        picked, vel, qual, ok, nref = (np.zeros(len(fcols), bool),
-                                                       np.zeros(len(fcols)),
-                                                       np.zeros(len(fcols)), False, 0)
+                        picked, vel, qual, ok, nref, nset = (np.zeros(len(fcols), bool),
+                                                             np.zeros(len(fcols)),
+                                                             np.zeros(len(fcols)), False, 0, 0)
                     else:
-                        picked, vel, qual, ok, nref = ridge_follow(img, vgrid, fcols, ref_f,
-                                                                   ref_v, r, sigma, sigmin,
-                                                                   jump, amin, minpicks)
+                        picked, vel, qual, ok, nref, nset = ridge_follow(
+                            img, vgrid, fcols, ref_f, ref_v, r, sigma, sigmin, jump,
+                            amin, minpicks, repick)
                     if nref:
                         print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: {nref} '
                               f'column{"" if nref == 1 else "s"} refused, the next cycle '
@@ -672,11 +724,13 @@ def main(argv):
                                   f'its mean tier 1 quality {qm:.2f} under '
                                   f'qfloor={rsf._fmt(qfloor)}', file=sys.stderr)
                             continue
+                    moved = 0
                     if curve is None and run2:
                         t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
-                                         vmin, vmax, fcols, xstep, nstep, maxiter)
+                                         vmin, vmax, fcols, xstep, nstep, maxiter,
+                                         repick)
                         if t2 is not None:
-                            curve, cq = t2
+                            curve, cq, moved = t2
                             curve = near_cut(curve, far2, minpicks)
                             if curve is not None:
                                 cq = np.where(curve != 0.0, cq, 0.0)
@@ -691,6 +745,17 @@ def main(argv):
                               f'{int(picked.sum())} ridge picks, no fallback curve',
                               file=sys.stderr)
                         continue
+                    if how == 'tier 1' and nset:
+                        print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: {nset} '
+                              f'column{"" if nset == 1 else "s"} re-picked on the '
+                              "reference's branch, the candidate having sat more than "
+                              'half a cycle from it (repick=y)', file=sys.stderr)
+                    if how == 'tier 2' and moved:
+                        print(f'{PROG}: pair {m} {rr} at {rsf._fmt(r)} m: the fallback '
+                              'curve sat more than a cycle from the reference and moved '
+                              f'{abs(moved)} zero-crossing branch{"" if abs(moved) == 1 else "es"} '
+                              f'{"slower" if moved > 0 else "faster"}, half a cycle each, '
+                              'to the one nearest it (repick=y)', file=sys.stderr)
                     col = len(curves)
                     curves.append(curve)
                     quals.append(cq if cq is not None else np.zeros(len(fcols)))

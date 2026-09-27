@@ -2232,6 +2232,12 @@ static const gb_param params_pickdisp[] = {
       "noise-only pairs measured 0.03 to 0.43 and signal pairs 0.93 "
       "and above, which is guidance for choosing one, not a value "
       "to copy" },
+    { "repick",   "bool",   "false",
+      "re-pick a tier 1 column more than half a cycle from ref= on "
+      "the reference's branch, and move a fallback curve more than "
+      "a cycle from it to the zero-crossing branch nearest it, "
+      "rather than keep the walked picks; only for a reference "
+      "within half a cycle of the true curve" },
     { "tierout",  "string", NULL,
       "which tier produced each pair's curve, 1 for the ridge and 2 "
       "for the fallback, one value per pair" },
@@ -2293,7 +2299,15 @@ static const char desc_pickdisp[] =
     "ref= and then by flat velocities, keeps the result closest in\n"
     "shape to ref=, and refines it maxiter= times with the reference\n"
     "blended toward the picks; its picks are put on the grid the same\n"
-    "way, and stderr says how many pairs it caught. Output: frequency\n"
+    "way, and stderr says how many pairs it caught. With repick=y a\n"
+    "tier 1 candidate more than half a cycle from ref= is picked afresh\n"
+    "on the reference's branch and held to jump= against it, and a\n"
+    "fallback curve more than a cycle from ref= is moved whole to the\n"
+    "zero-crossing branch nearest it; stderr counts both. That trusts\n"
+    "ref= to within half a cycle of the pair's true curve, as a\n"
+    "reference picked from these data can be; a poorer one pulls\n"
+    "correct picks onto its own branch, so it is off by default.\n"
+    "Output: frequency\n"
     "on axis 1, one column\n"
     "per kept pair on axis 2, in (master, receiver) order with receiver\n"
     "above master. qout= writes each pick's quality on the curves'\n"
