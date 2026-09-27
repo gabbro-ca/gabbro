@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bb4ac3d` (2026-09-27) Merge fix-pickdisp-desc: the cmake legs build again
 - `9d7d3e2` (2026-09-27) pickdisp: repick='s explanation in its parameter, not the description
 - `7190204` (2026-09-27) Merge origin/main: the two reviews reconciled, the response and its addendum
 - `9b01670` (2026-09-27) Merge branch 'repick': rulings 33 and 34 as pickdisp repick=
