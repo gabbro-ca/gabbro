@@ -57,9 +57,16 @@ picked pairs is zeros and said on stderr.
 Output: x on axis 1 and y on axis 2 at the cell centres, frequency
 on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when
 given; slowout= the same in s/m; resout= the RMS traveltime
-residual per frequency before and after, in seconds. Runs in the
-python package (numpy only); the outputs are named files. Float
-data only.
+residual per frequency before and after, in seconds. The map's
+header carries raytomo_iters=, the CGLS iterations of each
+frequency's final solve, and raytomo_relres=, the normal-equation
+residual it left relative to its start, which tol= bounds; stderr
+says how many frequencies stopped at niter= first. Runs in the
+python package (numpy only); the frequencies are independent and
+are inverted by as many worker processes as the task's cpus
+(OMP_NUM_THREADS, else the cpus the process may use), each holding
+the ray operator, with the same bytes at any count. The outputs are
+named files. Float data only.
 
 ## Inputs
 

@@ -4651,6 +4651,55 @@ def rt_perimeter(nx, ny, dx, dy, ox, oy, per_side):
     return pts[ia, 0], pts[ia, 1], pts[ib, 0], pts[ib, 1]
 
 
+def test_raytomo_pool(build, work):
+    ## rulings 35 and 36: the frequencies are inverted by a pool of worker
+    ## processes, with the same bytes at any count, and the map's header
+    ## records each final solve's iterations and relative residual
+    nx, ny, dx, dy, ox, oy = 6, 5, 100.0, 100.0, 0.0, 0.0
+    xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 6)
+    dist = np.hypot(xb - xa, yb - ya)
+    nf   = 5
+    rng  = np.random.default_rng(20260927)
+    c    = 1500.0 + 40.0 * rng.standard_normal((len(xa), nf))
+    cp, pp = rt_write(work, 'pool', xa, ya, xb, yb, c, fo=0.5, fd=0.5)
+    outs = {}
+    keep = os.environ.get('OMP_NUM_THREADS')
+    try:
+        for n in ('1', '3'):
+            os.environ['OMP_NUM_THREADS'] = n
+            o = {k: work / f'rt_pool{n}_{k}.rsf' for k in ('map', 'hits', 'eps', 'res')}
+            p = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+                    f'dy={dy}', f'ox={ox}', f'oy={oy}', 'neps=5', f'hitsout={o["hits"]}',
+                    f'epsout={o["eps"]}', f'resout={o["res"]}', cp, out=o['map'])
+            check(f'raytomo pool runs on {n} cpus', p.returncode == 0, p.stderr)
+            outs[n] = o
+        os.environ['OMP_NUM_THREADS'] = '1'
+        cap = work / 'rt_pool_cap.rsf'
+        pc  = run(build, 'raytomo', f'pairs={pp}', f'nx={nx}', f'ny={ny}', f'dx={dx}',
+                  f'dy={dy}', f'ox={ox}', f'oy={oy}', 'epsmode=fixed', 'rdamp=1e3',
+                  'niter=1', cp, out=cap)
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    if all(outs[n]['map'].exists() for n in outs):
+        same = all(np.array_equal(read_output(outs['1'][k]), read_output(outs['3'][k]))
+                   for k in ('map', 'hits', 'eps', 'res'))
+        check('raytomo pool: the map, hits, weights and residuals are the same '
+              'bytes on 1 and 3 cpus', same)
+        h   = rsf.RsfFile(outs['3']['map']).header
+        its = h.get('raytomo_iters', '').split(',')
+        rel = h.get('raytomo_relres', '').split(',')
+        check('raytomo records each frequency\'s iterations and relative residual',
+              len(its) == nf and len(rel) == nf
+              and all(0 < int(i) <= 200 for i in its if i)
+              and all(float(r) >= 0 for r in rel if r), repr(h.get('raytomo_iters')))
+    check('raytomo says when every solve stopped at niter= first',
+          pc.returncode == 0 and f'{nf} of {nf} frequencies stopped at niter=1' in pc.stderr
+          and rsf.RsfFile(cap).header.get('raytomo_iters') == ','.join(['1'] * nf),
+          pc.stderr)
+
 def test_raytomo(build, work):
     rt = raytomo_module()
     rng = np.random.default_rng(20260916)
@@ -4986,6 +5035,7 @@ def main():
         test_beamsteer(build, work)
         test_pickdisp(build, work)
         test_raytomo(build, work)
+        test_raytomo_pool(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

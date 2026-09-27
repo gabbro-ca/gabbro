@@ -2736,9 +2736,16 @@ static const char desc_raytomo[] =
     "Output: x on axis 1 and y on axis 2 at the cell centres, frequency\n"
     "on axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\n"
     "given; slowout= the same in s/m; resout= the RMS traveltime\n"
-    "residual per frequency before and after, in seconds. Runs in the\n"
-    "python package (numpy only); the outputs are named files. Float\n"
-    "data only.\n";
+    "residual per frequency before and after, in seconds. The map's\n"
+    "header carries raytomo_iters=, the CGLS iterations of each\n"
+    "frequency's final solve, and raytomo_relres=, the normal-equation\n"
+    "residual it left relative to its start, which tol= bounds; stderr\n"
+    "says how many frequencies stopped at niter= first. Runs in the\n"
+    "python package (numpy only); the frequencies are independent and\n"
+    "are inverted by as many worker processes as the task's cpus\n"
+    "(OMP_NUM_THREADS, else the cpus the process may use), each holding\n"
+    "the ray operator, with the same bytes at any count. The outputs are\n"
+    "named files. Float data only.\n";
 static const char *const usage_raytomo[] = {
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [vref=mean] [reg=laplacian] [rdamp=0] [epsmode=lcurve] [ndamp=0] [niter=200] [minrays=4] [slowout=s.rsf] [hitsout=hits.rsf] [resout=res.rsf] [epsout=eps.rsf] [lcurveout=lc.rsf] curves.rsf map.rsf",
     "" GB_CLI_PREFIX "raytomo pairs=pairs.rsf nx=40 ny=30 epsmode=lcurve out=map.rsf < curves.rsf",

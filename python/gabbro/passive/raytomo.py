@@ -217,7 +217,19 @@ def lcurve_corner(rho, eta, method='triangle'):
 
 
 def cgls(apply_a, apply_at, b, n, niter, tol):
-    '''CGLS for min ||A x - b||, A given by its two products.'''
+    '''CGLS for min ||A x - b||, A given by its two products.
+
+    Args:
+        apply_a  : x -> A x
+        apply_at : y -> A^T y
+        b        : the right-hand side
+        n        : the length of x
+        niter    : the most iterations
+        tol      : the relative fall of ||A^T r|| that stops it
+
+    Returns:
+        (x, iterations, ||A^T r|| relative to its start)
+    '''
     x = np.zeros(n)
     r = b.copy()
     s = apply_at(r)
@@ -226,8 +238,9 @@ def cgls(apply_a, apply_at, b, n, niter, tol):
     gamma0 = gamma
     bnorm = np.linalg.norm(b)
     if bnorm == 0.0 or gamma == 0.0:
-        return x, 0
+        return x, 0, 0.0
     it = 0
+    last = gamma0
     for it in range(1, niter + 1):
         q = apply_a(p)
         qq = np.dot(q, q)
@@ -238,6 +251,7 @@ def cgls(apply_a, apply_at, b, n, niter, tol):
         r = r - alpha * q
         s = apply_at(r)
         gamma_new = np.dot(s, s)
+        last = gamma_new
         ## converged when the normal-equation residual A^T r has fallen
         ## by tol, or the data residual has (a consistent system); the
         ## regularized problem keeps a nonzero r, so the first is the one
@@ -246,12 +260,13 @@ def cgls(apply_a, apply_at, b, n, niter, tol):
             break
         p = s + (gamma_new / gamma) * p
         gamma = gamma_new
-    return x, it
+    return x, it, float(np.sqrt(last / gamma0))
 
 
 def invert(G, sel, dist, tt, nx, ny, s0, rdamp, ndamp, niter, tol, reg='laplacian'):
     '''sect. 3: the slowness perturbation for one frequency; returns
-    (ds, hits, rms before, rms after, iterations, roughness norm).'''
+    (ds, hits, rms before, rms after, iterations, roughness norm,
+    the normal-equation residual relative to its start).'''
     indptr, indices, data = G
     rows = np.nonzero(sel)[0]
     ncell = nx * ny
@@ -306,7 +321,7 @@ def invert(G, sel, dist, tt, nx, ny, s0, rdamp, ndamp, niter, tol, reg='laplacia
     nrough = ncell if lap else len(ax) + len(ay)
     rhs = np.concatenate([d] + ([np.zeros(nrough)] if rdamp > 0 else [])
                          + ([np.zeros(ncell)] if ndamp > 0 else []))
-    ds, it = cgls(apply_a, apply_at, rhs, ncell, niter, tol)
+    ds, it, rel = cgls(apply_a, apply_at, rhs, ncell, niter, tol)
     res_before = np.sqrt(np.mean(d ** 2)) if nr else 0.0
     res_after = np.sqrt(np.mean((csr_matvec(ip, ind, dat, ds, nr) - d) ** 2)) if nr else 0.0
     if lap:
@@ -316,7 +331,123 @@ def invert(G, sel, dist, tt, nx, ny, s0, rdamp, ndamp, niter, tol, reg='laplacia
     hits = np.zeros(ncell)
     if len(ind):
         np.add.at(hits, ind, 1.0)
-    return ds, hits, res_before, res_after, it, eta
+    return ds, hits, res_before, res_after, it, eta, rel
+
+
+## ---- one frequency, inline or in a worker process ------------------------
+
+_shared = {}
+
+
+def _init_worker(shared):
+    '''a worker's copy of what every frequency reads.'''
+    _shared.clear()
+    _shared.update(shared)
+
+
+def solve_frequency(jf, sh=None):
+    '''sect. 3 at one frequency, independent of every other.
+
+    Args:
+        jf : the frequency index
+        sh : what every frequency reads (the worker's copy when None)
+
+    Returns:
+        dict of the frequency's map, hits, residuals, weight, L-curve,
+        iterations and relative residual, its stderr lines, and an
+        error that stops the tool, if any
+    '''
+    sh   = _shared if sh is None else sh
+    npair, minrays, neps = sh['npair'], sh['minrays'], sh['neps']
+    nx, ny, dist, G      = sh['nx'], sh['ny'], sh['dist'], sh['G']
+    out  = dict(jf=jf, msgs=[], error=None, skipped=False, lc=None)
+    c    = sh['curves'][:, jf]
+    sel  = c > 0
+    if sel.sum() < minrays:
+        out['skipped'] = True
+        out['msgs'].append(f'{PROG}: frequency {sh["fo"] + jf * sh["fd"]:g} Hz has '
+                           f'{int(sel.sum())} picked pairs, fewer than minrays={minrays}: zeros')
+        return out
+    vrefmode = sh['vrefmode']
+    if vrefmode == 'mean':
+        vref = float(np.mean(c[sel]))
+    elif vrefmode == 'median':
+        vref = float(np.median(c[sel]))
+    else:
+        vref = float(vrefmode)
+    if vref <= 0:
+        out['error'] = 'vref= must be positive'
+        return out
+    s0 = 1.0 / vref
+    tt = np.where(sel, dist / np.where(sel, c, 1.0), 0.0)
+    epsmode, rdamp, ndamp = sh['epsmode'], sh['rdamp'], sh['ndamp']
+    niter, tol, reg       = sh['niter'], sh['tol'], sh['reg']
+    if epsmode == 'fixed':
+        eps = rdamp
+    elif epsmode == 'coverage':
+        eps = rdamp / np.sqrt(sel.sum() / npair)
+    else:
+        sweep = np.logspace(np.log10(sh['epsmin']), np.log10(sh['epsmax']), neps)
+        rho, eta = np.zeros(neps), np.zeros(neps)
+        for ie, e in enumerate(sweep):
+            _, _, _, ra_e, _, eta_e, _ = invert(G, sel, dist, tt, nx, ny, s0, e,
+                                                ndamp, niter, tol, reg)
+            rho[ie] = ra_e * np.sqrt(sel.sum())
+            eta[ie] = eta_e
+        ic = lcurve_corner(rho, eta, sh['corner'])
+        eps = float(sweep[ic])
+        out['lc'] = np.column_stack([np.log10(np.maximum(rho, 1e-300)),
+                                     np.log10(np.maximum(eta, 1e-300))])
+    ds, h, rb, ra, it, _, rel = invert(G, sel, dist, tt, nx, ny, s0, eps, ndamp,
+                                       niter, tol, reg)
+    ## a slowness at or below zero has no velocity: the cell is set to
+    ## the reference, said, and marked in hitsout= as -(1 + rays), so
+    ## no map passes it off as a measurement
+    s   = s0 + ds
+    bad = ~(s > 0)
+    if bad.any():
+        nb = int(bad.sum())
+        fq = float(f'{sh["fo"] + jf * sh["fd"]:.15g}')
+        out['msgs'].append(f'{PROG}: {nb} cell{"" if nb == 1 else "s"} at {rsf._fmt(fq)} Hz '
+                           'came out at a slowness of zero or below: set to the '
+                           'reference 1/vref, marked -(1 + rays) in hitsout=')
+    s = np.where(bad, s0, s)
+    h = np.where(bad, -(h + 1.0), h)
+    v = 1.0 / s
+    if sh['vmin'] is not None:
+        v = np.maximum(v, sh['vmin'])
+    if sh['vmax'] is not None:
+        v = np.minimum(v, sh['vmax'])
+    out.update(v=v, h=h, res=(rb, ra), eps=eps, it=it, rel=rel)
+    return out
+
+
+def task_cpus():
+    '''the cpus the task was given: OMP_NUM_THREADS, which the engine
+    sets from its Resources (ADR 0018), else those the process may use.'''
+    try:
+        n = int(os.environ.get('OMP_NUM_THREADS', ''))
+        if n >= 1:
+            return n
+    except ValueError:
+        pass
+    if hasattr(os, 'sched_getaffinity'):
+        return max(1, len(os.sched_getaffinity(0)))
+    return max(1, os.cpu_count() or 1)
+
+
+def solve_all(shared, nfreq):
+    '''every frequency, in order, inline on one cpu or in a pool of
+    worker processes on more; the frequencies are independent, so the
+    results do not depend on the count.'''
+    nproc = min(task_cpus(), nfreq)
+    if nproc <= 1:
+        return [solve_frequency(jf, shared) for jf in range(nfreq)]
+    import concurrent.futures as cf
+    from gabbro.passive import raytomo as mod
+    with cf.ProcessPoolExecutor(max_workers=nproc, initializer=mod._init_worker,
+                                initargs=(shared,)) as pool:
+        return list(pool.map(mod.solve_frequency, range(nfreq)))
 
 
 ## ---- the tool -------------------------------------------------------------
@@ -417,73 +548,46 @@ def main(argv):
             res = np.zeros((nfreq, 2))
             epsused = np.zeros(nfreq)
             lcurves = np.zeros((nfreq, neps, 2))
+            iters = np.zeros(nfreq, dtype=int)
+            relres = np.zeros(nfreq)
+            shared = dict(G=G, curves=curves, dist=dist, nx=nx, ny=ny, npair=npair,
+                          minrays=minrays, vrefmode=vrefmode, epsmode=epsmode,
+                          rdamp=rdamp, ndamp=ndamp, niter=niter, tol=tol, reg=reg,
+                          epsmin=epsmin, epsmax=epsmax, neps=neps, corner=corner,
+                          vmin=vmin, vmax=vmax, fo=ax[0].o, fd=ax[0].d)
             skipped = 0
-            for jf in range(nfreq):
-                c = curves[:, jf]
-                sel = c > 0
-                if sel.sum() < minrays:
+            for out_f in solve_all(shared, nfreq):
+                for msg in out_f['msgs']:
+                    print(msg, file=sys.stderr)
+                if out_f['error'] is not None:
+                    fail(out_f['error'])
+                if out_f['skipped']:
                     skipped += 1
-                    print(f'{PROG}: frequency {ax[0].o + jf * ax[0].d:g} Hz has '
-                          f'{int(sel.sum())} picked pairs, fewer than minrays={minrays}: zeros',
-                          file=sys.stderr)
                     continue
-                if vrefmode == 'mean':
-                    vref = float(np.mean(c[sel]))
-                elif vrefmode == 'median':
-                    vref = float(np.median(c[sel]))
-                else:
-                    vref = float(vrefmode)
-                if vref <= 0:
-                    fail('vref= must be positive')
-                s0 = 1.0 / vref
-                tt = np.where(sel, dist / np.where(sel, c, 1.0), 0.0)
-                if epsmode == 'fixed':
-                    eps = rdamp
-                elif epsmode == 'coverage':
-                    eps = rdamp / np.sqrt(sel.sum() / npair)
-                else:
-                    sweep = np.logspace(np.log10(epsmin), np.log10(epsmax), neps)
-                    rho, eta = np.zeros(neps), np.zeros(neps)
-                    for ie, e in enumerate(sweep):
-                        _, _, _, ra_e, _, eta_e = invert(G, sel, dist, tt, nx, ny, s0, e,
-                                                         ndamp, niter, tol, reg)
-                        rho[ie] = ra_e * np.sqrt(sel.sum())
-                        eta[ie] = eta_e
-                    ic = lcurve_corner(rho, eta, corner)
-                    eps = float(sweep[ic])
-                    lcurves[jf, :, 0] = np.log10(np.maximum(rho, 1e-300))
-                    lcurves[jf, :, 1] = np.log10(np.maximum(eta, 1e-300))
-                epsused[jf] = eps
-                ds, h, rb, ra, it, _ = invert(G, sel, dist, tt, nx, ny, s0, eps, ndamp,
-                                              niter, tol, reg)
-                ## a slowness at or below zero has no velocity: the cell is
-                ## set to the reference, said, and marked in hitsout= as
-                ## -(1 + rays), so no map passes it off as a measurement
-                s = s0 + ds
-                bad = ~(s > 0)
-                if bad.any():
-                    nb = int(bad.sum())
-                    fq = float(f'{ax[0].o + jf * ax[0].d:.15g}')
-                    print(f'{PROG}: {nb} cell{"" if nb == 1 else "s"} at {rsf._fmt(fq)} Hz '
-                          'came out at a slowness of zero or below: set to the '
-                          'reference 1/vref, marked -(1 + rays) in hitsout=',
-                          file=sys.stderr)
-                s = np.where(bad, s0, s)
-                h = np.where(bad, -(h + 1.0), h)
-                v = 1.0 / s
-                if vmin is not None:
-                    v = np.maximum(v, vmin)
-                if vmax is not None:
-                    v = np.minimum(v, vmax)
-                vel[jf] = v
-                slo[jf] = 1.0 / v
-                hits[jf] = h
-                res[jf] = (rb, ra)
+                jf = out_f['jf']
+                vel[jf] = out_f['v']
+                slo[jf] = 1.0 / out_f['v']
+                hits[jf] = out_f['h']
+                res[jf] = out_f['res']
+                epsused[jf] = out_f['eps']
+                if out_f['lc'] is not None:
+                    lcurves[jf] = out_f['lc']
+                iters[jf] = out_f['it']
+                relres[jf] = out_f['rel']
+            ncap = int(np.sum((iters >= niter) & (relres > tol)))
+            if ncap:
+                print(f'{PROG}: {ncap} of {nfreq - skipped} frequencies stopped at '
+                      f'niter={niter} before tol={tol:g}; the largest '
+                      f'relative residual left was {rsf._fmt(float(f"{relres.max():.3g}"))} '
+                      '(raytomo_relres= in the header)', file=sys.stderr)
             line = stamp(opt, files)
             fax = rsf.Axis(nfreq, ax[0].d, ax[0].o, ax[0].label or 'Frequency', ax[0].unit or 'Hz')
             xax = rsf.Axis(nx, dx, ox + 0.5 * dx, 'x', 'm')
             yax = rsf.Axis(ny, dy, oy + 0.5 * dy, 'y', 'm')
-            with rsf.create(out, [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
+            conv = {'raytomo_iters':  ','.join(str(int(i)) for i in iters),
+                    'raytomo_relres': ','.join(f'{r:.3g}' for r in relres)}
+            with rsf.create(out, [xax, yax, fax], dtype='float32', history=line,
+                            keys=conv, pack=pack) as g:
                 g.array[:] = vel.reshape(nfreq, ny, nx).astype('=f4')
             if opt.get('slowout'):
                 with rsf.create(opt['slowout'], [xax, yax, fax], dtype='float32', history=line, pack=pack) as g:
