@@ -84,6 +84,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c74e424` (2026-09-27) Merge exit-wording: the phase 8 exit starts from make
 - `e712aa1` (2026-09-27) docs: the phase 8 exit starts from a source checkout built with make, as ruled
 - `1353e39` (2026-09-27) Merge progress-close: what phase 8 waits on
 - `e03acd9` (2026-09-27) docs: the progress log says what phase 8 waits on
