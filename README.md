@@ -109,12 +109,16 @@ Madagascar, read `docs/m8r-differences.md`.
 ## License
 
 - **Code:** Apache License 2.0. See `LICENSE`. Every source file carries
-  `SPDX-License-Identifier: Apache-2.0`.
+  <!-- REUSE-IgnoreStart -->`SPDX-License-Identifier: Apache-2.0`<!-- REUSE-IgnoreEnd -->.
 - **Documentation:** Creative Commons Attribution 4.0 International
-  (CC-BY-4.0). See `LICENSE-docs`. Applies to Markdown under `docs/`
-  and to the policy files at the repository root (`PLAN.md`,
-  `README.md`, `CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`,
-  `PROVENANCE.md`).
+  (CC-BY-4.0). See `LICENSE-docs`. Applies to Markdown under `docs/`,
+  to the READMEs beside the examples and the tests, and to the policy
+  files at the repository root (`PLAN.md`, `README.md`,
+  `CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`, `PROVENANCE.md`).
+- **Copyright:** the gabbro authors, named in `AUTHORS` (ADR 0067).
+- **Every file, machine-readably:** its own header or `REUSE.toml`
+  states its licence and holder, with the texts in `LICENSES/`;
+  `reuse lint` passes, and ci holds it there.
 
 Contributions are accepted under the DCO (see `CONTRIBUTING.md`). A CLA
 derived from the Apache ICLA/CCLA is drafted in `CLA/`, pending counsel

@@ -1,8 +1,9 @@
 ## the source-file gates are live since phase 1; the link-map gate
 ## (gate 4) and the third_party gate (gate 5, in the manifest form
 ## scripts/check_third_party.py enforces) since phase 5, when the fft
-## was vendored. still dormant: the resolved-dependency licence scan
-## (gate 3), which needs a python package with dependencies.
+## was vendored; the resolved-dependency licence scan (gate 3) since the
+## python package declared dependencies; and the reuse lint (gate 1) as
+## a hard gate since 2026-10-09.
 ##
 ## see PLAN.md sect. 7.4.
 
@@ -91,19 +92,20 @@ jobs:
           python3 scripts/check_third_party.py
           python3 scripts/check_third_party.py --self-test
 
-      ## PLAN 7.4 gates 1 and 3. each runs its tool when the runner has
-      ## it and says so when not, so the gate is never silently absent:
-      ## the reuse lint has check_provenance behind it either way, and
-      ## the licence sweep falls back to the standard library's reading
-      ## of the same metadata, so a GPL-family package fails the step
-      ## with or without pip-licenses.
+      ## PLAN 7.4 gate 1: every file's licence and copyright, by its
+      ## own header or by REUSE.toml, with the texts in LICENSES/. reuse
+      ## is pinned and installed in a venv of this step's own, so the
+      ## gate runs on every runner and the job's other steps keep the
+      ## python they had; any finding fails the job (it skipped when a
+      ## runner lacked the tool, the outside review of 2026-10-08).
+      ## gate 3 below falls back to the standard library's reading of
+      ## the package metadata, so a GPL-family package fails it with or
+      ## without pip-licenses.
       - name: reuse lint (§7.4 gate 1)
         run: |
-          if command -v reuse >/dev/null 2>&1; then
-            reuse lint
-          else
-            echo "skipped: reuse not installed (check_provenance.py above holds the same headers)"
-          fi
+          python3 -m venv "$RUNNER_TEMP/reuse-venv"
+          "$RUNNER_TEMP/reuse-venv/bin/python" -m pip install --quiet --disable-pip-version-check 'reuse==6.2.0'
+          "$RUNNER_TEMP/reuse-venv/bin/reuse" lint
 
       - name: no GPL-family package in the resolved tree (§7.4 gate 3)
         run: |

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -53,8 +53,10 @@ skip_dirs = {'.git', '.claude', '.hypothesis', '.venv', 'venv', '__pycache__',
 ## a build directory can sit anywhere; catch the conventional spellings.
 skip_dir_prefixes = ('build', 'cmake-build')
 
+## REUSE-IgnoreStart
 license_re   = re.compile(r'SPDX-License-Identifier:\s*(\S+)')
 copyright_re = re.compile(r'SPDX-FileCopyrightText:\s*\S+')
+## REUSE-IgnoreEnd
 ## a header line: the comment marker of the file's style, then the
 ## field. anchored so a Provenance: inside a string literal in the
 ## body (a test fixture, say) is text, not a claim.

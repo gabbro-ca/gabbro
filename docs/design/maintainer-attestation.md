@@ -1,6 +1,6 @@
 # Maintainer attestation: Madagascar exposure, self-authored programs, ownership
 
-Updated 2026-09-25 20:40 MDT
+Updated 2026-10-09 13:16 MDT
 
 **Status: signed by Aaron Girard, 2026-09-25 20:40 MDT.** Drafted by the agent
 from the maintainer's rulings of 2026-09-25 in response to the
@@ -66,3 +66,11 @@ maintainer at CWP are his to grant, which is the claim above.
 - Whether the m8r `--help` text may be read: three documents
   disagree (`CLEANROOM.md`, `PLAN.md` sect. 1.2, the phase 2
   handoff). Not ruled here.
+
+## Addendum 2026-10-09 13:16 MDT
+
+The maintainer ruled on ownership on 2026-10-09: the work is his, and
+the code is Apache-2.0 (ADR 0067). Sect. 3's position is now the
+project's ruling. The copyright holder in the headers, "The gabbro
+authors", is the list in `AUTHORS`, and the hold "until counsel rules
+on ownership" is lifted. The text above is left as it was signed.

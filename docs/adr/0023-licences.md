@@ -2,12 +2,12 @@
 
 **Status:** accepted
 **Date:** 2026-07-23
-**Deciders:** not named in the source; `8d15fea`, which landed both licences, is aaronjgirard's
+**Deciders:** not named in the source; `8d15fea`, which landed both licences, is aaronjgirard's; confirmed by aaronjgirard on 2026-10-09 (ADR 0067)
 **Related:** `PLAN.md` sect. 1.4 and sect. 11 items 1 and 12,
 `LICENSE`, `LICENSE-docs`, `CLEANROOM.md` sect. 3, ADR 0017,
 ADR 0024 (DCO and CLA)
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-10-09 13:16 MDT
 
 Backfilled on 2026-09-26 from `HISTORY.md` (the event of
 2026-07-23, "LICENSE landed: Apache-2.0 for code, CC-BY-4.0 for
@@ -34,7 +34,7 @@ projects expect."
 Both recommendations were taken on 2026-07-23, the day phase 0
 exited: `LICENSE` is Apache-2.0 for code and `LICENSE-docs` is
 CC-BY-4.0 for documentation. Every source file carries
-`SPDX-License-Identifier: Apache-2.0`; Markdown under `docs/` and the
+<!-- REUSE-IgnoreStart -->`SPDX-License-Identifier: Apache-2.0`<!-- REUSE-IgnoreEnd -->; Markdown under `docs/` and the
 policy files at the root are covered by `LICENSE-docs` and carry no
 per-file header (`CLEANROOM.md` sect. 3).
 
@@ -60,3 +60,9 @@ weighed further than that.
 - The copyright holder in source headers stays "The gabbro authors"
   until counsel rules on ownership (`HISTORY.md`, 2026-09-04), and
   `PLAN.md` sect. 11 item 8 (who is counsel) is still open.
+
+*Amended 2026-10-09 13:16 MDT: the maintainer confirmed Apache-2.0 for
+the code and ruled that the work is his (ADR 0067). The copyright
+holder in the headers, "The gabbro authors", is the list in
+`AUTHORS`, and no longer waits on counsel's ruling on ownership; who
+counsel is (`PLAN.md` sect. 11 item 8) is still open.*

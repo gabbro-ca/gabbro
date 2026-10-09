@@ -118,6 +118,7 @@ library dependencies because `libgb` has none.
 | CMake             | BSD-3      | installable/exported targets, and the Python wheel build via scikit-build-core |
 | Ninja             | Apache-2.0 | nothing. optional CMake generator, faster on big trees. |
 | Python 3.11+      | PSF        | the CI policy gates only, not the build.        |
+| reuse 6.2.0       | GPL-3.0-or-later | the CI licence gate only (PLAN sect. 7.4 gate 1), run from a venv of its own step |
 
 CMake is not required to build or test the core. It earns its place
 later, when there are wheels to produce for three platforms, and the
@@ -125,6 +126,11 @@ alternative is hand-rolling that. Ninja is never required.
 
 Adding a build tool to the required set needs the same justification as
 adding a library.
+
+reuse is GPL-3.0-or-later and is a tool CI runs, as it runs a compiler:
+nothing gabbro ships imports it, links it, or carries its code, so the
+rule against GPL-family dependencies does not reach it (added
+2026-10-09, when the reuse lint became a hard gate).
 
 ## Candidate donor projects (audit before use)
 

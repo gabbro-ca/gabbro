@@ -271,6 +271,7 @@ python3 scripts/stamp_headers.py tools/runsum/tool.toml tools/runsum/main.c
 head -n 24 tools/runsum/main.c
 ```
 
+<!-- REUSE-IgnoreStart -->
 <!-- output -->
 ```text
 stamped 2 of 2 files
@@ -302,6 +303,7 @@ stamped 2 of 2 files
 <!-- expect: stamped 2 of 2 files -->
 <!-- expect:  * SPDX-License-Identifier: Apache-2.0 -->
 <!-- expect:  * Provenance: original work. -->
+<!-- REUSE-IgnoreEnd -->
 
 The stamp keeps our first line below the header as the file's banner.
 The attribution names us, the author of a new file, from git's
