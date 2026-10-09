@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -71,6 +71,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tracemalloc
 import warnings
 from pathlib import Path
 
@@ -194,6 +195,52 @@ def failed_block_discarded(work):
             os.environ.pop('GB_DATAPATH', None)
         else:
             os.environ['GB_DATAPATH'] = was
+
+
+def packed_open_reads_the_header(work):
+    '''opening a packed file reads its header and not its binary
+    (review 2026-10-08: an 800 MB file took 789 MB to open), and the
+    map it then gives holds the values written.'''
+    path = work / 'big_packed.rsf'
+    n1   = 1 << 23                  # [samples] 32 MiB of float32
+    with rsf.create(path, axes=[n1], pack=True) as w:
+        w.array[:] = 1.5
+        w.array[-1] = 7.0
+    tracemalloc.start()
+    f = rsf.open(path)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    check('opening a 32 MiB packed file reads only its header',
+          peak < 4 << 20, f'peak {peak} bytes')
+    check('its map holds the values written',
+          f.array[0] == 1.5 and f.array[-1] == 7.0,
+          f'{f.array[0]}, {f.array[-1]}')
+    f.close()
+
+
+def array_protocol(work):
+    '''np.asarray of a file is its read-only map; np.array(f,
+    copy=True) and a new dtype give new, writable memory, and
+    copy=False refuses a conversion (review 2026-10-08).'''
+    path = work / 'protocol.rsf'
+    with rsf.create(path, axes=[4, 2], pack=True) as w:
+        w.array[:] = 2.0
+    f = rsf.open(path)
+    view = np.asarray(f)
+    check('np.asarray gives the read-only map', not view.flags.writeable)
+    a = np.array(f, copy=True)
+    a *= 2
+    check('np.array(copy=True) is writable and independent',
+          a.flags.writeable and float(f.array[0, 0]) == 2.0
+          and float(a[0, 0]) == 4.0)
+    d = np.array(f, dtype='f8')
+    check('a new dtype converts', d.dtype == np.float64 and d[0, 0] == 2.0)
+    try:
+        f.__array__(dtype='f8', copy=False)
+        check('copy=False refuses a conversion', False, 'no error')
+    except ValueError:
+        check('copy=False refuses a conversion', True)
+    f.close()
 
 
 def c_writes_python_reads(build, work):
@@ -698,6 +745,8 @@ def main():
     c_writes_python_reads(args.build, work)
     zero_axis_refused(work)
     failed_block_discarded(work)
+    packed_open_reads_the_header(work)
+    array_protocol(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
     print('== neither writes an exponent ==')
