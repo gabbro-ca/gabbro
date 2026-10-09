@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -100,13 +101,41 @@ def _git(*args):
     return p.stdout if p.returncode == 0 else ''
 
 
+def stated_months(path):
+    '''the months a file's own header states.
+
+    Args:
+        path : the file whose header is read
+
+    Returns:
+        (written, updated) as "Month Year", or None when the file has
+        no header that states them
+    '''
+    p     = Path(path)
+    style = style_of(p)
+    if style is None or not p.is_file():
+        return None
+    _, head, _ = split(p.read_text(), style)
+    text  = '\n'.join(strip_markers(head, style))
+    where = re.escape(INSTITUTE.split(', ', 1)[1])
+    w     = re.search(rf'^{where}, (\w+ \d{{4}})\.$', text, re.M)
+    u     = re.search(r'^Updated (\w+ \d{4})\.$', text, re.M)
+    if w is None:
+        return None
+    return w.group(1), (u.group(1) if u else w.group(1))
+
+
 def months(path, now=None):
     '''(written, updated) as "Month Year", from git: the first and the
     last commit touching the file, following renames. a file that
     differs from HEAD in the working tree, or is not in git at all,
     is being changed now, so its updated month is this month; a new
-    file's written month is too.'''
+    file's written month is too. a tree that is no checkout at all, a
+    source tarball, has no history, and a header there keeps the
+    months it states.'''
     now = now or datetime.date.today().strftime('%B %Y')
+    if not (tree_root / '.git').exists():
+        return stated_months(path) or (now, now)
     rel = str(Path(path).resolve().relative_to(tree_root))
     ## every file opens with the same twenty-line header, so at git's
     ## default 50% a small new file reads as a copy of some older one

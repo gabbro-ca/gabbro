@@ -131,9 +131,13 @@ jobs:
       ## the tool tables and tool lists are generated from the
       ## tool.toml files; editing a generated file by hand, or
       ## forgetting to regenerate after editing a toml, is a failed
-      ## build rather than a silent fork.
+      ## build rather than a silent fork. the self-test runs the same
+      ## check in a copy with no .git, as a source tarball is, where
+      ## it must pass the tree and still fail a stale file.
       - name: check the generated tool files are current
-        run: python3 scripts/codegen.py --check
+        run: |
+          python3 scripts/codegen.py --check
+          python3 scripts/codegen.py --self-test
 
       ## the documentation coverage gate, PLAN sect. 7.5.3: every tool
       ## states what it does, what it reads, and shows an example.

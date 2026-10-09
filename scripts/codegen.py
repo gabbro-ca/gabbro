@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -39,8 +39,10 @@ and fails if any committed file differs, which is the ci gate that
 makes editing a generated file by hand a failed build instead of a
 silent fork.
 
-    scripts/codegen.py            regenerate in place
-    scripts/codegen.py --check    verify committed files are current
+    scripts/codegen.py              regenerate in place
+    scripts/codegen.py --check      verify committed files are current
+    scripts/codegen.py --self-test  --check in a copy that is no git
+                                    checkout, as a source tarball is
 
 Tools are emitted in alphabetical order, and every list this script
 writes agrees by construction; scripts/check_build_lists.py keeps
@@ -49,7 +51,10 @@ holding the result to the hand-maintained source lists around it.
 import argparse
 import keyword
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -805,10 +810,52 @@ def gen_bash_completion(tools):
     return '\n'.join(out) + '\n'
 
 
+def self_test():
+    '''--check in a copy of the files git tracks, with no .git beside
+    them, as a source tarball has: it passes on the tree as it is and
+    still fails on a stale generated file, so a header's months are
+    taken from the header there, and nothing else is let through.
+
+    Returns:
+        0 when both hold, 1 otherwise
+    '''
+    work  = Path(tempfile.mkdtemp(prefix='gb-codegen-'))
+    files = subprocess.run(['git', 'ls-files', '-z'], cwd=repo_root,
+                           capture_output=True, check=True).stdout
+    for rel in files.decode().split('\0'):
+        if rel and (repo_root / rel).is_file():
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(repo_root / rel, work / rel)
+
+    def check():
+        p = subprocess.run([sys.executable, '-B', 'scripts/codegen.py',
+                            '--check'], cwd=work, capture_output=True,
+                           text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    rc, out = check()
+    whole   = rc == 0
+    mk      = work / 'src/cli/tools.mk'
+    mk.write_text(mk.read_text() + '\n')
+    rc, out2 = check()
+    stale   = rc == 1 and 'STALE src/cli/tools.mk' in out2
+    shutil.rmtree(work, ignore_errors=True)
+    cases = [('--check passes in a tree that is no git checkout', whole, out),
+             ('and still fails a stale generated file there', stale, out2)]
+    for name, ok, why in cases:
+        print(f'{"ok  " if ok else "FAIL"} {name}')
+        if not ok:
+            print(why.strip(), file=sys.stderr)
+    return 0 if all(ok for _, ok, _ in cases) else 1
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--check', action='store_true',
                     help='fail if any committed generated file is stale')
+    ap.add_argument('--self-test', action='store_true',
+                    help='run --check in a copy of the tracked files with '
+                         'no .git, as a source tarball has')
     ap.add_argument('--root', default=None, metavar='DIR',
                     help='generate for a sibling tree (ADR 0014): its '
                          'tools/ in, its src/cli and docs/tools out; '
@@ -820,6 +867,8 @@ def main():
                          'git config user.name. a file already written '
                          'keeps its own')
     args = ap.parse_args()
+    if args.self_test:
+        return self_test()
     if args.author:
         H.set_author(args.author)
 
