@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -93,7 +94,7 @@ def build(f):
                params={'v': %(bv)d}, action=mk('b'),
                resources=Resources(cpus=4, mem='8G', time='00:10:00',
                                    partition='geop',
-                                   account='2506251314')))
+                                   account='acct0001')))
     f.add(Task(name='c', tool='mk', inputs=['b.rsf'], output='c.rsf',
                params={'v': 1}, action=mk('c'),
                resources=Resources(gpus=2, constraint='v100')))
@@ -400,7 +401,7 @@ def body(root):
     ## like), which beats the script's #SBATCH lines; a default stays an
     ## #SBATCH line alone, for the environment to override.
     for want in ('--cpus-per-task=4', '--mem=8G', '--time=00:10:00',
-                 '--partition=geop', '--account=2506251314'):
+                 '--partition=geop', '--account=acct0001'):
         check(f'b states {want} on the sbatch command line',
               f' {want} ' in f' {got[0]} ', got[0])
     check('c states its gpus and constraint on the command line',
@@ -413,7 +414,7 @@ def body(root):
     script_b = Path('.gabbro/slurm/b.sb').read_text()
     script_c = Path('.gabbro/slurm/c.sb').read_text()
     for want in ('--cpus-per-task=4', '--mem=8G', '--time=00:10:00',
-                 '--partition=geop', '--account=2506251314',
+                 '--partition=geop', '--account=acct0001',
                  '--requeue', '--kill-on-invalid-dep=yes',
                  '--job-name=gb:b'):
         check(f'script b carries {want}', f'#SBATCH {want}\n' in script_b)

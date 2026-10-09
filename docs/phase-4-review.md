@@ -47,7 +47,7 @@ make flowslurm                    # 110 checks: sbatch, arrays, srun, status,
                                   # cancel, suggest, against stubs
 make flowmap flowres flowcli      # 17, 19, 114
 python3 -B tests/flow/run_scenarios.py --jobs 2      # 28, through the pool
-GB_SLURM_PARTITION=geop GB_SLURM_ACCOUNT=2506251314 \
+GB_SLURM_PARTITION=geop GB_SLURM_ACCOUNT=<account> \
 python3 -B tests/flow/test_slurm_real.py --build build-make \
     --workdir /beegfs/scratch/$USER/gb-real         # 20 checks, ~20 s,
                                                      # 8 tiny jobs on geop
@@ -135,7 +135,7 @@ and the ADR says which to pick when.
 ### 3.3 The criterion run, and what preceded it
 
 The first real submission was a 3-task smoke on geop (account
-2506251314): submit, dependency wait, resume submitting only what
+<account>): submit, dependency wait, resume submitting only what
 was missing, clean final plan. It found a real bug (`a5105c3`):
 Lustre and BeeGFS hand out device and inode numbers past 2^63, and
 the sqlite fingerprint bind overflowed inside the worker; the
@@ -310,7 +310,7 @@ ADR's 2026-09-01 amendment.
   per task (Kilauea `02.1_xcorr`, `02.2_xcorr_new`). The engine,
   boxy, `f.fetch`, and the array executor handle it; keep it true.
 - SLURM test jobs on Wendian use `partition=geop`,
-  `account=2506251314`; develop against tiny arrays with short
+  `account=<account>`; develop against tiny arrays with short
   limits, and ask before queueing more than a handful. The site's
   Madagascar module is on `PATH` there; running its binaries on our
   own data is fine, reading its source or SCons machinery is never
@@ -343,7 +343,7 @@ python3 -B scripts/codegen.py --check
 python3 -B scripts/check_provenance.py
 python3 -B scripts/check_no_m8r.py
 python3 -B scripts/check_hardcoded_name.py
-GB_SLURM_PARTITION=geop GB_SLURM_ACCOUNT=2506251314 \
+GB_SLURM_PARTITION=geop GB_SLURM_ACCOUNT=<account> \
 python3 -B tests/flow/test_slurm_real.py --build build-make \
     --workdir /beegfs/scratch/$USER/gb-real       # a real queue
 make crosscheck CORPUS=~/dispersion_picker      # workstation-only

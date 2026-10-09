@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-09-27 12:35 MDT
+Updated 2026-10-09 13:31 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python. Ten minutes end to end.
@@ -25,7 +25,14 @@ runs (the numpy reference suite, the wrappers, the examples, the
 format crosscheck, and the flow engine's suites), each also a
 target of its own. The python suites are plain runners that print
 a summary and exit nonzero on a failure; pytest collects nothing
-from them, by design.
+from them, by design. Those suites need the python package's test,
+zarr, and plot extras in the python `make check` runs, so install
+them first, in a venv:
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+python3 -m pip install -e ".[test,zarr,plot]"
+```
 
 There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
 links to it, so `gb window` and `gbwindow` are the same thing.

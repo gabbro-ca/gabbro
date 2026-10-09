@@ -1,6 +1,6 @@
 # Clean-room contribution policy
 
-Updated 2026-09-26 10:52 MDT
+Updated 2026-10-09 13:31 MDT
 
 These rules are binding on every contributor and on any agentic tool
 operating in this repository. Violating them can void the legal argument
@@ -36,7 +36,7 @@ You MUST NOT:
   and black-box comparison hold as long as the GPL-licensed code
   itself is never touched: no source, no selfdoc HTML, no wiki, no
   reference manual (ruled by the maintainer, 2026-09-26 10:52 MDT; `PLAN.md`
-  sect. 3.2 and `CLAUDE.md` say the same).
+  sect. 3.2 says the same).
 - Real `.rsf` files.
 - Seismic Un*x source, subject to sect. 4 below.
 - Any Apache-2.0, BSD, MIT, ISC, Zlib, BSL, Unlicense, or CC0 project.
