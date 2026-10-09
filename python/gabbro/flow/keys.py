@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -239,8 +239,20 @@ def cli_params(params):
 
 
 def env_subset(allowlist, env):
-    '''the part of the environment a task is allowed to notice.'''
-    return {k: env[k] for k in sorted(allowlist or ()) if k in env}
+    '''the part of the environment a task is allowed to notice. a
+    variable whose name says it holds a secret (_SECRET) is kept as a
+    digest of its value (review 2026-10-08): a change to it still
+    moves the key, and the value never reaches cache.db or a sidecar.'''
+    out = {}
+    for k in sorted(allowlist or ()):
+        if k not in env:
+            continue
+        v = env[k]
+        if _SECRET.search(k):
+            d = hashlib.blake2b(str(v).encode(), digest_size=16).hexdigest()
+            v = f'blake2b-{d}'
+        out[k] = v
+    return out
 
 
 def tool_identity(tool_id, binary_hash):
