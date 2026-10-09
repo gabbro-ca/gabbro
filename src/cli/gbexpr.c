@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -64,11 +64,14 @@ static void skipws(gb_expr *m)
     while (isspace((unsigned char)*m->p)) m->p++;
 }
 
-/* the parser recurses once per parenthesis, function call and unary
- * sign; a formula nested past the cap is refused with a sentence
- * instead of overflowing the stack. */
+/* the parser recurses once per parenthesis, function call, unary
+ * sign and exponent; a formula nested past the cap is refused with a
+ * sentence instead of overflowing the stack. once anything has been
+ * refused, no recursion goes deeper and no loop reads on: the parse
+ * ends at the first refusal. */
 static int enter(gb_expr *m)
 {
+    if (m->err) return 0;
     if (++m->depth > GB_EXPR_MAXDEPTH) {
         complain(m, "nested deeper than the parser allows (64 levels)");
         m->depth--;
@@ -168,7 +171,9 @@ static void parse_power(gb_expr *m)
     skipws(m);
     if (*m->p == '^') {
         m->p++;
+        if (!enter(m)) return;
         parse_factor(m);
+        m->depth--;
         memset(&o, 0, sizeof o);
         o.kind = OP_POW;
         emit(m, o);
@@ -204,7 +209,7 @@ static void parse_term(gb_expr *m)
     parse_factor(m);
     for (;;) {
         skipws(m);
-        if (*m->p != '*' && *m->p != '/') return;
+        if (m->err || (*m->p != '*' && *m->p != '/')) return;
         memset(&o, 0, sizeof o);
         o.kind = *m->p == '*' ? OP_MUL : OP_DIV;
         m->p++;
@@ -221,7 +226,7 @@ static void parse_expr(gb_expr *m)
     parse_term(m);
     for (;;) {
         skipws(m);
-        if (*m->p != '+' && *m->p != '-') break;
+        if (m->err || (*m->p != '+' && *m->p != '-')) break;
         memset(&o, 0, sizeof o);
         o.kind = *m->p == '+' ? OP_ADD : OP_SUB;
         m->p++;

@@ -569,6 +569,15 @@ check "a formula nested under the cap still runs" "6" \
     "$("$GB"math result="$(awk 'BEGIN { for (i = 0; i < 60; i++) printf "("; printf "input"; for (i = 0; i < 60; i++) printf ")" }')" < "$WORK/a.rsf" | "$GB"attr want=max)"
 check "headermath refuses the same" "1" \
     "$("$GB"headermath expr="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
+# an exponent recursed without counting, and the op limit did not stop
+# the parse, so a chain of 65,000 powers overflowed the stack (139).
+deep_power=$(awk 'BEGIN { printf "x"; for (i = 1; i < 65000; i++) printf "^x" }')
+check "math refuses a chain of powers past the cap, at once" "1 1" \
+    "$("$GB"math n1=2 result="$deep_power" 2>"$WORK/pow.err" >/dev/null; echo $?) $(grep -c 'nested deeper' "$WORK/pow.err")"
+check "headermath refuses the same chain" "1 1" \
+    "$("$GB"headermath expr="$deep_power" < "$WORK/a.rsf" 2>"$WORK/pow.err" >/dev/null; echo $?) $(grep -c 'nested deeper' "$WORK/pow.err")"
+check "a chain of powers under the cap still runs" "1" \
+    "$("$GB"math n1=1 result="$(awk 'BEGIN { printf "1"; for (i = 1; i < 60; i++) printf "^1" }')" | "$GB"attr want=max)"
 
 # pad's beg+n+end wrapped in int; it is refused past the int limit.
 check "pad refuses padding past the int limit" "1" \
