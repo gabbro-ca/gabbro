@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -35,10 +35,13 @@
  * users: `tool n1=400 j1=2` and `tool --n1 400 --j1 2`. see PLAN.md
  * sect. 5.2.
  *
- * this is the hand-written Phase 1 version. Phase 2 generates the
- * per-tool parser from tool.toml, at which point the type of every
- * parameter is known ahead of time and the one ambiguity below goes
- * away. */
+ * the parser is this one, hand-written and shared. what codegen
+ * generates from each tool.toml is the registry (src/cli/tools.c):
+ * every parameter's name, type, default and doc, which gbcli_parse
+ * reads to settle the ambiguities below and to check each value
+ * against its type. a tool then reads its values by name with
+ * gbcli_int, gbcli_float, gbcli_str and gbcli_bool. per-tool
+ * generated parsers (_params.h) are deferred, ADR 0025 item 3. */
 
 #ifndef GB_VERSION
 #define GB_VERSION "0.0.0"
