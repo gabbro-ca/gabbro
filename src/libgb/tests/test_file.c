@@ -1147,6 +1147,50 @@ static void check_open_guards(void)
         CHECK_INT(e.code, GB_OK);
         gb_close(f, &e);
     }
+
+    /* a long token was cut at 63 characters: 0...05 read as 0 and
+     * 1.0...0e5 as 1. one that fits reads whole; one past the cap is
+     * refused by name. */
+    {
+        static const char head[] = "n1=2\nesize=4\ndata_format=\"ascii_float\"\n"
+                                   "in=\"stdin\"\n\n\x0c\x0c\x04";
+        char   body[1024];
+        size_t at;
+        float  got[2];
+
+        at = (size_t)snprintf(body, sizeof body, "%s", head);
+        memset(body + at, '0', 300);
+        at += 300;
+        at += (size_t)snprintf(body + at, sizeof body - at, "5 1.");
+        memset(body + at, '0', 200);
+        at += 200;
+        at += (size_t)snprintf(body + at, sizeof body - at, "e5\n");
+        write_text(path, body, at);
+        f = gb_open_read(path, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_read_floats(f, got, 2, &e), 2);
+            CHECK_DBL(got[0], 5.0f);
+            CHECK_DBL(got[1], 100000.0f);
+            gb_close(f, &e);
+        }
+
+        at = (size_t)snprintf(body, sizeof body, "%s1 ", head);
+        memset(body + at, '0', 400);
+        at += 400;
+        at += (size_t)snprintf(body + at, sizeof body - at, "5\n");
+        write_text(path, body, at);
+        f = gb_open_read(path, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_read_floats(f, got, 2, &e), -1);
+            CHECK_INT(e.code, GB_E_PARSE);
+            CHECK(strstr(gb_error_msg(&e), "ascii token at element 1 "
+                                           "exceeds 351 characters") != NULL);
+            gb_error_clear(&e);
+            gb_close(f, &e);
+        }
+    }
 }
 
 /* ---- the writer holds its own header to the reader's cap --------------- */

@@ -1643,7 +1643,7 @@ static ssize_t read_ascii(gb_file *f, float *buf, size_t n, gb_error *err)
     size_t i;
 
     for (i = 0; i < n; i++) {
-        char   tok[64];
+        char   tok[GB_NUM_MAX];
         size_t k = 0;
         int    c;
 
@@ -1665,8 +1665,18 @@ static ssize_t read_ascii(gb_file *f, float *buf, size_t n, gb_error *err)
             break;
         }
 
+        /* a token is read whole, with room for the longest the
+         * formatter writes; a longer one is refused, never cut, since
+         * the first 63 characters of 0...05 read as 0. */
         while (c != EOF && !isspace(c)) {
-            if (k + 1 < sizeof tok) tok[k++] = (char)c;
+            if (k + 1 == sizeof tok) {
+                f->epos += (int64_t)i;
+                return gb_error_set(err, GB_E_PARSE,
+                                    "ascii token at element %lld exceeds "
+                                    "%d characters, the cap",
+                                    (long long)f->epos, GB_NUM_MAX - 1);
+            }
+            tok[k++] = (char)c;
             c = src_getc(f);
         }
         tok[k] = '\0';
