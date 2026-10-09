@@ -1,14 +1,17 @@
 # gabbro
 
-Updated 2026-09-27 12:35 MDT
+Updated 2026-10-09 13:31 MDT
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
 **Status:** Phases 0 through 7 are complete: the C core, the
-python RSF implementation, 67 command-line tools each held to an
-independent reference (PocketFFT vendored for the spectral ones,
-no FFTW anywhere, ci-enforced), the flow engine (`gb plan / why /
+python RSF implementation, 67 command-line tools, 59 of them held
+to an independent reference and the eight that read, copy, convert,
+or draw (`in`, `cp`, `dd`, `disfil`, `convert`, `grey`, `wiggle`,
+`graph`) to round trips, goldens, and smoke checks (PocketFFT
+vendored for the spectral ones, no FFTW anywhere, ci-enforced), the
+flow engine (`gb plan / why /
 run / clean`, content-addressed rebuilds, provenance sidecars,
 `gb run --jobs N`, the pipeline DSL, `f.map` and `f.fetch`), the
 cluster (the sbatch, array, and srun executors, `gb status /

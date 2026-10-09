@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-09-26 10:52 MDT
+Updated 2026-10-09 13:31 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -173,6 +173,8 @@ Rules:
 
 - **The name appears literally nowhere else in the tree.** Not in `pyproject.toml`, not in a header guard, not in a docstring, not in a test. Everything is templated or generated. `scripts/rename_project.py` is the only rename mechanism, and `scripts/check_hardcoded_name.py` is a CI gate that fails if the literal string appears outside `meta/project.toml`, `docs/adr/`, and `CHANGELOG.md`.
 - **The brand theme is one SVG and one stylesheet.** If the committee prefers Riffle, or Moho, or something nobody has thought of, the change is: edit three lines, replace `hero.svg`, run the rename script, supersede `docs/adr/0001-name.md`. No code changes. No doc rewrites.
+  *Amended 2026-10-09 13:31 MDT: neither rule above holds yet. The name appears in 561 of 693 tracked files, `pyproject.toml` among them, and `scripts/check_hardcoded_name.py` passes through an allowlist (the python package, the tests, the docs, the examples, the workflows, and the root policy files), not the three locations named; `CHANGELOG.md` does not exist; and `scripts/rename_project.py` is still the phase 0 stub, which prints what it would replace and edits nothing. A rename is not an afternoon until that script does the substitution (the outside review of 2026-10-08).*
+
 - **`cli_prefix` is not required to be a prefix of `name`.** m8r's binaries are `sf*`; SU's are `su*`. Nobody is confused. The brand can be evocative while the prefix is two characters you are content to type two hundred times a day. If `gb` reads too much like gigabyte for the committee's taste, change it independently of the name.
 
 **Why this name, recorded now so it can be argued with later.** Gabbro is the coarse-grained plutonic rock of oceanic crust layer 3: a frozen magma chamber, Vp near 7 km/s, sitting above the Mohorovičić discontinuity. It is geologic without being a metaphor. It makes no claim about the software that a future feature can contradict. It has no meaningful trademark or package-name collision. It is two syllables, spellable on hearing, and searchable. It is not an island off the coast of Africa, does not begin with M, and does not compress to a numeronym, which matters for §1.5.
@@ -412,6 +414,8 @@ doc     = "Drop length-1 axes from the output."
 5. `docs/tools/window.md`.
 6. Bash/zsh completions.
 
+*Amended 2026-10-09 13:31 MDT: item 1 is not built. `scripts/codegen.py` emits the registry each tool's parameters are described in (`src/cli/tools.c`), which the shared parser `gbcli_parse` checks every argument against, unknown and badly typed ones refused; each tool then reads its values by hand (`gbcli_int` and its kin), its defaults typed a second time in C. Per-tool `_params.h` parsers and a `constraint` field stay deferred until a consumer wants one (ADR 0025, item 3). Items 2 to 6 are built as stated.*
+
 The `doc` strings are written by us. This is the mechanism that guarantees §3.1's prohibition on copying selfdoc prose is structurally enforced: there is nowhere to paste it.
 
 A tool may hand its work to the python package through the seam (`gbcli_python_tool`) when the algorithm is a translation whose value is in staying close to its source or is sparse linear algebra; such a tool is numpy-only at runtime, writes named outputs, and carries every gate a C tool carries.
@@ -424,6 +428,8 @@ Every tool accepts both:
 - **POSIX-style:** `gbwindow --n1 400 --j1 2 -i in.rsf -o out.rsf`
 
 Universal flags on every tool: `--help`, `--version`, `--describe`, `--dry-run`, `--verbose`, `--threads N`, `--seed N`.
+
+*Amended 2026-10-09 13:31 MDT: the universal options built are `input`, `output`, `out`, `help`, `version`, `describe`, `verbose`, `pack`, and `binary`. `--dry-run`, `--threads`, and `--seed` are not built: a tool refuses them as unknown; the thread count comes from `OMP_NUM_THREADS`, which the engine sets from `Resources.cpus` (ADR 0018), and a tool that draws random numbers takes its own `seed=` (`gbnoise`).*
 
 **Selfdoc behavior, preserved:** a tool invoked with no arguments and with stdin attached to a tty prints its usage and exits 1. This is the single most useful affordance in both m8r and SU and it is free. Discovery lives in `gb list`, `gb doc <tool>`, and `gb find <regex>` (which searches names, summaries, and parameter names across every tool). The *mechanism* behind all of it is generated from `tool.toml`, not scraped from comments. See §7.5.
 
@@ -770,6 +776,8 @@ gabbro/
 
   *Amended 2026-09-26 10:44 MDT: the test runs on a one-node slurm-wlm cluster installed on the runner, not a containerized one (ADR 0028, from `docs/phase-4-review.md` sect. 3.6 and 8.6).*
 
+  *Amended 2026-10-09 13:31 MDT: three items above are built otherwise. Hypothesis drives the property tests, but the suites are the project's own runners, which print a count and exit nonzero on a failure; pytest collects only the io and tools suites. There is no `@pytest.mark.parity`: parity against the reference binaries is a local script, never run in ci. There is no nightly valgrind run; ASAN and UBSAN run in ci.*
+
 ### 7.4 License enforcement in CI
 
 Hard gates. Merge blocked on failure.
@@ -851,6 +859,8 @@ expect = "n1=400 n2=50"
 9b. **No hardcoded name.** `scripts/check_hardcoded_name.py`: the project name literal appears only in `meta/project.toml`, `docs/adr/`, and `CHANGELOG.md`. Everything else templates it. This is what keeps the rename cheap (§2.4).
 9c. **Brand is swappable.** `scripts/check_brand.py`: a blank `hero.svg` and a one-character tagline still build a valid site (§7.6.4).
 10. **Prose provenance.** `scripts/check_no_m8r.py` extends to `docs/`, checking for phrasing lifted from m8r selfdoc or wiki. Documentation copying is a copyright violation exactly as source copying is, and it is the failure mode a careless agent is most likely to commit. See §3.1.
+
+*Amended 2026-10-09 13:31 MDT: of these gates, 8 is built as stated and 9b is built through an allowlist (§2.4's amendment). Gate 7 checks every tool's `summary`, `description`, `usage`, inputs, examples, and every parameter's `doc`, but not `references`, Doxygen blocks, or numpydoc docstrings; 36 of the 67 tools cite no reference. Gates 9 (link check), 9c (brand), and 10 (prose provenance) are not built: `scripts/check_no_m8r.py` skips `docs/` (`docs/phase-8-review.md`).*
 
 #### 7.5.4 The five layers of documentation
 
@@ -995,6 +1005,8 @@ PocketFFT integration, `fft1`/`fft3`, filtering, deconvolution, NMO/velocity ana
 
 **Exit:** ≥ 40 Tier 2 tools, each with an independent reference test. No FFTW anywhere in the link map (CI-enforced).
 
+*Amended 2026-10-09 13:31 MDT, recording the gate's ruling of 2026-09-07: the count was amended to the imaging deferral of 2026-09-06; 27 Tier 2 tools landed, with a registry of 52 (`docs/phase-5-review.md` sect. 8).*
+
 ### Phase 6: Formats and plotting
 
 `gabbro.io.segy` (rev 1 + rev 2), `gabbro.io.su`, `ChunkStore` on Zarr v3, `gbconvert`. `gabbro-plot` with `gbgrey`/`gbwiggle`/`gbgraph`.
@@ -1075,7 +1087,7 @@ Neither repo is scaffolded until this phase opens; their PyPI names stay reserve
 | Scope creep into 1000 tools | High | Medium | §5.4 tiers; Tier 3 lives in separate repos |
 | Nobody adopts it because it isn't m8r | High | Medium | RSF interop from day one; migration guide; ship the flow engine standalone, it is useful without the tools |
 | PocketFFT is slower than FFTW for our sizes | Low | Medium | Benchmark in Phase 5; VkFFT and MKL are drop-in alternatives |
-| Bespoke DAG engine becomes a second job | Medium | High | Cap it at 3k LOC. Delegate scheduling to Parsl. Kill it and adopt Snakemake if the Phase 3 exit criterion slips twice. |
+| Bespoke DAG engine becomes a second job | Medium | High | Cap it at 3k LOC. Delegate scheduling to Parsl. Kill it and adopt Snakemake if the Phase 3 exit criterion slips twice. (Amended 2026-10-09: ADR 0008 retired the line count as a trigger on 2026-09-25, at about 4k lines; any false negative found by anyone reopens the decision instead, and the review of 2026-10-08 found two.) |
 | Name is overturned after publication and the rename is expensive | Medium | Medium | §2.4: one constant, one SVG, one stylesheet, CI gate 9b. Cost of a rename is one afternoon by construction. |
 | A Madagascar-adjacent name (Mauritius, m7s, a lemur) reinstates the derivative inference | Medium, it keeps coming up | High | §2.4 rejection recorded in ADR 0001; §1.5; counsel review |
 | Trademark or "you copied us" complaint | Low | Medium | §1.5 naming, `PROVENANCE.md`, DCO log, counsel review before 1.0 |

@@ -125,7 +125,7 @@ python3 -B scripts/codegen.py --check
 python3 -B scripts/check_provenance.py
 python3 -B scripts/check_no_m8r.py
 python3 -B scripts/check_hardcoded_name.py
-GB_SLURM_PARTITION=geop GB_SLURM_ACCOUNT=2506251314 \
+GB_SLURM_PARTITION=geop GB_SLURM_ACCOUNT=<account> \
 python3 -B tests/flow/test_slurm_real.py --build build-make \
     --workdir /beegfs/scratch/$USER/gb-real       # a real queue
 make crosscheck CORPUS=~/dispersion_picker      # workstation-only
