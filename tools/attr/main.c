@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -109,44 +109,72 @@ static double st_var(const stats *s)
     return ss / (double)(s->n - 1);
 }
 
+/* one element past the header's count, read only to see whether the
+ * stream has one: 1, 0, or -1. */
+static ssize_t read_one(gb_file *f, gb_format fmt, gb_error *err)
+{
+    gb_complex c;
+    int32_t    k;
+    uint8_t    u;
+    float      x;
+
+    if (fmt == GB_NATIVE_COMPLEX) return gb_read_complex(f, &c, 1, err);
+    if (fmt == GB_NATIVE_INT)     return gb_read_ints(f, &k, 1, err);
+    if (fmt == GB_NATIVE_UCHAR)   return gb_read_uchars(f, &u, 1, err);
+    return gb_read_floats(f, &x, 1, err);
+}
+
 static int collect(gb_file *f, stats *s, gb_error *err)
 {
-    gb_format fmt = gb_format_get(f);
+    gb_format fmt  = gb_format_get(f);
+    int64_t   left = gb_size(f);
+    ssize_t   more;
 
     stats_init(s, fmt == GB_NATIVE_COMPLEX);
 
-    for (;;) {
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream and a long one are both
+     * found here, and neither is reported as if it were whole. */
+    while (left > 0) {
+        size_t  want = left > CHUNK ? CHUNK : (size_t)left;
         ssize_t got;
         ssize_t i;
 
         if (fmt == GB_NATIVE_COMPLEX) {
             gb_complex buf[CHUNK];
 
-            got = gb_read_complex(f, buf, CHUNK, err);
+            got = gb_read_complex(f, buf, want, err);
             if (got < 0) return -1;
             for (i = 0; i < got; i++)
                 feed_complex(s, (double)buf[i].re, (double)buf[i].im);
         } else if (fmt == GB_NATIVE_INT) {
             int32_t buf[CHUNK];
 
-            got = gb_read_ints(f, buf, CHUNK, err);
+            got = gb_read_ints(f, buf, want, err);
             if (got < 0) return -1;
             for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
         } else if (fmt == GB_NATIVE_UCHAR) {
             uint8_t buf[CHUNK];
 
-            got = gb_read_uchars(f, buf, CHUNK, err);
+            got = gb_read_uchars(f, buf, want, err);
             if (got < 0) return -1;
             for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
         } else {
             float buf[CHUNK];
 
-            got = gb_read_floats(f, buf, CHUNK, err);
+            got = gb_read_floats(f, buf, want, err);
             if (got < 0) return -1;
             for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
         }
-        if (got == 0) break;
+        if ((size_t)got < want)
+            return gb_error_set(err, GB_E_FORMAT, "the input ended early");
+        left -= got;
     }
+    more = read_one(f, fmt, err);
+    if (more < 0) return -1;
+    if (more > 0)
+        return gb_error_set(err, GB_E_FORMAT,
+                            "the input holds more than the header declares");
     return 0;
 }
 

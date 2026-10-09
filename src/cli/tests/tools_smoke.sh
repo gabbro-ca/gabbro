@@ -390,6 +390,22 @@ check "dd through a redirect exits nonzero on a short pipe" "1" \
     "$(cat "$WORK/rz_short.rsf" | "$GB"dd type=int > "$WORK/rz_redir.rsf" 2>/dev/null; echo $?)"
 check "and leaves nothing" "absent" \
     "$(test -e "$WORK/rz_redir.rsf" && echo present || echo absent)"
+# attr and disfil read until zero too: gbspike n1=1000 | head -c 2000
+# | gbattr want=total printed 470 and exited 0. a short or long pipe
+# is refused, and attr prints no statistic from it.
+"$GB"spike n1=1000 | head -c 2000 > "$WORK/rz_head.rsf"
+check "attr refuses a short pipe, printing no total" "1 1 " \
+    "$(cat "$WORK/rz_head.rsf" | "$GB"attr want=total 2>"$WORK/rz.err" >"$WORK/rz.out"; echo $?) $(grep -c '^attr: the input ended early$' "$WORK/rz.err") $(cat "$WORK/rz.out")"
+check "attr refuses a long pipe" "1 1" \
+    "$(cat "$WORK/rz_long.rsf" | "$GB"attr want=total 2>"$WORK/rz.err" >/dev/null; echo $?) $(grep -c 'holds more than the header declares' "$WORK/rz.err")"
+check "disfil refuses a short pipe" "1 1" \
+    "$(cat "$WORK/rz_head.rsf" | "$GB"disfil 2>"$WORK/rz.err" >/dev/null; echo $?) $(grep -c '^disfil: the input ended early$' "$WORK/rz.err")"
+check "disfil refuses a long pipe" "1 1" \
+    "$(cat "$WORK/rz_long.rsf" | "$GB"disfil 2>"$WORK/rz.err" >/dev/null; echo $?) $(grep -c 'holds more than the header declares' "$WORK/rz.err")"
+check "disfil count= stops before a short pipe ends" "0" \
+    "$(cat "$WORK/rz_head.rsf" | "$GB"disfil count=10 >/dev/null 2>&1; echo $?)"
+check "attr and disfil still read a whole pipe" "64 13" \
+    "$(cat "$WORK/rz_full.rsf" | "$GB"attr want=total) $(cat "$WORK/rz_full.rsf" | "$GB"disfil | wc -l | tr -d ' ')"
 
 # the tools that read the whole cube before the first output byte
 # (the internal review of 2026-09-26, T10; ruling 5) now stream. each

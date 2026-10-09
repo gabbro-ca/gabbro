@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -84,6 +84,21 @@ static void put_complex(writer *w, float re, float im)
     end_value(w);
 }
 
+/* one element past the header's count, read only to see whether the
+ * stream has one: 1, 0, or -1. */
+static ssize_t read_one(gb_file *f, gb_format fmt, gb_error *err)
+{
+    gb_complex c;
+    int32_t    k;
+    uint8_t    u;
+    float      x;
+
+    if (fmt == GB_NATIVE_COMPLEX) return gb_read_complex(f, &c, 1, err);
+    if (fmt == GB_NATIVE_INT)     return gb_read_ints(f, &k, 1, err);
+    if (fmt == GB_NATIVE_UCHAR)   return gb_read_uchars(f, &u, 1, err);
+    return gb_read_floats(f, &x, 1, err);
+}
+
 int gb_tool_disfil(int argc, char **argv)
 {
     gb_args   a;
@@ -92,7 +107,10 @@ int gb_tool_disfil(int argc, char **argv)
     gb_format fmt;
     writer    w;
     int64_t   limit;
-    int       rc = 0;
+    int64_t   left;
+    int       whole;
+    int       ended = 0;
+    int       rc    = 0;
 
     gb_error_clear(&e);
     if (gbcli_parse(&a, gb_tool_find("disfil"), argc, argv, &e) != 0) {
@@ -142,51 +160,63 @@ int gb_tool_disfil(int argc, char **argv)
         return 1;
     }
 
-    for (;;) {
+    /* the count is the header's, not the stream's: a pipe cannot be
+     * measured at open, so a short stream is found here, after what
+     * arrived is printed, and refused; so is a long one, unless count=
+     * ended the listing first. */
+    left = gb_size(f);
+    if (limit > 0 && limit < left) left = limit;
+    whole = left == gb_size(f);
+    while (left > 0) {
+        size_t  want = left > CHUNK ? CHUNK : (size_t)left;
         ssize_t got;
         ssize_t i;
 
         if (fmt == GB_NATIVE_COMPLEX) {
             gb_complex buf[CHUNK];
 
-            got = gb_read_complex(f, buf, CHUNK, &e);
+            got = gb_read_complex(f, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
-            for (i = 0; i < got; i++) {
-                if (limit > 0 && w.pos >= limit) break;
-                put_complex(&w, buf[i].re, buf[i].im);
-            }
+            for (i = 0; i < got; i++) put_complex(&w, buf[i].re, buf[i].im);
         } else if (fmt == GB_NATIVE_INT) {
             int32_t buf[CHUNK];
 
-            got = gb_read_ints(f, buf, CHUNK, &e);
+            got = gb_read_ints(f, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
-            for (i = 0; i < got; i++) {
-                if (limit > 0 && w.pos >= limit) break;
-                put_int(&w, (long long)buf[i]);
-            }
+            for (i = 0; i < got; i++) put_int(&w, (long long)buf[i]);
         } else if (fmt == GB_NATIVE_UCHAR) {
             uint8_t buf[CHUNK];
 
-            got = gb_read_uchars(f, buf, CHUNK, &e);
+            got = gb_read_uchars(f, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
-            for (i = 0; i < got; i++) {
-                if (limit > 0 && w.pos >= limit) break;
-                put_int(&w, (long long)buf[i]);
-            }
+            for (i = 0; i < got; i++) put_int(&w, (long long)buf[i]);
         } else {
             float buf[CHUNK];
 
-            got = gb_read_floats(f, buf, CHUNK, &e);
+            got = gb_read_floats(f, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
-            for (i = 0; i < got; i++) {
-                if (limit > 0 && w.pos >= limit) break;
-                put_float(&w, buf[i]);
-            }
+            for (i = 0; i < got; i++) put_float(&w, buf[i]);
         }
-        if (got == 0 || (limit > 0 && w.pos >= limit)) break;
+        if ((size_t)got < want) { ended = 1; break; }
+        left -= got;
     }
 
     if (w.col != 0) fputc('\n', stdout);
+    if (rc == 0 && ended) {
+        fflush(stdout);
+        fprintf(stderr, "disfil: the input ended early\n");
+        rc = 1;
+    } else if (rc == 0 && whole) {
+        ssize_t more = read_one(f, fmt, &e);
+
+        if (more < 0) {
+            rc = gbcli_fail("disfil", &e);
+        } else if (more > 0) {
+            fflush(stdout);
+            fprintf(stderr, "disfil: the input holds more than the header declares\n");
+            rc = 1;
+        }
+    }
 
     gb_close(f, &e);
     gbcli_free(&a);
