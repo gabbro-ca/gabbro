@@ -898,11 +898,15 @@ def main(argv=None):
     ## the same trust set f.fetch fills, so the two stories agree.
     into = flow.trusted_stat if args.trust_by == 'stat' else flow.trusted
     ## each hit in every spelling a task may give it: ./raw.rsf,
-    ## raw.rsf, and its absolute path name one file (review 2026-10-08).
+    ## raw.rsf, and its absolute path name one file (review 2026-10-08),
+    ## through a symlinked directory too (macOS's /var is /private/var,
+    ## and the working directory comes back resolved).
     for pat in args.trust_inputs:
         for hit in glob.glob(pat):
+            real = os.path.realpath(hit)
             into.update({normpath(hit), normpath(os.path.relpath(hit)),
-                         os.path.abspath(hit)})
+                         os.path.abspath(hit), real,
+                         normpath(os.path.relpath(real))})
     try:
         return args.fn(flow, args)
     except FlowError as exc:
