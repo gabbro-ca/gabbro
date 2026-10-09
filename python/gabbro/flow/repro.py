@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -46,7 +47,8 @@ Per target the recorded sidecar and the fresh one are compared:
 reproduced when the output digests agree, differs otherwise, naming
 the half that moved and the key part that drifted, or, when nothing
 drifted, the sentence that matters most: same key, different bytes,
-the computation is nondeterministic. not recorded when there is no
+the computation is nondeterministic or reads something its key does
+not hold. not recorded when there is no
 sidecar to hold the rerun to. Stdlib only (ADR 0008).
 '''
 import argparse
@@ -794,7 +796,9 @@ class _Court:
         elif rec.get('key') == new.get('key'):
             row['nondeterministic'] = True
             row['notes'].append('same key, different bytes: the computation '
-                                'is nondeterministic')
+                                'is nondeterministic, or it reads something '
+                                'its key does not hold (a file not among its '
+                                'inputs, code the key does not reach)')
         elif not drift and not ups:
             row['nondeterministic'] = True
             row['notes'].append('same computation, different bytes: the '

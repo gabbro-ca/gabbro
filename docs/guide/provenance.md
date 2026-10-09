@@ -1,6 +1,6 @@
 # Provenance and `gb repro`
 
-Updated 2026-09-27 10:51 MDT
+Updated 2026-10-09 12:53 MDT
 
 This page explains what the engine records about every output and
 why, how that record is read back by `gb lineage` and amended by `gb
@@ -576,7 +576,9 @@ A `differs` line names what moved, by the `+` split of the digest
 the packed file; or the layout, split in one and packed in the other),
 then the cause. When the key did not move, the
 cause is the sentence that matters most, `same key, different bytes:
-the computation is nondeterministic`. Otherwise it is the parts of the
+the computation is nondeterministic, or it reads something its key
+does not hold`: a file it was not given as an input, or code the key
+does not reach. Otherwise it is the parts of the
 key that drifted between the record and now: `tool_id` or `tool_hash`,
 a parameter by name and stage with both values, a raw input changed on
 disk, `env`, or `engine_version`. A difference inherited from upstream
