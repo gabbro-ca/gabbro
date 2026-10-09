@@ -1462,6 +1462,13 @@ check "and the registry's tool list is not empty" "yes" \
 # a missing file is an error, not a silent empty report.
 check "missing input exits 1" "1" \
     "$("$GB"in "$WORK/nope.rsf" > /dev/null 2>&1; echo $?)"
+# the first refusal a newcomer meets is printed whole: with the path
+# ahead of the advice, a long output name cut it at the error cap,
+# mid-word ("...next to the heade").
+long_name=$(awk 'BEGIN { for (i = 0; i < 104; i++) printf "o"; printf ".rsf" }')
+check "the refusal without GB_DATAPATH is printed whole" \
+    "spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it beside '$long_name')" \
+    "$(cd "$WORK" && env -u GB_DATAPATH "$GB"spike n1=4 "$long_name" 2>&1 >/dev/null)"
 
 # an open-parameter tool says so in --describe: the flow engine's
 # plan-time validation reads this to defer undeclared keys to the

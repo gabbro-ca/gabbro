@@ -1260,12 +1260,15 @@ static int plan_binary(gb_file *f, const char *path, gb_error *err)
 
     if (g_layout == GB_LAYOUT_BESIDE) return plan_beside(f, path, err);
     root = getenv("GB_DATAPATH");
+    /* the output's path comes last, as in the short-binary refusal: a
+     * message cut at its cap loses only the end of a path, never the
+     * advice a newcomer needs. */
     if (root == NULL || root[0] == '\0')
         return gb_error_set(err, GB_E_USAGE,
-                            "no GB_DATAPATH for the binary of '%s': set "
-                            "GB_DATAPATH to a scratch directory, or pack=y "
-                            "for one self-contained file (binary=beside "
-                            "puts it next to the header)", path);
+                            "no GB_DATAPATH for the binary: set GB_DATAPATH "
+                            "to a scratch directory, or pack=y for one "
+                            "self-contained file (binary=beside puts it "
+                            "beside '%s')", path);
     if (root[0] != '/')
         return gb_error_set(err, GB_E_USAGE,
                             "GB_DATAPATH must be an absolute path, not '%s'",

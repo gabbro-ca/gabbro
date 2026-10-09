@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-09-26 11:37 MDT
+Updated 2026-10-09 04:00 MDT
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -631,7 +631,7 @@ env -u GB_DATAPATH gbspike n1=4 n2=2 out=nowhere.rsf
 
 <!-- expect -->
 ```text
-spike: no GB_DATAPATH for the binary of 'nowhere.rsf': set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it next to the header)
+spike: no GB_DATAPATH for the binary: set GB_DATAPATH to a scratch directory, or pack=y for one self-contained file (binary=beside puts it beside 'nowhere.rsf')
 ```
 
 `GB_DATAPATH` is a scratch directory of our own, set once in the
