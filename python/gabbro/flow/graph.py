@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -43,13 +43,17 @@ inputs do not exist yet in the form they will have. This is what lets
 it.
 '''
 import difflib
+import dis
 import functools
 import glob as globmod
+import importlib
+import importlib.util
 import inspect
 import json
 import platform
 import os
 import re
+import sys
 import sysconfig
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -267,20 +271,209 @@ def _fold(name, val, h, code, root=None, home=None):
     h.update(f'{name}={json.dumps(c, sort_keys=True)}\0'.encode())
 
 
+## names that read an attribute the code does not spell (review
+## 2026-10-08): a function that uses one reaches any attribute of a
+## module it names, so a module of the flow's code it reaches is
+## hashed whole and every function and class defined there followed.
+_DYNAMIC = frozenset(('getattr', 'vars', '__dict__', '__getattribute__',
+                      'attrgetter', 'methodcaller', 'globals',
+                      'import_module', '__import__'))
+
+
+def _codes(code):
+    '''a code object and every code object nested in it.'''
+    yield code
+    for c in code.co_consts:
+        if hasattr(c, 'co_code'):
+            yield from _codes(c)
+
+
+def _const_of(ins):
+    '''the constant an instruction loads, or _MISSING.'''
+    if ins.opname in ('LOAD_CONST', 'LOAD_SMALL_INT'):
+        return ins.argval
+    return _MISSING
+
+
+def _imports_in(code):
+    '''(name, level, fromlist) for every import statement in a code
+    object and the code nested in it: the two constants an import
+    loads before IMPORT_NAME are its level and its fromlist.'''
+    out = []
+    for c in _codes(code):
+        prev = []
+        for ins in dis.get_instructions(c):
+            if ins.opname == 'IMPORT_NAME':
+                level = _const_of(prev[0]) if len(prev) == 2 else 0
+                names = _const_of(prev[1]) if len(prev) == 2 else None
+                out.append((ins.argval,
+                            level if isinstance(level, int) else 0,
+                            names if isinstance(names, tuple) else ()))
+            prev = (prev + [ins])[-2:]
+    return out
+
+
+def _import_target(full, anchor):
+    '''(module, origin) for a module an import statement in walked code
+    names: from sys.modules, or found as the code would find it here
+    and, failing that, from the directory of the file that holds the
+    code, which is where a flow's own module sits. a module of the
+    environment is found and not imported, (None, its origin, '' for
+    a builtin); one that cannot be found is (None, None).'''
+    mod = sys.modules.get(full)
+    if mod is not None:
+        return mod, getattr(mod, '__file__', None)
+    added = False
+    try:
+        try:
+            spec = importlib.util.find_spec(full)
+        except (ImportError, ValueError):
+            spec = None
+        if spec is None and anchor and anchor not in sys.path:
+            sys.path.insert(0, anchor)
+            added = True
+            importlib.invalidate_caches()
+            try:
+                spec = importlib.util.find_spec(full)
+            except (ImportError, ValueError):
+                spec = None
+        if spec is None:
+            return None, None
+        origin = (spec.origin or '') if spec.has_location else ''
+        if in_environment(origin):
+            return None, origin
+        try:
+            return importlib.import_module(full), origin
+        except Exception:                                     # noqa: BLE001
+            return None, origin
+    finally:
+        if added:
+            sys.path.remove(anchor)
+
+
+def _fold_whole(mod, mfile, h, root, out):
+    '''a module of the flow's code reached by a function that reads
+    attributes it does not spell: its source text, named as
+    _source_name names a file, and every function and class defined
+    in it, to follow.'''
+    try:
+        src = inspect.getsource(mod)
+    except (OSError, TypeError):
+        return
+    fp   = Path(mfile).resolve()
+    name = (str(fp.relative_to(root)) if fp.parent == root
+            or root in fp.parents else f'module {mod.__name__}')
+    h.update(f'{name}\0{src}\0'.encode())
+    for _attr, v in sorted(vars(mod).items()):
+        if _is_code(v) and getattr(v, '__module__', None) == mod.__name__:
+            out.append(v)
+
+
+def _walk_module(label, mod, names, ctx, seen):
+    '''a module a function reaches, looked into for the attributes the
+    same code loads, so `steps.helper()` is followed like a bare
+    `helper()`, `steps.SCALE` folded like a bare `SCALE`, and
+    `pkg.mod.f()` walked through the submodule; a module of the
+    environment keeps its attributes, and its file joins `skipped`.
+
+    Args:
+        label : the name the digest gives the module's attributes
+        mod   : the module
+        names : every name the function's code loads
+        ctx   : (h, root, code, skipped, out, whole), the walk's state
+        seen  : ids of the modules this function has walked
+
+    Returns:
+        None; the code to follow is appended to ctx's out
+    '''
+    if id(mod) in seen:
+        return
+    seen.add(id(mod))
+    h, root, code, skipped, out, whole = ctx
+    mfile  = getattr(mod, '__file__', None)
+    inside = not in_environment(mfile)
+    if mfile and not inside:
+        skipped.add(str(Path(mfile).resolve()))
+    for attr in sorted(names):
+        v = getattr(mod, attr, _MISSING)
+        if v is _MISSING:
+            continue
+        if _is_code(v):
+            out.append(v)
+        elif inspect.ismodule(v):
+            if not in_environment(getattr(v, '__file__', None)):
+                _walk_module(f'{label}.{attr}', v, names, ctx, seen)
+        elif inside:
+            _fold(f'{label}.{attr}', v, h, code, root,
+                  _home(mod.__name__, mfile))
+    if whole and inside and mfile:
+        _fold_whole(mod, mfile, h, root, out)
+
+
+def _walk_imports(fn, names, ctx, seen):
+    '''the modules a function imports in its own body, which are not
+    in its globals (review 2026-10-08): each is walked as a module it
+    names is, and what `from m import x` binds is followed or folded
+    as a global would be. a module that cannot be found when planning
+    is named in the digest and in `skipped`.'''
+    h, root, code, skipped, out, _whole = ctx
+    pkg    = fn.__globals__.get('__package__') or ''
+    anchor = fn.__globals__.get('__file__')
+    anchor = str(Path(anchor).resolve().parent) if anchor else None
+    for name, level, fromlist in _imports_in(fn.__code__):
+        try:
+            full = (importlib.util.resolve_name('.' * level + name, pkg)
+                    if level else name)
+        except (ImportError, ValueError):
+            full = None
+        mod, origin = (_import_target(full, anchor) if full
+                       else (None, None))
+        if mod is None:
+            if origin and os.path.isfile(origin):
+                skipped.add(str(Path(origin).resolve()))
+            elif origin is None:
+                h.update(f'import {full or name} unresolved\0'.encode())
+                skipped.add(f'{full or name} (not importable when '
+                            f'planning)')
+            continue
+        _walk_module(full, mod, names, ctx, seen)
+        if not fromlist and '.' in full:
+            top = sys.modules.get(full.split('.')[0])
+            if top is not None:
+                _walk_module(top.__name__, top, names, ctx, seen)
+        inside = not in_environment(getattr(mod, '__file__', None))
+        for item in fromlist:
+            if item == '*':
+                continue
+            v = getattr(mod, item, _MISSING)
+            if v is _MISSING:
+                v = _import_target(f'{full}.{item}', anchor)[0] or _MISSING
+            if v is _MISSING:
+                continue
+            if _is_code(v):
+                out.append(v)
+            elif inspect.ismodule(v):
+                _walk_module(f'{full}.{item}', v, names, ctx, seen)
+            elif inside:
+                _fold(f'{full}.{item}', v, h, code, root,
+                      _home(mod.__name__, getattr(mod, '__file__', None)))
+
+
 def _reached(fn, h, root, code, skipped):
     '''what a function reaches by name: the functions and classes
     to follow, in a stable order, with every value it names folded
     into the digest as it goes (code inside a value, a dispatch
-    table say, goes to the walk through `code`). a module it names
-    is looked into for the attributes the same code loads, so
-    `steps.helper()` is followed like a bare `helper()` and
-    `steps.SCALE` folded like a bare `SCALE`; a module of the
-    environment keeps its attributes, and its file joins `skipped`.'''
+    table say, goes to the walk through `code`). a module it names,
+    or imports in its own body, is walked by _walk_module; a function
+    that reads attributes it does not spell (getattr and its kin)
+    takes the modules of the flow's code it reaches whole.'''
     names   = _co_names(fn.__code__)
     scope   = dict(fn.__globals__)
     scope.update(_closure_values(fn))
     home    = _home(fn.__module__, fn.__globals__.get('__file__'))
     out     = []
+    seen    = set()
+    ctx     = (h, root, code, skipped, out, not _DYNAMIC.isdisjoint(names))
     for name in sorted(names):
         if name not in scope:
             continue
@@ -288,21 +481,10 @@ def _reached(fn, h, root, code, skipped):
         if _is_code(val):
             out.append(val)
         elif inspect.ismodule(val):
-            mfile  = getattr(val, '__file__', None)
-            inside = not in_environment(mfile)
-            if mfile and not inside:
-                skipped.add(str(Path(mfile).resolve()))
-            for attr in sorted(names):
-                v = getattr(val, attr, _MISSING)
-                if v is _MISSING:
-                    continue
-                if _is_code(v):
-                    out.append(v)
-                elif inside and not inspect.ismodule(v):
-                    _fold(f'{name}.{attr}', v, h, code, root,
-                          _home(val.__name__, mfile))
+            _walk_module(name, val, names, ctx, seen)
         else:
             _fold(name, val, h, code, root, home)
+    _walk_imports(fn, names, ctx, seen)
     ## popped from the end: reverse so the walk reads in name order
     out.reverse()
     return out
