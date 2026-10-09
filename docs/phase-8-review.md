@@ -1,6 +1,6 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-10-09 13:31 MDT
+Updated 2026-10-09 15:25 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
@@ -95,11 +95,10 @@ map within tolerance of the synthetic's known curve from 0.5 to 5 Hz,
 and held on three seeds. The WA DNR data carries its DOI in October
 2026, and the example's `README.md` takes it then.
 
-*Corrected 2026-10-09 13:31 MDT: the chain in ci runs on a synthetic dataset shaped
-like the WA DNR array, not on open data. The real data is not yet
-open: redistribution is to be confirmed with the principal
-investigator (`docs/design/wa-dnr-reproduction.md` sect. 3), and its
-DOI is planned for October 2026, not issued.*
+*Corrected 2026-10-09 15:25 MDT: the chain in ci runs on a synthetic dataset shaped
+like the WA DNR array, not on open data. The real data will be public
+as soon as its links are up (the maintainer, as principal
+investigator, 2026-10-09).*
 
 ## 4. What had to be repaired along the way
 

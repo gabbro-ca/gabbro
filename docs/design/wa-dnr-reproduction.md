@@ -78,6 +78,9 @@ package. So:
   to release the data or a subset; the II.COCO and II.KAPI GSN pair
   remains the open example until then.
 
+*Settled 2026-10-09 15:25 MDT by the maintainer, as principal investigator: the
+data will be public as soon as its links are up.*
+
 The package's own software is GPL and Madagascar-derived; nothing
 of it crosses, and gabbro's reproduction is a fresh flow calling
 gabbro tools, which is the point of the exercise.

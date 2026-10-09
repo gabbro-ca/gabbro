@@ -79,11 +79,10 @@ tasks, and it ran end to end to a velocity map. **The WA DNR data is
 open and carries a DOI in October 2026**, which is what let phase 7
 close; that DOI is what makes this example citable and nightly-able.
 
-*Corrected 2026-10-09 13:31 MDT: the data is not yet open. Redistribution beyond
-the contracted parties is to be confirmed with the principal
-investigator (`docs/design/wa-dnr-reproduction.md` sect. 3), and the
-DOI is planned for October 2026, not issued. Phase 7 closed on a real
-dataset, the amended exit (ADR 0047).*
+*Corrected 2026-10-09 15:25 MDT: the data is not yet public. It will be public as
+soon as its links are up (the maintainer, as principal investigator,
+2026-10-09; `docs/design/wa-dnr-reproduction.md` sect. 3). Phase 7
+closed on a real dataset, the amended exit (ADR 0047).*
 
 Two things it needs: a small subset that runs in ci minutes rather
 than cluster hours, and the DOI in its `README.md` once it lands.
