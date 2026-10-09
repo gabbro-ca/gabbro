@@ -175,12 +175,29 @@ def _decode(raw):
         return raw.decode('latin-1')
 
 
-def _split(raw):
-    '''header text and the binary offset, when the binary is inline.'''
-    idx = raw.find(SEPARATOR)
-    if idx < 0:
-        return _decode(raw), None
-    return _decode(raw[:idx]), idx + len(SEPARATOR)
+def _read_header(path):
+    '''header text and the binary offset, when the binary is inline,
+    read from the front of the file only as far as the separator
+    (review 2026-10-08): opening a packed file costs its header, not
+    its size. a header that runs past the cap with no separator in it
+    is refused there, without reading on to find where it ends.'''
+    raw = bytearray()
+    sep = len(SEPARATOR)
+    with builtins.open(path, 'rb') as fh:
+        while True:
+            chunk = fh.read(1 << 16)    # [bytes] one read of the header
+            start = max(0, len(raw) - sep + 1)
+            raw  += chunk
+            idx   = raw.find(SEPARATOR, start)
+            if idx >= 0:
+                _cap_guard(path, raw, idx + sep)
+                return _decode(bytes(raw[:idx])), idx + sep
+            if not chunk:
+                _cap_guard(path, raw, None)
+                return _decode(bytes(raw)), None
+            if len(raw) > HEADER_MAX:
+                raise RsfError(f'{path}: the header runs past {HEADER_MAX} '
+                               f'bytes, the 1 MiB cap the readers share')
 
 
 def _cap_guard(path, raw, inline):
@@ -217,9 +234,7 @@ def _num(text, default):
 class RsfFile:
     def __init__(self, path):
         self.path = Path(path)
-        raw = self.path.read_bytes()
-        text, inline = _split(raw)
-        _cap_guard(path, raw, inline)
+        text, inline = _read_header(self.path)
 
         self.header = parse_header(text)
         self._text = text
@@ -378,8 +393,18 @@ class RsfFile:
         return self.array[key]
 
     def __array__(self, dtype=None, copy=None):
+        '''numpy's array protocol: the read-only map itself unless a
+        dtype or copy=True asks for new memory, which is then
+        writable; copy=False refuses a conversion that would copy.'''
         a = self.array
-        return a if dtype is None else a.astype(dtype)
+        if dtype is not None and np.dtype(dtype) != a.dtype:
+            if copy is False:
+                raise ValueError(f'{self.path}: reading {a.dtype} as '
+                                 f'{np.dtype(dtype)} needs a copy')
+            return a.astype(dtype)
+        if copy:
+            return np.array(a, copy=True)
+        return a
 
     def close(self):
         arr = self._array
