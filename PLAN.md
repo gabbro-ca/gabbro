@@ -227,6 +227,7 @@ Expected outcome: we vendor almost nothing. SU's value to us is as a *specificat
 
 Every source file, no exceptions:
 
+<!-- REUSE-IgnoreStart -->
 ```c
 /* SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -236,6 +237,7 @@ Every source file, no exceptions:
  *            filters: Geophysics, 67, 1946-1960.
  */
 ```
+<!-- REUSE-IgnoreEnd -->
 
 `Provenance:` is one of exactly:
 - `original work.`

@@ -209,9 +209,11 @@ def body_lines(purpose, written, updated, provenance, extra=(),
         out.append(f'Updated {updated}.')
     out += ['', f'Copyright {written.split()[-1]} {HOLDER}', '']
     out += NOTICE.splitlines()
+    ## REUSE-IgnoreStart
     out += ['', f'SPDX-License-Identifier: {LICENSE}',
             f'SPDX-FileCopyrightText: {written.split()[-1]} {HOLDER}',
             f'Provenance: {provenance}']
+    ## REUSE-IgnoreEnd
     out += list(extra)
     return out
 

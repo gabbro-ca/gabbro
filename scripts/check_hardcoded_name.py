@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -46,6 +46,8 @@ allow_files = {
     'pyproject.toml',          # the packaging manifest names the distribution
     'README.md',               # phase 0: root readme is not yet templated
     'NOTICE',                  # phase 0: not yet templated
+    'AUTHORS',                 # names the copyright holders (ADR 0067)
+    'REUSE.toml',              # the licence record names paths and holders
     'CONTRIBUTING.md',         # phase 0: not yet templated
     'CLEANROOM.md',            # phase 0: not yet templated
     'PROVENANCE.md',           # phase 0: not yet templated

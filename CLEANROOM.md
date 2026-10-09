@@ -52,12 +52,14 @@ You MUST NOT:
 
 Every source file, no exceptions:
 
+<!-- REUSE-IgnoreStart -->
 ```
 SPDX-License-Identifier: Apache-2.0
 SPDX-FileCopyrightText: <year> The gabbro authors
 Provenance: <one of the three forms below>
 Algorithm:  <paper citation, if applicable>
 ```
+<!-- REUSE-IgnoreEnd -->
 
 Documentation files (Markdown under `docs/`, plus `PLAN.md`, `README.md`,
 `CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`, `PROVENANCE.md`) are
