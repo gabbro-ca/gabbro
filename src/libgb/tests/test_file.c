@@ -1443,6 +1443,65 @@ static void check_stream_path_recovery(void)
     }
 }
 
+/* a packed stream entered partway, as `{ read -r x; gbdisfil; } <
+ * file.rsf` enters it: the binary's offset is counted in the stream,
+ * from its start, not from where this reader began, or the size
+ * guard counts the skipped line as binary and a seek lands short. */
+static void check_packed_entered_partway(void)
+{
+    static const char hdr[] =
+        "JUNKLINE\n"
+        "n1=4\nesize=4\ndata_format=\"native_float\"\nin=\"stdin\"\n\n"
+        "\x0c\x0c\x04";
+    const char *path = scratch("partway.rsf");
+    float       v[4] = { 1.5f, -2.5f, 3.25f, 4.0f };
+    float       got[4];
+    gb_error    e;
+    gb_file    *f;
+    FILE       *fp;
+    int         saved;
+
+    gb_error_clear(&e);
+    fp = fopen(path, "wb");
+    CHECK_NOT_NULL(fp);
+    if (fp == NULL) return;
+    fwrite(hdr, 1, sizeof hdr - 1, fp);
+    fwrite(v, sizeof v, 1, fp);
+    fclose(fp);
+
+    saved = dup(fileno(stdin));
+    CHECK(saved >= 0);
+    fp = freopen(path, "rb", stdin);
+    CHECK_NOT_NULL(fp);
+    if (fp != NULL) {
+        int fd = fileno(stdin);
+
+        /* step the descriptor past the first line, as a shell's read
+         * does, and leave the stdio buffer empty. */
+        CHECK_INT(lseek(fd, 9, SEEK_SET), 9);
+        f = gb_open_read(NULL, &e);
+        CHECK_NOT_NULL(f);
+        if (f != NULL) {
+            CHECK_INT(gb_binary_offset(f), (long long)sizeof hdr - 1);
+            CHECK_INT(gb_binary_bytes(f), 16);
+            CHECK_INT(gb_read_floats(f, got, 4, &e), 4);
+            CHECK(memcmp(got, v, sizeof v) == 0);
+            CHECK_INT(gb_seek(f, 2, GB_SEEK_SET, &e), 0);
+            CHECK_INT(gb_read_floats(f, got, 1, &e), 1);
+            CHECK(got[0] == v[2]);
+            CHECK_INT(gb_close(f, &e), 0);
+        } else {
+            GBT_LOG("partway open failed: %s", gb_error_msg(&e));
+        }
+    }
+
+    if (saved >= 0) {
+        dup2(saved, fileno(stdin));
+        close(saved);
+        clearerr(stdin);
+    }
+}
+
 static void check_history(const float *src)
 {
     const char *path = scratch("hist.rsf");
@@ -1587,6 +1646,7 @@ int main(int argc, char **argv)
     check_binary_creation_failure();
     check_discard(src);
     check_stream_path_recovery();
+    check_packed_entered_partway();
     check_open_header(src);
     check_history(src);
 

@@ -657,9 +657,10 @@ static long find_sep(const unsigned char *buf, size_t len, size_t from)
 static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
                         gb_error *err)
 {
-    size_t         cap = 8192;
-    size_t         len = 0;
-    unsigned char *buf = malloc(cap);
+    size_t         cap   = 8192;
+    size_t         len   = 0;
+    unsigned char *buf   = malloc(cap);
+    off_t          start = ftello(f->hdr_fp);
 
     if (buf == NULL) return gb_error_set(err, GB_E_NOMEM, "cannot buffer header");
     *sep = -1;
@@ -711,7 +712,11 @@ static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
     if (*sep >= 0) {
         size_t after = (size_t)*sep + GB_SEP_LEN;
 
-        f->bin_off  = (int64_t)after;
+        /* an offset in the stream, as gb_seek and the writer have it,
+         * not in what this read took: a stream entered partway (a
+         * shell that read a line of it first) has its binary that
+         * much further on. a pipe has no offset and starts at 0. */
+        f->bin_off  = (int64_t)(start > 0 ? start : 0) + (int64_t)after;
         f->push_len = len - after;
         f->push_pos = 0;
         if (f->push_len > 0) {

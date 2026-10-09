@@ -358,6 +358,15 @@ check "in exits nonzero on it" "1" \
     "$("$GB"in "$WORK/trunc_half.rsf" >/dev/null 2>&1; echo $?)"
 check "in still reads a whole packed file" "0" \
     "$("$GB"in "$WORK/trunc_full.rsf" >/dev/null 2>&1; echo $?)"
+# a packed file entered partway, after a shell read its first line:
+# the binary's offset was taken from where reading began, so the size
+# guard counted the skipped line as binary and refused a whole file.
+{ echo JUNKLINE; cat "$WORK/pk_full.rsf"; } > "$WORK/pk_partway.rsf"
+check "a packed file entered partway reads whole" "0 6" \
+    "$({ read -r _x; "$GB"attr want=total > "$WORK/pk_partway.out"; echo $?; } < "$WORK/pk_partway.rsf") $(cat "$WORK/pk_partway.out")"
+check "and lists the values it holds" \
+    "$("$GB"disfil < "$WORK/pk_full.rsf")" \
+    "$({ read -r _x; "$GB"disfil; } < "$WORK/pk_partway.rsf" 2>&1)"
 
 # dd, cp, noise, mask, put and scale read until zero: a short pipe was
 # success under a header declaring more, and a long one (extra bytes
