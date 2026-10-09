@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -313,6 +313,21 @@ def output_files(output):
     return paths
 
 
+def remove_output_path(path):
+    '''remove one path an output stands for: a directory, a zarr store
+    say, as a tree (review 2026-10-08), anything else as a file. True
+    when something was there to remove.'''
+    p = Path(path)
+    try:
+        if p.is_dir() and not p.is_symlink():
+            shutil.rmtree(p)
+        else:
+            p.unlink()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 class ProcExecutor:
     '''runs each task as its tool's command line.
 
@@ -544,10 +559,7 @@ class ProcExecutor:
         ## surviving .prov.json would describe a result that no longer
         ## exists, and a surviving binary in the mirror is an orphan.
         for path in output_files(output):
-            try:
-                path.unlink()
-            except FileNotFoundError:
-                pass
+            remove_output_path(path)
 
 
 class LocalExecutor(ProcExecutor):

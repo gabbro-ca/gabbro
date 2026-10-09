@@ -83,11 +83,17 @@ class ActionError(RuntimeError):
 
 
 def run_action(task):
-    '''call a task's action in-process; what it raises is named.'''
+    '''call a task's action in-process; what it raises is named, and
+    what it left at its output is removed as a failed tool's is
+    (review 2026-10-08), since a partial file would read as data.'''
     try:
         task.action(task.inputs, task.output, task.params)
-    except Exception as exc:                                  # noqa: BLE001
-        raise ActionError(task.name, exc) from exc
+    except BaseException as exc:
+        from .proc import ProcExecutor
+        ProcExecutor._discard(task.output)
+        if isinstance(exc, Exception):
+            raise ActionError(task.name, exc) from exc
+        raise
 
 
 @dataclass
@@ -1290,8 +1296,22 @@ class Flow:
         ## the sidecar is the record that travels with the data (PLAN
         ## sect. 6.7); one lost from a current output would never come
         ## back, so its loss is a rebuild, the safe direction.
-        if not Path(f'{out_path}.prov.json').exists():
+        side = Path(f'{out_path}.prov.json')
+        if not side.exists():
             return f'output {out_path}: its sidecar is missing', parts
+        ## and one that does not describe the output on disk, garbled
+        ## or another result's, is no record of it (review 2026-10-08).
+        ## its key is not compared: a cluster worker writes the key it
+        ## took from its own cache, which the driver may re-key.
+        try:
+            prov = json.loads(side.read_text())
+        except (OSError, ValueError):
+            prov = None
+        if (not isinstance(prov, dict)
+                or prov.get('schema') != 'gabbro.prov/1'
+                or prov.get('output_hash') != want_hash):
+            return (f'output {out_path}: its sidecar does not describe '
+                    f'it', parts)
 
         return None, parts
 

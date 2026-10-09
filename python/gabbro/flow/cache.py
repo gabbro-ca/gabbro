@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -297,7 +297,10 @@ class Cache:
         digest the engine keys and verifies with, so that a binary
         edited behind an unchanged header can never read as up to
         date. raises FileNotFoundError for a named-but-missing binary,
-        which is a real answer, exactly as for the file itself.'''
+        which is a real answer, exactly as for the file itself. a
+        directory, a zarr store say, is digested whole (tree_digest).'''
+        if os.path.isdir(path):
+            return self.tree_digest(path, verify=verify)
         head = self.content_hash(path, verify=verify)
         memo_key = ('sidecar', path)
         if memo_key in self._memo:
@@ -308,6 +311,23 @@ class Cache:
         if side is None:
             return head
         return f'{head}+{self.content_hash(str(side), verify=verify)}'
+
+    def tree_digest(self, path, verify='stat'):
+        '''digest of a directory standing as one input or output, a
+        zarr store say (review 2026-10-08): every file under it, by
+        its path relative to the directory and its content digest
+        through the tiers, in sorted order, so a file added, removed,
+        renamed, or edited anywhere in it moves the digest.'''
+        h    = digester()
+        root = Path(path)
+        for d, dirs, files in os.walk(root):
+            dirs.sort()
+            for name in sorted(files):
+                f = Path(d) / name
+                h.update(f'{f.relative_to(root).as_posix()}\0'
+                         f'{self.content_hash(str(f), verify=verify)}\0'
+                         .encode())
+        return 'tree-' + h.hexdigest()
 
     def get_task(self, key):
         try:

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -313,6 +313,14 @@ def why_env(gb, env):
                                   capture_output=True, text=True)
 
         gbv('run', '--jobs', '1', GB_SITE_SWITCH='a', GB_SITE_TOKEN='s3cr1t')
+        ## the secret's value is keyed as a digest and recorded nowhere
+        ## in clear (review 2026-10-08): not in the sidecar, not in any
+        ## file of the work directory, the cache's wal included.
+        kept = (work / 't.txt.prov.json').read_bytes() + b''.join(
+            q.read_bytes() for q in (work / '.gabbro').rglob('*')
+            if q.is_file())
+        check('a secret-looking variable is recorded only as a digest',
+              b's3cr1t' not in kept and b'GB_SITE_TOKEN' in kept)
         p = gbv('why', 't', GB_SITE_SWITCH='b', GB_SITE_TOKEN='n3wval')
         check('why names the variable and its values',
               'env GB_SITE_SWITCH changed (a -> b)' in p.stdout, p.stdout)
@@ -323,6 +331,89 @@ def why_env(gb, env):
         p = gbv('why', 't', GB_SITE_TOKEN='s3cr1t')
         check('why says a variable was unset, with what it was',
               'env GB_SITE_SWITCH unset (was a)' in p.stdout, p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+## a directory output, the shape of a zarr store, read by a second
+## task; and an action that dies after writing half its output.
+STOREFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def mkstore(inputs, output, params):
+    out = Path(output)
+    (out / 'c').mkdir(parents=True, exist_ok=True)
+    (out / 'zarr.json').write_text('{"zarr_format": 3}')
+    (out / 'c' / '0').write_bytes(bytes(range(16)))
+
+def count(inputs, output, params):
+    n = sum(1 for p in Path(inputs[0]).rglob('*') if p.is_file())
+    Path(output).write_text(f'{n}\\n')
+
+def build(f):
+    f.add(Task(name='store', tool='py', inputs=[], output='store.zarr',
+               action=mkstore))
+    f.add(Task(name='count', tool='py', inputs=['store.zarr'],
+               output='count.txt', action=count))
+'''
+
+HALFFLOW = '''\
+from pathlib import Path
+from gabbro.flow import Task
+
+def half(inputs, output, params):
+    Path(output).write_text('partial')
+    raise RuntimeError('died halfway')
+
+def build(f):
+    f.add(Task(name='half', tool='py', inputs=[], output='half.txt',
+               action=half))
+'''
+
+
+def stores_and_failures(gb, env):
+    '''a directory standing as one output and one input, a zarr store
+    say, plans, rebuilds when a file in it changes, and goes with gb
+    clean (review 2026-10-08: the engine raised IsADirectoryError);
+    and a python action that fails leaves no partial output, as a
+    failed tool leaves none.'''
+    work = Path(tempfile.mkdtemp(prefix='gb-store-'))
+    try:
+        (work / 'flow.py').write_text(STOREFLOW)
+
+        def gbv(*argv):
+            return subprocess.run([str(gb), *argv], cwd=work, env=env,
+                                  capture_output=True, text=True)
+
+        p = gbv('run', '--jobs', '1')
+        check('a directory output runs', p.returncode == 0
+              and '2 task(s) ran' in p.stdout
+              and (work / 'store.zarr' / 'c' / '0').is_file()
+              and (work / 'count.txt').read_text() == '2\n',
+              p.stdout + p.stderr)
+        p = gbv('plan')
+        check('and plans up to date', p.returncode == 0
+              and '0 of 2 task(s) would run' in p.stdout,
+              p.stdout + p.stderr)
+        (work / 'store.zarr' / 'c' / '1').write_bytes(b'\x00')
+        p = gbv('plan')
+        check('a file added inside it rebuilds it and its reader',
+              p.returncode == 0 and 'run   store' in p.stdout
+              and '2 of 2 task(s) would run' in p.stdout,
+              p.stdout + p.stderr)
+        p = gbv('clean')
+        check('gb clean removes a directory output',
+              p.returncode == 0 and not (work / 'store.zarr').exists()
+              and not (work / 'count.txt').exists(), p.stdout + p.stderr)
+
+        (work / 'flow.py').write_text(HALFFLOW)
+        p = gbv('run', '--jobs', '1')
+        check('a failing action fails the run', p.returncode != 0,
+              p.stdout + p.stderr)
+        check('and leaves no partial output', not (work / 'half.txt').exists(),
+              (work / 'half.txt').read_text()
+              if (work / 'half.txt').exists() else '')
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -637,6 +728,11 @@ def main():
     p = run('plan', '--trust-inputs', 'seed.rsf')
     check('a trusted input is never rehashed by the stat tier',
           '0 of 2' in p.stdout, p.stdout)
+    p = run('plan', '--trust-inputs', './seed.rsf')
+    check('a trust glob spelled ./seed.rsf trusts the input too',
+          '0 of 2' in p.stdout, p.stdout)
+    p = run('plan', '--trust-inputs', str(work / 'seed.rsf'))
+    check('and so does its absolute path', '0 of 2' in p.stdout, p.stdout)
     p = run('plan', '--trust-inputs', 'seed.rsf', '--trust-by', 'stat')
     check('--trust-by stat keeps the recorded digest',
           '0 of 2' in p.stdout, p.stdout)
@@ -692,6 +788,14 @@ def main():
     check('the rebuild brings the sidecar back',
           (work / 'copy.rsf.prov.json').exists()
           and '0 of 2 task(s) would run' in p.stdout, p.stdout)
+    ## and a garbled one is no record either (review 2026-10-08).
+    (work / 'copy.rsf.prov.json').write_text('{"schema": "gabbro.prov/1"')
+    p = run('plan')
+    check('a garbled sidecar is a reason to rebuild too',
+          'run   copy' in p.stdout
+          and 'its sidecar does not describe it' in p.stdout
+          and '1 of 2 task(s) would run' in p.stdout, p.stdout)
+    run('run')
 
     ## a parameter change: plan and why must both tell the story, and
     ## why must accept an output path as well as a task name.
@@ -1157,6 +1261,7 @@ def main():
 
     identity_boundary(gb, env, _load_flow)
     why_env(gb, env)
+    stores_and_failures(gb, env)
     every_upstream(gb, env)
 
     print(f'\nflow_cli: {checks} checks, {len(fails)} failed')

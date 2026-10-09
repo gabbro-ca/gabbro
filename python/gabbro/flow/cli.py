@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -54,7 +54,8 @@ from .graph import (ActionError, Flow, FlowError, in_environment,
                     normpath, run_action)
 from .lock import LockHeld, RunLock
 from .proc import (DRIVER_CPUS, ProcError, ProcExecutor, detect_gpus,
-                   local_budget, node_cpus, output_files, resolve)
+                   local_budget, node_cpus, output_files,
+                   remove_output_path, resolve)
 
 ## what a task key is allowed to notice by default: nothing. a flow
 ## file can append to f.allowlist inside build(). PLAN sect. 6.4.
@@ -596,11 +597,7 @@ def _clean(flow, args):
         n = 0
         for t in _orphans(flow, args.file):
             for p in output_files(t):
-                try:
-                    p.unlink()
-                    n += 1
-                except FileNotFoundError:
-                    pass
+                n += remove_output_path(p)
         print(f'removed {n} orphaned file(s)')
         return 0
 
@@ -623,11 +620,7 @@ def _clean(flow, args):
         ## provenance sidecar go together, exactly as a failed task
         ## discards them.
         for p in output_files(t.output):
-            try:
-                p.unlink()
-                n += 1
-            except FileNotFoundError:
-                pass
+            n += remove_output_path(p)
     if args.all and not args.targets:
         shutil.rmtree(flow.workdir, ignore_errors=True)
     print(f'removed {n} file(s)'
@@ -904,8 +897,12 @@ def main(argv=None):
     flow = load_flow(args.file, args.workdir)
     ## the same trust set f.fetch fills, so the two stories agree.
     into = flow.trusted_stat if args.trust_by == 'stat' else flow.trusted
+    ## each hit in every spelling a task may give it: ./raw.rsf,
+    ## raw.rsf, and its absolute path name one file (review 2026-10-08).
     for pat in args.trust_inputs:
-        into.update(glob.glob(pat))
+        for hit in glob.glob(pat):
+            into.update({normpath(hit), normpath(os.path.relpath(hit)),
+                         os.path.abspath(hit)})
     try:
         return args.fn(flow, args)
     except FlowError as exc:
