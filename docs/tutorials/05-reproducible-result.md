@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-09-26 11:37 MDT
+Updated 2026-10-09 12:53 MDT
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -548,7 +548,7 @@ ok    peak
 repro: rerunning 2 task(s) in /tmp/gb-home/gb-tutorials/05-rerun
 local pool: 2 cpus (4 usable here, less 2 for the driver); --jobs N overrides
 2 task(s) ran, 0 up to date
-differs       peak  the file differs; same key, different bytes: the computation is nondeterministic
+differs       peak  the file differs; same key, different bytes: the computation is nondeterministic, or it reads something its key does not hold (a file not among its inputs, code the key does not reach)
 repro: 0 of 1 reproduced
 scratch tree kept at /tmp/gb-home/gb-tutorials/05-rerun
 exit 1
