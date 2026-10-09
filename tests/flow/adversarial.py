@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -1206,6 +1206,93 @@ def a30_map_with_a_duplicate_element(eng, root):
                   critical=not ok)
 
 
+## ---- what the walk reaches past the action's globals (2026-10-08) -------
+## each of a31 to a33 edits a helper the action reaches through no
+## global the walk read before: an import in its own body, a submodule
+## attribute, a getattr. gb runs a flow from its own directory, so a
+## module beside the flow imports at run time; each case runs so too.
+
+def _on_path(root, case):
+    '''case() with root on sys.path, as gb runs a flow from its own
+    directory, so an import in an action finds the module beside it.'''
+    root = str(Path(root).resolve())
+    sys.path.insert(0, root)
+    try:
+        return case()
+    finally:
+        sys.path.remove(root)
+
+
+def a31_import_in_the_action_body(eng, root):
+    '''the action imports its helpers in its own body (`import steps`,
+    `from kit import tools`), so they sit in no global the walk reads:
+    the import statements say what it reaches, and editing either
+    helper rebuilds the output.'''
+    root  = _fresh_root(root)
+    act   = ("from pathlib import Path\n"
+             "def act(inputs, output, params):\n"
+             "    import steps\n"
+             "    from kit import tools\n"
+             "    Path(output).write_text(str(steps.scale(2)) + ':' +"
+             " str(tools.SHIFT))\n")
+    steps = "def scale(x):\n    return x * %d\n"
+    tools = "SHIFT = %d\n"
+    flow  = _flow(root, 'from act_mod import act', '{}', 'act')
+    return _on_path(root, lambda: _edit_case(
+        'a31 import in the action body', eng, root,
+        {'flow.py': flow, 'act_mod.py': act, 'steps.py': steps % 3,
+         'kit/__init__.py': '', 'kit/tools.py': tools % 1},
+        [('steps.scale edited', {'steps.py': steps % 4}, '8:1'),
+         ('kit.tools.SHIFT edited', {'kit/tools.py': tools % 5}, '8:5')],
+        _out))
+
+
+def a32_submodule_attribute(eng, root):
+    '''`import kit.tools` at module level and `kit.tools.shift()` in
+    the action: the walk reaches the package and must go on through
+    its submodule attribute to the function, and a constant the
+    function reads, both edited.'''
+    root  = _fresh_root(root)
+    act   = ("from pathlib import Path\n"
+             "import kit.tools\n"
+             "def act(inputs, output, params):\n"
+             "    Path(output).write_text(str(kit.tools.shift(10)))\n")
+    tools = ("STEP = %(step)d\n"
+             "def shift(x):\n"
+             "    return x + STEP * %(mult)d\n")
+    flow  = _flow(root, 'from act_mod import act', '{}', 'act')
+    return _on_path(root, lambda: _edit_case(
+        'a32 submodule attribute', eng, root,
+        {'flow.py': flow, 'act_mod.py': act, 'kit/__init__.py': '',
+         'kit/tools.py': tools % dict(step=1, mult=1)},
+        [('kit.tools.shift edited',
+          {'kit/tools.py': tools % dict(step=1, mult=7)}, '17'),
+         ('kit.tools.STEP edited',
+          {'kit/tools.py': tools % dict(step=2, mult=7)}, '24')], _out))
+
+
+def a33_getattr_dispatch(eng, root):
+    '''the action picks its helper by name with getattr, so no
+    attribute its code spells names the helper: the module it reaches
+    is taken whole, and editing the helper it dispatches to rebuilds.'''
+    root  = _fresh_root(root)
+    act   = ("from pathlib import Path\n"
+             "import disp\n"
+             "def act(inputs, output, params):\n"
+             "    fn = getattr(disp, params['which'])\n"
+             "    Path(output).write_text(str(fn(3)))\n")
+    disp  = ("def fa(x):\n"
+             "    return x * %d\n"
+             "def fb(x):\n"
+             "    return x + 100\n")
+    flow  = _flow(root, 'from act_mod import act', "{'which': 'fa'}", 'act')
+    return _on_path(root, lambda: _edit_case(
+        'a33 getattr dispatch', eng, root,
+        {'flow.py': flow, 'act_mod.py': act, 'disp.py': disp % 2},
+        [('the dispatched helper edited', {'disp.py': disp % 4}, '12')],
+        _out))
+
+
 def _digest_of(root, rel, params):
     '''what act('filt') writes for one input pair, recomputed
     independently of any engine.'''
@@ -1251,4 +1338,7 @@ ALL = [
     a28_unfoldable_value_refused,
     a29_edges_by_normalised_path,
     a30_map_with_a_duplicate_element,
+    a31_import_in_the_action_body,
+    a32_submodule_attribute,
+    a33_getattr_dispatch,
 ]
