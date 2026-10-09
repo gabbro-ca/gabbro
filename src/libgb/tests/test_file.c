@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -1010,6 +1010,7 @@ static void check_open_guards(void)
         "esize=4\ndata_format=\"native_float\"\nin=\"x@\"\n";
     const char *path = scratch("guard.rsf");
     char        text[512];
+    char        bin[640];
     gb_error    e;
     gb_file    *f;
     int         n;
@@ -1035,6 +1036,33 @@ static void check_open_guards(void)
                  tail);
     write_text(path, text, (size_t)n);
     refuse_both(path, "overflows");
+
+    /* 2^62+1 elements fit int64 but their bytes do not: times 4 they
+     * wrapped to 4, and a 4-byte binary opened as the whole file. */
+    snprintf(bin, sizeof bin, "%s/x@", work);
+    write_text(bin, "\0\0\200?", 4);
+    n = snprintf(text, sizeof text,
+                 "n1=2147418113\nn2=429509837\nn3=5\n%s", tail);
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "byte count of n1..n3 at 4 bytes per element "
+                      "overflows int64");
+    n = snprintf(text, sizeof text,
+                 "n1=1073741824\nn2=1073741824\nesize=8\n"
+                 "data_format=\"native_complex\"\nin=\"x@\"\n");
+    write_text(path, text, (size_t)n);
+    refuse_both(path, "at 8 bytes per element overflows int64");
+    unlink(bin);
+
+    /* 2^61-2 elements at 4 bytes is 2^63-8, which fits, and opens. */
+    n = snprintf(text, sizeof text,
+                 "n1=450450\nn2=77531\nn3=66024901\n%s", tail);
+    write_text(path, text, (size_t)n);
+    f = gb_open_header(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_size(f), 2305843009213693950LL);
+        gb_close(f, &e);
+    }
 
     /* an esize the format does not have. */
     n = snprintf(text, sizeof text,

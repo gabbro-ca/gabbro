@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -110,6 +110,11 @@ int gb_tool_cp(int argc, char **argv)
     } else {
         unsigned char buf[CHUNK];
 
+        if (gb_size(in) > INT64_MAX / (int64_t)gb_esize(in)) {
+            fprintf(stderr, "cp: the input's byte count overflows int64\n");
+            rc = 1;
+            goto done;
+        }
         left = gb_size(in) * (int64_t)gb_esize(in);
         while (left > 0) {
             size_t want = left > CHUNK ? CHUNK : (size_t)left;

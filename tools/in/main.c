@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -159,7 +159,7 @@ static void report_text(gb_file *f, const char *name)
         fputc('\n', stdout);
     }
 
-    if (fmt == GB_ASCII_FLOAT) {
+    if (fmt == GB_ASCII_FLOAT || nelem > INT64_MAX / (int64_t)gb_esize(f)) {
         printf("\t%lld elements\n", (long long)nelem);
     } else {
         printf("\t%lld elements %lld bytes\n",
@@ -294,7 +294,7 @@ static void report_json(gb_file *f, const char *name)
            gb_format_name(fmt), type_name(fmt), form_name(fmt));
     printf(",\"esize\":%zu", (fmt == GB_ASCII_FLOAT) ? (size_t)0 : gb_esize(f));
     printf(",\"ndim\":%d,\"elements\":%lld", nd, (long long)nelem);
-    if (fmt != GB_ASCII_FLOAT)
+    if (fmt != GB_ASCII_FLOAT && nelem <= INT64_MAX / (int64_t)gb_esize(f))
         printf(",\"bytes\":%lld",
                (long long)nelem * (long long)gb_esize(f));
 
@@ -339,8 +339,11 @@ static int check_binary(gb_file *f, const char *name)
         return 1;
     }
 
+    /* an ascii header's bytes are not held to int64 at open, so the
+     * product is taken only for a binary that has a width. */
+    if (gb_format_get(f) == GB_ASCII_FLOAT) return 0;
     want = gb_size(f) * (int64_t)gb_esize(f);
-    if (gb_format_get(f) != GB_ASCII_FLOAT && have != want) {
+    if (have != want) {
         fprintf(stderr,
                 "in: %s: %s holds %lld bytes, header declares %lld\n",
                 name, pay != NULL ? pay : "the packed binary",

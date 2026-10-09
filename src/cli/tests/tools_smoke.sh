@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -462,6 +462,23 @@ check "pad refuses an overflowing shape" "1" \
        -o "$WORK/ovf.rsf" 2>&1 >/dev/null | grep -c 'overflows int64')"
 check "pad wrote nothing from it" "absent" \
     "$(test -e "$WORK/ovf.rsf" && echo present || echo absent)"
+# 2^62+1 elements fit int64 and their bytes do not: times 4 they
+# wrapped to 4, so a 4-byte binary opened as the whole file and in,
+# attr, cp and disfil exited 0 on it.
+printf '\000\000\200\077' > "$WORK/wrap4.rsf@"
+printf 'n1=2147418113\nn2=429509837\nn3=5\nesize=4\ndata_format="native_float"\nin="wrap4.rsf@"\n' \
+    > "$WORK/wrap4.rsf"
+for t in in attr cp disfil; do
+    check "$t refuses a byte count past int64" "1 1" \
+        "$("$GB"$t "$WORK/wrap4.rsf" 2>"$WORK/wrap4.err" >/dev/null; echo $?) $(grep -c 'byte count of n1..n3 at 4 bytes per element overflows int64' "$WORK/wrap4.err")"
+done
+# ascii has no width, so in never multiplies its count into bytes; a
+# sanitizer build said so on stderr when it did.
+printf '1 2\n' > "$WORK/wrap_asc.txt"
+printf 'n1=2147418113\nn2=429509837\nn3=5\nesize=4\ndata_format="ascii_float"\nin="wrap_asc.txt"\n' \
+    > "$WORK/wrap_asc.rsf"
+check "in describes an ascii header of 2^62+1 elements quietly" "0 " \
+    "$("$GB"in "$WORK/wrap_asc.rsf" 2>"$WORK/wrap4.err" >/dev/null; echo $?) $(cat "$WORK/wrap4.err")"
 printf 'n1=8\nn2=0\nn3=2\nd1=1\nesize=4\ndata_format="native_float"\nin="stdin"\n\n%s' "$SEP" > "$WORK/empty2.rsf"
 check "window keeps an empty axis in its place" "n1=2 n2=0 n3=2" \
     "$("$GB"window f1=1 n1=2 < "$WORK/empty2.rsf" | "$GB"in | grep -o 'n[0-9]=[0-9]*' | tr '\n' ' ' | sed 's/ $//')"

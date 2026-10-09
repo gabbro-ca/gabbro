@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -835,10 +835,11 @@ static int binary_bytes_guard(gb_file *f, const char *path,
 
 /* the shape and the element width are checked once, here, so that no
  * tool has to: a negative n, a token that is not a count, or a product
- * past int64 would make gb_size() meaningless and every buffer sized
- * from it wrong; an esize that disagrees with the format's own width
- * would let a raw copy move one width under a header naming another.
- * ascii has no width on disk, so its esize is not held to anything. */
+ * past int64, in elements or in bytes, would make gb_size() meaningless
+ * and every buffer sized from it wrong; an esize that disagrees with
+ * the format's own width would let a raw copy move one width under a
+ * header naming another. ascii has no width on disk, so its esize is
+ * not held to anything and its bytes are not counted. */
 static int shape_guard(gb_file *f, gb_error *err)
 {
     int i;
@@ -870,6 +871,11 @@ static int shape_guard(gb_file *f, gb_error *err)
             return gb_error_set(err, GB_E_FORMAT,
                                 "esize=%d disagrees with %s", n,
                                 gb_format_name(f->fmt));
+        if (product(f, 1) > INT64_MAX / (int64_t)gb_esize(f))
+            return gb_error_set(err, GB_E_FORMAT,
+                                "the byte count of n1..n%d at %zu bytes "
+                                "per element overflows int64", gb_ndim(f),
+                                gb_esize(f));
     }
     return 0;
 }
