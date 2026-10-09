@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -67,6 +67,7 @@ MAX_DIM    = 9
 HEADER_MAX = 1 << 20        # [bytes] GB_HDR_MAX, the C reader's buffer
 KEY_MAX    = 256            # [chars] a longer key is prose to the C reader
 INT_MAX    = 1 << 31        # the C reader's int; a count past it is refused
+INT64_MAX  = (1 << 63) - 1  # the C reader's int64_t; a shape past it is refused
 
 ## data_format to a numpy dtype. '=' is host order, which is what
 ## native_ means; '>' is big-endian, which is what xdr_ means.
@@ -263,6 +264,19 @@ class RsfFile:
             self.esize = 0
         else:
             self.esize = stated if stated and stated > 0 else self.dtype.itemsize
+
+        ## the C reader's shape guard, at open as there: an element
+        ## count past int64 is refused, and so is a byte count for a
+        ## format of fixed width (rsf-v1.md, the hostile headers).
+        count = 1
+        for a in self.axes:
+            count *= a.n
+        if count > INT64_MAX:
+            raise RsfError(f'{path}: the product of n1..n{ndim} overflows '
+                           f'int64')
+        if count * self.esize > INT64_MAX:
+            raise RsfError(f'{path}: the byte count of n1..n{ndim} at '
+                           f'{self.esize} bytes per element overflows int64')
 
         self._inline_offset = inline
         self._binary_path  = None if inline is not None else self._binary_file()

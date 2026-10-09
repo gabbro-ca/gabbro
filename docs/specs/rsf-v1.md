@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-09-26 07:34 MDT
+Updated 2026-10-09 12:29 MDT
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -351,7 +351,9 @@ tool sees a header that describes no shape it could act on.
   count (`n1=-20`); no axis reads as its default because its token
   failed to parse.
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
-  integer is refused.
+  integer is refused. For a format of fixed width, so is a shape whose
+  byte count, that product times the element size, overflows it;
+  `ascii_float` has no width on disk and is exempt.
 - An integer `esize` that disagrees with the width `data_format`
   names (`esize=8` with `native_float`, `esize=0`) is refused; a
   value that is not an integer is ignored. `ascii_float` has no width

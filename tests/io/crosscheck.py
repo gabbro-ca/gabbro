@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -480,6 +480,8 @@ def hostile_cases():
         ('n1=-3',                  b'n1=-3\nn2=2\n' + BASE,             F32X6, False, None),
         ('n1=5abc',                b'n1=5abc\nn2=2\n' + BASE,           F32X6, False, None),
         ('n1=3000000000',          b'n1=3000000000\nn2=2\n' + BASE,     F32X6, False, None),
+        ('elements past int64',    b'n1=2147483647\nn2=2147483647\nn3=3\n' + BASE, F32X6, False, None),
+        ('bytes past int64',       b'n1=2147418113\nn2=429509837\nn3=5\n' + BASE,  F32X6, False, None),
         ('tabs between tokens',    b'n1=3\t\tn2=2\n' + BASE,            F32X6, False, None),
         ('crlf',                   b'n1=3\r\nn2=2\r\n' + BASE,          F32X6, False, None),
         ('label1= then newline',   lines + b'label1=\n' + BASE,          F32X6, False, None),
