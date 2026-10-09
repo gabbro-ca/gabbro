@@ -224,3 +224,28 @@ trigger becomes **any false-negative rebuild found by anyone, before
 or after 1.0, reopens this ADR**, with the finding and its
 adversarial scenario recorded here. The 2026-09-25 findings and
 a15 to a18 are the first entry under it.
+
+## Reopened 2026-10-09 13:29 MDT: the outside review of 2026-10-08
+
+Under the rule above, two false-negative rebuilds found by the outside
+review of 2026-10-08 reopen this ADR. Both are key policy again, in
+what identifies the code a task runs, and neither is a DAG or
+scheduling defect.
+
+1. **The identity walk missed three ways an action reaches a helper**:
+   an import in the action's own body, a submodule reached as an
+   attribute (`pkg.mod.f()`), and dispatch by `getattr`. Editing the
+   helper left the key unchanged; plan, why and `--verify hash` all
+   reported a stale output as up to date. Adversarial a31 to a33 hold
+   it; each misses against the engine as it stood and against
+   `mutant-never`.
+2. **A tool that runs the python package was keyed by the launcher
+   binary alone**: `gbconvert`, `gbgrey`, `gbwiggle`, `gbgraph`,
+   `gbpickdisp`, `gbraytomo`, and gbin's chunkstore path. An edit to
+   their python left their outputs stale. `tests/flow/test_real_tool.py`
+   holds it: an edit to `io/convert.py` rebuilds the task, which the
+   engine as it stood left up to date.
+
+Both are fixed on branch `review-fixes-py` (gabbro-ca/gabbro#6). The
+ruling on whether to keep the bespoke core is the maintainer's to make
+again.
