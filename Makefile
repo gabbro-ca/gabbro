@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated September 2026.
+## Updated October 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -117,6 +117,10 @@ NAME_DEFS   = -DGB_NAME='"$(PROJ_NAME)"' -DGB_CLI_PREFIX='"$(CLI_PREFIX)"'
 
 SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
 
+## the asan build replaces CFLAGS whole, so it names openmp again: the
+## parallel loops are sanitized as they run, on more than one thread.
+ASAN_OMP = $(if $(filter y,$(OPENMP)),-fopenmp)
+
 ## the install layout. the launcher probes $(PREFIX)/lib/$(PROJ_NAME)/python
 ## from $(PREFIX)/bin on its own (src/cli/main.c), so an installed tree
 ## needs PATH and nothing else; the modulefile says exactly that.
@@ -182,7 +186,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan corpus tools install crosscheck properties segy plot golden realtool reference fixtures wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
+.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -246,10 +250,19 @@ check: test reference fixtures wrappers device examples properties crosscheck \
 	@echo "check: every suite passed"
 
 asan:
-	@$(MAKE) --no-print-directory test \
+	@$(MAKE) --no-print-directory ompcheck test \
 	    BUILD=$(BUILD)-asan OPT="-O1 -g" \
-	    CFLAGS="$(CSTD) -O1 -g $(WARN) $(SANFLAGS)" \
+	    CFLAGS="$(CSTD) -O1 -g $(WARN) $(SANFLAGS) $(ASAN_OMP)" \
 	    LDLIBS="$(LDLIBS) $(SANFLAGS)"
+
+## a build that has openmp compiles its objects with it. the test
+## binaries are compiled and linked in one step and get -fopenmp from
+## LDLIBS either way, so this probe is what sees an object's flags.
+ompcheck:
+ifeq ($(OPENMP),y)
+	@printf '#ifndef _OPENMP\n#error "CFLAGS lost -fopenmp"\n#endif\nint gb_ompcheck;\n' \
+	    | $(CC) $(CFLAGS) -x c -c - -o /dev/null
+endif
 
 ## the two implementations of the format must not disagree. see ADR 0009.
 ## the third, outside implementation (rsf_io.py) is loaded only when

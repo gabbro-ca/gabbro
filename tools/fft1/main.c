@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -167,7 +168,7 @@ int gb_tool_fft1(int argc, char **argv)
     gb_format   fmt;
     const char *norm_s, *s;
     char        unit_buf[128];
-    int         inverse, norm, opt, nfft, nc, nin, nd, nthr, t;
+    int         inverse, norm, opt, nfft, nc, nin, nd, nthr = 1, t;
     int64_t     ntr, block, done;
     double      scale, dval;
     int         rc = 0;

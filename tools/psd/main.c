@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -100,7 +101,7 @@ int gb_tool_psd(int argc, char **argv)
     gb_axis     ax1, oax;
     char        unit_buf[128];
     double      u, scale;
-    int         hann, nin, nf, i, nthr, nblk, t;
+    int         hann, nin, nf, i, nthr = 1, nblk, t;
     int64_t     total, ntr, tr;
     ssize_t     got;
     int         rc = 0;
