@@ -1,6 +1,6 @@
 # The provenance sidecar schema: `gabbro.prov/1`
 
-Updated 2026-09-26 10:44 MDT
+Updated 2026-10-09 12:55 MDT
 
 Normative. Written 2026-08-28, Phase 3. PLAN.md sect. 6.7 is the
 sketch this descends from; the flow engine (`gabbro.flow.graph`) is
@@ -34,11 +34,11 @@ A single JSON object. Keys, all required:
 | `key` | string | the six-component task key (PLAN sect. 6.4; the output path joined on 2026-09-26, sect. Rules for growth) |
 | `tool` | string | tool name |
 | `tool_id` | string | name plus version, e.g. `"window@0.3.1"` |
-| `tool_hash` | string or null | digest of the tool binary; for a task backed by a python callable and no binary, the callable's code identity, `py-` and a digest (2026-09-25); null when neither |
+| `tool_hash` | string or null | digest of the tool binary; for a tool that runs the python package through the launcher (`PYTHON_SEAM` in `python/gabbro/flow/graph.py`), the binary's digest, `+py-`, and a digest of the package's python source (2026-10-09); for a task backed by a python callable and no binary, the callable's code identity, `py-` and a digest (2026-09-25); null when neither |
 | `params` | object | canonical parameters: declared defaults resolved and included |
 | `inputs` | array | one `{"path": ..., "hash": ...}` per input, in task order |
 | `output_hash` | string | digest of the output, binary included |
-| `env` | object | the allowlisted environment subset the key saw |
+| `env` | object | the allowlisted environment subset the key saw; a variable whose name looks like a secret's (`TOKEN`, `KEY`, `PASSW` and the like) holds `blake2b-` and a digest of its value, never the value (2026-10-09) |
 | `engine_version` | string | the engine version component of the key |
 | `started` | string | UTC start time, `YYYY-MM-DDTHH:MM:SSZ` |
 | `elapsed_s` | number | wall time of the task |

@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-09-26 12:18 MDT
+Updated 2026-10-09 12:56 MDT
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -39,7 +39,12 @@ $$\text{key} = H(\text{tool identity} \,\|\, \text{canonical params} \,\|\, \tex
 
 - **Tool identity**: the tool's name and version (`window@0.0.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
-  version bump still invalidates. For a pipeline, one per stage.
+  version bump still invalidates. For a pipeline, one per stage. A
+  tool that hands its work to the python package (`gbconvert`,
+  `gbgrey`, `gbwiggle`, `gbgraph`, `gbpickdisp`, `gbraytomo`, and
+  `gbin` on a chunkstore) also carries a digest of the package's
+  python source, found as the launcher finds the package, so an edit
+  to the python alone rebuilds what it wrote.
 - **Canonical parameters**: the parameters as the tool sees them, as
   command-line text, with every declared default filled in, sorted.
   So `n1=400` and `n1=400, f1=0` are one task when `f1` defaults to 0,
@@ -47,10 +52,14 @@ $$\text{key} = H(\text{tool identity} \,\|\, \text{canonical params} \,\|\, \tex
   stage.
 - **Input digests**: the content of every input, the header and the
   binary it names (joined with `+` for a split file), taken through
-  the tiers below.
+  the tiers below. A directory, a zarr store say, is one input or
+  output, digested by every file in it with its path inside it.
 - **Environment subset**: only the variables on the flow's allowlist,
   which is empty unless the flow appends to `f.allowlist` in
-  `build()`.
+  `build()`. A variable whose name looks like a secret's (`TOKEN`,
+  `KEY`, `PASSW` and the like) is keyed by a digest of its value, so a
+  change to it rebuilds, and the digest is all the cache and the
+  sidecar record.
 - **Engine version**: a constant raised only when the meaning of the
   key changes; every record made under another version misses.
 - **Output**: the path the task writes, so two tasks with the same
@@ -485,7 +494,13 @@ function's code identity: its source, and the source of what it
 reaches, helper functions, classes, module constants, followed
 through imports into any file that is not the environment: a module
 beside the flow and a library in a sibling directory that two flows
-share alike. The environment, a module under a `site-packages` or
+share alike. The walk reaches a module the function names, one it
+imports in its own body (which it imports when the flow is planned,
+from the flow's directory if need be), and a submodule it reaches as
+an attribute (`pkg.mod.f()`); a function that reads an attribute by
+a name it does not spell (`getattr`, `vars`) takes each module of the
+flow's code it reaches whole, its source and every function and class
+in it. The environment, a module under a `site-packages` or
 `dist-packages` directory, the standard library, and gabbro itself,
 is named and not followed, and `gb why` on such a task ends by
 listing the files of the environment its action reached. We keep a
@@ -630,6 +645,10 @@ a way to make it wrong if we do not know it:
   `inputs=`, or editing it rebuilds nothing.
 - **Installed code an action imports.** A new numpy under an action
   is the environment, not the flow, and does not rebuild it.
+- **A module named only at run time.** An action that imports a module
+  by a name it computes (`importlib.import_module(name)`) reaches code
+  the walk cannot see before the task runs. List that file among the
+  task's `inputs=`, and an edit to it rebuilds the task.
 - **A tool that is not deterministic.** The model assumes the same
   inputs, parameters, and binary make the same bytes. The tools keep
   their side of that (`gbnoise` is seeded, 0 when unseeded, and no
