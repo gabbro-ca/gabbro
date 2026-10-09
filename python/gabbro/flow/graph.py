@@ -167,8 +167,46 @@ def _in_tree(file, root):
 ## (review 2026-09-26, E8): an installed package sits under a
 ## site-packages or dist-packages directory, a virtualenv's included;
 ## the standard library under the interpreter's own directories; and
-## gabbro itself is covered by engine_version and the tool binaries.
+## gabbro itself, which an action calls into the way it calls numpy.
+## a tool that runs gabbro's python is keyed on that code through
+## PYTHON_SEAM below, not through the walk.
 _ENV_PARTS = frozenset(('site-packages', 'dist-packages'))
+
+## the tools whose binary hands the work to the python package (the
+## python seam, ADR 0046), each with the module it runs; gbin runs
+## io.info for a chunkstore. such a tool's identity is its binary and
+## the package's python source (review 2026-10-08), so editing the
+## module rebuilds what it wrote. tests/flow/test_real_tool.py holds
+## this table to the calls in tools/*/main.c.
+PYTHON_SEAM = {
+    'convert':  'io.convert',
+    'graph':    'plot.cli',
+    'grey':     'plot.cli',
+    'in':       'io.info',
+    'pickdisp': 'passive.pickdisp',
+    'raytomo':  'passive.raytomo',
+    'wiggle':   'plot.cli',
+}
+
+_PACKAGE = __name__.split('.')[0]
+
+
+def seam_package(binary, env=None):
+    '''the directory the launcher puts first on PYTHONPATH for a
+    python-backed tool, found as gbutil.c's pkg_pythonpath finds it:
+    $GB_PYTHONPATH when set, else a checkout's <root>/python or an
+    installed prefix's <prefix>/lib/<name>/python within four levels
+    above the binary's real location, else the package this engine
+    imports, which is the one a pip install serves.'''
+    pkg = (env or {}).get('GB_PYTHONPATH') or os.environ.get('GB_PYTHONPATH')
+    if pkg:
+        return Path(pkg).resolve()
+    if binary:
+        for d in list(Path(os.path.realpath(binary)).parents)[:4]:
+            for cand in (d / 'python', d / 'lib' / _PACKAGE / 'python'):
+                if (cand / _PACKAGE / 'flow' / 'cli.py').is_file():
+                    return cand.resolve()
+    return Path(__file__).resolve().parents[2]
 
 
 def _env_roots():
@@ -622,6 +660,9 @@ class Flow:
         ## latter while environment_of asks for them.
         self._action_ids    = {}
         self._skipped       = None
+        ## a python-backed tool's package digest, per package directory
+        ## and tier: a plan asks per task, and the package is the same.
+        self._seam_ids      = {}
         ## callable(tool_name) -> ToolInfo, for pipelines naming tools
         ## nobody registered. the cli wires proc.resolve in; a bare
         ## engine has none and says so.
@@ -843,7 +884,7 @@ class Flow:
             infos = [self._tool_named(t) for t, _ in task.pipeline]
             tool_part = [
                 keys.tool_identity(info.tool_id or t,
-                                   info.identity_hash(self.cache, verify))
+                                   self._tool_ident(t, info, verify))
                 for (t, _), info in zip(task.pipeline, infos)]
             ## a stage's params reach the tool as text on a command
             ## line, so the key sees exactly that rendering: stating
@@ -863,7 +904,7 @@ class Flow:
                     and info.binary_hash is None):
                 ident = self._action_identity(task.action)
             else:
-                ident = info.identity_hash(self.cache, verify)
+                ident = self._tool_ident(task.tool, info, verify)
             tool_part = keys.tool_identity(info.tool_id or task.tool,
                                            ident)
             ## the same rule for a plain task: a registered binary
@@ -890,6 +931,37 @@ class Flow:
             'env':    keys.env_subset(self.allowlist, self.env),
             'output': task.output,
         }
+
+    def _tool_ident(self, name, info, verify):
+        '''a tool's identity hash: its binary's digest, and for a tool
+        that runs gabbro's python (PYTHON_SEAM) the digest of that
+        package's source beside it, `<binary>+py-<package>`, so a
+        python-only edit rebuilds what the tool wrote.'''
+        ident = info.identity_hash(self.cache, verify)
+        if ident is None or (info.name not in PYTHON_SEAM
+                             and name not in PYTHON_SEAM):
+            return ident
+        return f'{ident}+py-{self._seam_identity(info.binary, verify)}'
+
+    def _seam_identity(self, binary, verify):
+        '''a digest of every python source file of the package a
+        python-backed tool runs, each by its path inside the package
+        directory and its content, read through the cache's tiers;
+        memoized per directory and tier.'''
+        root = seam_package(binary, self.env)
+        memo = self._seam_ids.get((root, verify))
+        if memo is not None:
+            return memo
+        h = digester()
+        for f in sorted((root / _PACKAGE).rglob('*.py')):
+            try:
+                d = self.cache.content_hash(str(f), verify=verify)
+            except OSError:
+                d = 'unreadable'
+            h.update(f'{f.relative_to(root).as_posix()}\0{d}\0'.encode())
+        ident = h.hexdigest()
+        self._seam_ids[(root, verify)] = ident
+        return ident
 
     def _verify_of(self, path, verify):
         '''the tier a path is read at: trusted paths never rehash

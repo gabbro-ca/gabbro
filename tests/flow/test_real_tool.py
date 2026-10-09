@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -44,6 +44,7 @@ runs anywhere the tools do.
 import argparse
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -59,6 +60,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent / 'python'))
 
 from gabbro.flow import Flow, ProcError, ProcExecutor, Task, describe  # noqa: E402
+from gabbro.flow.graph import PYTHON_SEAM                     # noqa: E402
 
 fails = []
 checks = 0
@@ -85,6 +87,72 @@ def seed_rsf(path):
     Path(path).write_text(
         'n1=3\nd1=0.5\no1=-1\nn2=2\nd2=2\no2=0\n'
         f'esize=4\ndata_format="native_float"\nin="{Path(path).name}@"\n')
+
+
+ROOT = HERE.parent.parent
+
+
+def seam_table():
+    '''tool name to python module, read from the launcher calls in
+    tools/*/main.c: gbcli_python_tool hands a whole tool to the
+    package, gbcli_run_python one of its inputs.'''
+    out = {}
+    for main_c in sorted((ROOT / 'tools').glob('*/main.c')):
+        src = main_c.read_text()
+        for m in re.finditer(r'gbcli_python_tool\("(\w+)",\s*"([\w.]+)"',
+                             src):
+            out[m.group(1)] = m.group(2)
+        for m in re.finditer(r'gbcli_run_python\("([\w.]+)"', src):
+            out[main_c.parent.name] = m.group(1)
+    return out
+
+
+def seam_checks(work, build):
+    '''a tool that runs the python package is keyed on that package's
+    source as well as on its binary (review 2026-10-08): an edit to
+    the module, in a copy GB_PYTHONPATH names, rebuilds what the tool
+    wrote. the table the engine keys by is held to the launcher.'''
+    check('the python seam table matches the launcher calls in tools/',
+          seam_table() == PYTHON_SEAM, f'{seam_table()} vs {PYTHON_SEAM}')
+    ## su keeps dt in a two-byte row of microseconds, so this input
+    ## samples at 4 ms rather than the seed's 0.5 s.
+    Path(work / 'seam.rsf@').write_bytes(struct.pack('<6f', *range(1, 7)))
+    Path(work / 'seam.rsf').write_text(
+        'n1=3\nd1=0.004\no1=0\nn2=2\nd2=1\no2=0\n'
+        'esize=4\ndata_format="native_float"\nin="seam.rsf@"\n')
+    pkg = work / 'pkg'
+    shutil.copytree(ROOT / 'python', pkg,
+                    ignore=shutil.ignore_patterns('__pycache__'))
+    saved = os.environ.get('GB_PYTHONPATH')
+    os.environ['GB_PYTHONPATH'] = str(pkg)
+
+    def sflow():
+        f = Flow(workdir=work / '.seam', env=dict(os.environ))
+        f.tool(describe(Path(build) / 'gbconvert'))
+        f.add(Task(name='su', tool='convert', inputs=[str(work / 'seam.rsf')],
+                   output=str(work / 'seam.su'),
+                   params={'from': 'rsf', 'to': 'su'}))
+        return f
+
+    try:
+        f = sflow()
+        done = f.run(executor=ProcExecutor(f))
+        check('the python-backed tool runs through the engine', done == 1,
+              f'ran {done}')
+        check('an untouched package leaves it up to date',
+              sflow().stale() == set(), str(sflow().stale()))
+        mod = pkg / 'gabbro' / 'io' / 'convert.py'
+        mod.write_text(mod.read_text() + '\n## an edit\n')
+        stale = sflow().stale()
+        check('an edit to the module it runs rebuilds it', stale == {'su'},
+              str(stale))
+        why = sflow().why('su')
+        check('why names the tool', 'tool changed' in why, why)
+    finally:
+        if saved is None:
+            os.environ.pop('GB_PYTHONPATH', None)
+        else:
+            os.environ['GB_PYTHONPATH'] = saved
 
 
 def build_flow(work, build, dd_params):
@@ -223,6 +291,8 @@ def main():
     stale = flow3.stale()
     check('a changed binary invalidates its tasks', 'convert' in stale,
           str(stale))
+
+    seam_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     if auto and not fails:
