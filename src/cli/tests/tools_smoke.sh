@@ -350,6 +350,28 @@ check "a binary that cannot be created is a refusal" "1" \
     "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
 check "and its header is removed" "absent" \
     "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# an output that is the file on standard input (the 2026-10-10 review,
+# L1): the named form was refused already; the redirect form truncated
+# the input under the reader and then removed what was left. both
+# sizes matter: a 4 MB file is read in pieces, a small one in one read.
+"$GB"spike n1=1000 n2=1000 out="$WORK/self_big.rsf"
+"$GB"spike n1=10 out="$WORK/self_small.rsf"
+check "an output that is the file on stdin is refused" "1" \
+    "$("$GB"window n2=500 out="$WORK/self_big.rsf" < "$WORK/self_big.rsf" >/dev/null 2>&1; echo $?)"
+check "and says so" "1" \
+    "$("$GB"window n2=500 out="$WORK/self_big.rsf" < "$WORK/self_big.rsf" 2>&1 >/dev/null | grep -c 'is also an input')"
+check "and the input is intact" "1000000" \
+    "$("$GB"attr want=total < "$WORK/self_big.rsf")"
+check "a small file on stdin is not overwritten by its own output" "1 10" \
+    "$("$GB"window n1=5 out="$WORK/self_small.rsf" < "$WORK/self_small.rsf" >/dev/null 2>&1; echo $?) $("$GB"attr want=total < "$WORK/self_small.rsf")"
+# a side output named by a parameter is held to the same rule.
+check "a side output that is the file on stdin is refused" "1 10" \
+    "$("$GB"detrend trendout="$WORK/self_small.rsf" < "$WORK/self_small.rsf" >/dev/null 2>&1; echo $?) $("$GB"attr want=total < "$WORK/self_small.rsf")"
+# a named output that existed before the run is emptied on a refusal,
+# never deleted: the handle removes only what it created.
+"$GB"spike n1=5 out="$WORK/self_prev.rsf"
+check "a refused run over an existing output keeps its name" "1 present" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/self_prev.rsf" >/dev/null 2>&1; echo $?) $(test -e "$WORK/self_prev.rsf" && echo present || echo absent)"
 # in reports a truncated packed file as truncated, not as present by
 # construction, whenever the stream can be measured.
 check "in reports a truncated packed file" "1" \

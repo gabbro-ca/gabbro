@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "fmt.h"
@@ -644,6 +645,18 @@ static int same_file(const char *x, const char *y)
     return strcmp(rx, ry) == 0;
 }
 
+/* the file on standard input, by device and inode, when stdin is a
+ * file at all: `tool out=x.rsf < x.rsf` names the input nowhere the
+ * positionals can see, and is the one clash they cannot catch. */
+static int same_as_stdin(const char *path)
+{
+    struct stat sp, si;
+
+    if (fstat(STDIN_FILENO, &si) != 0 || !S_ISREG(si.st_mode)) return 0;
+    if (stat(path, &sp) != 0)                                   return 0;
+    return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
+}
+
 const char *gbcli_output(const gb_args *a, int pos_idx)
 {
     const char *v = gb_dict_get(&a->opt, "output");
@@ -673,6 +686,7 @@ const char *gbcli_output(const gb_args *a, int pos_idx)
 
         if (in != NULL && same_file(in, v)) goto clash;
     }
+    if (same_as_stdin(v)) goto clash;
     return v;
 clash:
     fprintf(stderr, "%s: output '%s' is also an input; a tool cannot read "
@@ -705,6 +719,7 @@ const char *gbcli_output_named(const gb_args *a, const char *key)
 
         if (o != NULL && same_file(o, v)) goto clash;
     }
+    if (same_as_stdin(v)) goto clash;
     return v;
 clash:
     fprintf(stderr, "%s: %s='%s' is also an input or the output; a tool "

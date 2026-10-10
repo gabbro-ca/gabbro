@@ -68,6 +68,8 @@ struct gb_file {
 
     char     *hdr_path;         /* write: the header file, or null  */
     char     *bin_path;         /* binary path, null when inline    */
+    int       hdr_made;         /* write: this handle made the file */
+    int       bin_made;         /* write: this handle made the binary */
     char     *in_val;           /* what the in= key will record      */
     int64_t   bin_off;          /* byte offset of the binary start  */
 
@@ -149,6 +151,27 @@ static void swap32(void *p, size_t n)
 static int seekable(FILE *fp)
 {
     return fseeko(fp, 0, SEEK_CUR) == 0;
+}
+
+/* path names the file behind descriptor fd: one device, one inode. a
+ * descriptor on a pipe or a terminal names no file. */
+static int names_fd(const char *path, int fd)
+{
+    struct stat sp, sf;
+
+    if (fstat(fd, &sf) != 0 || !S_ISREG(sf.st_mode)) return 0;
+    if (stat(path, &sp) != 0)                         return 0;
+    return sp.st_dev == sf.st_dev && sp.st_ino == sf.st_ino;
+}
+
+/* the refusal an output that is the file on standard input earns:
+ * fopen("wb") on it would empty the input under the reader, and the
+ * discard that follows would take what was left. */
+static int refuse_stdin_clash(const char *path, gb_error *err)
+{
+    return gb_error_set(err, GB_E_USAGE, "'%s' is the file on standard "
+                        "input; a tool cannot read and overwrite one "
+                        "file. write to another name, then mv", path);
 }
 
 /* ---- format tables ---------------------------------------------------- */
@@ -1287,8 +1310,9 @@ static int plan_packed(gb_file *f, gb_error *err)
 
 gb_file *gb_open_write(const char *path, gb_error *err)
 {
-    gb_file *f;
-    char     redir[GB_PATH_MAX];
+    gb_file    *f;
+    char        redir[GB_PATH_MAX];
+    struct stat st;
 
     gb_error_clear(err);
     f = alloc_handle(err);
@@ -1308,12 +1332,25 @@ gb_file *gb_open_write(const char *path, gb_error *err)
          * the layout; a pipe or a terminal has none and packs, which
          * is the only thing a stream can do. */
         if (fd_path(fileno(stdout), redir, sizeof redir) == 0) {
+            /* the shell emptied the file for this run before the
+             * tool read a byte, so a redirect onto the input holds
+             * nothing to save; named so the user knows what happened. */
+            if (names_fd(redir, STDIN_FILENO)) {
+                gb_error_set(err, GB_E_USAGE, "standard output is "
+                             "redirected onto '%s', the file on standard "
+                             "input, which the shell emptied before the "
+                             "tool ran; write to another name, then mv",
+                             redir);
+                free_handle(f);
+                return NULL;
+            }
             f->hdr_path = dup_str(redir);
             if (f->hdr_path == NULL) {
                 gb_error_set(err, GB_E_NOMEM, "cannot keep the output path");
                 free_handle(f);
                 return NULL;
             }
+            f->hdr_made = 1;
             if (g_layout != GB_LAYOUT_PACKED) {
                 if (plan_binary(f, redir, err) != 0) {
                     free_handle(f);
@@ -1336,6 +1373,16 @@ gb_file *gb_open_write(const char *path, gb_error *err)
         return f;
     }
 
+    /* the output is the file on standard input (`tool out=x.rsf <
+     * x.rsf`): refused before anything is planned or created. the
+     * named-parameter form is refused by the cli; the redirect form
+     * has no name the cli can see, only the descriptor. */
+    if (names_fd(path, STDIN_FILENO)) {
+        refuse_stdin_clash(path, err);
+        free_handle(f);
+        return NULL;
+    }
+
     if (g_layout == GB_LAYOUT_PACKED) {
         if (plan_packed(f, err) != 0) {
             free_handle(f);
@@ -1351,9 +1398,11 @@ gb_file *gb_open_write(const char *path, gb_error *err)
         free_handle(f);
         return NULL;
     }
-    f->hdr_fp = fopen(path, "wb");
+    f->hdr_made = stat(path, &st) != 0;
+    f->hdr_fp   = fopen(path, "wb");
     if (f->hdr_fp == NULL) {
-        gb_error_set(err, GB_E_IO, "cannot create '%s'", path);
+        gb_error_set(err, GB_E_IO, "cannot create '%s': %s", path,
+                     strerror(errno));
         free_handle(f);
         return NULL;
     }
@@ -1361,9 +1410,14 @@ gb_file *gb_open_write(const char *path, gb_error *err)
     return f;
 }
 
-/* remove what a write left at path: the name goes, and where it
- * cannot (a directory that allows no unlink) the bytes go instead. */
-static void remove_output(FILE *fp, const char *path)
+/* remove what a write left at path. a file this handle made is
+ * unlinked, and where it cannot be (a directory that allows no unlink)
+ * its bytes go instead; a file that was there before the open is
+ * emptied and keeps its name, since the handle never deletes what it
+ * did not create. a redirected stdout counts as made: the shell
+ * emptied it for this run. a binary the handle never opened is left
+ * alone. */
+static void remove_output(FILE *fp, const char *path, int made)
 {
     struct stat st;
 
@@ -1374,7 +1428,7 @@ static void remove_output(FILE *fp, const char *path)
      * unlinking it, as root, removes the node itself. */
     if (lstat(path, &st) != 0 || !(S_ISREG(st.st_mode) || S_ISLNK(st.st_mode)))
         return;
-    if (unlink(path) == 0) return;
+    if (made && unlink(path) == 0) return;
     if (fp != NULL && ftruncate(fileno(fp), 0) == 0) return;
 }
 
@@ -1382,8 +1436,9 @@ void gb_discard(gb_file *f)
 {
     if (f == NULL || !f->writing || f->discarded) return;
     f->discarded = 1;
-    remove_output(f->hdr_fp, f->hdr_path);
-    if (f->bin_path != NULL) remove_output(f->bin_fp, f->bin_path);
+    remove_output(f->hdr_fp, f->hdr_path, f->hdr_made);
+    if (f->bin_path != NULL)
+        remove_output(f->bin_fp, f->bin_path, f->bin_made);
 }
 
 /* the header text is composed whole before a byte of it is written:
@@ -1556,11 +1611,18 @@ int gb_flush_header(gb_file *f, gb_error *err)
         if (f->bin_off < 0) f->bin_off = 0;
     } else {
         if (fflush(f->hdr_fp) != 0)
-            return gb_error_set(err, GB_E_IO, "cannot write header");
+            return gb_error_set(err, GB_E_IO, "cannot write header: %s",
+                                strerror(errno));
+        {
+            struct stat st;
+
+            f->bin_made = stat(f->bin_path, &st) != 0;
+        }
         f->bin_fp = fopen(f->bin_path, "wb");
         if (f->bin_fp == NULL)
             return gb_error_set(err, GB_E_IO,
-                                "cannot create binary '%s'", f->bin_path);
+                                "cannot create binary '%s': %s", f->bin_path,
+                                strerror(errno));
         f->own_bin = 1;
         f->bin_off = 0;
     }

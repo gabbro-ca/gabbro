@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -148,7 +148,10 @@ int gb_flush_header(gb_file *f, gb_error *err);
  * failure after gb_open_write, so that a refusal after the output was
  * opened (an input that ends early, a side output that cannot be
  * created) leaves no plausible file behind. a pipe has nothing to
- * unlink. a read handle, or null, is left alone. */
+ * unlink. a read handle, or null, is left alone. a file that existed
+ * before the open is emptied and keeps its name: the handle never
+ * deletes what it did not create. an output that is the file on
+ * standard input is refused by gb_open_write itself. */
 void gb_discard(gb_file *f);
 
 /* finishes any pending write, closes owned streams, frees the handle.
