@@ -163,6 +163,11 @@ jobs:
             --from-c-prefix   ol_ \
             --from-c-library  libol
 
+      ## the wrapper the rocky9 leg's steps run through, against stub
+      ## salloc, srun, squeue and scancel: each path, the fallbacks too.
+      - name: the slurm step wrapper takes each path
+        run: sh scripts/ci_slurm.sh self-test
+
   ## no toolchain is installed in any of these jobs. the c core has no
   ## library dependencies and the makefile path has no build-tool
   ## dependencies either, so a runner's stock compiler and make are
@@ -190,6 +195,16 @@ jobs:
   ## [self-hosted, Linux] pool and land wherever is free. only c-core
   ## needs to name the toolchain it is holding the code to.
   ##
+  ## the rocky9 leg's runner is wendian's login node, which ran the leg
+  ## in 26 min against 5 or 6 on the other machines, step for step the
+  ## same work. with matrix.slurm its steps go through
+  ## scripts/ci_slurm.sh: on a compute node, in one allocation, when the
+  ## runner's own environment names a partition (GB_CI_SLURM_PARTITION
+  ## and the rest, in the runner's .env file), and on the login node as
+  ## before when it does not or the cluster cannot serve in time. the
+  ## installs name bash -e and stay on the login node, which can reach
+  ## the package index. every other leg keeps the default shell.
+  ##
   ## rhel8 is the portability gate ADR 0007's manylinux_2_28 floor
   ## actually names: glibc 2.28 and gcc 8.5, the oldest pair in the
   ## fleet, held to the same -Wpedantic -Wconversion -Wstrict-prototypes
@@ -212,16 +227,23 @@ jobs:
           - leg:    ubuntu24
             labels: [self-hosted, ubuntu24]
             soft:   false
+            slurm:  false
           - leg:    rocky9
             labels: [self-hosted, rocky9]
             soft:   false
+            slurm:  true
           - leg:    rhel8
             labels: [self-hosted, rhel8]
             soft:   false
+            slurm:  false
           - leg:    macos
             labels: [self-hosted, macOS]
             soft:   false
+            slurm:  false
     continue-on-error: ${{ matrix.soft }}
+    defaults:
+      run:
+        shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -245,7 +267,16 @@ jobs:
       ## numpy goes in first: the smoke suite under ctest and make test
       ## runs pickdisp and raytomo, python tools that import it.
       - name: a fresh venv for this job, with numpy
+        shell: bash -e {0}
         run: sh scripts/ci_venv.sh --new numpy
+
+      ## the steps below on a compute node, where the runner offers one,
+      ## once it is seen to read this checkout and run its toolchain and
+      ## the venv's numpy; here otherwise.
+      - name: a compute node for the steps that follow
+        if: matrix.slurm
+        shell: bash -e {0}
+        run: sh scripts/ci_slurm.sh alloc --import numpy bash cmake make cc git python3 nm ldd
 
       - name: configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -301,6 +332,7 @@ jobs:
       ## dependency-policy row), installed here so its suite and the
       ## zarr example run for real rather than skipping.
       - name: install zarr
+        shell: bash -e {0}
         run: sh scripts/ci_venv.sh zarr
 
       - name: the chunkstore carries the cube, keys, and history
@@ -310,6 +342,7 @@ jobs:
       ## zarr; installed here so its suite and the picture-writing
       ## examples run for real rather than skipping.
       - name: install matplotlib
+        shell: bash -e {0}
         run: sh scripts/ci_venv.sh matplotlib
 
       - name: the three drawings hold their geometry and refusals
@@ -361,6 +394,7 @@ jobs:
           python3 -B scripts/test_examples.py --build build-make --flows examples --require-deps
 
       - name: install hypothesis
+        shell: bash -e {0}
         run: sh scripts/ci_venv.sh hypothesis
 
       - name: read(write(x)) == x  (PLAN sect. 7.3)
@@ -420,6 +454,13 @@ jobs:
           test -n "$cmake_bin"
           "$cmake_bin" --version
           ./build-make/gb list
+
+      ## the compute node back to the cluster, whatever happened above,
+      ## a cancelled run included.
+      - name: release the compute node
+        if: always() && matrix.slurm
+        shell: bash -e {0}
+        run: sh scripts/ci_slurm.sh release
 
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
