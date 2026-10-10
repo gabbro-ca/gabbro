@@ -69,6 +69,7 @@ allow_files = {
     '.github/workflows/release-gate.yml',
     '.github/workflows/nightly.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
+    'mkdocs.yml',              # the site's nav lists docs/specs/<name>-*.md by file name
     'CLAUDE.md',               # temporary agent notes, deleted before release
 }
 allow_dirs = {

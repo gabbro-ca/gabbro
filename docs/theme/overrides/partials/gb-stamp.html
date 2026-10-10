@@ -1,0 +1,14 @@
+{#-
+  gb-stamp.html: the "last verified against" line, PLAN.md sect. 7.5.5.
+  SPDX-License-Identifier: Apache-2.0
+  SPDX-FileCopyrightText: 2026 The gabbro authors
+  Provenance: original work.
+-#}
+{%- set s = config.extra.stamp -%}
+<p class="gb-stamp">
+{%- if s.verified -%}
+  Last verified against commit <code>{{ s.commit }}</code>: ci passed every check on it before this page was built.
+{%- else -%}
+  Built from commit <code>{{ s.commit }}</code>{% if s.dirty %} with local changes{% endif %}; not verified by ci.
+{%- endif -%}
+</p>

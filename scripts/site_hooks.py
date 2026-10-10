@@ -1,0 +1,224 @@
+# site_hooks: the mkdocs hooks that build the website from the repository.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, October 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+site_hooks: the mkdocs hooks that build the website from the repository.
+
+PLAN.md sect. 7.6. The site is `mkdocs build` over docs/, and these
+hooks add only what docs/ cannot hold by itself, every piece of it
+read from a tracked file:
+
+- the brand: the project name, tagline, subtitle, hero, and palette
+  come from meta/project.toml, so mkdocs.yml and the templates name
+  none of them (sect. 7.6.4);
+- pages kept outside docs/ (the contributor policies, the example
+  READMEs), published at the site paths mkdocs.yml's extra.gb_pages
+  names, and the figures the example flows draw
+  (scripts/build_gallery.py), when a gallery has been built;
+- links: a link from a page to a repository file that is not on the
+  site is kept as its text, so the site never points at a page that
+  does not exist or at a record kept off it;
+- the stamp: the commit a page was built from, and whether ci verified
+  that commit before building it (GB_SITE_VERIFIED);
+- a manifest, page by page, of the tracked file each page came from,
+  which scripts/check_site.py holds to `git ls-files`.
+'''
+import json
+import os
+import posixpath
+import re
+import subprocess
+import tomllib
+from pathlib import Path
+
+from mkdocs.structure.files import File
+
+repo_root = Path(__file__).resolve().parent.parent
+
+LINK_RE  = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(\s+"[^"]*")?\)')
+CODE_RE  = re.compile(r'(`+)(?:(?!\1).)+?\1')
+FENCE_RE = re.compile(r'^\s*(```|~~~)')
+URL_RE   = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
+
+## state shared between the events of one build
+_state = {'extra': {}, 'gallery': None, 'manifest': {}}
+
+
+def _git(*args):
+    p = subprocess.run(['git', *args], cwd=repo_root, capture_output=True,
+                       text=True)
+    return p.stdout.strip() if p.returncode == 0 else ''
+
+
+def _stamp():
+    '''the commit the build reads, and whether ci verified it.'''
+    commit = _git('rev-parse', '--short=12', 'HEAD') or 'unknown'
+    dirty  = bool(_git('status', '--porcelain', '--untracked-files=no'))
+    return {'commit': commit, 'dirty': dirty,
+            'verified': os.environ.get('GB_SITE_VERIFIED') == '1' and not dirty}
+
+
+def on_config(config):
+    with open(repo_root / 'meta/project.toml', 'rb') as fp:
+        meta = tomllib.load(fp)
+    brand = dict(meta['brand'])
+    docs  = Path(config['docs_dir']).resolve()
+    for key in ('hero', 'palette'):
+        path = (repo_root / brand[key]).resolve()
+        brand[key + '_url'] = path.relative_to(docs).as_posix()
+    config['site_name'] = meta['project']['name']
+    config['extra']['brand'] = brand
+    config['extra']['stamp'] = _stamp()
+    if brand['palette_url'] not in config['extra_css']:
+        config['extra_css'].append(brand['palette_url'])
+    _state['extra']    = config['extra']
+    _state['manifest'] = {}
+    gal = os.environ.get('GB_GALLERY') or config['extra'].get('gb_gallery')
+    _state['gallery'] = (repo_root / gal) if gal else None
+    return config
+
+
+def _extra_pages(config):
+    '''{repository path: site path} for every page kept outside docs/.'''
+    pages = dict(config['extra'].get('gb_pages', {}))
+    ex = config['extra'].get('gb_examples')
+    if ex:
+        pages[f'{ex}/README.md'] = 'examples/index.md'
+        for readme in sorted((repo_root / ex).glob('*/README.md')):
+            name = readme.parent.name
+            pages[f'{ex}/{name}/README.md'] = f'examples/{name}/index.md'
+    return pages
+
+
+def on_files(files, config):
+    pages = _extra_pages(config)
+    for src, dest in pages.items():
+        files.append(File.generated(config, dest,
+                                    abs_src_path=str(repo_root / src)))
+    ## the figures the example flows drew, beside their pages
+    gal = _state['gallery']
+    ex  = config['extra'].get('gb_examples')
+    if gal and gal.is_dir() and ex:
+        for png in sorted(gal.glob('*/*.png')):
+            dest = f'examples/{png.parent.name}/{png.name}'
+            files.append(File.generated(config, dest,
+                                        abs_src_path=str(png)))
+    _state['pages'] = pages
+    return files
+
+
+def _repo_path(file):
+    '''the tracked file a site file was made from, relative to the repo.'''
+    src = Path(file.abs_src_path).resolve() if file.abs_src_path else None
+    if src is None:
+        return None
+    try:
+        return src.relative_to(repo_root).as_posix()
+    except ValueError:
+        return None
+
+
+def _published(files, uri):
+    '''a file of the site at uri that is built, not excluded.'''
+    f = files.get_file_from_path(uri)
+    return f is not None and not f.inclusion.is_excluded()
+
+
+def _site_target(repo_target, files, pages):
+    '''the site path a repository path is published at, or None.'''
+    cands = [repo_target]
+    if (repo_root / repo_target).is_dir():
+        cands = [f'{repo_target}/README.md', f'{repo_target}/index.md']
+    for cand in cands:
+        if cand in pages:
+            return pages[cand]
+        if cand.startswith('docs/') and _published(files, cand[5:]):
+            return cand[5:]
+        if cand.startswith('examples/') and cand.endswith('.png'):
+            parts = cand.split('/')
+            dest = f'examples/{parts[1]}/{parts[-1]}'
+            if _published(files, dest):
+                return dest
+    return None
+
+
+def _rewrite(line, page_src, page_repo, files, pages):
+    spans = [m.span() for m in CODE_RE.finditer(line)]
+
+    def in_code(i):
+        return any(a < i < b for a, b in spans)
+
+    def sub(m):
+        if in_code(m.start()):
+            return m.group(0)
+        bang, text, target, title = m.groups()
+        if URL_RE.match(target) or target.startswith('#'):
+            return m.group(0)
+        path, _, anchor = target.partition('#')
+        repo_target = posixpath.normpath(
+            posixpath.join(posixpath.dirname(page_repo), path))
+        dest = _site_target(repo_target, files, pages)
+        if dest is None:
+            ## a link to nothing at all is left for the strict build to
+            ## refuse; only a real file kept off the site becomes text.
+            ## a figure is the exception: the flow draws it, so it is
+            ## absent until a gallery is built.
+            ex     = _state['extra'].get('gb_examples')
+            figure = bool(ex) and repo_target.startswith(f'{ex}/') \
+                and repo_target.endswith('.png')
+            if not figure and not (repo_root / repo_target).exists():
+                return m.group(0)
+            if bang:
+                return f'*(figure: {text}; the flow draws it when run)*'
+            return text
+        rel = posixpath.relpath(dest, posixpath.dirname(page_src) or '.')
+        rel = rel + (f'#{anchor}' if anchor else '')
+        return f'{bang}[{text}]({rel}{title or ""})'
+
+    return LINK_RE.sub(sub, line)
+
+
+def on_page_markdown(markdown, page, config, files):
+    page_repo = _repo_path(page.file)
+    _state['manifest'][page.file.dest_uri] = page_repo
+    if page_repo is None:
+        return markdown
+    pages = _state.get('pages', {})
+    out, fenced = [], False
+    for line in markdown.split('\n'):
+        if FENCE_RE.match(line):
+            fenced = not fenced
+            out.append(line)
+            continue
+        out.append(line if fenced else
+                   _rewrite(line, page.file.src_uri, page_repo, files, pages))
+    return '\n'.join(out)
+
+
+def on_post_build(config):
+    path = config['extra'].get('gb_manifest')
+    if not path:
+        return
+    path = repo_root / path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    doc = {'stamp': config['extra']['stamp'], 'pages': _state['manifest']}
+    path.write_text(json.dumps(doc, indent=1, sort_keys=True) + '\n')

@@ -186,7 +186,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials clean
+.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -432,6 +432,21 @@ flowbench:
 ## and a c compiler.
 tutorials: tools
 	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD)
+
+## the website (PLAN sect. 7.6): every example flow run for its
+## figures, then mkdocs over docs/ in strict mode, into build-site/site.
+## needs the python package's docs and plot extras; nothing else in the
+## build does. NO_MKDOCS_2_WARNING silences a banner, not a warning.
+site: tools
+	@$(PYTHON) -B scripts/build_gallery.py --build $(BUILD)
+	@NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build
+
+## the site's gates (PLAN sect. 8, phase 9, and sect. 7.5.3 gates 9 and
+## 9c): every page from a tracked file, every link resolving, the tool
+## index agreeing with --describe, and the brand swappable.
+checksite: site
+	@$(PYTHON) -B scripts/check_site.py --build $(BUILD)
+	@$(PYTHON) -B scripts/check_brand.py
 
 ## the corpus is real user data and is never committed. point CORPUS at
 ## a directory of .rsf files. see PLAN.md sect. 5.5.

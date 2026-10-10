@@ -1,0 +1,23 @@
+{#-
+  home.html: the landing page, its hero above the page's own text.
+  SPDX-License-Identifier: Apache-2.0
+  SPDX-FileCopyrightText: 2026 The gabbro authors
+  Provenance: original work.
+  the name, tagline, subtitle, hero, and its alt text all come from
+  meta/project.toml [brand] (PLAN.md sect. 7.6.4); nothing here states them.
+-#}
+{% extends "main.html" %}
+
+{% block content %}
+  {%- set b = config.extra.brand -%}
+  <section class="gb-hero">
+    <img class="gb-hero-art" src="{{ b.hero_url | url }}" alt="{{ b.hero_alt }}">
+    <div class="gb-hero-text">
+      <h1>{{ config.site_name }}</h1>
+      <p class="gb-tagline">{{ b.tagline }}</p>
+      <p class="gb-subtitle">{{ b.subtitle }}</p>
+    </div>
+  </section>
+  {{ page.content }}
+  {% include "partials/gb-stamp.html" %}
+{% endblock %}

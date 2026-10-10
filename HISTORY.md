@@ -86,6 +86,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `13257e0` (2026-10-09) codegen: the site's tool index and C api page, generated and held by --check
 - `720767e` (2026-09-27) Merge paper-results: the paper's results paragraph gives the re-picked map
 - `76bc6b3` (2026-09-27) paper: the results paragraph traces the residue to the picks and gives the re-picked map
 - `c74e424` (2026-09-27) Merge exit-wording: the phase 8 exit starts from make

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  hero.svg: the landing page's one image, an idealized oceanic crust column.
+  SPDX-License-Identifier: Apache-2.0
+  SPDX-FileCopyrightText: 2026 The gabbro authors
+  Provenance: original work.
+  swap this file to swap the theme (PLAN.md sect. 7.6.4); meta/project.toml
+  names it once and nothing else refers to it.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" role="img"
+     aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">An idealized column through oceanic crust</title>
+  <desc id="hero-desc">From the top: sediments, pillow basalts, sheeted dikes,
+  then gabbro, highlighted, then a shaded transition standing for the Moho, then
+  mantle peridotite. The column is the Penrose idealization drawn from
+  ophiolites, not a measured section. The Moho is drawn as a zone rather than a
+  line: the seismic Moho and the petrologic Moho coincide at fast-spreading
+  ridges and part at slow-spreading ones, where gabbro and dunite can interleave
+  over hundreds of meters.</desc>
+  <defs>
+    <pattern id="sed" width="10" height="8" patternUnits="userSpaceOnUse">
+      <rect width="10" height="8" fill="#e9dcc0"/>
+      <circle cx="2" cy="2" r="0.9" fill="#b59f74"/>
+      <circle cx="7" cy="6" r="0.9" fill="#b59f74"/>
+    </pattern>
+    <pattern id="pil" width="24" height="16" patternUnits="userSpaceOnUse">
+      <rect width="24" height="16" fill="#5d6670"/>
+      <ellipse cx="6"  cy="5"  rx="5.5" ry="4" fill="#77818c" stroke="#3e454d" stroke-width="0.8"/>
+      <ellipse cx="18" cy="5"  rx="5.5" ry="4" fill="#77818c" stroke="#3e454d" stroke-width="0.8"/>
+      <ellipse cx="12" cy="12" rx="5.5" ry="4" fill="#77818c" stroke="#3e454d" stroke-width="0.8"/>
+      <ellipse cx="0"  cy="12" rx="5.5" ry="4" fill="#77818c" stroke="#3e454d" stroke-width="0.8"/>
+      <ellipse cx="24" cy="12" rx="5.5" ry="4" fill="#77818c" stroke="#3e454d" stroke-width="0.8"/>
+    </pattern>
+    <pattern id="dyk" width="9" height="20" patternUnits="userSpaceOnUse">
+      <rect width="9" height="20" fill="#4f5963"/>
+      <rect x="0" width="4" height="20" fill="#68737e"/>
+      <line x1="4" y1="0" x2="4" y2="20" stroke="#353b42" stroke-width="0.8"/>
+    </pattern>
+    <pattern id="gab" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#c98a3e"/>
+      <circle cx="3" cy="3" r="1.4" fill="#f3e3c3"/>
+      <circle cx="9" cy="5" r="1.1" fill="#3b3128"/>
+      <circle cx="5" cy="9" r="1.0" fill="#3b3128"/>
+      <circle cx="10" cy="10" r="1.3" fill="#f3e3c3"/>
+    </pattern>
+    <pattern id="per" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#6f8f4e"/>
+      <circle cx="3" cy="3" r="1.2" fill="#8fb064"/>
+      <circle cx="8" cy="7" r="1.2" fill="#55703a"/>
+    </pattern>
+    <linearGradient id="moho" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0"   stop-color="#c98a3e" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#2b2b2b" stop-opacity="0.45"/>
+      <stop offset="1"   stop-color="#6f8f4e" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(24 16)">
+    <rect x="0" y="0"   width="120" height="44"  fill="url(#sed)"/>
+    <rect x="0" y="44"  width="120" height="60"  fill="url(#pil)"/>
+    <rect x="0" y="104" width="120" height="76"  fill="url(#dyk)"/>
+    <rect x="0" y="180" width="120" height="110" fill="url(#gab)"/>
+    <rect x="0" y="290" width="120" height="78"  fill="url(#per)"/>
+    <rect x="0" y="276" width="120" height="28"  fill="url(#moho)"/>
+    <line x1="0" y1="290" x2="120" y2="290" stroke="#1f1f1f" stroke-width="1.2"
+          stroke-dasharray="5 4"/>
+    <rect x="0" y="0" width="120" height="368" fill="none" stroke="#2f2f2f" stroke-width="1.2"/>
+    <rect x="-3" y="180" width="126" height="110" fill="none" stroke="#e07b16" stroke-width="3"/>
+    <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#8a8a8a">
+      <text x="136" y="27">sediments</text>
+      <text x="136" y="78">pillow basalts</text>
+      <text x="136" y="146">sheeted dikes</text>
+      <text x="136" y="240" font-size="16" font-weight="bold" fill="#e07b16">gabbro</text>
+      <text x="136" y="294" font-style="italic">Moho, a zone</text>
+      <text x="136" y="334">peridotite</text>
+    </g>
+  </g>
+</svg>
