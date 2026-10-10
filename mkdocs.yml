@@ -38,9 +38,12 @@ validation:
 
 ## the records kept off the site until the maintainers clear them for
 ## publication: the phase records, design notes, ADRs, the paper, and
-## the passive-suite specs with their open rulings. every other page in
-## docs/ is published.
+## the passive-suite specs with their open rulings. docs/README.md is
+## the map of the repository's markdown files, for a reader of the
+## tree; the site's home is index.md. every other page in docs/ is
+## published.
 exclude_docs: |
+  /README.md
   phase-*.md
   design/
   paper/
