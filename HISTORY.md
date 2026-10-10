@@ -87,6 +87,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0bd3169` (2026-10-10) site: the tutorials' figures, drawn when the site is built and shown in place
 - `66742fd` (2026-10-10) docs: the phase 9 review records its first ci run, on pull request #11
 - `3e782c4` (2026-10-09) docs: phase 9 opened beside phase 8, and its review: built, not public
 - `46ac962` (2026-10-09) site: what a real browser and a real deploy showed
