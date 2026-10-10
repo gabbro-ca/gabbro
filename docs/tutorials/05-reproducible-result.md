@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-10-09 12:53 MDT
+Updated 2026-10-10 09:08 MDT
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -112,6 +112,8 @@ peak 0.400 s
 <!-- expect: filtered.rsf.prov.json -->
 <!-- expect: peak.txt.prov.json -->
 <!-- expect: peak 0.400 s -->
+
+<!-- figure: figure.png -->
 
 The largest sample of the zero-offset trace is at 0.4 s, where
 tutorial 1 put the event. That number, the figure, and the filtered

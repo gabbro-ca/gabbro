@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -47,6 +48,9 @@ comment on the line before a fenced block, which renders as nothing:
                             block run: the stable part of an output
                             block, stated where the reader does not
                             see it
+    <!-- figure: PATH -->   a block before it drew the picture PATH, a
+                            path from the working directory; it must
+                            exist, and the website shows it here
     <!-- session: KIND -->  before the first block: tree-copy starts
                             the tutorial in a throwaway copy of the
                             checkout, which it may change; slurm puts
@@ -71,6 +75,13 @@ is shown from a real cluster and holds only its expect lines here.
     tests/docs/run_tutorials.py --build build-make
     tests/docs/run_tutorials.py --build build-make --real-slurm
     tests/docs/run_tutorials.py --transcript DIR    each output as json
+    tests/docs/run_tutorials.py --figures DIR       keep the figures
+
+With --figures, the pictures a page marks are copied to
+DIR/<section>/<page>/, where scripts/site_hooks.py publishes them
+beside the page; named no pages, it runs only the pages that mark a
+figure. A figure is never kept in the repository: the site draws it
+from the commit it is built from, as it does the examples'.
 '''
 import argparse
 import getpass
@@ -93,7 +104,7 @@ MIGR  = ROOT / 'docs' / 'migrating'
 TIMEOUT  = 900          # [s] one block, a real queue included
 SHELLS   = {'sh', 'bash', 'shell'}
 PYTHONS  = {'python', 'py', 'python3'}
-KINDS    = {'run', 'file', 'expect', 'output', 'session'}
+KINDS    = {'run', 'file', 'expect', 'output', 'session', 'figure'}
 SESSIONS = {'tree-copy', 'slurm'}
 
 DIRECTIVE = re.compile(r'^<!--\s*([a-z-]+)(?::\s*(.*?))?\s*-->\s*$')
@@ -118,7 +129,7 @@ def check(name, ok, detail=''):
 def parse(path):
     '''the steps of one tutorial, in order: (kind, arg, lang, body,
     line). a directive binds the fenced block right after it, except
-    expect with text and session, which stand alone.'''
+    expect with text, figure, and session, which stand alone.'''
     lines = path.read_text().split('\n')
     steps = []
     i = 0
@@ -130,7 +141,7 @@ def parse(path):
         kind, arg, at = m.group(1), (m.group(2) or '').strip(), i + 1
         if kind not in KINDS:
             raise ValueError(f'{path.name}:{at}: unknown directive {kind!r}')
-        if kind == 'session' or (kind == 'expect' and arg):
+        if kind in ('session', 'figure') or (kind == 'expect' and arg):
             steps.append((kind, arg, '', '', at))
             i += 1
             continue
@@ -446,6 +457,9 @@ def run_tutorial(path, home, base_env, args):
         check(f'{name}: --real-slurm needs sbatch on PATH', False)
         return []
 
+    if args.figures:
+        shutil.rmtree(args.figures / path.parent.relative_to(ROOT / 'docs')
+                      / path.stem, ignore_errors=True)
     term  = Terminal(cwd, env, home / f'.state-{path.stem}')
     last  = None
     trans = []
@@ -465,6 +479,15 @@ def run_tutorial(path, home, base_env, args):
             last = out
             trans.append({'line': line, 'lang': lang, 'source': body,
                           'exit': rc, 'output': out})
+        elif kind == 'figure':
+            src = term.cwd / arg
+            ok  = src.is_file() and src.stat().st_size > 0
+            check(f'{where}: drew {arg}', ok, f'no {src}')
+            if ok and args.figures:
+                sect = path.parent.relative_to(ROOT / 'docs')
+                dest = args.figures / sect / path.stem / src.name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest)
         elif kind == 'expect' and arg:
             check(f'{where}: output holds {arg!r}',
                   last is not None and arg in last,
@@ -490,6 +513,9 @@ def main():
     ap.add_argument('--transcript', default=None, metavar='DIR',
                     help='write each tutorial\'s blocks and outputs to '
                          'DIR/<name>.json')
+    ap.add_argument('--figures', default=None, metavar='DIR',
+                    help='copy the figures the pages mark to '
+                         'DIR/<section>/<page>/ for the website')
     ap.add_argument('tutorials', nargs='*',
                     help='file names under docs/tutorials, docs/guide, '
                          'or docs/migrating (default: every tutorial in '
@@ -498,6 +524,8 @@ def main():
     args = ap.parse_args()
 
     args.build = Path(args.build).resolve()
+    if args.figures:
+        args.figures = Path(args.figures).resolve()
     if not (args.build / 'gb').exists():
         print(f'no gb in {args.build}; run make first', file=sys.stderr)
         return 77
@@ -508,6 +536,9 @@ def main():
         paths = [next((d / Path(t).name for d in (TUTS, MIGR)
                        if (d / Path(t).name).exists()), GUIDE / Path(t).name)
                  for t in args.tutorials]
+    elif args.figures:
+        paths = [p for p in paths
+                 if any(k == 'figure' for k, *_ in parse(p))]
     check(f'pages to run under {TUTS}, {GUIDE}, and {MIGR}', bool(paths)
           and all(p.exists() for p in paths),
           ' '.join(str(p) for p in paths if not p.exists()))

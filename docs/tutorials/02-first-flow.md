@@ -1,6 +1,6 @@
 # Tutorial 2: run your first flow locally
 
-Updated 2026-09-26 08:47 MDT
+Updated 2026-10-10 09:08 MDT
 
 In this tutorial we turn the gather of tutorial 1 into a flow: a
 python file that declares what to make and from what, which the
@@ -166,6 +166,8 @@ head -n 4 filtered.rsf
 <!-- expect: seed:1 var:0.04 < - -->
 <!-- expect: n1:250 < gather.rsf -->
 <!-- expect: fhi:30 flo:5 < - -->
+
+<!-- figure: figure.png -->
 
 `figure.png` is the filtered gather over its first second: the event
 from 0.4 s at zero offset bending down to about 0.71 s at the far

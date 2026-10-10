@@ -1,6 +1,6 @@
 # Phase 9 review: built, not public
 
-Updated 2026-10-10 08:46 MDT
+Updated 2026-10-10 09:08 MDT
 
 **Phase 9 is built and is not closed.** The website builds from
 `docs/` and passes every exit clause that can be met while the site
@@ -34,6 +34,7 @@ sect. 8, the dated amendment under phase 9).
 | the Python API | `docs/api/python.md`, mkdocstrings over the docstrings | the strict build |
 | the C API | `docs/api/c.md`, rendered by `codegen.py` from `src/libgb/include/gb/*.h` | `codegen.py --check` |
 | the example gallery | `scripts/build_gallery.py`: each flow run in scratch and held to its own `check.py`; the figures of a passing run published beside its page | 10 of 10 pass, 7 figures, about 9 s |
+| the tutorials' figures | `tests/docs/run_tutorials.py --figures`: the tutorials that mark a figure (`<!-- figure: NAME -->`) run in scratch as `make tutorials` runs them; each marked figure must exist, and the site shows it in place, beside its page (added 2026-10-10 on the maintainer's request) | the runner's check that the figure was drawn; 3 tutorials, 4 figures, about 35 s |
 | the "last verified" stamp | `docs/theme/overrides/partials/gb-stamp.html` | names the commit; says "last verified" only when ci passed on that commit (the deploy job asks), "not verified by ci" otherwise. This is the stamp `docs/phase-8-review.md` sect. 5 found nothing emitted |
 | the link gate | `scripts/check_site.py` | sect. 7.5.3 gate 9, offline: 6196 relative links and fragments resolve |
 | the workflow | `.github/workflows/site.yml` | build, the clock, both gates, a pull request's site kept as its preview artefact for 14 days |
