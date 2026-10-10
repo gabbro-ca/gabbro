@@ -1,6 +1,6 @@
 # Phase 9 review: built, not public
 
-Updated 2026-10-09 21:43 MDT
+Updated 2026-10-10 08:46 MDT
 
 **Phase 9 is built and is not closed.** The website builds from
 `docs/` and passes every exit clause that can be met while the site
@@ -79,18 +79,23 @@ strict mode passed a broken link under it. No gate runs mkdocs with
 
 ## 5. Caveats
 
-- **Not run in ci yet.** The branch is local. The first push and pull
-  request will run `site.yml` on a self-hosted runner for the first
-  time, and its clock will include a pip download that the local
-  measurement did not.
+- **First ci run, 2026-10-10.** Pull request #11 ran `site.yml` on a
+  self-hosted runner (run 38025204566): 35 s from a clean checkout to a
+  built site, against the 180 s budget, with a pip download the local
+  measurement did not have; 107 pages from tracked files, 6196 links
+  and fragments resolving, "crop" finding window, gate 9c passing, and
+  the built site kept as the artefact `site-preview-11`. The job took
+  1 min 5 s in all. Every leg of `ci.yml` passed on the same pull
+  request.
 - **The deploy job has never run.** Its `mike` commands are the ones
   shown in sect. 1, but its "did ci pass on this commit" step, which
   asks `gh` for ci's run, is exercised only when `SITE_DEPLOY` is set.
 - **The live tool index is checked in a browser by hand.** ci runs
-  the index's rule under node where a runner has it, and the static
-  table stays for a reader without javascript; the DOM half rendered
-  correctly in headless Chrome on 2026-10-09 and has no automated
-  check.
+  the index's rule under node where a runner has it, and the runner of
+  the first run had neither node nor jsc, so there it checked the
+  python restatement alone; the static table stays for a reader
+  without javascript; the DOM half rendered correctly in headless
+  Chrome on 2026-10-09 and has no automated check.
 - **MathJax comes from a CDN** at view time, so a reader offline sees
   the raw TeX.
 - **For the maintainers before anything is public:** the published
@@ -104,11 +109,13 @@ strict mode passed a broken link under it. No gate runs mkdocs with
 
 ## 6. What closing it takes
 
-1. Push the branch and open a pull request, so `site.yml` and ci run;
-   the clock, both gates, and the artefact are then on record.
-2. A human review of this file.
-3. Phase 8 closed (`docs/phase-8-review.md` sect. 7).
-4. When the maintainers decide the site is public: the hosting choice,
+1. Done 2026-10-10: the branch pushed and pull request #11 opened;
+   `site.yml` and ci passed, and the clock, both gates, and the
+   artefact are on record (sect. 5).
+2. Pull request #11 merged to `main`.
+3. A human review of this file.
+4. Phase 8 closed (`docs/phase-8-review.md` sect. 7).
+5. When the maintainers decide the site is public: the hosting choice,
    `SITE_DEPLOY` set, a first `latest` and a first `stable`, then
    Algolia and the DOI. That is also when `/adr/` is reviewed for
    publication.
