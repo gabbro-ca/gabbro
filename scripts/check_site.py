@@ -46,9 +46,12 @@ committed, for a check before the commit; ci never passes it.
 '''
 import argparse
 import json
+import os
 import posixpath
+import shutil
 import subprocess
 import sys
+import tempfile
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -154,6 +157,61 @@ def matches(tool, query, synonyms):
                for w in query.lower().split())
 
 
+JS_ENGINES = ['node', 'jsc',
+              '/System/Library/Frameworks/JavaScriptCore.framework/'
+              'Versions/Current/Helpers/jsc']
+
+
+def js_engine():
+    for exe in JS_ENGINES:
+        path = shutil.which(exe) or (exe if Path(exe).is_file() else None)
+        if path:
+            return path
+    return None
+
+
+def check_rule_in_js(tools, synonyms, queries, problems):
+    '''run docs/theme/tool-index.js itself over the queries and hold its
+    answers to matches(); returns the engine used, or None when this
+    machine has none (the python restatement is then all that ran).'''
+    exe = js_engine()
+    if exe is None:
+        return None
+    src = (repo_root / 'docs/theme/tool-index.js').read_text()
+    drv = ('var window = {};\n'
+           'var document = {addEventListener: function () {},\n'
+           '                querySelectorAll: function () { return []; }};\n'
+           + src +
+           f'\nvar tools = {json.dumps(tools)};\n'
+           f'var syn = {json.dumps(synonyms)};\n'
+           f'var queries = {json.dumps(queries)};\n'
+           'var out = (typeof console !== "undefined" && console.log)\n'
+           '          ? console.log.bind(console) : print;\n'
+           'out(JSON.stringify(queries.map(function (q) {\n'
+           '  return tools.filter(function (t) {\n'
+           '    return window.gb_tool_index.matches(t, q, syn);\n'
+           '  }).map(function (t) { return t.name; });\n'
+           '})));\n')
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False) as fp:
+        fp.write(drv)
+    try:
+        p = subprocess.run([exe, fp.name], capture_output=True, text=True,
+                           timeout=60)
+    finally:
+        os.unlink(fp.name)
+    if p.returncode != 0:
+        problems.append(f'index: tool-index.js fails under {exe}: '
+                        f'{p.stderr.strip()[-500:]}')
+        return exe
+    got = json.loads(p.stdout.strip().splitlines()[-1])
+    for q, names in zip(queries, got):
+        want = [t['name'] for t in tools if matches(t, q, synonyms)]
+        if names != want:
+            problems.append(f'index: for {q!r} tool-index.js finds {names}, '
+                            f'its restatement {want}')
+    return exe
+
+
 def check_index(site, build, problems):
     idx  = json.loads((repo_root / 'docs/tools/tools.json').read_text())
     syn  = json.loads((repo_root / 'docs/theme/synonyms.json').read_text())
@@ -174,6 +232,9 @@ def check_index(site, build, problems):
         problems.append(f'index: the query "crop" finds {found}, not window')
     if not (site / 'tools/tools.json').is_file():
         problems.append('index: tools.json is not on the site')
+    queries = ['crop', 'Crop', 'window', 'fft', 'segy header', 'n1',
+               'no such thing', ''] + sorted(syn)
+    check_index.engine = check_rule_in_js(tools, syn, queries, problems)
     if build is None:
         return tools, found, 0
     described = 0
@@ -229,6 +290,11 @@ def main():
     print(f'ok   {nlinks} relative links and their fragments resolve')
     print(f'ok   {len(tools)} tools in the index; "crop" finds '
           f'{", ".join(found)}')
+    eng = check_index.engine
+    print(f'ok   tool-index.js run under {Path(eng).name} agrees with its '
+          f'restatement' if eng else
+          'skip tool-index.js not run: no javascript engine here '
+          '(node or jsc); the restatement alone was checked')
     if build is not None:
         print(f'ok   {ndesc} index entries agree with their --describe')
     return 0

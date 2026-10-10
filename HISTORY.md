@@ -86,6 +86,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `97ac188` (2026-10-09) site: the phase 9 gates and the website's workflow
 - `aa39653` (2026-10-09) site: the website, built from docs/ with mkdocs and Material (phase 9)
 - `13257e0` (2026-10-09) codegen: the site's tool index and C api page, generated and held by --check
 - `720767e` (2026-09-27) Merge paper-results: the paper's results paragraph gives the re-picked map

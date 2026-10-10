@@ -72,7 +72,7 @@
     if (next && (next.tagName === "TABLE" || next.querySelector("table"))) {
       next.style.display = "none";
     }
-    var q = new URLSearchParams(window.location.search).get("q");
+    var q = new URLSearchParams(window.location.search).get("find");
     if (q) { input.value = q; }
     update();
   }
@@ -94,6 +94,9 @@
       if (!box.classList.contains("gb-live")) { load(box); }
     });
   }
+
+  // the rule alone, for scripts/check_site.py to run against its restatement
+  window.gb_tool_index = {matches: matches};
 
   if (window.document$) { window.document$.subscribe(init); }
   else { document.addEventListener("DOMContentLoaded", init); }

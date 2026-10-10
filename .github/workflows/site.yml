@@ -126,8 +126,8 @@ jobs:
           git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
           git fetch origin gh-pages:gh-pages || true
           if [ "${GITHUB_REF_TYPE}" = tag ]; then
-            NO_MKDOCS_2_WARNING=1 mike deploy --push --update-aliases "${GITHUB_REF_NAME#v}" stable
+            NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases "${GITHUB_REF_NAME#v}" stable
           else
-            NO_MKDOCS_2_WARNING=1 mike deploy --push --update-aliases dev latest
+            NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases dev latest
             NO_MKDOCS_2_WARNING=1 mike set-default --push latest
           fi
