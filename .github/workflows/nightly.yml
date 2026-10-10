@@ -9,7 +9,11 @@
 ##
 ## the runner labels, the checkout, and the python idioms are
 ## ci.yml's: one leg per toolchain, pinned by label, and setup-python
-## only on a github-hosted fallback.
+## only on a github-hosted fallback. so is the rocky9 leg's route to a
+## compute node through scripts/ci_slurm.sh, where wendian's runner
+## names a partition: ci.yml's c-core comment has the why and the
+## runner's settings. the flows step takes the default shell so that
+## it goes there too, and sets pipefail itself.
 
 name: nightly
 
@@ -32,12 +36,19 @@ jobs:
         include:
           - leg:    ubuntu24
             labels: [self-hosted, ubuntu24]
+            slurm:  false
           - leg:    rocky9
             labels: [self-hosted, rocky9]
+            slurm:  true
           - leg:    rhel8
             labels: [self-hosted, rhel8]
+            slurm:  false
           - leg:    macos
             labels: [self-hosted, macOS]
+            slurm:  false
+    defaults:
+      run:
+        shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -48,7 +59,13 @@ jobs:
 
       ## a venv per job, as in ci.yml (the 2026-09-26 review, c05).
       - name: a fresh venv for this job
+        shell: bash -e {0}
         run: sh scripts/ci_venv.sh --new
+
+      - name: a compute node for the steps that follow
+        if: matrix.slurm
+        shell: bash -e {0}
+        run: sh scripts/ci_slurm.sh alloc bash make cc python3
 
       - name: build the tools
         run: make tools
@@ -58,13 +75,13 @@ jobs:
       ## are installed here, and --require-deps below makes a skip a
       ## failure, so the gate never skips green.
       - name: install numpy and matplotlib
+        shell: bash -e {0}
         run: sh scripts/ci_venv.sh numpy matplotlib
 
       - name: the gates can fail
         run: python3 -B scripts/test_examples.py --build build-make --self-test
 
       - name: every example flow runs, checks its claim, and reproduces
-        shell: bash
         run: |
           set -o pipefail
           python3 -B scripts/test_examples.py --build build-make \
@@ -77,3 +94,8 @@ jobs:
           { echo '### example flows (scripts/test_examples.py --flows examples)';
             echo '```'; cat "$RUNNER_TEMP/flows.txt" 2>/dev/null || true;
             echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: release the compute node
+        if: always() && matrix.slurm
+        shell: bash -e {0}
+        run: sh scripts/ci_slurm.sh release
