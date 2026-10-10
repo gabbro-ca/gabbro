@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-09-27 12:36 MDT
+Updated 2026-10-10 16:02 MDT
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -17,44 +17,48 @@ under `gb repro`.
 | [velocity_analysis](velocity_analysis/README.md) | the rms velocities of three CMP gathers recovered from their semblance scans, and the gathers flattened and stacked with them | math, noise, velan, nmo, stack | `f.map`, python actions (a picker and a figure), a file read through a parameter (`vel=`) |
 | [spectra](spectra/README.md) | three tones in white noise: their frequencies, amplitudes, the noise floor, and Parseval, from `fft1` and `psd` | math, noise, fft1, psd | pipelines, a python action drawing a png |
 | [slant_stack](slant_stack/README.md) | linear events focused in the tau-p domain, and the dot-product test of the adjoint | math, slant, noise | pipelines, a python action drawing a png |
-| [fk_3d](fk_3d/README.md) | a 3-D plane wave on the line $k = -p f$ in frequency and two wavenumbers, and back | math, fft1, fft3 | one pipeline of three transforms, intermediates never on disk |
+| [fk_3d](fk_3d/README.md) | a 3-D plane wave on the line `k = -p f` in frequency and two wavenumbers, and back | math, fft1, fft3 | one pipeline of three transforms, intermediates never on disk |
 | [gain_agc](gain_agc/README.md) | programmed gain undoing a known decay exactly, and agc flattening it without being told | math, gain, agc | pipelines, a python action drawing a png |
 | [deconvolution](deconvolution/README.md) | spiking deconvolution giving back the reflectivity under a ringing minimum-phase wavelet | spike, noise, math, convolve, deco | pipelines |
 | [smooth_vs_filter](smooth_vs_filter/README.md) | the frequency responses of triangle smoothing, a Butterworth, and a trapezoid, each equal to theory | math, smooth, bandpass, filter | pipelines, a python action drawing a png |
 | [dip_smoothing](dip_smoothing/README.md) | the slope of dipping events estimated from noisy data, and smoothing along it against across traces | math, noise, dip, pwsmooth, smooth | `f.map` over tuples of inputs, a python action drawing a png |
-| [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within $2^{-21}$, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
+| [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within `2^-21`, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
 
 Each example's README states what it shows, the command to run it,
 its graph as `gb plan --tree` prints it, what `check.py` asserts and
 why that is the right claim, and its figure where it makes one. The
-figures are written by the flows and are not kept in the repository.
+figures are written by the flows and are not kept in the repository:
+each page names its figure and says what it shows, and the project
+site shows the one drawn from the commit the site was built from.
 
 ## Running one
 
 From a source checkout, after `make`:
 
 ```sh
-python3 -m venv .venv                 # a python of its own,
-. .venv/bin/activate                  # used from here on
-python3 -m pip install -e ".[plot]"   # the package, numpy and matplotlib
-export PATH=$PWD/build-make:$PATH     # gb and the tools
-export PYTHONPATH=$PWD/python         # the package, for check.py
+python3 -m venv .venv                           # a python of its own (3.10 or newer),
+. .venv/bin/activate                            # used from here on
+python3 -m pip install --upgrade pip            # an old pip fails on the editable install
+python3 -m pip install -e ".[test,zarr,plot]"   # the package, numpy and matplotlib;
+                                                # test and zarr are what make check needs
+export PATH=$PWD/build-make:$PATH               # gb and the tools
+export PYTHONPATH=$PWD/python                   # the package, for check.py: replace,
+                                                # do not append, any existing PYTHONPATH
 cd examples/shot_gather
-gb plan --tree                        # what would run, and why
-gb run                                # make every output
-python3 check.py                      # hold the outputs to the claim
-gb repro                              # rerun apart, compare bit for bit
-gb clean --all                        # remove the outputs and the cache
+gb plan --tree                                  # what would run, and why
+gb run                                          # make every output
+python3 check.py                                # hold the outputs to the claim
+gb repro                                        # rerun apart, compare bit for bit
+gb clean --all                                  # remove the outputs and the cache
 ```
 
+The first four lines are the install block of
+`docs/getting-started.md` (Build), repeated here so this page can be
+followed on its own; that page is where the block is maintained.
 `gb` finds the package on its own; `check.py` is plain python, so it
 needs the package installed or on `PYTHONPATH`. The `venv` keeps the
 install out of the system's python, which some distributions refuse to
-change. Clean up with `gb clean --all` before running the repository's
-policy scripts: `check_no_m8r.py` reads every file in the tree, binary
-outputs included, and after an in-place run of all ten it failed on 19
-outputs whose random bytes happened to spell an identifier it looks
-for. The flows' python actions and every `check.py` read outputs with
+change. The flows' python actions and every `check.py` read outputs with
 numpy, and seven of the flows draw with matplotlib. Every number an
 example depends on lives in the `CFG` dictionary at the top of its
 `flow.py`, and its `check.py` reads its known answers from there, so
@@ -88,7 +92,8 @@ mtime, and one with a nondeterministic python action, and requires
 each to fail at the step that should catch it and a sound one to
 pass.
 
-It is wired into `make exampleflows` (part of `make check`), the
+It is wired into `make exampleflows` (part of `make check`, which
+needs the python package's `test`, `zarr`, and `plot` extras), the
 c-core job of `ci.yml`, which runs on every push, and `nightly.yml`,
 which runs it on each toolchain every night. Without numpy or
 matplotlib the gate skips out loud; the two workflows pass

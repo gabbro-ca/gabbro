@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-09-26 10:52 MDT
+Updated 2026-10-10 16:02 MDT
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -178,6 +178,14 @@ fails the build for a tool missing any of the above.
       justification. GPL, AGPL, and LGPL are auto-rejected.
 - [ ] The prior-Madagascar declaration above is in the PR body.
 - [ ] CI is green.
+
+### 4a. Running the examples in place
+
+Clean up with `gb clean --all` in each example directory before
+running the repository's policy scripts: `scripts/check_no_m8r.py`
+reads every file in the tree, binary outputs included, and after an
+in-place run of all ten examples it failed on 19 outputs whose random
+bytes happened to spell an identifier it looks for.
 
 ## 5. Governance
 
