@@ -51,7 +51,7 @@ on:
 jobs:
   policy-gates:
     name: policy gates
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Linux, ubuntu24]
     steps:
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
@@ -191,9 +191,11 @@ jobs:
   ##   rhel8      glibc 2.28, gcc 8.5
   ##   macos      arm64, clang
   ##
-  ## the cheap jobs (policy gates, flow, dco) stay on the unpinned
-  ## [self-hosted, Linux] pool and land wherever is free. only c-core
-  ## needs to name the toolchain it is holding the code to.
+  ## the cheap jobs (policy gates, flow, dco) name ubuntu24 too, not for
+  ## its toolchain but to stay off wendian, whose login node took 392 s
+  ## over the policy gates agirard-gpu runs in 21 s, and kept the rocky9
+  ## leg waiting behind them (2026-10-09). only c-core needs to name the
+  ## toolchain it is holding the code to.
   ##
   ## the rocky9 leg's runner is wendian's login node, which ran the leg
   ## in 26 min against 5 or 6 on the other machines, step for step the
@@ -465,7 +467,7 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Linux, ubuntu24]
     steps:
       - uses: actions/checkout@v5
 
@@ -690,7 +692,7 @@ jobs:
   ## scripts/check_commits.py, which first proves it can fail.
   dco:
     name: DCO sign-off, and no AI assistant credited
-    runs-on: [self-hosted, Linux]
+    runs-on: [self-hosted, Linux, ubuntu24]
     steps:
       - uses: actions/checkout@v5
         with:
