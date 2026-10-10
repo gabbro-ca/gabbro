@@ -1,0 +1,12 @@
+{#-
+  main.html: every page, with the stamp of the commit it was built from.
+  SPDX-License-Identifier: Apache-2.0
+  SPDX-FileCopyrightText: 2026 The gabbro authors
+  Provenance: original work.
+-#}
+{% extends "base.html" %}
+
+{% block content %}
+  {{ super() }}
+  {% include "partials/gb-stamp.html" %}
+{% endblock %}

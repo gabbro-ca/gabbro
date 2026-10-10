@@ -1,0 +1,2769 @@
+{
+ "schema": "gabbro.toolindex/1",
+ "tools": [
+  {
+   "name": "add",
+   "binary": "gbadd",
+   "summary": "Combine files element by element.",
+   "description": "Each input becomes scale*(value+add) and the results are\ncombined in order. Every input must share one shape, one grid\n(the same origin and interval on every axis, since inputs of one\nshape on different grids sample different points), and a float\nformat; a difference is refused by name, and dd converts the\nformat. The standard\ninput joins only where a '-' names it. The inputs stream block\nby block; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "mode",
+     "type": "enum"
+    },
+    {
+     "name": "scale",
+     "type": "string"
+    },
+    {
+     "name": "add",
+     "type": "string"
+    }
+   ],
+   "page": "add.md"
+  },
+  {
+   "name": "agc",
+   "binary": "gbagc",
+   "summary": "Automatic gain control: divide by the rms in a sliding window.",
+   "description": "Each sample is divided by the rms amplitude around it: rect<k>=r\nputs a window of 2r-1 samples on axis k (1 leaves the axis out),\nthe windows multiply into one box, and out = level * x / rms over\nthat box. At the ends of an axis the box clips to the data, so an\nedge sample is judged by the neighbours it has, never by mirrored\nor repeated ones. Where the window holds only zeros the output is\nzero, not inf. At least one rect must be 2 or more; a window\nwider than its axis is refused. The input streams. With rect1\nalone it is held a block of traces at a time; a window on a\nhigher axis k holds rectk blocks of axes 1..k-1, each sample\nwith two running sums in double, twenty bytes a sample, so\nmemory grows with rectk and not with the length of axis k.\nFloat data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "level",
+     "type": "float"
+    },
+    {
+     "name": "rect1",
+     "type": "int"
+    },
+    {
+     "name": "rect2",
+     "type": "int"
+    },
+    {
+     "name": "rect3",
+     "type": "int"
+    },
+    {
+     "name": "rect4",
+     "type": "int"
+    },
+    {
+     "name": "rect5",
+     "type": "int"
+    },
+    {
+     "name": "rect6",
+     "type": "int"
+    },
+    {
+     "name": "rect7",
+     "type": "int"
+    },
+    {
+     "name": "rect8",
+     "type": "int"
+    },
+    {
+     "name": "rect9",
+     "type": "int"
+    }
+   ],
+   "page": "agc.md"
+  },
+  {
+   "name": "attr",
+   "binary": "gbattr",
+   "summary": "Report statistics over the values in a file.",
+   "description": "For complex data the scalar statistics are taken over\namplitude, and the extremes are reported separately for the\nreal and the imaginary part. The input streams block by\nblock; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "want",
+     "type": "enum"
+    },
+    {
+     "name": "json",
+     "type": "bool"
+    }
+   ],
+   "page": "attr.md"
+  },
+  {
+   "name": "bandpass",
+   "binary": "gbbandpass",
+   "summary": "Zero-phase Butterworth bandpass along axis 1.",
+   "description": "Each trace's spectrum is scaled by a Butterworth amplitude\nresponse and transformed back, so the filter is zero phase and\nmoves no event. flo= cuts below itself, |H| =\n1/sqrt(1 + (flo/f)^(2 nlo)), taking f=0 to zero; fhi= cuts\nabove itself, |H| = 1/sqrt(1 + (f/fhi)^(2 nhi)); either alone is\na high-pass or low-pass, both are a bandpass, and a corner sits\nwhere the response is 1/sqrt(2). nlo= and nhi= are the orders,\n4 unless said, and steeper is closer to a wall. A call with\nneither corner, a corner at or past the Nyquist 1/(2 d1), or\nflo at or above fhi is refused.\n\nThe response multiplies the trace's own discrete spectrum, which\nis a circular convolution in time: the trace's end wraps onto its\nstart. That is not a corner case. Under the chain's own flo=0.5 a\n4096-sample window that drifts by 5 counts bursts at its start to\n2.5 times the filtered rms, and any trace that ends away from\nwhere it starts does the same. pad=y is the remedy for the wrap: it\nzero-pads each trace to a fast length at least n plus the filter's\neffective length L and trims back, so the product is the linear\nconvolution. L is the time the slowest corner's envelope,\nexp(-2 pi fc sin(pi/(2 n)) t), takes to fall by a million (the\nmagnitude's nearest singularities sit fc sin(pi/(2 n)) off the real\naxis), and at least n for an odd nlo=, whose |f|^n kink at zero\nfrequency leaves a tail falling only as a power of t. The linear\nconvolution of a trace that starts or ends away from zero still has\nan edge transient from that truncation; detrend or taper first for\nthat. pad=n, the default, keeps the circular product. Traces\nstream through block by block, so the input may be larger than\nmemory. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "flo",
+     "type": "float"
+    },
+    {
+     "name": "fhi",
+     "type": "float"
+    },
+    {
+     "name": "nlo",
+     "type": "int"
+    },
+    {
+     "name": "nhi",
+     "type": "int"
+    },
+    {
+     "name": "pad",
+     "type": "bool"
+    }
+   ],
+   "page": "bandpass.md"
+  },
+  {
+   "name": "beamsteer",
+   "binary": "gbbeamsteer",
+   "summary": "The plane-wave dip spectrum of each window: semblance over a slowness grid.",
+   "description": "Beam steering after Cole (1995), the thesis's fourth QC output\n(docs/specs/surface-wave-v1.md sect. 4). The input is the\nwindowed volume of the QC chain, time on axis 1, receivers on\naxis 2, windows on axis 3, with recs= the receiver coordinates as\nxcorr takes them: float, n1 = 2 (x then y, in metres), n2 =\nreceivers. For every point of a square grid of horizontal\nslowness p = (px, py), each in -pmax= to pmax= over np= points\n(odd, so the grid has a centre at zero), the beam undoes the\nplane-wave delay p . (x_j - x_0) of every receiver in the\nfrequency domain, exact for fractional delays, and sums the\ntraces; the panel is the beam's energy over the mean trace\nenergy, the semblance, one for a noise-free plane wave at its own\nslowness and less elsewhere, summed over the bins between fmin=\nand fmax=. x_0 is the receivers' centroid, or ref= names one\n(0-based; a negative ref= is refused, since omitting it is how\nthe centroid is asked for); either way it drops out of the\nsemblance. p points along\npropagation: a wave that reaches receiver j at t0 + p . (x_j -\nx_0) peaks at p, and its backazimuth is p reversed. Output: px on\naxis 1, py on axis 2, in s/m, one panel per window on axis 3, or\nstack=y sums the panels into one, the cumulative dip spectrum of\nthe hour. The polar picture, apparent velocity 1/|p| and\nbackazimuth, is the plot's. Each window's own circular transform\nis used; taper first when wrap matters. The whole input is held\nin memory. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "pmax",
+     "type": "float"
+    },
+    {
+     "name": "np",
+     "type": "int"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "ref",
+     "type": "int"
+    },
+    {
+     "name": "stack",
+     "type": "bool"
+    }
+   ],
+   "page": "beamsteer.md"
+  },
+  {
+   "name": "cat",
+   "binary": "gbcat",
+   "summary": "Concatenate files along an axis.",
+   "description": "Every other axis must agree across the inputs, and so must\nthe data format; the output takes its header from the first\ninput. A created axis gets d=1 and o=0. The standard input\njoins only where a '-' names it. The output is the standard\noutput or -o; positionals are all inputs. Each input streams\nblock by block; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "axis",
+     "type": "int"
+    }
+   ],
+   "page": "cat.md"
+  },
+  {
+   "name": "clip",
+   "binary": "gbclip",
+   "summary": "Clip amplitudes to a symmetric or one-sided range.",
+   "description": "clip=c replaces every value below -c with -c and above c with c.\nlower= and upper= do the same one side at a time, for an\nasymmetric range or a one-sided one; either alone leaves the\nother side untouched. One grammar per call: clip= with lower= or\nupper= is refused, as is a lower above the upper, and a call with\nneither says nothing and is refused. Float data only; run dd\nfirst for anything else. The input streams through 65536\nsamples at a time, so it may be larger than memory.\n",
+   "params": [
+    {
+     "name": "clip",
+     "type": "float"
+    },
+    {
+     "name": "lower",
+     "type": "float"
+    },
+    {
+     "name": "upper",
+     "type": "float"
+    }
+   ],
+   "page": "clip.md"
+  },
+  {
+   "name": "convert",
+   "binary": "gbconvert",
+   "summary": "Convert between storage formats, the pair named explicitly.",
+   "description": "One converter, every pair named: from= and to= say what the\ninput is and what the output becomes, and a pair nobody wrote is\nan error, never a guess from a file extension. The pairs today\njoin rsf with segy, with su, and with zarr, and segy with zarr;\nboth ends are named seekable files (a zarr store is a\ndirectory), never pipes. The conversion rules, the byte-identical\nround trips they guarantee, and every refusal are stated in the\nSEG-Y header convention and ChunkStore specs, which this tool\nimplements; SU is the same trace layout with no reel header,\nnative endian, floats only, and a zarr store carries one cube\nwith its axes, keys, and history, chunked (chunk=, RSF axis\norder) and compressed.\n\nReading SEG-Y produces the data cube (samples on axis 1, traces\nin file order on axis 2) and demands hdr=, a destination for the\n92-row trace header table, or hdr=none to state the headers are\ndropped. Named binary reel fields ride the cube as segy_ keys, so\nnothing is lost by default; the textual headers are prose,\ndropped unless text= or xtext= names a dump file. Writing SEG-Y\ntakes the cube, the table (hdr=, or a minimal one is built), and\nwrites big-endian rev 1 unless the segy_ keys say otherwise, with\nfloat samples as IEEE (format 5, exact) unless the cube was read\nfrom SEG-Y as IBM (format 1) or format= asks for another. The\nimplementation lives in the python package, so this command needs\na python3 with numpy on PATH. The cube passes through numpy: a\nmemory-mapped read where the format allows, a whole copy where\nsamples are converted.\n",
+   "params": [
+    {
+     "name": "from",
+     "type": "enum"
+    },
+    {
+     "name": "to",
+     "type": "enum"
+    },
+    {
+     "name": "hdr",
+     "type": "string"
+    },
+    {
+     "name": "text",
+     "type": "string"
+    },
+    {
+     "name": "xtext",
+     "type": "string"
+    },
+    {
+     "name": "bin",
+     "type": "string"
+    },
+    {
+     "name": "format",
+     "type": "int"
+    },
+    {
+     "name": "endian",
+     "type": "enum"
+    },
+    {
+     "name": "d1",
+     "type": "float"
+    },
+    {
+     "name": "chunk",
+     "type": "string"
+    }
+   ],
+   "page": "convert.md"
+  },
+  {
+   "name": "convolve",
+   "binary": "gbconvolve",
+   "summary": "Convolve each trace with a filter along axis 1.",
+   "description": "Each trace of the first input is convolved with the one-trace\nsecond input: out(t) = sum over taps of flt(tau) in(t - tau).\nThe filter's own axis says where its taps sit: its o1 is the lag\nof the first tap and must land on the data's grid (a multiple of\nthe data's d1), so a filter made with o1=0 is causal and one\ncentred with a negative o1 is zero phase. The output stays on the\ninput's grid; what the sum needs outside the input is zero (the\ntransient convention), and nothing is trimmed. The filter must\nshare the data's d1 exactly and hold a single trace. The whole\ninput is held in memory, and the output beside it. Float data\nonly; run dd first for anything else.\n",
+   "params": [],
+   "page": "convolve.md"
+  },
+  {
+   "name": "correlate",
+   "binary": "gbcorrelate",
+   "summary": "Cross-correlate traces along axis 1 onto a lag axis.",
+   "description": "c(l) = sum over t of a(t + l) b(t), trace by trace along axis 1:\nthe second input is either one trace, correlated against every\ntrace of the first, or the first's shape exactly, correlated\npairwise. Axis 1 becomes lag, 2 maxlag + 1 samples at the data's\ninterval, centred so that o1 = oa - ob - maxlag d: the axis\ncarries the true time lag, origins included, and the\nautocorrelation of a file with itself peaks at lag zero. maxlag=\nis in samples and covers the full overlap of the two lengths\nunless said; one past any overlap is refused. The intervals must\nmatch exactly. Both inputs are held whole in memory, and the\noutput beside them. Float data only; run dd first for anything\nelse.\n",
+   "params": [
+    {
+     "name": "maxlag",
+     "type": "int"
+    }
+   ],
+   "page": "correlate.md"
+  },
+  {
+   "name": "cp",
+   "binary": "gbcp",
+   "summary": "Copy a file, header and binary.",
+   "description": "The binary is copied byte for byte and the header is\nrewritten, so the copy states its own binary location\nrather than pointing at the original's. The binary streams\nblock by block; nothing is held whole.\n",
+   "params": [],
+   "page": "cp.md"
+  },
+  {
+   "name": "cut",
+   "binary": "gbcut",
+   "summary": "Zero a portion of a hypercube.",
+   "description": "The complement of window: the same selection, erased in\nplace of extracted, the shape and header untouched. An\nelement is zeroed only where every axis selects it.\nFloat data only; run dd first for anything else. A bound that\nis not a number, or on an axis whose d is 0, is refused. The\ninput streams one row of axis 1 at a time.\n",
+   "params": [
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "n2",
+     "type": "int"
+    },
+    {
+     "name": "n3",
+     "type": "int"
+    },
+    {
+     "name": "n4",
+     "type": "int"
+    },
+    {
+     "name": "n5",
+     "type": "int"
+    },
+    {
+     "name": "n6",
+     "type": "int"
+    },
+    {
+     "name": "n7",
+     "type": "int"
+    },
+    {
+     "name": "n8",
+     "type": "int"
+    },
+    {
+     "name": "n9",
+     "type": "int"
+    },
+    {
+     "name": "f1",
+     "type": "int"
+    },
+    {
+     "name": "f2",
+     "type": "int"
+    },
+    {
+     "name": "f3",
+     "type": "int"
+    },
+    {
+     "name": "f4",
+     "type": "int"
+    },
+    {
+     "name": "f5",
+     "type": "int"
+    },
+    {
+     "name": "f6",
+     "type": "int"
+    },
+    {
+     "name": "f7",
+     "type": "int"
+    },
+    {
+     "name": "f8",
+     "type": "int"
+    },
+    {
+     "name": "f9",
+     "type": "int"
+    },
+    {
+     "name": "j1",
+     "type": "int"
+    },
+    {
+     "name": "j2",
+     "type": "int"
+    },
+    {
+     "name": "j3",
+     "type": "int"
+    },
+    {
+     "name": "j4",
+     "type": "int"
+    },
+    {
+     "name": "j5",
+     "type": "int"
+    },
+    {
+     "name": "j6",
+     "type": "int"
+    },
+    {
+     "name": "j7",
+     "type": "int"
+    },
+    {
+     "name": "j8",
+     "type": "int"
+    },
+    {
+     "name": "j9",
+     "type": "int"
+    },
+    {
+     "name": "min1",
+     "type": "float"
+    },
+    {
+     "name": "min2",
+     "type": "float"
+    },
+    {
+     "name": "min3",
+     "type": "float"
+    },
+    {
+     "name": "min4",
+     "type": "float"
+    },
+    {
+     "name": "min5",
+     "type": "float"
+    },
+    {
+     "name": "min6",
+     "type": "float"
+    },
+    {
+     "name": "min7",
+     "type": "float"
+    },
+    {
+     "name": "min8",
+     "type": "float"
+    },
+    {
+     "name": "min9",
+     "type": "float"
+    },
+    {
+     "name": "max1",
+     "type": "float"
+    },
+    {
+     "name": "max2",
+     "type": "float"
+    },
+    {
+     "name": "max3",
+     "type": "float"
+    },
+    {
+     "name": "max4",
+     "type": "float"
+    },
+    {
+     "name": "max5",
+     "type": "float"
+    },
+    {
+     "name": "max6",
+     "type": "float"
+    },
+    {
+     "name": "max7",
+     "type": "float"
+    },
+    {
+     "name": "max8",
+     "type": "float"
+    },
+    {
+     "name": "max9",
+     "type": "float"
+    }
+   ],
+   "page": "cut.md"
+  },
+  {
+   "name": "dd",
+   "binary": "gbdd",
+   "summary": "Convert between element types and forms.",
+   "description": "type and form default to the input's. Only float has an\nascii and an xdr form; naming either for another type is an\nerror rather than a silent no-op.\n\nConverting complex to a real type keeps the real part.\nConverting a real type to complex sets the imaginary part\nto zero. Narrowing to int truncates toward zero; narrowing\nto uchar also clamps to 0..255; past the range of either,\na value saturates at the limit, and nan becomes 0. The input\nstreams block by block; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "type",
+     "type": "enum"
+    },
+    {
+     "name": "form",
+     "type": "enum"
+    },
+    {
+     "name": "data_format",
+     "type": "string"
+    }
+   ],
+   "page": "dd.md"
+  },
+  {
+   "name": "deburst",
+   "binary": "gbdeburst",
+   "summary": "Bring each trace's envelope, or its spectral magnitude, down to a threshold.",
+   "description": "Steps 3 and 4 of the ambient QC chain (docs/specs/qc-chain-v1.md):\none operator on a nonnegative amplitude, two domains, every trace\nalong axis 1 on its own. clip=hard gains the amplitude by\nmin(1, R/a), so where it exceeds the threshold R it becomes\nexactly R and elsewhere it is untouched; clip=soft gains it by\n1/sqrt(1 + (a/R)^2), Claerbout's soft clip, the slope of the\nhyperbolic penalty, which bends smoothly through 0.71 R at a = R\nand approaches R from below, touching amplitudes below R a\nlittle (4 percent at 0.3 R). Either way no sample is clipped,\nsince the waveform under the amplitude keeps its shape. R is the\npct=-th percentile of the trace's own amplitude, linearly\ninterpolated as quantile does, or thresh= in amplitude units,\nwhich overrides pct=. In domain=freq, back=local replaces that\none R by a threshold per bin, ratio= times the running median of\nthe magnitude over the 2 rect - 1 bins around it (clipped at the\nends of the spectrum), so a coloured spectrum is judged against\nits own neighbourhood and only peaks that stand above it are\nbrought down; pct= and thresh= are then unused, rect= must be\ngiven, and back=local in domain=time is refused. domain=time takes the amplitude as the envelope (as envelope\ncomputes it): one pass gains every sample whose envelope exceeds\nR by R over that envelope, and a trace already below R passes\nthrough unchanged. niter= repeats the pass on its own output with\nR held from the first, stopping early once the envelope's maximum\nis within tol= of R; because the envelope of a gained trace is not\nthe gained envelope, and a sample's envelope can be held above R\nby its neighbours alone, the passes chase a fixed point that need\nnot exist, so the default is one and more are a choice. domain=freq takes the amplitude as the\nmagnitude of the trace's real-to-complex spectrum, gains each bin,\nand transforms back with the phase untouched; one pass is exact\nthere, and niter= is ignored. domain= must be given. Axis 1\nneeds at least two samples. Traces stream through a block at\na time, so the input may be larger than memory. Float data\nonly; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "domain",
+     "type": "enum"
+    },
+    {
+     "name": "pct",
+     "type": "float"
+    },
+    {
+     "name": "thresh",
+     "type": "float"
+    },
+    {
+     "name": "clip",
+     "type": "enum"
+    },
+    {
+     "name": "back",
+     "type": "enum"
+    },
+    {
+     "name": "rect",
+     "type": "int"
+    },
+    {
+     "name": "ratio",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "tol",
+     "type": "float"
+    }
+   ],
+   "page": "deburst.md"
+  },
+  {
+   "name": "deco",
+   "binary": "gbdeco",
+   "summary": "Predictive deconvolution along axis 1.",
+   "description": "For each trace a prediction filter of nf= taps is designed from\nthe trace's own autocorrelation by the Wiener-Levinson recursion,\npredicting the sample gap= ahead, and the output is the\nprediction error: what the trace's past could not foresee. gap=1\nis spiking deconvolution, whitening the spectrum; a longer gap\n(a period, to kill a multiple) is predictive deconvolution\nproper. eps= adds that fraction of the zero lag to itself before\nthe solve, the usual prewhitening; eps=0 turns it off, and a\nsolve that then goes singular is refused with the advice to\nraise it. ensemble=y designs one filter from the summed\nautocorrelation of every trace and applies it to all, for data\nwhose wavelet is shared. A dead trace stays dead. The filter is\napplied causally with zeros before the trace starts, so the\noutput sits on the input's own grid. The whole input is held in\nmemory, and the output beside it. Float data only; run dd first\nfor anything else.\n",
+   "params": [
+    {
+     "name": "nf",
+     "type": "int"
+    },
+    {
+     "name": "gap",
+     "type": "int"
+    },
+    {
+     "name": "eps",
+     "type": "float"
+    },
+    {
+     "name": "ensemble",
+     "type": "bool"
+    }
+   ],
+   "page": "deco.md"
+  },
+  {
+   "name": "detrend",
+   "binary": "gbdetrend",
+   "summary": "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
+   "description": "Per trace along axis 1 (docs/specs/chain-tools-v1.md sect. 2).\ntype=spline puts knots every knot= seconds from the trace's start,\nthe last at its end, takes at each knot the Gaussian-weighted mean\nof the trace with standard deviation smooth= seconds (default\nknot/2; 0 takes the sample at the knot), weights truncated at three\nstandard deviations, and draws the natural cubic spline through the\nknots; type=gauss takes the Gaussian running mean with standard\ndeviation smooth= as the trend. Either way the trace is first\nextended by those three deviations at each end along the\nleast-squares line through the three deviations nearest that end,\nso every window is whole and a line comes off exactly: a window\nclipped at an end is one-sided and would leave slope times smooth=\ntimes 0.8 there, a mirrored end keeps that bias, and one reflected\nthrough the end sample pins the trend to that sample's noise.\nnpass= passes each work on the residual of the last, and\nstop early once a pass's trend rms falls below conv= times the\ndata rms (0 never stops early). taper= seconds of cosine at both\nends shape the trend estimate only; the subtraction uses the\nuntapered trace. subtract=y writes the residual, subtract=n the\ntrend; trendout= writes the trend beside the residual. A trace\nshorter than two knots is refused. To detrend a station's hourly\nwindows as one series, put the windows onto axis 1 first, which is\na relabel when they are contiguous. Traces stream through, so the\ninput may be larger than memory, and are detrended in parallel, as\nmany at once as mem= allows, the same bytes at any thread count.\nFloat data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "type",
+     "type": "enum"
+    },
+    {
+     "name": "knot",
+     "type": "float"
+    },
+    {
+     "name": "smooth",
+     "type": "float"
+    },
+    {
+     "name": "npass",
+     "type": "int"
+    },
+    {
+     "name": "conv",
+     "type": "float"
+    },
+    {
+     "name": "taper",
+     "type": "float"
+    },
+    {
+     "name": "subtract",
+     "type": "bool"
+    },
+    {
+     "name": "trendout",
+     "type": "string"
+    },
+    {
+     "name": "mem",
+     "type": "float"
+    }
+   ],
+   "page": "detrend.md"
+  },
+  {
+   "name": "dip",
+   "binary": "gbdip",
+   "summary": "Estimate the local slope field by plane-wave destruction.",
+   "description": "The slope that pwd would need to destroy the data, estimated per\nsample: starting from p0=, each Gauss-Newton pass linearizes the\ndestruction residual in the slope, averages the update over a\nrect1= by rect2= box (clipped at the edges, agc's convention; a\nbox wider than its axis is refused, as agc refuses it),\nsteps by at most one sample per trace per pass, and repeats\nniter= times; the result is clipped to |p| <= pmax=. The output\nis the input's shape, in grid slope, time samples per trace,\nwhich is what pwd and pwsmooth read; on a clean constant-dip\nramp one pass lands the exact answer. The last trace of a panel\nhas no residual of its own and carries its neighbour's slope.\nThe start must lie within about a sample per trace of the truth\nfor the linearization to pull the right way, as with any local\nmethod; p0= is where to say what you know. A start outside\n|p| <= pmax, or a p0= or pmax= that is nan or inf, is refused.\nAxes beyond the\nsecond index panels. The whole input is held in memory, and the\nslope field beside it. Float data only; run dd first for\nanything else.\n",
+   "params": [
+    {
+     "name": "rect1",
+     "type": "int"
+    },
+    {
+     "name": "rect2",
+     "type": "int"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "p0",
+     "type": "float"
+    },
+    {
+     "name": "pmax",
+     "type": "float"
+    }
+   ],
+   "page": "dip.md"
+  },
+  {
+   "name": "disfil",
+   "binary": "gbdisfil",
+   "summary": "Print element values with their indices.",
+   "description": "Values are printed in storage order, axis 1 varying fastest,\neach line prefixed with the index of its first element. A\nnegative count and a number below one are refused. The input\nstreams block by block; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "number",
+     "type": "int"
+    },
+    {
+     "name": "count",
+     "type": "int"
+    }
+   ],
+   "page": "disfil.md"
+  },
+  {
+   "name": "dispersion",
+   "binary": "gbdispersion",
+   "summary": "A gather to a frequency by phase-velocity panel, the phase-shift transform.",
+   "description": "The phase-shift transform of Park, Miller and Xia (1998), the\npanel MASWaves draws (docs/specs/surface-wave-v1.md sect. 2). The\ninput is a shot or virtual-shot gather, time on axis 1 and traces\nat offsets on axis 2. Time runs from the source, so a gather whose\naxis 1 starts before zero is refused: a two-sided lag gather, as\noffgather writes one, would have its acausal lags taken for\narrivals, so window min1=0 first. The offsets come from o2 and d2\nor from x=, a\nfloat file of one offset per trace, so an irregular gather needs\nno resampling. Each trace is transformed along time, its\nspectrum divided by its magnitude (norm=y; norm=n keeps the\namplitudes), multiplied by exp(+i w |x| / c) for every trial phase\nvelocity c, and the traces summed; the panel is the magnitude of\nthat sum over the count of traces summed, one in [0, 1] where a\nmode travels at c under norm=y. That count is, per frequency and\nunder either norm=, the traces whose spectrum is nonzero there,\nsince a dead trace adds nothing to the sum (Park, Miller and Xia\n1998); the fewest at any frequency is written to the output header\nas dispersion_live=. Offsets enter\nby magnitude, so either branch of a virtual-shot gather images the\nsame moveout; where the offsets carry both signs, offsets= says\nwhich to image, fold, causal (positive offsets) or acausal\n(negative), and those names are the offset's sign, not a\ncorrelation's lag branch, which is why a lag axis before zero is\nrefused. side= is an alias of offsets=, its name before\n2026-09-26, kept so a flow that says side= keeps working; giving\nboth is giving one parameter twice. In a\ndirectional noise field the two branches can differ in\namplitude and in apparent moveout, the source distribution\nbeing asymmetric rather than the structure, and the fold\nthen averages two branches that disagree without saying so:\nwindow one branch first where that matters. The velocity\naxis runs from vmin= to vmax= in nv= steps, uniform in\nvelocity. The transform's phase is linear in slowness, not in\nvelocity, and an array resolves slowness uniformly, so a\nvelocity-uniform axis does not sample evenly in the quantity\nthe data can distinguish: from vmin=200 to vmax=3980 in\nnv=316 the step is 6 percent of the velocity at the slow end\nand 0.3 percent at the fast end. Set vmax= near the fastest\nmode of interest rather than far above it. A vmax= well above\nthe modes buys nothing at the top and coarsens the bottom,\nwhere surface waves live and where the resolution is wanted;\nthe frequency axis keeps the FFT bins between fmin= and fmax=,\npad= zero-pads the transform for a finer one. Three limits bound\nthe band that is worth asking for, and two are known before the\ndata are seen: the Nyquist of the time axis, 1/(2 d1); the\nspatial alias of the offsets, c/(2 dx), above which a mode of\nvelocity c is undersampled across the array; and, at the low\nend, roughly c/L for the aperture L, since a wavelength must fit\nacross the array. The third limit is not predictable: coherent\nenergy fades with frequency through attenuation and the source\nspectrum, and on real data that ceiling is usually reached well\nbelow Nyquist. It is free to measure rather than guess, because\nunder norm=y this panel IS a coherence in [0, 1] and the noise\nfloor of an m-trace sum is 1/sqrt(m), m the live count\n(dispersion_live=): the band where the\npanel's maximum clears that floor by a useful margin is the band\nworth picking. fnorm=y divides\neach frequency row by its maximum for display; pick from the\nunnormalised panel. Fewer than two traces, two traces at one\noffset, an empty band, or a missing vmin=, vmax=, or nv= is\nrefused. The tool never gains, mutes, or filters; do that first.\nThe gather is held whole in memory. Float data only; run dd\nfirst for anything else.\n",
+   "params": [
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "nv",
+     "type": "int"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "x",
+     "type": "string"
+    },
+    {
+     "name": "offsets",
+     "type": "enum"
+    },
+    {
+     "name": "side",
+     "type": "enum"
+    },
+    {
+     "name": "norm",
+     "type": "bool"
+    },
+    {
+     "name": "fnorm",
+     "type": "bool"
+    },
+    {
+     "name": "pad",
+     "type": "int"
+    }
+   ],
+   "page": "dispersion.md"
+  },
+  {
+   "name": "dix",
+   "binary": "gbdix",
+   "summary": "Interval velocity from rms velocity, and back.",
+   "description": "Dix's inversion along axis 1: with w(t) = t vrms(t)^2, the\ninterval velocity over each sample step is vint = sqrt(dw / dt),\nand the first sample keeps its rms value. inv=y is the exact\ndiscrete inverse, accumulating w from interval velocities, so\ndix inv=y then dix returns the profile it was given. Every input\nvelocity must be positive, the time axis must start at or after\nzero, and an rms profile that falls fast enough to make a squared\ninterval velocity negative is refused by name of the sample,\nnever clamped into something that looks plausible. Each trace of\na multi-trace input is treated on its own. The whole input is\nheld in memory. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "inv",
+     "type": "bool"
+    }
+   ],
+   "page": "dix.md"
+  },
+  {
+   "name": "envelope",
+   "binary": "gbenvelope",
+   "summary": "The envelope of each trace, or its Hilbert quadrature.",
+   "description": "The analytic signal of each trace along axis 1 is built in the\nfrequency domain: the spectrum's positive frequencies are\ndoubled, the negative ones zeroed, the zero and Nyquist bins kept\nas they are, and the inverse transform gives x + i H(x). The\ndefault output is the envelope, |x + i H(x)|, the instantaneous\namplitude of Taner's complex trace analysis; hilbert=y writes the\nquadrature trace H(x) instead, the input rotated ninety degrees\nin phase with no lag and no filter length to choose. The\nconstruction is the trace's own discrete transform, circular in\ntime; taper first when edge wrap matters. The whole input is\nheld in memory. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "hilbert",
+     "type": "bool"
+    }
+   ],
+   "page": "envelope.md"
+  },
+  {
+   "name": "eventmask",
+   "binary": "gbeventmask",
+   "summary": "Zero the loudest fraction of each window, judged by the stacked envelope.",
+   "description": "Step 1 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\ninput is a windowed volume: n1 = time samples, n2 = receivers, and\nevery index of the axes beyond is one window. Per window, the\nenvelope of every trace (as envelope computes it) is stacked into\none mean trace, the stack's own rms is subtracted, the first and\nlast len= samples of that excess are brought to zero with the\nraised cosine taper uses, and rect= box-smooths it (1 leaves it\nalone). The pct= percent of the window's samples with the largest\nexcess are multiplied by zero, the ramp= percent below them by a\ncosine falling from one to zero, and the rest by one; the two\nlevels are the (100-pct)-th and (100-pct-ramp)-th percentiles of\nthe excess, linearly interpolated as quantile does. The same mask\nmultiplies every trace of the window, and maskout= writes it, one\ntrace per window, so a panel can show what went. A quiet window\nloses its loudest pct= percent like any other; that is the\npublished method. pct=0 and a window shorter than twice len= are\nrefused. The input streams a window at a time: a file is read\ntwice, a block of traces each time, once for the stack and once\nfor the mask, so only a few traces are in memory; a pipe, which\ncannot be read twice, holds one window whole in memory. Float\ndata only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "pct",
+     "type": "float"
+    },
+    {
+     "name": "ramp",
+     "type": "float"
+    },
+    {
+     "name": "len",
+     "type": "int"
+    },
+    {
+     "name": "rect",
+     "type": "int"
+    },
+    {
+     "name": "maskout",
+     "type": "string"
+    }
+   ],
+   "page": "eventmask.md"
+  },
+  {
+   "name": "fft1",
+   "binary": "gbfft1",
+   "summary": "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
+   "description": "Forward, a real trace of n samples becomes the n/2+1 complex\nvalues of its non-negative frequencies, X[f] = sum over t of\nx[t] exp(-2 pi i f t / n): the negative exponent, as numpy.fft\nand every textbook since Cooley and Tukey. Axis 1 becomes\nfrequency: o1=0, d1=1/(n d1), label1=\"Frequency\", and unit1 \"Hz\"\nwhen the input's unit was \"s\" (otherwise \"1/<unit>\", or none).\nEvery other axis is untouched.\n\nNothing is padded unless asked. n1= zero-pads the trace to that\nlength first (it never cuts: run window for that), and opt=y\nrounds the length up to the next one whose prime factors are\n2, 3, 5, 7, and 11, which is worth doing for a prime length and\nfor little else. The forward transform records the length it\nused, and the origin, interval, label, and unit it replaced, as\nfft1_ keys in the header.\n\ninv=y takes a half spectrum back to a real trace of the recorded\nlength (or n1=, or twice the spectrum's length less two when the\nfile says nothing), restoring the recorded origin, label, unit,\nand interval as typed, so a round trip gives back the axis it\nstarted from. The imaginary parts of the zero and Nyquist bins\nare ignored, since a real trace has none.\n\nnorm= names which direction carries the 1/n: backward (the\ndefault) leaves the forward sum unscaled and divides the\ninverse, ortho scales both by 1/sqrt(n), forward divides the\nforward sum. The names are numpy's, and a round trip is an\nidentity under each.\n\nFloat input only for the forward transform, complex only for the\ninverse; run dd first for anything else. The transform is done in\ndouble precision, one block of traces at a time, so memory is a\nfew traces, not the file.\n",
+   "params": [
+    {
+     "name": "inv",
+     "type": "bool"
+    },
+    {
+     "name": "norm",
+     "type": "enum"
+    },
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "opt",
+     "type": "bool"
+    }
+   ],
+   "page": "fft1.md"
+  },
+  {
+   "name": "fft3",
+   "binary": "gbfft3",
+   "summary": "Fourier transform along one axis of complex data, zero frequency in the middle, and back.",
+   "description": "The complex transform along one axis, axis 2 unless told: every\nline along it becomes X[k] = sum over j of x[j] exp(-2 pi i k j / n),\nthe negative exponent, as numpy.fft. With shift=y, the default,\nthe zero frequency sits in the middle of the output axis, so the\naxis runs from -1/(2 d) up: o=-floor(n/2)/(n d), d=1/(n d).\nshift=n leaves the bins in transform order with o=0. The axis is\nlabelled Frequency with unit Hz when it was time (unit \"s\", or a\nlabel starting with Time), Wavenumber with unit 1/<unit>\notherwise. Every other axis is untouched.\n\nNothing is padded unless asked. n= zero-pads the axis to that\nlength first (it never cuts: run window for that), and opt=y\nrounds the length up to the next one whose prime factors are\n2, 3, 5, 7, and 11. The forward transform records the origin,\ninterval, label, unit, and shift it replaced as fft3_ax<axis>_\nkeys in the header.\n\ninv=y takes the spectrum back, restoring the recorded axis as it\nwas typed; without a record it derives d=1/(n d) and sets o=0.\nThe length stays what was transformed, padding included.\n\nnorm= names which direction carries the 1/n: backward (the\ndefault) leaves the forward sum unscaled and divides the\ninverse, ortho scales both by 1/sqrt(n), forward divides the\nforward sum. The names are numpy's, and a round trip is an\nidentity under each.\n\nComplex data only; run dd type=complex first for real data, or\nfft1 for a real-to-complex transform along axis 1 (fft1 then\nfft3 axis=2 is the f-k transform). One slab of lines along the\naxis is held at a time, in double precision.\n",
+   "params": [
+    {
+     "name": "axis",
+     "type": "int"
+    },
+    {
+     "name": "inv",
+     "type": "bool"
+    },
+    {
+     "name": "norm",
+     "type": "enum"
+    },
+    {
+     "name": "n",
+     "type": "int"
+    },
+    {
+     "name": "opt",
+     "type": "bool"
+    },
+    {
+     "name": "shift",
+     "type": "bool"
+    }
+   ],
+   "page": "fft3.md"
+  },
+  {
+   "name": "filter",
+   "binary": "gbfilter",
+   "summary": "Shape the spectrum with a piecewise-linear amplitude response.",
+   "description": "f= and a= are matched lists of breakpoints: at frequency f[k] the\namplitude response is a[k], between breakpoints it is the straight\nline, and beyond the ends it stays flat at the first and last\namplitudes. Each trace's spectrum is scaled by that response and\ntransformed back, zero phase, the same machinery as bandpass; the\nclassic trapezoid is f=f1,f2,f3,f4 a=0,1,1,0. The frequencies\nmust ascend strictly and stay at or below the Nyquist 1/(2 d1),\nthe amplitudes must not be negative, the lists must match in\nlength with at least two points, and a response that is one\nconstant everywhere is refused: that is a scale, and scale does\nit without a transform. The multiplication is circular in time:\nthe trace's end wraps onto its start, and a trace that drifts, or\nends away from where it starts, bursts at its start under any\nresponse that cuts low frequencies, not only under a sharp one.\npad=y is the remedy for the wrap: it zero-pads each trace to a\nfast length at least n plus an effective length L and trims back.\nA piecewise-linear response has no exponential decay, since each\nbreak leaves a tail falling as 1/t^2 on the time scale 1/df of the\nnarrowest interval, so L is 16/df and never less than n, and the\nresult is the linear convolution to a residue under a thousandth\nof the output's rms. A trace that starts or ends away from zero still has an\nedge transient from its truncation; detrend or taper first for\nthat. pad=n, the default, keeps the circular product. The whole\ninput is held in memory. Float data only; run dd first for\nanything else.\n",
+   "params": [
+    {
+     "name": "f",
+     "type": "string"
+    },
+    {
+     "name": "a",
+     "type": "string"
+    },
+    {
+     "name": "pad",
+     "type": "bool"
+    }
+   ],
+   "page": "filter.md"
+  },
+  {
+   "name": "gain",
+   "binary": "gbgain",
+   "summary": "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
+   "description": "Each sample is multiplied by t^tpow and exp(epow * t), with t the\naxis-1 coordinate o1 + i d1, and the result is then raised to\ngpow with its sign kept: out = sgn(v) |v|^gpow. tpow=2 is the\nusual spherical-divergence correction, gpow=0.5 compresses the\nloud and raises the quiet. Where t is zero or negative, a nonzero\ntpow gains the sample to zero rather than to inf or nan. A call\nwith tpow=0 epow=0 gpow=1 changes nothing and is refused, and so\nis an exponent that is nan or inf. The input streams through\n65536 samples at a time, beside one trace's factors, so it may\nbe larger than memory. Float data only; run dd first for\nanything else.\n",
+   "params": [
+    {
+     "name": "tpow",
+     "type": "float"
+    },
+    {
+     "name": "epow",
+     "type": "float"
+    },
+    {
+     "name": "gpow",
+     "type": "float"
+    }
+   ],
+   "page": "gain.md"
+  },
+  {
+   "name": "graph",
+   "binary": "gbgraph",
+   "summary": "Draw values against the axis-1 coordinate.",
+   "description": "The axis-1 coordinate runs across and the value up, one curve per\ntrace of a 2-D cube (a 1-D file is one curve). The picture file\nis the product, named by out= (or the last positional) and\nwritten by its extension: .png, .pdf, or .svg. Axis labels come\nfrom the header. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window.\n",
+   "params": [
+    {
+     "name": "out",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    },
+    {
+     "name": "width",
+     "type": "float"
+    },
+    {
+     "name": "height",
+     "type": "float"
+    },
+    {
+     "name": "dpi",
+     "type": "int"
+    }
+   ],
+   "page": "graph.md"
+  },
+  {
+   "name": "grey",
+   "binary": "gbgrey",
+   "summary": "Draw a hypercube as a grey-scale image.",
+   "description": "Axis 1 runs down, axis 2 across, and the color scale is clipped\nat the clip= quantile of the amplitudes: symmetric about zero\nwhen the data carries both signs (zero is the middle grey), zero\nto the clip when it is one-signed (an envelope or a chirp stack,\nso zero is the background). Positive values are dark under the\ndefault map. The picture file is the product, named by out= (or\nthe last positional) and written by its extension: .png, .pdf, or\n.svg. Axis labels and units come from the header. Length-1 axes\nare dropped; a cube with more than two live axes is refused\n(window it down first). Needs a python3 with numpy and matplotlib\non PATH; no tool ever opens a window.\n",
+   "params": [
+    {
+     "name": "out",
+     "type": "string"
+    },
+    {
+     "name": "clip",
+     "type": "float"
+    },
+    {
+     "name": "cmap",
+     "type": "string"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    },
+    {
+     "name": "width",
+     "type": "float"
+    },
+    {
+     "name": "height",
+     "type": "float"
+    },
+    {
+     "name": "dpi",
+     "type": "int"
+    }
+   ],
+   "page": "grey.md"
+  },
+  {
+   "name": "headermath",
+   "binary": "gbheadermath",
+   "summary": "Evaluate an expression over a table of trace headers.",
+   "description": "Axis 1 holds one header row per trace; a header key\nkey3=\"offset\" names row 3, the expression uses those\nnames, and N is the 0-based trace index. One value comes\nout per trace, float, with axis 1 collapsed to a single\nsample. int and float tables both work; the operators and\nfunctions are math's. The table streams one trace at a time;\nnothing is held whole.\n",
+   "params": [
+    {
+     "name": "expr",
+     "type": "string"
+    }
+   ],
+   "page": "headermath.md"
+  },
+  {
+   "name": "histogram",
+   "binary": "gbhistogram",
+   "summary": "Count every value of the input into bins.",
+   "description": "The whole input, every axis flattened, is counted into n1= bins\nof equal width across [min=, max=], which default to the data's\nown extremes. The bins follow numpy.histogram: each spans\n[edge, next edge) and the last is closed, so the maximum lands in\nthe top bin. With an explicit range, values outside it are\ndropped from the count, and the tally printed on stderr says how\nmany. The output is one axis of n1 int counts whose coordinates\nare the bin centres. A nan value is neither below nor above any\nrange: it is dropped from the count, and how many were dropped is\nsaid on stderr; an input of nothing but nan is refused. A range\nwith min at or above max is refused, and so is a nan or inf min=\nor max=, a range too wide for its width to be finite, and a\nconstant input with no explicit range, whose bins would all be\none point. The whole input is held in memory. Float data only;\nrun dd first for anything else.\n",
+   "params": [
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "min",
+     "type": "float"
+    },
+    {
+     "name": "max",
+     "type": "float"
+    }
+   ],
+   "page": "histogram.md"
+  },
+  {
+   "name": "in",
+   "binary": "gbin",
+   "summary": "Report the shape, format, and size of a file.",
+   "description": "With no file arguments the header is read from stdin. A named\ninput may also be a zarr chunkstore (a directory holding one\nconverted cube; docs/specs/chunkstore-v1.md): the report then\nadds the chunk grid, the codecs, and the bytes actually stored,\nin the same layout, and --json carries the keys and the history.\nDescribing a store needs a python3 with numpy and zarr on PATH;\nrsf files need nothing. Only the header is read; the binary is\nmeasured, never loaded.\n",
+   "params": [
+    {
+     "name": "json",
+     "type": "bool"
+    }
+   ],
+   "page": "in.md"
+  },
+  {
+   "name": "inmo",
+   "binary": "gbinmo",
+   "summary": "Inverse normal moveout: put the hyperbolas back.",
+   "description": "The inverse of nmo under the same velocity: an event sitting flat\nat t0 comes out on its hyperbola t = sqrt(t0^2 + (x / v(t0))^2).\nFor each output time the corrected time is found by inverting\nthat map on the trace's own grid and the input is interpolated\nlinearly there; before the earliest moveout time and past the end\nthe output is zero. The velocity grammar is nmo's exactly: one\nv= or vel=, a single trace on the input's exact time axis, one of\nthem and not both. A velocity that makes the moveout non-monotone\nat some offset cannot be inverted and is refused. nmo then inmo\nis close, not bit-exact: both directions interpolate. The time\naxis must start at or after zero. The whole input is held in\nmemory, and the output beside it. Float data only; run dd first\nfor anything else.\n",
+   "params": [
+    {
+     "name": "v",
+     "type": "float"
+    },
+    {
+     "name": "vel",
+     "type": "string"
+    }
+   ],
+   "page": "inmo.md"
+  },
+  {
+   "name": "interleave",
+   "binary": "gbinterleave",
+   "summary": "Merge files plane by plane along an axis.",
+   "description": "Every input must share one shape and one format; the axis\ngrows by the input count, its planes alternating a1 b1 a2\nb2 ... The standard input joins only where a '-' names it.\nThe output is the standard output or -o; positionals are\nall inputs. The inputs stream one plane at a time; nothing is\nheld whole.\n",
+   "params": [
+    {
+     "name": "axis",
+     "type": "int"
+    }
+   ],
+   "page": "interleave.md"
+  },
+  {
+   "name": "mask",
+   "binary": "gbmask",
+   "summary": "One where a value is inside the bounds, zero outside.",
+   "description": "The output is int data, one per element inside the bounds\nand zero per element outside; at least one bound must be\ngiven. Float data only; run dd first for anything else. The\ninput streams block by block; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "min",
+     "type": "float"
+    },
+    {
+     "name": "max",
+     "type": "float"
+    }
+   ],
+   "page": "mask.md"
+  },
+  {
+   "name": "math",
+   "binary": "gbmath",
+   "summary": "Evaluate an expression over data and coordinates.",
+   "description": "Any name in the expression that is not input, x1..x9, or\npi is a file bound with name=file.rsf, sharing the input's\nshape. A coordinate x<k> past the frame's dimensionality is\nrefused.\n\nThe destination takes every form the other tools take:\n-o/--output, out=, a positional, or the redirect.\n\nOperators + - * / ^ and the functions sin cos tan asin\nacos atan sinh cosh tanh exp log log10 sqrt abs floor\nceil. Arithmetic runs in double and writes float. Float\ninputs only; run dd first. The input and every bound file\nstream one row of axis 1 at a time; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "result",
+     "type": "string"
+    },
+    {
+     "name": "expr",
+     "type": "string"
+    },
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "n2",
+     "type": "int"
+    },
+    {
+     "name": "n3",
+     "type": "int"
+    },
+    {
+     "name": "n4",
+     "type": "int"
+    },
+    {
+     "name": "n5",
+     "type": "int"
+    },
+    {
+     "name": "n6",
+     "type": "int"
+    },
+    {
+     "name": "n7",
+     "type": "int"
+    },
+    {
+     "name": "n8",
+     "type": "int"
+    },
+    {
+     "name": "n9",
+     "type": "int"
+    },
+    {
+     "name": "d1",
+     "type": "float"
+    },
+    {
+     "name": "d2",
+     "type": "float"
+    },
+    {
+     "name": "d3",
+     "type": "float"
+    },
+    {
+     "name": "d4",
+     "type": "float"
+    },
+    {
+     "name": "d5",
+     "type": "float"
+    },
+    {
+     "name": "d6",
+     "type": "float"
+    },
+    {
+     "name": "d7",
+     "type": "float"
+    },
+    {
+     "name": "d8",
+     "type": "float"
+    },
+    {
+     "name": "d9",
+     "type": "float"
+    },
+    {
+     "name": "o1",
+     "type": "float"
+    },
+    {
+     "name": "o2",
+     "type": "float"
+    },
+    {
+     "name": "o3",
+     "type": "float"
+    },
+    {
+     "name": "o4",
+     "type": "float"
+    },
+    {
+     "name": "o5",
+     "type": "float"
+    },
+    {
+     "name": "o6",
+     "type": "float"
+    },
+    {
+     "name": "o7",
+     "type": "float"
+    },
+    {
+     "name": "o8",
+     "type": "float"
+    },
+    {
+     "name": "o9",
+     "type": "float"
+    },
+    {
+     "name": "label1",
+     "type": "string"
+    },
+    {
+     "name": "label2",
+     "type": "string"
+    },
+    {
+     "name": "label3",
+     "type": "string"
+    },
+    {
+     "name": "label4",
+     "type": "string"
+    },
+    {
+     "name": "label5",
+     "type": "string"
+    },
+    {
+     "name": "label6",
+     "type": "string"
+    },
+    {
+     "name": "label7",
+     "type": "string"
+    },
+    {
+     "name": "label8",
+     "type": "string"
+    },
+    {
+     "name": "label9",
+     "type": "string"
+    },
+    {
+     "name": "unit1",
+     "type": "string"
+    },
+    {
+     "name": "unit2",
+     "type": "string"
+    },
+    {
+     "name": "unit3",
+     "type": "string"
+    },
+    {
+     "name": "unit4",
+     "type": "string"
+    },
+    {
+     "name": "unit5",
+     "type": "string"
+    },
+    {
+     "name": "unit6",
+     "type": "string"
+    },
+    {
+     "name": "unit7",
+     "type": "string"
+    },
+    {
+     "name": "unit8",
+     "type": "string"
+    },
+    {
+     "name": "unit9",
+     "type": "string"
+    }
+   ],
+   "page": "math.md"
+  },
+  {
+   "name": "mutter",
+   "binary": "gbmutter",
+   "summary": "Mute above or below a linear time-offset line.",
+   "description": "The mute line is t(x) = t0 + slope |x - x0|, with t the axis-1\ncoordinate and x the axis-2 coordinate; v0= is the same line said\nas a velocity, slope = 1/v0, and the two spellings do not mix.\nThe default zeroes every sample before the line (an outer mute; a\nsample exactly on it survives), inner=y zeroes every sample after\nit. tlen= widens the cut into a linear taper over that much of\nthe time axis, from zero on the line to one tlen past it. A call\nthat names no line (neither t0=, slope=, nor v0=) is refused, as\nis an input without an axis 2 to carry offsets, and so is a t0=,\nx0=, slope=, v0=, or tlen= that is nan or inf. The whole input\nis held in memory. Float data only; run dd first for anything\nelse.\n",
+   "params": [
+    {
+     "name": "t0",
+     "type": "float"
+    },
+    {
+     "name": "slope",
+     "type": "float"
+    },
+    {
+     "name": "v0",
+     "type": "float"
+    },
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "tlen",
+     "type": "float"
+    },
+    {
+     "name": "inner",
+     "type": "bool"
+    }
+   ],
+   "page": "mutter.md"
+  },
+  {
+   "name": "nmo",
+   "binary": "gbnmo",
+   "summary": "Normal moveout correction of a CMP gather.",
+   "description": "Each sample of the output is read from its hyperbola: at\nzero-offset time t0 and offset x (the axis-2 coordinate), the\ninput is interpolated linearly at t = sqrt(t0^2 + (x / v)^2), so\nan event with that moveout comes out flat at t0. The velocity is\none v= for the whole gather or vel=, a single trace of rms\nvelocity against the same time axis as the input (same n1, d1,\nand o1, exactly); one of the two must be given and both at once\nis refused. v is in offset units per time unit.\n\nWhere the hyperbola reaches past the end of the trace the output\nis zero. str= adds the stretch mute: a sample whose input time\nexceeds str times its output time is zeroed, and the far, shallow\ncorner that moveout would smear goes with it; str must be above\n1, and 0 (the default) mutes nothing. The time axis must start at\nor after zero, the offset axis must exist, and every velocity\nmust be positive. The whole input is held in memory, and the\noutput beside it. Float data only; run dd first for anything\nelse.\n",
+   "params": [
+    {
+     "name": "v",
+     "type": "float"
+    },
+    {
+     "name": "vel",
+     "type": "string"
+    },
+    {
+     "name": "str",
+     "type": "float"
+    }
+   ],
+   "page": "nmo.md"
+  },
+  {
+   "name": "noise",
+   "binary": "gbnoise",
+   "summary": "Add random noise, or replace the data with it.",
+   "description": "Deterministic by construction: runs repeat exactly, and\nreproducing an experiment needs only the seed. No seed=\nmeans seed=0, every time, never the clock: two runs without\na seed are identical, so give each realisation its own\n(seed=1, seed=2, ...). Float data only; run dd first for\nanything else. The input streams block by block; nothing is\nheld whole.\n",
+   "params": [
+    {
+     "name": "seed",
+     "type": "int"
+    },
+    {
+     "name": "type",
+     "type": "enum"
+    },
+    {
+     "name": "var",
+     "type": "float"
+    },
+    {
+     "name": "range",
+     "type": "float"
+    },
+    {
+     "name": "mean",
+     "type": "float"
+    },
+    {
+     "name": "rep",
+     "type": "bool"
+    }
+   ],
+   "page": "noise.md"
+  },
+  {
+   "name": "offgather",
+   "binary": "gboffgather",
+   "summary": "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.",
+   "description": "The correlation post-processing of docs/specs/chain-tools-v1.md\nsect. 4. The input is what xcorr domain=time writes: lag on axis\n1, receivers on axis 2, masters on axis 3 (every station a master,\nn3 = n2), blocks on axis 4, each block gathered alike; recs= is the\nstation coordinates as xcorr takes them (n1 = 2, x and y in\nmetres). Every pair's offset is its distance; doff= is the bin\nwidth (default the 10th percentile of the nonzero distances, said\non stderr), maxoff= the largest offset kept (default the largest\ndistance, the bins reaching the one maxoff rounds to); a pair\nlands in bin round(offset/doff). For every\nreceiver and bin the output trace is the mean over the masters in\nthat bin and the fold is their count; a trace with fold below\nminfold= is zeroed with its fold; then, along each receiver's\noffset axis, a run of at most maxgap= empty bins between two\nfilled ones is filled by linear interpolation (never at the ends),\nits fold left at zero so foldout= tells it apart; norm=y then\ndivides every trace by its own rms. Output: lag on axis 1,\nreceivers on axis 2, offset bins on axis 3 (from 0 by doff, in\nmetres), blocks on axis 4. foldout= writes the fold (n1 =\nreceivers, n2 = bins); stackout= the gather summed over the\nreceivers with a nonzero fold in each bin and divided by their\ncount, so a trace the gap fill made is not in it (lag, bins,\nblocks). The input is read one master slice at a\ntime; the whole output gather is held in memory. Float data\nonly; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "doff",
+     "type": "float"
+    },
+    {
+     "name": "maxoff",
+     "type": "float"
+    },
+    {
+     "name": "maxgap",
+     "type": "int"
+    },
+    {
+     "name": "minfold",
+     "type": "int"
+    },
+    {
+     "name": "norm",
+     "type": "bool"
+    },
+    {
+     "name": "foldout",
+     "type": "string"
+    },
+    {
+     "name": "stackout",
+     "type": "string"
+    }
+   ],
+   "page": "offgather.md"
+  },
+  {
+   "name": "pad",
+   "binary": "gbpad",
+   "summary": "Pad a hypercube with zeros.",
+   "description": "Padding never removes anything: an n#out smaller than what\nthe axis holds is refused, before the output exists. The input\nstreams one row of axis 1 at a time.\n",
+   "params": [
+    {
+     "name": "beg1",
+     "type": "int"
+    },
+    {
+     "name": "beg2",
+     "type": "int"
+    },
+    {
+     "name": "beg3",
+     "type": "int"
+    },
+    {
+     "name": "beg4",
+     "type": "int"
+    },
+    {
+     "name": "beg5",
+     "type": "int"
+    },
+    {
+     "name": "beg6",
+     "type": "int"
+    },
+    {
+     "name": "beg7",
+     "type": "int"
+    },
+    {
+     "name": "beg8",
+     "type": "int"
+    },
+    {
+     "name": "beg9",
+     "type": "int"
+    },
+    {
+     "name": "end1",
+     "type": "int"
+    },
+    {
+     "name": "end2",
+     "type": "int"
+    },
+    {
+     "name": "end3",
+     "type": "int"
+    },
+    {
+     "name": "end4",
+     "type": "int"
+    },
+    {
+     "name": "end5",
+     "type": "int"
+    },
+    {
+     "name": "end6",
+     "type": "int"
+    },
+    {
+     "name": "end7",
+     "type": "int"
+    },
+    {
+     "name": "end8",
+     "type": "int"
+    },
+    {
+     "name": "end9",
+     "type": "int"
+    },
+    {
+     "name": "n1out",
+     "type": "int"
+    },
+    {
+     "name": "n2out",
+     "type": "int"
+    },
+    {
+     "name": "n3out",
+     "type": "int"
+    },
+    {
+     "name": "n4out",
+     "type": "int"
+    },
+    {
+     "name": "n5out",
+     "type": "int"
+    },
+    {
+     "name": "n6out",
+     "type": "int"
+    },
+    {
+     "name": "n7out",
+     "type": "int"
+    },
+    {
+     "name": "n8out",
+     "type": "int"
+    },
+    {
+     "name": "n9out",
+     "type": "int"
+    }
+   ],
+   "page": "pad.md"
+  },
+  {
+   "name": "pickdisp",
+   "binary": "gbpickdisp",
+   "summary": "Two-station phase-velocity curves from a correlation volume.",
+   "description": "Two-station picking, docs/specs/two-station-v1.md: tier 1 is the\nmaintainer's per-pair image with its ridge followed against a\nreference curve; tier 2, the fallback for a pair whose ridge cannot\nbe followed, is the maintainer's preset and step-schedule sweeps\naround seislib's kernel-density picker (translated, MIT, see\nthird_party/seislib/MANIFEST.toml). tier=auto tries the ridge and\nfalls back; tier=1 and tier=2 force one. The input\nis what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers\non axis 2, masters on axis 3, blocks on axis 4; v1 needs every\nstation as a master (n3 = n2) and takes block= by the name in\nxcorr_blocks= (default ZZ) or by index. recs= is the station\ncoordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\nis a reference dispersion curve, n1 = 2 (frequency in Hz, phase\nvelocity in m/s), n2 = points, and must be given: pickpanel on a\ndispersion panel of the virtual-shot gather makes one. There is\nno default on purpose. A two-station phase measurement is\nambiguous by whole cycles and the reference is what chooses the\nbranch, so a reference from the wrong setting does not fail\nvisibly: it returns a smooth, plausible curve on the wrong\ncycle, which inverts to a smooth, plausible, wrong model. Make\nthe reference from these data, or from a setting you can argue\nis the same one, and do not reach for whichever curve is\nnearest to hand. Per pair\nwith distance r between dmin= and dmax=, the correlation is muted\ninside |lag| < r/vfmax= with a cosine roll-on of mute= times that\nlength, its branches are folded (Bensen and others 2007), padded\nto pad= and transformed,\nand the image Re[S/|S| exp(+i (2 pi f r / c - pi/4))] is built on\nnv= velocities from vmin= to vmax= and the frequency grid fmin= to\nfmax= step df= (default the transform's bin); the pi/4 is the\nfar-field phase (Lin and others 2008), good beyond a wavelength\n(minlam=). Column by column the local maxima\nabove amin= of the column's maximum are scored by their value\ntimes a Gaussian around the predicted velocity, the reference at\nfirst and then the last pick plus the reference's change, with\nwidth half the local cycle jump clamped to sigmin= and sigma=, its\nfloor never above one jump; a column whose next alias also lies\nwithin the width is refused and said; a pick further than jump=\nwidths from the last is skipped; fewer than minpicks= picks, or\ntwo stations at one point, drop the pair, said on stderr. A column\nwhose group arrival on ref=, r d(f/c)/df, passes the fold's last\nlag is unpicked, counted. The picks are\nsmoothed by the seven-point quadratic Savitzky-Golay filter and\nwritten on the grid, linear between picked columns and zero\noutside the picked span. The fallback runs the symmetric,\nvelocity-filtered trace's spectrum through the picker over five\nfilter presets from tight to loose and a geometric x-step schedule\nfrom the preset's width down to xstep= in nstep= steps, seeded by\nref= and then by flat velocities, keeps the result closest in\nshape to ref=, and refines it maxiter= times with the reference\nblended toward the picks; its picks are put on the grid the same\nway, and stderr says how many pairs it caught. Output: frequency\non axis 1, one column\nper kept pair on axis 2, in (master, receiver) order with receiver\nabove master. qout= writes each pick's quality on the curves'\naxes, zero where there is no pick: for tier 1 the image averaged\naround the pick, near one\non a ridge, 1/9 for noise; for tier 2 the fallback's\nkernel-density amplitude. The two are not\ncomparable, so tierout= says which tier made each pair's curve, 1\nor 2, one value per pair. Read them together before weighting or\nthresholding anything, and note that tier=auto calls the fallback\non the pairs the ridge could not follow.\npairout= writes n1 = 6 (master, receiver, master x,\ny, receiver x, y) per pair; zcout= writes the symmetric trace's\nzero crossings and their Bessel branches (Kastle and others 2016),\nn1 = 4 (frequency, velocity, branch, pair column). Runs in the\npython package\n(numpy only); the outputs are named files, never a pipe. Float\ndata only.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "df",
+     "type": "float"
+    },
+    {
+     "name": "dmin",
+     "type": "float"
+    },
+    {
+     "name": "minlam",
+     "type": "float"
+    },
+    {
+     "name": "minlam2",
+     "type": "float"
+    },
+    {
+     "name": "dmax",
+     "type": "float"
+    },
+    {
+     "name": "vfmin",
+     "type": "float"
+    },
+    {
+     "name": "vfmax",
+     "type": "float"
+    },
+    {
+     "name": "pad",
+     "type": "int"
+    },
+    {
+     "name": "nv",
+     "type": "int"
+    },
+    {
+     "name": "sigma",
+     "type": "float"
+    },
+    {
+     "name": "sigmin",
+     "type": "float"
+    },
+    {
+     "name": "jump",
+     "type": "float"
+    },
+    {
+     "name": "amin",
+     "type": "float"
+    },
+    {
+     "name": "mute",
+     "type": "float"
+    },
+    {
+     "name": "tier",
+     "type": "enum"
+    },
+    {
+     "name": "xstep",
+     "type": "float"
+    },
+    {
+     "name": "nstep",
+     "type": "int"
+    },
+    {
+     "name": "maxiter",
+     "type": "int"
+    },
+    {
+     "name": "minpicks",
+     "type": "int"
+    },
+    {
+     "name": "block",
+     "type": "string"
+    },
+    {
+     "name": "qout",
+     "type": "string"
+    },
+    {
+     "name": "qfloor",
+     "type": "float"
+    },
+    {
+     "name": "repick",
+     "type": "bool"
+    },
+    {
+     "name": "tierout",
+     "type": "string"
+    },
+    {
+     "name": "pairout",
+     "type": "string"
+    },
+    {
+     "name": "zcout",
+     "type": "string"
+    }
+   ],
+   "page": "pickdisp.md"
+  },
+  {
+   "name": "pickpanel",
+   "binary": "gbpickpanel",
+   "summary": "A dispersion curve from a panel: the guided maximum per frequency.",
+   "description": "The guided-maximum picker of MASW practice, made automatic by a\ncorridor (docs/specs/surface-wave-v1.md sect. 3). The input is a\npanel from dispersion, frequency on axis 1 and phase velocity on\naxis 2; every index beyond is another panel, picked on its own.\nThe curve starts at f0=, by default the frequency of the panel's\nlargest value, where the pick is the velocity of the maximum\nwithin vmin= to vmax= (default the whole axis). It then walks\noutward in both directions, and at each bin picks the maximum\nwithin corr= times the previous pick on either side of it, a\nfraction; the first bin on each side whose pick falls below\nqmin=, a fraction of the panel's largest value, ends the curve\nthere, and the seed itself must clear it. Note what that\nfraction is of: the panel's own maximum, so the floor scales\ndown with a weak panel instead of catching it. Under norm=y the\npanel is a coherence in [0, 1] whose noise floor is 1/sqrt(m) for\nthe m traces live at a frequency (dispersion writes the fewest as\ndispersion_live=), so check that qmin= times the panel maximum lands\ncomfortably above that floor; where it does not, the curve can\nfollow noise while appearing to be guarded. Outside the curve the\noutput is zero. qout= writes the panel value at every pick, the\ncurve's quality. Axis 1 of the output is the panel's frequency\naxis, one velocity per bin; the panel axes beyond 2 follow. This\nis not a path search and claims no optimality, and it is the\nonly picker here because it is the one with a published anchor,\nnot because pickers were compared and this one won: a path\nsearch would do better at mode jumps, at crossing modes, and\nwherever the panel is weak enough that the maximum wanders.\nRead the curve with that in mind, and check it against the\npanel it came from. The whole input is held in memory. Float\ndata only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "f0",
+     "type": "float"
+    },
+    {
+     "name": "corr",
+     "type": "float"
+    },
+    {
+     "name": "qmin",
+     "type": "float"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "qout",
+     "type": "string"
+    }
+   ],
+   "page": "pickpanel.md"
+  },
+  {
+   "name": "psd",
+   "binary": "gbpsd",
+   "summary": "The one-sided power spectral density of every trace.",
+   "description": "The first QC output of the ambient QC chain\n(docs/specs/qc-chain-v1.md): the periodogram of each trace along\naxis 1, one spectrum per input window, in (amplitude)^2 per unit\nof frequency. The trace is multiplied by the taper, transformed\nreal-to-complex, and each bin's squared magnitude is scaled by\n2 d1 / (n1 U), where U is the mean square of the taper, so that\nthe spectrum summed over frequency times d1 of the output equals\nthe mean square of the tapered trace over U (Parseval); bin 0 and\nthe Nyquist bin of an even n1 carry no factor 2. taper=hann is the\nfull-length raised cosine of the taper tool, sin^2(pi (i+1) /\n(n1+1)); taper=none is a flat one. Axis 1 becomes frequency, n1/2\n+ 1 bins from 0 at 1/(n1 d1) apart, labelled Frequency in Hz when\naxis 1 was in s; every other axis is copied, so a windowed volume\ngives one spectrum per receiver per window and the recording-time\npanel of the thesis is the transpose of that. The tool never\noverlaps or segments; one input window is one spectrum. A d1 of\nzero or less, or one that is not finite, is refused. Traces\nstream through block by block, so the input may be larger than\nmemory. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "taper",
+     "type": "enum"
+    }
+   ],
+   "page": "psd.md"
+  },
+  {
+   "name": "put",
+   "binary": "gbput",
+   "summary": "Set header keys, leaving the binary alone.",
+   "description": "  key=value     any header key; numbers stay numbers and\n                anything else is written as a string\n\nThe binary passes through untouched, so put can reshape\nand relabel but never resize: the n1..n9 that come out\nmust multiply to the element count that went in. The keys\nthat describe the binary itself (in, esize, data_format)\nare refused; dd changes those, and a d<k> or o<k> that is not\na number is refused too. The binary streams block by block;\nnothing is held whole.\n",
+   "params": [],
+   "page": "put.md"
+  },
+  {
+   "name": "pwd",
+   "binary": "gbpwd",
+   "summary": "Plane-wave destruction: the residual a local plane wave cannot leave.",
+   "description": "Each trace is predicted from its left neighbour shifted along the\nlocal dip, and the output is what the prediction misses: a clean\nlocal plane wave leaves nothing, and whatever cuts across the\ndips remains. The dip is a grid slope in time samples per trace,\none p= for the whole panel or dip=, a file of the input's exact\nshape and axes; one of the two must be given and both at once is\nrefused. The shift is a three-point Lagrange interpolator, exact\nthrough quadratics, so a dipping ramp is destroyed exactly; its\nsweet range is about a sample per trace, and a much steeper dip\naliases rather than erring loudly, as Fomel's construction it\nfollows. The last trace of each panel has no right neighbour to\npredict and is written as zero. Axes beyond the second index\npanels. The whole input is held in memory, with the output and\nany dip= field beside it. Float data only; run dd first for\nanything else.\n",
+   "params": [
+    {
+     "name": "p",
+     "type": "float"
+    },
+    {
+     "name": "dip",
+     "type": "string"
+    }
+   ],
+   "page": "pwd.md"
+  },
+  {
+   "name": "pwsmooth",
+   "binary": "gbpwsmooth",
+   "summary": "Triangle smoothing along the local dip.",
+   "description": "Each sample is replaced by a triangle-weighted average of its\nneighbours along the local plane: the walk follows the slope\nfield trace by trace, rect=r reaching r-1 traces to each side,\nreading each visited trace at the walked position with the\nthree-point shift pwd uses. Structure survives and what cuts\nacross it blurs. The slope grammar is pwd's: grid slope in time\nsamples per trace, one p= or a dip= file of the input's exact\nshape and axes (dip as the tool of that name writes). At the\npanel's sides the window clips and the weights renormalize, so a\nconstant stays constant; a plane wave at the given dip passes\nthrough unchanged wherever the data is linear along the walk.\nEach step from trace j to j+1 adds the slope of trace j at the\nwalked position, and the step back subtracts it, the same pairing\npwd destroys. Axes beyond the second index panels. The whole\ninput is held in memory, with the output and any dip= field\nbeside it. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "rect",
+     "type": "int"
+    },
+    {
+     "name": "p",
+     "type": "float"
+    },
+    {
+     "name": "dip",
+     "type": "string"
+    }
+   ],
+   "page": "pwsmooth.md"
+  },
+  {
+   "name": "quantile",
+   "binary": "gbquantile",
+   "summary": "Percentiles of the whole input, one value per request.",
+   "description": "The whole input, every axis flattened, is sorted and read at the\nrequested percentiles: pct= is a comma list from 0 to 100, and\nthe value between two order statistics is linearly interpolated,\nas numpy.percentile does by default. abs=y takes the percentiles\nof |x| instead, which is how a clip for the loudest one percent\nis found: quantile pct=99 abs=y, then clip. The output is one\nfloat per requested percentile on a bare index axis. A value\nthat is nan or inf is not an order statistic: every such value\nis left out before the sort, how many were left out is said on\nstderr, and the percentiles are those of the finite values.\nnumpy.percentile propagates nan instead; this tool does not,\nbecause a QC flow sets a clip or a threshold from it, and a\nlevel of nan is no level at all, where the finite statistics\nwith the count are what that flow needs. A percentile outside 0\nto 100 (nan included) is refused, and so is an input with no\nfinite value. The whole input is held in memory and sorted in\nplace. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "pct",
+     "type": "string"
+    },
+    {
+     "name": "abs",
+     "type": "bool"
+    }
+   ],
+   "page": "quantile.md"
+  },
+  {
+   "name": "raytomo",
+   "binary": "gbraytomo",
+   "summary": "Straight-ray phase-velocity tomography on a grid, one inversion per frequency.",
+   "description": "The last link of the ambient-noise chain (docs/specs/tomography-v1.md).\nThe input is what pickdisp writes: frequency on axis 1, one column\nper pair on axis 2, phase velocity in m/s, zero where a pair has\nno pick; pairs= is its pairout=, n1 = 6 (master, receiver, master\nx, y, receiver x, y in metres). The map is nx= by ny= cells of\ndx= by dy= metres from the edges ox=, oy= (defaults: the stations'\nbounding box with a one-cell margin), a station outside the grid\nrefusing the run. Per frequency, every pair with a pick becomes a\nstraight ray between its stations with traveltime distance over\nvelocity. A straight ray is also an infinitely thin one, which\nholds only where the Fresnel zone, about sqrt(lambda r / 2), is\nsmall against the cells and the structure: at 0.5 Hz and 1000 m/s\nover a 5 km path it is about 2.2 km wide (docs/specs/tomography-v1.md\nD1), comparable to what is being imaged, and nothing in the map\nsays which regime made it; there the roughness term stands in for\nthe smoothing finite-frequency sensitivity would impose. The ray\noperator holds the length of the ray in each\ncell it crosses, exactly, by the crossing method; the unknown is\nthe slowness perturbation about vref=, the mean (default) or\nmedian of that frequency's picks or a velocity, fitted by CGLS on\nthe augmented system with a roughness term and ndamp= times the\nperturbation itself, stopping at niter= iterations or a relative\nresidual of tol=. reg=laplacian (default) penalises the 5-point\nLaplacian with Neumann edges, the maintainers' practice; reg=diff\nthe first differences between neighbouring cells. The roughness\nweight is rdamp= under epsmode=fixed, rdamp= over the square root\nof the picked fraction under epsmode=coverage (sparser\nfrequencies smoother), or chosen per frequency under\nepsmode=lcurve, the default: neps= weights log-spaced from\nepsmin= to epsmax=\n(default 1e2 to 1e7, which brackets the corner of the chain's\nflagship array; the weight carries units of metres, so the corner\nmoves with the ray lengths, tomography D7) are each inverted, the\nmisfit and roughness norms drawn as an\nL-curve in log-log, and the corner taken by corner=triangle (the\npoint farthest from the chord between the ends) or\ncorner=curvature; epsout= writes the weight used per frequency\nand lcurveout= the curves. A cell no ray crosses keeps vref=\nunless the roughness fills it from its neighbours; hitsout=\ncounts the rays per cell. A cell whose slowness comes out at zero\nor below has no velocity: it is set to 1/vref, stderr says how\nmany at which frequency, and hitsout= holds -(1 + its rays) there,\nso it cannot pass for a measured cell. A frequency with fewer than minrays=\npicked pairs is zeros and said on stderr.\nOutput: x on axis 1 and y on axis 2 at the cell centres, frequency\non axis 3, phase velocity in m/s, clipped to vmin= and vmax= when\ngiven; slowout= the same in s/m; resout= the RMS traveltime\nresidual per frequency before and after, in seconds. The map's\nheader carries raytomo_iters=, the CGLS iterations of each\nfrequency's final solve, and raytomo_relres=, the normal-equation\nresidual it left relative to its start, which tol= bounds; stderr\nsays how many frequencies stopped at niter= first. Runs in the\npython package (numpy only); the frequencies are independent and\nare inverted by as many worker processes as the task's cpus\n(OMP_NUM_THREADS, else the cpus the process may use), each holding\nthe ray operator, with the same bytes at any count. The outputs are\nnamed files. Float data only.\n",
+   "params": [
+    {
+     "name": "pairs",
+     "type": "string"
+    },
+    {
+     "name": "nx",
+     "type": "int"
+    },
+    {
+     "name": "ny",
+     "type": "int"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "dy",
+     "type": "float"
+    },
+    {
+     "name": "ox",
+     "type": "float"
+    },
+    {
+     "name": "oy",
+     "type": "float"
+    },
+    {
+     "name": "vref",
+     "type": "string"
+    },
+    {
+     "name": "reg",
+     "type": "enum"
+    },
+    {
+     "name": "rdamp",
+     "type": "float"
+    },
+    {
+     "name": "epsmode",
+     "type": "enum"
+    },
+    {
+     "name": "corner",
+     "type": "enum"
+    },
+    {
+     "name": "epsmin",
+     "type": "float"
+    },
+    {
+     "name": "epsmax",
+     "type": "float"
+    },
+    {
+     "name": "neps",
+     "type": "int"
+    },
+    {
+     "name": "ndamp",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "tol",
+     "type": "float"
+    },
+    {
+     "name": "minrays",
+     "type": "int"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "slowout",
+     "type": "string"
+    },
+    {
+     "name": "hitsout",
+     "type": "string"
+    },
+    {
+     "name": "resout",
+     "type": "string"
+    },
+    {
+     "name": "epsout",
+     "type": "string"
+    },
+    {
+     "name": "lcurveout",
+     "type": "string"
+    }
+   ],
+   "page": "raytomo.md"
+  },
+  {
+   "name": "resamp",
+   "binary": "gbresamp",
+   "summary": "Resample axis 1 onto a new grid by linear interpolation.",
+   "description": "The output grid is o1= (the input's origin unless said), stepped\nby d1=, for n1= samples (as many as fit inside the input's span\nunless said); each output value is linearly interpolated between\nthe two input samples around it. The grid must lie inside the\ninput: resamp interpolates, it never extrapolates, and a grid\nthat reaches outside is refused before anything is written.\n\nInterpolation is not protection: sampling coarser than the data's\nbandwidth aliases, exactly as it would in the field. Nothing here\nfilters first, and whenever the output samples coarser than the\ninput stderr says so and names the remedy: run bandpass fhi= at or\nbelow the new Nyquist, 1/(2 d1), before resampling. The whole\ninput is held in memory, and the\noutput beside it. Float data only; run dd first for anything\nelse.\n",
+   "params": [
+    {
+     "name": "d1",
+     "type": "float"
+    },
+    {
+     "name": "o1",
+     "type": "float"
+    },
+    {
+     "name": "n1",
+     "type": "int"
+    }
+   ],
+   "page": "resamp.md"
+  },
+  {
+   "name": "reverse",
+   "binary": "gbreverse",
+   "summary": "Reverse one or more axes.",
+   "description": "With opt=y a flipped axis keeps its coordinates: d becomes\n-d and o moves to the far end. The input is held in memory.\n",
+   "params": [
+    {
+     "name": "which",
+     "type": "int"
+    },
+    {
+     "name": "opt",
+     "type": "bool"
+    }
+   ],
+   "page": "reverse.md"
+  },
+  {
+   "name": "rotate",
+   "binary": "gbrotate",
+   "summary": "Rotate axes cyclically.",
+   "description": "What falls off one end comes back on the other. The header\ndoes not change. Works on any element type; the input is\nheld in memory.\n",
+   "params": [
+    {
+     "name": "rot1",
+     "type": "int"
+    },
+    {
+     "name": "rot2",
+     "type": "int"
+    },
+    {
+     "name": "rot3",
+     "type": "int"
+    },
+    {
+     "name": "rot4",
+     "type": "int"
+    },
+    {
+     "name": "rot5",
+     "type": "int"
+    },
+    {
+     "name": "rot6",
+     "type": "int"
+    },
+    {
+     "name": "rot7",
+     "type": "int"
+    },
+    {
+     "name": "rot8",
+     "type": "int"
+    },
+    {
+     "name": "rot9",
+     "type": "int"
+    }
+   ],
+   "page": "rotate.md"
+  },
+  {
+   "name": "scale",
+   "binary": "gbscale",
+   "summary": "Multiply by a constant, or normalize blockwise.",
+   "description": "One or the other: a constant and a normalization together\nare refused, and so are dscale= and rscale= together, which\nname one parameter. An all-zero block stays zero. Float data\nonly; run dd first for anything else. A constant streams\nblock by block; a normalization holds a few blocks at a time,\nnever the whole input.\n",
+   "params": [
+    {
+     "name": "dscale",
+     "type": "float"
+    },
+    {
+     "name": "rscale",
+     "type": "float"
+    },
+    {
+     "name": "axis",
+     "type": "int"
+    }
+   ],
+   "page": "scale.md"
+  },
+  {
+   "name": "slant",
+   "binary": "gbslant",
+   "summary": "Slant stack to the tau-p domain, and its adjoint back.",
+   "description": "The forward sums each gather along lines t = tau + p x, offset x\non axis 2, and axis 2 becomes the slope axis p0=, dp=, np= (all\nthree needed, in time per offset unit): a linear event maps to a\npoint at its intercept and slope. Values off the grid are shared\nbetween the two neighbouring time samples by linear weights, and\nwhat the sum needs outside the data is zero.\n\ninv=y is the exact adjoint, spreading each tau-p value back along\nits line with the same weights, so the pair passes a dot-product\ntest; it is not the inverse, whose rho filter lives in the\nfrequency domain (run slant inv=y, then bandpass, when an\napproximate inverse is wanted). The forward records the offset\naxis it replaced as slant_ keys and inv=y restores it as typed,\nor takes x0=/dx=/nx= when the keys are absent; a contradiction is\nrefused. The whole input is held in memory, and the output\nbeside it. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "p0",
+     "type": "float"
+    },
+    {
+     "name": "dp",
+     "type": "float"
+    },
+    {
+     "name": "np",
+     "type": "int"
+    },
+    {
+     "name": "inv",
+     "type": "bool"
+    },
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "nx",
+     "type": "int"
+    }
+   ],
+   "page": "slant.md"
+  },
+  {
+   "name": "smooth",
+   "binary": "gbsmooth",
+   "summary": "Triangle smoothing along any set of axes.",
+   "description": "rect=r averages with the weights (r-|lag|)/r^2 over lags\n-(r-1)..r-1, one axis at a time. The edges mirror, so a\nconstant stays exactly constant. The whole input is held in\nmemory, and a working copy beside it. Float data only; run dd\nfirst for anything else.\n",
+   "params": [
+    {
+     "name": "rect1",
+     "type": "int"
+    },
+    {
+     "name": "rect2",
+     "type": "int"
+    },
+    {
+     "name": "rect3",
+     "type": "int"
+    },
+    {
+     "name": "rect4",
+     "type": "int"
+    },
+    {
+     "name": "rect5",
+     "type": "int"
+    },
+    {
+     "name": "rect6",
+     "type": "int"
+    },
+    {
+     "name": "rect7",
+     "type": "int"
+    },
+    {
+     "name": "rect8",
+     "type": "int"
+    },
+    {
+     "name": "rect9",
+     "type": "int"
+    },
+    {
+     "name": "repeat",
+     "type": "int"
+    }
+   ],
+   "page": "smooth.md"
+  },
+  {
+   "name": "sort",
+   "binary": "gbsort",
+   "summary": "Sort the values of a file.",
+   "description": "The whole file sorts as one sequence and refills the same\nshape, which is what picking a threshold or a quantile\nwants. Float data only; run dd first for anything else. The\nwhole input is held in memory.\n",
+   "params": [
+    {
+     "name": "order",
+     "type": "enum"
+    },
+    {
+     "name": "absolute",
+     "type": "bool"
+    }
+   ],
+   "page": "sort.md"
+  },
+  {
+   "name": "spike",
+   "binary": "gbspike",
+   "summary": "Generate a hypercube of spikes on a zero background.",
+   "description": "Coincident spikes add. A magnitude or position list shorter\nthan nsp repeats its last entry. With every k at 0, which is\nthe default, each spike covers the whole cube, so plain\n`gbspike n1=100` is one hundred ones. One trace is generated\nat a time; nothing is held whole.\n",
+   "params": [
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "n2",
+     "type": "int"
+    },
+    {
+     "name": "n3",
+     "type": "int"
+    },
+    {
+     "name": "n4",
+     "type": "int"
+    },
+    {
+     "name": "n5",
+     "type": "int"
+    },
+    {
+     "name": "n6",
+     "type": "int"
+    },
+    {
+     "name": "n7",
+     "type": "int"
+    },
+    {
+     "name": "n8",
+     "type": "int"
+    },
+    {
+     "name": "n9",
+     "type": "int"
+    },
+    {
+     "name": "d1",
+     "type": "float"
+    },
+    {
+     "name": "d2",
+     "type": "float"
+    },
+    {
+     "name": "d3",
+     "type": "float"
+    },
+    {
+     "name": "d4",
+     "type": "float"
+    },
+    {
+     "name": "d5",
+     "type": "float"
+    },
+    {
+     "name": "d6",
+     "type": "float"
+    },
+    {
+     "name": "d7",
+     "type": "float"
+    },
+    {
+     "name": "d8",
+     "type": "float"
+    },
+    {
+     "name": "d9",
+     "type": "float"
+    },
+    {
+     "name": "o1",
+     "type": "float"
+    },
+    {
+     "name": "o2",
+     "type": "float"
+    },
+    {
+     "name": "o3",
+     "type": "float"
+    },
+    {
+     "name": "o4",
+     "type": "float"
+    },
+    {
+     "name": "o5",
+     "type": "float"
+    },
+    {
+     "name": "o6",
+     "type": "float"
+    },
+    {
+     "name": "o7",
+     "type": "float"
+    },
+    {
+     "name": "o8",
+     "type": "float"
+    },
+    {
+     "name": "o9",
+     "type": "float"
+    },
+    {
+     "name": "label1",
+     "type": "string"
+    },
+    {
+     "name": "label2",
+     "type": "string"
+    },
+    {
+     "name": "label3",
+     "type": "string"
+    },
+    {
+     "name": "label4",
+     "type": "string"
+    },
+    {
+     "name": "label5",
+     "type": "string"
+    },
+    {
+     "name": "label6",
+     "type": "string"
+    },
+    {
+     "name": "label7",
+     "type": "string"
+    },
+    {
+     "name": "label8",
+     "type": "string"
+    },
+    {
+     "name": "label9",
+     "type": "string"
+    },
+    {
+     "name": "unit1",
+     "type": "string"
+    },
+    {
+     "name": "unit2",
+     "type": "string"
+    },
+    {
+     "name": "unit3",
+     "type": "string"
+    },
+    {
+     "name": "unit4",
+     "type": "string"
+    },
+    {
+     "name": "unit5",
+     "type": "string"
+    },
+    {
+     "name": "unit6",
+     "type": "string"
+    },
+    {
+     "name": "unit7",
+     "type": "string"
+    },
+    {
+     "name": "unit8",
+     "type": "string"
+    },
+    {
+     "name": "unit9",
+     "type": "string"
+    },
+    {
+     "name": "nsp",
+     "type": "int"
+    },
+    {
+     "name": "mag",
+     "type": "string"
+    },
+    {
+     "name": "k1",
+     "type": "string"
+    },
+    {
+     "name": "k2",
+     "type": "string"
+    },
+    {
+     "name": "k3",
+     "type": "string"
+    },
+    {
+     "name": "k4",
+     "type": "string"
+    },
+    {
+     "name": "k5",
+     "type": "string"
+    },
+    {
+     "name": "k6",
+     "type": "string"
+    },
+    {
+     "name": "k7",
+     "type": "string"
+    },
+    {
+     "name": "k8",
+     "type": "string"
+    },
+    {
+     "name": "k9",
+     "type": "string"
+    }
+   ],
+   "page": "spike.md"
+  },
+  {
+   "name": "spray",
+   "binary": "gbspray",
+   "summary": "Replicate data along a new axis.",
+   "description": "Every value is copied n times along the new axis. Works on\nany element type; the binary is moved by raw bytes, one block\nbelow the new axis at a time.\n",
+   "params": [
+    {
+     "name": "axis",
+     "type": "int"
+    },
+    {
+     "name": "n",
+     "type": "int"
+    },
+    {
+     "name": "d",
+     "type": "float"
+    },
+    {
+     "name": "o",
+     "type": "float"
+    },
+    {
+     "name": "label",
+     "type": "string"
+    },
+    {
+     "name": "unit",
+     "type": "string"
+    }
+   ],
+   "page": "spray.md"
+  },
+  {
+   "name": "stack",
+   "binary": "gbstack",
+   "summary": "Collapse an axis to one sample.",
+   "description": "The axis stays in the header with one sample on it.\nArithmetic runs in double. Float data only; run dd first\nfor anything else. The input streams one block below the\nstacked axis at a time; nothing is held whole, except under\nop=median, which holds the blocks along the stacked axis at\nonce (for axis=2, the whole gather at each position above it)\nto sort the values of each sample; an even count takes the mean\nof the middle two, and a nan among them gives nan, as the mean\nwould.\n\ncount= says which samples mean, rms, and median take. count=all,\nthe default, takes every sample along the axis. count=live takes\nthe live ones, a sample being live where it is not exactly zero,\nand divides by their number, the fold at that sample: a dead\ntrace is zero at every sample and a mute or a pad zeroes a\nstretch of a live one, and neither is data, so neither pulls the\nmean or the rms toward zero. The test is per sample rather than\nper trace so that the fold follows a mute down the trace, and so\nthat it needs nothing but the sample itself and the stack still\nstreams; the price is that a live trace's exact zero counts as\nabsent, which moves a mean but never a sum. A sample with no live\ninput is written as 0. count=live is refused with sum, min, max,\nand prod, which divide by nothing.\n",
+   "params": [
+    {
+     "name": "axis",
+     "type": "int"
+    },
+    {
+     "name": "op",
+     "type": "enum"
+    },
+    {
+     "name": "count",
+     "type": "enum"
+    }
+   ],
+   "page": "stack.md"
+  },
+  {
+   "name": "stretch",
+   "binary": "gbstretch",
+   "summary": "Resample axis 1 onto a stretched coordinate, t^p or log t, and back.",
+   "description": "The axis-1 coordinate t is mapped to s = t^power (rule=pow) or\ns = log(t) (rule=log), and each trace is linearly interpolated\nonto n1= samples (the input's count unless said) spaced evenly in\ns between the mapped ends of the axis. rule=pow power=2 is the\nt^2 stretch that makes a constant-velocity hyperbola a parabola\nand feeds Stolt migration; rule=log is the stretch under which a\nconstant-Q sweep becomes stationary. pow wants the axis to start\nat or after t=0, log after it; power must be positive.\n\nThe forward records the axis it replaced and the rule as\nstretch_ keys; inv=y reads them, restores the recorded grid as\ntyped, and leaves no stretch_ key behind. A spectrum-less inverse\n(no recorded keys) needs n1= said again; rule= and power= then\ndefault to pow and 2 as the forward's do, so say them whenever\nthe forward did. An inverse whose parameters contradict the\nrecorded ones is refused. Interpolation is linear both ways, so a\nround trip is close, not bit-exact. The whole input is held in\nmemory, and the output beside it. Float data only; run dd first\nfor anything else.\n",
+   "params": [
+    {
+     "name": "rule",
+     "type": "enum"
+    },
+    {
+     "name": "power",
+     "type": "float"
+    },
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "inv",
+     "type": "bool"
+    }
+   ],
+   "page": "stretch.md"
+  },
+  {
+   "name": "taper",
+   "binary": "gbtaper",
+   "summary": "Taper the ends of chosen axes with a raised cosine or a ramp.",
+   "description": "len<k>=L multiplies the first and last L samples of axis k by\nweights that rise toward one: w(i) = sin^2(pi (i+1) / (2 (L+1)))\nfor type=hann, (i+1)/(L+1) for type=linear, with i counting in\nfrom the end. No sample is multiplied by zero; the weight one\nsample outside each end would be. beg=n or end=n leaves that end\nof every tapered axis alone (both at once taper nothing and are\nrefused). A length may reach the axis length, and the two ends\nthen overlap by multiplying; a longer one is refused before\nanything is written. The whole input is held in memory. Float\ndata only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "type",
+     "type": "enum"
+    },
+    {
+     "name": "beg",
+     "type": "bool"
+    },
+    {
+     "name": "end",
+     "type": "bool"
+    },
+    {
+     "name": "len1",
+     "type": "int"
+    },
+    {
+     "name": "len2",
+     "type": "int"
+    },
+    {
+     "name": "len3",
+     "type": "int"
+    },
+    {
+     "name": "len4",
+     "type": "int"
+    },
+    {
+     "name": "len5",
+     "type": "int"
+    },
+    {
+     "name": "len6",
+     "type": "int"
+    },
+    {
+     "name": "len7",
+     "type": "int"
+    },
+    {
+     "name": "len8",
+     "type": "int"
+    },
+    {
+     "name": "len9",
+     "type": "int"
+    }
+   ],
+   "page": "taper.md"
+  },
+  {
+   "name": "threshold",
+   "binary": "gbthreshold",
+   "summary": "Zero the small values, hard or soft.",
+   "description": "mode=hard zeroes every value with |x| below value= and keeps the\nrest as they are; a sample exactly at the threshold survives.\nmode=soft also shrinks what survives toward zero by the\nthreshold, out = sgn(x) (|x| - value), which is the estimator of\nDonoho's de-noising. value= must be given, finite, and not\nnegative; value=0 changes nothing under either mode and is\nrefused, and so is a nan or inf value. The whole input is held\nin memory. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "value",
+     "type": "float"
+    },
+    {
+     "name": "mode",
+     "type": "enum"
+    }
+   ],
+   "page": "threshold.md"
+  },
+  {
+   "name": "transp",
+   "binary": "gbtransp",
+   "summary": "Swap two axes of a hypercube.",
+   "description": "The axes trade places whole: n, d, o, label, and unit move\ntogether. Naming an axis past the input's last treats it as\nlength one, so plane=13 on a 2-D file makes a 3-D one. An\ninput that fits mem= is read in one sequence, from a file or a\npipe. A larger one is read out of order from a file in tiles\nsized to the budget, the output still in order; when that would\nmake the reads short (a small inner run under a large upper axis)\nand out= is a file, the tiles cover both swapped axes and the\noutput is written in place, so both sides move in pieces of a\nfew megabytes.\n",
+   "params": [
+    {
+     "name": "plane",
+     "type": "int"
+    },
+    {
+     "name": "mem",
+     "type": "float"
+    }
+   ],
+   "page": "transp.md"
+  },
+  {
+   "name": "velan",
+   "binary": "gbvelan",
+   "summary": "Semblance velocity analysis of a CMP gather.",
+   "description": "For each trial velocity the gather is moveout-corrected as nmo\nwould, and axis 2 becomes velocity: the panel holds the semblance\nof Neidell and Taner, the squared stack over the energy, summed\nacross offset and over a window of 2 rect - 1 samples around each\ntime (clipped at the ends, agc's convention). A flat event scores\none at its own velocity and less elsewhere; a window with no\nenergy scores zero, not nan. v0=, dv=, and nv= lay out the\nvelocity axis and must all be given, positive; rect= is 5 unless\nsaid. The gather's grammar is nmo's: time on axis 1 starting at\nor after zero, offset on axis 2; a third axis means one panel per\ngather. The whole gather is held in memory, and the panel beside\nit. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "v0",
+     "type": "float"
+    },
+    {
+     "name": "dv",
+     "type": "float"
+    },
+    {
+     "name": "nv",
+     "type": "int"
+    },
+    {
+     "name": "rect",
+     "type": "int"
+    }
+   ],
+   "page": "velan.md"
+  },
+  {
+   "name": "wavelet",
+   "binary": "gbwavelet",
+   "summary": "Generate a Ricker or Ormsby wavelet trace.",
+   "description": "One float trace of n1= samples at d1= from o1=, holding a wavelet\nwhose peak of mag= sits at t0= (the middle of the axis unless\nsaid). type=ricker is (1 - 2 a) exp(-a) with a = (pi freq\n(t-t0))^2 and freq= the peak frequency; type=ormsby is the\nsinc^2 trapezoid of the four corner frequencies f=f1,f2,f3,f4,\nscaled so the peak is mag=. The frequencies must fit the trace:\nfreq= (or f4) at or past the Nyquist 1/(2 d1) is refused, as is\nan f= list that is not strictly ascending from zero or more.\nThe trace is built in memory and written whole.\n",
+   "params": [
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "d1",
+     "type": "float"
+    },
+    {
+     "name": "o1",
+     "type": "float"
+    },
+    {
+     "name": "t0",
+     "type": "float"
+    },
+    {
+     "name": "type",
+     "type": "enum"
+    },
+    {
+     "name": "freq",
+     "type": "float"
+    },
+    {
+     "name": "f",
+     "type": "string"
+    },
+    {
+     "name": "mag",
+     "type": "float"
+    }
+   ],
+   "page": "wavelet.md"
+  },
+  {
+   "name": "wiggle",
+   "binary": "gbwiggle",
+   "summary": "Draw a hypercube as wiggle traces.",
+   "description": "Each trace is a curve at its axis-2 coordinate, time running down,\npositive lobes filled black. Amplitudes are clipped at the clip=\nquantile, and xcur= says how many trace spacings a clipped\namplitude swings; skip= draws every skip-th trace when there are\ntoo many to see. The picture file is the product, named by out=\n(or the last positional) and written by its extension: .png,\n.pdf, or .svg. Length-1 axes are dropped; a cube with more than\ntwo live axes is refused (window it down first). Needs a python3\nwith numpy and matplotlib on PATH; no tool ever opens a window.\n",
+   "params": [
+    {
+     "name": "out",
+     "type": "string"
+    },
+    {
+     "name": "clip",
+     "type": "float"
+    },
+    {
+     "name": "xcur",
+     "type": "float"
+    },
+    {
+     "name": "skip",
+     "type": "int"
+    },
+    {
+     "name": "fill",
+     "type": "bool"
+    },
+    {
+     "name": "title",
+     "type": "string"
+    },
+    {
+     "name": "width",
+     "type": "float"
+    },
+    {
+     "name": "height",
+     "type": "float"
+    },
+    {
+     "name": "dpi",
+     "type": "int"
+    }
+   ],
+   "page": "wiggle.md"
+  },
+  {
+   "name": "window",
+   "binary": "gbwindow",
+   "summary": "Keep a portion of a hypercube.",
+   "description": "Each output axis starts at o+f*d and is sampled at j*d.\nAn explicit f or n wins over min or max. A window that\nselects nothing, or reaches outside the input, is refused\nbefore the output exists. On a header table, rows= keeps\naxis-1 rows by the names key1=, key2=, ... give them, in\nthe order listed, renamed key1..keym in the output; it\nreplaces f1, j1, n1, min1, and max1. A min or max on an axis\nwhose d is 0, or one that is not a number, is refused too. The\ninput streams one row of axis 1 at a time.\n",
+   "params": [
+    {
+     "name": "n1",
+     "type": "int"
+    },
+    {
+     "name": "n2",
+     "type": "int"
+    },
+    {
+     "name": "n3",
+     "type": "int"
+    },
+    {
+     "name": "n4",
+     "type": "int"
+    },
+    {
+     "name": "n5",
+     "type": "int"
+    },
+    {
+     "name": "n6",
+     "type": "int"
+    },
+    {
+     "name": "n7",
+     "type": "int"
+    },
+    {
+     "name": "n8",
+     "type": "int"
+    },
+    {
+     "name": "n9",
+     "type": "int"
+    },
+    {
+     "name": "f1",
+     "type": "int"
+    },
+    {
+     "name": "f2",
+     "type": "int"
+    },
+    {
+     "name": "f3",
+     "type": "int"
+    },
+    {
+     "name": "f4",
+     "type": "int"
+    },
+    {
+     "name": "f5",
+     "type": "int"
+    },
+    {
+     "name": "f6",
+     "type": "int"
+    },
+    {
+     "name": "f7",
+     "type": "int"
+    },
+    {
+     "name": "f8",
+     "type": "int"
+    },
+    {
+     "name": "f9",
+     "type": "int"
+    },
+    {
+     "name": "j1",
+     "type": "int"
+    },
+    {
+     "name": "j2",
+     "type": "int"
+    },
+    {
+     "name": "j3",
+     "type": "int"
+    },
+    {
+     "name": "j4",
+     "type": "int"
+    },
+    {
+     "name": "j5",
+     "type": "int"
+    },
+    {
+     "name": "j6",
+     "type": "int"
+    },
+    {
+     "name": "j7",
+     "type": "int"
+    },
+    {
+     "name": "j8",
+     "type": "int"
+    },
+    {
+     "name": "j9",
+     "type": "int"
+    },
+    {
+     "name": "min1",
+     "type": "float"
+    },
+    {
+     "name": "min2",
+     "type": "float"
+    },
+    {
+     "name": "min3",
+     "type": "float"
+    },
+    {
+     "name": "min4",
+     "type": "float"
+    },
+    {
+     "name": "min5",
+     "type": "float"
+    },
+    {
+     "name": "min6",
+     "type": "float"
+    },
+    {
+     "name": "min7",
+     "type": "float"
+    },
+    {
+     "name": "min8",
+     "type": "float"
+    },
+    {
+     "name": "min9",
+     "type": "float"
+    },
+    {
+     "name": "max1",
+     "type": "float"
+    },
+    {
+     "name": "max2",
+     "type": "float"
+    },
+    {
+     "name": "max3",
+     "type": "float"
+    },
+    {
+     "name": "max4",
+     "type": "float"
+    },
+    {
+     "name": "max5",
+     "type": "float"
+    },
+    {
+     "name": "max6",
+     "type": "float"
+    },
+    {
+     "name": "max7",
+     "type": "float"
+    },
+    {
+     "name": "max8",
+     "type": "float"
+    },
+    {
+     "name": "max9",
+     "type": "float"
+    },
+    {
+     "name": "rows",
+     "type": "string"
+    },
+    {
+     "name": "squeeze",
+     "type": "bool"
+    }
+   ],
+   "page": "window.md"
+  },
+  {
+   "name": "winselect",
+   "binary": "gbwinselect",
+   "summary": "Keep the windows whose rms sits below a global threshold.",
+   "description": "Step 2 of the ambient QC chain (docs/specs/qc-chain-v1.md). The\ninput is a windowed volume, one window per index of axis 3, and\neach window's rms is taken over every sample of its n1 by n2\nplane. The windows whose rms is at or below one global level\nsurvive, in their original order, compacted along axis 3; the\naxis keeps its origin and spacing, and keepout= records which\noriginal indices survived (int, one per survivor) since the\nheader cannot say the spacing is no longer uniform. keep=K sets\nthe level at the K-th percentile of the window rms values of this\ninput, linearly interpolated as quantile does, so about K percent\nof the windows survive and a tie at the level survives; thresh=T\nsets the level in amplitude units instead and overrides keep=,\nwhich is how a level found on one hour is applied unchanged to\nthe rest of a survey. stat=stalta ranks each window by its rms\nover the long-term average, the mean rms of the lta= windows from\nw - floor((lta - 1)/2) to w + floor(lta/2) for window w, clipped at\nthe ends of the volume: centred for an odd lta=, and with\none more window after than before for an even one. A window is\nthus judged against its own hour rather than the whole input: the\nlevel then applies to that ratio, and a quiet hour keeps every\nwindow while a noisy one may keep none. rmsout= writes the\nstatistic the selection used, rms or ratio, one per window in\ninput order, before any refusal, so the diagnostic outlives a run\nthat keeps nothing; keeping nothing is refused. An axis beyond 3 with\nmore than one index is refused; put the windows on axis 3 first.\nA file input is read twice and never held whole, a few windows\nat a time in the ranking pass and one in the copying pass; a\npiped input is held whole within mem= and spilled to a scratch\nfile past it. Float data only; run dd first for anything else.\n",
+   "params": [
+    {
+     "name": "keep",
+     "type": "float"
+    },
+    {
+     "name": "thresh",
+     "type": "float"
+    },
+    {
+     "name": "stat",
+     "type": "enum"
+    },
+    {
+     "name": "lta",
+     "type": "int"
+    },
+    {
+     "name": "drop",
+     "type": "string"
+    },
+    {
+     "name": "keepout",
+     "type": "string"
+    },
+    {
+     "name": "rmsout",
+     "type": "string"
+    },
+    {
+     "name": "mem",
+     "type": "float"
+    }
+   ],
+   "page": "winselect.md"
+  }
+ ]
+}

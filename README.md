@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-10-09 13:31 MDT
+Updated 2026-10-09 21:43 MDT
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -28,7 +28,10 @@ passive-seismic tools) closed on 2026-09-25; `docs/phase-7-review.md`
 is its gate packet. **Phase 8 (narrative documentation and
 reproducible examples) is in review**: its deliverables are in the
 tree, and `docs/phase-8-review.md` says which exit clauses are met
-and what closing it takes. See `PLAN.md`
+and what closing it takes. **Phase 9 (the website) is built and not
+public**: `make site` builds it into `build-site/site`, ci checks it
+on every push, and `docs/phase-9-review.md` says where its exit
+stands. See `PLAN.md`
 for the full design and roadmap, and the
 `docs/phase-*-review.md` files for what each gate measured.
 

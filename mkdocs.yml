@@ -1,0 +1,161 @@
+# mkdocs.yml: the website, PLAN.md sect. 7.6, built with `make site`.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, October 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+## the name, tagline, hero, and palette are read from meta/project.toml
+## by scripts/site_hooks.py; this placeholder is replaced at build time.
+site_name: project
+docs_dir:  docs
+site_dir:  build-site/site
+strict:    true
+
+## every kind of bad link is a warning, and strict makes a warning fail
+## the build (PLAN.md sect. 7.6.5, a broken docs build breaks the build)
+validation:
+  omitted_files:      warn
+  absolute_links:     warn
+  unrecognized_links: warn
+  anchors:            warn
+
+## the records kept off the site until the maintainers clear them for
+## publication: the phase records, design notes, ADRs, the paper, and
+## the passive-suite specs with their open rulings. every other page in
+## docs/ is published.
+exclude_docs: |
+  phase-*.md
+  design/
+  paper/
+  adr/
+  specs/qc-chain-v1.md
+  specs/surface-wave-v1.md
+  specs/two-station-v1.md
+  specs/tomography-v1.md
+  specs/chain-tools-v1.md
+  theme/overrides/
+
+hooks:
+  - scripts/site_hooks.py
+
+theme:
+  name: material
+  custom_dir: docs/theme/overrides
+  favicon: theme/hero.svg
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-night, name: dark}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle: {icon: material/weather-sunny, name: light}
+
+extra_css:
+  - theme/site.css
+extra_javascript:
+  - theme/tool-index.js
+  - theme/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+
+extra:
+  version: {provider: mike}
+  generator: false
+  gb_pages:
+    CONTRIBUTING.md: contributing.md
+    CLEANROOM.md:    clean-room.md
+  gb_examples: examples
+  gb_gallery:  build-site/gallery
+  gb_manifest: build-site/pages.json
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.arithmatex: {generic: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.snippets: {base_path: ["."], check_paths: true}
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [python]
+          options:
+            show_source: false
+            show_root_heading: true
+            heading_level: 3
+            members_order: source
+            docstring_style: google
+
+not_in_nav: |
+  tools/*.md
+  examples/*/index.md
+
+nav:
+  - Home: index.md
+  - Install: install.md
+  - Getting started: getting-started.md
+  - Tutorials:
+    - tutorials/README.md
+    - tutorials/01-read-and-plot.md
+    - tutorials/02-first-flow.md
+    - tutorials/03-same-flow-on-slurm.md
+    - tutorials/04-first-tool.md
+    - tutorials/05-reproducible-result.md
+  - Guide:
+    - guide/README.md
+    - guide/data-model.md
+    - guide/axis-ordering.md
+    - guide/rebuild-model.md
+    - guide/resources-and-executors.md
+    - guide/provenance.md
+  - Tools: tools/index.md
+  - Examples: examples/index.md
+  - API:
+    - Python: api/python.md
+    - C: api/c.md
+  - Specs:
+    - specs/rsf-v1.md
+    - specs/gabbro-tool-1.md
+    - specs/gabbro-prov-1.md
+    - specs/segy-v1.md
+    - specs/chunkstore-v1.md
+  - Migrating:
+    - migrating/README.md
+    - migrating/from-madagascar.md
+    - m8r-differences.md
+  - Contributing:
+    - contributing.md
+    - clean-room.md
+  - License: license.md

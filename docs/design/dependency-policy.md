@@ -119,6 +119,13 @@ library dependencies because `libgb` has none.
 | Ninja             | Apache-2.0 | nothing. optional CMake generator, faster on big trees. |
 | Python 3.11+      | PSF        | the CI policy gates only, not the build.        |
 | reuse 6.2.0       | GPL-3.0-or-later | the CI licence gate only (PLAN sect. 7.4 gate 1), run from a venv of its own step |
+| MkDocs 1.6        | BSD-2-Clause | the website build (PLAN sect. 7.6.2), the `docs` extra; pinned below 2.0, whose plugin and theme systems are incompatible |
+| Material for MkDocs 9 | MIT    | the website's theme, the `docs` extra (with mkdocs-material-extensions, MIT) |
+| mkdocstrings, mkdocstrings-python, griffe, mkdocs-autorefs | ISC | the Python API pages, generated from the docstrings |
+| pymdown-extensions | MIT       | the site's Markdown extensions (math, fenced code, snippets) |
+| Python-Markdown, Jinja2 | BSD-3-Clause | MkDocs' own dependencies |
+| mike 2            | BSD-3-Clause | the site's versions (`latest`, `stable`, each release) |
+| MathJax 3         | Apache-2.0 | typesets the site's math in the reader's browser, from a CDN; nothing in the repository carries it |
 
 CMake is not required to build or test the core. It earns its place
 later, when there are wheels to produce for three platforms, and the
@@ -131,6 +138,14 @@ reuse is GPL-3.0-or-later and is a tool CI runs, as it runs a compiler:
 nothing gabbro ships imports it, links it, or carries its code, so the
 rule against GPL-family dependencies does not reach it (added
 2026-10-09, when the reuse lint became a hard gate).
+
+The website's tools (added 2026-10-09 21:32 MDT, phase 9) are the
+`docs` extra of `pyproject.toml`: needed to build the site, never to
+build, test, or run anything gabbro ships. `PLAN.md` sect. 7.6.2 named
+Doxygen and moxygen for the C API pages; Doxygen is GPL-2.0, and the
+public headers carry plain comments rather than Doxygen blocks, so
+`scripts/codegen.py` renders the headers into `docs/api/c.md` instead,
+and neither tool is used.
 
 ## Candidate donor projects (audit before use)
 

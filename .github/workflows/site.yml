@@ -1,0 +1,133 @@
+## the website, PLAN.md sect. 7.6 and the phase 9 exit.
+##
+## its own workflow, not a job of ci.yml: ci's push filter leaves most
+## of docs/ out, and a broken docs build must fail on every push and
+## every pull request whatever it touched. the build is strict, so a
+## bad link or a missing page fails it; the gates then hold the built
+## site to the exit (scripts/check_site.py) and the brand to gate 9c
+## (scripts/check_brand.py). a pull request keeps its built site as the
+## run's artefact, its private preview.
+##
+## deploy is off. the site is not public until the maintainers say so
+## (ruled 2026-10-09); the repository variable SITE_DEPLOY set to
+## "true" turns it on. then main deploys "latest" and a v* tag deploys
+## its version as "stable", with mike, to the gh-pages branch, and a
+## page says "last verified" only when ci passed on that commit.
+
+name: site
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build and check the website
+    runs-on: [self-hosted, Linux]
+    steps:
+      - name: start the clock
+        run: echo "SITE_T0=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      - name: a fresh venv, with the plot and docs extras
+        run: sh scripts/ci_venv.sh --new '.[plot,docs]'
+
+      - name: build the tools the examples run
+        run: make -j"$(nproc)" tools
+
+      ## every example flow, then mkdocs in strict mode
+      - name: build the site
+        run: make site
+
+      ## the exit asks for under three minutes from a clean checkout
+      - name: from a clean checkout in under three minutes
+        run: |
+          dt=$(( $(date +%s) - SITE_T0 ))
+          echo "### website: ${dt} s from a clean checkout to a built site (budget 180 s)" \
+            >> "$GITHUB_STEP_SUMMARY"
+          test "$dt" -lt 180
+
+      - name: every page from a tracked file, every link resolving, the index true
+        run: python3 -B scripts/check_site.py --build build-make
+
+      - name: the brand swaps with two lines (gate 9c)
+        run: python3 -B scripts/check_brand.py
+
+      - name: keep the built site as the pull request's preview
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview-${{ github.event.pull_request.number }}
+          path: build-site/site
+          retention-days: 14
+
+  deploy:
+    name: deploy a version of the website
+    needs: [build]
+    if: >-
+      vars.SITE_DEPLOY == 'true' && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: [self-hosted, Linux]
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      - name: a fresh venv, with the plot and docs extras
+        run: sh scripts/ci_venv.sh --new '.[plot,docs]'
+
+      - name: build the tools and draw the gallery
+        run: |
+          make -j"$(nproc)" tools
+          python3 -B scripts/build_gallery.py
+
+      ## a page says "last verified" only if ci passed on this commit;
+      ## a commit ci did not run on (a docs-only push) deploys unverified
+      - name: did ci pass on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 90); do
+            st=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" \
+                 --json status,conclusion --limit 1 \
+                 -q '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
+            case "$st" in
+              "completed success") echo "GB_SITE_VERIFIED=1" >> "$GITHUB_ENV"; break ;;
+              completed*|"")       break ;;
+            esac
+            sleep 60
+          done
+          echo "ci on this commit: ${st:-no run}"
+
+      - name: deploy with mike
+        run: |
+          git config user.name  "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+          git fetch origin gh-pages:gh-pages || true
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases "${GITHUB_REF_NAME#v}" stable
+          else
+            NO_MKDOCS_2_WARNING=1 mike deploy --push --alias-type copy --update-aliases dev latest
+            NO_MKDOCS_2_WARNING=1 mike set-default --push latest
+          fi

@@ -20,6 +20,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-10-09  Phase 9 opened beside phase 8 by the maintainer's ruling; the website is built and checked, and not public until the maintainers say so (no deploy, SITE_DEPLOY off).
 - 2026-10-09  Ownership ruled by the maintainer: the code and documentation are his, and the code is Apache-2.0 (docs/adr/0067-ownership.md, AUTHORS). The hold of 2026-09-04, the copyright holder waiting on counsel's ruling on ownership, is lifted; PLAN's counsel review before a public release and the CLA's draft status stand. Every file's licence is put on record for the REUSE tool in all three repositories, and ci fails on any finding (gabbro#7, gabbro-passive#5, gabbro-inversion#1).
 - 2026-10-09  Outside review of 2026-10-08, its fixes as pull requests: nine C faults and the python reader's half of the first (gabbro#5); two false-negative rebuilds, the identity walk missing imports in an action's body, submodule attributes and getattr, and the python-backed tools keyed by the launcher alone, which reopen ADR 0008, with eight smaller python faults (gabbro#6); gabbro-passive's pyproject pinning the core a tag behind meta/CORE_PIN (gabbro-passive#4); and a documentation pass that makes PLAN, README, the paper and the phase records say what the tree does. aaronjgirard/gabbro checked: the gabbro.ca site source only, no code in its history.
 - 2026-09-27  Addendum to the response to the internal review (docs/design/reviews/2026-09-27-internal-response-addendum.md). First written as a full response, then cut to an addendum once the merge of origin/main showed the maintainer's response of 2026-09-26 12:56 MDT already standing (docs/design/reviews/2026-09-26-internal-response.md, 126 of 127 finding scripts closed, 32 rulings). What remains is what neither that response nor either triage covers: the four misalignments between the two reviews, three conceded and fixed in 3dbc9f0 with the fourth a qualification of the dispersion side= held line, and the open disagreement between the two reviews' cuda float32 accumulation figures, which differ by sqrt(16) according to whether the walk is over the kernel's batch additions or over all windows. Neither figure is adopted; the A7 gate is stated as untested above 4000 windows, and the 2026-09-25 triage's sect. 5 row and the 2026-09-26 triage's 4.11 S1 are the same run on Wendian and close both.
@@ -86,6 +87,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `66742fd` (2026-10-10) docs: the phase 9 review records its first ci run, on pull request #11
+- `3e782c4` (2026-10-09) docs: phase 9 opened beside phase 8, and its review: built, not public
+- `46ac962` (2026-10-09) site: what a real browser and a real deploy showed
+- `97ac188` (2026-10-09) site: the phase 9 gates and the website's workflow
+- `aa39653` (2026-10-09) site: the website, built from docs/ with mkdocs and Material (phase 9)
+- `13257e0` (2026-10-09) codegen: the site's tool index and C api page, generated and held by --check
 - `720767e` (2026-09-27) Merge paper-results: the paper's results paragraph gives the re-picked map
 - `76bc6b3` (2026-09-27) paper: the results paragraph traces the residue to the picks and gives the re-picked map
 - `c74e424` (2026-09-27) Merge exit-wording: the phase 8 exit starts from make
@@ -102,16 +109,14 @@ Newest entries appear at the top of each section.
 - `ffdef5f` (2026-09-27) docs: ADR 0066, the re-pick and the near-field floor as a flow's settings (two-station D8)
 - `9b07cb6` (2026-09-27) Merge records-33-34: the D8 defaults ruled
 - `2a9ba97` (2026-09-27) docs: the two D8 defaults ruled, repick= and the floor in wa_dnr's configuration only; n07 asks for repick=y
-<<<<<<< HEAD
+- `e2a7016` (2026-09-27) Merge fix/tutorial-wait: the slurm wait loops watch the flow's own jobs
 - `bb4ac3d` (2026-09-27) Merge fix-pickdisp-desc: the cmake legs build again
 - `9d7d3e2` (2026-09-27) pickdisp: repick='s explanation in its parameter, not the description
 - `7190204` (2026-09-27) Merge origin/main: the two reviews reconciled, the response and its addendum
 - `9b01670` (2026-09-27) Merge branch 'repick': rulings 33 and 34 as pickdisp repick=
 - `21529e6` (2026-09-27) docs: record rulings 33 and 34 as repick= and flag two defaults
 - `d41359b` (2026-09-27) pickdisp: repick= re-picks a walked pick on the reference's branch (rulings 33 and 34)
-=======
 - `7f9d91f` (2026-09-27) docs: wait on the flow's own jobs, not the user's whole queue
->>>>>>> origin/fix/tutorial-wait
 - `ca3a9ea` (2026-09-27) docs: the response of 2026-09-27 cut to an addendum
 - `9b5d430` (2026-09-27) docs: the response to the internal reviewer of 2026-09-26
 - `3dbc9f0` (2026-09-27) docs: the two reviews reconciled, four misalignments in the internal one

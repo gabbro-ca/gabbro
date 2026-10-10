@@ -3,6 +3,8 @@
 
 # The tools
 
+<div class="gb-tool-index" data-index="tools.json" data-synonyms="../theme/synonyms.json"></div>
+
 | tool | summary |
 |---|---|
 | [gbadd](add.md) | Combine files element by element. |

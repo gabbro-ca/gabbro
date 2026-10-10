@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
 
-Updated 2026-10-09 13:31 MDT
+Updated 2026-10-09 21:43 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1038,6 +1038,8 @@ The five tutorials (§7.5.5), the guide, the migration guide, ≥ 10 reproducibl
 Everything on the site already exists as a file in the repo before this phase begins. Phase 9 is presentation, not authorship. If it turns into authorship, Phase 8 was not finished.
 
 **Exit:** the site builds from a clean checkout in under 3 minutes; a broken docs build fails CI; the tool index search finds `window` from the query "crop"; `stable` and `latest` both deploy; no page on the site is absent from `git`.
+
+*Amended 2026-10-09 21:43 MDT, the maintainer's rulings of 2026-10-09: phase 9 opens beside phase 8, whose remaining items (the three testers and the human review) are the maintainer's alone; a gap the testers find is fixed in `docs/` and the site rebuilds it, and phase 9 does not close before phase 8 does. The site is not public yet ("not quite ready for public", pending discussions with authors and counsel): it is built and checked on every push and pull request, a pull request's site is kept as its private preview artefact, and the deploy is built but switched off behind the repository variable `SITE_DEPLOY`. Algolia DocSearch needs a public site and the Zenodo DOI is sect. 7.6.5's "at 1.0", so both wait for the site to go public; hosting (sect. 11 item 11) is still open. The C API pages are rendered by `scripts/codegen.py` from the public headers instead of Doxygen and moxygen (`docs/design/dependency-policy.md`). The phase records, design notes, ADRs, the paper, and the passive specs with open rulings are kept off the site until cleared. `docs/phase-9-review.md` is the record.*
 
 ### Phase 10: 1.0
 
