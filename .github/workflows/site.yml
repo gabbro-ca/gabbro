@@ -97,10 +97,11 @@ jobs:
       - name: a fresh venv, with the plot and docs extras
         run: sh scripts/ci_venv.sh --new '.[plot,docs]'
 
-      - name: build the tools and draw the gallery
+      - name: build the tools and draw the gallery and the tutorials' figures
         run: |
           make -j"$(nproc)" tools
           python3 -B scripts/build_gallery.py
+          python3 -B tests/docs/run_tutorials.py --figures build-site/figures
 
       ## a page says "last verified" only if ci passed on this commit;
       ## a commit ci did not run on (a docs-only push) deploys unverified

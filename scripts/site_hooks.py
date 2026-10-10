@@ -34,6 +34,9 @@ read from a tracked file:
   READMEs), published at the site paths mkdocs.yml's extra.gb_pages
   names, and the figures the example flows draw
   (scripts/build_gallery.py), when a gallery has been built;
+- the figures the tutorials draw (tests/docs/run_tutorials.py
+  --figures), beside their pages, shown where a page marks one with
+  `<!-- figure: NAME -->`;
 - links: a link from a page to a repository file that is not on the
   site is kept as its text, so the site never points at a page that
   does not exist or at a record kept off it;
@@ -57,10 +60,11 @@ repo_root = Path(__file__).resolve().parent.parent
 LINK_RE  = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(\s+"[^"]*")?\)')
 CODE_RE  = re.compile(r'(`+)(?:(?!\1).)+?\1')
 FENCE_RE = re.compile(r'^\s*(```|~~~)')
+FIG_RE   = re.compile(r'^<!--\s*figure:\s*(.*?)\s*-->\s*$')
 URL_RE   = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
 
 ## state shared between the events of one build
-_state = {'extra': {}, 'gallery': None, 'manifest': {}}
+_state = {'extra': {}, 'gallery': None, 'figures': None, 'manifest': {}}
 
 
 def _git(*args):
@@ -94,6 +98,8 @@ def on_config(config):
     _state['manifest'] = {}
     gal = os.environ.get('GB_GALLERY') or config['extra'].get('gb_gallery')
     _state['gallery'] = (repo_root / gal) if gal else None
+    fig = os.environ.get('GB_FIGURES') or config['extra'].get('gb_figures')
+    _state['figures'] = (repo_root / fig) if fig else None
     return config
 
 
@@ -120,6 +126,13 @@ def on_files(files, config):
     if gal and gal.is_dir() and ex:
         for png in sorted(gal.glob('*/*.png')):
             dest = f'examples/{png.parent.name}/{png.name}'
+            files.append(File.generated(config, dest,
+                                        abs_src_path=str(png)))
+    ## the figures the tutorials drew, beside their pages
+    fig = _state['figures']
+    if fig and fig.is_dir():
+        for png in sorted(fig.glob('*/*/*.png')):
+            dest = png.relative_to(fig).as_posix()
             files.append(File.generated(config, dest,
                                         abs_src_path=str(png)))
     _state['pages'] = pages
@@ -197,6 +210,17 @@ def _rewrite(line, page_src, page_repo, files, pages):
     return LINK_RE.sub(sub, line)
 
 
+def _figure(name, page_src, files):
+    '''the image a page marks with <!-- figure: NAME -->, or a note
+    when the tutorials have not been run for this build.'''
+    base = posixpath.basename(name)
+    stem = posixpath.splitext(posixpath.basename(page_src))[0]
+    dest = posixpath.join(posixpath.dirname(page_src), stem, base)
+    if _published(files, dest):
+        return f'![{base}, as the tutorial draws it]({stem}/{base})'
+    return f'*(figure: {base}; drawn when the tutorial is run)*'
+
+
 def on_page_markdown(markdown, page, config, files):
     page_repo = _repo_path(page.file)
     _state['manifest'][page.file.dest_uri] = page_repo
@@ -208,6 +232,10 @@ def on_page_markdown(markdown, page, config, files):
         if FENCE_RE.match(line):
             fenced = not fenced
             out.append(line)
+            continue
+        fig = None if fenced else FIG_RE.match(line)
+        if fig:
+            out.append(_figure(fig.group(1), page.file.src_uri, files))
             continue
         out.append(line if fenced else
                    _rewrite(line, page.file.src_uri, page_repo, files, pages))

@@ -434,11 +434,13 @@ tutorials: tools
 	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD)
 
 ## the website (PLAN sect. 7.6): every example flow run for its
-## figures, then mkdocs over docs/ in strict mode, into build-site/site.
+## figures, and every tutorial that marks a figure, then mkdocs over
+## docs/ in strict mode, into build-site/site.
 ## needs the python package's docs and plot extras; nothing else in the
 ## build does. NO_MKDOCS_2_WARNING silences a banner, not a warning.
 site: tools
 	@$(PYTHON) -B scripts/build_gallery.py --build $(BUILD)
+	@$(PYTHON) -B tests/docs/run_tutorials.py --build $(BUILD) --figures build-site/figures
 	@NO_MKDOCS_2_WARNING=1 $(PYTHON) -B -m mkdocs build
 
 ## the site's gates (PLAN sect. 8, phase 9, and sect. 7.5.3 gates 9 and

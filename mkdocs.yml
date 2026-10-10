@@ -92,6 +92,7 @@ extra:
     CLEANROOM.md:    clean-room.md
   gb_examples: examples
   gb_gallery:  build-site/gallery
+  gb_figures:  build-site/figures
   gb_manifest: build-site/pages.json
 
 markdown_extensions:

@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-09-26 09:47 MDT
+Updated 2026-10-10 09:08 MDT
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -200,6 +200,8 @@ print('wrote gather.png')
 wrote gather.png
 ```
 
+<!-- figure: gather.png -->
+
 `gather.png` shows time running down and offset across, in both
 panels: the event starts at 0.4 s on the zero-offset trace and bends
 down to about 0.71 s at the far trace, 1.175 km out, as
@@ -220,6 +222,8 @@ ls gather-tool.png
 ```text
 gather-tool.png
 ```
+
+<!-- figure: gather-tool.png -->
 
 ## Where next
 
