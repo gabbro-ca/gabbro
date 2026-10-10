@@ -102,16 +102,14 @@ Newest entries appear at the top of each section.
 - `ffdef5f` (2026-09-27) docs: ADR 0066, the re-pick and the near-field floor as a flow's settings (two-station D8)
 - `9b07cb6` (2026-09-27) Merge records-33-34: the D8 defaults ruled
 - `2a9ba97` (2026-09-27) docs: the two D8 defaults ruled, repick= and the floor in wa_dnr's configuration only; n07 asks for repick=y
-<<<<<<< HEAD
+- `e2a7016` (2026-09-27) Merge fix/tutorial-wait: the slurm wait loops watch the flow's own jobs
 - `bb4ac3d` (2026-09-27) Merge fix-pickdisp-desc: the cmake legs build again
 - `9d7d3e2` (2026-09-27) pickdisp: repick='s explanation in its parameter, not the description
 - `7190204` (2026-09-27) Merge origin/main: the two reviews reconciled, the response and its addendum
 - `9b01670` (2026-09-27) Merge branch 'repick': rulings 33 and 34 as pickdisp repick=
 - `21529e6` (2026-09-27) docs: record rulings 33 and 34 as repick= and flag two defaults
 - `d41359b` (2026-09-27) pickdisp: repick= re-picks a walked pick on the reference's branch (rulings 33 and 34)
-=======
 - `7f9d91f` (2026-09-27) docs: wait on the flow's own jobs, not the user's whole queue
->>>>>>> origin/fix/tutorial-wait
 - `ca3a9ea` (2026-09-27) docs: the response of 2026-09-27 cut to an addendum
 - `9b5d430` (2026-09-27) docs: the response to the internal reviewer of 2026-09-26
 - `3dbc9f0` (2026-09-27) docs: the two reviews reconciled, four misalignments in the internal one
