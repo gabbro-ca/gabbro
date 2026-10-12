@@ -92,8 +92,8 @@ data only.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given |
-| `fmin=` | float | none | the lowest frequency picked, Hz; must be given |
+| `ref=` | string | `-` | the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given, every velocity positive |
+| `fmin=` | float | none | the lowest frequency picked, Hz; must be given and positive |
 | `fmax=` | float | none | the highest frequency picked, Hz; must be given |
 | `vmin=` | float | none | the lowest phase velocity searched, m/s; must be given |
 | `vmax=` | float | none | the highest phase velocity searched, m/s; must be given |

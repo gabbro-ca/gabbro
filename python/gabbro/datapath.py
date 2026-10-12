@@ -39,9 +39,8 @@ from pathlib import Path
 from .header import HEADER_MAX, SEPARATOR, decode, in_value
 
 HOME_TAG = 'myhome'
-WARNING  = ('DONT WORK HERE! correct practice is to work in a project, '
-            'home, or other backed-up directory. DONT LOSE YOUR '
-            'SCRIIIIIPPPPTTTTSSSSSSSSS!')
+WARNING  = ('is under GB_DATAPATH, where binaries live and work does not; '
+            'keep headers and scripts in a backed-up directory')
 
 
 def root():

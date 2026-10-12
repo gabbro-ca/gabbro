@@ -47,6 +47,7 @@ allow_files = {
     'README.md',               # phase 0: root readme is not yet templated
     'NOTICE',                  # phase 0: not yet templated
     'AUTHORS',                 # names the copyright holders (ADR 0067)
+    'CITATION.cff',            # the citation metadata names the software
     'REUSE.toml',              # the licence record names paths and holders
     'CONTRIBUTING.md',         # phase 0: not yet templated
     'CLEANROOM.md',            # phase 0: not yet templated

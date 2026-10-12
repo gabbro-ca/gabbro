@@ -467,7 +467,7 @@ corpus: $(CORPUS_BIN)
 	    echo "usage: make corpus CORPUS=<dir-of-rsf-files>" >&2; exit 2; \
 	fi
 	@mkdir -p $(SCRATCH)/corpus
-	@DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
+	@GB_DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
 ## the same tree cmake --install lays down: a downstream C consumer
 ## needs the headers and the archive, and NOTICE says pocketfft's BSD

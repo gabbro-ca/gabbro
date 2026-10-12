@@ -7,7 +7,7 @@
 item 1, `docs/phase-4-handoff.md` sect. 4, `PLAN.md` sect. 6.4,
 ADR 0008 (the section "Reopened, 2026-09-25", finding 2.4)
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-10-12 00:40 MDT
 
 Backfilled on 2026-09-26 from `docs/phase-3-review.md` sect. 8
 item 1 and `docs/phase-4-handoff.md` sect. 4 ("The size-equality
@@ -52,3 +52,7 @@ structure, never on binary state."
   classified as self-contained and its binary never hashed. The
   external review of 2026-09-25 found it (finding 2.4) and the cap was
   raised to `GB_HDR_MAX`; ADR 0008's reopened section records it.
+- Amended 2026-10-12: the one header grammar, `python/gabbro/header.py`,
+  classifies on any axis key `n1` to `n9` beside `esize` or
+  `data_format`, as the C reader does, so a header with `n2` and no
+  `n1` is a header in both (the 2026-10-10 review, P2).

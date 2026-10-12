@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-10-09 21:32 MDT
+Updated 2026-10-12 00:40 MDT
 
 The tools are built from a source checkout. Packages for `pip` and
 `conda` come with the first release; until then, this page is the
@@ -28,10 +28,14 @@ CMake works too (`cmake -B build && cmake --build build`).
 
 ## The Python package
 
-In a virtual environment of its own:
+Python 3.10 or newer, in a virtual environment of its own. This is
+the block [Getting started](getting-started.md) maintains; `.[plot]`
+is enough to run and draw, `.[test,zarr,plot]` is what `make check`
+needs:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
+python3 -m pip install --upgrade pip
 python3 -m pip install -e ".[plot]"
 ```
 

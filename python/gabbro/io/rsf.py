@@ -187,7 +187,14 @@ class RsfFile:
                                f'axis holds zero or more samples')
             ndim = i
         if ndim == 0:
-            raise RsfError(f'{path}: header declares no axes')
+            try:
+                empty = os.path.getsize(path) == 0
+            except OSError:
+                empty = False
+            if empty:
+                raise RsfError(f"'{path}' is empty (0 bytes); an output "
+                               f'redirected onto its input is the usual cause')
+            raise RsfError(f"'{path}' is not an RSF header (no n1= line)")
         past = sorted(int(m.group(1)) for m in map(_AXIS_KEY.fullmatch,
                                                    self.header)
                       if m and int(m.group(1)) > MAX_DIM)

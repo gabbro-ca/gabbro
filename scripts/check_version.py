@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -27,7 +28,8 @@ check_version: the three version literals agree with src/cli/gbcli.h.
 GB_VERSION in src/cli/gbcli.h is the version (the Makefile, the
 modulefile and every history line read it there). cmake and
 setuptools each want a literal of their own and neither reads a C
-header, so CMakeLists.txt and pyproject.toml carry copies, and this
+header, so CMakeLists.txt and python/<name>/__init__.py (which
+pyproject.toml reads as its dynamic version) carry copies, and this
 gate holds the copies to the source: three sources that agree by
 coincidence are one source and two checks (the 2026-09-26 review,
 p03). The number itself, 0.0.0, is a ruling and not this script's.
@@ -40,14 +42,19 @@ import re
 import shutil
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 repo_root = Path(__file__).resolve().parent.parent
 
+with open(repo_root / 'meta/project.toml', 'rb') as _fp:
+    PKG_NAME = tomllib.load(_fp)['project']['name']
+PKG_INIT = f'python/{PKG_NAME}/__init__.py'
+
 SOURCES = {
     'src/cli/gbcli.h': re.compile(r'^#define GB_VERSION "([^"]+)"', re.M),
     'CMakeLists.txt':  re.compile(r'project\([^)]*VERSION\s+([0-9][0-9A-Za-z.+-]*)', re.M),
-    'pyproject.toml':  re.compile(r'^version\s*=\s*"([^"]+)"', re.M),
+    PKG_INIT:          re.compile(r"^__version__\s*=\s*'([^']+)'", re.M),
 }
 
 
@@ -75,13 +82,13 @@ def self_test():
         (work / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(repo_root / rel, work / rel)
     ok = not check(work)[0]
-    text = (work / 'pyproject.toml').read_text()
-    (work / 'pyproject.toml').write_text(
-        re.sub(r'^version\s*=\s*"[^"]+"', 'version = "9.9.9"', text, flags=re.M))
+    drift = work / PKG_INIT
+    text  = drift.read_text()
+    drift.write_text(re.sub(r"^__version__\s*=\s*'[^']+'", "__version__ = '9.9.9'", text, flags=re.M))
     drifted = check(work)[0]
     shutil.rmtree(work, ignore_errors=True)
-    if ok and drifted == ['pyproject.toml']:
-        print('ok: self-test: the tree passes and a drifted pyproject.toml fails.')
+    if ok and drifted == [PKG_INIT]:
+        print('ok: self-test: the tree passes and a drifted __init__.py fails.')
         return 0
     print(f'self-test failed: unbroken {ok}, drifted {drifted}', file=sys.stderr)
     return 1
@@ -97,7 +104,7 @@ def main():
     if bad:
         return 1
     print(f"ok: version {got['src/cli/gbcli.h']} in src/cli/gbcli.h, "
-          f'CMakeLists.txt and pyproject.toml.')
+          f'CMakeLists.txt and {PKG_INIT}.')
     return 0
 
 

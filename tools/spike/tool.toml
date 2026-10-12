@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -111,55 +111,55 @@ doc  = "samples on axis 9"
 name = "d1"
 type = "float"
 default = "0.004"
-doc  = "sampling interval on axis 1"
+doc  = "sampling interval on axis 1; must be positive"
 
 [[param]]
 name = "d2"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 2"
+doc  = "sampling interval on axis 2; must be positive"
 
 [[param]]
 name = "d3"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 3"
+doc  = "sampling interval on axis 3; must be positive"
 
 [[param]]
 name = "d4"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 4"
+doc  = "sampling interval on axis 4; must be positive"
 
 [[param]]
 name = "d5"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 5"
+doc  = "sampling interval on axis 5; must be positive"
 
 [[param]]
 name = "d6"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 6"
+doc  = "sampling interval on axis 6; must be positive"
 
 [[param]]
 name = "d7"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 7"
+doc  = "sampling interval on axis 7; must be positive"
 
 [[param]]
 name = "d8"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 8"
+doc  = "sampling interval on axis 8; must be positive"
 
 [[param]]
 name = "d9"
 type = "float"
 default = "0.1"
-doc  = "sampling interval on axis 9"
+doc  = "sampling interval on axis 9; must be positive"
 
 [[param]]
 name = "o1"

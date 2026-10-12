@@ -148,13 +148,13 @@ doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; mus
 [[param]]
 name = "ref"
 type = "string"
-doc  = "the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given"
+doc  = "the reference curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 = points; must be given, every velocity positive"
 
 [[param]]
 name = "fmin"
 type = "float"
 default = "none"
-doc  = "the lowest frequency picked, Hz; must be given"
+doc  = "the lowest frequency picked, Hz; must be given and positive"
 
 [[param]]
 name = "fmax"

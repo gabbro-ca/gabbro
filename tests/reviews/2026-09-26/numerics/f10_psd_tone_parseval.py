@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -77,7 +78,7 @@ class Gb:
             else [os.path.join(self.build, 'gb'), tool]
         p = subprocess.run(exe + [str(a) for a in args] + ['pack=y'],
                            capture_output=True, text=True)
-        err = '\n'.join(l for l in p.stderr.splitlines() if 'DONT WORK HERE' not in l)
+        err = '\n'.join(l for l in p.stderr.splitlines() if 'is under GB_DATAPATH' not in l)
         return p.returncode, err.strip()
 
     def read(self, path):
