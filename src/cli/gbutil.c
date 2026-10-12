@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -227,9 +227,9 @@ int64_t gbcli_mem_budget(const gb_args *a, const char *prog)
         if (!(gb > 0.0)) {
             char num[GB_NUM_MAX];
 
-            gb_fmt_double(num, sizeof num, gb);
             fprintf(stderr, "%s: mem=%s must be positive, in gigabytes\n",
-                    prog, num);
+                    prog, gb_fmt_double(num, sizeof num, gb) < 0
+                              ? gbcli_str(a, "mem", "") : num);
             return -1;
         }
         return (int64_t)(gb * 1073741824.0);

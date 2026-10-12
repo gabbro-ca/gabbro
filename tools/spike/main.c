@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -174,6 +174,18 @@ int gb_tool_spike(int argc, char **argv)
         axis.n     = n[ax];
         axis.d     = gbcli_float(&a, dkey, ax == 1 ? 0.004 : 0.1);
         axis.o     = gbcli_float(&a, okey, 0.0);
+        /* an axis is laid out by its interval: zero gives every sample
+         * one coordinate, and a negative one reverses an axis this
+         * tool has no reason to reverse (reverse does that), so both
+         * are refused rather than written. */
+        if (!(axis.d > 0.0)) {
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "spike: %s=%s must be positive\n", dkey,
+                    gb_fmt_double(b1, sizeof b1, axis.d) < 0 ? "?" : b1);
+            rc = 1;
+            goto done;
+        }
         axis.label = gbcli_str(&a, lkey, ax == 1 ? "Time" : "Distance");
         axis.unit  = gbcli_str(&a, ukey, ax == 1 ? "s"    : "km");
         if (gb_axis_set(out, ax, axis, &e) != 0) {

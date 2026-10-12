@@ -42,6 +42,13 @@
 set -u
 
 PY=$(command -v python3 || true)
+## the python-backed tools need numpy; a python without it skips
+## their checks out loud, so that `make test` stays true to the
+## readme's "no python needed".
+PYNP=
+if [ -n "$PY" ] && "$PY" -c 'import numpy' >/dev/null 2>&1; then
+    PYNP=$PY
+fi
 
 PREFIX=$2
 WORK=$3
@@ -350,6 +357,64 @@ check "a binary that cannot be created is a refusal" "1" \
     "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
 check "and its header is removed" "absent" \
     "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# an output that is the file on standard input (the 2026-10-10 review,
+# L1): the named form was refused already; the redirect form truncated
+# the input under the reader and then removed what was left. both
+# sizes matter: a 4 MB file is read in pieces, a small one in one read.
+"$GB"spike n1=1000 n2=1000 out="$WORK/self_big.rsf"
+"$GB"spike n1=10 out="$WORK/self_small.rsf"
+check "an output that is the file on stdin is refused" "1" \
+    "$("$GB"window n2=500 out="$WORK/self_big.rsf" < "$WORK/self_big.rsf" >/dev/null 2>&1; echo $?)"
+check "and says so" "1" \
+    "$("$GB"window n2=500 out="$WORK/self_big.rsf" < "$WORK/self_big.rsf" 2>&1 >/dev/null | grep -c 'is also an input')"
+check "and the input is intact" "1000000" \
+    "$("$GB"attr want=total < "$WORK/self_big.rsf")"
+check "a small file on stdin is not overwritten by its own output" "1 10" \
+    "$("$GB"window n1=5 out="$WORK/self_small.rsf" < "$WORK/self_small.rsf" >/dev/null 2>&1; echo $?) $("$GB"attr want=total < "$WORK/self_small.rsf")"
+# a side output named by a parameter is held to the same rule.
+check "a side output that is the file on stdin is refused" "1 10" \
+    "$("$GB"detrend trendout="$WORK/self_small.rsf" < "$WORK/self_small.rsf" >/dev/null 2>&1; echo $?) $("$GB"attr want=total < "$WORK/self_small.rsf")"
+# a named output that existed before the run is emptied on a refusal,
+# never deleted: the handle removes only what it created.
+"$GB"spike n1=5 out="$WORK/self_prev.rsf"
+check "a refused run over an existing output keeps its name" "1 present" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/self_prev.rsf" >/dev/null 2>&1; echo $?) $(test -e "$WORK/self_prev.rsf" && echo present || echo absent)"
+# a float past the range of a double (the 2026-10-10 review, L4) was
+# accepted and written as inf; it is refused by name, as a parameter
+# and as a header value, and an empty or non-RSF input names its
+# cause (L7, T14).
+check "a float parameter past the range of a double is refused" "1" \
+    "$("$GB"spike n1=5 d1=1e999 2>&1 >/dev/null | grep -c 'd1=1e999 is outside the range of a double')"
+printf 'n1=3\nd1=1e999\nin="a.rsf@"\n' > "$WORK/inf_hdr.rsf"
+cp "$WORK/a.rsf@" "$WORK/inf_hdr.rsf@"
+check "a header value past the range of a double is refused" "1" \
+    "$("$GB"attr "$WORK/inf_hdr.rsf" 2>&1 >/dev/null | grep -c 'axis 1 has d1=1e999, outside the range of a double')"
+: > "$WORK/empty.rsf"
+check "an empty input is named as empty" "1" \
+    "$("$GB"attr "$WORK/empty.rsf" 2>&1 >/dev/null | grep -c "is empty (0 bytes)")"
+printf 'hello world\nnot a header\n' > "$WORK/text.rsf"
+check "a text file as input is named as not a header" "1" \
+    "$("$GB"attr "$WORK/text.rsf" 2>&1 >/dev/null | grep -c "is not an RSF header (no n1= line)")"
+check "a missing input carries the reason" "1" \
+    "$("$GB"attr "$WORK/nope.rsf" 2>&1 >/dev/null | grep -c "cannot open '.*nope.rsf': No such file or directory")"
+# a refused open leaves no debris (L14): a device as the output packs
+# instead of mirroring a binary under the root, and a header that
+# cannot be created takes back the empty mirror directories its plan
+# made.
+check "out=/dev/null leaves no binary under GB_DATAPATH" "0 absent" \
+    "$("$GB"window n1=2 out=/dev/null < "$WORK/a.rsf" 2>/dev/null; echo $?) $(test -e "$GB_DATAPATH/dev/null@" && echo present || echo absent)"
+mkdir -p "$WORK/ro_dir" && chmod 500 "$WORK/ro_dir"
+check "a header that cannot be created leaves no empty mirror directory" "1 absent" \
+    "$("$GB"window n1=2 out="$WORK/ro_dir/x.rsf" < "$WORK/a.rsf" >/dev/null 2>&1; echo $?) $(find "$GB_DATAPATH" -type d -name ro_dir | grep -q . && echo present || echo absent)"
+chmod 700 "$WORK/ro_dir"
+check "a discarded split output takes its empty mirror directory too" "absent" \
+    "$(mkdir -p "$WORK/prune_dir"; cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/prune_dir/x.rsf" >/dev/null 2>&1; \
+       find "$GB_DATAPATH" -type d -name prune_dir | grep -q . && echo present || echo absent)"
+# a quote that opens and never closes is a damaged line, refused by
+# its key rather than kept as a value (L6).
+printf 'n1=3\nlabel1="oops\nin="a.rsf@"\n' > "$WORK/quote_hdr.rsf"
+check "an unterminated quote is refused by its key" "1" \
+    "$("$GB"attr "$WORK/quote_hdr.rsf" 2>&1 >/dev/null | grep -c "the value of 'label1' opens a quote that never closes")"
 # in reports a truncated packed file as truncated, not as present by
 # construction, whenever the stream can be measured.
 check "in reports a truncated packed file" "1" \
@@ -570,6 +635,10 @@ check "a bare -- ends the options" "0" \
 # overflowing the stack.
 deep_parens=$(awk 'BEGIN { for (i = 0; i < 30000; i++) printf "("; printf "1"; for (i = 0; i < 30000; i++) printf ")" }')
 deep_minus=$(awk 'BEGIN { for (i = 0; i < 60000; i++) printf "-"; printf "input" }')
+# a name is taken whole or refused: two names cut to one 31-character
+# prefix would bind as one variable (L16).
+check "math refuses a name longer than 31 characters" "1" \
+    "$("$GB"math result='abcdefghijklmnopqrstuvwxyz_abcdefghij' < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'name longer than 31 characters')"
 check "math refuses a formula nested past the cap" "1" \
     "$("$GB"math result="$deep_parens" < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'nested deeper')"
 check "math refuses a chain of unary signs past the cap" "1" \
@@ -618,9 +687,9 @@ check "spike refuses a newline in a label" "1" \
 # answer differently. refused, refused, and saturated.
 for t in window cut; do
     check "$t refuses min1= on an axis with d1=0" "1" \
-        "$("$GB"spike n1=5 d1=0 | "$GB"$t min1=5 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
+        "$("$GB"spike n1=5 | "$GB"put d1=0 | "$GB"$t min1=5 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
     check "$t refuses max1= on an axis with d1=0" "1" \
-        "$("$GB"spike n1=5 d1=0 | "$GB"$t max1=-1 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
+        "$("$GB"spike n1=5 | "$GB"put d1=0 | "$GB"$t max1=-1 2>&1 >/dev/null | grep -c 'd1=0 gives no coordinate')"
     check "$t refuses min1=nan" "1" \
         "$("$GB"$t min1=nan < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'min1=nan is not a coordinate')"
     check "$t refuses max1=nan" "1" \
@@ -824,6 +893,11 @@ check "dd rejects int+xdr" "1" "$?"
 # what the parameters say, not another program's output.
 check "spike default is ones" "5" \
     "$("$GB"spike n1=5 | "$GB"attr want=total)"
+# a sampling interval of zero or below lays out no axis (T13).
+check "spike refuses d1=0" "1" \
+    "$("$GB"spike n1=5 d1=0 2>&1 >/dev/null | grep -c 'd1=0 must be positive')"
+check "spike refuses a negative d2" "1" \
+    "$("$GB"spike n1=5 n2=2 d2=-1 >/dev/null 2>&1; echo $?)"
 check "spike default mean" "1" \
     "$("$GB"spike n1=5 | "$GB"attr want=mean)"
 check "spike places one spike" \
@@ -958,6 +1032,7 @@ sm_dog=$!
 wait "$sm_pid"
 sm_rc=$?
 kill "$sm_dog" 2>/dev/null
+wait "$sm_dog" 2>/dev/null
 check "smooth returns at once on a rect far wider than the axis" "0 1" \
     "$sm_rc $("$GB"attr want=max < "$WORK/sm_wide.rsf" 2>/dev/null)"
 
@@ -1407,6 +1482,18 @@ else
     skips=$((skips + 28))
 fi
 
+# ---- enum choices ---------------------------------------------------
+# an enum is held to its declared values at parse time, before any
+# output exists, and the refusal names them (the 2026-10-10 review, T6).
+check "an enum value outside its choices is refused by name" "1" \
+    "$("$GB"add mode=sub "$WORK/a.rsf" "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'mode=sub is not one of add, mul, or div')"
+check "a two-valued enum says 'or' once" "1" \
+    "$("$GB"sort order=up < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'order=up is not one of desc or asc')"
+check "an enum value inside its choices passes" "0" \
+    "$("$GB"sort order=asc < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
+check "describe lists the choices" "1" \
+    "$("$GB"add --describe | grep -c '"choices":\["add","mul","div"\]')"
+
 # ---- unknown options ------------------------------------------------
 # an option a tool does not declare used to be bound silently, so
 # `in --jsonn file.rsf` swallowed the filename and then complained
@@ -1422,6 +1509,15 @@ check "declared option still works, key= form" "3.5" \
     "$("$GB"attr want=mean "$WORK/a.rsf")"
 check "declared option still works, --key form" "3.5" \
     "$("$GB"attr --want mean "$WORK/a.rsf")"
+
+# ---- the launcher's help and verb order ----------------------------
+# `gb help` is the usage, as --help and -h are (U2); an option typed
+# before the verb is told the order instead of being taken for a tool
+# name (P7).
+check "gb help prints the usage and exits 0" "0 1" \
+    "$("$BUILD/$PREFIX" help >/dev/null 2>"$WORK/help.err"; echo $?) $(grep -c '^usage:' "$WORK/help.err")"
+check "an option before the verb is told the order" "1" \
+    "$("$BUILD/$PREFIX" -f flow.py plan 2>&1 >/dev/null | grep -c 'options follow the verb: '"$PREFIX"' plan -f flow.py')"
 
 # ---- discovery ------------------------------------------------------
 # gb doc renders the tool's --help on stdout; gb find greps the registry.
@@ -2023,6 +2119,10 @@ check "nmo flattens the 3-4-5 hyperbola" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"nmo v=1 | "$GB"disfil | sed -n 1p)"
 check "nmo lands the far spike at t0 exactly" "1" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"nmo v=1 | "$GB"window f2=1 | "$GB"disfil | sed -n 1p | awk '{print $5}')"
+# vel= names a file and v= a number; a number given as vel= is told
+# so instead of "cannot open '-1500'" (T12).
+check "nmo names a numeric vel= for what it is" "1" \
+    "$("$GB"spike n1=8 n2=2 d1=1 | "$GB"nmo vel=-1500 2>&1 >/dev/null | grep -c 'vel=-1500 is a number, and vel= names a velocity file; a constant velocity is v=-1500')"
 # t/t0 = 5/3 on the far trace: str=1.2 mutes it, str=2 keeps it.
 check "nmo str= mutes the stretched corner" "0" \
     "$("$GB"spike n1=8 n2=2 d1=1 o1=0 d2=4 o2=0 nsp=2 k1=4,6 k2=1,2 | "$GB"nmo v=1 str=1.2 | "$GB"window f2=1 | "$GB"disfil | sed -n 1p | awk '{print $5}')"
@@ -2435,7 +2535,7 @@ refuses "beamsteer refuses a negative ref=" "beamsteer: ref=-3 is negative; omit
 # no far-field pi/4, which tier 1 undoes, so it picks r/(r/c + 1/(8f)):
 # 889, 941, 960, 970, 976 and 980 m/s at 1 to 6 Hz, mean 952.5. the
 # reference curve and recs= are required.
-if [ -n "$PY" ]; then
+if [ -n "$PYNP" ]; then
 "$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/pd_recs.rsf"
 "$GB"spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > "$WORK/pd_ref.rsf"
 check "pickdisp keeps the pair and writes its geometry" \
@@ -2448,13 +2548,14 @@ check "pickdisp refuses a missing ref=" "1" \
 check "pickdisp refuses a volume whose masters are not every station" "1" \
     "$("$GB"spike n1=401 n2=3 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
 else
-    skips=$((skips + 3))
+    printf 'tools_smoke: skipping 4 pickdisp checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 4))
 fi
 
 # ---- raytomo -------------------------------------------------------
 # one pair a kilometre apart at 1000 m/s across two cells: both cells
 # come out at the reference, and the grid must be said.
-if [ -n "$PY" ]; then
+if [ -n "$PYNP" ]; then
 "$GB"spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > "$WORK/rt_pairs.rsf"
 check "raytomo puts one pair's velocity in both cells it crosses" \
     "   0:          1000         1000" \
@@ -2464,6 +2565,7 @@ check "raytomo refuses a missing grid" "1" \
 check "raytomo refuses a station outside the grid" "1" \
     "$("$GB"spike n1=1 n2=1 mag=1000 | "$GB"raytomo pairs="$WORK/rt_pairs.rsf" nx=1 ny=1 dx=500 dy=100 ox=0 oy=-50 out="$WORK/rt_map.rsf" > /dev/null 2>&1; echo $?)"
 else
+    printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&2
     skips=$((skips + 3))
 fi
 # a straight ray is a thin one too, and the description says where
@@ -2473,7 +2575,7 @@ check "raytomo's description states the Fresnel-zone limit of straight rays" "1"
     "$("$GB"raytomo --describe | grep -c 'the Fresnel zone, about sqrt(lambda r / 2)')"
 
 if [ "$skips" -gt 0 ]; then
-    printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3)\n' \
+    printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy)\n' \
         "$checks" "$fail" "$skips" >&2
 else
     printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&2

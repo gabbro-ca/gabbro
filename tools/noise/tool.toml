@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -60,6 +60,7 @@ doc  = "random seed; the same seed always makes the same noise, and with no seed
 [[param]]
 name = "type"
 type = "enum"
+choices = ["normal", "uniform"]
 default = "normal"
 doc  = "normal or uniform"
 

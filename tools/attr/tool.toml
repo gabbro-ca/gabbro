@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -56,6 +56,7 @@ expect  = "0.4082483"
 [[param]]
 name = "want"
 type = "enum"
+choices = ["rms", "mean", "norm", "variance", "stddev", "min", "max", "nonzero", "total"]
 doc  = "print one statistic bare: rms, mean, norm, variance, stddev, min, max, nonzero, or total"
 
 [[param]]

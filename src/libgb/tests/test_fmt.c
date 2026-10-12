@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -209,6 +209,17 @@ int main(void)
 
     CHECK_INT(gb_parse_float("2.5", &fv), 1);
     CHECK(fv == 2.5f);
+
+    /* a magnitude past the type is refused rather than read as inf
+     * (the 2026-10-10 review, L4); an underflow is kept as the
+     * nearest value, a denormal or zero. */
+    CHECK_INT(gb_parse_double("1e999", &dv), 0);
+    CHECK_INT(gb_parse_double("-1e999", &dv), 0);
+    CHECK_INT(gb_parse_float("1e39", &fv), 0);
+    CHECK_INT(gb_parse_double("1e-400", &dv), 1);
+    CHECK_DBL(dv, 0.0);
+    CHECK_INT(gb_parse_float("1e-50", &fv), 1);
+    CHECK(fv == 0.0f);
 
     GBT_REPORT("test_fmt");
 }

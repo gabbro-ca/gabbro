@@ -113,7 +113,13 @@ static void parse_primary(gb_expr *m)
         int  i;
 
         while (isalnum((unsigned char)*m->p) || *m->p == '_') {
-            if (n < (int)sizeof name - 1) name[n++] = *m->p;
+            /* a name is taken whole or refused: two names cut to one
+             * prefix would bind as one variable. */
+            if (n == (int)sizeof name - 1) {
+                complain(m, "name longer than 31 characters");
+                return;
+            }
+            name[n++] = *m->p;
             m->p++;
         }
         name[n] = '\0';

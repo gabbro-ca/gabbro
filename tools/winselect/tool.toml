@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -114,6 +115,7 @@ doc  = "the level in amplitude units instead of a percentile; overrides keep="
 [[param]]
 name = "stat"
 type = "enum"
+choices = ["rms", "stalta"]
 default = "rms"
 doc  = "rms ranks windows by their rms; stalta by rms over the mean rms of the lta= windows around them"
 

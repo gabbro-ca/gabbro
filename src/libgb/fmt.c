@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -218,6 +218,10 @@ int gb_parse_double(const char *s, double *out)
     errno = 0;
     v     = strtod(s, &end);
     if (end == s || !tail_is_blank(end)) return 0;
+    /* a magnitude past the type is refused (1e999), where it would
+     * otherwise read as inf and be written as such; an underflow
+     * lands on a denormal or zero, the nearest value, and is kept. */
+    if (errno == ERANGE && isinf(v))    return 0;
     *out = v;
     return 1;
 }
@@ -231,6 +235,7 @@ int gb_parse_float(const char *s, float *out)
     errno = 0;
     v     = strtof(s, &end);
     if (end == s || !tail_is_blank(end)) return 0;
+    if (errno == ERANGE && isinf(v))    return 0;
     *out = v;
     return 1;
 }

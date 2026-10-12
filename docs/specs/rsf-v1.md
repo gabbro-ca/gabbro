@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-10-09 12:29 MDT
+Updated 2026-10-12 00:09 MDT
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -350,6 +350,12 @@ tool sees a header that describes no shape it could act on.
   `n1=+3`, `n1=3.0`, `n1=3000000000`) is refused, and so is a negative
   count (`n1=-20`); no axis reads as its default because its token
   failed to parse.
+- The dimension count is the highest `i` with an `n<i>` bound. An
+  axis inside that count whose `n<i>` is absent (`n2=5` with no
+  `n1=`) reads as one sample, `n<i>=1`, with `d<i>=1` and `o<i>=0`
+  unless those are bound: a gap is a length-one axis, not a refusal,
+  and a header that binds none of `n1` to `n9` is refused as not an
+  RSF header.
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
   integer is refused. For a format of fixed width, so is a shape whose
   byte count, that product times the element size, overflows it;
