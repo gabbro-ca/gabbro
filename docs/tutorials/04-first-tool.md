@@ -1,6 +1,6 @@
 # Tutorial 4: write your first tool
 
-Updated 2026-09-26 11:53 MDT
+Updated 2026-10-12 10:14 MDT
 
 In this tutorial we add a tool to the toolbox: `runsum`, a running sum
 along axis 1 that starts again on every trace. We write its
@@ -259,7 +259,7 @@ swapped; it runs, and every value it writes is wrong.
 ## Stamp the headers
 
 Every source file carries the project's uniform header: what the file
-is for, the attribution, the Apache notice, and the three lines ci
+is for, the attribution, the copyright, and the three lines ci
 checks (`SPDX-License-Identifier`, `SPDX-FileCopyrightText`,
 `Provenance:`). We do not type it; the stamp writes it, taking the
 purpose from the first comment line (or, for a `tool.toml`, from its
@@ -268,7 +268,7 @@ purpose from the first comment line (or, for a `tool.toml`, from its
 <!-- run -->
 ```sh
 python3 scripts/stamp_headers.py tools/runsum/tool.toml tools/runsum/main.c
-head -n 24 tools/runsum/main.c
+head -n 12 tools/runsum/main.c
 ```
 
 <!-- REUSE-IgnoreStart -->
@@ -281,18 +281,6 @@ stamped 2 of 2 files
  * Colorado School of Mines, September 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors

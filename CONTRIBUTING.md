@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-10-12 00:42 MDT
+Updated 2026-10-12 10:14 MDT
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -223,12 +223,16 @@ not always apply.
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
       (`scripts/gbheader.py`): its purpose in one line, who wrote it,
-      where, and when, the Apache notice, the SPDX lines, and the
+      where, and when, the copyright, the SPDX lines, and the
       `Provenance:` form of `CLEANROOM.md` sect. 3. `make headers`
       stamps it and the pre-commit hook keeps the months true to git
       (`scripts/install_git_hooks.sh` once after cloning); ci refuses
       a missing or stale one. A new file needs only a first comment
-      line saying what it is for; the stamp does the rest.
+      line saying what it is for; the stamp does the rest. The
+      `SPDX-License-Identifier` line is the licence statement; the
+      eleven-line Apache notice that preceded it until 2026-10-12
+      said the same thing and was dropped (the 2026-10-10 review,
+      L22), so no file carries it and none should regain it.
 - [ ] Every new dependency has an entry in
       `docs/design/dependency-policy.md` with SPDX and a one-line
       justification. GPL, AGPL, and LGPL are auto-rejected.
