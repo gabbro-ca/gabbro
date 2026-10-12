@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -39,6 +40,13 @@
 ## the default place is $RUNNER_TEMP/venv, which the runner empties at
 ## the start and end of every job, so no venv outlives its job; the
 ## checkout is left alone, since the tutorial runner copies it whole.
+##
+## the packages a job names (numpy, zarr, matplotlib, hypothesis) are
+## not pinned: the runners span python 3.9 to 3.12 and one pin would
+## not resolve on all of them. instead every install records what it
+## resolved, in the log and in the step summary where there is one, so
+## a drift between two runs is a line a reviewer can read, not a guess
+## (the 2026-10-10 review, T16).
 ##
 ## usage: scripts/ci_venv.sh [--new] [--dir DIR] [--python EXE] [PKG...]
 
@@ -84,4 +92,13 @@ fi
 if [ $# -gt 0 ]; then
     "$bin/python3" -m pip install --quiet --disable-pip-version-check "$@"
     echo "ci_venv: installed $* into $dir"
+    ## the versions that resolved, for the record
+    got=$("$bin/python3" -m pip list --format=freeze --disable-pip-version-check 2>/dev/null \
+          | grep -i -E "^($(printf '%s\n' "$@" | sed -e 's/[<>=!~].*//' -e 's/\[.*//' | paste -sd '|' -))==" || true)
+    if [ -n "$got" ]; then
+        echo "ci_venv: resolved $(echo "$got" | paste -sd ' ' -)"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            printf -- '- ci_venv resolved: %s\n' "$(echo "$got" | paste -sd ' ' -)" >> "$GITHUB_STEP_SUMMARY"
+        fi
+    fi
 fi
