@@ -117,10 +117,15 @@ Madagascar, read `docs/m8r-differences.md`.
 - **Code:** Apache License 2.0. See `LICENSE`. Every source file carries
   <!-- REUSE-IgnoreStart -->`SPDX-License-Identifier: Apache-2.0`<!-- REUSE-IgnoreEnd -->.
 - **Documentation:** Creative Commons Attribution 4.0 International
-  (CC-BY-4.0). See `LICENSE-docs`. Applies to Markdown under `docs/`,
-  to the READMEs beside the examples and the tests, and to the policy
-  files at the repository root (`PLAN.md`, `README.md`,
-  `CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`, `PROVENANCE.md`).
+  (CC-BY-4.0). See `LICENSE-docs`. Applies to everything under
+  `docs/` (the Markdown and the site theme beside it), to every
+  Markdown file at the repository root (`PLAN.md`, `README.md`,
+  `CLEANROOM.md`, `CONTRIBUTING.md`, `HISTORY.md`, `PROVENANCE.md`),
+  to `CLA/README.md`, and to the READMEs beside the examples and the
+  tests; `REUSE.toml` is the statement ci enforces. The manuals under
+  `docs/tools/` are generated from the prose in `tools/*/tool.toml`,
+  which is contributed under both licences (`CONTRIBUTING.md`
+  sect. 1a).
 - **Copyright:** the gabbro authors, named in `AUTHORS` (ADR 0067).
 - **Every file, machine-readably:** its own header or `REUSE.toml`
   states its licence and holder, with the texts in `LICENSES/`;
@@ -129,3 +134,12 @@ Madagascar, read `docs/m8r-differences.md`.
 Contributions are accepted under the DCO (see `CONTRIBUTING.md`). A CLA
 derived from the Apache ICLA/CCLA is drafted in `CLA/`, pending counsel
 review; `CLA/README.md` states its status.
+
+## Citing
+
+`CITATION.cff` at the repository root carries the citation metadata
+(GitHub's "Cite this repository" button reads it, and `cffconvert`
+turns it into BibTeX or any other format). Until the paper is
+published, cite the software by its version and the repository URL;
+there is no DOI yet, and `CITATION.cff` gains a `preferred-citation`
+entry when there is one.
