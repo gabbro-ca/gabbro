@@ -72,6 +72,7 @@ struct gb_file {
     char     *bin_path;         /* binary path, null when inline    */
     int       hdr_made;         /* write: this handle made the file */
     int       bin_made;         /* write: this handle made the binary */
+    char     *mirror_root;      /* write: the resolved GB_DATAPATH, or null */
     char     *in_val;           /* what the in= key will record      */
     int64_t   bin_off;          /* byte offset of the binary start  */
 
@@ -562,6 +563,7 @@ static void free_handle(gb_file *f)
     free(f->hist);
     free(f->stamp);
     free(f->note);
+    free(f->mirror_root);
     free(f->hdr_path);
     free(f->bin_path);
     free(f->in_val);
@@ -1329,6 +1331,15 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
         rc = gb_error_set(err, GB_E_NOMEM, "cannot plan binary path");
         goto done;
     }
+    /* the root, kept so a refusal or a discard can take back the
+     * empty directories the plan made under it (a missing root is
+     * only a prune that does nothing). */
+    free(f->mirror_root);
+    f->mirror_root = malloc(rlen + 1);
+    if (f->mirror_root != NULL) {
+        memcpy(f->mirror_root, rroot, rlen);
+        f->mirror_root[rlen] = '\0';
+    }
     f->bin_path = out;
     out = NULL;
     rc  = 0;
@@ -1370,6 +1381,29 @@ static int plan_packed(gb_file *f, gb_error *err)
     if (f->in_val == NULL)
         return gb_error_set(err, GB_E_NOMEM, "cannot record in= value");
     return 0;
+}
+
+/* take back the directories the mirror plan made for bin_path and
+ * nothing else uses: rmdir up from the binary's directory, stopping
+ * at the root, and at the first directory that is not empty. */
+static void prune_mirror(const char *bin_path, const char *root)
+{
+    size_t rlen;
+    char  *p;
+
+    if (bin_path == NULL || root == NULL) return;
+    rlen = strlen(root);
+    if (strncmp(bin_path, root, rlen) != 0 || bin_path[rlen] != '/') return;
+    p = dup_str(bin_path);
+    if (p == NULL) return;
+    for (;;) {
+        char *slash = strrchr(p, '/');
+
+        if (slash == NULL || (size_t)(slash - p) <= rlen) break;
+        *slash = '\0';
+        if (rmdir(p) != 0) break;
+    }
+    free(p);
 }
 
 gb_file *gb_open_write(const char *path, gb_error *err)
@@ -1447,7 +1481,13 @@ gb_file *gb_open_write(const char *path, gb_error *err)
         return NULL;
     }
 
-    if (g_layout == GB_LAYOUT_PACKED) {
+    /* a device or a named pipe given as the output (out=/dev/null)
+     * has no place for a binary of its own: it packs, whatever the
+     * layout, rather than leaving a real binary mirrored under the
+     * root for a header that was never kept. */
+    f->hdr_made = stat(path, &st) != 0;
+    if (g_layout == GB_LAYOUT_PACKED ||
+        (!f->hdr_made && !S_ISREG(st.st_mode))) {
         if (plan_packed(f, err) != 0) {
             free_handle(f);
             return NULL;
@@ -1462,11 +1502,11 @@ gb_file *gb_open_write(const char *path, gb_error *err)
         free_handle(f);
         return NULL;
     }
-    f->hdr_made = stat(path, &st) != 0;
-    f->hdr_fp   = fopen(path, "wb");
+    f->hdr_fp = fopen(path, "wb");
     if (f->hdr_fp == NULL) {
         gb_error_set(err, GB_E_IO, "cannot create '%s': %s", path,
                      strerror(errno));
+        prune_mirror(f->bin_path, f->mirror_root);
         free_handle(f);
         return NULL;
     }
@@ -1501,8 +1541,10 @@ void gb_discard(gb_file *f)
     if (f == NULL || !f->writing || f->discarded) return;
     f->discarded = 1;
     remove_output(f->hdr_fp, f->hdr_path, f->hdr_made);
-    if (f->bin_path != NULL)
+    if (f->bin_path != NULL) {
         remove_output(f->bin_fp, f->bin_path, f->bin_made);
+        prune_mirror(f->bin_path, f->mirror_root);
+    }
 }
 
 /* the header text is composed whole before a byte of it is written:

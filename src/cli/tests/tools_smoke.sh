@@ -397,6 +397,19 @@ check "a text file as input is named as not a header" "1" \
     "$("$GB"attr "$WORK/text.rsf" 2>&1 >/dev/null | grep -c "is not an RSF header (no n1= line)")"
 check "a missing input carries the reason" "1" \
     "$("$GB"attr "$WORK/nope.rsf" 2>&1 >/dev/null | grep -c "cannot open '.*nope.rsf': No such file or directory")"
+# a refused open leaves no debris (L14): a device as the output packs
+# instead of mirroring a binary under the root, and a header that
+# cannot be created takes back the empty mirror directories its plan
+# made.
+check "out=/dev/null leaves no binary under GB_DATAPATH" "0 absent" \
+    "$("$GB"window n1=2 out=/dev/null < "$WORK/a.rsf" 2>/dev/null; echo $?) $(test -e "$GB_DATAPATH/dev/null@" && echo present || echo absent)"
+mkdir -p "$WORK/ro_dir" && chmod 500 "$WORK/ro_dir"
+check "a header that cannot be created leaves no empty mirror directory" "1 absent" \
+    "$("$GB"window n1=2 out="$WORK/ro_dir/x.rsf" < "$WORK/a.rsf" >/dev/null 2>&1; echo $?) $(find "$GB_DATAPATH" -type d -name ro_dir | grep -q . && echo present || echo absent)"
+chmod 700 "$WORK/ro_dir"
+check "a discarded split output takes its empty mirror directory too" "absent" \
+    "$(mkdir -p "$WORK/prune_dir"; cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/prune_dir/x.rsf" >/dev/null 2>&1; \
+       find "$GB_DATAPATH" -type d -name prune_dir | grep -q . && echo present || echo absent)"
 # a quote that opens and never closes is a damaged line, refused by
 # its key rather than kept as a value (L6).
 printf 'n1=3\nlabel1="oops\nin="a.rsf@"\n' > "$WORK/quote_hdr.rsf"
