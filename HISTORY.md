@@ -19,6 +19,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-10-12  The outside review of 2026-10-10 answered on branch review-2026-10-10 of both repositories (docs/design/reviews/2026-10-10-outside-review-response.md): of its 144 findings, 131 fixed and verified, 4 in part, 9 left to the maintainer or to a real site, in five core and two sibling merges from seven worktrees, one per area. The core gate is green on the Mac (every suite 0 failed, tutorials 385 of 385); the sibling builds and tests against the pin, and its cuda backends passed the agreement gate on two V100s (xcorr 292, hvsr 82 checks, 0 failed). Not pushed; the sibling needs a new core pin once the branch is on main. Decisions reserved: L5/P11 atomic writes, L8, L22 the header paragraph, the GitHub approval setting of T1, the CLEANROOM wording of C11 and C21 to C23, C24, P14's console script, G9's mem= consequence, D5's inline figures.
 - 2026-10-09  Phase 9 opened beside phase 8 by the maintainer's ruling; the website is built and checked, and not public until the maintainers say so (no deploy, SITE_DEPLOY off).
 - 2026-10-09  Ownership ruled by the maintainer: the code and documentation are his, and the code is Apache-2.0 (docs/adr/0067-ownership.md, AUTHORS). The hold of 2026-09-04, the copyright holder waiting on counsel's ruling on ownership, is lifted; PLAN's counsel review before a public release and the CLA's draft status stand. Every file's licence is put on record for the REUSE tool in all three repositories, and ci fails on any finding (gabbro#7, gabbro-passive#5, gabbro-inversion#1).
 - 2026-10-09  Outside review of 2026-10-08, its fixes as pull requests: nine C faults and the python reader's half of the first (gabbro#5); two false-negative rebuilds, the identity walk missing imports in an action's body, submodule attributes and getattr, and the python-backed tools keyed by the launcher alone, which reopen ADR 0008, with eight smaller python faults (gabbro#6); gabbro-passive's pyproject pinning the core a tag behind meta/CORE_PIN (gabbro-passive#4); and a documentation pass that makes PLAN, README, the paper and the phase records say what the tree does. aaronjgirard/gabbro checked: the gabbro.ca site source only, no code in its history.
@@ -86,6 +87,48 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2ef2c7e` (2026-10-12) docs: the response to the outside review of 2026-10-10, and the guide's refusal carries its reason
+- `d3f8899` (2026-10-12) review 2026-10-10: the pieces that crossed the branches
+- `715601a` (2026-10-12) Merge review-d: the 2026-10-10 review's fixes to the documentation
+- `aa80c17` (2026-10-12) Merge review-c: the 2026-10-10 review's fixes to citations, licences and policy
+- `b559d53` (2026-10-12) Merge review-p: the 2026-10-10 review's fixes to the python package
+- `86abf36` (2026-10-12) Merge review-t: the 2026-10-10 review's fixes to the registry, the tests and ci
+- `d57fe2c` (2026-10-12) Merge review-l: the 2026-10-10 review's fixes to the C library and the front end
+- `e013dfa` (2026-10-12) tests: the review runner skips the ci-reading script where pyyaml is absent
+- `597ffb6` (2026-10-12) in: the chunkstore example names zarr as the extra it needs
+- `cfaba2a` (2026-10-12) libgb: a device as the output packs, and a refused or discarded write takes back its empty mirror directories
+- `a0e8864` (2026-10-12) cli: two choices read as 'a or b', and the psd example expects the parser's refusal
+- `5c674d0` (2026-10-12) cli: split gbcli_parse into one function per concern
+- `3cb1f32` (2026-10-12) tests: the review runner sets RUNNER_TEMP for the scripts that replay ci steps
+- `6424d59` (2026-10-12) cli, codegen: an enum declares its choices, and the parser holds the value to them
+- `ea24031` (2026-10-12) ci: pull requests leave the self-hosted runners the day the repository is public, and the workflows are hardened
+- `1605bd8` (2026-10-12) tests: golden and crosscheck take a fresh temp root, and the bench asserts its budgets only on request
+- `122228e` (2026-10-12) flow: say that the #SBATCH quoting is unverified on a real site
+- `15d3af8` (2026-10-12) tests: out= on the masked power; overlap checks synchronise instead of sleeping
+- `164ae53` (2026-10-12) tools: --help as a module prints the docstring; pickdisp refuses fmin=0 and a non-positive reference
+- `db4366c` (2026-10-12) python: two dead functions out, class docstrings, the version written once
+- `ed48592` (2026-10-12) io: the python writer is atomic, refuses what would be lost, and says what it takes
+- `f810f5f` (2026-10-12) cli, libgb: the launcher's help and verb order, a quiet watchdog, numpy-gated checks, and the small refusals
+- `d3578a6` (2026-10-12) codegen: a sibling's tool index opens with its tools/README.md, and its pages name the core's example gate
+- `6f8aea4` (2026-10-12) tools: citations the user sees, and a unit word on every float parameter
+- `df2e800` (2026-10-12) passive: seislib_pick.py carries the MIT copyright line and permission notice in its header
+- `6e7c5aa` (2026-10-12) codegen: one pass is idempotent in a checkout, stray keys are refused by name, and an Algorithm: line needs references
+- `1f29b2f` (2026-10-12) flow: a flow file that fails to load is reported as path:line: what
+- `83f763f` (2026-10-12) flow: no sbatch on PATH is one sentence, not a traceback
+- `d20fa96` (2026-10-12) python: one rsf header grammar, decoded as the reader decodes it
+- `28def30` (2026-10-12) docs: quote the pocketfft copyright years verbatim; complete two provenance lines
+- `f3c5a4b` (2026-10-12) docs: the contributing and clean-room policies after the 2026-10-10 review
+- `ab20abf` (2026-10-12) docs: CITATION.cff, a Citing section, and the citation url in pyproject
+- `11aa2d7` (2026-10-12) libgb: carry the os reason on every i/o refusal, raise the message cap, refuse a float past its range
+- `c70f663` (2026-10-12) docs: tutorial 1 points at the install block, tutorial 3 names the flow it copies, two pointers corrected
+- `fa6804a` (2026-10-12) docs: getting started carries the install block, a glossary, and a shorter layout section
+- `a2c8093` (2026-10-12) make: CFLAGS adds to the project's flags, the test recipe clears GB_DATAPATH, and the closed review scripts join the gate
+- `0e6f9de` (2026-10-12) tests: an example names the extra it needs, and the gates skip out loud without it
+- `0b8db3f` (2026-10-10) docs: a map of the markdown files, and a shorter status in the README
+- `150dd98` (2026-10-10) docs: the example pages name their figures, and one install block for the examples
+- `55df77b` (2026-10-10) libgb, cli: refuse an output that is the file on stdin, and never unlink what the handle did not create
+- `2b11dd4` (2026-10-10) tests: the slurm suite resolves its temp root, so make check is green on macos
+- `b1bc0fc` (2026-10-10) docs: drop the two personal paths from HISTORY
 - `66742fd` (2026-10-10) docs: the phase 9 review records its first ci run, on pull request #11
 - `3e782c4` (2026-10-09) docs: phase 9 opened beside phase 8, and its review: built, not public
 - `46ac962` (2026-10-09) site: what a real browser and a real deploy showed
