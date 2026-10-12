@@ -532,7 +532,11 @@ class SlurmSubmitExecutor:
     def _directives(self, jobname, res, out, err):
         '''the #SBATCH lines; every value shell-quoted, so a flow
         directory or a task name with a space survives sbatch's own
-        parse of the line (review 2026-09-25, 2.10).'''
+        parse of the line (review 2026-09-25, 2.10). whether sbatch
+        strips these quotes the way a shell does is unverified on a
+        real site (review 2026-10-10, P19): the argv of _sbatch
+        carries the same options unquoted and wins over the script's
+        lines, which is what a site is relied on for until it is.'''
         q  = shlex.quote
         ds = [f'--job-name={q(jobname)}',
               f'--chdir={q(str(Path.cwd()))}',
