@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-10-12 14:21 MDT
+Updated 2026-10-12 15:40 MDT
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -16,8 +16,10 @@ repositories, and what remains the maintainer's to rule.
 The work was done in seven worktrees, one per area, from
 `origin/main` (gabbro `f9a08ba`, which the review's own section 1.1
 notes moved under it; gabbro-passive `19a6027`), and merged in five
-(core) and two (sibling) merge commits, each signed off. Nothing is
-pushed and nothing is merged to `main` until the maintainer says so.
+(core) and two (sibling) merge commits, each signed off. On the
+maintainer's word of 2026-10-12 both branches were merged to `main`
+(gabbro `832e8f2`, over the tutorial figures `main` had gained), the
+core tagged `pin-2026-10-12`, and the sibling moved to that pin.
 
 ## 1. The result in one paragraph
 
@@ -64,11 +66,10 @@ the maintainer; the second pass of 2026-10-12 applied his rulings
   agreement run were not repeated after the second pass: the cuda
   sources changed in their comment header only, and the three
   `main.c` changes are the one-line call the cpu build exercises.
-- **The pin.** The sibling still pins `pin-2026-10-09` in
-  `meta/CORE_PIN` and pyproject, and builds only against a core that
-  carries L8. Once the core's branch is on `main`: tag it, write the
-  tag and its sha into `meta/CORE_PIN`, move pyproject's reference,
-  and run `make core-pin`. The regeneration against the new generator
+- **The pin.** The sibling builds only against a core that carries
+  L8, so once the core's branch was on `main` the core was tagged
+  `pin-2026-10-12`, the tag and its sha written into `meta/CORE_PIN`,
+  pyproject's reference moved, and `make core-pin` run. The regeneration against the new generator
   (the fifth `gb_param` member `choices` of T6, the `--root` behaviour
   of G18 and D11) is already in the sibling's branch.
 
@@ -125,7 +126,7 @@ points at sect. 5.
 | T11 | fixed | `a2c8093`, `3cb1f32`, `e013dfa`, `d3f8899` | `tests/reviews/run_closed.py` runs the 110 closed review scripts of 2026-09-26 unchanged under `make reviews`, in `make check`; the 20 left out are listed in its header with the reason |
 | T12 to T14 | fixed | `f810f5f`, `11aa2d7` | `nmo vel=-1500` says a constant velocity is `v=`; `spike` refuses `d<=0`; a non-header input is named as one |
 | T15, D13, D14 | fixed | `6f8aea4` | unit words on bandpass, noise and smooth, and on 25 more float parameters found by the sweep; `scale axis=` reworded |
-| T16 | fixed | `ea24031` | `permissions: contents: read` on all four workflows; actions pinned by commit hash; `ci_venv.sh` records the resolved package versions (pinning them is sect. 5) |
+| T16 | fixed | `ea24031`, `fcd1df9`, sibling `9dcc107` | `permissions: contents: read` on all four workflows; actions pinned by commit hash; numpy, zarr, matplotlib and hypothesis pinned by `meta/ci-constraints.txt`, by python version where the runners need two pins, which `ci_venv.sh` and the sibling's installs pass to pip (sect. 5a) |
 | T17 | fixed | `ea24031` | `cancel-in-progress` only for pull requests |
 | T19 | fixed | `f810f5f` | the plural |
 | T20 | fixed | `f3c5a4b` | a ci paragraph in CONTRIBUTING naming the four platforms and the local commands |
@@ -178,7 +179,7 @@ points at sect. 5.
 |---|---|---|---|
 | D1 | fixed | `6e7c5aa` | one pass of the generator is idempotent in a git checkout, with a self-test in a fresh clone; the tutorial runner keeps `.git` in its copy, so tutorial 4 runs as a reader runs it |
 | D4 | fixed | `0b8db3f` | `docs/README.md` sorts every tracked Markdown file into users, contributors and project record, counted with `git ls-files`; README links it; `make checksite` green |
-| D5 | fixed | `150dd98`, `8393c42` | the example pages name their figure in a sentence and link it, and a `<!-- gb:figure -->` marker the site hooks turn into the figure shows it inline on the site; the PNGs are not committed (sect. 5a says why) |
+| D5 | fixed | `150dd98`, `8393c42` | the example pages name their figure in a sentence and link it, and the `<!-- figure: NAME -->` marker the tutorials use, which the site hooks turn into the figure, shows it inline on the site; the PNGs are not committed (sect. 5a says why) |
 | D6 to D10 | fixed | `c70f663`, `fa6804a`, `0b8db3f` | one install block in getting started with the rest pointing at it; a comment on `GB_DATAPATH` at the first pipeline; six engine words defined before use; the differences page points at ADR 0025 |
 | D12, D15, D26 | fixed | sibling `7dc9139`, `c9030f1` | the triage pointers moved to `docs/design/wa-dnr-flow-decisions.md`; the correlator's manual in headed paragraphs; both build directories named |
 | D16, D19 | fixed | `c70f663`, `fa6804a`, `0b8db3f` | "as tutorial 2 left it"; "we" throughout, with word-level edits only |
@@ -262,22 +263,29 @@ started maintains it, rather than a bare pointer.
    pinned window buffers refuses where it previously ran with a shorter
    batch, and `xcorr_cuda_wbatch` propagates through ellipticity's
    `copy_keys`; both stand.
-9. **D5: the figure inline on the site.** A line `<!-- gb:figure
+9. **D5: the figure inline on the site.** A line `<!-- figure:
    name.png -->` under each example page's figure sentence, which
    GitHub does not render, becomes the figure on the site when the
-   gallery holds it and nothing when it does not (`8393c42`). The PNGs
+   gallery holds it and nothing when it does not (`8393c42`; the
+   marker took the tutorials' form in the merge `832e8f2`, where both
+   arrived at once). The PNGs
    are still not committed, because `gb clean --all` in the "Running
    one" block would delete a tracked file once a run gives it a
    sidecar, and matplotlib's PNG metadata churns across versions.
 
+10. **T16: the ci packages pinned.** `meta/ci-constraints.txt` pins
+   numpy, zarr, matplotlib and hypothesis to the versions an unpinned
+   install resolved on 2026-10-12; numpy and zarr pin by python
+   version (3.11 on rocky9, 3.12 and later elsewhere), and ci needs
+   3.11 or newer. `ci_venv.sh` passes it to every install and the
+   sibling's workflows read it from the core at the pin (`fcd1df9`,
+   sibling `9dcc107`); real installs on 3.11.15 and 3.13 resolve to it.
+
 ### 5b. Still open
 
-1. **T16, pinning the ci packages.** `ci_venv.sh` records the four
-   python package versions rather than pinning them, since the runners'
-   pythons differ; pinning is a call.
-2. **The pin.** Tag the core once this branch is on `main` and move
-   the sibling's `meta/CORE_PIN` and pyproject to it (sect. 2); the
-   regeneration is done.
+Nothing of the maintainer's. The pin of sect. 2 is done: the core is
+tagged `pin-2026-10-12` on `main`, and the sibling's `meta/CORE_PIN`
+and pyproject name it.
 
 ## 6. Open after this pass, for the next one
 
