@@ -597,8 +597,8 @@ int gbcli_list(const char *prog, const char *what, const char *str,
             return -1;
         }
         if (got == n) {
-            fprintf(stderr, "%s: %s lists more than %d entries\n",
-                    prog, what, n);
+            fprintf(stderr, "%s: %s lists more than %d entr%s\n",
+                    prog, what, n, n == 1 ? "y" : "ies");
             return -1;
         }
         out[got++] = v;
@@ -863,7 +863,11 @@ static void json_str(const char *s)
         case '"':  fputs("\\\"", stdout); break;
         case '\\': fputs("\\\\", stdout); break;
         case '\n': fputs("\\n",  stdout); break;
-        default:   fputc(*s, stdout);
+        case '\t': fputs("\\t",  stdout); break;
+        default:
+            /* every other control byte has no bare spelling in json. */
+            if ((unsigned char)*s < 0x20) printf("\\u%04x", (unsigned char)*s);
+            else                          fputc(*s, stdout);
         }
     }
     fputc('"', stdout);
@@ -1043,7 +1047,7 @@ static void row_head(char *head, size_t sz, const gb_param *p,
         snprintf(head + k, sz - k, "=%s", p->def);
 }
 
-static void usage_rows(const gb_param *params, int nparams)
+static void usage_rows(FILE *fp, const gb_param *params, int nparams)
 {
     int i, run, pos;
     int w = 0;
@@ -1064,19 +1068,19 @@ static void usage_rows(const gb_param *params, int nparams)
         if (params[i].name == NULL) continue;
         row_head(head, sizeof head, &params[i], run, pos);
         if (strcmp(params[i].type, "alias") == 0)
-            fprintf(stderr, "  %-*s  [alias of %s=] ", w, head,
+            fprintf(fp, "  %-*s  [alias of %s=] ", w, head,
                     params[i].def);
         else
-            fprintf(stderr, "  %-*s  [%s] ", w, head, params[i].type);
+            fprintf(fp, "  %-*s  [%s] ", w, head, params[i].type);
         /* the doc of the first member, the varying digit widened to
          * the family's range. */
         da = params[i].doc;
         dz = params[i + run - 1].doc;
         for (; *da != '\0'; da++, dz++) {
-            if (*da != *dz) fprintf(stderr, "%c-%c", *da, *dz);
-            else            fputc(*da, stderr);
+            if (*da != *dz) fprintf(fp, "%c-%c", *da, *dz);
+            else            fputc(*da, fp);
         }
-        fputc('\n', stderr);
+        fputc('\n', fp);
     }
 }
 
@@ -1104,11 +1108,28 @@ static void usage_body(FILE *fp, const gb_tool *tool)
     }
 }
 
+/* the parameter reference and the universal options, to fp. */
+static void usage_tail(FILE *fp, const gb_tool *tool)
+{
+    if (tool->nparams > 0 && tool->params[0].name != NULL) {
+        fprintf(fp, "\nparameters:\n");
+        usage_rows(fp, tool->params, tool->nparams);
+    }
+    if (tool->open_params)
+        fprintf(fp, "\nany other key is accepted; the text above "
+                "says what they mean here.\n");
+    fprintf(fp, "\nuniversal options:\n");
+    usage_rows(fp, gb_universal_params, gb_universal_count);
+    fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
+            "is it as json.\n", GB_CLI_PREFIX, tool->name,
+            GB_CLI_PREFIX, tool->name);
+}
+
 void gbcli_usage(const gb_tool *tool, int full)
 {
     if (tool == NULL) return;
     usage_body(stderr, tool);
-    if (full) gbcli_usage_tail(tool);
+    if (full) usage_tail(stderr, tool);
 }
 
 void gbcli_doc(const gb_tool *tool)
@@ -1117,12 +1138,8 @@ void gbcli_doc(const gb_tool *tool)
 
     if (tool == NULL) return;
     /* the same renderer as --help, on stdout: one text, two doors. */
-    fflush(stdout);
     usage_body(stdout, tool);
-    fflush(stdout);
-    dup2(fileno(stdout), fileno(stderr));
-    gbcli_usage_tail(tool);
-    fflush(stderr);
+    usage_tail(stdout, tool);
     if (tool->nexamples > 0) {
         printf("\nexamples (each one runs in ci and prints what it says):\n");
         for (i = 0; i < tool->nexamples; i++) {
@@ -1142,18 +1159,7 @@ void gbcli_doc(const gb_tool *tool)
 void gbcli_usage_tail(const gb_tool *tool)
 {
     if (tool == NULL) return;
-    if (tool->nparams > 0 && tool->params[0].name != NULL) {
-        fprintf(stderr, "\nparameters:\n");
-        usage_rows(tool->params, tool->nparams);
-    }
-    if (tool->open_params)
-        fprintf(stderr, "\nany other key is accepted; the text above "
-                "says what they mean here.\n");
-    fprintf(stderr, "\nuniversal options:\n");
-    usage_rows(gb_universal_params, gb_universal_count);
-    fprintf(stderr, "\n`%s doc %s` is this text; `%s%s --describe` "
-            "is it as json.\n", GB_CLI_PREFIX, tool->name,
-            GB_CLI_PREFIX, tool->name);
+    usage_tail(stderr, tool);
 }
 
 int gbcli_fail(const char *prog, const gb_error *err)

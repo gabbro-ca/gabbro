@@ -2,6 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -179,10 +180,21 @@ int gb_tool_nmo(int argc, char **argv)
     if (vel == NULL) { rc = fail_msg("out of memory"); goto done; }
 
     if (have_vel) {
-        gb_axis vax;
-        float  *vtr = NULL;
+        gb_axis     vax;
+        float      *vtr  = NULL;
+        const char *vstr = gbcli_str(&a, "vel", NULL);
+        double      vnum;
 
-        vf = gb_open_read(gbcli_str(&a, "vel", NULL), &e);
+        /* vel= names a file and v= a number; a number given as vel=
+         * is the one slip "cannot open '-1500'" would not explain. */
+        if (gb_parse_double(vstr, &vnum)) {
+            fprintf(stderr, "nmo: vel=%s is a number, and vel= names a "
+                    "velocity file; a constant velocity is v=%s\n",
+                    vstr, vstr);
+            rc = 1;
+            goto done;
+        }
+        vf = gb_open_read(vstr, &e);
         if (vf == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
         if (gb_format_get(vf) != GB_NATIVE_FLOAT &&
             gb_format_get(vf) != GB_XDR_FLOAT &&

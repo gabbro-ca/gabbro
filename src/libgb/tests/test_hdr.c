@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -40,7 +40,6 @@ static void parse(const char *text)
 int main(void)
 {
     char  buf[256];
-    FILE *fp;
 
     gb_error_clear(&e);
     gb_dict_init(&d);
@@ -94,10 +93,20 @@ int main(void)
     parse("label1=\"\\gamma\"\n");
     CHECK_STR(gb_dict_get(&d, "label1"), "\\gamma");
 
-    /* an unterminated quote spoils only its own token, not the file. */
-    parse("label1=\"oops\nn1=7\n");
-    CHECK_STR(gb_dict_get(&d, "label1"), "\"oops");
-    CHECK_STR(gb_dict_get(&d, "n1"), "7");
+    /* an unterminated quote is refused, naming its key, rather than
+     * kept as a value with the quote inside it (the 2026-10-10 review,
+     * L6): a quote that opens and never closes is a damaged line, and
+     * the token it would make would propagate through every copy. */
+    gb_dict_free(&d);
+    gb_dict_init(&d);
+    {
+        const char *bad = "label1=\"oops\nn1=7\n";
+
+        CHECK_INT(gb_hdr_parse(&d, bad, strlen(bad), &e), -1);
+    }
+    CHECK_INT(e.code, GB_E_PARSE);
+    CHECK(strstr(gb_error_msg(&e), "'label1'") != NULL);
+    gb_error_clear(&e);
 
     /* a key with no value on the line is not bound. */
     parse("n1=\nn2=5\n");
@@ -139,20 +148,13 @@ int main(void)
 
     /* the writer escapes exactly what the reader unescapes, so a value
      * carrying both a quote and a backslash survives a full trip out
-     * through the emitter and back in through the parser. */
-    fp = tmpfile();
-    CHECK_NOT_NULL(fp);
-    if (fp != NULL) {
+     * through the quoter and back in through the parser. */
+    {
         const char *awkward = "say \"hi\" \\ here";
         char        line[320];
-        size_t      n;
 
-        CHECK_INT(gb_hdr_fput_quoted(fp, awkward), 0);
-        rewind(fp);
-        n      = fread(buf, 1, sizeof buf - 1, fp);
-        buf[n] = '\0';
-        fclose(fp);
-
+        CHECK_INT(gb_hdr_quoted_len(awkward), 20);
+        gb_hdr_quote(buf, awkward);
         CHECK_STR(buf, "\"say \\\"hi\\\" \\\\ here\"");
 
         snprintf(line, sizeof line, "label1=%s\n", buf);

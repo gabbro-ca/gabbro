@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -133,10 +133,16 @@ static int grow(gb_dict *d, gb_error *err)
                                        "cannot grow header to %d keys", cap);
     d->items = p;
     d->cap   = cap;
-    /* the index is sized with the items, so it is rebuilt only here. */
-    if (reindex(d, cap) != 0)
-        return gb_error_set(err, GB_E_NOMEM,
-                            "cannot index header of %d keys", cap);
+    /* the index is sized with the items, so it is rebuilt only here.
+     * without memory for it the scan takes over, as in gb_dict_del:
+     * the old table, sized for fewer items, would fill and the probe
+     * would never end. */
+    if (reindex(d, cap) != 0) {
+        free(d->slots);
+        d->slots  = NULL;
+        d->nslots = 0;
+    }
+    (void)err;
     return 0;
 }
 
