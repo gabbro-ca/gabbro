@@ -28,6 +28,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <math.h>
 #include <pwd.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -43,12 +44,12 @@
 #define GB_CHUNK 4096           /* elements per scratch buffer */
 
 /* the mirror's spelling of the user's home, and the caution a header
- * written under the root earns. both stated once more in
- * the python datapath module. */
+ * written under the root earns, with the header's path spliced in.
+ * both stated once more in the python datapath module. */
 #define GB_HOME_TAG     "myhome"
-#define GB_SCRATCH_NOTE "DONT WORK HERE! correct practice is to work in a " \
-                        "project, home, or other backed-up directory. " \
-                        "DONT LOSE YOUR SCRIIIIIPPPPTTTTSSSSSSSSS!"
+#define GB_SCRATCH_NOTE "note: '%s' is under GB_DATAPATH, where binaries " \
+                        "live and work does not; keep headers and scripts " \
+                        "in a backed-up directory"
 
 struct gb_file {
     gb_dict   dict;
@@ -57,7 +58,7 @@ struct gb_file {
     FILE     *bin_fp;
     int       own_hdr;
     int       own_bin;
-    const char *note;           /* a caution about placement, or null */
+    char     *note;             /* a caution about placement, or null */
 
     int       writing;
     int       flushed;          /* write: header already emitted     */
@@ -291,11 +292,13 @@ int gb_axis_set(gb_file *f, int i, gb_axis ax, gb_error *err)
     axkey(key, sizeof key, "n", i);
     if (gb_dict_set(&f->dict, key, num, 0, err) != 0) return -1;
 
-    gb_fmt_double(num, sizeof num, ax.d);
+    if (gb_fmt_double(num, sizeof num, ax.d) < 0)
+        return gb_error_set(err, GB_E_RANGE, "cannot format d%d", i);
     axkey(key, sizeof key, "d", i);
     if (gb_dict_set(&f->dict, key, num, 0, err) != 0) return -1;
 
-    gb_fmt_double(num, sizeof num, ax.o);
+    if (gb_fmt_double(num, sizeof num, ax.o) < 0)
+        return gb_error_set(err, GB_E_RANGE, "cannot format o%d", i);
     axkey(key, sizeof key, "o", i);
     if (gb_dict_set(&f->dict, key, num, 0, err) != 0) return -1;
 
@@ -471,7 +474,9 @@ int gb_put_float(gb_file *f, const char *key, double val, gb_error *err)
     char num[GB_NUM_MAX];
 
     if (put_guard(f, key, err) != 0) return -1;
-    gb_fmt_double(num, sizeof num, val);
+    if (gb_fmt_double(num, sizeof num, val) < 0)
+        return gb_error_set(err, GB_E_RANGE, "cannot format the value of "
+                            "'%s'", key);
     return gb_dict_set(&f->dict, key, num, 0, err);
 }
 
@@ -555,6 +560,7 @@ static void free_handle(gb_file *f)
     for (i = 0; i < f->nhist; i++) free(f->hist[i]);
     free(f->hist);
     free(f->stamp);
+    free(f->note);
     free(f->hdr_path);
     free(f->bin_path);
     free(f->in_val);
@@ -721,7 +727,8 @@ static int slurp_header(gb_file *f, char **text, size_t *tlen, long *sep,
         if (got == 0) {
             if (ferror(f->hdr_fp)) {
                 free(buf);
-                return gb_error_set(err, GB_E_IO, "cannot read header");
+                return gb_error_set(err, GB_E_IO, "cannot read header: %s",
+                                    strerror(errno));
             }
             break;
         }
@@ -861,6 +868,20 @@ static int binary_bytes_guard(gb_file *f, const char *path,
     return 0;
 }
 
+/* a number-shaped token whose magnitude is past a double: what strtod
+ * reports as a range error landing on infinity. */
+static int overflows_double(const char *v)
+{
+    char  *end;
+    double x;
+
+    errno = 0;
+    x     = strtod(v, &end);
+    if (end == v) return 0;
+    while (*end == ' ' || *end == '\t') end++;
+    return *end == '\0' && errno == ERANGE && isinf(x);
+}
+
 /* the shape and the element width are checked once, here, so that no
  * tool has to: a negative n, a token that is not a count, or a product
  * past int64, in elements or in bytes, would make gb_size() meaningless
@@ -885,6 +906,26 @@ static int shape_guard(gb_file *f, gb_error *err)
                                 "axis %d has n=%s, not a count", i, v);
         if (n < 0)
             return gb_error_set(err, GB_E_FORMAT, "axis %d has n=%d", i, n);
+    }
+    /* a d or o past the range of a double (d1=1e999) would otherwise
+     * read as inf, or as the default now that the parser refuses it,
+     * and say nothing; a token that is not a number at all stays as
+     * it was, so that `in` can still describe the file that holds it. */
+    for (i = 1; i <= gb_ndim(f); i++) {
+        static const char *stems[] = { "d", "o" };
+        size_t s;
+
+        for (s = 0; s < sizeof stems / sizeof stems[0]; s++) {
+            char        key[16];
+            const char *v;
+
+            axkey(key, sizeof key, stems[s], i);
+            v = gb_dict_get(&f->dict, key);
+            if (v != NULL && overflows_double(v))
+                return gb_error_set(err, GB_E_FORMAT,
+                                    "axis %d has %s=%s, outside the range "
+                                    "of a double", i, key, v);
+        }
     }
     if (product(f, 1) < 0)
         return gb_error_set(err, GB_E_FORMAT,
@@ -929,7 +970,8 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     } else {
         f->hdr_fp = fopen(path, "rb");
         if (f->hdr_fp == NULL) {
-            gb_error_set(err, GB_E_IO, "cannot open '%s'", path);
+            gb_error_set(err, GB_E_IO, "cannot open '%s': %s", path,
+                         strerror(errno));
             free_handle(f);
             return NULL;
         }
@@ -983,7 +1025,16 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
         return NULL;
     }
     if (gb_ndim(f) == 0) {
-        gb_error_set(err, GB_E_FORMAT, "header declares no axes");
+        /* the two usual causes named apart: an output redirected onto
+         * its input leaves an empty file; a text file given as input
+         * has lines but none of them binds an axis. */
+        if (tlen == 0 && sep < 0)
+            gb_error_set(err, GB_E_FORMAT, "'%s' is empty (0 bytes); an "
+                         "output redirected onto its input is the usual "
+                         "cause", path != NULL ? path : "stdin");
+        else
+            gb_error_set(err, GB_E_FORMAT, "'%s' is not an RSF header "
+                         "(no n1= line)", path != NULL ? path : "stdin");
         free_handle(f);
         return NULL;
     }
@@ -1056,7 +1107,8 @@ static gb_file *open_read_impl(const char *path, int want_binary, gb_error *err)
     }
 
     if (f->bin_fp == NULL) {
-        gb_error_set(err, GB_E_IO, "cannot open binary '%s'", f->bin_path);
+        gb_error_set(err, GB_E_IO, "cannot open binary '%s': %s", f->bin_path,
+                     strerror(errno));
         free_handle(f);
         return NULL;
     }
@@ -1139,7 +1191,8 @@ static int mkdir_p(char *path, gb_error *err)
         *p = '\0';
         if (mkdir(path, 0777) != 0 && errno != EEXIST) {
             int rc = gb_error_set(err, GB_E_IO,
-                                  "cannot create directory '%s'", path);
+                                  "cannot create directory '%s': %s", path,
+                                  strerror(errno));
             *p = '/';
             return rc;
         }
@@ -1194,13 +1247,14 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
     }
     rroot = realpath(root, NULL);
     if (rroot == NULL)
-        return gb_error_set(err, GB_E_IO, "cannot resolve GB_DATAPATH '%s'",
-                            root);
+        return gb_error_set(err, GB_E_IO, "cannot resolve GB_DATAPATH '%s': %s",
+                            root, strerror(errno));
 
     if (slash == NULL) {
         if (getcwd(dir, sizeof dir) == NULL) {
             rc = gb_error_set(err, GB_E_IO,
-                              "cannot resolve the working directory");
+                              "cannot resolve the working directory: %s",
+                              strerror(errno));
             goto done;
         }
     } else if (path[0] == '/') {
@@ -1218,7 +1272,8 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
 
         if (getcwd(cwd, sizeof cwd) == NULL) {
             rc = gb_error_set(err, GB_E_IO,
-                              "cannot resolve the working directory");
+                              "cannot resolve the working directory: %s",
+                              strerror(errno));
             goto done;
         }
         if ((size_t)snprintf(dir, sizeof dir, "%s/%.*s", cwd,
@@ -1231,15 +1286,23 @@ static int plan_mirror(gb_file *f, const char *path, const char *root,
     rdir = realpath(dir, NULL);
     if (rdir == NULL) {
         rc = gb_error_set(err, GB_E_IO,
-                          "cannot resolve directory '%s' of '%s'", dir, path);
+                          "cannot resolve directory '%s' of '%s': %s", dir,
+                          path, strerror(errno));
         goto done;
     }
 
     rlen = strlen(rroot);
     while (rlen > 1 && rroot[rlen - 1] == '/') rlen--;
     if (strncmp(rdir, rroot, rlen) == 0 &&
-        (rdir[rlen] == '\0' || rdir[rlen] == '/'))
-        f->note = GB_SCRATCH_NOTE;
+        (rdir[rlen] == '\0' || rdir[rlen] == '/')) {
+        size_t n = strlen(GB_SCRATCH_NOTE) + strlen(path) + 1;
+
+        /* a caution that cannot be allocated is dropped, never a
+         * reason to refuse the open. */
+        free(f->note);
+        f->note = malloc(n);
+        if (f->note != NULL) snprintf(f->note, n, GB_SCRATCH_NOTE, path);
+    }
 
     if (pw != NULL && pw->pw_dir != NULL) rhome = realpath(pw->pw_dir, NULL);
     hlen = (rhome != NULL) ? strlen(rhome) : 0;
@@ -1597,7 +1660,8 @@ int gb_flush_header(gb_file *f, gb_error *err)
 
     if (fwrite(b.s, 1, b.len, f->hdr_fp) != b.len) {
         free(b.s);
-        return gb_error_set(err, GB_E_IO, "cannot write header");
+        return gb_error_set(err, GB_E_IO, "cannot write header: %s",
+                            strerror(errno));
     }
     free(b.s);
     /* the text is out, once: whatever fails below must not emit it
@@ -1685,7 +1749,8 @@ static ssize_t read_fixed(gb_file *f, void *buf, size_t nelem, size_t width,
     size_t got  = src_read(f, buf, want);
 
     if (got < want && ferror(f->bin_fp))
-        return gb_error_set(err, GB_E_IO, "cannot read binary");
+        return gb_error_set(err, GB_E_IO, "cannot read binary: %s",
+                            strerror(errno));
     f->bpos += (int64_t)got;
     return (ssize_t)(got / width);
 }
@@ -1696,7 +1761,8 @@ static ssize_t write_fixed(gb_file *f, const void *buf, size_t nelem,
     size_t put = fwrite(buf, 1, nelem * width, f->bin_fp);
 
     if (put != nelem * width)
-        return gb_error_set(err, GB_E_IO, "cannot write binary");
+        return gb_error_set(err, GB_E_IO, "cannot write binary: %s",
+                            strerror(errno));
     f->bpos += (int64_t)put;
     return (ssize_t)nelem;
 }
@@ -1731,8 +1797,9 @@ static ssize_t read_ascii(gb_file *f, float *buf, size_t n, gb_error *err)
         }
 
         /* a token is read whole, with room for the longest the
-         * formatter writes; a longer one is refused, never cut, since
-         * the first 63 characters of 0...05 read as 0. */
+         * formatter writes (GB_NUM_MAX); a longer one is refused,
+         * never cut, since the head of a cut token reads as another
+         * number (0.000...05 cut before its 5 reads as 0). */
         while (c != EOF && !isspace(c)) {
             if (k + 1 == sizeof tok) {
                 f->epos += (int64_t)i;
@@ -1769,10 +1836,12 @@ static ssize_t write_ascii(gb_file *f, const float *buf, size_t n, gb_error *err
         if (gb_fmt_float(tok, sizeof tok, buf[i]) < 0)
             return gb_error_set(err, GB_E_RANGE, "cannot format element %zu", i);
         if (fprintf(f->bin_fp, "%s ", tok) < 0)
-            return gb_error_set(err, GB_E_IO, "cannot write binary");
+            return gb_error_set(err, GB_E_IO, "cannot write binary: %s",
+                            strerror(errno));
         if (++f->acol == 8) {
             if (fputc('\n', f->bin_fp) == EOF)
-                return gb_error_set(err, GB_E_IO, "cannot write binary");
+                return gb_error_set(err, GB_E_IO, "cannot write binary: %s",
+                            strerror(errno));
             f->acol = 0;
         }
     }
@@ -1875,7 +1944,8 @@ ssize_t gb_read_raw(gb_file *f, void *buf, size_t nbytes, gb_error *err)
 
     got = src_read(f, buf, nbytes);
     if (got < nbytes && ferror(f->bin_fp))
-        return gb_error_set(err, GB_E_IO, "cannot read binary");
+        return gb_error_set(err, GB_E_IO, "cannot read binary: %s",
+                            strerror(errno));
     f->bpos += (int64_t)got;
     return (ssize_t)got;
 }
@@ -1893,7 +1963,9 @@ ssize_t gb_write_raw(gb_file *f, const void *buf, size_t nbytes, gb_error *err)
     if (f->bin_fp == NULL) return gb_error_set(err, GB_E_IO, "no binary stream");
 
     put = fwrite(buf, 1, nbytes, f->bin_fp);
-    if (put != nbytes) return gb_error_set(err, GB_E_IO, "cannot write binary");
+    if (put != nbytes)
+        return gb_error_set(err, GB_E_IO, "cannot write binary: %s",
+                            strerror(errno));
     f->bpos += (int64_t)put;
     return (ssize_t)put;
 }
@@ -1918,20 +1990,34 @@ int gb_seek(gb_file *f, int64_t element_offset, gb_whence whence, gb_error *err)
 
     switch (whence) {
     case GB_SEEK_SET: target = element_offset; break;
-    case GB_SEEK_CUR: target = f->bpos / (int64_t)esize + element_offset; break;
+    case GB_SEEK_CUR:
+        total = f->bpos / (int64_t)esize;
+        if (element_offset > INT64_MAX - total)
+            return gb_error_set(err, GB_E_RANGE, "seek offset overflows");
+        target = total + element_offset;
+        break;
     case GB_SEEK_END:
         total = gb_size(f);
         if (total < 0) return gb_error_set(err, GB_E_RANGE, "shape overflows");
+        if (element_offset > INT64_MAX - total)
+            return gb_error_set(err, GB_E_RANGE, "seek offset overflows");
         target = total + element_offset;
         break;
     default:
         return gb_error_set(err, GB_E_USAGE, "bad whence %d", (int)whence);
     }
     if (target < 0) return gb_error_set(err, GB_E_RANGE, "seek before start");
+    /* the byte offset is formed only once it is known to fit: a
+     * library caller can ask for an element past what int64 bytes
+     * hold, and the product would wrap to somewhere else in the file. */
+    if (target > (INT64_MAX - f->bin_off) / (int64_t)esize)
+        return gb_error_set(err, GB_E_RANGE, "seek to element %lld "
+                            "overflows the byte offset", (long long)target);
 
     if (fseeko(f->bin_fp, (off_t)(f->bin_off + target * (int64_t)esize),
                SEEK_SET) != 0)
-        return gb_error_set(err, GB_E_IO, "stream does not support seeking");
+        return gb_error_set(err, GB_E_IO, "stream does not support seeking: %s",
+                            strerror(errno));
 
     f->push_pos = f->push_len;
     f->bpos     = target * (int64_t)esize;
@@ -1960,12 +2046,31 @@ int gb_close(gb_file *f, gb_error *err)
         if (!f->flushed && gb_flush_header(f, err) != 0) rc = -1;
         if (f->fmt == GB_ASCII_FLOAT && f->acol != 0 && f->bin_fp != NULL &&
             fputc('\n', f->bin_fp) == EOF)
-            rc = gb_error_set(err, GB_E_IO, "cannot terminate ascii binary");
+            rc = gb_error_set(err, GB_E_IO, "cannot terminate ascii binary: %s",
+                              strerror(errno));
         if (f->bin_fp != NULL && fflush(f->bin_fp) != 0)
-            rc = gb_error_set(err, GB_E_IO, "cannot flush binary");
+            rc = gb_error_set(err, GB_E_IO, "cannot flush binary: %s",
+                              strerror(errno));
         if (f->hdr_fp != NULL && f->hdr_fp != f->bin_fp &&
             fflush(f->hdr_fp) != 0)
-            rc = gb_error_set(err, GB_E_IO, "cannot flush header");
+            rc = gb_error_set(err, GB_E_IO, "cannot flush header: %s",
+                              strerror(errno));
+        /* the owned streams are closed here, where a failure can
+         * still be reported: a close that fails after a clean flush
+         * is a write the file system refused at the end. a packed
+         * output is one stream, owned once. */
+        if (f->own_bin && f->bin_fp != NULL) {
+            if (fclose(f->bin_fp) != 0)
+                rc = gb_error_set(err, GB_E_IO, "cannot close binary: %s",
+                                  strerror(errno));
+            f->bin_fp = NULL;
+        }
+        if (f->own_hdr && f->hdr_fp != NULL) {
+            if (fclose(f->hdr_fp) != 0)
+                rc = gb_error_set(err, GB_E_IO, "cannot close header: %s",
+                                  strerror(errno));
+            f->hdr_fp = NULL;
+        }
     }
 
     free_handle(f);

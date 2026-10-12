@@ -736,7 +736,7 @@ static void check_layouts(const float *src)
         CHECK_NOT_NULL(uf);
         if (uf != NULL) {
             CHECK_NOT_NULL(gb_open_note(uf));
-            CHECK(strstr(gb_open_note(uf), "DONT WORK HERE") != NULL);
+            CHECK(strstr(gb_open_note(uf), "is under GB_DATAPATH") != NULL);
             gb_close(uf, &e);
         }
         f = gb_open_write(scratch("dp.rsf"), &e);

@@ -22,6 +22,7 @@
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <errno.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -320,9 +321,19 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                                     strchr(val, '.') != NULL || strchr(val, 'e') != NULL
                                         ? ": an int parameter takes digits only"
                                         : " (or is out of range)");
-            if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv))
+            if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv)) {
+                char *end;
+
+                /* a number-shaped token the parser refused is one past
+                 * the range of a double; anything else is not a number. */
+                errno = 0;
+                strtod(val, &end);
+                if (end != val && *end == '\0' && errno == ERANGE)
+                    return gb_error_set(err, GB_E_USAGE, "%s=%s is outside "
+                                        "the range of a double", key, val);
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not a number", key, val);
+            }
             if (strcmp(p->type, "bool") == 0 && !parse_bool(val, &iv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not y or n", key, val);

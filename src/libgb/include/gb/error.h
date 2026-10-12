@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -34,7 +34,11 @@ extern "C" {
  * gb_error out-parameter, which may be null if the caller does not
  * care why the call failed. the cli shim decides whether to die. */
 
-#define GB_ERR_MSG_MAX 256
+/* room for a message that names two paths of the mirror's length
+ * (the 2026-10-10 review, L3): the mirror rule makes binary paths
+ * long by design, and a message cut mid-path loses the one thing it
+ * is about. */
+#define GB_ERR_MSG_MAX 4096
 
 typedef enum {
     GB_OK           = 0,    /* no error                                  */

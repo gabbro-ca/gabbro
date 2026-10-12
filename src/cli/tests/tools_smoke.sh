@@ -372,6 +372,24 @@ check "a side output that is the file on stdin is refused" "1 10" \
 "$GB"spike n1=5 out="$WORK/self_prev.rsf"
 check "a refused run over an existing output keeps its name" "1 present" \
     "$(cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/self_prev.rsf" >/dev/null 2>&1; echo $?) $(test -e "$WORK/self_prev.rsf" && echo present || echo absent)"
+# a float past the range of a double (the 2026-10-10 review, L4) was
+# accepted and written as inf; it is refused by name, as a parameter
+# and as a header value, and an empty or non-RSF input names its
+# cause (L7, T14).
+check "a float parameter past the range of a double is refused" "1" \
+    "$("$GB"spike n1=5 d1=1e999 2>&1 >/dev/null | grep -c 'd1=1e999 is outside the range of a double')"
+printf 'n1=3\nd1=1e999\nin="a.rsf@"\n' > "$WORK/inf_hdr.rsf"
+cp "$WORK/a.rsf@" "$WORK/inf_hdr.rsf@"
+check "a header value past the range of a double is refused" "1" \
+    "$("$GB"attr "$WORK/inf_hdr.rsf" 2>&1 >/dev/null | grep -c 'axis 1 has d1=1e999, outside the range of a double')"
+: > "$WORK/empty.rsf"
+check "an empty input is named as empty" "1" \
+    "$("$GB"attr "$WORK/empty.rsf" 2>&1 >/dev/null | grep -c "is empty (0 bytes)")"
+printf 'hello world\nnot a header\n' > "$WORK/text.rsf"
+check "a text file as input is named as not a header" "1" \
+    "$("$GB"attr "$WORK/text.rsf" 2>&1 >/dev/null | grep -c "is not an RSF header (no n1= line)")"
+check "a missing input carries the reason" "1" \
+    "$("$GB"attr "$WORK/nope.rsf" 2>&1 >/dev/null | grep -c "cannot open '.*nope.rsf': No such file or directory")"
 # in reports a truncated packed file as truncated, not as present by
 # construction, whenever the stream can be measured.
 check "in reports a truncated packed file" "1" \
