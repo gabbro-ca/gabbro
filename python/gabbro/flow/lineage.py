@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -41,10 +42,8 @@ import json
 import os
 from pathlib import Path
 
+from ..header import HEADER_MAX as HDR_MAX, SEPARATOR, decode
 from .graph import Task
-
-SEPARATOR = b'\x0c\x0c\x04'
-HDR_MAX   = 1 << 20          # GB_HDR_MAX in src/libgb/hdr.h
 
 
 def _header_text(path):
@@ -56,10 +55,9 @@ def _header_text(path):
     except OSError:
         return None
     head = head.split(SEPARATOR, 1)[0]
-    try:
-        return head.decode('ascii')
-    except UnicodeDecodeError:
+    if b'\x00' in head:
         return None
+    return decode(head)
 
 
 def _split(body):

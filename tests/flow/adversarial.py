@@ -107,7 +107,12 @@ def write_pair(hdr_path, binary):
 def read_binary(hdr_path):
     '''the binary the header points at, resolved the way a tool would.'''
     hdr = Path(hdr_path)
-    for line in hdr.read_text().splitlines():
+    raw = hdr.read_bytes()
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        text = raw.decode('latin-1')    # a34 writes one latin-1 header
+    for line in text.splitlines():
         if line.startswith('in="') and line.endswith('"'):
             return (hdr.parent / line[4:-1]).read_bytes()
     raise AssertionError(f'{hdr}: no in= binding')
@@ -489,6 +494,58 @@ def a14_renamed_target_reads_up_to_date(eng, root):
     return Result('a14 renamed target reads up to date', ok,
                   '' if ok else 'run built nothing at the new name',
                   critical=not ok)
+
+
+def a34_non_ascii_header_still_folds(eng, root):
+    '''a header whose unit carries a non-ascii character, the micro
+    sign a tool writes in utf-8 or an older tool in latin-1, is a
+    header: the reader decodes it, so the key must follow its binary.
+    before the fix the key read any non-ascii byte as an opaque file
+    and the binary edit behind it was invisible to plan and run
+    (review 2026-10-10, P1).'''
+    flow = _steady(eng, root)
+    hdr  = Path(root) / 'raw' / 'seed.rsf'
+    pay  = Path(f'{hdr}@')
+    for enc, mark in (('utf-8', b'\xde\xad'), ('latin-1', b'\xbe\xef')):
+        hdr.write_text(f'n1={pay.stat().st_size}\nd1=1\nunit1="\u00b5s"\n'
+                       f'esize=1\ndata_format="native_uchar"\n'
+                       f'in="{hdr.name}@"\n', encoding=enc)
+        eng.run(flow)
+        pay.write_bytes(mark + pay.read_bytes()[2:])
+        r = _cmp(f'a34 non-ascii header ({enc}) still folds',
+                 eng.plan_set(flow), {'t1', 't2'})
+        if not r.passed:
+            return r
+    return Result('a34 non-ascii header still folds', True,
+                  'utf-8 and latin-1')
+
+
+def a35_prose_in_binds_nothing(eng, root):
+    '''a history line that opens with prose and carries in= binds
+    nothing: the reader takes a key only as the first token of a
+    line, and the key must follow the binary the reader follows, not
+    the one the prose mentions (review 2026-10-10, P2). the prose
+    line sits after the real binding, where a last-binding-wins scan
+    of the whole text would take it. editing the decoy must rebuild
+    nothing; editing the real binary must rebuild everything.'''
+    flow  = _steady(eng, root)
+    hdr   = Path(root) / 'raw' / 'seed.rsf'
+    pay   = Path(f'{hdr}@')
+    decoy = Path(root) / 'raw' / 'decoy.rsf@'
+    decoy.write_bytes(bytes(64))
+    hdr.write_text(f'n1={pay.stat().st_size}\nesize=1\n'
+                   f'data_format="native_uchar"\nin="{hdr.name}@"\n'
+                   f'gbwindow 0.1 n1=3 in="{decoy.name}" < {hdr.name}\n')
+    eng.run(flow)
+    decoy.write_bytes(b'\xde\xad' + decoy.read_bytes()[2:])
+    got = eng.plan_set(flow)
+    if got:
+        return Result('a35 prose in= binds nothing', False,
+                      f'spurious rebuild {sorted(got)}: the key followed '
+                      f'a binary the reader never opens')
+    pay.write_bytes(b'\xde\xad' + pay.read_bytes()[2:])
+    return _cmp('a35 prose in= binds nothing', eng.plan_set(flow),
+                {'t1', 't2'})
 
 
 def a15_binary_rebuilt_while_task_runs(eng, root):
@@ -1341,4 +1398,6 @@ ALL = [
     a31_import_in_the_action_body,
     a32_submodule_attribute,
     a33_getattr_dispatch,
+    a34_non_ascii_header_still_folds,
+    a35_prose_in_binds_nothing,
 ]
