@@ -1,39 +1,16 @@
 # gabbro
 
-Updated 2026-10-09 21:43 MDT
+Updated 2026-10-10 16:03 MDT
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
-**Status:** Phases 0 through 7 are complete: the C core, the
-python RSF implementation, 67 command-line tools, 59 of them held
-to an independent reference and the eight that read, copy, convert,
-or draw (`in`, `cp`, `dd`, `disfil`, `convert`, `grey`, `wiggle`,
-`graph`) to round trips, goldens, and smoke checks (PocketFFT
-vendored for the spectral ones, no FFTW anywhere, ci-enforced), the
-flow engine (`gb plan / why /
-run / clean`, content-addressed rebuilds, provenance sidecars,
-`gb run --jobs N`, the pipeline DSL, `f.map` and `f.fetch`), the
-cluster (the sbatch, array, and srun executors, `gb status /
-cancel / resources suggest`), the binary layout rule with
-`gb orphans` and `gb lineage`, and a searchable pdf manual
-(`make manual`), and the phase 6 formats and plotting: SEG-Y rev
-0/1/2 and SU readers and writers built to the published standards,
-the Zarr v3 chunked store (`gbin` reads it too), one `gbconvert`
-with every pair named, and `gbgrey`/`gbwiggle`/`gbgraph`, with
-byte-identical round trips proven on public USGS lines and a real
-continuous vendor file. `docs/phase-6-review.md` is phase 6's gate
-packet. Phase 7 (the sibling repositories, ADR 0014, and the
-passive-seismic tools) closed on 2026-09-25; `docs/phase-7-review.md`
-is its gate packet. **Phase 8 (narrative documentation and
-reproducible examples) is in review**: its deliverables are in the
-tree, and `docs/phase-8-review.md` says which exit clauses are met
-and what closing it takes. **Phase 9 (the website) is built and not
-public**: `make site` builds it into `build-site/site`, ci checks it
-on every push, and `docs/phase-9-review.md` says where its exit
-stands. See `PLAN.md`
-for the full design and roadmap, and the
-`docs/phase-*-review.md` files for what each gate measured.
+**Status:** phases 0 through 7 are complete (the C core, the python
+package, 67 tools, the flow engine, the cluster executors, the
+formats and plotting, the passive-seismic sibling); phase 8 (narrative
+documentation and reproducible examples) is in review and phase 9
+(the website) is built and not public. Each gate's packet is
+`docs/phase-<n>-review.md`, and `PLAN.md` is the design and roadmap.
 
 The project name is provisional and lives in a single constant
 (`meta/project.toml`). It is not the point. See `docs/adr/0001-name.md`.
@@ -46,16 +23,16 @@ A C99 compiler and make, nothing else:
 make                            # builds build-make/gb and the gb* links
 make test WERROR=1              # the smoke suite and the C suites, no python needed
 make install PREFIX=$HOME/.local   # optional: PATH is then the whole environment
-export GB_DATAPATH=/scratch/$USER/gabbro   # your own scratch dir; split outputs put binaries here
+export GB_DATAPATH=/scratch/$USER/gabbro   # a scratch dir, gabbro's alone; split outputs put binaries here
 ```
 
-Two rules for new users: `GB_DATAPATH` is a directory of your own on
-scratch, gabbro's alone; and you work in home or a project directory,
-never in scratch, because gabbro moves the large binaries there for
-you and keeps their paths spelling out where the headers are. The
-"Where are my binaries" section of `docs/getting-started.md` says
-why, and names `gbin`, `gb orphans`, and `gb lineage` for when things
-go wrong.
+Two rules for new users: `GB_DATAPATH` is a directory of their own
+on scratch, gabbro's alone; and work happens in home or a project
+directory, never in scratch, because gabbro moves the large binaries
+there itself and keeps their paths spelling out where the headers
+are. The "Where are my binaries" section of `docs/getting-started.md`
+says why, and names `gbin`, `gb orphans`, and `gb lineage` for when
+things go wrong.
 
 A first pipeline, checkable by hand:
 
@@ -80,17 +57,26 @@ def build(f):
 ```
 
 ```sh
-gb plan --tree     # the DAG, with why each node would run
+gb plan --tree     # the task graph (a DAG), with why each node would run
 gb run             # bring it up to date on the node's cores less two
                    # (--jobs N bounds the budget)
 gb why sm.rsf      # the causal chain when something rebuilds
 gb run --executor slurm && gb status   # the same on a cluster
 ```
 
+The flow verbs need only a stock `python3`; the python package
+(`import gabbro`, the examples' checks, the figures) needs python 3.10
+or newer, and its one install block is in `docs/getting-started.md`
+(Build).
+
 The longer walk-through is `docs/getting-started.md`; coming from
 Madagascar, read `docs/m8r-differences.md`.
 
 ## Reading order
+
+`docs/README.md` sorts every Markdown file in the tree into what a
+user reads, what a contributor reads, and the project's own record,
+which is safe to skip. Then, in order:
 
 1. `docs/getting-started.md` to use the software.
 2. `docs/tutorials/README.md`, five tutorials meant to be followed in

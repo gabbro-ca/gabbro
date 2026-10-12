@@ -1,6 +1,6 @@
 # A shot gather, windowed, filtered, and plotted
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-10-10 16:02 MDT
 
 We make a synthetic shot gather, keep a window of it, filter it with
 a zero-phase bandpass, and draw it before and after the filter. It is
@@ -101,4 +101,6 @@ which is how we know each one can.
 The flow writes [shot.png](shot.png): the windowed gather on the left
 and the same window after the bandpass on the right.
 
-![the noisy shot gather before and after the bandpass](shot.png)
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.

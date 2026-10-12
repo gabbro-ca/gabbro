@@ -1,9 +1,9 @@
 # Getting started
 
-Updated 2026-10-09 13:31 MDT
+Updated 2026-10-12 00:02 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
-reach the same machinery from python. Ten minutes end to end.
+reach the same machinery from python.
 Coming from Madagascar, also read `m8r-differences.md`.
 The migration guide, `migrating/from-madagascar.md`, maps the tool names and walks one of our flows.
 After it, the tutorials (`tutorials/README.md`) and the guide (`guide/README.md`) go further, and the examples (`../examples/README.md`) are flows that each check their own answer, the first a shot gather windowed, filtered and plotted.
@@ -25,13 +25,15 @@ runs (the numpy reference suite, the wrappers, the examples, the
 format crosscheck, and the flow engine's suites), each also a
 target of its own. The python suites are plain runners that print
 a summary and exit nonzero on a failure; pytest collects nothing
-from them, by design. Those suites need the python package's test,
-zarr, and plot extras in the python `make check` runs, so install
-them first, in a venv:
+from them, by design. Those suites need the python package, which
+needs python 3.10 or newer, with its test, zarr, and plot extras, so
+install it first, in a venv. This is the one install block; the
+examples page and the tutorials point here:
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate
-python3 -m pip install -e ".[test,zarr,plot]"
+python3 -m venv .venv && . .venv/bin/activate   # python 3.10 or newer
+python3 -m pip install --upgrade pip            # an old pip fails on the editable install
+python3 -m pip install -e ".[test,zarr,plot]"   # the package and its extras
 ```
 
 There is one binary, `gb`; `gbwindow`, `gbspike`, and the rest are
@@ -56,33 +58,38 @@ install also writes `$PREFIX/share/modulefiles/gabbro/<version>` for
 sites that use environment modules (`module use
 $PREFIX/share/modulefiles`, then `module load gabbro`); it prepends
 `bin` to PATH and nothing else, so it sits beside a Madagascar module
-without touching it. For `import gabbro` in your own scripts, `pip
-install -e .` (pure python, numpy only).
+without touching it. For `import gabbro` in a script of our own, the
+install block above does it (pure python, numpy only before the
+extras).
 
 One setting completes the setup: where binaries go.
 
 ```sh
-export GB_DATAPATH=/scratch/$USER/gabbro    # your own directory, gabbro's alone
+export GB_DATAPATH=/scratch/$USER/gabbro    # a directory of our own, gabbro's alone
 ```
 
-`/scratch/$USER/gabbro` (or your site's spelling of a per-user
-scratch) is the preferred choice; any other root may cause issues,
-explained under "Where are my binaries" below. Without it, a named
-output is refused until you either set it or ask for a packed file.
+`/scratch/$USER/gabbro` (or the site's spelling of a per-user
+scratch) is the preferred choice. A root shared between users, or
+Madagascar's `DATAPATH` root itself, puts other people's files and
+other tools' files in `gb orphans`' scan, under permissions we may
+not hold. Without `GB_DATAPATH`, a named output is refused until it
+is set or a packed file is asked for.
 
-New here? The rules that keep your data findable, in one place:
+New here? The rules that keep data findable, in one place:
 
-- **`GB_DATAPATH` is a directory of your own, on scratch, holding
-  gabbro binaries and nothing else.** Set it once in your shell
+- **`GB_DATAPATH` is a directory of our own, on scratch, holding
+  gabbro binaries and nothing else.** Set it once in the shell
   startup. It is the only variable gabbro reads for placement;
-  Madagascar's `DATAPATH` is ignored.
-- **Work in your home or a project directory, never inside
-  `GB_DATAPATH` or any scratch.** Your scripts, flow files, and
+  Madagascar's `DATAPATH` is ignored. Then `du -sh` on it is our
+  footprint, `gb orphans` sees only gabbro's files, and removing it
+  loses only bytes a flow can regenerate.
+- **Work in home or a project directory, never inside
+  `GB_DATAPATH` or any scratch.** Scripts, flow files, and
   headers stay on backed-up storage; only the large binaries go to
-  scratch, and gabbro puts them there for you. Writing a header
+  scratch, and gabbro puts them there itself. Writing a header
   inside `GB_DATAPATH` prints a loud caution.
 - **Every binary lands at a path that spells out where its header
-  is**: `$GB_DATAPATH/myhome/<path under your home>/name@`, or
+  is**: `$GB_DATAPATH/myhome/<path under home>/name@`, or
   `$GB_DATAPATH/<absolute path>/name@` elsewhere. No random names.
   `gbin name.rsf` shows it; `gb orphans` lists the ones whose header
   is gone.
@@ -116,55 +123,34 @@ never litters scratch with `sfwindow349tgiuj5g`-style leftovers. A
 shell redirect (`> out.rsf`) has a file behind it and is treated as
 the named output it is.
 
-`GB_DATAPATH` is a scratch directory, absolute, and the only
-variable gabbro reads for placement; Madagascar's `DATAPATH` is
-left to Madagascar. Under it the mirror is the header's own
-location, so a binary found on scratch names its header, two
+Under `GB_DATAPATH` the binary's path mirrors the header's own
+location (`myhome/<path under home>/name@`, or the absolute directory
+elsewhere; home is the passwd entry and a symlinked spelling lands
+where the header really is), so a binary names its header, two
 headers with one name in two places never share, and the mapping
-runs backwards exactly, which is what `gb orphans` relies on:
-
-```
-~/proj/shots/s01.rsf            ->  $GB_DATAPATH/myhome/proj/shots/s01.rsf@
-/beegfs/projects/x/s01.rsf      ->  $GB_DATAPATH/beegfs/projects/x/s01.rsf@
-```
-
-The header records the absolute binary path in `in=`. Home is the
-passwd entry, spelled `myhome`, and the header's directory is
-resolved first, so a symlinked spelling lands where the header
-really is. Names are always the header's own name plus `@`; there is
-no random suffix, ever. A header written inside `GB_DATAPATH` itself
-is written by the same rule and earns a loud caution on stderr:
-binaries live there, work does not.
+runs backwards exactly, which is what `gb orphans` relies on. The
+header records the absolute binary path in `in=`. A header written
+inside `GB_DATAPATH` itself earns a loud caution on stderr: binaries
+live there, work does not. `docs/guide/data-model.md` (Where the
+binary lives) walks the three layouts with real files and shows an
+orphan being found; ADR 0013 is the reasoning.
 
 ### Where are my binaries, and what is orphaned
 
-This is the practice the layout exists for. Four points:
+The rules above are what the layout exists for. When things are out
+of whack, three tools answer three questions, and none of them needs
+a flow file:
 
-1. **`export GB_DATAPATH=/scratch/$USER/gabbro`**, a directory of
-   your own that holds gabbro binaries and nothing else. Then `du
-   -sh` on it is your footprint, `gb orphans` sees only gabbro's
-   files, and removing it loses only bytes a flow can regenerate.
-   This is the preferred setting. A root shared between users, or
-   Madagascar's `DATAPATH` root itself, may cause issues: other
-   people's files and other tools' files in the scan, and
-   permissions you do not hold.
-2. **Work in home or a project directory, never in scratch.**
-   Scripts, flow files, and headers are small and belong on
-   backed-up storage; scratch is for the bytes. The caution above
-   fires if you forget.
-3. **Anything that must survive a scratch purge or a move to
-   another machine: `pack=y`.** One file, nothing to lose.
-4. **When things are out of whack, three tools answer three
-   questions.** `gbin x.rsf` says where one file's binary is (`in=`).
-   `gb orphans` walks `GB_DATAPATH`, inverts every binary to the
-   header it belongs to, and lists the ones whose header is gone or
-   now points elsewhere, with sizes; `gb orphans --remove` first
-   reads every header under the current directory for its `in=`,
-   keeps any binary one of them names (a header moved to another
-   directory still reads its binary), and lists what would go;
-   `gb orphans --remove --yes` deletes that and nothing else.
-   `gb lineage x.rsf` says how a file was made, from its provenance
-   sidecars. None of the three needs a flow file.
+- `gbin x.rsf` says where one file's binary is (`in=`).
+- `gb orphans` walks `GB_DATAPATH`, inverts every binary to the
+  header it belongs to, and lists the ones whose header is gone or
+  now points elsewhere, with sizes; `gb orphans --remove` first
+  reads every header under the current directory for its `in=`,
+  keeps any binary one of them names (a header moved to another
+  directory still reads its binary), and lists what would go;
+  `gb orphans --remove --yes` deletes that and nothing else.
+- `gb lineage x.rsf` says how a file was made, from its provenance
+  sidecars.
 
 `binary=beside` is the rare escape for a header and binary that
 must sit side by side; a packed file is the better answer whenever
@@ -173,6 +159,7 @@ the two travel together, and the tool says so on stderr.
 ## A first pipeline
 
 ```sh
+# needs GB_DATAPATH, set above: a redirect is a named output
 gbspike n1=1000 n2=100 k1=500 mag=2 > spikes.rsf
 gbin spikes.rsf                 # describe: shape, sampling, size
 gbwindow f1=300 n1=400 j2=2 < spikes.rsf | gbsmooth rect1=3 > smooth.rsf
@@ -214,7 +201,7 @@ naming both values: a repeat is a typo more often than an override.
 
 Numbers are strict on the way in and complete on the way out. An
 integer parameter takes digits only: `n1=1e2` and `n1=100.0` are
-refused, an int is an int. A float parameter takes what you type
+refused, an int is an int. A float parameter takes what we type
 (`d1=1`, `d1=0.001`, `d1=1e-3` all work) and the header gets the
 value spelled out in full, `d1=0.001`. Nothing gabbro writes or
 shows ever uses exponent notation: a header holds `0.0000001`,
@@ -262,10 +249,26 @@ to names in the expression, each the input's shape. If a manual
 does not answer "what does this tool want from me", that is a bug
 in the manual; say so.
 
+## Six words the engine uses
+
+- **task**: one output and the command that makes it: a tool, a
+  pipeline, or a python function.
+- **pipeline**: a list of tool stages run as one shell pipe and one
+  task; the intermediates never touch disk.
+- **DAG**: the graph of tasks, each pointing at the tasks whose
+  outputs it reads (directed, acyclic); `gb plan --tree` draws it.
+- **content-addressed**: a task's key is a digest of its inputs'
+  contents, its parameters, and its tool, so whether it reruns is
+  decided by what changed, never by file times.
+- **executor**: where tasks run: the local pool, `sbatch` jobs, or
+  `srun` steps inside an allocation; the flow file does not change.
+- **sidecar**: the `out.rsf.prov.json` beside every output, recording
+  how it was made.
+
 ## From python
 
-The python package needs no build; point at `python/` (or
-`pip install -e .`):
+The python package needs no build; point at `python/` (or install
+it with the block under Build):
 
 ```python
 import sys
@@ -290,7 +293,7 @@ tour.
 ## A first flow
 
 A flow is a python file, `flow.py` by default, defining `build(f)`
-(ADR 0010); no magic globals, just a module you can import and
+(ADR 0010); no magic globals, just a module we can import and
 test. A `pipeline` is a list of tool stages that runs as one shell
 pipe and one DAG node: the intermediates never touch disk
 (PLAN sect. 6.3):
@@ -307,7 +310,7 @@ def build(f):
 ```
 
 Tool names resolve to the binaries beside `gb` on their own; the
-`gabbro.tools` wrappers typo-check keywords as you write them, and
+`gabbro.tools` wrappers typo-check keywords as we write them, and
 bare `('window', {'n1': 400})` tuples work too, checked against the
 tool's declared interface at plan time: `j1x=2` dies with *"window
 has no parameter 'j1x'; did you mean 'j1'"* before anything runs,
@@ -347,7 +350,7 @@ while one is live is refused and names the one that holds the flow
 (`.gabbro/run.lock`: host, pid, start time, command). `gb plan` and
 `gb status` are not held up. A lock left by a run that died on this
 host is taken over on the next run, with a note; one from another
-host cannot be checked from here, so when you know that run is dead,
+host cannot be checked from here, so when we know that run is dead,
 remove the file by hand.
 
 The local budget is the node's cores, bounded by a SLURM
