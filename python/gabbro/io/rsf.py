@@ -445,8 +445,8 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
 
 class RsfWriter:
     '''an rsf file being written, from rsf.create(): the header is
-    composed, the binary mapped writable under a temporary name, and
-    close() moves both into place. public attributes: path (the
+    written, the binary mapped writable at its on-disk name, and
+    close() flushes the map. public attributes: path (the
     header, or the one packed file), binary (the binary's final path,
     None when packed), in_val (what in= says), axes, shape (numpy
     order), data_format and dtype, keys (the free bindings), history
@@ -537,30 +537,26 @@ class RsfWriter:
                               stacklevel=3)
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        ## written under temporary names beside their targets and
-        ## renamed into place by close(), the binary first (review
-        ## 2026-10-10, P11): a reader never meets a healthy header
-        ## over a binary still being filled, and a writer killed
-        ## between the two leaves only .tmp files behind.
-        tag = f'.{os.getpid()}.tmp'
-        self._tmp_hdr = self.path.with_name(self.path.name + tag)
-        self._tmp_bin = (None if self.binary is None
-                         else self.binary.with_name(self.binary.name + tag))
-        self._write_header(self._tmp_hdr)
+        ## written in place, under the names the header states, as the
+        ## C writer does (the maintainer's ruling of 2026-10-12 on the
+        ## 2026-10-10 review, L5 and P11): the flow cache, the binary
+        ## accounting and gb orphans watch a file at its on-disk name
+        ## while it fills, and a block that fails discards it.
+        self._write_header(self.path)
         nbytes = int(np.prod(self.shape)) * self.dtype.itemsize
         if self.binary is None:
             ## packed: the header text, a blank line, the separator,
             ## then the binary, exactly the bytes a tool writes to a
             ## pipe. the file is sized first so the map can be r+.
-            with builtins.open(self._tmp_hdr, 'ab') as f:
+            with builtins.open(self.path, 'ab') as f:
                 f.write(b'\n' + SEPARATOR)
                 off = f.tell()
-            with builtins.open(self._tmp_hdr, 'r+b') as f:
+            with builtins.open(self.path, 'r+b') as f:
                 f.truncate(off + nbytes)
-            self._array = np.memmap(self._tmp_hdr, dtype=self.dtype,
-                                    mode='r+', offset=off, shape=self.shape)
+            self._array = np.memmap(self.path, dtype=self.dtype, mode='r+',
+                                    offset=off, shape=self.shape)
         else:
-            self._array = np.memmap(self._tmp_bin, dtype=self.dtype,
+            self._array = np.memmap(self.binary, dtype=self.dtype,
                                     mode='w+', shape=self.shape)
 
     @property
@@ -600,23 +596,18 @@ class RsfWriter:
         target.write_text('\n'.join(out) + '\n', encoding='utf-8')
 
     def close(self):
-        '''flush the map and move the files into place: the binary,
-        then the header, so the header is never seen first.'''
+        '''flush the map; header and binary are already in place.'''
         if self._array is not None:
             self._array.flush()
             self._array = None
-            if self._tmp_bin is not None:
-                os.replace(self._tmp_bin, self.binary)
-            os.replace(self._tmp_hdr, self.path)
 
     def discard(self):
         '''drop what this writer made, the header and a binary of its
-        own, under their temporary names and their final ones: a
-        block that failed must not leave a full-size file of zeros
-        under a healthy header, which a reader takes for data (the C
-        tools' gb_discard).'''
+        own: a block that failed must not leave a full-size file of
+        zeros under a healthy header, which a reader takes for data
+        (the C tools' gb_discard).'''
         self._array = None
-        for p in (self._tmp_hdr, self._tmp_bin, self.path, self.binary):
+        for p in (self.path, self.binary):
             if p is not None:
                 Path(p).unlink(missing_ok=True)
 
