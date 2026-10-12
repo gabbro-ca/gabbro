@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -53,8 +53,16 @@ GB_DATAPATH_DIR = tempfile.mkdtemp(prefix='gb-datapath-')
 os.environ['GB_DATAPATH'] = GB_DATAPATH_DIR
 
 import numpy as np
-from hypothesis import HealthCheck, assume, given, settings
-from hypothesis import strategies as st
+
+## the test extra only: without it the suite says so and skips,
+## as the zarr and plot suites do, instead of ending in a traceback.
+try:
+    from hypothesis import HealthCheck, assume, given, settings
+    from hypothesis import strategies as st
+except ImportError:
+    print('properties: SKIPPED (hypothesis not installed; it is the test '
+          'extra: pip install -e ".[test]")')
+    sys.exit(0)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'python'))
 
