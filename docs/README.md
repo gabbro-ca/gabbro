@@ -1,8 +1,8 @@
 # What to read, and what to skip
 
-Updated 2026-10-10 16:03 MDT
+Updated 2026-10-12 01:00 MDT
 
-The tree holds 244 Markdown files, in three piles: the pages a user
+The tree holds 246 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
 which nobody needs to open to use or to change the software. The
 counts are of tracked files on the date above; the website
@@ -37,13 +37,13 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
 | the vendored fft's own README and licence | [third_party/pocketfft/](../third_party/pocketfft/README.md) | 2 |
 
-## Project record (safe to skip, 55 files)
+## Project record (safe to skip, 56 files)
 
 | what | where | files |
 |---|---|---|
 | the curated log of events and commits | [HISTORY.md](../HISTORY.md) | 1 |
 | the phase packets: the handoffs, progress notes, and gate reviews of phases 1 to 9 | `phase-*.md` | 22 |
-| design notes, and the reviews received with their triage | [design/](design/) | 24 |
+| design notes, and the reviews received with their triage and responses | [design/](design/) | 25 |
 | the paper, in draft | [paper/](paper/README.md) | 2 |
 | the reproduction scripts of the review of 2026-09-26, one README per area | [tests/reviews/](../tests/reviews/) | 5 |
 | the instructions for agentic tools in a maintainer's session, temporary | [CLAUDE.md](../CLAUDE.md) | 1 |
