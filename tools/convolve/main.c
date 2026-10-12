@@ -207,7 +207,7 @@ int gb_tool_convolve(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, 2), &e);
+    out = gbcli_open_output(&a, 2, &e);
     if (out == NULL) { rc = gbcli_fail("convolve", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("convolve"), &a, 2, &e) != 0) {
         rc = gbcli_fail("convolve", &e);

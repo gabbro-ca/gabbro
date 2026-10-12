@@ -259,7 +259,7 @@ int gb_tool_math(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, in != NULL ? 1 : 0), &e);
+    out = gbcli_open_output(&a, in != NULL ? 1 : 0, &e);
     if (out == NULL) { rc = gbcli_fail("math", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("math"), &a, in != NULL ? 1 : 0, &e) != 0) {
         rc = gbcli_fail("math", &e);

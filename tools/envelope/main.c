@@ -147,7 +147,7 @@ int gb_tool_envelope(int argc, char **argv)
                                  + cx[2 * i + 1] * cx[2 * i + 1]);
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("envelope", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("envelope"), &a, 1, &e) != 0) {
         rc = gbcli_fail("envelope", &e);

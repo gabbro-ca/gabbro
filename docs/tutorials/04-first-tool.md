@@ -194,7 +194,7 @@ int gb_tool_runsum(int argc, char **argv)
         goto done;
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("runsum", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("runsum"), &a, 1, &e) != 0 ||
         gb_copy_meta(in, out, &e) != 0) {

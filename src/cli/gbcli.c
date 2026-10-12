@@ -736,22 +736,24 @@ static int same_as_stdin(const char *path)
     return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
 }
 
-const char *gbcli_output(const gb_args *a, int pos_idx)
+int gbcli_output(const gb_args *a, int pos_idx, const char **path,
+                 gb_error *err)
 {
     const char *v = gb_dict_get(&a->opt, "output");
     int         i;
 
+    *path = NULL;
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
     /* a positional past the destination is never read: a typo, or a
      * third file the tool has no slot for, and it is refused rather
      * than ignored. */
     if (pos_idx >= 0 && a->npos > pos_idx + 1) {
-        fprintf(stderr, "%s: expected %s, got %d positionals\n", a->prog,
-                pos_idx == 0 ? "an output" : "input and output", a->npos);
-        exit(1);
+        return gb_error_set(err, GB_E_USAGE, "expected %s, got %d positionals",
+                            pos_idx == 0 ? "an output" : "input and output",
+                            a->npos);
     }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
-    if (v == NULL || strcmp(v, "-") == 0) return NULL;
+    if (v == NULL || strcmp(v, "-") == 0) return 0;
 
     /* a tool cannot read and overwrite one file: the truncation lands
      * before the read, or after it by luck of buffering, and either
@@ -766,25 +768,34 @@ const char *gbcli_output(const gb_args *a, int pos_idx)
         if (in != NULL && same_file(in, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
-    return v;
+    *path = v;
+    return 0;
 clash:
-    fprintf(stderr, "%s: output '%s' is also an input; a tool cannot read "
-                    "and overwrite one file. write to another name, then "
-                    "mv\n", a->prog, v);
-    exit(1);
+    return gb_error_set(err, GB_E_USAGE, "output '%s' is also an input; a "
+                        "tool cannot read and overwrite one file. write to "
+                        "another name, then mv", v);
 }
 
-const char *gbcli_output_named(const gb_args *a, const char *key)
+gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err)
+{
+    const char *path;
+
+    if (gbcli_output(a, pos_idx, &path, err) != 0) return NULL;
+    return gb_open_write(path, err);
+}
+
+int gbcli_output_named(const gb_args *a, const char *key, const char **path,
+                       gb_error *err)
 {
     static const char *const routes[] = { "input", "output", "out" };
     const char *v = gb_dict_get(&a->opt, key);
     size_t      r;
     int         i;
 
-    if (v == NULL) return NULL;
+    *path = NULL;
+    if (v == NULL) return 0;
     if (v[0] == '\0') {
-        fprintf(stderr, "%s: %s= names no file\n", a->prog, key);
-        exit(1);
+        return gb_error_set(err, GB_E_USAGE, "%s= names no file", key);
     }
     /* the same rule as the primary output, against every positional
      * (the inputs and the primary output alike) and the routed names:
@@ -799,13 +810,13 @@ const char *gbcli_output_named(const gb_args *a, const char *key)
         if (o != NULL && same_file(o, v)) goto clash;
     }
     if (same_as_stdin(v)) goto clash;
-    return v;
+    *path = v;
+    return 0;
 clash:
-    fprintf(stderr, "%s: %s='%s' is also an input or the output; a tool "
-                    "cannot read and overwrite one file, or write one "
-                    "file twice. write to another name, then mv\n",
-            a->prog, key, v);
-    exit(1);
+    return gb_error_set(err, GB_E_USAGE, "%s='%s' is also an input or the "
+                        "output; a tool cannot read and overwrite one file, "
+                        "or write one file twice. write to another name, "
+                        "then mv", key, v);
 }
 
 /* a small growable string for composing the history line. */

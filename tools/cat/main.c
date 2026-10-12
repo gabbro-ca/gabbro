@@ -134,7 +134,7 @@ int gb_tool_cat(int argc, char **argv)
         goto done;
     }
 
-    out = gb_open_write(gbcli_output(&a, -1), &e);
+    out = gbcli_open_output(&a, -1, &e);
     if (out == NULL) { rc = gbcli_fail("cat", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("cat"), &a, gbcli_ninput(&a), &e) != 0) {
         rc = gbcli_fail("cat", &e);

@@ -177,7 +177,7 @@ int gb_tool_quantile(int argc, char **argv)
                : data[lo];
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("quantile", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("quantile"), &a, 1, &e) != 0) {
         rc = gbcli_fail("quantile", &e);

@@ -160,7 +160,7 @@ int gb_tool_transp(int argc, char **argv)
         oax[pa] = oax[pb];
         oax[pb] = tax;
     }
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("transp", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("transp"), &a, 1, &e) != 0) {
         rc = gbcli_fail("transp", &e);

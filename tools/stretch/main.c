@@ -252,7 +252,7 @@ int gb_tool_stretch(int argc, char **argv)
             }
         }
 
-        out = gb_open_write(gbcli_output(&a, 1), &e);
+        out = gbcli_open_output(&a, 1, &e);
         if (out == NULL) { rc = gbcli_fail("stretch", &e); goto done; }
         if (gbcli_stamp(out, gb_tool_find("stretch"), &a, 1, &e) != 0) {
             rc = gbcli_fail("stretch", &e);
@@ -386,7 +386,7 @@ int gb_tool_stretch(int argc, char **argv)
             }
         }
 
-        out = gb_open_write(gbcli_output(&a, 1), &e);
+        out = gbcli_open_output(&a, 1, &e);
         if (out == NULL) { rc = gbcli_fail("stretch", &e); goto done; }
         if (gbcli_stamp(out, gb_tool_find("stretch"), &a, 1, &e) != 0) {
             rc = gbcli_fail("stretch", &e);

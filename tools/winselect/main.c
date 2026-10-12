@@ -170,8 +170,11 @@ int gb_tool_winselect(int argc, char **argv)
     budget = gbcli_mem_budget(&a, "winselect");
     if (budget < 0) { gbcli_free(&a); return 1; }
     keep  = gbcli_float(&a, "keep", 60.0);
-    kpath = gbcli_output_named(&a, "keepout");
-    rpath = gbcli_output_named(&a, "rmsout");
+    if (gbcli_output_named(&a, "keepout", &kpath, &e) != 0 ||
+        gbcli_output_named(&a, "rmsout",  &rpath, &e) != 0) {
+        rc = gbcli_fail("winselect", &e);
+        goto done;
+    }
     stat  = gbcli_str  (&a, "stat",    "rms");
     dpath = gbcli_str  (&a, "drop",    NULL);
     lta   = gbcli_int  (&a, "lta",     120);
@@ -402,7 +405,7 @@ int gb_tool_winselect(int argc, char **argv)
         goto done;
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("winselect", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("winselect"), &a, 1, &e) != 0 ||
         gb_copy_meta(in, out, &e) != 0) {

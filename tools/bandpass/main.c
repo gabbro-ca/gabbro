@@ -290,7 +290,7 @@ int gb_tool_bandpass(int argc, char **argv)
         h[k] = response((double)k / ((double)nfft * ax1.d),
                         flo, fhi, nlo, nhi);
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("bandpass", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("bandpass"), &a, 1, &e) != 0) {
         rc = gbcli_fail("bandpass", &e);

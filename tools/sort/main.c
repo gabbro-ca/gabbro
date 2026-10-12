@@ -125,7 +125,7 @@ int gb_tool_sort(int argc, char **argv)
         for (i = 0; i < total; i++) buf[i] = fabsf(buf[i]);
     qsort(buf, (size_t)total, sizeof *buf, desc ? cmp_desc : cmp_asc);
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("sort", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("sort"), &a, 1, &e) != 0) {
         rc = gbcli_fail("sort", &e);

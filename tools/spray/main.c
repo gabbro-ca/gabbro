@@ -84,7 +84,7 @@ int gb_tool_spray(int argc, char **argv)
         goto done;
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("spray", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("spray"), &a, 1, &e) != 0) {
         rc = gbcli_fail("spray", &e);

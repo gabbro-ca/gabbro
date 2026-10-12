@@ -302,7 +302,7 @@ int gb_tool_filter(int argc, char **argv)
         for (i = 0; i < nin; i++) trace[i] = (float)hc[i];
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("filter", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("filter"), &a, 1, &e) != 0) {
         rc = gbcli_fail("filter", &e);

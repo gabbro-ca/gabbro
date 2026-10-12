@@ -300,7 +300,7 @@ int gb_tool_fft1(int argc, char **argv)
     }
     scale = scale_of(norm, inverse, nfft);
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("fft1", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("fft1"), &a, 1, &e) != 0) {
         rc = gbcli_fail("fft1", &e);

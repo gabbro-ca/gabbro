@@ -288,7 +288,7 @@ int gb_tool_nmo(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("nmo"), &a, 1, &e) != 0) {
         rc = gbcli_fail("nmo", &e);

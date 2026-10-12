@@ -284,7 +284,7 @@ int gb_tool_dip(int argc, char **argv)
             sp[(n2 - 1) * n1 + i] = sp[(n2 - 2) * n1 + i];
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("dip", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("dip"), &a, 1, &e) != 0) {
         rc = gbcli_fail("dip", &e);

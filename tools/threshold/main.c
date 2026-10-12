@@ -170,7 +170,7 @@ int gb_tool_threshold(int argc, char **argv)
             data[i] = v > 0.0f ? m - thr : thr - m;
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("threshold", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("threshold"), &a, 1, &e) != 0) {
         rc = gbcli_fail("threshold", &e);

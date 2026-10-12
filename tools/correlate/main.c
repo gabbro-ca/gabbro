@@ -196,7 +196,7 @@ int gb_tool_correlate(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, 2), &e);
+    out = gbcli_open_output(&a, 2, &e);
     if (out == NULL) { rc = gbcli_fail("correlate", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("correlate"), &a, 2, &e) != 0) {
         rc = gbcli_fail("correlate", &e);

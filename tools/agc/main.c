@@ -325,7 +325,7 @@ int gb_tool_agc(int argc, char **argv)
     for (i = 0; i < slab; i++) cnt[i] = 1.0;
     box_block(cnt, n, rect, nbox, slab, pfx);
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("agc", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("agc"), &a, 1, &e) != 0) {
         rc = gbcli_fail("agc", &e);

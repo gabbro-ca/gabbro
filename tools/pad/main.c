@@ -148,7 +148,7 @@ int gb_tool_pad(int argc, char **argv)
         goto done;
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("pad", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("pad"), &a, 1, &e) != 0) {
         rc = gbcli_fail("pad", &e);

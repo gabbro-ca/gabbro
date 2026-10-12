@@ -204,7 +204,7 @@ int gb_tool_psd(int argc, char **argv)
     u     /= (double)nin;
     scale  = 2.0 * ax1.d / ((double)nin * u);
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("psd", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("psd"), &a, 1, &e) != 0 ||
         gb_copy_meta(in, out, &e) != 0) {

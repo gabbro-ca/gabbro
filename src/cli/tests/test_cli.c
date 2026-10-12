@@ -82,6 +82,16 @@ static void parse(gb_args *a, int argc, char **argv)
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
 }
 
+/* the destination gbcli_output resolves, the call itself having
+ * succeeded; a refusal is a test failure here, and its own test. */
+static const char *output_of(const gb_args *a, int pos_idx)
+{
+    const char *path = "unset";
+
+    CHECK_INT(gbcli_output(a, pos_idx, &path, &e), 0);
+    return path;
+}
+
 /* a device-capable stand-in: the [device] table would generate this
  * parameter and this registry field (docs/design/gpu-device-story.md). */
 static const gb_param dev_params[] = {
@@ -240,7 +250,7 @@ int main(void)
 
         parse(&a, 5, v);
         CHECK_STR(gbcli_input(&a, 0), "a.rsf");
-        CHECK_STR(gbcli_output(&a, 1), "b.rsf");
+        CHECK_STR(output_of(&a, 1), "b.rsf");
         gbcli_free(&a);
     }
     {
@@ -248,7 +258,7 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_STR(gbcli_output(&a, 1), "o.rsf");
+        CHECK_STR(output_of(&a, 1), "o.rsf");
         gbcli_free(&a);
     }
 
@@ -258,7 +268,7 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_STR(gbcli_output(&a, 1), "out.rsf");
+        CHECK_STR(output_of(&a, 1), "out.rsf");
         gbcli_free(&a);
     }
 
@@ -269,7 +279,7 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_NULL(gbcli_output(&a, 1));
+        CHECK_NULL(output_of(&a, 1));
         gbcli_free(&a);
     }
 
@@ -278,7 +288,7 @@ int main(void)
         char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
 
         parse(&a, 5, v);
-        CHECK_STR(gbcli_output(&a, 1), "opt.rsf");
+        CHECK_STR(output_of(&a, 1), "opt.rsf");
         gbcli_free(&a);
     }
 
@@ -289,7 +299,7 @@ int main(void)
 
         parse(&a, 2, v);
         CHECK_NULL(gbcli_input(&a, 0));
-        CHECK_NULL(gbcli_output(&a, -1));
+        CHECK_NULL(output_of(&a, -1));
         gbcli_free(&a);
     }
     {
@@ -587,7 +597,7 @@ int main(void)
         char *v[] = { "t", "-o", "out.rsf", "--verbose" };
 
         parse(&a, 4, v);
-        CHECK_STR(gbcli_output(&a, -1), "out.rsf");
+        CHECK_STR(output_of(&a, -1), "out.rsf");
         CHECK_INT(a.verbose, 1);
         gbcli_free(&a);
     }

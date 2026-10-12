@@ -236,7 +236,7 @@ int gb_tool_pwd(int argc, char **argv)
         /* the last trace stays zero: nothing to its right. */
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("pwd", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("pwd"), &a, 1, &e) != 0) {
         rc = gbcli_fail("pwd", &e);

@@ -127,7 +127,7 @@ int gb_tool_headermath(int argc, char **argv)
         vrow[i] = r;
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("headermath", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("headermath"), &a, 1, &e) != 0) {
         rc = gbcli_fail("headermath", &e);

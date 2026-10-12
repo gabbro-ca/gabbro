@@ -116,8 +116,11 @@ int gb_tool_offgather(int argc, char **argv)
     }
 
     rpath   = gbcli_str (&a, "recs", NULL);
-    fpath   = gbcli_output_named(&a, "foldout");
-    spath   = gbcli_output_named(&a, "stackout");
+    if (gbcli_output_named(&a, "foldout",  &fpath, &e) != 0 ||
+        gbcli_output_named(&a, "stackout", &spath, &e) != 0) {
+        rc = gbcli_fail("offgather", &e);
+        goto done;
+    }
     maxgap  = gbcli_int (&a, "maxgap", 0);
     minfold = gbcli_int (&a, "minfold", 1);
     norm    = gbcli_bool(&a, "norm", 0);
@@ -327,7 +330,7 @@ int gb_tool_offgather(int argc, char **argv)
                 }
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("offgather", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("offgather"), &a, 1, &e) != 0 ||
         gb_copy_meta(in, out, &e) != 0) {
