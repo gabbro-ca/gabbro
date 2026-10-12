@@ -161,15 +161,23 @@ def build(f):
 ## a python action that raises, beside an independent chain that
 ## finishes: the pool records what completed and names the failure.
 BOOMFLOW = '''\
+import os
 import time
 from pathlib import Path
 from gabbro.flow import Task
 
 def ok(inputs, output, params):
-    time.sleep(0.3)
+    ## in flight until the failure has happened: a marks it on disk
+    ## before raising, so c is still running when the pool stops
+    ## admitting, whatever the machine's speed
+    for _ in range(500):
+        if os.path.exists('a.failed'):
+            break
+        time.sleep(0.01)
     Path(output).write_text('ok')
 
 def bad(inputs, output, params):
+    Path('a.failed').write_text('')
     raise RuntimeError('boom')
 
 def build(f):

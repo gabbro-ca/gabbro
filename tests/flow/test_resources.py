@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -71,23 +72,33 @@ class gauge:
         self.cur  = 0
         self.peak = 0
         self.lock = threading.Lock()
+        self.cond = threading.Condition(self.lock)
 
     def __repr__(self):
         return 'gauge'
 
-    def action(self, dur=0.25):
+    def action(self, dur=0.25, expect=None):
+        '''an action that holds until `expect` actions run at once
+        (the overlap the test asserts, synchronised rather than
+        timed), or for `dur` seconds when the test asserts that no
+        overlap happens, which only a hold can show.'''
         def act(inputs, output, params):
-            with self.lock:
+            with self.cond:
                 self.cur  = self.cur + 1
                 self.peak = max(self.peak, self.cur)
-            time.sleep(dur)
-            with self.lock:
+                self.cond.notify_all()
+                if expect is not None:
+                    self.cond.wait_for(lambda: self.peak >= expect,
+                                       timeout=10.0)
+            if expect is None:
+                time.sleep(dur)
+            with self.cond:
                 self.cur = self.cur - 1
             Path(output).write_text('x')
         return act
 
 
-def pool_flow(work, n, res, g, flow_res=None):
+def pool_flow(work, n, res, g, flow_res=None, expect=None):
     '''n independent gauged tasks, each asking for `res`.'''
     flow = Flow(workdir=work / '.gabbro')
     if flow_res is not None:
@@ -95,13 +106,15 @@ def pool_flow(work, n, res, g, flow_res=None):
     for i in range(n):
         flow.add(Task(name=f't{i}', tool='gauge', inputs=[],
                       output=str(work / f't{i}.rsf'),
-                      action=g.action(), resources=res))
+                      action=g.action(expect=expect), resources=res))
     return flow
 
 
-def run_pool(work, n, res, jobs, flow_res=None):
+def run_pool(work, n, res, jobs, flow_res=None, expect=None):
+    '''(done, peak); expect is the overlap the actions wait for
+    when the test asserts one, None when it asserts there is none.'''
     g = gauge()
-    flow = pool_flow(work, n, res, g, flow_res=flow_res)
+    flow = pool_flow(work, n, res, g, flow_res=flow_res, expect=expect)
     done = flow.run(jobs=jobs)
     return done, g.peak
 
@@ -157,7 +170,7 @@ def body(work):
 
     ## admission control. --jobs N is a budget of N cpus; a task takes
     ## Resources.cpus of it. four single-cpu tasks fill a budget of 4.
-    done, peak = run_pool(work / 'a', 4, None, jobs=4)
+    done, peak = run_pool(work / 'a', 4, None, jobs=4, expect=4)
     check('cpus=1 tasks fill the budget', done == 4 and peak == 4,
           f'done {done} peak {peak}')
 
@@ -179,7 +192,7 @@ def body(work):
 
     ## and a task's own resources override that default.
     done, peak = run_pool(work / 'e', 4, Resources(cpus=1), jobs=4,
-                          flow_res=Resources(cpus=4))
+                          flow_res=Resources(cpus=4), expect=4)
     check('per-task resources override the flow default',
           done == 4 and peak == 4, f'done {done} peak {peak}')
 

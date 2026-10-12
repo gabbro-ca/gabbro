@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -1229,7 +1229,8 @@ def test_agc(build, work):
 def gain_ref(arr, t, tpow=0.0, epow=0.0, gpow=1.0):
     fac = np.exp(epow * t)
     if tpow != 0.0:
-        fac = fac * np.where(t > 0, np.power(t, tpow, where=t > 0), 0.0)
+        fac = fac * np.where(t > 0, np.power(t, tpow, out=np.zeros_like(t),
+                                              where=t > 0), 0.0)
     v = arr.astype('=f8') * fac
     if gpow != 1.0:
         v = np.sign(v) * np.abs(v) ** gpow
