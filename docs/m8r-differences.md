@@ -1,12 +1,13 @@
 # Where the tools differ from their Madagascar counterparts
 
-Updated 2026-09-26 12:11 MDT
+Updated 2026-10-12 00:02 MDT
 
 For anyone porting a pipeline. Each entry is a deliberate decision,
 recorded here so nothing surprises silently; the reasoning behind
-each is in `docs/phase-2-review.md` sect. 5 and the review that
-ruled on it. Everything not listed here follows the behavior the
-reference binaries show, verified black-box during development.
+each, and the ruling on it, is ADR 0025
+(`docs/adr/0025-reference-departures-recorded.md`). Everything not
+listed here follows the behavior the reference binaries show,
+verified black-box during development.
 
 ## Grammar and defaults
 
@@ -235,7 +236,7 @@ reference binaries show, verified black-box during development.
   orphan problem, and packing is the fix. A shell redirect is a
   named output here, not a pipe.
 - **`GB_DATAPATH`, not `DATAPATH`.** Our tools never read
-  `DATAPATH`. `GB_DATAPATH` is your own scratch root for split
+  `DATAPATH`. `GB_DATAPATH` is a scratch root of our own for split
   outputs (`/scratch/$USER/gabbro`), and under it the layout mirrors
   the header's own location (`myhome/<rest>/<name>@`, or `<real
   absolute dir>/<name>@`), so a binary names its header, never
@@ -275,7 +276,7 @@ reference binaries show, verified black-box during development.
 - **A derived origin carries no arithmetic noise.** `pad`, `window`,
   and `reverse` snap the origin they compute to 15 significant
   digits, so `0.2 - 20 * 0.004` is stored as `0.12`, not
-  `0.12000000000000001`; what you typed is stored as typed.
+  `0.12000000000000001`; what was typed is stored as typed.
 - `transp` moves each axis whole, label and unit included, where the
   reference can drop a label; `window --squeeze` moves length-1 axes
   behind the others rather than leaving them in place.
