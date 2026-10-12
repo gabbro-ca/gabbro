@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-09-26 15:36 MDT
+Updated 2026-10-12 00:05 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -318,7 +318,8 @@ Format per entry:
 
 ### third_party/pocketfft/
 - source:    pocketfft, the c branch, by Martin Reinecke,
-             Copyright 2004-2019 Max-Planck-Society, 3-clause BSD.
+             Copyright (C) 2010-2019 Max-Planck-Society (the notice
+             in its LICENSE.md, verbatim), 3-clause BSD.
              https://gitlab.mpcdf.mpg.de/mtr/pocketfft, branch master,
              commit 81d171a6d5562e3aaa2c73489b70f564c633ff81
              (2019-05-10); the github mirror mreineck/pocketfft
@@ -538,7 +539,7 @@ tool.toml.
 - `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
 - `tools/deburst/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/deco/`: its header reads `Provenance: original work`; its tool.toml cites Peacock and Treitel (1969); Robinson and Treitel (1980).
-- `tools/detrend/`: its header reads `Provenance: original work`; its tool.toml cites Boor (1978).
+- `tools/detrend/`: its header reads `Provenance: original work`; its tool.toml cites de Boor (1978).
 - `tools/dip/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/dispersion/`: its header reads `Provenance: original work`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
 - `tools/dix/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955).
@@ -561,7 +562,7 @@ tool.toml.
 - `tools/noise/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
 - `tools/offgather/`: its header reads `Provenance: original work`; its tool.toml cites Girard et al. (2024).
 - `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/pickdisp/`: its header reads `Provenance: original work`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957).
+- `tools/pickdisp/`: its header reads `Provenance: original work`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
 - `tools/pickpanel/`: its header reads `Provenance: original work`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018).
 - `tools/psd/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
 - `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
