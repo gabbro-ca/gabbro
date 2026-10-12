@@ -85,6 +85,8 @@ breakpoint in `CFG` after a run fails the matching claim.
 The flow writes [responses.png](responses.png): each filter's
 measured gains (dots) over its theoretical response (line).
 
+<!-- gb:figure responses.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.

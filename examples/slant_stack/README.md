@@ -76,6 +76,8 @@ Moving an event's slope in `CFG` after a run makes its claim fail.
 The flow writes [taup.png](taup.png): the gather on the left, its
 tau-p panel on the right.
 
+<!-- gb:figure taup.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.

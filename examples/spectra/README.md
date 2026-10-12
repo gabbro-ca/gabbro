@@ -89,6 +89,8 @@ noise variance in `CFG` after a run makes the matching claim fail.
 The flow writes [psd.png](psd.png): the density on a log scale, the
 three tones standing over a flat floor.
 
+<!-- gb:figure psd.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.

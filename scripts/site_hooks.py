@@ -22,6 +22,9 @@ read from a tracked file:
   READMEs), published at the site paths mkdocs.yml's extra.gb_pages
   names, and the figures the example flows draw
   (scripts/build_gallery.py), when a gallery has been built;
+- figures inline: a line `<!-- gb:figure name.png -->` in an example
+  page, which GitHub does not render, becomes the figure itself on the
+  site when the gallery holds it, and nothing when it does not;
 - links: a link from a page to a repository file that is not on the
   site is kept as its text, so the site never points at a page that
   does not exist or at a record kept off it;
@@ -46,6 +49,7 @@ LINK_RE  = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(\s+"[^"]*")
 CODE_RE  = re.compile(r'(`+)(?:(?!\1).)+?\1')
 FENCE_RE = re.compile(r'^\s*(```|~~~)')
 URL_RE   = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)
+FIG_RE   = re.compile(r'^\s*<!--\s*gb:figure\s+(\S+\.png)\s*-->\s*$')
 
 ## state shared between the events of one build
 _state = {'extra': {}, 'gallery': None, 'manifest': {}}
@@ -185,6 +189,15 @@ def _rewrite(line, page_src, page_repo, files, pages):
     return LINK_RE.sub(sub, line)
 
 
+def _figure(name, page_src, page_repo, files, pages):
+    '''the image a figure marker stands for, or '' with no gallery.'''
+    repo_target = posixpath.normpath(
+        posixpath.join(posixpath.dirname(page_repo), name))
+    if _site_target(repo_target, files, pages) is None:
+        return ''
+    return _rewrite(f'![{name}]({name})', page_src, page_repo, files, pages)
+
+
 def on_page_markdown(markdown, page, config, files):
     page_repo = _repo_path(page.file)
     _state['manifest'][page.file.dest_uri] = page_repo
@@ -196,6 +209,11 @@ def on_page_markdown(markdown, page, config, files):
         if FENCE_RE.match(line):
             fenced = not fenced
             out.append(line)
+            continue
+        fig = None if fenced else FIG_RE.match(line)
+        if fig:
+            out.append(_figure(fig.group(1), page.file.src_uri, page_repo,
+                               files, pages))
             continue
         out.append(line if fenced else
                    _rewrite(line, page.file.src_uri, page_repo, files, pages))

@@ -88,6 +88,8 @@ claims.
 The flow writes [gain.png](gain.png): the decaying trace, the trace
 after `gain`, and the decaying trace after `agc`.
 
+<!-- gb:figure gain.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.

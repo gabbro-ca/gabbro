@@ -101,6 +101,8 @@ which is how we know each one can.
 The flow writes [shot.png](shot.png): the windowed gather on the left
 and the same window after the bandpass on the right.
 
+<!-- gb:figure shot.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.

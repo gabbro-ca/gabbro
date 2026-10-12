@@ -154,6 +154,8 @@ The flow writes [velan.png](velan.png): the first gather, its
 semblance scan with the picked velocity (line) and the true ones
 (circles), and the gather after moveout correction.
 
+<!-- gb:figure velan.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.

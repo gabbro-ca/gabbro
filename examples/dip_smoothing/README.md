@@ -99,6 +99,8 @@ The flow writes [dip.png](dip.png): the noisy panel, the estimated
 dip, the panel smoothed along the dip, and the panel smoothed across
 traces.
 
+<!-- gb:figure dip.png -->
+
 The figure is not kept in the repository: `gb run` draws it beside
 this page, and the project site shows the one drawn from the commit
 the site was built from.
