@@ -30,13 +30,14 @@
 ## checkout is left alone, since the tutorial runner copies it whole.
 ##
 ## the packages a job names (numpy, zarr, matplotlib, hypothesis) are
-## not pinned: the runners span python 3.9 to 3.12 and one pin would
-## not resolve on all of them. instead every install records what it
-## resolved, in the log and in the step summary where there is one, so
-## a drift between two runs is a line a reviewer can read, not a guess
-## (the 2026-10-10 review, T16).
+## pinned by the constraints file meta/ci-constraints.txt, by python
+## version where the runners' pythons need two pins (the 2026-10-10
+## review, T16; the maintainer's ruling of 2026-10-12); --constraints
+## names another. every install still records what it resolved, in the
+## log and in the step summary where there is one.
 ##
-## usage: scripts/ci_venv.sh [--new] [--dir DIR] [--python EXE] [PKG...]
+## usage: scripts/ci_venv.sh [--new] [--dir DIR] [--python EXE]
+##                           [--constraints FILE] [PKG...]
 
 set -eu
 
@@ -44,12 +45,14 @@ dir=${RUNNER_TEMP:+$RUNNER_TEMP/venv}
 dir=${dir:-.ci-venv}
 new=0
 py=python3
+cons=$(cd "$(dirname "$0")/.." && pwd)/meta/ci-constraints.txt
 
 while [ $# -gt 0 ]; do
     case $1 in
         --new)    new=1;   shift ;;
         --dir)    dir=$2;  shift 2 ;;
         --python) py=$2;   shift 2 ;;
+        --constraints) cons=$2; shift 2 ;;
         --)       shift;   break ;;
         -*)       echo "ci_venv: no option $1" >&2; exit 2 ;;
         *)        break ;;
@@ -78,8 +81,12 @@ else
 fi
 
 if [ $# -gt 0 ]; then
-    "$bin/python3" -m pip install --quiet --disable-pip-version-check "$@"
-    echo "ci_venv: installed $* into $dir"
+    if [ ! -f "$cons" ]; then
+        echo "ci_venv: no constraints file at $cons" >&2
+        exit 1
+    fi
+    "$bin/python3" -m pip install --quiet --disable-pip-version-check -c "$cons" "$@"
+    echo "ci_venv: installed $* into $dir under $cons"
     ## the versions that resolved, for the record
     got=$("$bin/python3" -m pip list --format=freeze --disable-pip-version-check 2>/dev/null \
           | grep -i -E "^($(printf '%s\n' "$@" | sed -e 's/[<>=!~].*//' -e 's/\[.*//' | paste -sd '|' -))==" || true)
