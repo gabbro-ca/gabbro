@@ -17,6 +17,11 @@
 
 name: release gate
 
+## the token reads the checkout and nothing else (the 2026-10-10
+## review, T16).
+permissions:
+  contents: read
+
 on:
   push:
     tags: ['v*']
@@ -26,7 +31,7 @@ jobs:
     name: no temporary files in a tagged release
     runs-on: [self-hosted, Linux, ubuntu24]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
 
       - name: CLAUDE.md is absent (PLAN sect. phase 10)
         run: test ! -e CLAUDE.md

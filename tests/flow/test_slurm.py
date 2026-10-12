@@ -359,7 +359,9 @@ def fresh(root, tag, bv=1):
 
 
 def main():
-    root = Path(tempfile.mkdtemp(prefix='gb-slurm-'))
+    ## resolved, as the engine records paths: macos hands out /var/...
+    ## for a directory that lives under /private/var/...
+    root = Path(tempfile.mkdtemp(prefix='gb-slurm-')).resolve()
     cwd  = os.getcwd()
     try:
         return body(root)

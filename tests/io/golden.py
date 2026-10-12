@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -87,8 +87,13 @@ def main():
                     help='rewrite the baselines from the current gbin')
     ap.add_argument('--reference', default=None,
                     help='compare this binary against the goldens instead')
-    ap.add_argument('--workdir', default='/tmp/rsf-golden')
+    ap.add_argument('--workdir', default=None,
+                    help='where the synthetic files go (default: a fresh '
+                         'temporary directory, never a fixed /tmp path '
+                         'two runs on one machine would share)')
     args = ap.parse_args()
+    if args.workdir is None:
+        args.workdir = tempfile.mkdtemp(prefix='rsf-golden-')
 
     ## absolute, because report() runs it from the corpus directory.
     ## absolute() rather than resolve(): gbin is a symlink onto the

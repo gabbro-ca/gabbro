@@ -731,8 +731,13 @@ def main():
     ap.add_argument('--rsf-io', default=os.environ.get('GB_RSF_IO'),
                     help='directory holding the third reader rsf_io.py; '
                          'local only, outside this tree')
-    ap.add_argument('--workdir', default='/tmp/rsf-crosscheck')
+    ap.add_argument('--workdir', default=None,
+                    help='where the synthetic files go (default: a fresh '
+                         'temporary directory, never a fixed /tmp path '
+                         'two runs on one machine would share)')
     args = ap.parse_args()
+    if args.workdir is None:
+        args.workdir = tempfile.mkdtemp(prefix='rsf-crosscheck-')
 
     if not (Path(args.build) / 'gbin').exists():
         print(f'no tools in {args.build}; run make first', file=sys.stderr)

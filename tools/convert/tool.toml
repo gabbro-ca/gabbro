@@ -86,6 +86,7 @@ expect  = "0:           1.5          1.5          1.5          1.5          1.5"
 title   = "A zarr store carries the cube, its keys, and its history"
 cmd     = "{gb}spike n1=6 n2=2 mag=3 pack=y > z.rsf && {gb}convert from=rsf to=zarr z.rsf z.zarr chunk=3,1 && {gb}convert from=zarr to=rsf z.zarr zb.rsf pack=y && {gb}disfil < zb.rsf | head -1"
 expect  = "0:             3            3            3            3            3"
+needs   = ["zarr"]
 
 [[example]]
 title   = "Dropping trace headers is a choice, not an accident"
