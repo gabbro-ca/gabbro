@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -96,7 +97,23 @@ from .proc import ProcError, ProcExecutor
 
 
 class SlurmError(RuntimeError):
-    pass
+    '''a refusal from the cluster side of the engine, reported as one
+    sentence by gb run: sbatch missing from PATH or failing, a
+    submission outside an allocation under --executor srun, or a job
+    script the site would not take. str(exc) is the sentence; nothing
+    else is carried.'''
+
+
+def _launch(argv, **kw):
+    '''subprocess.run, with a site command that is not on PATH a
+    sentence rather than a traceback (review 2026-10-10, P3): a flow
+    run with --executor slurm on a laptop, or on a cluster node
+    without the client tools, ends in one line naming the command.'''
+    try:
+        return subprocess.run(argv, **kw)
+    except FileNotFoundError:
+        raise SlurmError(f'{argv[0]}: not found on PATH; is this a submit '
+                         f'host?') from None
 
 
 def slurm_job_id():
@@ -479,7 +496,7 @@ class SlurmSubmitExecutor:
             argv.append('--dependency=afterok:' + ':'.join(deps))
         argv += sbatch_options(res)
         argv.append(str(script))
-        p = subprocess.run(argv, capture_output=True, text=True)
+        p = _launch(argv, capture_output=True, text=True)
         if p.returncode != 0:
             raise SlurmError(f'sbatch failed for {script.name}: '
                              f'{p.stderr.strip()}')

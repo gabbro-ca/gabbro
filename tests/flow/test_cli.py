@@ -1170,6 +1170,23 @@ def main():
           'Traceback' not in p.stderr,
           f'exit {p.returncode}: {p.stderr.strip()}')
 
+    ## --executor slurm where no sbatch is on PATH (review 2026-10-10,
+    ## P3): one sentence naming the command, not a traceback. PATH is
+    ## an empty directory so the check holds on a submit host too; the
+    ## launcher finds its interpreter through GB_PYTHON. boom.py always
+    ## has work to submit, since its task a fails every run.
+    nopath = work / 'empty-path'
+    nopath.mkdir(exist_ok=True)
+    env3 = dict(env, PATH=str(nopath), GB_PYTHON=sys.executable)
+    p = subprocess.run([str(gb), 'run', '--executor', 'slurm', '-f',
+                        'boom.py'], cwd=work, env=env3,
+                       capture_output=True, text=True)
+    check('no sbatch on PATH is one sentence',
+          p.returncode == 1 and
+          'sbatch: not found on PATH; is this a submit host?' in p.stderr
+          and 'Traceback' not in p.stderr,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+
     ## a same-size edit inside one second must still be seen. the loader
     ## validates its __pycache__ entry by source mtime and size, so
     ## exec_module here ran the PREVIOUS flow and nothing replanned: a
