@@ -656,7 +656,7 @@ def test_stack(build, work):
               f'shape {got.shape} vs {ref.shape}; max diff '
               f'{np.max(np.abs(got - ref)) if got.shape == ref.shape else "-"}')
     for args, want in [(['op=sum', 'count=live'], 'count=live changes mean, rms, and median only'),
-                       (['count=most'],           'count=most is not all or live')]:
+                       (['count=most'],           'count=most is not one of all or live')]:
         p = run(build, 'stack', *args, src, out=work / 'stk_no.rsf')
         check(f'stack {" ".join(args)} is refused by name',
               p.returncode != 0 and want in p.stderr, p.stderr)
