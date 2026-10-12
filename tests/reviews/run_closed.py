@@ -76,6 +76,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -199,6 +200,11 @@ def main():
               'write their inputs with it: pip install numpy)')
         return 0
 
+    ## the scripts that replay ci steps read RUNNER_TEMP as the runner
+    ## sets it; outside a runner a fresh directory stands in for it.
+    env = dict(os.environ)
+    env.setdefault('RUNNER_TEMP', tempfile.mkdtemp(prefix='gb-runner-temp-'))
+
     todo = [c for c in CLOSED if args.only is None or args.only in c[0]]
     if not todo:
         print(f'no closed review script named like {args.only!r}',
@@ -218,8 +224,8 @@ def main():
         t1 = time.monotonic()
         try:
             p = subprocess.run(argv_for(script, form, build), cwd=ROOT,
-                               env=dict(os.environ), capture_output=True,
-                               text=True, timeout=TIMEOUT)
+                               env=env, capture_output=True, text=True,
+                               timeout=TIMEOUT)
             rc, out = p.returncode, p.stdout + p.stderr
         except subprocess.TimeoutExpired as exc:
             rc  = 124
