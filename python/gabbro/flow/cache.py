@@ -60,16 +60,16 @@ declassifies a header (the phase 3 gate's size-equality ruling).
 import hashlib
 import json
 import os
-import re
 import sqlite3
 import sys
 import time
 from pathlib import Path
 
+from ..header import HEADER_MAX, SEPARATOR, decode, is_header, parse_header
+
 CHUNK     = 1 << 20
-HDR_MAX   = 1 << 20          # GB_HDR_MAX in src/libgb/hdr.h: a header the
+HDR_MAX   = HEADER_MAX       # GB_HDR_MAX in src/libgb/hdr.h: a header the
                              # library reads is a header the key follows
-SEPARATOR = b'\x0c\x0c\x04'  # in=stdin: binary inline after this
 
 
 def digester():
@@ -86,19 +86,6 @@ def _i64(v):
     numbers past 2^63, and the raw value overflows the bind.'''
     return v - (1 << 64) if v >= (1 << 63) else v
 
-_IN_KEY = re.compile(r'''\bin[ \t]*=[ \t]*("[^"]*"|'[^']*'|\S+)''')
-
-## a real header cannot lack its structure: n1, and esize or
-## data_format, must be bound alongside in= before a file is treated
-## as a header (the phase 3 gate's ruling). this kills the
-## coincidental-text false positive. classification tightens on
-## structure only, never on binary state: gating on binary size
-## would let a truncated binary declassify its own header and
-## reopen the hole scenarios a03/a04 closed.
-_N1_KEY  = re.compile(r'\bn1[ \t]*=')
-_FMT_KEY = re.compile(r'\b(esize|data_format)[ \t]*=')
-
-
 def rsf_binary(path):
     '''the binary file an rsf header points at, or None.
 
@@ -114,40 +101,36 @@ def rsf_binary(path):
             head = f.read(HDR_MAX + 1)
     except OSError:
         return None
-    if len(head) > HDR_MAX or SEPARATOR in head:
+    if len(head) > HDR_MAX or SEPARATOR in head or b'\x00' in head:
         return None
-    try:
-        text = head.decode('ascii')
-    except UnicodeDecodeError:
+    ## the reader's grammar and the reader's decoding (gabbro.header):
+    ## a key binds only as the first token of a line, and a non-ascii
+    ## byte in a unit or a label is a character, not a reason to leave
+    ## the binary out of the key (review 2026-10-10, P1 and P2). the
+    ## structural test is is_header: an axis, esize or data_format,
+    ## and in=, so a coincidental in= in prose classifies nothing, and
+    ## binary state never declassifies a header (the phase 3 gate's
+    ## size-equality ruling).
+    hdr = parse_header(decode(head))
+    if not is_header(hdr):
         return None
-    if not all(c.isprintable() or c in '\n\r\t' for c in text):
-        return None
-    if not (_N1_KEY.search(text) and _FMT_KEY.search(text)):
-        return None
-    val = in_value(text)
-    if val is None or val == 'stdin' or val == '':
+    val = hdr['in']
+    if val == 'stdin' or val == '':
         return None
     q = Path(val)
     return q if q.is_absolute() else p.parent / q
 
 
-def in_value(text):
-    '''the in= binding of a header's text, unquoted, or None when it
-    binds none: anywhere on a line, double- or single-quoted or bare,
-    the last binding winning as history accumulates. the one parser
-    for the key (rsf_binary) and for gb orphans (datapath), so the
-    two never disagree about which binary a header names (review
-    2026-09-26, 1.5).'''
-    hits = _IN_KEY.findall(text)
-    if not hits:
-        return None
-    val = hits[-1]
-    if val[:1] in ('"', "'") and val[-1:] == val[:1]:
-        val = val[1:-1]
-    return val
-
-
 class Cache:
+    '''the content cache behind a flow: one sqlite file holding the
+    stat fingerprints and content digests of every file the engine
+    has looked at, the record of every task by its key, and the last
+    key each output was built with. content_hash() and file_digest()
+    are the tiers described above; get_task(), put_task() and
+    get_recent() are the task record; absorb_pending() folds in what
+    cluster workers wrote beside it. public attributes: path (the
+    sqlite file) and conn (its connection).'''
+
     def __init__(self, path):
         self.path = str(path)
         try:

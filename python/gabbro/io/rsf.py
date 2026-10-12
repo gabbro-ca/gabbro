@@ -62,15 +62,18 @@ from pathlib import Path
 
 import numpy as np
 
-SEPARATOR  = b'\x0c\x0c\x04'
-MAX_DIM    = 9
-HEADER_MAX = 1 << 20        # [bytes] GB_HDR_MAX, the C reader's buffer
-KEY_MAX    = 256            # [chars] a longer key is prose to the C reader
+from ..header import (HEADER_MAX, KEY_MAX, MAX_DIM, SEPARATOR, RsfError,
+                      decode, parse_header)
+
 INT_MAX    = 1 << 31        # the C reader's int; a count past it is refused
 INT64_MAX  = (1 << 63) - 1  # the C reader's int64_t; a shape past it is refused
+_INT       = re.compile(r'-?[0-9]+')
+_KEY_NAME  = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')   # a key as the grammar binds it
+_AXIS_KEY  = re.compile(r'n([1-9][0-9]*)')
 
 ## data_format to a numpy dtype. '=' is host order, which is what
-## native_ means; '>' is big-endian, which is what xdr_ means.
+## native_ means; '>' is big-endian, which is what xdr_ means. the six
+## formats here are the six the C reader takes (src/libgb/file.c).
 DTYPES = {
     'native_float':   np.dtype('=f4'),
     'native_int':     np.dtype('=i4'),
@@ -80,36 +83,9 @@ DTYPES = {
     'ascii_float':    np.dtype('=f4'),   # nominal; the binary is text
 }
 
-## the C grammar (src/libgb/hdr.c), mirrored: a key is a run of key
-## characters less any leading digits, starting where no key character
-## precedes it; blanks may sit around the "="; a value is a quoted body
-## or a bare run to the next C-locale whitespace. the lookbehind is
-## what keeps the scan linear: no position inside a word can start a
-## key, so a prose word costs one pass, not one pass per character.
-_TOKEN = re.compile(r'''
-    (?<![A-Za-z0-9_]) [0-9]*
-    ([A-Za-z_][A-Za-z0-9_]*)        # key
-    [ \t]*=[ \t]*
-    ( "(?:[^"\\]|\\.)*"
-    | '(?:[^'\\]|\\.)*'
-    | [^ \t\n\v\f\r]+ )
-''', re.VERBOSE)
-_INT = re.compile(r'-?[0-9]+')
-
-## a line binds only when its first non-blank character opens a
-## key= token, as src/libgb/hdr.c classifies it: a line that opens
-## with prose and carries tokens later is another program's command
-## line, kept as history and bound to nothing, and a '# ' line is
-## gabbro's own stamp (docs/specs/rsf-v1.md).
-_KEY_AT = re.compile(r'[A-Za-z_][A-Za-z0-9_]*[ \t]*=')
-
 
 class RsfLayoutWarning(UserWarning):
     '''binary='beside' was asked for; filter this to silence it.'''
-
-
-class RsfError(Exception):
-    pass
 
 
 @dataclass(frozen=True)
@@ -119,60 +95,6 @@ class Axis:
     o:     float = 0.0
     label: str   = None
     unit:  str   = None
-
-
-def _unescape(body, quote):
-    out, i = [], 0
-    while i < len(body):
-        if body[i] == '\\' and i + 1 < len(body) and body[i + 1] in ('\\', quote):
-            out.append(body[i + 1])
-            i += 2
-        else:
-            out.append(body[i])
-            i += 1
-    return ''.join(out)
-
-
-def parse_header(text):
-    '''key/value bindings, last assignment winning.
-
-    A header is both metadata and a provenance log: each tool appends
-    its command line, so a key may be assigned many times and the final
-    binding is the effective one. Prose that parses as nothing is
-    skipped rather than rejected. Matched one line at a time, so an
-    unterminated quote spoils at most its own line; a line ends at a
-    newline and nothing else, as in the C reader, so a form feed or a
-    carriage return inside a quoted value stays inside it. A NUL byte
-    is refused by name: a header is text, and the C reader's strings
-    would cut the token there.
-    '''
-    at = text.find('\x00')
-    if at >= 0:
-        raise RsfError(f'header holds a NUL byte at offset {at}; a header '
-                       f'is text')
-    out = {}
-    for line in text.split('\n'):
-        lead = line.lstrip(' \t')
-        if lead.startswith('# ') or not _KEY_AT.match(lead):
-            continue
-        for key, raw in _TOKEN.findall(line):
-            if len(key) >= KEY_MAX:
-                continue
-            if raw[:1] in ('"', "'") and raw[-1:] == raw[:1] and len(raw) >= 2:
-                out[key] = _unescape(raw[1:-1], raw[0])
-            else:
-                out[key] = raw
-    return out
-
-
-def _decode(raw):
-    '''header bytes as text: UTF-8, which is what both gabbro writers
-    emit, with latin-1 as the fallback so a byte from an older tool
-    reads as one character rather than as a refusal.'''
-    try:
-        return raw.decode('utf-8')
-    except UnicodeDecodeError:
-        return raw.decode('latin-1')
 
 
 def _read_header(path):
@@ -191,10 +113,10 @@ def _read_header(path):
             idx   = raw.find(SEPARATOR, start)
             if idx >= 0:
                 _cap_guard(path, raw, idx + sep)
-                return _decode(bytes(raw[:idx])), idx + sep
+                return decode(bytes(raw[:idx])), idx + sep
             if not chunk:
                 _cap_guard(path, raw, None)
-                return _decode(bytes(raw)), None
+                return decode(bytes(raw)), None
             if len(raw) > HEADER_MAX:
                 raise RsfError(f'{path}: the header runs past {HEADER_MAX} '
                                f'bytes, the 1 MiB cap the readers share')
@@ -232,6 +154,16 @@ def _num(text, default):
 
 
 class RsfFile:
+    '''an rsf file opened for reading: the header parsed now, the
+    binary mapped read-only on first use. public attributes: path,
+    header (every binding, last assignment winning), history (the
+    "# " stamp lines), data_format and dtype, esize, axes (a tuple of
+    Axis in on-disk order, axis 1 first), rsf_shape (n1, n2, ...),
+    shape (numpy order, reversed), size, ndim, binary_path and
+    binary_offset (where the bytes are), and array (the memmap, or
+    the parsed values of an ascii_float file). indexing the file
+    indexes the array; a with block closes the map.'''
+
     def __init__(self, path):
         self.path = Path(path)
         text, inline = _read_header(self.path)
@@ -240,7 +172,9 @@ class RsfFile:
         self._text = text
         self.data_format = self.header.get('data_format', 'native_float')
         if self.data_format not in DTYPES:
-            raise RsfError(f'unsupported data_format {self.data_format!r}')
+            raise RsfError(f'{path}: unsupported data_format '
+                           f'{self.data_format!r}; the formats both readers '
+                           f'take are ' + ', '.join(DTYPES))
         self.dtype = DTYPES[self.data_format]
 
         ndim = 0
@@ -254,6 +188,13 @@ class RsfFile:
             ndim = i
         if ndim == 0:
             raise RsfError(f'{path}: header declares no axes')
+        past = sorted(int(m.group(1)) for m in map(_AXIS_KEY.fullmatch,
+                                                   self.header)
+                      if m and int(m.group(1)) > MAX_DIM)
+        if past:
+            warnings.warn(f'{path}: n{past[0]} is past the {MAX_DIM}-axis '
+                          f'limit and is ignored, as the C reader ignores '
+                          f'it', stacklevel=3)
 
         self.axes = tuple(
             Axis(n=int(self.header.get(f'n{i}', 1)),
@@ -496,6 +437,16 @@ def create(path, axes, dtype='float32', data_format=None, keys=None,
 
 
 class RsfWriter:
+    '''an rsf file being written, from rsf.create(): the header is
+    composed, the binary mapped writable under a temporary name, and
+    close() moves both into place. public attributes: path (the
+    header, or the one packed file), binary (the binary's final path,
+    None when packed), in_val (what in= says), axes, shape (numpy
+    order), data_format and dtype, keys (the free bindings), history
+    (the stamp lines), and array (the map to fill; indexing the
+    writer assigns into it). used as a with block, a body that raises
+    discards everything the writer made.'''
+
     def __init__(self, path, axes, dtype, data_format, keys,
                  pack=None, binary=None, history=None):
         self.history = ([history] if isinstance(history, str)
@@ -512,16 +463,34 @@ class RsfWriter:
                     data_format = name
                     break
             else:
-                raise RsfError(f'no data_format for dtype {dt}')
+                raise RsfError(f'no data_format for dtype {dt}; this writer '
+                               f'takes ' + ', '.join(
+                                   f'{k} ({v.name})' for k, v in DTYPES.items()
+                                   if k != 'ascii_float')
+                               + ', the widths the C reader takes')
         if data_format == 'ascii_float':
             raise RsfError("data_format='ascii_float' has no fixed element "
                            "width and this writer maps a binary; write a "
                            "binary format and run dd data_format=ascii_float")
         if data_format not in DTYPES:
-            raise RsfError(f'unsupported data_format {data_format!r}')
+            raise RsfError(f'unsupported data_format {data_format!r}; the '
+                           f'formats are ' + ', '.join(DTYPES))
         self.data_format = data_format
         self.dtype = DTYPES[data_format]
         self.keys  = dict(keys or {})
+        ## a key the grammar would not read back as written is refused
+        ## here rather than written and lost (review 2026-10-10, P9).
+        for k in self.keys:
+            if not _KEY_NAME.fullmatch(str(k)) or len(str(k)) >= KEY_MAX:
+                raise RsfError(f'key {k!r} is not a header key: a key is '
+                               f'letters, digits and underscores, not '
+                               f'opening with a digit, under {KEY_MAX} '
+                               f'characters; written as is it would be '
+                               f'lost on read')
+        if len(self.axes) > MAX_DIM:
+            raise RsfError(f'{len(self.axes)} axes; the format holds at '
+                           f'most {MAX_DIM} (n1..n{MAX_DIM}), and a reader '
+                           f'ignores the rest')
 
         for i, a in enumerate(self.axes, start=1):
             if a.n <= 0:
@@ -561,21 +530,30 @@ class RsfWriter:
                               stacklevel=3)
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._write_header()
+        ## written under temporary names beside their targets and
+        ## renamed into place by close(), the binary first (review
+        ## 2026-10-10, P11): a reader never meets a healthy header
+        ## over a binary still being filled, and a writer killed
+        ## between the two leaves only .tmp files behind.
+        tag = f'.{os.getpid()}.tmp'
+        self._tmp_hdr = self.path.with_name(self.path.name + tag)
+        self._tmp_bin = (None if self.binary is None
+                         else self.binary.with_name(self.binary.name + tag))
+        self._write_header(self._tmp_hdr)
         nbytes = int(np.prod(self.shape)) * self.dtype.itemsize
         if self.binary is None:
             ## packed: the header text, a blank line, the separator,
             ## then the binary, exactly the bytes a tool writes to a
             ## pipe. the file is sized first so the map can be r+.
-            with builtins.open(self.path, 'ab') as f:
+            with builtins.open(self._tmp_hdr, 'ab') as f:
                 f.write(b'\n' + SEPARATOR)
                 off = f.tell()
-            with builtins.open(self.path, 'r+b') as f:
+            with builtins.open(self._tmp_hdr, 'r+b') as f:
                 f.truncate(off + nbytes)
-            self._array = np.memmap(self.path, dtype=self.dtype, mode='r+',
-                                    offset=off, shape=self.shape)
+            self._array = np.memmap(self._tmp_hdr, dtype=self.dtype,
+                                    mode='r+', offset=off, shape=self.shape)
         else:
-            self._array = np.memmap(self.binary, dtype=self.dtype,
+            self._array = np.memmap(self._tmp_bin, dtype=self.dtype,
                                     mode='w+', shape=self.shape)
 
     @property
@@ -589,7 +567,7 @@ class RsfWriter:
     def __setitem__(self, key, value):
         self._array[key] = value
 
-    def _write_header(self):
+    def _write_header(self, target):
         out = []
         ## history prose first, then free keys, shape last: later
         ## assignments win, so the declared shape cannot be shadowed
@@ -612,20 +590,26 @@ class RsfWriter:
         out.append(f'esize={self.dtype.itemsize}')
         out.append(f'data_format={_quote(self.data_format)}')
         out.append(f'in={_quote(self.in_val)}')
-        self.path.write_text('\n'.join(out) + '\n', encoding='utf-8')
+        target.write_text('\n'.join(out) + '\n', encoding='utf-8')
 
     def close(self):
+        '''flush the map and move the files into place: the binary,
+        then the header, so the header is never seen first.'''
         if self._array is not None:
             self._array.flush()
             self._array = None
+            if self._tmp_bin is not None:
+                os.replace(self._tmp_bin, self.binary)
+            os.replace(self._tmp_hdr, self.path)
 
     def discard(self):
         '''drop what this writer made, the header and a binary of its
-        own: a block that failed must not leave a full-size file of
-        zeros under a healthy header, which a reader takes for data
-        (the C tools' gb_discard).'''
+        own, under their temporary names and their final ones: a
+        block that failed must not leave a full-size file of zeros
+        under a healthy header, which a reader takes for data (the C
+        tools' gb_discard).'''
         self._array = None
-        for p in (self.path, self.binary):
+        for p in (self._tmp_hdr, self._tmp_bin, self.path, self.binary):
             if p is not None:
                 Path(p).unlink(missing_ok=True)
 

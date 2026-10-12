@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -82,7 +83,7 @@ def parse_args(argv):
     (gabbro.cliargs); an unknown option is refused here too, since
     this module also runs on its own.'''
     return cliargs.parse_args(argv, bools=BOOL_PARAMS, known=VALUE_PARAMS,
-                              fail=fail)
+                              fail=fail, doc=__doc__)
 
 
 def truthy(val, name):

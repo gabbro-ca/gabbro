@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -60,7 +61,7 @@ def fail(msg):
 def parse_args(argv):
     '''the C front end's grammar, bound once for every python tool
     (gabbro.cliargs); the tool has no bool parameters of its own.'''
-    return cliargs.parse_args(argv, fail=fail)
+    return cliargs.parse_args(argv, fail=fail, doc=__doc__)
 
 
 def getf(opt, name, default=None):

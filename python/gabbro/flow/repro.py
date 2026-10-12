@@ -66,6 +66,7 @@ from pathlib import Path
 
 from .. import datapath
 from . import keys
+from ..header import MAX_DIM, decode, parse_header
 from .cache import HDR_MAX, SEPARATOR, Cache, digester, rsf_binary
 from .graph import normpath
 from .proc import output_files
@@ -562,13 +563,11 @@ def _packed(path):
             head = f.read(HDR_MAX + len(SEPARATOR))
     except OSError:
         return False
-    if SEPARATOR not in head:
+    text = head.split(SEPARATOR, 1)[0]
+    if SEPARATOR not in head or b'\x00' in text:
         return False
-    try:
-        text = head.split(SEPARATOR, 1)[0].decode('ascii')
-    except UnicodeDecodeError:
-        return False
-    return re.search(r'\bn1[ \t]*=', text) is not None
+    return any(f'n{i}' in parse_header(decode(text))
+               for i in range(1, MAX_DIM + 1))
 
 
 def _file_digest(path):

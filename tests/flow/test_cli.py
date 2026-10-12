@@ -161,15 +161,23 @@ def build(f):
 ## a python action that raises, beside an independent chain that
 ## finishes: the pool records what completed and names the failure.
 BOOMFLOW = '''\
+import os
 import time
 from pathlib import Path
 from gabbro.flow import Task
 
 def ok(inputs, output, params):
-    time.sleep(0.3)
+    ## in flight until the failure has happened: a marks it on disk
+    ## before raising, so c is still running when the pool stops
+    ## admitting, whatever the machine's speed
+    for _ in range(500):
+        if os.path.exists('a.failed'):
+            break
+        time.sleep(0.01)
     Path(output).write_text('ok')
 
 def bad(inputs, output, params):
+    Path('a.failed').write_text('')
     raise RuntimeError('boom')
 
 def build(f):
@@ -1169,6 +1177,44 @@ def main():
           p.returncode != 0 and 'absent.py' in p.stderr and
           'Traceback' not in p.stderr,
           f'exit {p.returncode}: {p.stderr.strip()}')
+
+    ## --executor slurm where no sbatch is on PATH (review 2026-10-10,
+    ## P3): one sentence naming the command, not a traceback. PATH is
+    ## an empty directory so the check holds on a submit host too; the
+    ## launcher finds its interpreter through GB_PYTHON. boom.py always
+    ## has work to submit, since its task a fails every run.
+    nopath = work / 'empty-path'
+    nopath.mkdir(exist_ok=True)
+    env3 = dict(env, PATH=str(nopath), GB_PYTHON=sys.executable)
+    p = subprocess.run([str(gb), 'run', '--executor', 'slurm', '-f',
+                        'boom.py'], cwd=work, env=env3,
+                       capture_output=True, text=True)
+    check('no sbatch on PATH is one sentence',
+          p.returncode == 1 and
+          'sbatch: not found on PATH; is this a submit host?' in p.stderr
+          and 'Traceback' not in p.stderr,
+          f'exit {p.returncode}: {p.stderr.strip()}')
+
+    ## a flow file that does not compile, or whose build(f) raises
+    ## something of its own, is reported as path:line: what (review
+    ## 2026-10-10, P6); --traceback after the verb keeps the trace.
+    (work / 'broken.py').write_text('from gabbro.flow import Task\n'
+                                    'def build(f)\n    pass\n')
+    p = run('plan', '-f', 'broken.py', expect=1)
+    check('a flow that does not compile names its line',
+          'broken.py:2: SyntaxError' in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
+    (work / 'raises.py').write_text('from gabbro.flow import Task\n'
+                                    'def build(f):\n'
+                                    '    raise KeyError("station")\n')
+    p = run('plan', '-f', 'raises.py', expect=1)
+    check('a build that raises names its line',
+          "raises.py:3: KeyError: 'station'" in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
+    p = run('plan', '-f', 'raises.py', '--traceback', expect=1)
+    check('--traceback keeps the full trace',
+          'Traceback' in p.stderr and "KeyError: 'station'" in p.stderr,
+          p.stderr)
 
     ## a same-size edit inside one second must still be seen. the loader
     ## validates its __pycache__ entry by source mtime and size, so

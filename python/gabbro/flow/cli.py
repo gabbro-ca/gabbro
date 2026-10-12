@@ -128,7 +128,37 @@ def _watch_tree(root):
     importlib.invalidate_caches()
 
 
-def load_flow(file, workdir):
+def _where(exc, path):
+    '''(file, line) of the innermost frame of exc that lies in the
+    flow file, or of the frame it was raised from when none does: the
+    place a user opens the editor at.'''
+    if isinstance(exc, SyntaxError) and exc.lineno is not None:
+        return exc.filename or str(path), exc.lineno
+    tb   = exc.__traceback__
+    hit  = None
+    last = (str(path), 0)
+    while tb is not None:
+        last = (tb.tb_frame.f_code.co_filename, tb.tb_lineno)
+        if last[0] == str(path):
+            hit = last
+        tb = tb.tb_next
+    return hit or last
+
+
+def _flow_failed(exc, path, traceback):
+    '''a flow file that does not compile, or whose build(f) raises
+    something of its own: one sentence, path:line: what, unless
+    --traceback asked for the full trace (review 2026-10-10, P6).'''
+    if traceback:
+        raise exc
+    file, line = _where(exc, path)
+    msg = exc.msg if isinstance(exc, SyntaxError) else str(exc)
+    raise SystemExit(f'{file}:{line}: {type(exc).__name__}: {msg}'
+                     f' (--traceback after the verb shows the full trace)'
+                     ) from None
+
+
+def load_flow(file, workdir, traceback=False):
     path = Path(file)
     if not path.exists():
         raise SystemExit(f'no flow file at {path}. a flow is a python '
@@ -153,7 +183,10 @@ def load_flow(file, workdir):
     ## _FlowTreeFinder.
     src = spec.loader.get_source('gb_flowfile')
     _pin_source(path, src)
-    exec(compile(src, str(path), 'exec'), mod.__dict__)
+    try:
+        exec(compile(src, str(path), 'exec'), mod.__dict__)
+    except Exception as exc:                                  # noqa: BLE001
+        _flow_failed(exc, path, traceback)
     build = getattr(mod, 'build', None)
     if not callable(build):
         raise SystemExit(f'{path} defines no build(f) function')
@@ -166,6 +199,8 @@ def load_flow(file, workdir):
         ## a mistake in the flow's own description: a clear sentence,
         ## not a traceback.
         raise SystemExit(f'{path}: {exc}') from None
+    except Exception as exc:                                  # noqa: BLE001
+        _flow_failed(exc, path, traceback)
     if not flow.tasks:
         raise SystemExit(f'{path}: build(f) added no tasks')
     return flow
@@ -270,11 +305,12 @@ def _run(flow, args):
     ## (ADR 0020) and where it came from.
     if args.jobs:
         jobs = max(1, args.jobs)
-        print(f'local pool: {jobs} cpus (--jobs)')
+        print(f'local pool: {jobs} cpus (--jobs)', flush=True)
     else:
         jobs = local_budget()
         print(f'local pool: {jobs} cpus ({node_cpus()} usable here, '
-              f'less {DRIVER_CPUS} for the driver); --jobs N overrides')
+              f'less {DRIVER_CPUS} for the driver); --jobs N overrides',
+              flush=True)
     try:
         done = flow.run(verify=args.verify,
                         executor=DispatchExecutor(flow, jobs=jobs,
@@ -766,11 +802,17 @@ def main(argv=None):
                        help='the first fingerprint of a trusted '
                             'input: a read of its content, or its '
                             'stat alone (default: content)')
+        p.add_argument('--traceback', action='store_true',
+                       help='show the full python traceback when the '
+                            'flow file fails to load, instead of one '
+                            'line naming the place')
 
     p = sub.add_parser('plan', help='what would run, and why')
     common(p)
     g = p.add_mutually_exclusive_group()
-    g.add_argument('--json', action='store_true')
+    g.add_argument('--json', action='store_true',
+                   help='one record per task on stdout: task, output, '
+                        'rebuild, reason')
     g.add_argument('--tree', action='store_true',
                    help='ascii DAG, rebuild cause on each line')
     g.add_argument('--boxy', action='store_true',
@@ -810,7 +852,9 @@ def main(argv=None):
     p = sub.add_parser('status', help='what the queue and the cache say '
                                       'about every task')
     common(p)
-    p.add_argument('--json', action='store_true')
+    p.add_argument('--json', action='store_true',
+                   help='one record per task on stdout: state, jobid, '
+                        'elapsed, max_rss_mb, node, detail')
     p.set_defaults(fn=cmd_status)
 
     p = sub.add_parser('cancel', help='scancel the last submission, or '
@@ -860,7 +904,9 @@ def main(argv=None):
     p.add_argument('--yes', action='store_true',
                    help='with --remove: delete what it lists, and only '
                         'that')
-    p.add_argument('--json', action='store_true')
+    p.add_argument('--json', action='store_true',
+                   help='one record per binary on stdout: binary, '
+                        'header, status, bytes')
     p.set_defaults(fn=cmd_orphans)
 
     p = sub.add_parser('repro', help='rerun the flow in a scratch tree and '
@@ -894,7 +940,7 @@ def main(argv=None):
         return cmd_lineage(args)
     if args.verb == 'orphans':
         return cmd_orphans(args)
-    flow = load_flow(args.file, args.workdir)
+    flow = load_flow(args.file, args.workdir, traceback=args.traceback)
     ## the same trust set f.fetch fills, so the two stories agree.
     into = flow.trusted_stat if args.trust_by == 'stat' else flow.trusted
     ## each hit in every spelling a task may give it: ./raw.rsf,

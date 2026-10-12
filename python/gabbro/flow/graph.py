@@ -161,14 +161,6 @@ def _is_code(val):
             or inspect.ismethod(val))
 
 
-def _in_tree(file, root):
-    '''whether a source file lies in the flow's own tree.'''
-    if not file:
-        return False
-    fp = Path(file).resolve()
-    return fp.parent == root or root in fp.parents
-
-
 ## the environment, which the identity walk names and never follows
 ## (review 2026-09-26, E8): an installed package sits under a
 ## site-packages or dist-packages directory, a virtualenv's included;
@@ -631,6 +623,18 @@ class Task:
 
 
 class Flow:
+    '''a flow: the tasks of one project, their tools, and the content
+    cache that decides what reruns. build(f) in a flow file fills one
+    through tool(), add(), run() (the pipeline form), map() and
+    fetch(); plan(), why(), stale() and run() then answer against the
+    cache. public attributes: workdir (the .gabbro directory), cache
+    (the Cache in it), tasks (in declaration order), by_name and
+    by_out (task lookups by name and by output path), tools (name to
+    ToolInfo), env and allowlist (what a task key may notice of the
+    environment), resources (the default Resources), pack (the
+    default output layout), trusted and trusted_stat (inputs hashed
+    once), results (named result sets), engine_version.'''
+
     def __init__(self, workdir, env=None, allowlist=(),
                  engine_version=keys.ENGINE_VERSION):
         self.workdir = Path(workdir)
