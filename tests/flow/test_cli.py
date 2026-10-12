@@ -1187,6 +1187,27 @@ def main():
           and 'Traceback' not in p.stderr,
           f'exit {p.returncode}: {p.stderr.strip()}')
 
+    ## a flow file that does not compile, or whose build(f) raises
+    ## something of its own, is reported as path:line: what (review
+    ## 2026-10-10, P6); --traceback after the verb keeps the trace.
+    (work / 'broken.py').write_text('from gabbro.flow import Task\n'
+                                    'def build(f)\n    pass\n')
+    p = run('plan', '-f', 'broken.py', expect=1)
+    check('a flow that does not compile names its line',
+          'broken.py:2: SyntaxError' in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
+    (work / 'raises.py').write_text('from gabbro.flow import Task\n'
+                                    'def build(f):\n'
+                                    '    raise KeyError("station")\n')
+    p = run('plan', '-f', 'raises.py', expect=1)
+    check('a build that raises names its line',
+          "raises.py:3: KeyError: 'station'" in p.stderr
+          and 'Traceback' not in p.stderr, p.stderr)
+    p = run('plan', '-f', 'raises.py', '--traceback', expect=1)
+    check('--traceback keeps the full trace',
+          'Traceback' in p.stderr and "KeyError: 'station'" in p.stderr,
+          p.stderr)
+
     ## a same-size edit inside one second must still be seen. the loader
     ## validates its __pycache__ entry by source mtime and size, so
     ## exec_module here ran the PREVIOUS flow and nothing replanned: a
