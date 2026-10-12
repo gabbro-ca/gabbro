@@ -63,9 +63,9 @@ test venv):
 
 Three tools2 scripts drive the tools through GNU `timeout`, which
 macOS does not ship; they are skipped out loud where it is absent
-and run on every linux leg. Two boundary scripts need zarr and one
-needs matplotlib, the optional extras; those skip out loud as the
-zarr and plot suites do. The whole suite skips out loud without
+and run on every linux leg. Two boundary scripts need zarr, one
+needs matplotlib, and one reads ci.yml with pyyaml; those skip out
+loud, as the zarr and plot suites do, where the module is absent. The whole suite skips out loud without
 numpy, as every other suite needing it does.
 
     tests/reviews/run_closed.py --build build-make [--only NAME]
@@ -92,8 +92,7 @@ TIMEOUT = 600           # [s] one script
 ## scripts), and 'sh' runs the script with sh instead of python.
 ## needs names the optional python modules or commands a script
 ## cannot run without; it is skipped out loud when one is absent.
-ROOT_ONLY  = ('c01_mutant_step_any_failure', 'c02_docs_only_push_skips_codegen_check',
-              'c05_pip_into_runner_site', 'd01_cmake_install_no_links',
+ROOT_ONLY  = ('c02_docs_only_push_skips_codegen_check', 'c05_pip_into_runner_site', 'd01_cmake_install_no_links',
               'd04_cla_drafted_claim', 'd05_parity_marker_claim',
               'f10_su_endian_tie_list', 'f15_py_regex_quadratic',
               'g01_no_m8r_blind_spots', 'g02_provenance_second_line',
@@ -142,7 +141,8 @@ TOOLS2_TIMEOUT = ('u01_nan_axis_crash', 'u02_zero_axis_sigfpe', 'u08_smooth_rect
 CLOSED = (
     [(f'boundary/{s}.py', 'root', ()) for s in ROOT_ONLY]
     + [(f'boundary/{s}.py', 'build', ()) for s in BUILD_ONLY]
-    + [('boundary/f07_zarr_missing_chunk_silent.py', 'build', ('zarr',)),
+    + [('boundary/c01_mutant_step_any_failure.py',   'root',  ('yaml',)),
+       ('boundary/f07_zarr_missing_chunk_silent.py', 'build', ('zarr',)),
        ('boundary/f08_zarr_foreign_traceback.py',    'build', ('zarr',)),
        ('boundary/f09_plot_nan_clip.py',             'root',  ('matplotlib',))]
     + [(f'engine/{s}.py', 'pos', ()) for s in ENGINE]
