@@ -2502,7 +2502,7 @@ static const gb_example examples_psd[] = {
       "n1=5           d1=0.25        o1=0          label1=\"Frequency\" unit1=\"Hz\"", 0 },
     { "A taper must be hann or none",
       "" GB_CLI_PREFIX "spike n1=8 | " GB_CLI_PREFIX "psd taper=tukey",
-      "psd: taper=tukey is not hann or none", 1 },
+      "psd: taper=tukey is not one of hann or none", 1 },
 };
 static const char *const refs_psd[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",

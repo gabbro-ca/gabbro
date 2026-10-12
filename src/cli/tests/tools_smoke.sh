@@ -1475,7 +1475,7 @@ fi
 check "an enum value outside its choices is refused by name" "1" \
     "$("$GB"add mode=sub "$WORK/a.rsf" "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'mode=sub is not one of add, mul, or div')"
 check "a two-valued enum says 'or' once" "1" \
-    "$("$GB"sort order=up < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'order=up is not one of desc, or asc')"
+    "$("$GB"sort order=up < "$WORK/a.rsf" 2>&1 >/dev/null | grep -c 'order=up is not one of desc or asc')"
 check "an enum value inside its choices passes" "0" \
     "$("$GB"sort order=asc < "$WORK/a.rsf" >/dev/null 2>&1; echo $?)"
 check "describe lists the choices" "1" \

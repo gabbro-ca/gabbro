@@ -204,16 +204,18 @@ static int choice_ok(const char *choices, const char *val)
     }
 }
 
-/* the same list as prose, "a, b, or c", for a refusal. */
+/* the same list as prose, "a or b" and "a, b, or c", for a refusal. */
 static void choice_list(const char *choices, char *buf, size_t cap)
 {
     size_t len = 0;
+    int    two = strchr(choices, ',') != NULL &&
+                 strchr(strchr(choices, ',') + 1, ',') == NULL;
 
     buf[0] = '\0';
     for (;;) {
         const char *c    = strchr(choices, ',');
         size_t      n    = (c != NULL) ? (size_t)(c - choices) : strlen(choices);
-        const char *join = (choices == buf) ? "" : (c != NULL ? ", " : ", or ");
+        const char *join = (c != NULL) ? ", " : (two ? " or " : ", or ");
 
         if (len > 0)
             len += (size_t)snprintf(buf + len, cap > len ? cap - len : 0,

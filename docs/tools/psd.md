@@ -79,7 +79,7 @@ gbspike n1=8 | gbpsd taper=tukey
 refuses with:
 
 ```
-psd: taper=tukey is not hann or none
+psd: taper=tukey is not one of hann or none
 ```
 
 ## References
