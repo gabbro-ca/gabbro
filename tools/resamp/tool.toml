@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -68,13 +69,13 @@ refuses = true
 name = "d1"
 type = "float"
 default = "none"
-doc  = "the output sampling interval; must be given and positive"
+doc  = "the output sampling interval, in axis-1 units; must be given and positive"
 
 [[param]]
 name = "o1"
 type = "float"
 default = "the input's o1"
-doc  = "the output origin; must lie inside the input's span"
+doc  = "the output origin, in axis-1 units; must lie inside the input's span"
 
 [[param]]
 name = "n1"

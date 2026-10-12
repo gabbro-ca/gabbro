@@ -50,8 +50,8 @@ memory. Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `flo=` | float | none | low corner: cut below it; the response is 1/sqrt(2) there |
-| `fhi=` | float | none | high corner: cut above it; must sit below the Nyquist 1/(2 d1) |
+| `flo=` | float | none | low corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut below it; the response is 1/sqrt(2) there |
+| `fhi=` | float | none | high corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut above it; must sit below the Nyquist 1/(2 d1) |
 | `nlo=` | int | 4 | order of the low cut; steeper is closer to a wall |
 | `nhi=` | int | 4 | order of the high cut |
 | `pad=` | bool | false | zero-pad each trace to a fast length at least n plus the filter's effective length and trim back: the linear convolution, where the default is circular |

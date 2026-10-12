@@ -33,11 +33,11 @@ else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `t0=` | float | 0 | the mute time at x = x0 |
+| `t0=` | float | 0 | the mute time at x = x0, in axis-1 units |
 | `slope=` | float | 0 | the line's slope in time per offset unit; v0= says the same as a velocity |
 | `v0=` | float | none | the line's slope as a velocity, slope = 1/v0; not with slope= |
-| `x0=` | float | 0 | the offset the line is centred on; the line uses &#124;x - x0&#124; |
-| `tlen=` | float | 0 | linear taper length in time past the line; 0 cuts sharp |
+| `x0=` | float | 0 | the offset the line is centred on, in axis-2 units; the line uses &#124;x - x0&#124; |
+| `tlen=` | float | 0 | linear taper length past the line, in axis-1 units; 0 cuts sharp |
 | `inner=` | bool | false | zero after the line instead of before it |
 
 ## Examples

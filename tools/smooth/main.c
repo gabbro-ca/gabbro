@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -20,7 +20,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
- * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+ * Provenance: original work.
  */
 #include <stdio.h>
 #include <stdlib.h>

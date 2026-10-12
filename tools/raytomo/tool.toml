@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -104,6 +105,8 @@ references = [
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
     "Boschi, L., and Dziewonski, A. M., 1999, High- and low-resolution images of the Earth's mantle: implications of different approaches to tomographic modeling: Journal of Geophysical Research, 104, 25567-25594.",
     "Paige, C. C., and Saunders, M. A., 1982, LSQR: an algorithm for sparse linear equations and sparse least squares: ACM Transactions on Mathematical Software, 8, 43-71.",
+    "Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means of the L-curve: SIAM Review, 34, 561-580, doi:10.1137/1034115.",
+    "Castellanos, J. L., Gomez, S., and Guerra, V., 2002, The triangle method for finding the corner of the L-curve: Applied Numerical Mathematics, 43, 359-373, doi:10.1016/S0168-9274(01)00179-9.",
 ]
 
 [[input]]

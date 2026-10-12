@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -61,16 +62,16 @@ refuses = true
 name = "clip"
 type = "float"
 default = "none"
-doc  = "the symmetric bound: values outside [-clip, clip] are replaced by it"
+doc  = "the symmetric bound, in data units: values outside [-clip, clip] are replaced by it"
 
 [[param]]
 name = "lower"
 type = "float"
 default = "none"
-doc  = "replace every value below this with it"
+doc  = "replace every value below this with it, in data units"
 
 [[param]]
 name = "upper"
 type = "float"
 default = "none"
-doc  = "replace every value above this with it"
+doc  = "replace every value above this with it, in data units"

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -65,7 +66,7 @@ refuses = true
 name = "value"
 type = "float"
 default = "none"
-doc  = "the threshold; |x| below it goes to zero. must be given and positive"
+doc  = "the threshold, in data units; |x| below it goes to zero. must be given and positive"
 
 [[param]]
 name = "mode"

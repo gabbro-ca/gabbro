@@ -37,8 +37,8 @@ run dd first for anything else.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `n1=` | int | 101 | how many bins |
-| `min=` | float | the data's minimum | left edge of the first bin; values below it are dropped |
-| `max=` | float | the data's maximum | right edge of the last bin, which is closed; values above it are dropped |
+| `min=` | float | the data's minimum | left edge of the first bin, in data units; values below it are dropped |
+| `max=` | float | the data's maximum | right edge of the last bin, in data units, which is closed; values above it are dropped |
 
 ## Examples
 

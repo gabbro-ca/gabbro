@@ -36,8 +36,8 @@ else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `d1=` | float | none | the output sampling interval; must be given and positive |
-| `o1=` | float | the input's o1 | the output origin; must lie inside the input's span |
+| `d1=` | float | none | the output sampling interval, in axis-1 units; must be given and positive |
+| `o1=` | float | the input's o1 | the output origin, in axis-1 units; must lie inside the input's span |
 | `n1=` | int | as many as fit | the output sample count; the last sample must lie inside the input's span |
 
 ## Examples

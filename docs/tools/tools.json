@@ -1260,7 +1260,7 @@
    "name": "noise",
    "binary": "gbnoise",
    "summary": "Add random noise, or replace the data with it.",
-   "description": "Deterministic by construction: runs repeat exactly, and\nreproducing an experiment needs only the seed. No seed=\nmeans seed=0, every time, never the clock: two runs without\na seed are identical, so give each realisation its own\n(seed=1, seed=2, ...). Float data only; run dd first for\nanything else. The input streams block by block; nothing is\nheld whole.\n",
+   "description": "Deterministic by construction: runs repeat exactly, and\nreproducing an experiment needs only the seed. No seed=\nmeans seed=0, every time, never the clock: two runs without\na seed are identical, so give each realisation its own\n(seed=1, seed=2, ...). The generator is splitmix64, the 64-bit\nform of the splittable generator of Steele, Lea and Flood\n(2014), and the normal variates come from Marsaglia's polar\nmethod (Marsaglia and Bray, 1964). Float data only; run dd\nfirst for anything else. The input streams block by block;\nnothing is held whole.\n",
    "params": [
     {
      "name": "seed",

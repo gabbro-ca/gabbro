@@ -25,8 +25,8 @@ input streams block by block; nothing is held whole.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `min=` | float | `-` | lowest value inside, inclusive |
-| `max=` | float | `-` | highest value inside, inclusive |
+| `min=` | float | `-` | lowest value inside, inclusive, in data units |
+| `max=` | float | `-` | highest value inside, inclusive, in data units |
 
 ## Examples
 

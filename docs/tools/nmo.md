@@ -74,6 +74,7 @@ nmo: no v= or vel= names a velocity
 
 ## References
 
+- Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86, doi:10.1190/1.1438126.
 - Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).
 - Taner, M. T., and Koehler, F., 1969, Velocity spectra: digital computer derivation and applications of velocity functions: Geophysics, 34, 859-881.
 

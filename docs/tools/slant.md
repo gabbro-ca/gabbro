@@ -38,11 +38,11 @@ beside it. Float data only; run dd first for anything else.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `p0=` | float | none | first slope, in time per offset unit; forward only |
-| `dp=` | float | none | slope step; forward only |
+| `dp=` | float | none | slope step, in time per offset unit; forward only |
 | `np=` | int | none | how many slopes; forward only |
 | `inv=` | bool | false | the adjoint: spread the tau-p panel back to offset |
-| `x0=` | float | the recorded slant_o2 | inv=y: offset origin to restore when the header does not say |
-| `dx=` | float | the recorded slant_d2 | inv=y: offset interval to restore when the header does not say |
+| `x0=` | float | the recorded slant_o2 | inv=y: offset origin to restore, in offset units, when the header does not say |
+| `dx=` | float | the recorded slant_d2 | inv=y: offset interval to restore, in offset units, when the header does not say |
 | `nx=` | int | the recorded slant_n2 | inv=y: offset count to restore when the header does not say |
 
 ## Examples

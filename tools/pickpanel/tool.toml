@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -115,13 +116,13 @@ doc  = "a pick below this fraction of the panel's largest value ends the curve o
 name = "vmin"
 type = "float"
 default = "the axis"
-doc  = "the lowest velocity searched"
+doc  = "the lowest velocity searched, in axis-2 units"
 
 [[param]]
 name = "vmax"
 type = "float"
 default = "the axis"
-doc  = "the highest velocity searched"
+doc  = "the highest velocity searched, in axis-2 units"
 
 [[param]]
 name = "qout"

@@ -33,8 +33,8 @@ it. Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `v0=` | float | none | first trial velocity; must be given and positive |
-| `dv=` | float | none | trial velocity step; must be given and positive |
+| `v0=` | float | none | first trial velocity, in offset units per time unit; must be given and positive |
+| `dv=` | float | none | trial velocity step, in offset units per time unit; must be given and positive |
 | `nv=` | int | none | how many trial velocities; must be given and positive |
 | `rect=` | int | 5 | semblance window half-width plus one on the time axis |
 
