@@ -101,6 +101,19 @@ def _git(*args):
     return p.stdout if p.returncode == 0 else ''
 
 
+## files a caller is about to rewrite: codegen marks a generated file
+## whose content it will change, so its updated month is this month
+## before the write, as git status will say after it. without the
+## mark a clean file was dated from its last commit, written, and
+## then found stale by the check that followed, because by then it
+## was dirty (the 2026-10-10 review, D1).
+_changing = set()
+
+
+def mark_changed(path):
+    _changing.add(Path(path).resolve())
+
+
 def stated_months(path):
     '''the months a file's own header states.
 
@@ -129,6 +142,7 @@ def months(path, now=None):
     '''(written, updated) as "Month Year", from git: the first and the
     last commit touching the file, following renames. a file that
     differs from HEAD in the working tree, or is not in git at all,
+    or that a caller has marked as about to change (mark_changed),
     is being changed now, so its updated month is this month; a new
     file's written month is too. a tree that is no checkout at all, a
     source tarball, has no history, and a header there keeps the
@@ -147,7 +161,8 @@ def months(path, now=None):
     if not log:
         return now, now
     written = log[-1]
-    dirty   = _git('status', '--porcelain', '--', rel).strip() != ''
+    dirty   = (Path(path).resolve() in _changing
+               or _git('status', '--porcelain', '--', rel).strip() != '')
     updated = now if dirty else log[0]
     return written, updated
 
