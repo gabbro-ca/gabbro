@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -42,6 +42,7 @@ typedef struct {
     const char *type;       /* int, float, string, bool, or enum      */
     const char *def;        /* default as text; null when derived     */
     const char *doc;
+    const char *choices;    /* enum: its values, comma-joined; else null */
 } gb_param;
 
 typedef int (*gb_tool_fn)(int argc, char **argv);

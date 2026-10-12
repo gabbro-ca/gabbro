@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -112,6 +113,7 @@ doc  = "inverse: spectrum in, data out, the recorded axis restored"
 [[param]]
 name = "norm"
 type = "enum"
+choices = ["backward", "ortho", "forward"]
 default = "backward"
 doc  = "backward, ortho, or forward: which direction carries the 1/n, as in numpy"
 

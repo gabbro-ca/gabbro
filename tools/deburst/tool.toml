@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -112,6 +113,7 @@ refuses = true
 [[param]]
 name = "domain"
 type = "enum"
+choices = ["time", "freq"]
 default = "none"
 doc  = "time gains the envelope, freq the spectral magnitude; must be given"
 
@@ -130,12 +132,14 @@ doc  = "the threshold in amplitude units instead of a percentile; overrides pct=
 [[param]]
 name = "clip"
 type = "enum"
+choices = ["hard", "soft"]
 default = "hard"
 doc  = "hard brings amplitudes above R to exactly R and leaves the rest; soft is Claerbout's 1/sqrt(1+(a/R)^2)"
 
 [[param]]
 name = "back"
 type = "enum"
+choices = ["global", "local"]
 default = "global"
 doc  = "domain=freq: global uses one R per trace; local a threshold per bin, ratio= times the running median over rect= bins"
 

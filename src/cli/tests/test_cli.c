@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -35,12 +35,12 @@ static gb_error e;
  * the parser reads types from here: bool takes no value, everything
  * else does, and a name absent from the table is refused. */
 static const gb_param test_params[] = {
-    { "json",   "bool",   "false", "a flag"          },
-    { "n1",     "int",    NULL,    "an int"          },
-    { "j1",     "int",    NULL,    "an int"          },
-    { "o1",     "int",    NULL,    "may be negative" },
-    { "o2",     "float",  NULL,    "may be negative" },
-    { "label1", "string", NULL,    "a string"        },
+    { "json",   "bool",   "false", "a flag", NULL },
+    { "n1",     "int",    NULL,    "an int", NULL },
+    { "j1",     "int",    NULL,    "an int", NULL },
+    { "o1",     "int",    NULL,    "may be negative", NULL },
+    { "o2",     "float",  NULL,    "may be negative", NULL },
+    { "label1", "string", NULL,    "a string", NULL },
 };
 
 static const char *const test_usage[] = { "t in.rsf out.rsf" };
@@ -64,10 +64,10 @@ static const gb_tool open_tool = {
 /* a stand-in with aliases, as codegen writes them: type "alias", the
  * target's name in the default slot. */
 static const gb_param alias_params[] = {
-    { "offsets", "enum",  "none",    "a parameter"       },
-    { "side",    "alias", "offsets", "its old name"      },
-    { "json",    "bool",  "false",   "a flag"            },
-    { "flag",    "alias", "json",    "a flag's old name" },
+    { "offsets", "enum",  "none",    "a parameter", NULL },
+    { "side",    "alias", "offsets", "its old name", NULL },
+    { "json",    "bool",  "false",   "a flag", NULL },
+    { "flag",    "alias", "json",    "a flag's old name", NULL },
 };
 
 static const gb_tool alias_tool = {
@@ -85,7 +85,7 @@ static void parse(gb_args *a, int argc, char **argv)
 /* a device-capable stand-in: the [device] table would generate this
  * parameter and this registry field (docs/design/gpu-device-story.md). */
 static const gb_param dev_params[] = {
-    { "device", "string", "auto", "backend" },
+    { "device", "string", "auto", "backend", NULL },
 };
 
 static const gb_tool dev_tool = {

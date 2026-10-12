@@ -114,9 +114,22 @@ def default_ok(ptype, default):
     return True
 
 
-def load_params(table, where):
+def load_params(table, where, choices=None):
+    '''the (name, type, default, doc) rows of a [[param]] table. an
+    enum's choices, when declared, land in the choices dict by name.
+
+    Args:
+        table   (dict): the parsed tool.toml
+        where   (Path): the file, for messages
+        choices (dict): filled with name -> list of values, or None
+
+    Returns:
+        list: one 4-tuple per param, in declaration order
+    '''
     out  = []
     seen = set()
+    if choices is None:
+        choices = {}
     for p in table.get('param', []):
         for key in ('name', 'alias' if 'alias' in p else 'type', 'doc'):
             if key not in p:
@@ -150,6 +163,25 @@ def load_params(table, where):
             if not default_ok(p['type'], default):
                 fail(f"{where}: param {name!r} default {default!r} does not "
                      f"parse as {p['type']}")
+        ## an enum names its values: a list of distinct strings the
+        ## cli holds the value to at parse time (the 2026-10-10 review,
+        ## T6). a default outside the list is the word none alone, the
+        ## tree's spelling of "unset, and the tool says what it needs".
+        if 'choices' in p:
+            ch = p['choices']
+            if p['type'] != 'enum':
+                fail(f"{where}: param {name!r} has choices but is a "
+                     f"{p['type']}, not an enum")
+            if (not isinstance(ch, list) or not ch or
+                    not all(isinstance(c, str) and c for c in ch)):
+                fail(f'{where}: param {name!r} choices must be a non-empty '
+                     f'list of strings')
+            if len(set(ch)) != len(ch):
+                fail(f'{where}: param {name!r} lists a choice twice')
+            if default is not None and default not in ch and default != 'none':
+                fail(f'{where}: param {name!r} default {default!r} is not '
+                     f'one of its choices')
+            choices[name] = ch
         out.append((name, p['type'], default, p['doc']))
     kinds = {q[0]: q[1] for q in out}
     for name, ptype, target, _ in out:
@@ -318,8 +350,9 @@ def load_tools(root=None):
                  f'name a tool (ADR 0010)')
         if not isinstance(t.get('open_params', False), bool):
             fail(f'{where}: open_params must be a bool')
-        params = load_params(t, where)
-        device = load_device(t, where)
+        choices = {}
+        params  = load_params(t, where, choices)
+        device  = load_device(t, where)
         ## device= belongs to the [device] table alone: generated with
         ## it, reserved without it, so a cpu-only tool refuses the key
         ## instead of accepting and ignoring it.
@@ -340,6 +373,7 @@ def load_tools(root=None):
             'references':  load_references(t, where),
             'open':        1 if t.get('open_params') else 0,
             'device':      device,
+            'choices':     choices,
         })
     if not tools:
         fail('no tool.toml files found under tools/')
@@ -374,9 +408,12 @@ def c_or_null(s):
     return 'NULL' if s is None else cstr(s)
 
 
-def param_rows(params, indent):
-    '''one { name, type, default, doc } row per param, doc wrapped.
-    the first three columns align within each table.'''
+def param_rows(params, indent, choices=None):
+    '''one { name, type, default, doc[, choices] } row per param, doc
+    wrapped. the first three columns align within each table; an enum
+    with choices carries them as a fifth member, the comma list the
+    cli splits, and every other row carries NULL there, spelled out,
+    since the strict build warns on a member left to omission.'''
     wn = max(len(cstr(p[0])) for p in params) + 1
     wt = max(len(cstr(p[1])) for p in params) + 1
     wd = max(len(c_or_null(p[2])) for p in params) + 2
@@ -384,7 +421,9 @@ def param_rows(params, indent):
     for name, typ, default, doc in params:
         head = (f'{indent}{{ {cstr(name) + ",":<{wn}} {cstr(typ) + ",":<{wt}} '
                 f'{c_or_null(default) + ",":<{wd}}')
-        body = f'{cstr(doc)} }},'
+        ch   = (f', {cstr(",".join(choices[name]))}'
+                if choices and name in choices else ', NULL')
+        body = f'{cstr(doc)}{ch} }},'
         if len(head) + len(body) <= 79:
             rows.append(head + body)
         else:
@@ -401,7 +440,7 @@ def param_rows(params, indent):
             if cur:
                 lines.append(cur)
             for i, ln in enumerate(lines):
-                tail = ' },' if i == len(lines) - 1 else ''
+                tail = ch + ' },' if i == len(lines) - 1 else ''
                 text = ln + (' ' if i < len(lines) - 1 else '')
                 rows.append(f'{indent}  {cstr(text)}{tail}')
     return rows
@@ -436,11 +475,11 @@ def gen_tools_c(tools, universal):
             ## iso c99 forbids an empty array; a null row with a zero
             ## count in the registry stands in for one.
             out.append(f'static const gb_param params_{name}[] = {{')
-            out.append('    { NULL, NULL, NULL, NULL },')
+            out.append('    { NULL, NULL, NULL, NULL, NULL },')
             out.append('};')
         else:
             out.append(f'static const gb_param params_{name}[] = {{')
-            out += param_rows(params, '    ')
+            out += param_rows(params, '    ', t['choices'])
             out.append('};')
         ## the prose, the usage lines, the inputs, the examples, and
         ## the references: what --help, gb doc, and --describe print.
@@ -867,6 +906,17 @@ def gen_bash_completion(tools):
     out.append('    esac')
     out.append('}')
     out.append('')
+    ## the values an enum takes, as key=value words, so that a key
+    ## typed up to its = completes to one of them.
+    out.append(f'_{CLI_PREFIX}_choices() {{')
+    out.append('    case "$1:$2" in')
+    for t in tools:
+        for pname, vals in t['choices'].items():
+            words = ' '.join(f'{pname}={v}' for v in vals)
+            out.append(f'    {t["name"]}:{pname}) echo "{words}" ;;')
+    out.append('    esac')
+    out.append('}')
+    out.append('')
     out.append(f'_{CLI_PREFIX}_complete() {{')
     out.append('    local cur=${COMP_WORDS[COMP_CWORD]}')
     out.append('    local base=${COMP_WORDS[0]##*/}')
@@ -881,6 +931,15 @@ def gen_bash_completion(tools):
     out.append('        fi')
     out.append('        tool=${COMP_WORDS[1]}')
     out.append('    fi')
+    out.append('    case "$cur" in')
+    out.append('    *=*)')
+    out.append(f'        local vals=$(_{CLI_PREFIX}_choices "$tool" '
+               '"${cur%%=*}")')
+    out.append('        if [ -n "$vals" ]; then')
+    out.append('            COMPREPLY=($(compgen -W "$vals" -- "$cur"))')
+    out.append('            return')
+    out.append('        fi ;;')
+    out.append('    esac')
     out.append('    COMPREPLY=($(compgen -f -W '
                f'"$(_{CLI_PREFIX}_params "$tool")" -- "$cur"))')
     out.append('}')

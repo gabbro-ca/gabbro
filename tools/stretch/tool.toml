@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -75,6 +76,7 @@ refuses = true
 [[param]]
 name = "rule"
 type = "enum"
+choices = ["pow", "log"]
 default = "pow"
 doc  = "pow (s = t^power) or log (s = log t)"
 

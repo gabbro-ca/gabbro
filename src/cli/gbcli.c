@@ -188,6 +188,43 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
     return set_once(a, tool, key, val, err);
 }
 
+/* an enum's choices are one comma-joined string in the registry: val
+ * is one of them when it matches a whole item. */
+static int choice_ok(const char *choices, const char *val)
+{
+    size_t n = strlen(val);
+
+    for (;;) {
+        const char *c   = strchr(choices, ',');
+        size_t      len = (c != NULL) ? (size_t)(c - choices) : strlen(choices);
+
+        if (len == n && memcmp(choices, val, n) == 0) return 1;
+        if (c == NULL) return 0;
+        choices = c + 1;
+    }
+}
+
+/* the same list as prose, "a, b, or c", for a refusal. */
+static void choice_list(const char *choices, char *buf, size_t cap)
+{
+    size_t len = 0;
+
+    buf[0] = '\0';
+    for (;;) {
+        const char *c    = strchr(choices, ',');
+        size_t      n    = (c != NULL) ? (size_t)(c - choices) : strlen(choices);
+        const char *join = (choices == buf) ? "" : (c != NULL ? ", " : ", or ");
+
+        if (len > 0)
+            len += (size_t)snprintf(buf + len, cap > len ? cap - len : 0,
+                                    "%s", join);
+        len += (size_t)snprintf(buf + len, cap > len ? cap - len : 0,
+                                "%.*s", (int)n, choices);
+        if (c == NULL) return;
+        choices = c + 1;
+    }
+}
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
@@ -337,6 +374,14 @@ int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
             if (strcmp(p->type, "bool") == 0 && !parse_bool(val, &iv))
                 return gb_error_set(err, GB_E_USAGE,
                                     "%s=%s is not y or n", key, val);
+            if (strcmp(p->type, "enum") == 0 && p->choices != NULL &&
+                !choice_ok(p->choices, val)) {
+                char list[256];
+
+                choice_list(p->choices, list, sizeof list);
+                return gb_error_set(err, GB_E_USAGE,
+                                    "%s=%s is not one of %s", key, val, list);
+            }
         }
     }
     /* the layout rule, from the two universal options: binary=beside
@@ -970,6 +1015,24 @@ void gbcli_describe(const gb_tool *tool)
         if (al) {
             fputs(",\"alias\":", stdout);
             json_str(p->def);
+        }
+        /* an enum's values, so a flow can refuse a bad one at plan
+         * time and a completion can offer them. */
+        if (t != NULL && t->choices != NULL) {
+            const char *c = t->choices;
+
+            fputs(",\"choices\":[", stdout);
+            while (*c != '\0') {
+                const char *e = strchr(c, ',');
+                size_t      n = (e != NULL) ? (size_t)(e - c) : strlen(c);
+
+                if (c != t->choices) fputc(',', stdout);
+                fputc('"', stdout);
+                fwrite(c, 1, n, stdout);
+                fputc('"', stdout);
+                c += n + ((e != NULL) ? 1 : 0);
+            }
+            fputc(']', stdout);
         }
         fputc('}', stdout);
     }

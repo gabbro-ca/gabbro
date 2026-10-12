@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -51,6 +51,7 @@ expect  = "0:             3            0            0            0"
 [[param]]
 name = "order"
 type = "enum"
+choices = ["desc", "asc"]
 default = "desc"
 doc  = "desc or asc"
 
