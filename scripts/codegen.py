@@ -621,7 +621,7 @@ def cell(text):
     return text.replace('|', '&#124;')
 
 
-def gen_doc_md(t):
+def gen_doc_md(t, sibling=False):
     name, params = t['name'], t['params']
     out = []
     out.append(f'<!-- {NOTICE.splitlines()[0]}')
@@ -665,8 +665,12 @@ def gen_doc_md(t):
         out.append('')
     out.append('## Examples')
     out.append('')
+    ## the gate is the core's script; a sibling (ADR 0014) runs it from
+    ## the core checkout its pin names, and its page says so.
+    gate = ("the core's `scripts/test_examples.py`, run from the core "
+            'checkout at the pin' if sibling else '`scripts/test_examples.py`')
     out.append('Every example below runs in ci and prints what it says '
-               'it prints (`scripts/test_examples.py`).')
+               f'it prints ({gate}).')
     out.append('')
     for e in t['examples']:
         out.append(f'**{expand(e["title"])}**')
@@ -695,13 +699,30 @@ def gen_doc_md(t):
     return '\n'.join(out) + '\n'
 
 
-def gen_docs_index(tools, searchable=False):
+def tools_preamble(root):
+    '''what a sibling says about its tools before the table: its
+    tools/README.md after the first heading (building, device=, what
+    the tests hold each tool to), or nothing when it has none.'''
+    readme = root / 'tools/README.md'
+    if not readme.is_file():
+        return ''
+    lines = readme.read_text().splitlines()
+    head  = next((i for i, l in enumerate(lines) if l.startswith('# ')), None)
+    return '\n'.join(lines[head + 1:]).strip('\n') if head is not None else ''
+
+
+def gen_docs_index(tools, searchable=False, root=None):
     out = []
     out.append(f'<!-- {NOTICE.splitlines()[0]}')
     out.append('     do not edit; change a tool.toml and regenerate. -->')
     out.append('')
     out.append('# The tools')
     out.append('')
+    ## under --root the sibling's own tools/README.md opens the page
+    preamble = tools_preamble(root) if root is not None else ''
+    if preamble:
+        out.append(preamble)
+        out.append('')
     if searchable:
         ## the site's tool index (PLAN sect. 7.6.2) fills this from
         ## tools.json; the table below is what a reader without
@@ -1082,7 +1103,8 @@ def main():
         'src/cli/tools_decl.h': lambda: gen_decl_h(tools),
         'src/cli/tools.mk':     lambda: gen_mk(tools),
         'src/cli/tools.cmake':  lambda: gen_cmake(tools),
-        'docs/tools/index.md':  lambda: gen_docs_index(tools, searchable=not args.root),
+        'docs/tools/index.md':  lambda: gen_docs_index(tools, searchable=not args.root,
+                                                        root=out_root if args.root else None),
     }
     if not args.root:
         targets[f'python/{PKG_NAME}/tools/__init__.py'] = lambda: gen_python(tools, universal)
@@ -1090,7 +1112,7 @@ def main():
         targets['docs/tools/tools.json'] = lambda: gen_tools_json(tools)
         targets['docs/api/c.md']         = lambda: gen_capi(repo_root)
     for t in tools:
-        targets[f'docs/tools/{t["name"]}.md'] = (lambda t=t: gen_doc_md(t))
+        targets[f'docs/tools/{t["name"]}.md'] = (lambda t=t: gen_doc_md(t, sibling=bool(args.root)))
 
     stale = []
     ## a renamed or deleted tool must not leave its page behind.
