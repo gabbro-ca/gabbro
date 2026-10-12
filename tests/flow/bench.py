@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,8 +32,17 @@ sort, five key components computed per task, a stat fingerprint per
 input and per output, and a sqlite lookup per node. Cold is easier
 because a missing output short-circuits before any of that.
 
+The times are measured and printed on every run; they are held to the
+budgets only under --assert-budgets or GB_BENCH_ASSERT=1, because a
+loaded runner misses a wall-clock budget without the engine having
+changed (the 2026-10-10 review, T10). The correctness check, every
+task up to date after a run, is asserted always.
+
     tests/flow/bench.py
+    tests/flow/bench.py --assert-budgets
 '''
+import argparse
+import os
 import shutil
 import statistics
 import sys
@@ -63,9 +72,17 @@ def median_ms(fn, iters):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--assert-budgets', action='store_true',
+                    default=os.environ.get('GB_BENCH_ASSERT') == '1',
+                    help='fail when a planning time exceeds its budget '
+                         '(also GB_BENCH_ASSERT=1); off, the times are '
+                         'printed and the run passes on correctness alone')
+    args = ap.parse_args()
     root = Path(tempfile.mkdtemp(prefix='flow-bench-'))
     adapter = FlowAdapter(flow, spec)
     ok = True
+    within = True
 
     s = spec.reference_flow(root / 'ref')
     h = adapter.build(s)
@@ -79,7 +96,8 @@ def main():
     print(f'  plan, cold cache: {cold:7.2f} ms')
     print(f'  plan, warm cache: {warm:7.2f} ms   (budget {BUDGET_50:.0f} ms)')
     print(f'  up to date after a run: {up}/{len(s.tasks)}')
-    ok &= warm < BUDGET_50 and up == len(s.tasks)
+    ok     &= up == len(s.tasks)
+    within &= warm < BUDGET_50
 
     print()
     print('== headroom: synthetic linear chains ==')
@@ -91,7 +109,7 @@ def main():
         per = t / n * 1000.0
         print(f'  n={n:5d}  plan, cold: {t:8.2f} ms  ({per:.1f} us/node)')
         if n == 5000:
-            ok &= t < BUDGET_5000
+            within &= t < BUDGET_5000
 
     print()
     print('== why, on a real rebuild chain ==')
@@ -103,6 +121,10 @@ def main():
     print(adapter.why(h2, 'stack_03'))
 
     print()
+    print('budgets: ' + ('met' if within else 'MISSED')
+          + ('' if args.assert_budgets else ' (measured, not asserted)'))
+    if args.assert_budgets:
+        ok &= within
     print('PASS' if ok else 'FAIL')
     if ok:
         shutil.rmtree(root, ignore_errors=True)

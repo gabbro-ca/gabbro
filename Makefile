@@ -431,8 +431,10 @@ flowrecover: tools
 flowrepro: tools
 	@$(PYTHON) -B tests/flow/test_repro.py --build $(BUILD)
 
-## the planning-time budgets of PLAN sect. 6.2, printed and asserted.
-## stdlib python only, no build needed.
+## the planning-time budgets of PLAN sect. 6.2, measured and printed;
+## asserted only under --assert-budgets or GB_BENCH_ASSERT=1, so a
+## loaded machine does not redden the gate. stdlib python only, no
+## build needed.
 flowbench:
 	@$(PYTHON) -B tests/flow/bench.py
 
