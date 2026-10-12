@@ -80,13 +80,13 @@ doc  = "sampling interval in seconds"
 name = "o1"
 type = "float"
 default = "0"
-doc  = "origin of the time axis"
+doc  = "origin of the time axis, in seconds"
 
 [[param]]
 name = "t0"
 type = "float"
 default = "the middle of the axis"
-doc  = "where the peak sits"
+doc  = "where the peak sits, in seconds"
 
 [[param]]
 name = "type"

@@ -66,7 +66,7 @@ refuses = true
 name = "value"
 type = "float"
 default = "none"
-doc  = "the threshold; |x| below it goes to zero. must be given and positive"
+doc  = "the threshold, in data units; |x| below it goes to zero. must be given and positive"
 
 [[param]]
 name = "mode"

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -79,7 +80,7 @@ doc  = "first slope, in time per offset unit; forward only"
 name = "dp"
 type = "float"
 default = "none"
-doc  = "slope step; forward only"
+doc  = "slope step, in time per offset unit; forward only"
 
 [[param]]
 name = "np"
@@ -97,13 +98,13 @@ doc  = "the adjoint: spread the tau-p panel back to offset"
 name = "x0"
 type = "float"
 default = "the recorded slant_o2"
-doc  = "inv=y: offset origin to restore when the header does not say"
+doc  = "inv=y: offset origin to restore, in offset units, when the header does not say"
 
 [[param]]
 name = "dx"
 type = "float"
 default = "the recorded slant_d2"
-doc  = "inv=y: offset interval to restore when the header does not say"
+doc  = "inv=y: offset interval to restore, in offset units, when the header does not say"
 
 [[param]]
 name = "nx"

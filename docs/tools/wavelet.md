@@ -32,8 +32,8 @@ The trace is built in memory and written whole.
 |---|---|---|---|
 | `n1=` | int | none | samples in the trace; must be given |
 | `d1=` | float | 0.004 | sampling interval in seconds |
-| `o1=` | float | 0 | origin of the time axis |
-| `t0=` | float | the middle of the axis | where the peak sits |
+| `o1=` | float | 0 | origin of the time axis, in seconds |
+| `t0=` | float | the middle of the axis | where the peak sits, in seconds |
 | `type=` | enum | ricker | ricker or ormsby |
 | `freq=` | float | 25 | ricker peak frequency in Hz; must sit below the Nyquist 1/(2 d1) |
 | `f=` | string | none | ormsby corner frequencies f1,f2,f3,f4, comma-separated, strictly ascending, f4 below Nyquist |

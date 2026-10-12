@@ -73,5 +73,6 @@ pwsmooth: no p= or dip= names the slope
 ## References
 
 - Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.
+- Liu, Y., Fomel, S., and Liu, G., 2010, Nonlinear structure-enhancing filtering using plane-wave prediction: Geophysical Prospecting, 58, 415-427, doi:10.1111/j.1365-2478.2009.00840.x.
 
 Every tool also takes the universal options (`gbpwsmooth --help` lists them); `gbpwsmooth --describe` emits this whole reference as json, `gb doc pwsmooth` prints it.

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -69,7 +70,7 @@ refuses = true
 name = "t0"
 type = "float"
 default = "0"
-doc  = "the mute time at x = x0"
+doc  = "the mute time at x = x0, in axis-1 units"
 
 [[param]]
 name = "slope"
@@ -87,13 +88,13 @@ doc  = "the line's slope as a velocity, slope = 1/v0; not with slope="
 name = "x0"
 type = "float"
 default = "0"
-doc  = "the offset the line is centred on; the line uses |x - x0|"
+doc  = "the offset the line is centred on, in axis-2 units; the line uses |x - x0|"
 
 [[param]]
 name = "tlen"
 type = "float"
 default = "0"
-doc  = "linear taper length in time past the line; 0 cuts sharp"
+doc  = "linear taper length past the line, in axis-1 units; 0 cuts sharp"
 
 [[param]]
 name = "inner"

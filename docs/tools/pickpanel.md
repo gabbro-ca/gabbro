@@ -54,8 +54,8 @@ data only; run dd first for anything else.
 | `f0=` | float | the panel's maximum | the frequency the curve starts from, in axis-1 units |
 | `corr=` | float | 0.2 | the corridor: each pick within this fraction of the previous pick on either side |
 | `qmin=` | float | 0 | a pick below this fraction of the panel's largest value ends the curve on its side |
-| `vmin=` | float | the axis | the lowest velocity searched |
-| `vmax=` | float | the axis | the highest velocity searched |
+| `vmin=` | float | the axis | the lowest velocity searched, in axis-2 units |
+| `vmax=` | float | the axis | the highest velocity searched, in axis-2 units |
 | `qout=` | string | `-` | where to write the panel value at every pick: float, the curve's axes |
 
 ## Examples

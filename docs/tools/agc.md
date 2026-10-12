@@ -34,7 +34,7 @@ Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `level=` | float | 1 | the rms the output is scaled to |
+| `level=` | float | 1 | the rms the output is scaled to, in data units |
 | `rect1=` | int | 1 | window half-width plus one on axis 1; 1 leaves the axis out |
 | `rect2=` | int | 1 | window half-width plus one on axis 2; 1 leaves the axis out |
 | `rect3=` | int | 1 | window half-width plus one on axis 3; 1 leaves the axis out |

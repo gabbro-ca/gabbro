@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -19,14 +20,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
-# Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md
+# Provenance: implements the SU trace format (Stockwell, 1999) on the SEG-Y rev 1 trace layout, see docs/specs/segy-v1.md
 '''
 SU from Python: the reel-less trace format, native endian.
 
 An SU file is the SEG-Y trace layout with the 3,600-byte reel header
 absent, native endianness, and 4-byte floats as the only sample
 format (the SU files section of docs/specs/segy-v1.md; implemented
-from that spec and the published format description, no SU source
+from that spec and the published format description, Stockwell
+(1999), Computers & Geosciences 25(4):415-419, no SU source
 consulted, per docs/design/su-license-audit.md). The trace header
 machinery is gabbro.io.segy's, shared, so the two formats cannot
 drift apart on the 88-row table.

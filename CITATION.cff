@@ -1,0 +1,23 @@
+# the citation metadata github and cffconvert read; the licence and
+# holder of this file are stated in REUSE.toml. a preferred-citation
+# block is added here when the paper has a doi; it has none yet.
+cff-version: 1.2.0
+message: "If you use gabbro, please cite it with the metadata below."
+type: software
+title: gabbro
+abstract: >-
+  A clean-room, permissively licensed rewrite of a self-describing
+  multidimensional array processing framework. RSF-compatible.
+authors:
+  - family-names: Girard
+    given-names: Aaron
+    email: aaron.j.girard@gmail.com
+    affiliation: "Center for Wave Phenomena, Colorado School of Mines"
+repository-code: "https://github.com/gabbro-ca/gabbro"
+license: Apache-2.0
+version: 0.0.0
+keywords:
+  - seismic
+  - geophysics
+  - rsf
+  - reproducibility

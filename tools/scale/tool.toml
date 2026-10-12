@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -71,4 +71,4 @@ doc  = "same as dscale, in the older spelling"
 name = "axis"
 type = "int"
 default = "0"
-doc  = "normalize instead: divide each block of the first axis..axis axes by its own largest magnitude"
+doc  = "normalize instead of scaling: the input is cut into blocks, each spanning axes 1 through axis, and every block is divided by its own largest magnitude (axis=1 normalizes each trace, axis=2 each panel); 0 normalizes nothing"

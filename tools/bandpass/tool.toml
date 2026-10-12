@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -86,13 +87,13 @@ refuses = true
 name = "flo"
 type = "float"
 default = "none"
-doc  = "low corner: cut below it; the response is 1/sqrt(2) there"
+doc  = "low corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut below it; the response is 1/sqrt(2) there"
 
 [[param]]
 name = "fhi"
 type = "float"
 default = "none"
-doc  = "high corner: cut above it; must sit below the Nyquist 1/(2 d1)"
+doc  = "high corner, in cycles per axis-1 unit (Hz when d1 is in seconds): cut above it; must sit below the Nyquist 1/(2 d1)"
 
 [[param]]
 name = "nlo"

@@ -29,9 +29,9 @@ samples at a time, so it may be larger than memory.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `clip=` | float | none | the symmetric bound: values outside [-clip, clip] are replaced by it |
-| `lower=` | float | none | replace every value below this with it |
-| `upper=` | float | none | replace every value above this with it |
+| `clip=` | float | none | the symmetric bound, in data units: values outside [-clip, clip] are replaced by it |
+| `lower=` | float | none | replace every value below this with it, in data units |
+| `upper=` | float | none | replace every value above this with it, in data units |
 
 ## Examples
 

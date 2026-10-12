@@ -14,9 +14,12 @@ Deterministic by construction: runs repeat exactly, and
 reproducing an experiment needs only the seed. No seed=
 means seed=0, every time, never the clock: two runs without
 a seed are identical, so give each realisation its own
-(seed=1, seed=2, ...). Float data only; run dd first for
-anything else. The input streams block by block; nothing is
-held whole.
+(seed=1, seed=2, ...). The generator is splitmix64, the 64-bit
+form of the splittable generator of Steele, Lea and Flood
+(2014), and the normal variates come from Marsaglia's polar
+method (Marsaglia and Bray, 1964). Float data only; run dd
+first for anything else. The input streams block by block;
+nothing is held whole.
 
 ## Inputs
 
@@ -30,9 +33,9 @@ held whole.
 |---|---|---|---|
 | `seed=` | int | 0 | random seed; the same seed always makes the same noise, and with no seed= given it is 0 every run: two runs without a seed are identical, so give each realisation its own seed |
 | `type=` | enum | normal | normal or uniform |
-| `var=` | float | 1 | variance of the normal noise |
-| `range=` | float | 1 | half-width of the uniform noise |
-| `mean=` | float | 0 | mean of the noise |
+| `var=` | float | 1 | variance of the normal noise, in squared data units |
+| `range=` | float | 1 | half-width of the uniform noise, in data units |
+| `mean=` | float | 0 | mean of the noise, in data units |
 | `rep=` | bool | false | replace the data instead of adding to it |
 
 ## Examples
@@ -50,5 +53,10 @@ prints:
 ```
 0.09750341
 ```
+
+## References
+
+- Marsaglia, G., and Bray, T. A., 1964, A convenient method for generating normal variables: SIAM Review, 6, 260-264, doi:10.1137/1006063.
+- Steele, G. L., Lea, D., and Flood, C. H., 2014, Fast splittable pseudorandom number generators: Proceedings of the 2014 ACM International Conference on Object Oriented Programming Systems Languages and Applications (OOPSLA 2014), 453-472, doi:10.1145/2660193.2660195.
 
 Every tool also takes the universal options (`gbnoise --help` lists them); `gbnoise --describe` emits this whole reference as json, `gb doc noise` prints it.

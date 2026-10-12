@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-09-26 03:18 MDT
+Updated 2026-10-12 00:15 MDT
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -105,6 +105,11 @@ apply a default to data.
 
 ## Reference
 
-Zarr v3 specification: https://zarr-specs.readthedocs.io/ (the
-array metadata and codecs this store rides on; implemented through
-zarr-python 3, never reimplemented here).
+Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr
+core specification, version 3.0: Zarr core development team,
+https://zarr-specs.readthedocs.io/en/latest/v3/core/ (ZEP0001,
+accepted 2023-05-15, https://zarr.dev/zeps/accepted/ZEP0001.html).
+The array metadata and codecs this store rides on; implemented
+through zarr-python 3, never reimplemented here. The specification
+page carries its current revision (3.1 at the time of writing, with
+two further editors), which is backward compatible with 3.0.

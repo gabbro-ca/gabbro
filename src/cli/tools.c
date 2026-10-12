@@ -88,7 +88,8 @@ static const gb_example examples_add[] = {
 };
 
 static const gb_param params_agc[] = {
-    { "level", "float", "1", "the rms the output is scaled to", NULL },
+    { "level", "float", "1",
+      "the rms the output is scaled to, in data units", NULL },
     { "rect1", "int",   "1",
       "window half-width plus one on axis 1; 1 leaves the axis out", NULL },
     { "rect2", "int",   "1",
@@ -172,10 +173,11 @@ static const gb_example examples_attr[] = {
 
 static const gb_param params_bandpass[] = {
     { "flo", "float", "none",
-      "low corner: cut below it; the response is 1/sqrt(2) there", NULL },
+      "low corner, in cycles per axis-1 unit (Hz when d1 is in "
+      "seconds): cut below it; the response is 1/sqrt(2) there", NULL },
     { "fhi", "float", "none",
-      "high corner: cut above it; must sit below the Nyquist 1/(2 "
-      "d1)", NULL },
+      "high corner, in cycles per axis-1 unit (Hz when d1 is in "
+      "seconds): cut above it; must sit below the Nyquist 1/(2 d1)", NULL },
     { "nlo", "int",   "4",
       "order of the low cut; steeper is closer to a wall", NULL },
     { "nhi", "int",   "4",     "order of the high cut", NULL },
@@ -298,7 +300,8 @@ static const gb_example examples_beamsteer[] = {
 };
 static const char *const refs_beamsteer[] = {
     "Cole, S. P., 1995, Passive seismic and drill-bit experiments using 2-D arrays: PhD thesis, Stanford University (SEP-86).",
-    "Cole, S. P., Claerbout, J. F., Nichols, D. E., and Zhang, L., 1995, The ambient seismic field in three dimensions: Stanford Exploration Project report.",
+    "Cole, S. P., Claerbout, J. F., Nichols, D. E., and Zhang, L., 1989, Ambient seismic field in three dimensions: SEG Technical Program Expanded Abstracts, 395-397, doi:10.1190/1.1889709.",
+    "Lacoss, R. T., Kelly, E. J., and Toksoz, M. N., 1969, Estimation of seismic noise structure using arrays: Geophysics, 34, 21-38, doi:10.1190/1.1439995.",
     "Neidell, N. S., and Taner, M. T., 1971, Semblance and other coherency measures for multichannel data: Geophysics, 36, 482-497.",
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.",
 };
@@ -334,12 +337,12 @@ static const gb_example examples_cat[] = {
 
 static const gb_param params_clip[] = {
     { "clip",  "float", "none",
-      "the symmetric bound: values outside [-clip, clip] are "
-      "replaced by it", NULL },
+      "the symmetric bound, in data units: values outside [-clip, "
+      "clip] are replaced by it", NULL },
     { "lower", "float", "none",
-      "replace every value below this with it", NULL },
+      "replace every value below this with it, in data units", NULL },
     { "upper", "float", "none",
-      "replace every value above this with it", NULL },
+      "replace every value above this with it, in data units", NULL },
 };
 static const char desc_clip[] =
     "clip=c replaces every value below -c with -c and above c with c.\n"
@@ -455,6 +458,8 @@ static const char *const refs_convert[] = {
     "Barry, K.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended standards for digital tape formats: Geophysics, 40, 344-352.",
     "Norris, M.W., and Faichney, A.K., eds., 2002, SEG Y rev 1 Data Exchange format: SEG Technical Standards Committee.",
     "Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y revision 2.0 Data Exchange format: SEG Technical Standards Committee.",
+    "Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package: Computers & Geosciences, 25, 415-419, doi:10.1016/S0098-3004(98)00145-9.",
+    "Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.",
 };
 
 static const gb_param params_convolve[] = {
@@ -950,7 +955,8 @@ static const gb_param params_dip[] = {
     { "p0",    "float", "0",
       "starting slope, in time samples per trace", NULL },
     { "pmax",  "float", "2",
-      "the estimate is clipped to |p| <= pmax; must be positive", NULL },
+      "the estimate is clipped to |p| <= pmax, in time samples per "
+      "trace; must be positive", NULL },
 };
 static const char desc_dip[] =
     "The slope that pwd would need to destroy the data, estimated per\n"
@@ -1031,7 +1037,8 @@ static const gb_param params_dispersion[] = {
       "must be given, at least 2", NULL },
     { "fmin",    "float",  "0",
       "the lowest frequency kept, in cycles per time unit", NULL },
-    { "fmax",    "float",  "nyquist", "the highest frequency kept", NULL },
+    { "fmax",    "float",  "nyquist",
+      "the highest frequency kept, in cycles per time unit", NULL },
     { "x",       "string", NULL,
       "a float file of one offset per trace, in place of o2 and d2", NULL },
     { "offsets", "enum",   "none",
@@ -1485,6 +1492,9 @@ static const gb_example examples_filter[] = {
       "" GB_CLI_PREFIX "spike n1=8 d1=1 | " GB_CLI_PREFIX "filter f=0,0.25,0.5 a=1,0",
       "filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency", 1 },
 };
+static const char *const refs_filter[] = {
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).",
+};
 
 static const gb_param params_gain[] = {
     { "tpow", "float", "0",
@@ -1635,10 +1645,11 @@ static const gb_example examples_headermath[] = {
 static const gb_param params_histogram[] = {
     { "n1",  "int",   "101",                "how many bins", NULL },
     { "min", "float", "the data's minimum",
-      "left edge of the first bin; values below it are dropped", NULL },
-    { "max", "float", "the data's maximum",
-      "right edge of the last bin, which is closed; values above it "
+      "left edge of the first bin, in data units; values below it "
       "are dropped", NULL },
+    { "max", "float", "the data's maximum",
+      "right edge of the last bin, in data units, which is closed; "
+      "values above it are dropped", NULL },
 };
 static const char desc_histogram[] =
     "The whole input, every axis flattened, is counted into n1= bins\n"
@@ -1773,8 +1784,10 @@ static const gb_example examples_interleave[] = {
 };
 
 static const gb_param params_mask[] = {
-    { "min", "float", NULL, "lowest value inside, inclusive", NULL },
-    { "max", "float", NULL, "highest value inside, inclusive", NULL },
+    { "min", "float", NULL,
+      "lowest value inside, inclusive, in data units", NULL },
+    { "max", "float", NULL,
+      "highest value inside, inclusive, in data units", NULL },
 };
 static const char desc_mask[] =
     "The output is int data, one per element inside the bounds\n"
@@ -1921,7 +1934,8 @@ static const gb_example examples_math[] = {
 };
 
 static const gb_param params_mutter[] = {
-    { "t0",    "float", "0",     "the mute time at x = x0", NULL },
+    { "t0",    "float", "0",
+      "the mute time at x = x0, in axis-1 units", NULL },
     { "slope", "float", "0",
       "the line's slope in time per offset unit; v0= says the same "
       "as a velocity", NULL },
@@ -1929,9 +1943,11 @@ static const gb_param params_mutter[] = {
       "the line's slope as a velocity, slope = 1/v0; not with "
       "slope=", NULL },
     { "x0",    "float", "0",
-      "the offset the line is centred on; the line uses |x - x0|", NULL },
+      "the offset the line is centred on, in axis-2 units; the line "
+      "uses |x - x0|", NULL },
     { "tlen",  "float", "0",
-      "linear taper length in time past the line; 0 cuts sharp", NULL },
+      "linear taper length past the line, in axis-1 units; 0 cuts "
+      "sharp", NULL },
     { "inner", "bool",  "false",
       "zero after the line instead of before it", NULL },
 };
@@ -2017,6 +2033,7 @@ static const gb_example examples_nmo[] = {
       "nmo: no v= or vel= names a velocity", 1 },
 };
 static const char *const refs_nmo[] = {
+    "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86, doi:10.1190/1.1438126.",
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 3.1 (normal moveout).",
     "Taner, M. T., and Koehler, F., 1969, Velocity spectra: digital computer derivation and applications of velocity functions: Geophysics, 34, 859-881.",
 };
@@ -2027,9 +2044,11 @@ static const gb_param params_noise[] = {
       "with no seed= given it is 0 every run: two runs without a "
       "seed are identical, so give each realisation its own seed", NULL },
     { "type",  "enum",  "normal", "normal or uniform", "normal,uniform" },
-    { "var",   "float", "1",      "variance of the normal noise", NULL },
-    { "range", "float", "1",      "half-width of the uniform noise", NULL },
-    { "mean",  "float", "0",      "mean of the noise", NULL },
+    { "var",   "float", "1",
+      "variance of the normal noise, in squared data units", NULL },
+    { "range", "float", "1",
+      "half-width of the uniform noise, in data units", NULL },
+    { "mean",  "float", "0",      "mean of the noise, in data units", NULL },
     { "rep",   "bool",  "false",
       "replace the data instead of adding to it", NULL },
 };
@@ -2038,9 +2057,12 @@ static const char desc_noise[] =
     "reproducing an experiment needs only the seed. No seed=\n"
     "means seed=0, every time, never the clock: two runs without\n"
     "a seed are identical, so give each realisation its own\n"
-    "(seed=1, seed=2, ...). Float data only; run dd first for\n"
-    "anything else. The input streams block by block; nothing is\n"
-    "held whole.\n";
+    "(seed=1, seed=2, ...). The generator is splitmix64, the 64-bit\n"
+    "form of the splittable generator of Steele, Lea and Flood\n"
+    "(2014), and the normal variates come from Marsaglia's polar\n"
+    "method (Marsaglia and Bray, 1964). Float data only; run dd\n"
+    "first for anything else. The input streams block by block;\n"
+    "nothing is held whole.\n";
 static const char *const usage_noise[] = {
     "" GB_CLI_PREFIX "noise seed=1 var=0.01 in.rsf out.rsf",
     "" GB_CLI_PREFIX "noise type=uniform range=0.5 rep=y < in.rsf",
@@ -2053,6 +2075,10 @@ static const gb_example examples_noise[] = {
     { "Noise is repeatable: the same seed, the same rms",
       "" GB_CLI_PREFIX "spike n1=1000 mag=0 | " GB_CLI_PREFIX "noise seed=7 var=0.01 | " GB_CLI_PREFIX "attr want=rms",
       "0.09750341", 0 },
+};
+static const char *const refs_noise[] = {
+    "Marsaglia, G., and Bray, T. A., 1964, A convenient method for generating normal variables: SIAM Review, 6, 260-264, doi:10.1137/1006063.",
+    "Steele, G. L., Lea, D., and Flood, C. H., 2014, Fast splittable pseudorandom number generators: Proceedings of the 2014 ACM International Conference on Object Oriented Programming Systems Languages and Applications (OOPSLA 2014), 453-472, doi:10.1145/2660193.2660195.",
 };
 
 static const gb_param params_offgather[] = {
@@ -2401,9 +2427,9 @@ static const gb_param params_pickpanel[] = {
       "a pick below this fraction of the panel's largest value ends "
       "the curve on its side", NULL },
     { "vmin", "float",  "the axis",
-      "the lowest velocity searched", NULL },
+      "the lowest velocity searched, in axis-2 units", NULL },
     { "vmax", "float",  "the axis",
-      "the highest velocity searched", NULL },
+      "the highest velocity searched, in axis-2 units", NULL },
     { "qout", "string", NULL,
       "where to write the panel value at every pick: float, the "
       "curve's axes", NULL },
@@ -2637,6 +2663,7 @@ static const gb_example examples_pwsmooth[] = {
 };
 static const char *const refs_pwsmooth[] = {
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
+    "Liu, Y., Fomel, S., and Liu, G., 2010, Nonlinear structure-enhancing filtering using plane-wave prediction: Geophysical Prospecting, 58, 415-427, doi:10.1111/j.1365-2478.2009.00840.x.",
 };
 
 static const gb_param params_quantile[] = {
@@ -2824,13 +2851,17 @@ static const char *const refs_raytomo[] = {
     "Magrini, F., Lauro, S., Kastle, E., and Boschi, L., 2022, Surface-wave tomography using SeisLib: a Python package for multiscale seismic imaging: Geophysical Journal International, 231, 1011-1030, doi:10.1093/gji/ggac236.",
     "Boschi, L., and Dziewonski, A. M., 1999, High- and low-resolution images of the Earth's mantle: implications of different approaches to tomographic modeling: Journal of Geophysical Research, 104, 25567-25594.",
     "Paige, C. C., and Saunders, M. A., 1982, LSQR: an algorithm for sparse linear equations and sparse least squares: ACM Transactions on Mathematical Software, 8, 43-71.",
+    "Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means of the L-curve: SIAM Review, 34, 561-580, doi:10.1137/1034115.",
+    "Castellanos, J. L., Gomez, S., and Guerra, V., 2002, The triangle method for finding the corner of the L-curve: Applied Numerical Mathematics, 43, 359-373, doi:10.1016/S0168-9274(01)00179-9.",
 };
 
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
-      "the output sampling interval; must be given and positive", NULL },
+      "the output sampling interval, in axis-1 units; must be given "
+      "and positive", NULL },
     { "o1", "float", "the input's o1",
-      "the output origin; must lie inside the input's span", NULL },
+      "the output origin, in axis-1 units; must lie inside the "
+      "input's span", NULL },
     { "n1", "int",   "as many as fit",
       "the output sample count; the last sample must lie inside the "
       "input's span", NULL },
@@ -2935,8 +2966,10 @@ static const gb_param params_scale[] = {
     { "dscale", "float", "1", "multiply every value by this", NULL },
     { "rscale", "float", "1", "same as dscale, in the older spelling", NULL },
     { "axis",   "int",   "0",
-      "normalize instead: divide each block of the first axis..axis "
-      "axes by its own largest magnitude", NULL },
+      "normalize instead of scaling: the input is cut into blocks, "
+      "each spanning axes 1 through axis, and every block is "
+      "divided by its own largest magnitude (axis=1 normalizes each "
+      "trace, axis=2 each panel); 0 normalizes nothing", NULL },
 };
 static const char desc_scale[] =
     "One or the other: a constant and a normalization together\n"
@@ -2966,16 +2999,17 @@ static const gb_param params_slant[] = {
     { "p0",  "float", "none",
       "first slope, in time per offset unit; forward only", NULL },
     { "dp",  "float", "none",
-      "slope step; forward only", NULL },
+      "slope step, in time per offset unit; forward only", NULL },
     { "np",  "int",   "none",
       "how many slopes; forward only", NULL },
     { "inv", "bool",  "false",
       "the adjoint: spread the tau-p panel back to offset", NULL },
     { "x0",  "float", "the recorded slant_o2",
-      "inv=y: offset origin to restore when the header does not say", NULL },
+      "inv=y: offset origin to restore, in offset units, when the "
+      "header does not say", NULL },
     { "dx",  "float", "the recorded slant_d2",
-      "inv=y: offset interval to restore when the header does not "
-      "say", NULL },
+      "inv=y: offset interval to restore, in offset units, when the "
+      "header does not say", NULL },
     { "nx",  "int",   "the recorded slant_n2",
       "inv=y: offset count to restore when the header does not say", NULL },
 };
@@ -3018,32 +3052,32 @@ static const char *const refs_slant[] = {
 
 static const gb_param params_smooth[] = {
     { "rect1",  "int", "1",
-      "triangle half-width plus one on axis 1; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 1, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect2",  "int", "1",
-      "triangle half-width plus one on axis 2; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 2, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect3",  "int", "1",
-      "triangle half-width plus one on axis 3; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 3, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect4",  "int", "1",
-      "triangle half-width plus one on axis 4; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 4, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect5",  "int", "1",
-      "triangle half-width plus one on axis 5; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 5, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect6",  "int", "1",
-      "triangle half-width plus one on axis 6; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 6, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect7",  "int", "1",
-      "triangle half-width plus one on axis 7; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 7, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect8",  "int", "1",
-      "triangle half-width plus one on axis 8; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 8, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "rect9",  "int", "1",
-      "triangle half-width plus one on axis 9; 1 leaves the axis "
-      "alone", NULL },
+      "triangle half-width plus one on axis 9, in samples; 1 leaves "
+      "the axis alone", NULL },
     { "repeat", "int", "1",
       "apply the whole smoothing this many times", NULL },
 };
@@ -3065,6 +3099,9 @@ static const gb_example examples_smooth[] = {
     { "A spike becomes a triangle",
       "" GB_CLI_PREFIX "spike n1=5 k1=3 | " GB_CLI_PREFIX "smooth rect1=2 | " GB_CLI_PREFIX "disfil",
       "0:             0         0.25          0.5         0.25            0", 0 },
+};
+static const char *const refs_smooth[] = {
+    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 1 (smoothing with box and triangle).",
 };
 
 static const gb_param params_sort[] = {
@@ -3387,8 +3424,8 @@ static const gb_example examples_taper[] = {
 
 static const gb_param params_threshold[] = {
     { "value", "float", "none",
-      "the threshold; |x| below it goes to zero. must be given and "
-      "positive", NULL },
+      "the threshold, in data units; |x| below it goes to zero. "
+      "must be given and positive", NULL },
     { "mode",  "enum",  "hard",
       "hard keeps survivors as they are; soft shrinks them by the "
       "threshold", "hard,soft" },
@@ -3457,9 +3494,11 @@ static const gb_example examples_transp[] = {
 
 static const gb_param params_velan[] = {
     { "v0",   "float", "none",
-      "first trial velocity; must be given and positive", NULL },
+      "first trial velocity, in offset units per time unit; must be "
+      "given and positive", NULL },
     { "dv",   "float", "none",
-      "trial velocity step; must be given and positive", NULL },
+      "trial velocity step, in offset units per time unit; must be "
+      "given and positive", NULL },
     { "nv",   "int",   "none",
       "how many trial velocities; must be given and positive", NULL },
     { "rect", "int",   "5",
@@ -3505,9 +3544,9 @@ static const gb_param params_wavelet[] = {
     { "d1",   "float",  "0.004",
       "sampling interval in seconds", NULL },
     { "o1",   "float",  "0",
-      "origin of the time axis", NULL },
+      "origin of the time axis, in seconds", NULL },
     { "t0",   "float",  "the middle of the axis",
-      "where the peak sits", NULL },
+      "where the peak sits, in seconds", NULL },
     { "type", "enum",   "ricker",
       "ricker or ormsby", "ricker,ormsby" },
     { "freq", "float",  "25",
@@ -3987,7 +4026,7 @@ const gb_tool gb_tools[] = {
       params_filter, NP(params_filter),
       inputs_filter, NP(inputs_filter),
       examples_filter, NP(examples_filter),
-      NULL, 0, 0, gb_tool_filter, NULL },
+      refs_filter, NP(refs_filter), 0, gb_tool_filter, NULL },
     { "gain",      "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
       desc_gain, usage_gain, NP(usage_gain),
       params_gain, NP(params_gain),
@@ -4065,7 +4104,7 @@ const gb_tool gb_tools[] = {
       params_noise, NP(params_noise),
       inputs_noise, NP(inputs_noise),
       examples_noise, NP(examples_noise),
-      NULL, 0, 0, gb_tool_noise, NULL },
+      refs_noise, NP(refs_noise), 0, gb_tool_noise, NULL },
     { "offgather", "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.",
       desc_offgather, usage_offgather, NP(usage_offgather),
       params_offgather, NP(params_offgather),
@@ -4161,7 +4200,7 @@ const gb_tool gb_tools[] = {
       params_smooth, NP(params_smooth),
       inputs_smooth, NP(inputs_smooth),
       examples_smooth, NP(examples_smooth),
-      NULL, 0, 0, gb_tool_smooth, NULL },
+      refs_smooth, NP(refs_smooth), 0, gb_tool_smooth, NULL },
     { "sort",      "Sort the values of a file.",
       desc_sort, usage_sort, NP(usage_sort),
       params_sort, NP(params_sort),

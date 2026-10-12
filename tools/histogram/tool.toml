@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -74,10 +75,10 @@ doc  = "how many bins"
 name = "min"
 type = "float"
 default = "the data's minimum"
-doc  = "left edge of the first bin; values below it are dropped"
+doc  = "left edge of the first bin, in data units; values below it are dropped"
 
 [[param]]
 name = "max"
 type = "float"
 default = "the data's maximum"
-doc  = "right edge of the last bin, which is closed; values above it are dropped"
+doc  = "right edge of the last bin, in data units, which is closed; values above it are dropped"

@@ -26,15 +26,15 @@ first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `rect1=` | int | 1 | triangle half-width plus one on axis 1; 1 leaves the axis alone |
-| `rect2=` | int | 1 | triangle half-width plus one on axis 2; 1 leaves the axis alone |
-| `rect3=` | int | 1 | triangle half-width plus one on axis 3; 1 leaves the axis alone |
-| `rect4=` | int | 1 | triangle half-width plus one on axis 4; 1 leaves the axis alone |
-| `rect5=` | int | 1 | triangle half-width plus one on axis 5; 1 leaves the axis alone |
-| `rect6=` | int | 1 | triangle half-width plus one on axis 6; 1 leaves the axis alone |
-| `rect7=` | int | 1 | triangle half-width plus one on axis 7; 1 leaves the axis alone |
-| `rect8=` | int | 1 | triangle half-width plus one on axis 8; 1 leaves the axis alone |
-| `rect9=` | int | 1 | triangle half-width plus one on axis 9; 1 leaves the axis alone |
+| `rect1=` | int | 1 | triangle half-width plus one on axis 1, in samples; 1 leaves the axis alone |
+| `rect2=` | int | 1 | triangle half-width plus one on axis 2, in samples; 1 leaves the axis alone |
+| `rect3=` | int | 1 | triangle half-width plus one on axis 3, in samples; 1 leaves the axis alone |
+| `rect4=` | int | 1 | triangle half-width plus one on axis 4, in samples; 1 leaves the axis alone |
+| `rect5=` | int | 1 | triangle half-width plus one on axis 5, in samples; 1 leaves the axis alone |
+| `rect6=` | int | 1 | triangle half-width plus one on axis 6, in samples; 1 leaves the axis alone |
+| `rect7=` | int | 1 | triangle half-width plus one on axis 7, in samples; 1 leaves the axis alone |
+| `rect8=` | int | 1 | triangle half-width plus one on axis 8, in samples; 1 leaves the axis alone |
+| `rect9=` | int | 1 | triangle half-width plus one on axis 9, in samples; 1 leaves the axis alone |
 | `repeat=` | int | 1 | apply the whole smoothing this many times |
 
 ## Examples
@@ -52,5 +52,9 @@ prints:
 ```
 0:             0         0.25          0.5         0.25            0
 ```
+
+## References
+
+- Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 1 (smoothing with box and triangle).
 
 Every tool also takes the universal options (`gbsmooth --help` lists them); `gbsmooth --describe` emits this whole reference as json, `gb doc smooth` prints it.

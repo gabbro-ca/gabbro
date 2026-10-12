@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -51,9 +51,9 @@ expect  = "0:             0            0            1            0            0"
 [[param]]
 name = "min"
 type = "float"
-doc  = "lowest value inside, inclusive"
+doc  = "lowest value inside, inclusive, in data units"
 
 [[param]]
 name = "max"
 type = "float"
-doc  = "highest value inside, inclusive"
+doc  = "highest value inside, inclusive, in data units"

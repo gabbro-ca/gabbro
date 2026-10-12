@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -70,13 +71,13 @@ refuses = true
 name = "v0"
 type = "float"
 default = "none"
-doc  = "first trial velocity; must be given and positive"
+doc  = "first trial velocity, in offset units per time unit; must be given and positive"
 
 [[param]]
 name = "dv"
 type = "float"
 default = "none"
-doc  = "trial velocity step; must be given and positive"
+doc  = "trial velocity step, in offset units per time unit; must be given and positive"
 
 [[param]]
 name = "nv"

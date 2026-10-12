@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -56,6 +57,10 @@ that. pad=n, the default, keeps the circular product. The whole
 input is held in memory. Float data only; run dd first for
 anything else.
 """
+
+references = [
+    "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).",
+]
 
 [[input]]
 name   = "in.rsf"

@@ -61,6 +61,7 @@ name = "The gabbro authors"
 [project.urls]
 Homepage = "https://github.com/gabbro-ca/gabbro"
 Source   = "https://github.com/gabbro-ca/gabbro"
+Citation = "https://github.com/gabbro-ca/gabbro/blob/main/CITATION.cff"
 
 [project.optional-dependencies]
 ## test-only. never a runtime dependency.

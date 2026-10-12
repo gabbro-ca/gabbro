@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -70,7 +71,7 @@ refuses = true
 name = "level"
 type = "float"
 default = "1"
-doc  = "the rms the output is scaled to"
+doc  = "the rms the output is scaled to, in data units"
 
 [[param]]
 name = "rect1"

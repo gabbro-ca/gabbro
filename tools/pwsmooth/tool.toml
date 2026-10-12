@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -50,6 +51,7 @@ beside it. Float data only; run dd first for anything else.
 
 references = [
     "Fomel, S., 2002, Applications of plane-wave destruction filters: Geophysics, 67, 1946-1960.",
+    "Liu, Y., Fomel, S., and Liu, G., 2010, Nonlinear structure-enhancing filtering using plane-wave prediction: Geophysical Prospecting, 58, 415-427, doi:10.1111/j.1365-2478.2009.00840.x.",
 ]
 
 [[input]]
