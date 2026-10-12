@@ -41,7 +41,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name            = "gabbro"
-version         = "0.0.0"
+dynamic         = ["version"]
 description     = "Reproducible multidimensional data analysis. RSF-compatible."
 readme          = "README.md"
 requires-python = ">=3.10"
@@ -78,6 +78,11 @@ docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.5,<10",
 
 [tool.setuptools]
 package-dir = { "" = "python" }
+
+## the version is written once, in python/gabbro/__init__.py, and
+## read from there at build time.
+[tool.setuptools.dynamic]
+version = { attr = "gabbro.__version__" }
 
 [tool.setuptools.packages.find]
 where   = ["python"]

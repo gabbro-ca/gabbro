@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -33,9 +33,11 @@ here made `from gabbro import flow` pull in numpy anyway, which the
 first real run of the flow ci job, which installs nothing, found
 immediately.
 '''
+__version__ = '0.0.0'       # the one place; pyproject.toml reads it
+
 _IO_NAMES = ('Axis', 'RsfError', 'create', 'open')
 
-__all__ = list(_IO_NAMES)
+__all__ = list(_IO_NAMES) + ['__version__']
 
 
 def __getattr__(name):

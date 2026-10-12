@@ -122,6 +122,15 @@ def rsf_binary(path):
 
 
 class Cache:
+    '''the content cache behind a flow: one sqlite file holding the
+    stat fingerprints and content digests of every file the engine
+    has looked at, the record of every task by its key, and the last
+    key each output was built with. content_hash() and file_digest()
+    are the tiers described above; get_task(), put_task() and
+    get_recent() are the task record; absorb_pending() folds in what
+    cluster workers wrote beside it. public attributes: path (the
+    sqlite file) and conn (its connection).'''
+
     def __init__(self, path):
         self.path = str(path)
         try:

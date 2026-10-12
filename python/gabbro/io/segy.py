@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -281,11 +282,6 @@ def _is_endtext(raw):
 
 
 ## ---- reading ---------------------------------------------------------
-
-def _reel_dtype(name):
-    _, first, width, kind = next(r for r in REEL_ROWS if r[0] == name)
-    return first, width, kind
-
 
 def _decode_reel(block, little):
     '''the 400-byte binary reel header as a name -> value dict.'''
