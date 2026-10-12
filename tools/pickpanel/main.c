@@ -2,20 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -163,7 +152,10 @@ int gb_tool_pickpanel(int argc, char **argv)
 
     corr  = gbcli_float(&a, "corr", 0.2);
     qmin  = gbcli_float(&a, "qmin", 0.0);
-    qpath = gbcli_output_named(&a, "qout");
+    if (gbcli_output_named(&a, "qout", &qpath, &e) != 0) {
+        rc = gbcli_fail("pickpanel", &e);
+        goto done;
+    }
     if (need_finite("corr", corr) || need_finite("qmin", qmin)) {
         rc = 1;
         goto done;
@@ -288,7 +280,7 @@ int gb_tool_pickpanel(int argc, char **argv)
              blo, bhi, pk, qq);
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("pickpanel", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("pickpanel"), &a, 1, &e) != 0 ||
         gb_copy_meta(in, out, &e) != 0) {

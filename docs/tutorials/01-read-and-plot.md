@@ -1,6 +1,6 @@
 # Tutorial 1: read an RSF file in python and plot it
 
-Updated 2026-10-10 09:08 MDT
+Updated 2026-10-12 15:05 MDT
 
 In this tutorial we make a small shot gather with the command-line
 tools, read it into python with `gabbro.io.rsf`, find our way around
@@ -28,8 +28,9 @@ export PYTHONPATH="$PWD/python"         # import gabbro, no install needed
 mkdir -p ~/gb-tutorials/01 && cd ~/gb-tutorials/01
 ```
 
-`pip install -e .` from the checkout root does the same job as
-`PYTHONPATH` for every shell at once.
+Installing the package does the same job as `PYTHONPATH` for every
+shell at once; the install block, with the `plot` extra that this
+tutorial's figure needs, is in `docs/getting-started.md` (Build).
 
 ## Make a gather
 

@@ -1,6 +1,6 @@
 # Velocity analysis of CMP gathers of known velocity
 
-Updated 2026-09-26 15:33 MDT
+Updated 2026-10-10 16:02 MDT
 
 We recover the rms velocity of three synthetic CMP gathers from their
 semblance scans, correct each gather's moveout with the picked
@@ -154,7 +154,11 @@ The flow writes [velan.png](velan.png): the first gather, its
 semblance scan with the picked velocity (line) and the true ones
 (circles), and the gather after moveout correction.
 
-![a CMP gather, its semblance scan with picks, and the corrected gather](velan.png)
+<!-- figure: velan.png -->
+
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.
 
 ## References
 

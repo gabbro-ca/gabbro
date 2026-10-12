@@ -1,6 +1,6 @@
 # Axis ordering
 
-Updated 2026-09-26 11:53 MDT
+Updated 2026-10-12 01:04 MDT
 
 This page states the axis convention once, shows it from each of the
 three places we meet it (the header, C, python), and collects the
@@ -272,7 +272,7 @@ gbin wrong.rsf
 
 <!-- expect -->
 ```text
-in: cannot open 'wrong.rsf'
+in: cannot open 'wrong.rsf': No such file or directory
 ```
 
 The writer removes the header and the binary it made when the block

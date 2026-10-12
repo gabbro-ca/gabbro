@@ -5,18 +5,6 @@
 #
 # Copyright 2026 The gabbro authors
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -36,7 +24,9 @@ read from a tracked file:
   (scripts/build_gallery.py), when a gallery has been built;
 - the figures the tutorials draw (tests/docs/run_tutorials.py
   --figures), beside their pages, shown where a page marks one with
-  `<!-- figure: NAME -->`;
+  `<!-- figure: NAME -->`; an example page's marker, which GitHub does
+  not render either, shows the gallery's figure, and nothing when no
+  gallery holds it, since the page already names and links it;
 - links: a link from a page to a repository file that is not on the
   site is kept as its text, so the site never points at a page that
   does not exist or at a record kept off it;
@@ -210,10 +200,20 @@ def _rewrite(line, page_src, page_repo, files, pages):
     return LINK_RE.sub(sub, line)
 
 
-def _figure(name, page_src, files):
-    '''the image a page marks with <!-- figure: NAME -->, or a note
-    when the tutorials have not been run for this build.'''
+def _figure(name, page_src, page_repo, files, pages):
+    '''the image a page marks with <!-- figure: NAME -->: on an example
+    page the gallery's figure, or nothing without a gallery; elsewhere
+    the tutorial's, or a note when the tutorials have not been run for
+    this build.'''
     base = posixpath.basename(name)
+    ex   = _state['extra'].get('gb_examples')
+    if ex and page_repo.startswith(f'{ex}/'):
+        repo_target = posixpath.normpath(
+            posixpath.join(posixpath.dirname(page_repo), name))
+        if _site_target(repo_target, files, pages) is None:
+            return ''
+        return _rewrite(f'![{base}]({name})', page_src, page_repo, files,
+                        pages)
     stem = posixpath.splitext(posixpath.basename(page_src))[0]
     dest = posixpath.join(posixpath.dirname(page_src), stem, base)
     if _published(files, dest):
@@ -235,7 +235,8 @@ def on_page_markdown(markdown, page, config, files):
             continue
         fig = None if fenced else FIG_RE.match(line)
         if fig:
-            out.append(_figure(fig.group(1), page.file.src_uri, files))
+            out.append(_figure(fig.group(1), page.file.src_uri, page_repo,
+                               files, pages))
             continue
         out.append(line if fenced else
                    _rewrite(line, page.file.src_uri, page_repo, files, pages))

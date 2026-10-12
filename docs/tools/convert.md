@@ -116,5 +116,7 @@ convert: reading SEG-Y drops nothing quietly: name a header table destination wi
 - Barry, K.M., Cavers, D.A., and Kneale, C.W., 1975, Recommended standards for digital tape formats: Geophysics, 40, 344-352.
 - Norris, M.W., and Faichney, A.K., eds., 2002, SEG Y rev 1 Data Exchange format: SEG Technical Standards Committee.
 - Hagelund, R., and Levin, S.A., eds., 2017, SEG-Y revision 2.0 Data Exchange format: SEG Technical Standards Committee.
+- Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package: Computers & Geosciences, 25, 415-419, doi:10.1016/S0098-3004(98)00145-9.
+- Miles, A., Striebel, J., and Maitin-Shepard, J., eds., 2023, Zarr core specification, version 3.0 (ZEP0001, accepted 2023-05-15): Zarr core development team, https://zarr-specs.readthedocs.io/en/latest/v3/core/.
 
 Every tool also takes the universal options (`gbconvert --help` lists them); `gbconvert --describe` emits this whole reference as json, `gb doc convert` prints it.

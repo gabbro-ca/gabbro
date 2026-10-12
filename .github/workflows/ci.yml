@@ -9,24 +9,43 @@
 
 name: ci
 
-## a new push to the same branch cancels the still-running ci of
-## the previous push instead of letting both finish.
+## the token every job gets can read the checkout and nothing else;
+## no job here writes to the repository (the 2026-10-10 review, T16).
+permissions:
+  contents: read
+
+## a new push to a pull request cancels the still-running ci of the
+## previous push instead of letting both finish. on main both runs
+## finish: a second push must not cancel the run that would have told
+## the first commit's result (the 2026-10-10 review, T17).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 ## docs-only pushes skip ci entirely: the executed-example and
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
-## every job now runs on the project's self-hosted runners, which
-## bill no minutes: the arm64 mac, wendian (rocky 9, label rocky9,
-## an hpc login node with neither root nor apt), agirard-gpu
-## (ubuntu 24.04, label ubuntu24, a workstation with both), and
-## waveform (rhel 8.10, label rhel8, glibc 2.28 and gcc 8.5). all
-## three c-core legs run on every push and the old nightly schedule
-## for the macos leg is gone. slurm and the sanitizers were the last
-## two github-hosted jobs; both are now pinned to ubuntu24, which
-## carries a permanent one-node slurm and gcc 13's libasan.
+##
+## where a job runs (the 2026-10-10 review, T1). pushes and the
+## nightly run on the project's self-hosted runners, which bill no
+## minutes: the arm64 mac, wendian (rocky 9, label rocky9, an hpc
+## login node with neither root nor apt), agirard-gpu (ubuntu 24.04,
+## label ubuntu24, a workstation with both), and waveform (rhel 8.10,
+## label rhel8, glibc 2.28 and gcc 8.5). a pull request runs there
+## too while the repository is private, when only the maintainers
+## can open one. the day the repository is public, every pull-request
+## job moves to github's ubuntu-latest with no edit here: the runs-on
+## expressions below read github.event.repository.private, so a
+## stranger's fork never executes on the maintainers' machines
+## (github's own guidance on self-hosted runners and public
+## repositories). the c-core matrix becomes its one ubuntu-latest leg
+## on such a pull request; the rocky9, rhel8, and macos legs, and the
+## real-slurm and sanitizer jobs' self-hosted homes, stay as they are
+## on every push. the setup-python steps and the slurm job's cluster
+## install are gated on runner.environment == 'github-hosted' and
+## take over on that day. "require approval for all outside
+## collaborators" in the repository's actions settings is the
+## maintainer's switch to flip beside this.
 ## docs-only pushes skip ci, except the generated manuals under
 ## docs/tools/, which codegen --check holds to the tool.toml files: a
 ## hand edit there must not land green (the 2026-09-26 review, c02).
@@ -51,11 +70,11 @@ on:
 jobs:
   policy-gates:
     name: policy gates
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
 
@@ -63,7 +82,7 @@ jobs:
       ## macos images only; the self-hosted runners (rocky 9, the
       ## mac) use their machine's own python 3.12 instead.
       - name: set up python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -219,35 +238,33 @@ jobs:
   ## matrix.soft stays as the mechanism, every leg false. a new runner
   ## or compiler goes in soft for one run, then hard once it is seen
   ## green, rather than reddening main on the day it is added.
+  ##
+  ## the matrix is one expression: the four self-hosted legs on a
+  ## push, on a pull request while private, and on the nightly; the
+  ## one github-hosted leg on a pull request once the repository is
+  ## public (the header comment has the why). the two lists are
+  ## written out as json because the strategy block takes an
+  ## expression or a literal, never a mix.
   c-core:
     name: c core (${{ matrix.leg }})
     runs-on: ${{ matrix.labels }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - leg:    ubuntu24
-            labels: [self-hosted, ubuntu24]
-            soft:   false
-            slurm:  false
-          - leg:    rocky9
-            labels: [self-hosted, rocky9]
-            soft:   false
-            slurm:  true
-          - leg:    rhel8
-            labels: [self-hosted, rhel8]
-            soft:   false
-            slurm:  false
-          - leg:    macos
-            labels: [self-hosted, macOS]
-            soft:   false
-            slurm:  false
+      matrix: >-
+        ${{ github.event_name == 'pull_request' && !github.event.repository.private
+        && fromJSON('{"include": [
+        {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "soft": false, "slurm": false}]}')
+        || fromJSON('{"include": [
+        {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "soft": false, "slurm": false},
+        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "soft": false, "slurm": true},
+        {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "soft": false, "slurm": false},
+        {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "soft": false, "slurm": false}]}') }}
     continue-on-error: ${{ matrix.soft }}
     defaults:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
 
       ## the python package implements the format a second time, so the
       ## two implementations are held against each other. ADR 0009 makes
@@ -256,7 +273,7 @@ jobs:
       ## macos builds hardcode the hosted tool cache under
       ## /Users/runner, and it prebuilds no python for rocky 9. both
       ## legs use their machine's own python 3.12 instead.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -309,9 +326,9 @@ jobs:
       - name: fft benchmark
         run: |
           ./build-make/fft_bench -t 0.1 512 1000 1001 1009 1024 2048 4096 \
-            | tee /tmp/fft.txt
+            | tee "$RUNNER_TEMP/fft.txt"
           { echo '### fft benchmark (benchmarks/fft_bench.c)';
-            echo '```'; cat /tmp/fft.txt; echo '```'; } \
+            echo '```'; cat "$RUNNER_TEMP/fft.txt"; echo '```'; } \
             >> "$GITHUB_STEP_SUMMARY"
 
       - name: the two rsf implementations must agree
@@ -467,11 +484,11 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -507,9 +524,9 @@ jobs:
       ## reviewer can reread and rerun, not an assertion.
       - name: planning budget
         run: |
-          python3 -B tests/flow/bench.py | tee /tmp/bench.txt
+          python3 -B tests/flow/bench.py | tee "$RUNNER_TEMP/bench.txt"
           { echo '### flow planning budget (tests/flow/bench.py)';
-            echo '```'; cat /tmp/bench.txt; echo '```'; } \
+            echo '```'; cat "$RUNNER_TEMP/bench.txt"; echo '```'; } \
             >> "$GITHUB_STEP_SUMMARY"
 
       ## a suite that cannot fail is worse than none. these two runs
@@ -521,15 +538,15 @@ jobs:
       - name: the suite must reject an engine that never rebuilds
         run: |
           python3 -B tests/flow/run_scenarios.py --engine mutant-never \
-              --workdir /tmp/mn > /tmp/mn.log 2>&1 && rc=0 || rc=$?
+              --workdir "$RUNNER_TEMP/mn" > "$RUNNER_TEMP/mn.log" 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "the suite passed an engine that reports everything up to date" >&2
-            cat /tmp/mn.log >&2
+            cat "$RUNNER_TEMP/mn.log" >&2
             exit 1
           fi
-          if ! grep -Eq '^scenarios: [0-9]+  pass: [0-9]+  fail: [1-9][0-9]*' /tmp/mn.log; then
+          if ! grep -Eq '^scenarios: [0-9]+  pass: [0-9]+  fail: [1-9][0-9]*' "$RUNNER_TEMP/mn.log"; then
             echo "the run did not end in the suite's own summary counting failures; a broken run is not a rejection:" >&2
-            cat /tmp/mn.log >&2
+            cat "$RUNNER_TEMP/mn.log" >&2
             exit 1
           fi
           echo "ok: rejected, by the suite's own count."
@@ -537,15 +554,15 @@ jobs:
       - name: the suite must reject an engine that always rebuilds
         run: |
           python3 -B tests/flow/run_scenarios.py --engine mutant-always \
-              --workdir /tmp/ma > /tmp/ma.log 2>&1 && rc=0 || rc=$?
+              --workdir "$RUNNER_TEMP/ma" > "$RUNNER_TEMP/ma.log" 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "the suite passed an engine that rebuilds unconditionally" >&2
-            cat /tmp/ma.log >&2
+            cat "$RUNNER_TEMP/ma.log" >&2
             exit 1
           fi
-          if ! grep -Eq '^scenarios: [0-9]+  pass: [0-9]+  fail: [1-9][0-9]*' /tmp/ma.log; then
+          if ! grep -Eq '^scenarios: [0-9]+  pass: [0-9]+  fail: [1-9][0-9]*' "$RUNNER_TEMP/ma.log"; then
             echo "the run did not end in the suite's own summary counting failures; a broken run is not a rejection:" >&2
-            cat /tmp/ma.log >&2
+            cat "$RUNNER_TEMP/ma.log" >&2
             exit 1
           fi
           echo "ok: rejected, by the suite's own count."
@@ -556,23 +573,23 @@ jobs:
       - name: the adversarial suite must reject an engine that never rebuilds
         run: |
           python3 -B tests/flow/run_adversarial.py --engine mutant-never \
-              --workdir /tmp/adv-mn > /tmp/adv-mn.log 2>&1 && rc=0 || rc=$?
+              --workdir "$RUNNER_TEMP/adv-mn" > "$RUNNER_TEMP/adv-mn.log" 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "the adversarial suite passed a mutant engine" >&2
-            cat /tmp/adv-mn.log >&2
+            cat "$RUNNER_TEMP/adv-mn.log" >&2
             exit 1
           fi
-          if grep -q '^  pass' /tmp/adv-mn.log; then
+          if grep -q '^  pass' "$RUNNER_TEMP/adv-mn.log"; then
             echo "some adversarial scenarios pass against the mutant:" >&2
-            grep '^  pass' /tmp/adv-mn.log >&2
+            grep '^  pass' "$RUNNER_TEMP/adv-mn.log" >&2
             exit 1
           fi
           ## a crashed run prints no pass lines either; only the suite's
           ## own summary, every scenario failed, is a rejection.
           if ! awk '/^adversarial: /{ if ($2 > 0 && $4 == 0 && $6 == $2) ok = 1 }
-                    END { exit !ok }' /tmp/adv-mn.log; then
+                    END { exit !ok }' "$RUNNER_TEMP/adv-mn.log"; then
             echo "the run did not end in the suite's own summary with every scenario failed:" >&2
-            cat /tmp/adv-mn.log >&2
+            cat "$RUNNER_TEMP/adv-mn.log" >&2
             exit 1
           fi
           echo "ok: rejected, every scenario, by the suite's own count."
@@ -594,9 +611,9 @@ jobs:
   ## and point --workdir at a shared filesystem.
   slurm:
     name: real slurm end to end
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
 
       - name: build the tools
         run: make
@@ -665,9 +682,9 @@ jobs:
   ## linux-only, so this job never moves to the mac.
   sanitizers:
     name: asan + ubsan
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
 
       - name: configure
         run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON
@@ -692,13 +709,13 @@ jobs:
   ## scripts/check_commits.py, which first proves it can fail.
   dco:
     name: DCO sign-off, and no AI assistant credited
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'

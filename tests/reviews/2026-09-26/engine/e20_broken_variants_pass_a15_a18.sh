@@ -3,20 +3,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -40,8 +29,8 @@ import sys, pathlib, re
 d = pathlib.Path(sys.argv[1]); which = sys.argv[2]
 g = d / 'graph.py'; c = d / 'cache.py'
 if which == 'hdr128k':
-    s = c.read_text(); assert 'HDR_MAX   = 1 << 20' in s
-    c.write_text(s.replace('HDR_MAX   = 1 << 20', 'HDR_MAX   = 1 << 17'))
+    s = c.read_text(); assert 'HDR_MAX   = HEADER_MAX' in s
+    c.write_text(s.replace('HDR_MAX   = HEADER_MAX', 'HDR_MAX   = 1 << 17'))
 elif which == 'record_after_no_forget':
     s = g.read_text()
     old = "        self.cache.forget()\n        if parts is None:\n            parts = self._parts(task, 'stat')\n"

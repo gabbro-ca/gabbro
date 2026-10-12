@@ -1,6 +1,6 @@
 # Programmed gain and automatic gain control
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-10-10 16:02 MDT
 
 We correct a trace that decays with time in two ways: `gain` undoes a
 decay it is told exactly, and `agc` flattens a decay it is not told,
@@ -88,4 +88,8 @@ claims.
 The flow writes [gain.png](gain.png): the decaying trace, the trace
 after `gain`, and the decaying trace after `agc`.
 
-![a decaying trace, gained, and under agc](gain.png)
+<!-- figure: gain.png -->
+
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.

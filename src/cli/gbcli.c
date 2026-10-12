@@ -2,31 +2,21 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
  */
+#include <errno.h>
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "fmt.h"
@@ -186,172 +176,250 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
     return set_once(a, tool, key, val, err);
 }
 
+/* an enum's choices are one comma-joined string in the registry: val
+ * is one of them when it matches a whole item. */
+static int choice_ok(const char *choices, const char *val)
+{
+    size_t n = strlen(val);
+
+    for (;;) {
+        const char *c   = strchr(choices, ',');
+        size_t      len = (c != NULL) ? (size_t)(c - choices) : strlen(choices);
+
+        if (len == n && memcmp(choices, val, n) == 0) return 1;
+        if (c == NULL) return 0;
+        choices = c + 1;
+    }
+}
+
+/* the same list as prose, "a or b" and "a, b, or c", for a refusal. */
+static void choice_list(const char *choices, char *buf, size_t cap)
+{
+    size_t len = 0;
+    int    two = strchr(choices, ',') != NULL &&
+                 strchr(strchr(choices, ',') + 1, ',') == NULL;
+
+    buf[0] = '\0';
+    for (;;) {
+        const char *c    = strchr(choices, ',');
+        size_t      n    = (c != NULL) ? (size_t)(c - choices) : strlen(choices);
+        const char *join = (c != NULL) ? ", " : (two ? " or " : ", or ");
+
+        if (len > 0)
+            len += (size_t)snprintf(buf + len, cap > len ? cap - len : 0,
+                                    "%s", join);
+        len += (size_t)snprintf(buf + len, cap > len ? cap - len : 0,
+                                "%.*s", (int)n, choices);
+        if (c == NULL) return;
+        choices = c + 1;
+    }
+}
+
+/* one long option at argv[*i], with or without its value; *i is left
+ * on the last argument taken. */
+static int parse_long_opt(gb_args *a, const gb_tool *tool, int argc,
+                          char **argv, int *i, gb_error *err)
+{
+    char *s  = argv[*i];
+    char *eq = strchr(s, '=');
+    int   bv;
+
+    if (eq != NULL) {
+        char key[128];
+        size_t n = (size_t)(eq - s) - 2;
+
+        if (n >= sizeof key)
+            return gb_error_set(err, GB_E_USAGE, "option name too long");
+        memcpy(key, s + 2, n);
+        key[n] = '\0';
+        return bind(a, tool, key, eq + 1, err);
+    }
+    if (reject_unknown(tool, s + 2, err) != 0) return -1;
+    if (*i + 1 < argc && !is_long_opt(argv[*i + 1]) &&
+        !takes_no_value(tool, s + 2))
+        return bind(a, tool, s + 2, argv[++*i], err);
+    /* a flag followed by a boolean takes it: --pack y is pack=y, not
+     * a flag and a file named y. */
+    if (*i + 1 < argc && takes_no_value(tool, s + 2) &&
+        parse_bool(argv[*i + 1], &bv))
+        return bind(a, tool, s + 2, argv[++*i], err);
+    return bind(a, tool, s + 2, "y", err);
+}
+
+/* one argument at argv[*i], whichever grammar spelled it: a flag, a
+ * routed file (-i, -o), a long option, an m8r-style key=value, or a
+ * positional; a bare -- ends the options and takes the rest as
+ * positionals. *i is left on the last argument taken. */
+static int parse_one(gb_args *a, const gb_tool *tool, int argc,
+                     char **argv, int *i, gb_error *err)
+{
+    char *s = argv[*i];
+
+    /* a bare -- ends the options: a file whose name starts with two
+     * dashes can be named after it. */
+    if (strcmp(s, "--") == 0) {
+        for (++*i; *i < argc; ++*i) {
+            if (push_pos(a, argv[*i], err) != 0) return -1;
+        }
+        return 0;
+    }
+    if (strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0) {
+        a->help = 1;
+        return 0;
+    }
+    if (strcmp(s, "--version") == 0 || strcmp(s, "-V") == 0) {
+        a->version = 1;
+        return 0;
+    }
+    if (strcmp(s, "--verbose") == 0 || strcmp(s, "-v") == 0) {
+        a->verbose = 1;
+        return 0;
+    }
+    if (strcmp(s, "--describe") == 0) {
+        a->describe = 1;
+        return 0;
+    }
+    if (strcmp(s, "-i") == 0 || strcmp(s, "-o") == 0) {
+        const char *key = (s[1] == 'i') ? "input" : "output";
+
+        if (*i + 1 >= argc)
+            return gb_error_set(err, GB_E_USAGE, "%s needs a value", s);
+        return set_once(a, tool, key, argv[++*i], err);
+    }
+    if (is_long_opt(s)) return parse_long_opt(a, tool, argc, argv, i, err);
+
+    {
+        char *eq = strchr(s, '=');
+
+        /* m8r-style key=value, but only when the part before the
+         * equals sign is a plausible key. a path can hold one. */
+        if (eq != NULL && eq != s) {
+            char   key[128];
+            size_t n = (size_t)(eq - s);
+            size_t k;
+            int    ok = n < sizeof key;
+
+            for (k = 0; ok && k < n; k++) {
+                char c = s[k];
+
+                ok = (c == '_') || (c >= 'a' && c <= 'z') ||
+                     (c >= 'A' && c <= 'Z') ||
+                     (k > 0 && c >= '0' && c <= '9');
+            }
+            if (ok) {
+                memcpy(key, s, n);
+                key[n] = '\0';
+                /* the older grammar is held to the same standard: a
+                 * typo here is a mistake, not a filename. */
+                return bind(a, tool, key, eq + 1, err);
+            }
+        }
+    }
+
+    /* a positional that is exactly a parameter name is `n1 = 10` with
+     * spaces, or a forgotten value; never a file. */
+    if (tool != NULL && !tool->open_params &&
+        gb_param_find(tool, s) != NULL)
+        return gb_error_set(err, GB_E_USAGE,
+                            "'%s' is a parameter, not a file: write "
+                            "%s=value, no spaces", s, s);
+    return push_pos(a, s, err);
+}
+
+/* every bound value must parse as its declared type, here and not at
+ * first use: a tool that quietly took a default for n1=10.5 or
+ * n1=2147483648 would compute the wrong thing and say nothing about
+ * it. */
+static int check_types(const gb_args *a, const gb_tool *tool, gb_error *err)
+{
+    int k;
+
+    if (tool == NULL) return 0;
+    for (k = 0; k < gb_dict_count(&a->opt); k++) {
+        const char     *key = gb_dict_key_at(&a->opt, k);
+        const char     *val = gb_dict_val_at(&a->opt, k);
+        const gb_param *p   = gb_param_find(tool, key);
+        int             iv;
+        double          dv;
+
+        if (p == NULL) continue;
+        if (strcmp(p->type, "int") == 0 && !gb_parse_int(val, &iv))
+            return gb_error_set(err, GB_E_USAGE,
+                                "%s=%s is not an integer%s", key, val,
+                                strchr(val, '.') != NULL || strchr(val, 'e') != NULL
+                                    ? ": an int parameter takes digits only"
+                                    : " (or is out of range)");
+        if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv)) {
+            char *end;
+
+            /* a number-shaped token the parser refused is one past
+             * the range of a double; anything else is not a number. */
+            errno = 0;
+            strtod(val, &end);
+            if (end != val && *end == '\0' && errno == ERANGE)
+                return gb_error_set(err, GB_E_USAGE, "%s=%s is outside "
+                                    "the range of a double", key, val);
+            return gb_error_set(err, GB_E_USAGE,
+                                "%s=%s is not a number", key, val);
+        }
+        if (strcmp(p->type, "bool") == 0 && !parse_bool(val, &iv))
+            return gb_error_set(err, GB_E_USAGE,
+                                "%s=%s is not y or n", key, val);
+        if (strcmp(p->type, "enum") == 0 && p->choices != NULL &&
+            !choice_ok(p->choices, val)) {
+            char list[256];
+
+            choice_list(p->choices, list, sizeof list);
+            return gb_error_set(err, GB_E_USAGE,
+                                "%s=%s is not one of %s", key, val, list);
+        }
+    }
+    return 0;
+}
+
+/* the layout rule, from the two universal options: binary=beside is
+ * the rare escape and says so; pack= is the one knob; unset, the
+ * library decides from GB_DATAPATH. the one process-global effect of
+ * parsing, kept here so that no tool can forget it; a tool that wants
+ * to place its own outputs calls gb_layout_set after parsing. */
+static int apply_layout(const gb_args *a, gb_error *err)
+{
+    const char *b = gb_dict_get(&a->opt, "binary");
+    const char *p = gb_dict_get(&a->opt, "pack");
+
+    if (b != NULL) {
+        if (strcmp(b, "beside") != 0)
+            return gb_error_set(err, GB_E_USAGE,
+                                "binary= takes 'beside' and nothing "
+                                "else; a packed file is pack=y");
+        gb_layout_set(GB_LAYOUT_BESIDE);
+        fprintf(stderr, "%s: binary=beside: the binary will sit next "
+                        "to the header as a second file; a packed "
+                        "file (pack=y) is one file and cannot be "
+                        "orphaned\n", a->prog);
+    } else if (p != NULL) {
+        gb_layout_set(gbcli_bool(a, "pack", 0) ? GB_LAYOUT_PACKED
+                                               : GB_LAYOUT_SPLIT);
+    } else {
+        gb_layout_set(GB_LAYOUT_AUTO);
+    }
+    return 0;
+}
+
 int gbcli_parse(gb_args *a, const gb_tool *tool, int argc, char **argv,
                 gb_error *err)
 {
     int i;
-    int bv;
 
     memset(a, 0, sizeof *a);
     gb_dict_init(&a->opt);
     a->prog = (tool != NULL) ? tool->name : "tool";
 
     for (i = 1; i < argc; i++) {
-        char *s = argv[i];
-
-        /* a bare -- ends the options: a file whose name starts with
-         * two dashes can be named after it. */
-        if (strcmp(s, "--") == 0) {
-            for (i++; i < argc; i++) {
-                if (push_pos(a, argv[i], err) != 0) return -1;
-            }
-            break;
-        }
-        if (strcmp(s, "--help") == 0 || strcmp(s, "-h") == 0) {
-            a->help = 1;
-            continue;
-        }
-        if (strcmp(s, "--version") == 0 || strcmp(s, "-V") == 0) {
-            a->version = 1;
-            continue;
-        }
-        if (strcmp(s, "--verbose") == 0 || strcmp(s, "-v") == 0) {
-            a->verbose = 1;
-            continue;
-        }
-        if (strcmp(s, "--describe") == 0) {
-            a->describe = 1;
-            continue;
-        }
-        if (strcmp(s, "-i") == 0 || strcmp(s, "-o") == 0) {
-            const char *key = (s[1] == 'i') ? "input" : "output";
-
-            if (i + 1 >= argc)
-                return gb_error_set(err, GB_E_USAGE, "%s needs a value", s);
-            if (set_once(a, tool, key, argv[++i], err) != 0) return -1;
-            continue;
-        }
-        if (is_long_opt(s)) {
-            char *eq = strchr(s, '=');
-
-            if (eq != NULL) {
-                char key[128];
-                size_t n = (size_t)(eq - s) - 2;
-
-                if (n >= sizeof key)
-                    return gb_error_set(err, GB_E_USAGE, "option name too long");
-                memcpy(key, s + 2, n);
-                key[n] = '\0';
-                if (bind(a, tool, key, eq + 1, err) != 0) return -1;
-            } else if (reject_unknown(tool, s + 2, err) != 0) {
-                return -1;
-            } else if (i + 1 < argc && !is_long_opt(argv[i + 1]) &&
-                       !takes_no_value(tool, s + 2)) {
-                if (bind(a, tool, s + 2, argv[++i], err) != 0) return -1;
-            } else if (i + 1 < argc && takes_no_value(tool, s + 2) &&
-                       parse_bool(argv[i + 1], &bv)) {
-                /* a flag followed by a boolean takes it: --pack y is
-                 * pack=y, not a flag and a file named y. */
-                if (bind(a, tool, s + 2, argv[++i], err) != 0) return -1;
-            } else {
-                if (bind(a, tool, s + 2, "y", err) != 0) return -1;
-            }
-            continue;
-        }
-
-        {
-            char *eq = strchr(s, '=');
-
-            /* m8r-style key=value, but only when the part before the
-             * equals sign is a plausible key. a path can hold one. */
-            if (eq != NULL && eq != s) {
-                char   key[128];
-                size_t n = (size_t)(eq - s);
-                size_t k;
-                int    ok = n < sizeof key;
-
-                for (k = 0; ok && k < n; k++) {
-                    char c = s[k];
-
-                    ok = (c == '_') || (c >= 'a' && c <= 'z') ||
-                         (c >= 'A' && c <= 'Z') ||
-                         (k > 0 && c >= '0' && c <= '9');
-                }
-                if (ok) {
-                    memcpy(key, s, n);
-                    key[n] = '\0';
-                    /* the older grammar is held to the same standard:
-                     * a typo here is a mistake, not a filename. */
-                    if (bind(a, tool, key, eq + 1, err) != 0) return -1;
-                    continue;
-                }
-            }
-        }
-
-        /* a positional that is exactly a parameter name is `n1 = 10`
-         * with spaces, or a forgotten value; never a file. */
-        if (tool != NULL && !tool->open_params &&
-            gb_param_find(tool, s) != NULL)
-            return gb_error_set(err, GB_E_USAGE,
-                                "'%s' is a parameter, not a file: write "
-                                "%s=value, no spaces", s, s);
-        if (push_pos(a, s, err) != 0) return -1;
+        if (parse_one(a, tool, argc, argv, &i, err) != 0) return -1;
     }
-
-    /* every bound value must parse as its declared type, here and
-     * not at first use: a tool that quietly took a default for
-     * n1=10.5 or n1=2147483648 would compute the wrong thing and say
-     * nothing about it. */
-    if (tool != NULL) {
-        int k;
-
-        for (k = 0; k < gb_dict_count(&a->opt); k++) {
-            const char     *key = gb_dict_key_at(&a->opt, k);
-            const char     *val = gb_dict_val_at(&a->opt, k);
-            const gb_param *p   = gb_param_find(tool, key);
-            int             iv;
-            double          dv;
-
-            if (p == NULL) continue;
-            if (strcmp(p->type, "int") == 0 && !gb_parse_int(val, &iv))
-                return gb_error_set(err, GB_E_USAGE,
-                                    "%s=%s is not an integer%s", key, val,
-                                    strchr(val, '.') != NULL || strchr(val, 'e') != NULL
-                                        ? ": an int parameter takes digits only"
-                                        : " (or is out of range)");
-            if (strcmp(p->type, "float") == 0 && !gb_parse_double(val, &dv))
-                return gb_error_set(err, GB_E_USAGE,
-                                    "%s=%s is not a number", key, val);
-            if (strcmp(p->type, "bool") == 0 && !parse_bool(val, &iv))
-                return gb_error_set(err, GB_E_USAGE,
-                                    "%s=%s is not y or n", key, val);
-        }
-    }
-    /* the layout rule, from the two universal options: binary=beside
-     * is the rare escape and says so; pack= is the one knob; unset,
-     * the library decides from GB_DATAPATH. */
-    {
-        const char *b = gb_dict_get(&a->opt, "binary");
-        const char *p = gb_dict_get(&a->opt, "pack");
-
-        if (b != NULL) {
-            if (strcmp(b, "beside") != 0)
-                return gb_error_set(err, GB_E_USAGE,
-                                    "binary= takes 'beside' and nothing "
-                                    "else; a packed file is pack=y");
-            gb_layout_set(GB_LAYOUT_BESIDE);
-            fprintf(stderr, "%s: binary=beside: the binary will sit next "
-                            "to the header as a second file; a packed "
-                            "file (pack=y) is one file and cannot be "
-                            "orphaned\n", a->prog);
-        } else if (p != NULL) {
-            gb_layout_set(gbcli_bool(a, "pack", 0) ? GB_LAYOUT_PACKED
-                                                   : GB_LAYOUT_SPLIT);
-        } else {
-            gb_layout_set(GB_LAYOUT_AUTO);
-        }
-    }
-    return 0;
+    if (check_types(a, tool, err) != 0) return -1;
+    return apply_layout(a, err);
 }
 
 void gbcli_free(gb_args *a)
@@ -585,8 +653,8 @@ int gbcli_list(const char *prog, const char *what, const char *str,
             return -1;
         }
         if (got == n) {
-            fprintf(stderr, "%s: %s lists more than %d entries\n",
-                    prog, what, n);
+            fprintf(stderr, "%s: %s lists more than %d entr%s\n",
+                    prog, what, n, n == 1 ? "y" : "ies");
             return -1;
         }
         out[got++] = v;
@@ -644,22 +712,36 @@ static int same_file(const char *x, const char *y)
     return strcmp(rx, ry) == 0;
 }
 
-const char *gbcli_output(const gb_args *a, int pos_idx)
+/* the file on standard input, by device and inode, when stdin is a
+ * file at all: `tool out=x.rsf < x.rsf` names the input nowhere the
+ * positionals can see, and is the one clash they cannot catch. */
+static int same_as_stdin(const char *path)
+{
+    struct stat sp, si;
+
+    if (fstat(STDIN_FILENO, &si) != 0 || !S_ISREG(si.st_mode)) return 0;
+    if (stat(path, &sp) != 0)                                   return 0;
+    return sp.st_dev == si.st_dev && sp.st_ino == si.st_ino;
+}
+
+int gbcli_output(const gb_args *a, int pos_idx, const char **path,
+                 gb_error *err)
 {
     const char *v = gb_dict_get(&a->opt, "output");
     int         i;
 
+    *path = NULL;
     if (v == NULL) v = gb_dict_get(&a->opt, "out");
     /* a positional past the destination is never read: a typo, or a
      * third file the tool has no slot for, and it is refused rather
      * than ignored. */
     if (pos_idx >= 0 && a->npos > pos_idx + 1) {
-        fprintf(stderr, "%s: expected %s, got %d positionals\n", a->prog,
-                pos_idx == 0 ? "an output" : "input and output", a->npos);
-        exit(1);
+        return gb_error_set(err, GB_E_USAGE, "expected %s, got %d positionals",
+                            pos_idx == 0 ? "an output" : "input and output",
+                            a->npos);
     }
     if (v == NULL && pos_idx >= 0) v = gbcli_pos(a, pos_idx);
-    if (v == NULL || strcmp(v, "-") == 0) return NULL;
+    if (v == NULL || strcmp(v, "-") == 0) return 0;
 
     /* a tool cannot read and overwrite one file: the truncation lands
      * before the read, or after it by luck of buffering, and either
@@ -673,25 +755,35 @@ const char *gbcli_output(const gb_args *a, int pos_idx)
 
         if (in != NULL && same_file(in, v)) goto clash;
     }
-    return v;
+    if (same_as_stdin(v)) goto clash;
+    *path = v;
+    return 0;
 clash:
-    fprintf(stderr, "%s: output '%s' is also an input; a tool cannot read "
-                    "and overwrite one file. write to another name, then "
-                    "mv\n", a->prog, v);
-    exit(1);
+    return gb_error_set(err, GB_E_USAGE, "output '%s' is also an input; a "
+                        "tool cannot read and overwrite one file. write to "
+                        "another name, then mv", v);
 }
 
-const char *gbcli_output_named(const gb_args *a, const char *key)
+gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err)
+{
+    const char *path;
+
+    if (gbcli_output(a, pos_idx, &path, err) != 0) return NULL;
+    return gb_open_write(path, err);
+}
+
+int gbcli_output_named(const gb_args *a, const char *key, const char **path,
+                       gb_error *err)
 {
     static const char *const routes[] = { "input", "output", "out" };
     const char *v = gb_dict_get(&a->opt, key);
     size_t      r;
     int         i;
 
-    if (v == NULL) return NULL;
+    *path = NULL;
+    if (v == NULL) return 0;
     if (v[0] == '\0') {
-        fprintf(stderr, "%s: %s= names no file\n", a->prog, key);
-        exit(1);
+        return gb_error_set(err, GB_E_USAGE, "%s= names no file", key);
     }
     /* the same rule as the primary output, against every positional
      * (the inputs and the primary output alike) and the routed names:
@@ -705,13 +797,14 @@ const char *gbcli_output_named(const gb_args *a, const char *key)
 
         if (o != NULL && same_file(o, v)) goto clash;
     }
-    return v;
+    if (same_as_stdin(v)) goto clash;
+    *path = v;
+    return 0;
 clash:
-    fprintf(stderr, "%s: %s='%s' is also an input or the output; a tool "
-                    "cannot read and overwrite one file, or write one "
-                    "file twice. write to another name, then mv\n",
-            a->prog, key, v);
-    exit(1);
+    return gb_error_set(err, GB_E_USAGE, "%s='%s' is also an input or the "
+                        "output; a tool cannot read and overwrite one file, "
+                        "or write one file twice. write to another name, "
+                        "then mv", key, v);
 }
 
 /* a small growable string for composing the history line. */
@@ -837,7 +930,11 @@ static void json_str(const char *s)
         case '"':  fputs("\\\"", stdout); break;
         case '\\': fputs("\\\\", stdout); break;
         case '\n': fputs("\\n",  stdout); break;
-        default:   fputc(*s, stdout);
+        case '\t': fputs("\\t",  stdout); break;
+        default:
+            /* every other control byte has no bare spelling in json. */
+            if ((unsigned char)*s < 0x20) printf("\\u%04x", (unsigned char)*s);
+            else                          fputc(*s, stdout);
         }
     }
     fputc('"', stdout);
@@ -941,6 +1038,24 @@ void gbcli_describe(const gb_tool *tool)
             fputs(",\"alias\":", stdout);
             json_str(p->def);
         }
+        /* an enum's values, so a flow can refuse a bad one at plan
+         * time and a completion can offer them. */
+        if (t != NULL && t->choices != NULL) {
+            const char *c = t->choices;
+
+            fputs(",\"choices\":[", stdout);
+            while (*c != '\0') {
+                const char *e = strchr(c, ',');
+                size_t      n = (e != NULL) ? (size_t)(e - c) : strlen(c);
+
+                if (c != t->choices) fputc(',', stdout);
+                fputc('"', stdout);
+                fwrite(c, 1, n, stdout);
+                fputc('"', stdout);
+                c += n + ((e != NULL) ? 1 : 0);
+            }
+            fputc(']', stdout);
+        }
         fputc('}', stdout);
     }
     fputs("],\"universal\":[", stdout);
@@ -1017,7 +1132,7 @@ static void row_head(char *head, size_t sz, const gb_param *p,
         snprintf(head + k, sz - k, "=%s", p->def);
 }
 
-static void usage_rows(const gb_param *params, int nparams)
+static void usage_rows(FILE *fp, const gb_param *params, int nparams)
 {
     int i, run, pos;
     int w = 0;
@@ -1038,19 +1153,19 @@ static void usage_rows(const gb_param *params, int nparams)
         if (params[i].name == NULL) continue;
         row_head(head, sizeof head, &params[i], run, pos);
         if (strcmp(params[i].type, "alias") == 0)
-            fprintf(stderr, "  %-*s  [alias of %s=] ", w, head,
+            fprintf(fp, "  %-*s  [alias of %s=] ", w, head,
                     params[i].def);
         else
-            fprintf(stderr, "  %-*s  [%s] ", w, head, params[i].type);
+            fprintf(fp, "  %-*s  [%s] ", w, head, params[i].type);
         /* the doc of the first member, the varying digit widened to
          * the family's range. */
         da = params[i].doc;
         dz = params[i + run - 1].doc;
         for (; *da != '\0'; da++, dz++) {
-            if (*da != *dz) fprintf(stderr, "%c-%c", *da, *dz);
-            else            fputc(*da, stderr);
+            if (*da != *dz) fprintf(fp, "%c-%c", *da, *dz);
+            else            fputc(*da, fp);
         }
-        fputc('\n', stderr);
+        fputc('\n', fp);
     }
 }
 
@@ -1078,11 +1193,28 @@ static void usage_body(FILE *fp, const gb_tool *tool)
     }
 }
 
+/* the parameter reference and the universal options, to fp. */
+static void usage_tail(FILE *fp, const gb_tool *tool)
+{
+    if (tool->nparams > 0 && tool->params[0].name != NULL) {
+        fprintf(fp, "\nparameters:\n");
+        usage_rows(fp, tool->params, tool->nparams);
+    }
+    if (tool->open_params)
+        fprintf(fp, "\nany other key is accepted; the text above "
+                "says what they mean here.\n");
+    fprintf(fp, "\nuniversal options:\n");
+    usage_rows(fp, gb_universal_params, gb_universal_count);
+    fprintf(fp, "\n`%s doc %s` is this text; `%s%s --describe` "
+            "is it as json.\n", GB_CLI_PREFIX, tool->name,
+            GB_CLI_PREFIX, tool->name);
+}
+
 void gbcli_usage(const gb_tool *tool, int full)
 {
     if (tool == NULL) return;
     usage_body(stderr, tool);
-    if (full) gbcli_usage_tail(tool);
+    if (full) usage_tail(stderr, tool);
 }
 
 void gbcli_doc(const gb_tool *tool)
@@ -1091,12 +1223,8 @@ void gbcli_doc(const gb_tool *tool)
 
     if (tool == NULL) return;
     /* the same renderer as --help, on stdout: one text, two doors. */
-    fflush(stdout);
     usage_body(stdout, tool);
-    fflush(stdout);
-    dup2(fileno(stdout), fileno(stderr));
-    gbcli_usage_tail(tool);
-    fflush(stderr);
+    usage_tail(stdout, tool);
     if (tool->nexamples > 0) {
         printf("\nexamples (each one runs in ci and prints what it says):\n");
         for (i = 0; i < tool->nexamples; i++) {
@@ -1116,18 +1244,7 @@ void gbcli_doc(const gb_tool *tool)
 void gbcli_usage_tail(const gb_tool *tool)
 {
     if (tool == NULL) return;
-    if (tool->nparams > 0 && tool->params[0].name != NULL) {
-        fprintf(stderr, "\nparameters:\n");
-        usage_rows(tool->params, tool->nparams);
-    }
-    if (tool->open_params)
-        fprintf(stderr, "\nany other key is accepted; the text above "
-                "says what they mean here.\n");
-    fprintf(stderr, "\nuniversal options:\n");
-    usage_rows(gb_universal_params, gb_universal_count);
-    fprintf(stderr, "\n`%s doc %s` is this text; `%s%s --describe` "
-            "is it as json.\n", GB_CLI_PREFIX, tool->name,
-            GB_CLI_PREFIX, tool->name);
+    usage_tail(stderr, tool);
 }
 
 int gbcli_fail(const char *prog, const gb_error *err)

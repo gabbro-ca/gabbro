@@ -3,20 +3,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -36,7 +25,9 @@ stdout, whitespace runs collapsed, every line of a multi-line expect
 in order; an example marked `refuses = true` must exit nonzero with
 `expect` a whole line of its stderr. The tool under test must appear
 in its own command. A substring, a stray `; echo`, or a failing
-middle command no longer passes (the 2026-09-26 review, U18).
+middle command no longer passes (the 2026-09-26 review, U18). An
+example that needs an optional extra says so with `needs = ["zarr"]`
+and is skipped out loud, not failed, where the module is absent.
 
 --flows runs the reproducible examples instead (PLAN.md sect. 7.5.5):
 each directory under the named one is a flow, and must hold flow.py,
@@ -100,6 +91,14 @@ def matches(want, text):
     return bool(wl) and any(tl[i:i + n] == wl for i in range(len(tl) - n + 1))
 
 
+def missing_needs(example):
+    '''the python modules an example declares with needs = [...] that
+    are not installed; the example is skipped out loud, as the flow
+    gate skips without numpy, instead of failing on an absent extra.'''
+    return [m for m in example.get('needs', [])
+            if importlib.util.find_spec(m) is None]
+
+
 def run_example(build, tool, cmd, want, refuses):
     '''(ok, p) for one example: the command under the strict shell,
     the tool named in it, the expect a whole line of the right stream.'''
@@ -152,6 +151,9 @@ def self_test(build):
                         False)
     if not ok:
         bad.append('a correct example (stdout was ' + repr(p.stdout[:80] if p else None) + ')')
+    ## an example's needs: an absent module is named, a present one is not.
+    if missing_needs({'needs': ['gb_no_such_module', 'json']}) != ['gb_no_such_module']:
+        bad.append('needs = [...] did not name exactly the absent module')
     for b in bad:
         print(f'FAIL self-test: {b} passed the gate', file=sys.stderr)
     if bad:
@@ -488,13 +490,20 @@ def main():
         return run_flows(build, Path(args.flows).resolve(), args.only,
                          args.timeout, args.require_deps)
 
-    total = failed = 0
+    total = failed = skipped = 0
     for toml_path in sorted(root.glob('tools/*/tool.toml')):
         with open(toml_path, 'rb') as fp:
             t = tomllib.load(fp)
         if args.tool and t['name'] != args.tool:
             continue
         for e in t.get('example', []):
+            missing = missing_needs(e)
+            if missing:
+                skipped += 1
+                print(f'SKIP {t["name"]}: {e["title"]} ({" and ".join(missing)} '
+                      f'not installed; the example needs it: '
+                      f'pip install {" ".join(missing)})')
+                continue
             total += 1
             cmd  = e['cmd'].replace('{gb}', CLI_PREFIX)
             want = e['expect'].replace('{gb}', CLI_PREFIX)
@@ -513,7 +522,8 @@ def main():
                       f'  stderr: {p.stderr.strip()[:300]!r}')
             elif args.verbose:
                 print(f'ok   {t["name"]}: {e["title"]}')
-    print(f'examples: {total} run, {failed} failed')
+    print(f'examples: {total} run, {failed} failed'
+          + (f', {skipped} skipped' if skipped else ''))
     return 1 if failed else 0
 
 

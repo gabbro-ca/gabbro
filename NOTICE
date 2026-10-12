@@ -17,7 +17,7 @@ Third-party attributions accumulate here as dependencies and vendored
 components are added:
 
   PocketFFT (third_party/pocketfft/)
-    Copyright (C) 2004-2019 Max-Planck-Society
+    Copyright (C) 2010-2019 Max-Planck-Society
     Author: Martin Reinecke
     Licensed under the 3-clause BSD license; the full text, which
     binary redistribution must reproduce, is third_party/pocketfft/LICENSE.md.

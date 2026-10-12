@@ -1,6 +1,6 @@
 # Smoothing and filtering compared
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-10-10 16:02 MDT
 
 We measure the frequency responses of three low-pass filters,
 triangle smoothing (`smooth`), a Butterworth low-pass (`bandpass`),
@@ -85,4 +85,8 @@ breakpoint in `CFG` after a run fails the matching claim.
 The flow writes [responses.png](responses.png): each filter's
 measured gains (dots) over its theoretical response (line).
 
-![the three measured and theoretical responses](responses.png)
+<!-- figure: responses.png -->
+
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.

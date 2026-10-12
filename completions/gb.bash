@@ -2,21 +2,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -101,6 +89,39 @@ _gb_params() {
     esac
 }
 
+_gb_choices() {
+    case "$1:$2" in
+    add:mode) echo "mode=add mode=mul mode=div" ;;
+    attr:want) echo "want=rms want=mean want=norm want=variance want=stddev want=min want=max want=nonzero want=total" ;;
+    convert:from) echo "from=rsf from=segy from=su from=zarr" ;;
+    convert:to) echo "to=rsf to=segy to=su to=zarr" ;;
+    convert:endian) echo "endian=big endian=little" ;;
+    dd:type) echo "type=float type=complex type=int type=uchar" ;;
+    dd:form) echo "form=native form=ascii form=xdr" ;;
+    deburst:domain) echo "domain=time domain=freq" ;;
+    deburst:clip) echo "clip=hard clip=soft" ;;
+    deburst:back) echo "back=global back=local" ;;
+    detrend:type) echo "type=spline type=gauss" ;;
+    dispersion:offsets) echo "offsets=fold offsets=causal offsets=acausal" ;;
+    fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
+    fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
+    noise:type) echo "type=normal type=uniform" ;;
+    pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
+    psd:taper) echo "taper=hann taper=none" ;;
+    raytomo:reg) echo "reg=laplacian reg=diff" ;;
+    raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;
+    raytomo:corner) echo "corner=triangle corner=curvature" ;;
+    sort:order) echo "order=desc order=asc" ;;
+    stack:op) echo "op=mean op=sum op=rms op=min op=max op=prod op=median" ;;
+    stack:count) echo "count=all count=live" ;;
+    stretch:rule) echo "rule=pow rule=log" ;;
+    taper:type) echo "type=hann type=linear" ;;
+    threshold:mode) echo "mode=hard mode=soft" ;;
+    wavelet:type) echo "type=ricker type=ormsby" ;;
+    winselect:stat) echo "stat=rms stat=stalta" ;;
+    esac
+}
+
 _gb_complete() {
     local cur=${COMP_WORDS[COMP_CWORD]}
     local base=${COMP_WORDS[0]##*/}
@@ -113,6 +134,14 @@ _gb_complete() {
         fi
         tool=${COMP_WORDS[1]}
     fi
+    case "$cur" in
+    *=*)
+        local vals=$(_gb_choices "$tool" "${cur%%=*}")
+        if [ -n "$vals" ]; then
+            COMPREPLY=($(compgen -W "$vals" -- "$cur"))
+            return
+        fi ;;
+    esac
     COMPREPLY=($(compgen -f -W "$(_gb_params "$tool")" -- "$cur"))
 }
 

@@ -2,20 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -179,10 +168,21 @@ int gb_tool_nmo(int argc, char **argv)
     if (vel == NULL) { rc = fail_msg("out of memory"); goto done; }
 
     if (have_vel) {
-        gb_axis vax;
-        float  *vtr = NULL;
+        gb_axis     vax;
+        float      *vtr  = NULL;
+        const char *vstr = gbcli_str(&a, "vel", NULL);
+        double      vnum;
 
-        vf = gb_open_read(gbcli_str(&a, "vel", NULL), &e);
+        /* vel= names a file and v= a number; a number given as vel=
+         * is the one slip "cannot open '-1500'" would not explain. */
+        if (gb_parse_double(vstr, &vnum)) {
+            fprintf(stderr, "nmo: vel=%s is a number, and vel= names a "
+                    "velocity file; a constant velocity is v=%s\n",
+                    vstr, vstr);
+            rc = 1;
+            goto done;
+        }
+        vf = gb_open_read(vstr, &e);
         if (vf == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
         if (gb_format_get(vf) != GB_NATIVE_FLOAT &&
             gb_format_get(vf) != GB_XDR_FLOAT &&
@@ -276,7 +276,7 @@ int gb_tool_nmo(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, 1), &e);
+    out = gbcli_open_output(&a, 1, &e);
     if (out == NULL) { rc = gbcli_fail("nmo", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("nmo"), &a, 1, &e) != 0) {
         rc = gbcli_fail("nmo", &e);

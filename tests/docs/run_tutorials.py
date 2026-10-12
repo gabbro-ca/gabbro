@@ -7,18 +7,6 @@
 #
 # Copyright 2026 The gabbro authors
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -359,9 +347,14 @@ def stub_scheduler(where):
 ## ---- one tutorial ------------------------------------------------------
 
 def tree_copy(dest, build):
-    '''the checkout without its git metadata, caches, and build trees,
-    plus the build this run uses, at build-make, mtimes kept, so make
-    in the copy rebuilds only what the tutorial changes. the build's
+    '''the checkout, its git history included, without caches and
+    build trees, plus the build this run uses, at build-make, mtimes
+    kept, so make in the copy rebuilds only what the tutorial changes.
+    the history comes as a clone of this checkout (objects shared, so
+    cheap), its index reset to HEAD under the copied files: the header
+    stamps in the copy then read the months a reader's checkout gives,
+    and codegen's first pass is held to them (the 2026-10-10 review,
+    D1). a tree with no git falls back to the files alone. the build's
     scratch directory is left behind: make test writes it, pipes and
     all, and may be writing it while this copies (make -j check).'''
     def special(where, n):
@@ -381,7 +374,17 @@ def tree_copy(dest, build):
         return {n for n in names
                 if special(where, n) or (top and n == 'scratch')}
 
-    shutil.copytree(ROOT, dest, ignore=skip, symlinks=True)
+    cloned = False
+    if (ROOT / '.git').exists() and shutil.which('git'):
+        p = subprocess.run(['git', 'clone', '--quiet', '--shared',
+                            '--no-checkout', str(ROOT), str(dest)],
+                           capture_output=True, text=True)
+        cloned = p.returncode == 0
+    shutil.copytree(ROOT, dest, ignore=skip, symlinks=True,
+                    dirs_exist_ok=cloned)
+    if cloned:
+        subprocess.run(['git', 'reset', '--quiet'], cwd=dest, check=True,
+                       capture_output=True)
     shutil.copytree(build, dest / 'build-make', ignore=skip_build,
                     symlinks=True)
     return dest

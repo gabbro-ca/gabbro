@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-09-26 10:52 MDT
+Updated 2026-10-12 10:14 MDT
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -15,7 +15,9 @@ Two lightweight legal steps are required before your PR can merge:
 1. A **DCO sign-off** on every commit, merge commits included (this
    section).
 2. A **Contributor License Agreement (CLA)**, signed once per
-   contributor, before your first PR is merged. See sect. 1b.
+   contributor, once it is in force; until then the DCO alone is
+   required. The CLA is a draft pending counsel review (sect. 1b,
+   `CLA/README.md`).
 
 ### 1a. DCO
 
@@ -76,6 +78,14 @@ Configure `user.name` and `user.email` in git to match a real identity
 you can be reached at. Anonymous or pseudonymous sign-offs are not
 accepted.
 
+"The open source license indicated in the file" is the file's SPDX
+header, with one addition: the prose fields of `tools/<name>/tool.toml`
+(`summary`, `description`, `usage`, every `doc`, every example
+`title`, and `references`) are contributed under both Apache-2.0, as
+the file's header says, and CC-BY-4.0, because `scripts/codegen.py`
+copies them into the manuals under `docs/tools/`, which carry the
+documentation licence (sect. 3; `REUSE.toml` says the same).
+
 *Ruled 2026-09-26 10:52 MDT by the maintainer.* A merge commit is a commit and
 carries a sign-off too (`git merge --signoff`, or `git commit -s` to
 conclude a conflicted one). ci checks every commit a push or a pull
@@ -87,6 +97,17 @@ co-author: no `Co-Authored-By` trailer names one, whatever the tool
 suggests. The human who signs off is the author of record and
 answers for the contribution under the DCO. ci refuses a commit
 that names an AI assistant in any of those places.
+
+*Exception, recorded 2026-10-12 00:05 MDT after the outside review of
+2026-10-10.* The history before the ruling does not meet these two
+rules everywhere. Of the 951 commits on `main` at `f9a08ba`, 39
+carry no `Signed-off-by` line and 10 carry a `Co-Authored-By`
+trailer naming an AI assistant; all 49 fall between 2026-09-01 and
+2026-09-26, before the ruling above, and every one is the
+maintainer's own commit, so no other contributor's certification is
+missing. They are left as they are: rewriting published history
+would break every commit hash that `HISTORY.md`, the ADRs, and the
+review records cite. ci checks every commit from the ruling on.
 
 ### 1b. CLA
 
@@ -110,9 +131,19 @@ covers all future PRs.
 
 ## 2. Prior Madagascar exposure
 
+"Madagascar source code" means any file of a Madagascar source
+distribution or repository (`github.com/ahay/src`, its mirrors, and
+any release tarball), in any version: the C, C++, and Python
+sources, the `SConstruct` files, the self-documentation, and the
+`book/` examples. The wiki and the reference manual are not source
+code, but `CLEANROOM.md` sect. 1 forbids reading them in this
+repository all the same.
+
 If you have read Madagascar source code in the last 12 months, do not
-contribute to `python/gabbro/io/rsf*` or `src/libgb/`. You may
-contribute elsewhere. Declare it in your PR:
+contribute to `python/gabbro/io/rsf*` or `src/libgb/`, nor to any tool
+whose Madagascar counterpart you have read in that time (the program
+of the same purpose, whatever its name). You may contribute elsewhere.
+Declare it in your PR:
 
 > I have not read Madagascar source code in the last 12 months.
 
@@ -120,7 +151,8 @@ or
 
 > I have read Madagascar source code within the last 12 months. My
 > contribution is confined to <area>, which does not intersect the
-> RSF I/O or `libgb` implementation.
+> RSF I/O or `libgb` implementation, and I have not read the
+> Madagascar counterpart of any tool it touches.
 
 This is the practical version of a clean-room protocol. It is not
 perfect. It is materially better than nothing.
@@ -148,7 +180,15 @@ single source of truth (PLAN sect. 5.1, 7.5). It carries:
   example that shows a refusal, and `expect` is then a line of
   stderr. Every example runs in ci (`make examples`).
 - `references`, a list of citations, for any tool that implements a
-  published algorithm.
+  published algorithm. This list is the canonical citation of the
+  tool: `gb doc`, `--help`, and the manual print it. The `Algorithm:`
+  header line of `CLEANROOM.md` sect. 3 is for ported or derived
+  work, not a second copy of this list.
+
+The prose in these fields (`summary`, `description`, `usage`, every
+`doc`, every example `title`, and `references`) is contributed under
+both Apache-2.0 and CC-BY-4.0 (sect. 1a): the file is code, and the
+manual codegen writes from it under `docs/tools/` is documentation.
 
 Then `scripts/codegen.py` regenerates the registry (`--help`,
 `gb doc`, `--describe`), the build lists, the bash completion, the
@@ -164,20 +204,48 @@ fails the build for a tool missing any of the above.
 
 ## 4. PR checklist
 
+ci runs on four self-hosted platforms, so a push costs no billed
+minutes: an Ubuntu 24.04 workstation (the Slurm and sanitizer legs
+run there too), Rocky Linux 9 on the Wendian cluster, RHEL 8.10 (glibc 2.28, gcc 8.5), and macOS on arm64; the header
+comment of `.github/workflows/ci.yml` names each and what it carries.
+Before pushing, run locally what ci will: `make -j"$(nproc)"` and
+`make test WERROR=1` (the quick gate), `make check` (every suite,
+about seven minutes), and the policy scripts ci runs first
+(`scripts/check_provenance.py`, `scripts/check_third_party.py`,
+`scripts/check_licenses.py`, `scripts/check_no_m8r.py`,
+`scripts/check_hardcoded_name.py`, `scripts/check_version.py`,
+`scripts/check_build_lists.py`, `scripts/codegen.py --check`,
+`scripts/check_docs.py`, `scripts/stamp_headers.py --check`, and
+`reuse lint` from a venv). New C compiles with
+`-Werror=sign-conversion` on the cmake legs, which the Makefile does
+not always apply.
+
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
       (`scripts/gbheader.py`): its purpose in one line, who wrote it,
-      where, and when, the Apache notice, the SPDX lines, and the
+      where, and when, the copyright, the SPDX lines, and the
       `Provenance:` form of `CLEANROOM.md` sect. 3. `make headers`
       stamps it and the pre-commit hook keeps the months true to git
       (`scripts/install_git_hooks.sh` once after cloning); ci refuses
       a missing or stale one. A new file needs only a first comment
-      line saying what it is for; the stamp does the rest.
+      line saying what it is for; the stamp does the rest. The
+      `SPDX-License-Identifier` line is the licence statement; the
+      eleven-line Apache notice that preceded it until 2026-10-12
+      said the same thing and was dropped (the 2026-10-10 review,
+      L22), so no file carries it and none should regain it.
 - [ ] Every new dependency has an entry in
       `docs/design/dependency-policy.md` with SPDX and a one-line
       justification. GPL, AGPL, and LGPL are auto-rejected.
 - [ ] The prior-Madagascar declaration above is in the PR body.
 - [ ] CI is green.
+
+### 4a. Running the examples in place
+
+Clean up with `gb clean --all` in each example directory before
+running the repository's policy scripts: `scripts/check_no_m8r.py`
+reads every file in the tree, binary outputs included, and after an
+in-place run of all ten examples it failed on 19 outputs whose random
+bytes happened to spell an identifier it looks for.
 
 ## 5. Governance
 

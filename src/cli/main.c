@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -178,6 +166,7 @@ static int usage(void)
             "usage: %s <tool> [args]\n"
             "       %s<tool> [args]      (the same thing, via a symlink)\n"
             "\n"
+            "  %s help              this text (also --help, -h)\n"
             "  %s list              every tool and what it does\n"
             "  %s doc <tool>        a tool's --help text, on stdout\n"
             "  %s find <pattern>    search names, summaries, parameters\n"
@@ -192,7 +181,8 @@ static int usage(void)
             "  %s --version\n",
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
             GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
-            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX);
+            GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX, GB_CLI_PREFIX,
+            GB_CLI_PREFIX);
     return 1;
 }
 
@@ -201,6 +191,7 @@ int main(int argc, char **argv)
     const char    *base = base_of(argv[0]);
     const size_t   plen = strlen(GB_CLI_PREFIX);
     const gb_tool *tool;
+    int            i;
 
     gbcli_set_argv0(argv[0]);
 
@@ -240,13 +231,36 @@ int main(int argc, char **argv)
             printf("%s %s\n", GB_CLI_PREFIX, GB_VERSION);
             return 0;
         }
-        if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
+        if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0 ||
+            strcmp(argv[1], "help") == 0) {
             usage();
             return 0;
         }
 
         if (is_flow_verb(argv[1]))
             return run_flow_verb(argc - 1, argv + 1);
+
+        /* an option before the verb (`gb -f flow.py plan`): the verb
+         * is found further on and the order is said, instead of
+         * blaming the option as a tool name. */
+        if (argv[1][0] == '-') {
+            int k;
+
+            for (k = 2; k < argc; k++) {
+                if (!is_flow_verb(argv[k]) && gb_tool_find(argv[k]) == NULL)
+                    continue;
+                fprintf(stderr, "%s: options follow the verb: %s %s",
+                        GB_CLI_PREFIX, GB_CLI_PREFIX, argv[k]);
+                for (i = 1; i < argc; i++) {
+                    if (i != k) fprintf(stderr, " %s", argv[i]);
+                }
+                fputc('\n', stderr);
+                return 1;
+            }
+            fprintf(stderr, "%s: no verb or tool named '%s'. try `%s help`.\n",
+                    GB_CLI_PREFIX, argv[1], GB_CLI_PREFIX);
+            return 1;
+        }
 
         tool = gb_tool_find(argv[1]);
         if (tool != NULL) {

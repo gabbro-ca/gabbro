@@ -1,6 +1,6 @@
 # The spectrum of three tones in white noise
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-10-10 16:02 MDT
 
 We take a trace of three tones in white noise to its spectrum with
 `fft1` and back with `fft1 inv=y`, and to its power spectral density
@@ -89,4 +89,8 @@ noise variance in `CFG` after a run makes the matching claim fail.
 The flow writes [psd.png](psd.png): the density on a log scale, the
 three tones standing over a flat floor.
 
-![the power spectral density of the three tones](psd.png)
+<!-- figure: psd.png -->
+
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.

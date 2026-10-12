@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -35,12 +23,12 @@ static gb_error e;
  * the parser reads types from here: bool takes no value, everything
  * else does, and a name absent from the table is refused. */
 static const gb_param test_params[] = {
-    { "json",   "bool",   "false", "a flag"          },
-    { "n1",     "int",    NULL,    "an int"          },
-    { "j1",     "int",    NULL,    "an int"          },
-    { "o1",     "int",    NULL,    "may be negative" },
-    { "o2",     "float",  NULL,    "may be negative" },
-    { "label1", "string", NULL,    "a string"        },
+    { "json",   "bool",   "false", "a flag", NULL },
+    { "n1",     "int",    NULL,    "an int", NULL },
+    { "j1",     "int",    NULL,    "an int", NULL },
+    { "o1",     "int",    NULL,    "may be negative", NULL },
+    { "o2",     "float",  NULL,    "may be negative", NULL },
+    { "label1", "string", NULL,    "a string", NULL },
 };
 
 static const char *const test_usage[] = { "t in.rsf out.rsf" };
@@ -64,10 +52,10 @@ static const gb_tool open_tool = {
 /* a stand-in with aliases, as codegen writes them: type "alias", the
  * target's name in the default slot. */
 static const gb_param alias_params[] = {
-    { "offsets", "enum",  "none",    "a parameter"       },
-    { "side",    "alias", "offsets", "its old name"      },
-    { "json",    "bool",  "false",   "a flag"            },
-    { "flag",    "alias", "json",    "a flag's old name" },
+    { "offsets", "enum",  "none",    "a parameter", NULL },
+    { "side",    "alias", "offsets", "its old name", NULL },
+    { "json",    "bool",  "false",   "a flag", NULL },
+    { "flag",    "alias", "json",    "a flag's old name", NULL },
 };
 
 static const gb_tool alias_tool = {
@@ -82,10 +70,20 @@ static void parse(gb_args *a, int argc, char **argv)
     CHECK_INT(gbcli_parse(a, &test_tool, argc, argv, &e), 0);
 }
 
+/* the destination gbcli_output resolves, the call itself having
+ * succeeded; a refusal is a test failure here, and its own test. */
+static const char *output_of(const gb_args *a, int pos_idx)
+{
+    const char *path = "unset";
+
+    CHECK_INT(gbcli_output(a, pos_idx, &path, &e), 0);
+    return path;
+}
+
 /* a device-capable stand-in: the [device] table would generate this
  * parameter and this registry field (docs/design/gpu-device-story.md). */
 static const gb_param dev_params[] = {
-    { "device", "string", "auto", "backend" },
+    { "device", "string", "auto", "backend", NULL },
 };
 
 static const gb_tool dev_tool = {
@@ -240,7 +238,7 @@ int main(void)
 
         parse(&a, 5, v);
         CHECK_STR(gbcli_input(&a, 0), "a.rsf");
-        CHECK_STR(gbcli_output(&a, 1), "b.rsf");
+        CHECK_STR(output_of(&a, 1), "b.rsf");
         gbcli_free(&a);
     }
     {
@@ -248,7 +246,7 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_STR(gbcli_output(&a, 1), "o.rsf");
+        CHECK_STR(output_of(&a, 1), "o.rsf");
         gbcli_free(&a);
     }
 
@@ -258,7 +256,7 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_STR(gbcli_output(&a, 1), "out.rsf");
+        CHECK_STR(output_of(&a, 1), "out.rsf");
         gbcli_free(&a);
     }
 
@@ -269,7 +267,7 @@ int main(void)
 
         parse(&a, 3, v);
         CHECK_STR(gbcli_input(&a, 0), "in.rsf");
-        CHECK_NULL(gbcli_output(&a, 1));
+        CHECK_NULL(output_of(&a, 1));
         gbcli_free(&a);
     }
 
@@ -278,7 +276,7 @@ int main(void)
         char *v[] = { "t", "in.rsf", "pos.rsf", "-o", "opt.rsf" };
 
         parse(&a, 5, v);
-        CHECK_STR(gbcli_output(&a, 1), "opt.rsf");
+        CHECK_STR(output_of(&a, 1), "opt.rsf");
         gbcli_free(&a);
     }
 
@@ -289,7 +287,7 @@ int main(void)
 
         parse(&a, 2, v);
         CHECK_NULL(gbcli_input(&a, 0));
-        CHECK_NULL(gbcli_output(&a, -1));
+        CHECK_NULL(output_of(&a, -1));
         gbcli_free(&a);
     }
     {
@@ -587,7 +585,7 @@ int main(void)
         char *v[] = { "t", "-o", "out.rsf", "--verbose" };
 
         parse(&a, 4, v);
-        CHECK_STR(gbcli_output(&a, -1), "out.rsf");
+        CHECK_STR(output_of(&a, -1), "out.rsf");
         CHECK_INT(a.verbose, 1);
         gbcli_free(&a);
     }

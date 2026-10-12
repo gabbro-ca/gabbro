@@ -2,21 +2,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -35,10 +23,18 @@ Deterministic by construction: runs repeat exactly, and
 reproducing an experiment needs only the seed. No seed=
 means seed=0, every time, never the clock: two runs without
 a seed are identical, so give each realisation its own
-(seed=1, seed=2, ...). Float data only; run dd first for
-anything else. The input streams block by block; nothing is
-held whole.
+(seed=1, seed=2, ...). The generator is splitmix64, the 64-bit
+form of the splittable generator of Steele, Lea and Flood
+(2014), and the normal variates come from Marsaglia's polar
+method (Marsaglia and Bray, 1964). Float data only; run dd
+first for anything else. The input streams block by block;
+nothing is held whole.
 """
+
+references = [
+    "Marsaglia, G., and Bray, T. A., 1964, A convenient method for generating normal variables: SIAM Review, 6, 260-264, doi:10.1137/1006063.",
+    "Steele, G. L., Lea, D., and Flood, C. H., 2014, Fast splittable pseudorandom number generators: Proceedings of the 2014 ACM International Conference on Object Oriented Programming Systems Languages and Applications (OOPSLA 2014), 453-472, doi:10.1145/2660193.2660195.",
+]
 
 [[input]]
 name   = "in.rsf"
@@ -60,6 +56,7 @@ doc  = "random seed; the same seed always makes the same noise, and with no seed
 [[param]]
 name = "type"
 type = "enum"
+choices = ["normal", "uniform"]
 default = "normal"
 doc  = "normal or uniform"
 
@@ -67,19 +64,19 @@ doc  = "normal or uniform"
 name = "var"
 type = "float"
 default = "1"
-doc  = "variance of the normal noise"
+doc  = "variance of the normal noise, in squared data units"
 
 [[param]]
 name = "range"
 type = "float"
 default = "1"
-doc  = "half-width of the uniform noise"
+doc  = "half-width of the uniform noise, in data units"
 
 [[param]]
 name = "mean"
 type = "float"
 default = "0"
-doc  = "mean of the noise"
+doc  = "mean of the noise, in data units"
 
 [[param]]
 name = "rep"

@@ -2,20 +2,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -67,7 +56,7 @@ def fail(msg):
 def parse_args(argv):
     '''the C front end's grammar, bound once for every python tool
     (gabbro.cliargs); the tool has no bool parameters of its own.'''
-    return cliargs.parse_args(argv, fail=fail)
+    return cliargs.parse_args(argv, fail=fail, doc=__doc__)
 
 
 def getf(opt, name, default=None):
@@ -548,8 +537,11 @@ def main(argv):
         fmax = getf(opt, 'fmax')
         vmin = getf(opt, 'vmin')
         vmax = getf(opt, 'vmax')
-        if not (0 <= fmin < fmax) or not (0 < vmin < vmax):
-            fail('need 0 <= fmin < fmax and 0 < vmin < vmax')
+        if not fmin > 0:
+            fail(f'fmin={fmin:g} must be positive; a cycle at zero frequency '
+                 f'has no length')
+        if not (fmin < fmax) or not (0 < vmin < vmax):
+            fail('need 0 < fmin < fmax and 0 < vmin < vmax')
         vfmin = getf(opt, 'vfmin', vmin)
         vfmax = getf(opt, 'vfmax', vmax)
         dmin = getf(opt, 'dmin', 0.0)
@@ -628,6 +620,9 @@ def main(argv):
             ref_f, ref_v = rc[:, 0].astype('=f8'), rc[:, 1].astype('=f8')
             if len(ref_f) < 2 or np.any(np.diff(ref_f) <= 0):
                 fail('ref= needs at least two points with increasing frequency')
+            if np.any(ref_v <= 0):
+                fail('ref= velocities must be positive; the group delay '
+                     'divides by the reference velocity')
 
             pad = geti(opt, 'pad', n1)
             if pad < n1:

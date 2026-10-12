@@ -6,18 +6,6 @@
 #
 # Copyright 2026 The gabbro authors
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -66,6 +54,7 @@ from pathlib import Path
 
 from .. import datapath
 from . import keys
+from ..header import MAX_DIM, decode, parse_header
 from .cache import HDR_MAX, SEPARATOR, Cache, digester, rsf_binary
 from .graph import normpath
 from .proc import output_files
@@ -562,13 +551,11 @@ def _packed(path):
             head = f.read(HDR_MAX + len(SEPARATOR))
     except OSError:
         return False
-    if SEPARATOR not in head:
+    text = head.split(SEPARATOR, 1)[0]
+    if SEPARATOR not in head or b'\x00' in text:
         return False
-    try:
-        text = head.split(SEPARATOR, 1)[0].decode('ascii')
-    except UnicodeDecodeError:
-        return False
-    return re.search(r'\bn1[ \t]*=', text) is not None
+    return any(f'n{i}' in parse_header(decode(text))
+               for i in range(1, MAX_DIM + 1))
 
 
 def _file_digest(path):

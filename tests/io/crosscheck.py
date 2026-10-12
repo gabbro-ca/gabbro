@@ -7,18 +7,6 @@
 #
 # Copyright 2026 The gabbro authors
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: implements RSF v1, see docs/specs/rsf-v1.md
@@ -731,8 +719,13 @@ def main():
     ap.add_argument('--rsf-io', default=os.environ.get('GB_RSF_IO'),
                     help='directory holding the third reader rsf_io.py; '
                          'local only, outside this tree')
-    ap.add_argument('--workdir', default='/tmp/rsf-crosscheck')
+    ap.add_argument('--workdir', default=None,
+                    help='where the synthetic files go (default: a fresh '
+                         'temporary directory, never a fixed /tmp path '
+                         'two runs on one machine would share)')
     args = ap.parse_args()
+    if args.workdir is None:
+        args.workdir = tempfile.mkdtemp(prefix='rsf-crosscheck-')
 
     if not (Path(args.build) / 'gbin').exists():
         print(f'no tools in {args.build}; run make first', file=sys.stderr)

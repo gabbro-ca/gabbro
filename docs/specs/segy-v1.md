@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-09-26 11:09 MDT
+Updated 2026-10-12 00:15 MDT
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -434,7 +434,8 @@ names the input or the output cube (the table is its own file).
 
 An SU file is the trace layout above with the 3,600-byte reel
 header absent, native endianness, and 4-byte native floats as the
-only sample format (the published SU format description). The
+only sample format (the published SU format description, Stockwell,
+1999, in the Reference list below). The
 conversion rules specialize as follows:
 
 - The sample count comes from the `ns` row of the first trace
@@ -521,6 +522,14 @@ Geophysicists, Technical Standards Committee, January 2017. Table
 2 carries the rev 2 binary reel header extensions read here; the
 additional trace headers and data trailers it defines are refused,
 not read (see Open items).
+
+Stockwell, J. W., Jr., 1999, The CWP/SU: Seismic Un*x package:
+Computers & Geosciences, v. 25, no. 4, p. 415-419,
+doi:10.1016/S0098-3004(98)00145-9. The published description of the
+SU trace format the SU files section above implements: the SEG-Y
+trace layout with no reel header, native byte order, and 4-byte
+floats; no SU source was consulted
+(`docs/design/su-license-audit.md`).
 
 SEG Technical Standards (rev 1, rev 2, rev 2.1 documents):
 https://seg.org/Publications/SEG-Technical-Standards/

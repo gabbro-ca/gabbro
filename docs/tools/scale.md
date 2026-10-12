@@ -29,7 +29,7 @@ never the whole input.
 |---|---|---|---|
 | `dscale=` | float | 1 | multiply every value by this |
 | `rscale=` | float | 1 | same as dscale, in the older spelling |
-| `axis=` | int | 0 | normalize instead: divide each block of the first axis..axis axes by its own largest magnitude |
+| `axis=` | int | 0 | normalize instead of scaling: the input is cut into blocks, each spanning axes 1 through axis, and every block is divided by its own largest magnitude (axis=1 normalizes each trace, axis=2 each panel); 0 normalizes nothing |
 
 ## Examples
 

@@ -1,6 +1,6 @@
 # The slant stack of known linear events
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-10-10 16:02 MDT
 
 We slant stack a gather of three linear events into the tau-p domain
 and find each event focused at its own intercept and slope, and we
@@ -76,4 +76,8 @@ Moving an event's slope in `CFG` after a run makes its claim fail.
 The flow writes [taup.png](taup.png): the gather on the left, its
 tau-p panel on the right.
 
-![three linear events and their tau-p panel](taup.png)
+<!-- figure: taup.png -->
+
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.

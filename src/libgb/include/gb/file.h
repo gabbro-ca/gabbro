@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -148,7 +136,10 @@ int gb_flush_header(gb_file *f, gb_error *err);
  * failure after gb_open_write, so that a refusal after the output was
  * opened (an input that ends early, a side output that cannot be
  * created) leaves no plausible file behind. a pipe has nothing to
- * unlink. a read handle, or null, is left alone. */
+ * unlink. a read handle, or null, is left alone. a file that existed
+ * before the open is emptied and keeps its name: the handle never
+ * deletes what it did not create. an output that is the file on
+ * standard input is refused by gb_open_write itself. */
 void gb_discard(gb_file *f);
 
 /* finishes any pending write, closes owned streams, frees the handle.

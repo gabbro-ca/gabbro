@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -156,7 +144,7 @@ int gb_tool_spike(int argc, char **argv)
         }
     }
 
-    out = gb_open_write(gbcli_output(&a, 0), &e);
+    out = gbcli_open_output(&a, 0, &e);
     if (out == NULL) { rc = gbcli_fail("spike", &e); goto done; }
     if (gbcli_stamp(out, gb_tool_find("spike"), &a, 0, &e) != 0) {
         rc = gbcli_fail("spike", &e);
@@ -174,6 +162,18 @@ int gb_tool_spike(int argc, char **argv)
         axis.n     = n[ax];
         axis.d     = gbcli_float(&a, dkey, ax == 1 ? 0.004 : 0.1);
         axis.o     = gbcli_float(&a, okey, 0.0);
+        /* an axis is laid out by its interval: zero gives every sample
+         * one coordinate, and a negative one reverses an axis this
+         * tool has no reason to reverse (reverse does that), so both
+         * are refused rather than written. */
+        if (!(axis.d > 0.0)) {
+            char b1[GB_NUM_MAX];
+
+            fprintf(stderr, "spike: %s=%s must be positive\n", dkey,
+                    gb_fmt_double(b1, sizeof b1, axis.d) < 0 ? "?" : b1);
+            rc = 1;
+            goto done;
+        }
         axis.label = gbcli_str(&a, lkey, ax == 1 ? "Time" : "Distance");
         axis.unit  = gbcli_str(&a, ukey, ax == 1 ? "s"    : "km");
         if (gb_axis_set(out, ax, axis, &e) != 0) {

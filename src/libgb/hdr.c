@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -144,8 +132,12 @@ static int parse_line(gb_dict *d, const char *s, size_t len, gb_error *err)
                 i += (size_t)close + 1;
                 continue;
             }
-            /* unterminated: fall through and take a bare token, which
-             * is what an unquoted scan would have found here anyway. */
+            /* unterminated: a damaged line, refused by its key, since
+             * the bare token it would make (a quote and the text after
+             * it) would read as the value and travel through every
+             * copy. */
+            return gb_error_set(err, GB_E_PARSE, "the value of '%s' opens "
+                                "a quote that never closes", key);
         }
 
         while (i < len && !isspace((unsigned char)s[i])) i++;
@@ -207,17 +199,4 @@ void gb_hdr_quote(char *dst, const char *val)
     }
     *dst++ = '"';
     *dst   = '\0';
-}
-
-int gb_hdr_fput_quoted(FILE *fp, const char *val)
-{
-    size_t n   = gb_hdr_quoted_len(val);
-    char  *tok = malloc(n + 1);
-    int    rc;
-
-    if (tok == NULL) return -1;
-    gb_hdr_quote(tok, val);
-    rc = (fwrite(tok, 1, n, fp) == n) ? 0 : -1;
-    free(tok);
-    return rc;
 }

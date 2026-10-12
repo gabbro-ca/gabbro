@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -34,7 +22,11 @@ extern "C" {
  * gb_error out-parameter, which may be null if the caller does not
  * care why the call failed. the cli shim decides whether to die. */
 
-#define GB_ERR_MSG_MAX 256
+/* room for a message that names two paths of the mirror's length
+ * (the 2026-10-10 review, L3): the mirror rule makes binary paths
+ * long by design, and a message cut mid-path loses the one thing it
+ * is about. */
+#define GB_ERR_MSG_MAX 4096
 
 typedef enum {
     GB_OK           = 0,    /* no error                                  */

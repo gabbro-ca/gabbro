@@ -6,18 +6,6 @@
  *
  * Copyright 2026 The gabbro authors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
@@ -736,7 +724,7 @@ static void check_layouts(const float *src)
         CHECK_NOT_NULL(uf);
         if (uf != NULL) {
             CHECK_NOT_NULL(gb_open_note(uf));
-            CHECK(strstr(gb_open_note(uf), "DONT WORK HERE") != NULL);
+            CHECK(strstr(gb_open_note(uf), "is under GB_DATAPATH") != NULL);
             gb_close(uf, &e);
         }
         f = gb_open_write(scratch("dp.rsf"), &e);
@@ -1361,6 +1349,10 @@ static void check_discard(const float *src)
 
     gb_error_clear(&e);
     snprintf(side, sizeof side, "%s@", path);
+    /* a leftover from an earlier run would be a file the open did not
+     * make, and the checks below are about files it did. */
+    unlink(path);
+    unlink(side);
 
     /* split, after rows were written: the header and the binary go,
      * and close writes nothing and reports nothing. */
@@ -1403,6 +1395,47 @@ static void check_discard(const float *src)
     CHECK_INT(stat(path, &st), 0);
     CHECK_INT(stat(side, &st), 0);
     gb_discard(NULL);
+
+    /* a file that was there before the open is emptied and keeps its
+     * name: the handle removes only what it made (the 2026-10-10
+     * review, L1). the binary beside it, never opened, is untouched. */
+    f = gb_open_write(path, &e);
+    CHECK_NOT_NULL(f);
+    if (f != NULL) {
+        CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+        gb_discard(f);
+        CHECK_INT(gb_close(f, &e), 0);
+    }
+    CHECK_INT(stat(path, &st), 0);
+    CHECK_INT(st.st_size, 0);
+    CHECK_INT(stat(side, &st), 0);
+    CHECK_INT(st.st_size, NELEM * 4);
+
+    /* an output that is the file on standard input is refused by the
+     * library itself, before anything is created or emptied: the
+     * redirect form (`tool out=x.rsf < x.rsf`) has no name the cli
+     * can see. */
+    write_floats(path, GB_NATIVE_FLOAT, src);
+    {
+        int saved = dup(STDIN_FILENO);
+        int fd    = open(path, O_RDONLY);
+
+        CHECK(saved >= 0 && fd >= 0);
+        if (saved >= 0 && fd >= 0) {
+            CHECK_INT(dup2(fd, STDIN_FILENO), STDIN_FILENO);
+            f = gb_open_write(path, &e);
+            CHECK_NULL(f);
+            CHECK_INT(e.code, GB_E_USAGE);
+            CHECK(strstr(gb_error_msg(&e), "is the file on standard input") != NULL);
+            CHECK_INT(dup2(saved, STDIN_FILENO), STDIN_FILENO);
+        }
+        if (fd >= 0)    close(fd);
+        if (saved >= 0) close(saved);
+    }
+    CHECK_INT(stat(path, &st), 0);
+    CHECK(st.st_size > 0);
+    CHECK_INT(stat(side, &st), 0);
+    CHECK_INT(st.st_size, NELEM * 4);
 
     /* a named pipe given as the output stays: a refusal had unlinked
      * the node, and as root out=/dev/null lost the device. */

@@ -1,6 +1,6 @@
 # Dip estimation, and smoothing along the dip
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-10-10 16:02 MDT
 
 We estimate the slope of dipping events from a noisy panel with
 `dip`, smooth the panel along that slope with `pwsmooth`, and compare
@@ -99,4 +99,8 @@ The flow writes [dip.png](dip.png): the noisy panel, the estimated
 dip, the panel smoothed along the dip, and the panel smoothed across
 traces.
 
-![a noisy dipping panel, its dip field, and the two smoothings](dip.png)
+<!-- figure: dip.png -->
+
+The figure is not kept in the repository: `gb run` draws it beside
+this page, and the project site shows the one drawn from the commit
+the site was built from.

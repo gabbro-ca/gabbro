@@ -1,10 +1,11 @@
 # Tutorial 3: run the same flow on SLURM without changing it
 
-Updated 2026-09-27 10:40 MDT
+Updated 2026-10-12 00:02 MDT
 
-In this tutorial we take the `flow.py` of tutorial 2, unchanged, and
-run it on a SLURM cluster: we submit it and let the driver exit, watch
-the queue, and let the next plan take in what the jobs did. Then we
+In this tutorial we take the `flow.py` as tutorial 2 left it and run
+it, unchanged, on a SLURM cluster: we submit it and let the driver
+exit, watch the queue, and let the next plan take in what the jobs
+did. Then we
 fan a pipeline out over several inputs with `f.map`, which becomes one
 job array, throttle it, cancel part of it, and resume. Last, we run
 the same flow again as `srun` steps inside an allocation. It takes
@@ -35,7 +36,8 @@ export SBATCH_PARTITION=<partition> SBATCH_ACCOUNT=<account>
 ```
 
 The cluster above needed neither. From the root of the built
-checkout, we set up as before and copy tutorial 2's flow, unchanged:
+checkout, we set up as before and copy tutorial 2's flow as that
+tutorial left it (its two edits included):
 
 <!-- session: slurm -->
 <!-- run -->

@@ -29,7 +29,7 @@ in memory. Float data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `value=` | float | none | the threshold; &#124;x&#124; below it goes to zero. must be given and positive |
+| `value=` | float | none | the threshold, in data units; &#124;x&#124; below it goes to zero. must be given and positive |
 | `mode=` | enum | hard | hard keeps survivors as they are; soft shrinks them by the threshold |
 
 ## Examples

@@ -6,18 +6,6 @@
 ##
 ## Copyright 2026 The gabbro authors
 ##
-## Licensed under the Apache License, Version 2.0 (the "License");
-## you may not use this file except in compliance with the License.
-## You may obtain a copy of the License at
-##
-##     http://www.apache.org/licenses/LICENSE-2.0
-##
-## Unless required by applicable law or agreed to in writing, software
-## distributed under the License is distributed on an "AS IS" BASIS,
-## WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-## See the License for the specific language governing permissions and
-## limitations under the License.
-##
 ## SPDX-License-Identifier: Apache-2.0
 ## SPDX-FileCopyrightText: 2026 The gabbro authors
 ## Provenance: original work.
@@ -38,7 +26,8 @@
 ##     make test                   build and run the tests
 ##     make check                  the whole gate: test, then reference,
 ##                                 wrappers, device, examples, properties,
-##                                 crosscheck, golden, plot, segy, every
+##                                 crosscheck, golden, plot, segy, the
+##                                 closed review scripts, every
 ##                                 flow suite (scenarios through flowbench),
 ##                                 the tutorials, and the flow examples
 ##                                 (exampleflows)
@@ -93,8 +82,12 @@ else
 CPPFLAGS += -D_XOPEN_SOURCE=700
 endif
 
-CFLAGS  += $(CSTD) $(OPT) $(WARN)
-LDLIBS  += -lm
+## the project's flags first, then whatever the caller passes, so
+## `make CFLAGS=-O0` adds to the standard and the warnings instead
+## of replacing them (the 2026-10-10 review, T7). every recipe
+## compiles with ALL_CFLAGS; CFLAGS alone is the caller's word.
+ALL_CFLAGS = $(CSTD) $(OPT) $(WARN) $(CFLAGS)
+LDLIBS    += -lm
 
 ## openmp when the compiler has it (gcc; clang with libomp): the
 ## streaming tools (bandpass, detrend, scale, fft1, winselect, psd)
@@ -103,8 +96,8 @@ LDLIBS  += -lm
 ## clang builds. OPENMP=n turns it off.
 OPENMP ?= $(shell $(CC) -fopenmp -x c -c /dev/null -o /dev/null 2>/dev/null && echo y)
 ifeq ($(OPENMP),y)
-CFLAGS  += -fopenmp
-LDLIBS  += -fopenmp
+ALL_CFLAGS += -fopenmp
+LDLIBS     += -fopenmp
 endif
 
 ## the project name and the cli prefix are derived constants, read from
@@ -117,9 +110,9 @@ NAME_DEFS   = -DGB_NAME='"$(PROJ_NAME)"' -DGB_CLI_PREFIX='"$(CLI_PREFIX)"'
 
 SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
 
-## the asan build replaces CFLAGS whole, so it names openmp again: the
-## parallel loops are sanitized as they run, on more than one thread.
-ASAN_OMP = $(if $(filter y,$(OPENMP)),-fopenmp)
+## the asan build hands its flags down as CFLAGS, which ALL_CFLAGS
+## adds to the standard, the warnings, and openmp, so the parallel
+## loops are sanitized as they run, on more than one thread.
 
 ## the install layout. the launcher probes $(PREFIX)/lib/$(PROJ_NAME)/python
 ## from $(PREFIX)/bin on its own (src/cli/main.c), so an installed tree
@@ -186,7 +179,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -195,7 +188,7 @@ tools: $(CLI_BIN) $(CLI_LINK)
 $(CLI_TEST_BIN): src/cli/tests/test_cli.c $(CLI_TEST_OBJ) $(LIB)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) -Isrc/cli -Isrc/libgb/tests $(NAME_DEFS) \
-	    $(CFLAGS) $< $(CLI_TEST_OBJ) $(LIB) $(LDLIBS) -o $@
+	    $(ALL_CFLAGS) $< $(CLI_TEST_OBJ) $(LIB) $(LDLIBS) -o $@
 
 $(CLI_OBJ): CPPFLAGS += -Isrc/cli $(NAME_DEFS)
 
@@ -211,27 +204,25 @@ $(LIB): $(LIB_OBJ) $(FFT_OBJ)
 	@mkdir -p $(dir $@)
 	$(AR) rcs $@ $(LIB_OBJ) $(FFT_OBJ)
 
-## `override`, because `make asan` hands CFLAGS down on the command
-## line and a plain target-specific += would be ignored there.
-$(FFT_OBJ): override CFLAGS += -Wno-conversion
+$(FFT_OBJ): ALL_CFLAGS += -Wno-conversion
 
 $(BENCH_BIN): benchmarks/fft_bench.c $(LIB)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(LIB) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) $(ALL_CFLAGS) $< $(LIB) $(LDLIBS) -o $@
 
 $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(ALL_CFLAGS) -c $< -o $@
 
 $(BUILD)/%: src/libgb/tests/%.c $(LIB)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) -Isrc/libgb/tests $(CFLAGS) $< $(LIB) $(LDLIBS) -o $@
+	$(CC) $(CPPFLAGS) -Isrc/libgb/tests $(ALL_CFLAGS) $< $(LIB) $(LDLIBS) -o $@
 
 test: all
 	@mkdir -p $(SCRATCH)
 	@rc=0; for t in $(TEST_BIN) $(CLI_TEST_BIN); do \
 	    echo "== $$t"; \
-	    DATAPATH= $$t $(SCRATCH) || rc=1; \
+	    GB_DATAPATH= $$t $(SCRATCH) || rc=1; \
 	done; \
 	echo "== $(SMOKE)"; \
 	sh $(SMOKE) $(BUILD) $(CLI_PREFIX) $(SCRATCH)/tools $(PROJ_NAME) || rc=1; \
@@ -244,7 +235,7 @@ test: all
 ## suites needing numpy (reference, golden, segy, plot, properties)
 ## say so and skip out loud when it is absent.
 check: test reference fixtures wrappers device examples properties crosscheck \
-       golden plot segy scenarios realtool adversarial flowcli flowpipe \
+       golden plot segy reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
        exampleflows
 	@echo "check: every suite passed"
@@ -252,7 +243,7 @@ check: test reference fixtures wrappers device examples properties crosscheck \
 asan:
 	@$(MAKE) --no-print-directory ompcheck test \
 	    BUILD=$(BUILD)-asan OPT="-O1 -g" \
-	    CFLAGS="$(CSTD) -O1 -g $(WARN) $(SANFLAGS) $(ASAN_OMP)" \
+	    CFLAGS="$(SANFLAGS)" \
 	    LDLIBS="$(LDLIBS) $(SANFLAGS)"
 
 ## a build that has openmp compiles its objects with it. the test
@@ -261,7 +252,7 @@ asan:
 ompcheck:
 ifeq ($(OPENMP),y)
 	@printf '#ifndef _OPENMP\n#error "CFLAGS lost -fopenmp"\n#endif\nint gb_ompcheck;\n' \
-	    | $(CC) $(CFLAGS) -x c -c - -o /dev/null
+	    | $(CC) $(ALL_CFLAGS) -x c -c - -o /dev/null
 endif
 
 ## the two implementations of the format must not disagree. see ADR 0009.
@@ -311,6 +302,13 @@ reference: tools
 ## tool against an analytic or hand-worked answer. needs numpy.
 fixtures: tools
 	@$(PYTHON) -B tests/tools/test_fixtures.py --build $(BUILD)
+
+## the 2026-09-26 review's scripts whose findings are closed, each
+## run unchanged and held to exit 0, so a bug they found stays found
+## (the 2026-10-10 review, T11); the open ones are listed in the
+## runner's header. needs numpy; skips out loud without.
+reviews: tools
+	@$(PYTHON) -B tests/reviews/run_closed.py --build $(BUILD)
 
 ## the generated python wrappers against the registry, stdlib only.
 wrappers: tools
@@ -421,8 +419,10 @@ flowrecover: tools
 flowrepro: tools
 	@$(PYTHON) -B tests/flow/test_repro.py --build $(BUILD)
 
-## the planning-time budgets of PLAN sect. 6.2, printed and asserted.
-## stdlib python only, no build needed.
+## the planning-time budgets of PLAN sect. 6.2, measured and printed;
+## asserted only under --assert-budgets or GB_BENCH_ASSERT=1, so a
+## loaded machine does not redden the gate. stdlib python only, no
+## build needed.
 flowbench:
 	@$(PYTHON) -B tests/flow/bench.py
 
@@ -457,7 +457,7 @@ corpus: $(CORPUS_BIN)
 	    echo "usage: make corpus CORPUS=<dir-of-rsf-files>" >&2; exit 2; \
 	fi
 	@mkdir -p $(SCRATCH)/corpus
-	@DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
+	@GB_DATAPATH= $(CORPUS_BIN) $(CORPUS) $(SCRATCH)/corpus
 
 ## the same tree cmake --install lays down: a downstream C consumer
 ## needs the headers and the archive, and NOTICE says pocketfft's BSD

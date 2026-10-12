@@ -2,20 +2,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -96,7 +85,23 @@ from .proc import ProcError, ProcExecutor
 
 
 class SlurmError(RuntimeError):
-    pass
+    '''a refusal from the cluster side of the engine, reported as one
+    sentence by gb run: sbatch missing from PATH or failing, a
+    submission outside an allocation under --executor srun, or a job
+    script the site would not take. str(exc) is the sentence; nothing
+    else is carried.'''
+
+
+def _launch(argv, **kw):
+    '''subprocess.run, with a site command that is not on PATH a
+    sentence rather than a traceback (review 2026-10-10, P3): a flow
+    run with --executor slurm on a laptop, or on a cluster node
+    without the client tools, ends in one line naming the command.'''
+    try:
+        return subprocess.run(argv, **kw)
+    except FileNotFoundError:
+        raise SlurmError(f'{argv[0]}: not found on PATH; is this a submit '
+                         f'host?') from None
 
 
 def slurm_job_id():
@@ -479,7 +484,7 @@ class SlurmSubmitExecutor:
             argv.append('--dependency=afterok:' + ':'.join(deps))
         argv += sbatch_options(res)
         argv.append(str(script))
-        p = subprocess.run(argv, capture_output=True, text=True)
+        p = _launch(argv, capture_output=True, text=True)
         if p.returncode != 0:
             raise SlurmError(f'sbatch failed for {script.name}: '
                              f'{p.stderr.strip()}')
@@ -515,7 +520,11 @@ class SlurmSubmitExecutor:
     def _directives(self, jobname, res, out, err):
         '''the #SBATCH lines; every value shell-quoted, so a flow
         directory or a task name with a space survives sbatch's own
-        parse of the line (review 2026-09-25, 2.10).'''
+        parse of the line (review 2026-09-25, 2.10). whether sbatch
+        strips these quotes the way a shell does is unverified on a
+        real site (review 2026-10-10, P19): the argv of _sbatch
+        carries the same options unquoted and wins over the script's
+        lines, which is what a site is relied on for until it is.'''
         q  = shlex.quote
         ds = [f'--job-name={q(jobname)}',
               f'--chdir={q(str(Path.cwd()))}',

@@ -2,21 +2,9 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated September 2026.
+ * Updated October 2026.
  *
  * Copyright 2026 The gabbro authors
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -25,7 +13,6 @@
 #ifndef GB_HDR_H
 #define GB_HDR_H
 
-#include <stdio.h>
 
 #include "dict.h"
 #include "gb/error.h"
@@ -67,8 +54,5 @@ int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err);
  * must hold that length plus a terminator. one rule, both writers. */
 size_t gb_hdr_quoted_len(const char *val);
 void   gb_hdr_quote     (char *dst, const char *val);
-
-/* emit val as a quoted, escaped header token value. */
-int gb_hdr_fput_quoted(FILE *fp, const char *val);
 
 #endif /* GB_HDR_H */

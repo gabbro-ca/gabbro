@@ -3,20 +3,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -40,7 +29,15 @@
 ## the start and end of every job, so no venv outlives its job; the
 ## checkout is left alone, since the tutorial runner copies it whole.
 ##
-## usage: scripts/ci_venv.sh [--new] [--dir DIR] [--python EXE] [PKG...]
+## the packages a job names (numpy, zarr, matplotlib, hypothesis) are
+## pinned by the constraints file meta/ci-constraints.txt, by python
+## version where the runners' pythons need two pins (the 2026-10-10
+## review, T16; the maintainer's ruling of 2026-10-12); --constraints
+## names another. every install still records what it resolved, in the
+## log and in the step summary where there is one.
+##
+## usage: scripts/ci_venv.sh [--new] [--dir DIR] [--python EXE]
+##                           [--constraints FILE] [PKG...]
 
 set -eu
 
@@ -48,12 +45,14 @@ dir=${RUNNER_TEMP:+$RUNNER_TEMP/venv}
 dir=${dir:-.ci-venv}
 new=0
 py=python3
+cons=$(cd "$(dirname "$0")/.." && pwd)/meta/ci-constraints.txt
 
 while [ $# -gt 0 ]; do
     case $1 in
         --new)    new=1;   shift ;;
         --dir)    dir=$2;  shift 2 ;;
         --python) py=$2;   shift 2 ;;
+        --constraints) cons=$2; shift 2 ;;
         --)       shift;   break ;;
         -*)       echo "ci_venv: no option $1" >&2; exit 2 ;;
         *)        break ;;
@@ -82,6 +81,19 @@ else
 fi
 
 if [ $# -gt 0 ]; then
-    "$bin/python3" -m pip install --quiet --disable-pip-version-check "$@"
-    echo "ci_venv: installed $* into $dir"
+    if [ ! -f "$cons" ]; then
+        echo "ci_venv: no constraints file at $cons" >&2
+        exit 1
+    fi
+    "$bin/python3" -m pip install --quiet --disable-pip-version-check -c "$cons" "$@"
+    echo "ci_venv: installed $* into $dir under $cons"
+    ## the versions that resolved, for the record
+    got=$("$bin/python3" -m pip list --format=freeze --disable-pip-version-check 2>/dev/null \
+          | grep -i -E "^($(printf '%s\n' "$@" | sed -e 's/[<>=!~].*//' -e 's/\[.*//' | paste -sd '|' -))==" || true)
+    if [ -n "$got" ]; then
+        echo "ci_venv: resolved $(echo "$got" | paste -sd ' ' -)"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            printf -- '- ci_venv resolved: %s\n' "$(echo "$got" | paste -sd ' ' -)" >> "$GITHUB_STEP_SUMMARY"
+        fi
+    fi
 fi

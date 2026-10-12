@@ -3,20 +3,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -34,11 +23,19 @@ package, or that hardcodes the cli prefix before a tool name instead
 of {gb}, fails too. codegen refuses most of this as well; this gate
 exists so the rule is stated in one place and fails by name.
 
+A tool whose main.c names an Algorithm: in its header took its method
+from a published source, so its tool.toml must carry references, the
+list the manual prints; without it the attribution reaches no reader
+(the 2026-10-10 review, C1).
+
     scripts/check_docs.py [--root DIR]
+    scripts/check_docs.py --self-test     the gate fails a tool it should
 '''
 import argparse
 import re
+import shutil
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
@@ -60,13 +57,19 @@ def fail(where, msg):
     fails.append(f'{where}: {msg}')
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    ap.add_argument('--root', default=str(repo_root), metavar='DIR',
-                    help='check a sibling tree (ADR 0014); the cli prefix '
-                         "stays the core's")
-    args = ap.parse_args()
-    root = Path(args.root).resolve()
+## a main.c header line naming the method's published source
+ALGORITHM = re.compile(r'^\s*\*\s*Algorithm:', re.M)
+
+
+def cites_algorithm(tool_dir):
+    '''does the tool's main.c carry an Algorithm: header line?'''
+    main_c = tool_dir / 'main.c'
+    return main_c.is_file() and ALGORITHM.search(main_c.read_text()) is not None
+
+
+def check_tree(root):
+    '''every tool.toml under root against the rules; the failures go to
+    fails, and the count of tools checked comes back.'''
     ## the cli prefix followed by one of this tree's tool names, spelled
     ## out instead of {gb}; a word that merely begins with the prefix
     ## (gbps, gbyte) is prose.
@@ -89,6 +92,10 @@ def main():
             fail(where, 'no [[input]] block (a generator declares count = "none")')
         if not t.get('example'):
             fail(where, 'no [[example]] block')
+        if cites_algorithm(toml_path.parent) and not t.get('references'):
+            fail(where, 'main.c names an Algorithm: source but the tool.toml '
+                        'has no references; add the citation there, where the '
+                        'manual prints it')
         for e in t.get('example', []):
             want = str(e.get('expect', '')).strip()
             if not want:
@@ -112,6 +119,84 @@ def main():
             if reference.search(text):
                 fail(where, f'the reference package is named in {text.strip()[:50]!r}; '
                             f'that discussion belongs in docs/m8r-differences.md')
+    return n
+
+
+TOOL_TOML = '''name    = "foo"
+summary = "Do foo."
+usage   = ["{gb}foo < in.rsf > out.rsf"]
+description = "Does foo, at length."
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data"
+
+[[example]]
+title  = "foo runs"
+cmd    = "{gb}foo"
+expect = "a line long enough"
+'''
+
+MAIN_C = '''/* the foo tool.
+ *
+ * Provenance: original work.
+ * Algorithm:  Someone (1999), Some Journal, 1, 1-2.
+ */
+'''
+
+
+def self_test():
+    '''a tool whose main.c names an Algorithm: fails without references
+    and passes with them; one whose main.c names none passes without.
+
+    Returns:
+        0 when all three hold, 1 otherwise
+    '''
+    work = Path(tempfile.mkdtemp(prefix='gb-check-docs-'))
+    tool = work / 'tools/foo'
+    tool.mkdir(parents=True)
+    (tool / 'tool.toml').write_text(TOOL_TOML)
+    (tool / 'main.c').write_text(MAIN_C)
+
+    def run():
+        fails.clear()
+        check_tree(work)
+        return list(fails)
+
+    without = run()
+    ## at the top of the file, as a key after [[example]] would be the example's
+    (tool / 'tool.toml').write_text('references = ["Someone (1999)"]\n' + TOOL_TOML)
+    with_refs = run()
+    (tool / 'tool.toml').write_text(TOOL_TOML)
+    (tool / 'main.c').write_text(MAIN_C.replace(' * Algorithm:  Someone (1999), Some Journal, 1, 1-2.\n', ''))
+    no_algo = run()
+    fails.clear()
+    shutil.rmtree(work, ignore_errors=True)
+    cases = [('an Algorithm: line without references fails, by name',
+              any('no references' in f for f in without), without),
+             ('the same tool with references passes', not with_refs, with_refs),
+             ('a tool with no Algorithm: line needs none', not no_algo, no_algo)]
+    for name, ok, why in cases:
+        print(f'{"ok  " if ok else "FAIL"} {name}')
+        if not ok:
+            print('\n'.join(why), file=sys.stderr)
+    return 0 if all(ok for _, ok, _ in cases) else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument('--root', default=str(repo_root), metavar='DIR',
+                    help='check a sibling tree (ADR 0014); the cli prefix '
+                         "stays the core's")
+    ap.add_argument('--self-test', action='store_true',
+                    help='the gate fails a tool it should and passes one it should')
+    args = ap.parse_args()
+    if args.self_test:
+        return self_test()
+    root = Path(args.root).resolve()
+    n = check_tree(root)
     if fails:
         for f in fails:
             print(f'FAIL {f}')

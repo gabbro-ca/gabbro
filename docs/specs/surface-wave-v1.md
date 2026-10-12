@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-09-26 12:11 MDT
+Updated 2026-10-12 00:02 MDT
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -258,11 +258,12 @@ correlator's ruling of 2026-09-14 put a two-backend tool wholly in
 would recreate the copy-paste twins with a version skew added;
 the handoff's sect. 2 still lists "HVSR CPU" as a core tool.
 **Flagged (D5): HVSR lands wholly in `gabbro-passive` on the
-correlator's precedent, with `third_party/hvsr/MANIFEST.toml` and
-the attribution in the source header there.** Its spec is written
-against that landing once ruled; its anchors are already fixed by
-`passive-suite.md` sect. 4 (cpu/gpu agreement, an O'Connell and
-Girard figure).
+correlator's precedent, with `gabbro-passive`'s
+`third_party/hvsr/MANIFEST.toml` (the sibling repository, not this
+one) and the attribution in the source header there.** Its spec is
+written against that landing once ruled; its anchors are already
+fixed by `passive-suite.md` sect. 4 (cpu/gpu agreement, an O'Connell
+and Girard figure).
 
 ## 8. Provenance
 

@@ -3,21 +3,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -656,7 +644,7 @@ def test_stack(build, work):
               f'shape {got.shape} vs {ref.shape}; max diff '
               f'{np.max(np.abs(got - ref)) if got.shape == ref.shape else "-"}')
     for args, want in [(['op=sum', 'count=live'], 'count=live changes mean, rms, and median only'),
-                       (['count=most'],           'count=most is not all or live')]:
+                       (['count=most'],           'count=most is not one of all or live')]:
         p = run(build, 'stack', *args, src, out=work / 'stk_no.rsf')
         check(f'stack {" ".join(args)} is refused by name',
               p.returncode != 0 and want in p.stderr, p.stderr)
@@ -1229,7 +1217,8 @@ def test_agc(build, work):
 def gain_ref(arr, t, tpow=0.0, epow=0.0, gpow=1.0):
     fac = np.exp(epow * t)
     if tpow != 0.0:
-        fac = fac * np.where(t > 0, np.power(t, tpow, where=t > 0), 0.0)
+        fac = fac * np.where(t > 0, np.power(t, tpow, out=np.zeros_like(t),
+                                              where=t > 0), 0.0)
     v = arr.astype('=f8') * fac
     if gpow != 1.0:
         v = np.sign(v) * np.abs(v) ** gpow

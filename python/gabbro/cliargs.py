@@ -2,20 +2,9 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
+# Updated October 2026.
 #
 # Copyright 2026 The gabbro authors
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 #
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
@@ -35,8 +24,13 @@ the flow engine's rule (ADR 0008) holds for anything a tool imports
 before numpy.
 
     from gabbro import cliargs
-    opt, pos = cliargs.parse_args(argv, bools={'fill'}, fail=fail)
+    opt, pos = cliargs.parse_args(argv, bools={'fill'}, fail=fail,
+                                  doc=__doc__)
     line     = cliargs.stamp('wiggle', opt, files)
+
+Run as a module, a tool has no manual page of its own, so --help
+and -h print the module's docstring and exit (review 2026-10-10,
+P15); the launcher renders the manual for `gb <tool> --help`.
 '''
 import os
 import re
@@ -62,7 +56,7 @@ def _fail(msg):
     raise ValueError(msg)
 
 
-def parse_args(argv, bools=(), known=None, fail=_fail):
+def parse_args(argv, bools=(), known=None, fail=_fail, doc=None):
     '''(options dict, positionals) from argv under the C grammar.
 
     Args:
@@ -74,6 +68,9 @@ def parse_args(argv, bools=(), known=None, fail=_fail):
                --key should be refused here (the C front end refuses
                it first for a launched tool); None binds anything
         fail:  called with the message on a refusal
+        doc:   the text --help and -h print before exiting 0, as the
+               C front end accepts them; None refuses them like any
+               unknown option
 
     Returns:
         opt: name to value, the last binding winning; a bare --key
@@ -85,6 +82,9 @@ def parse_args(argv, bools=(), known=None, fail=_fail):
     k = 0
     while k < len(argv):
         tok = argv[k]
+        if doc is not None and tok in ('--help', '-h'):
+            print(doc.strip())
+            raise SystemExit(0)
         if tok in ('-i', '-o'):
             key = 'input' if tok == '-i' else 'output'
             if k + 1 >= len(argv):

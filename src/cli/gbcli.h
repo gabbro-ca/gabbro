@@ -6,18 +6,6 @@
  *
  * Copyright 2026 The gabbro authors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
@@ -159,16 +147,27 @@ int         gbcli_ninput(const gb_args *a);
 
 /* the destination: -o/--output, then the m8r-style out= key, then the
  * positional at pos_idx when one is there. pass a negative pos_idx for
- * a tool that takes no positional destination. null means stdout, and
- * so does a literal "-" in any of those places. */
-const char *gbcli_output(const gb_args *a, int pos_idx);
+ * a tool that takes no positional destination. *path is the name, or
+ * null for stdout, which is also what a literal "-" in any of those
+ * places means. returns 0, or -1 with err set when the destination is
+ * also an input or a positional sits past it: a refusal the tool
+ * reports and exits on, like every other error (the 2026-10-10
+ * review, L8). */
+int gbcli_output(const gb_args *a, int pos_idx, const char **path,
+                 gb_error *err);
+
+/* the destination resolved as gbcli_output does and opened with
+ * gb_open_write: the file, or null with err set by whichever refused. */
+gb_file *gbcli_open_output(const gb_args *a, int pos_idx, gb_error *err);
 
 /* a secondary output named by a parameter (detrend trendout=, pickpanel
- * qout=): its value, held to the same-file rule against every input
- * and the primary output, or null when the parameter is absent. an
- * empty value is refused. call it where the parameter is read, before
- * the primary output opens, so that a refusal leaves nothing behind. */
-const char *gbcli_output_named(const gb_args *a, const char *key);
+ * qout=): *path is its value, held to the same-file rule against every
+ * input and the primary output, or null when the parameter is absent.
+ * an empty value is refused, as a clash is: -1 with err set. call it
+ * where the parameter is read, before the primary output opens, so
+ * that a refusal leaves nothing behind. */
+int gbcli_output_named(const gb_args *a, const char *key, const char **path,
+                       gb_error *err);
 
 /* compose and set the output's history line: "# <tool> <version>
  * <params> < <inputs>", every = in a rendered token turned into :

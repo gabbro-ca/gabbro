@@ -23,21 +23,30 @@ on:
   pull_request:
     branches: [main]
 
+## the token reads the checkout and nothing else, except in the deploy
+## job, which writes gh-pages and says so itself (the 2026-10-10
+## review, T16). a second push cancels only a pull request's run (T17).
+permissions:
+  contents: read
+
 concurrency:
   group: site-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  ## a pull request builds on github's ubuntu-latest once the
+  ## repository is public, as ci.yml's jobs do (its header has the
+  ## rule); pushes stay on the self-hosted linux pool.
   build:
     name: build and check the website
-    runs-on: [self-hosted, Linux]
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
     steps:
       - name: start the clock
         run: echo "SITE_T0=$(date +%s)" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -68,7 +77,7 @@ jobs:
 
       - name: keep the built site as the pull request's preview
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
         with:
           name: site-preview-${{ github.event.pull_request.number }}
           path: build-site/site
@@ -85,11 +94,11 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'

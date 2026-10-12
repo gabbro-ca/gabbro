@@ -6,18 +6,6 @@
 #
 # Copyright 2026 The gabbro authors
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -159,14 +147,6 @@ def _is_code(val):
     '''what the identity walk follows rather than folds.'''
     return (inspect.isfunction(val) or inspect.isclass(val)
             or inspect.ismethod(val))
-
-
-def _in_tree(file, root):
-    '''whether a source file lies in the flow's own tree.'''
-    if not file:
-        return False
-    fp = Path(file).resolve()
-    return fp.parent == root or root in fp.parents
 
 
 ## the environment, which the identity walk names and never follows
@@ -631,6 +611,18 @@ class Task:
 
 
 class Flow:
+    '''a flow: the tasks of one project, their tools, and the content
+    cache that decides what reruns. build(f) in a flow file fills one
+    through tool(), add(), run() (the pipeline form), map() and
+    fetch(); plan(), why(), stale() and run() then answer against the
+    cache. public attributes: workdir (the .gabbro directory), cache
+    (the Cache in it), tasks (in declaration order), by_name and
+    by_out (task lookups by name and by output path), tools (name to
+    ToolInfo), env and allowlist (what a task key may notice of the
+    environment), resources (the default Resources), pack (the
+    default output layout), trusted and trusted_stat (inputs hashed
+    once), results (named result sets), engine_version.'''
+
     def __init__(self, workdir, env=None, allowlist=(),
                  engine_version=keys.ENGINE_VERSION):
         self.workdir = Path(workdir)

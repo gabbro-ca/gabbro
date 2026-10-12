@@ -78,4 +78,8 @@ refuses with:
 filter: f= holds 3 breakpoints and a= holds 2; one amplitude per frequency
 ```
 
+## References
+
+- Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).
+
 Every tool also takes the universal options (`gbfilter --help` lists them); `gbfilter --describe` emits this whole reference as json, `gb doc filter` prints it.

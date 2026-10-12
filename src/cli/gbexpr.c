@@ -6,18 +6,6 @@
  *
  * Copyright 2026 The gabbro authors
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
@@ -113,7 +101,13 @@ static void parse_primary(gb_expr *m)
         int  i;
 
         while (isalnum((unsigned char)*m->p) || *m->p == '_') {
-            if (n < (int)sizeof name - 1) name[n++] = *m->p;
+            /* a name is taken whole or refused: two names cut to one
+             * prefix would bind as one variable. */
+            if (n == (int)sizeof name - 1) {
+                complain(m, "name longer than 31 characters");
+                return;
+            }
+            name[n++] = *m->p;
             m->p++;
         }
         name[n] = '\0';

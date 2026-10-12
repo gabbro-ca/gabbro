@@ -7,18 +7,6 @@
 #
 # Copyright 2026 The gabbro authors
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
@@ -27,9 +15,12 @@ gbheader: the one file header every source file carries.
 
 A header states, in this order: what the file is for (one line),
 who wrote it, where, and when, when it was last changed, the
-copyright, the Apache 2.0 notice, and the three machine-checked
-lines (the SPDX licence, the SPDX copyright, the Provenance form of
-CLEANROOM.md sect. 3). The written and updated months come from git
+copyright, and the three machine-checked lines (the SPDX licence,
+the SPDX copyright, the Provenance form of CLEANROOM.md sect. 3).
+The eleven-line Apache notice the headers carried until 2026-10-12
+said what the SPDX line says, and the maintainer dropped it on the
+2026-10-10 review's L22 (CONTRIBUTING.md sect. 4); fields() still
+reads a header that has it. The written and updated months come from git
 history, so they are true and stay true: scripts/stamp_headers.py
 writes them, the pre-commit hook refreshes them, and ci refuses a
 stale one. scripts/codegen.py renders the same header onto the
@@ -58,18 +49,6 @@ with open(repo_root / 'meta/project.toml', 'rb') as _fp:
 INSTITUTE = 'Center for Wave Phenomena, Colorado School of Mines'
 HOLDER    = f'The {_PROJECT} authors'
 LICENSE   = 'Apache-2.0'
-
-NOTICE = '''Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.'''
 
 ## the comment marker per file kind; c gets a block comment.
 STYLES = {'.c': 'c', '.h': 'c', '.py': '#', '.sh': '#', '.toml': '#',
@@ -101,6 +80,19 @@ def _git(*args):
     return p.stdout if p.returncode == 0 else ''
 
 
+## files a caller is about to rewrite: codegen marks a generated file
+## whose content it will change, so its updated month is this month
+## before the write, as git status will say after it. without the
+## mark a clean file was dated from its last commit, written, and
+## then found stale by the check that followed, because by then it
+## was dirty (the 2026-10-10 review, D1).
+_changing = set()
+
+
+def mark_changed(path):
+    _changing.add(Path(path).resolve())
+
+
 def stated_months(path):
     '''the months a file's own header states.
 
@@ -129,6 +121,7 @@ def months(path, now=None):
     '''(written, updated) as "Month Year", from git: the first and the
     last commit touching the file, following renames. a file that
     differs from HEAD in the working tree, or is not in git at all,
+    or that a caller has marked as about to change (mark_changed),
     is being changed now, so its updated month is this month; a new
     file's written month is too. a tree that is no checkout at all, a
     source tarball, has no history, and a header there keeps the
@@ -147,7 +140,8 @@ def months(path, now=None):
     if not log:
         return now, now
     written = log[-1]
-    dirty   = _git('status', '--porcelain', '--', rel).strip() != ''
+    dirty   = (Path(path).resolve() in _changing
+               or _git('status', '--porcelain', '--', rel).strip() != '')
     updated = now if dirty else log[0]
     return written, updated
 
@@ -207,8 +201,7 @@ def body_lines(purpose, written, updated, provenance, extra=(),
     out.append(f'{INSTITUTE.split(", ", 1)[1]}, {written}.')
     if updated != written:
         out.append(f'Updated {updated}.')
-    out += ['', f'Copyright {written.split()[-1]} {HOLDER}', '']
-    out += NOTICE.splitlines()
+    out += ['', f'Copyright {written.split()[-1]} {HOLDER}']
     ## REUSE-IgnoreStart
     out += ['', f'SPDX-License-Identifier: {LICENSE}',
             f'SPDX-FileCopyrightText: {written.split()[-1]} {HOLDER}',
