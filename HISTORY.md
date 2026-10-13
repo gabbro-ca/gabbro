@@ -136,7 +136,7 @@ Newest entries appear at the top of each section.
 - `55df77b` (2026-10-10) libgb, cli: refuse an output that is the file on stdin, and never unlink what the handle did not create
 - `2b11dd4` (2026-10-10) tests: the slurm suite resolves its temp root, so make check is green on macos
 - `b1bc0fc` (2026-10-10) docs: drop the two personal paths from HISTORY
-- `0bd3169` (2026-10-10) site: the tutorials' figures, drawn when the site is built and shown in place
+- `7d9cc6b` (2026-10-10) site: the tutorials' figures, drawn when the site is built and shown in place
 - `66742fd` (2026-10-10) docs: the phase 9 review records its first ci run, on pull request #11
 - `3e782c4` (2026-10-09) docs: phase 9 opened beside phase 8, and its review: built, not public
 - `46ac962` (2026-10-09) site: what a real browser and a real deploy showed
