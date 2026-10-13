@@ -138,6 +138,15 @@ jobs:
           python3 scripts/check_version.py --self-test
           python3 scripts/check_version.py
 
+      ## every commit line of HISTORY.md names a commit in the history
+      ## of HEAD: a rebase or an amend after the post-commit hook wrote
+      ## a line leaves it naming a sha main never carries (0bd3169 for
+      ## 7d9cc6b, 2026-10-12). needs the full history the checkout takes.
+      - name: HISTORY.md names commits that exist
+        run: |
+          python3 scripts/check_history.py --self-test
+          python3 scripts/check_history.py
+
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
       ## Phase 2 generates the tool copies from tool.toml. this catches
