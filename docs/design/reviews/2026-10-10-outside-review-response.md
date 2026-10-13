@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-10-12 15:40 MDT
+Updated 2026-10-13 08:24 MDT
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -23,15 +23,14 @@ core tagged `pin-2026-10-12`, and the sibling moved to that pin.
 
 ## 1. The result in one paragraph
 
-Of the 144 findings, 134 are fixed and verified, 4 are fixed in part
-(P18, G11, G12, L21's wording is in and its python side followed), 3
-were ruled the other way by the maintainer on 2026-10-12 (L5 and P11:
-both writers write in place; P14's console script is not added; sect.
-5a), and 3 are left open on purpose: 1 that cannot be verified without
-a real Slurm site (P19), and 2 that were left as noted in the report
-(D20 on GitHub's own rendering, which needs a push to look at, and
-G9's performance on a large shape, which the shared allocation did not
-allow). Every must-fix is closed; the GitHub setting of T1/G4 was set
+Of the 144 findings, 137 are fixed and verified, 4 are fixed in part
+(P18, G11, G12, L21's wording is in and its python side followed), and
+3 were ruled the other way by the maintainer on 2026-10-12 (L5 and
+P11: both writers write in place; P14's console script is not added;
+sect. 5a). None is open: the three the first passes left for a real
+site, a push or a free allocation (P19, D20, G9's performance on a
+large shape) were closed on 2026-10-13 (sect. 8). Every must-fix is
+closed; the GitHub setting of T1/G4 was set
 by the maintainer on 2026-10-12. The first pass (2026-10-10 to
 2026-10-12 01:00) left L5, L8, L22 and six smaller questions open for
 the maintainer; the second pass of 2026-10-12 applied his rulings
@@ -148,7 +147,7 @@ points at sect. 5.
 | P15, P16 | fixed | `164ae53` | `--help` for the python-backed tools run as modules; `fmin` and the reference velocities must be positive |
 | P17 | fixed | `15d3af8` | `out=` on the masked power |
 | P18 | partly | `15d3af8` | the positive overlap checks synchronise on a condition and a file; the no-overlap checks keep their holds, since only a hold can show absence |
-| P19 | open | `122228e` | the `#SBATCH` quoting is unverified on a real site and the code says so; one run on a submit host settles it |
+| P19 | fixed | `122228e`, `bb9428b` | sbatch strips the shell quotes of the `#SBATCH` lines as a shell does, verified on Wendian's Slurm 26.05.4 on 2026-10-13 (sect. 8); the docstring says so |
 | P20, D18 | fixed | `1f29b2f` | the pool line precedes the error; `--json` has help text |
 
 ### 3.5 The sibling (G)
@@ -162,7 +161,7 @@ points at sect. 5.
 | G6 | fixed | sibling `32787e3` | `hvsr_finish` returns an error on an allocation failure and both backends propagate it; a forced-failure flag proves it |
 | G7, D3 | fixed | sibling `7dc9139` | a Building section with the five commands; `make` without `CORE=` says "set CORE=<core checkout>" |
 | G8 | fixed | sibling `9e47113` | the rms curve is reduced in a fixed order; two runs on one card are byte-identical, and the test holds it |
-| G9 | fixed | sibling `9e47113` | the window batch is the shape alone; the one device-dependent fallback is recorded in the header as `xcorr_cuda_wbatch` and compared on a rerun; the mem= refusal and the key are kept on the maintainer's ruling of 2026-10-12 (sect. 5a) |
+| G9 | fixed | sibling `9e47113` | the window batch is the shape alone; the one device-dependent fallback is recorded in the header as `xcorr_cuda_wbatch` and compared on a rerun; the mem= refusal and the key are kept on the maintainer's ruling of 2026-10-12 (sect. 5a); on a 39 GB shape on V100s the new code is as fast as the old and writes the same bytes (sect. 8) |
 | G10 | fixed | sibling `7dc9139` | `make test` runs `core-pin` and warns when the core is off the pin |
 | G11, G12 | partly | sibling `32787e3`, `b8b6cb2` | the need is computed and refused against `mem=` before any allocation, with the sentence the manuals now carry; per-receiver reading would be a strided read that breaks the pipe form, and is not done |
 | G13 to G15 | fixed | sibling `32787e3`, `9e47113` | the 2D copy is gone (per-window gather); `ndev` set after the calloc; the probe returns the runtime's error text |
@@ -183,7 +182,7 @@ points at sect. 5.
 | D6 to D10 | fixed | `c70f663`, `fa6804a`, `0b8db3f` | one install block in getting started with the rest pointing at it; a comment on `GB_DATAPATH` at the first pipeline; six engine words defined before use; the differences page points at ADR 0025 |
 | D12, D15, D26 | fixed | sibling `7dc9139`, `c9030f1` | the triage pointers moved to `docs/design/wa-dnr-flow-decisions.md`; the correlator's manual in headed paragraphs; both build directories named |
 | D16, D19 | fixed | `c70f663`, `fa6804a`, `0b8db3f` | "as tutorial 2 left it"; "we" throughout, with word-level edits only |
-| D20 | fixed (site) | `150dd98` | the two table cells use code spans; the site renders `$...$` through arithmatex and MathJax; GitHub's rendering is checked after the push |
+| D20 | fixed | `150dd98`, `0e1b3d3`, sibling `5c5cbd6` | the two table cells use code spans; GitHub's markdown API over every page found real math left as text in six core and three sibling pages, each fixed and rechecked; the site and GitHub mark the same math on every published page (sect. 8) |
 | D21 | fixed | `b1bc0fc`, `d3f8899` | the personal paths are gone from HISTORY |
 | D23 to D25, D27 | fixed | `c70f663`, `150dd98`, `fa6804a`, `0b8db3f` | the spec names the sibling's manifest; the housekeeping paragraph is in CONTRIBUTING sect. 4a; getting started summarises the layout and links the guide; README's status is three sentences |
 
@@ -341,3 +340,49 @@ output-clash refusal held on the cuda path. The rulings that followed
 own: `reuse lint` in the sibling, and `make checksite` with the gallery
 (seven figures inline) and a strict build without one (no figure, every
 link resolving).
+
+## 8. The three left open, closed
+
+*Added 2026-10-13 08:24 MDT.*
+
+**P19, the `#SBATCH` quoting.** On Wendian's Slurm 26.05.4, two jobs
+whose `#SBATCH` lines carried values quoted as the engine writes them
+(`shlex.quote`), with nothing on `sbatch`'s command line to override
+them: job 2659781, named `'gb:p19 a b'` with its output under a
+directory `log dir`, ran as `gb:p19 a b` and wrote `log
+dir/2659781.out`; job 2659893, named and logged with an apostrophe
+(`shlex` writes it `'"'"'`), ran as `gb:it's p19` and wrote into
+`it's dir`. `sbatch` strips the quotes as a shell does (`bb9428b`).
+
+**G9, the window batch on a large shape.** On g002 (four V100s,
+2026-10-13, job 2659960) the old code (gabbro-passive `19a6027`, core
+`pin-2026-10-09`) and the new (`c93de31`, `pin-2026-10-12`) ran the
+roofline benchmark's pair-rich shape (400 receivers, 64 windows) and
+its streaming shape (three components of 2049 frequencies, 200
+receivers and 4000 windows, 39 GB, past one card's memory), on one and
+on four cards, with and without `rms=`, twice each. The seconds, old
+against new: pair-rich 1.3 to 1.7 against 1.3 to 1.7 in every cell;
+streaming on one card 29.4 and 31.1 against 29.2 and 27.5, on four
+26.5 and 27.5 against 27.1 and 26.5; with `rms=y` on one card 55.5
+and 55.1 against 55.2 and 55.2, on four 29.0 and 28.7 against 26.4 and
+28.3. Every output and every RMS curve is the same bytes old and new,
+and the new headers carry `xcorr_cuda_wbatch=16`.
+
+**D20, the math on GitHub.** GitHub's markdown API (the renderer
+github.com uses, which marks each math span for MathJax) was run over
+every tracked page with a `$` outside code in both repositories, 59
+core and 7 sibling. Real math it left as text, each pattern confirmed
+against the API before the edit: inline math wrapped over two source
+lines; a display block written inside a paragraph, or inside a list
+item with inline math after it; `\begin{...}` in such a block; math
+inside `*...*` emphasis; `)$^2$`; `$-(...)$),`; and
+`\operatorname{mean}_{m,w}` before a later `X_{...}`, which
+markdown read as emphasis. The fixes keep the words and the rendered
+math (`0e1b3d3`, sibling `5c5cbd6`). After them every `$` GitHub
+leaves as text is a shell variable, the site's strict build and link
+check are green, and on each of the 17 published pages with math the
+site and GitHub mark the same number of spans. What neither check
+does is look at the typeset glyphs: `\cases{...}` and
+`\left[\matrix{...}\right]`, which replace two `\begin` blocks, are
+MathJax's plain-TeX forms and are worth one look on GitHub after the
+push.
