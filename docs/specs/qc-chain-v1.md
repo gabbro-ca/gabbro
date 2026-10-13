@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-10-13 08:22 MDT
+Updated 2026-10-13 08:41 MDT
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -194,7 +194,7 @@ trace of receiver $j$ and $n_2$ receivers:
    are read as counted from the top).
 7. The mask
 
-   $$m(t) = \cases{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\,\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}$$
+   $$m(t) = \left\lbrace\matrix{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\thinspace\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}\right.$$
 
    and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
    excess is flat over the ramp, a dead window for one), the ramp

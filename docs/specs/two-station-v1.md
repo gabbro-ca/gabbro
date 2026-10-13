@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-10-13 08:22 MDT
+Updated 2026-10-13 08:41 MDT
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -259,7 +259,7 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
 
-   $$I(f, c) = \mathrm{Re}\!\left[\frac{S_c(f)}{|S_c(f)|}\, e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
+   $$I(f, c) = \mathrm{Re}\negthinspace\left[\frac{S_c(f)}{|S_c(f)|}\thinspace e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
 
    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
@@ -319,7 +319,7 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
    at every column $j$ the curve holds, with velocity $v_j$:
 
-   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\!\left[\frac{S_c(f_k)}{|S_c(f_k)|}\, e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\negthinspace\left[\frac{S_c(f_k)}{|S_c(f_k)|}\thinspace e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
 
    over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
    folded trace's length, so the window spans nine independent
@@ -340,7 +340,7 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    2026-09-26 triage), per pair and before either tier: a column
    whose group arrival from the reference curve,
 
-   $$\tau_g(f) = r\, \frac{\mathrm{d}}{\mathrm{d}f}\!\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\, \frac{c_\mathrm{ref}(f) - f\, c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+   $$\tau_g(f) = r\thinspace \frac{\mathrm{d}}{\mathrm{d}f}\negthinspace\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\thinspace \frac{c_\mathrm{ref}(f) - f\thinspace c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
 
    with $c_\mathrm{ref}$ linear between the points of `ref=` and held
    beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
