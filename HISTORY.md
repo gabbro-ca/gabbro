@@ -88,6 +88,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `58c0d6e` (2026-10-13) docs: the displays D20 touched typeset correctly on GitHub
+- `aa5b37c` (2026-10-13) docs: the response records P19, G9 and D20 closed, and HISTORY the day
 - `bb9428b` (2026-10-13) flow: the #SBATCH quoting is verified on a real site (P19)
 - `0e1b3d3` (2026-10-13) docs: every math span renders on GitHub as it does on the site (D20)
 - `2eddba1` (2026-10-12) ci: a gate holds every HISTORY.md commit line to a commit in the history of HEAD

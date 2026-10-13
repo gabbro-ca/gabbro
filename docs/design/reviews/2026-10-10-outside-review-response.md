@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-10-13 08:24 MDT
+Updated 2026-10-13 08:41 MDT
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -288,6 +288,12 @@ and pyproject name it.
 
 ## 6. Open after this pass, for the next one
 
+- GitHub, not the site, shows about 140 math spans in 33 files of the
+  two repositories with a stray mark, because it strips the backslash
+  from `\,`, `\;`, `\!`, `\{`, `\}`, `\|` and `\\` before MathJax
+  sees them (sect. 8). Spelling them `\thinspace`, `\thickspace`,
+  `\negthinspace`, `\lbrace`, `\rbrace`, `\Vert` and `\cr` fixes both
+  renderers; whether to sweep is the maintainer's call.
 - `gb status` and `gb cancel` without `sacct`, `squeue` or `scancel`
   still end in a traceback; P3's guard sits at the `sbatch` site only,
   because `live_jobs` already treats a missing `sacct` as "nothing
@@ -381,8 +387,22 @@ markdown read as emphasis. The fixes keep the words and the rendered
 math (`0e1b3d3`, sibling `5c5cbd6`). After them every `$` GitHub
 leaves as text is a shell variable, the site's strict build and link
 check are green, and on each of the 17 published pages with math the
-site and GitHub mark the same number of spans. What neither check
-does is look at the typeset glyphs: `\cases{...}` and
-`\left[\matrix{...}\right]`, which replace two `\begin` blocks, are
-MathJax's plain-TeX forms and are worth one look on GitHub after the
-push.
+site and GitHub mark the same number of spans.
+
+*Added 2026-10-13 08:41 MDT.* The typeset glyphs were then looked at: GitHub's HTML
+for each one-line display, decoded as its `<math-renderer>` element
+decodes it, typeset by MathJax 3 in headless Chrome. Two things the
+span counts could not show came out of it. `\cases{...}` sets its
+second column as text, so the mask's conditions showed as raw TeX; the
+mask is now `\left\lbrace\matrix{...}\right.`, the same cases with
+centred columns. And GitHub strips the backslash from a TeX escape
+that is a backslash and a punctuation mark, inside math as outside it:
+`\,` reaches MathJax as a comma, `\!` as an exclamation mark, `\\` as
+one backslash, `\{` as a bare brace. The displays this pass touched
+spell those as `\thinspace` and `\negthinspace` now, and all nine
+typeset correctly (the matrix of `tomography-v1.md` as the old
+`bmatrix` did). The site is not affected: arithmatex hands MathJax the
+TeX untouched. About 140 other spans in 33 files of the two
+repositories carry such an escape and show the stray mark on GitHub
+alone (mostly `\,` as a comma); that sweep is the maintainer's call
+(sect. 6).
