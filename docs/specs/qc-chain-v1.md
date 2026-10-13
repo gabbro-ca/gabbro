@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-09-26 11:13 MDT
+Updated 2026-10-13 08:22 MDT
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -193,9 +193,9 @@ trace of receiver $j$ and $n_2$ receivers:
    a cosine taper applied" (D1: its "20th and 30th percentiles"
    are read as counted from the top).
 7. The mask
-   $$m(t) = \begin{cases} 1 & S_1^{+}(t) \le P_{\mathrm{lo}} \\
-   \tfrac{1}{2}\big(1 + \cos\pi\,\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \\
-   0 & S_1^{+}(t) \ge P_{\mathrm{hi}} \end{cases}$$
+
+   $$m(t) = \cases{1 & S_1^{+}(t) \le P_{\mathrm{lo}} \cr \tfrac{1}{2}\big(1 + \cos\pi\,\frac{S_1^{+}(t) - P_{\mathrm{lo}}}{P_{\mathrm{hi}} - P_{\mathrm{lo}}}\big) & P_{\mathrm{lo}} < S_1^{+}(t) < P_{\mathrm{hi}} \cr 0 & S_1^{+}(t) \ge P_{\mathrm{hi}}}$$
+
    and, when $P_{\mathrm{hi}} = P_{\mathrm{lo}}$ (a window whose
    excess is flat over the ramp, a dead window for one), the ramp
    collapses to a step at that value.
@@ -363,13 +363,15 @@ Memory: one trace's length of workspace; streamed trace by trace.
 
 Per trace along axis 1, $N = n_1$, $\Delta t = d_1$:
 
-$$P_k = \frac{2\,\Delta t}{N\,U}\,|X_k|^2, \quad
+$$
+P_k = \frac{2\,\Delta t}{N\,U}\,|X_k|^2, \quad
 X_k = \sum_{n=0}^{N-1} w_n x_n e^{-2\pi i k n / N}, \quad
-U = \frac{1}{N}\sum_n w_n^2,$$
+U = \frac{1}{N}\sum_n w_n^2,
+$$
 
 for $0 < k < N/2$, and without the factor 2 at $k = 0$ and at the
 Nyquist bin when $N$ is even: the one-sided periodogram of a
-tapered window, in (amplitude)$^2$/Hz, so that
+tapered window, in $(\text{amplitude})^2$/Hz, so that
 $\sum_k P_k\,\Delta f$ equals the mean square of $w x / \sqrt{U}$
 over the window (Parseval). The taper $w$ is `taper=hann`, the
 full-length raised cosine $w_n = \sin^2(\pi (n+1)/(N+1))$ (the
@@ -416,7 +418,7 @@ commit (build the gate first).
   which described v1's literal taper and contradicted D8 once it was
   ruled. The anchor is the code: in the event-dominated window fewer
   than `pct` + `ramp` percent of the samples exceed the stack's RMS,
-  so both percentiles of $S_1^{+}$ are zero and the mask is a hard
+  so both percentiles of* $S_1^{+}$ *are zero and the mask is a hard
   step at the RMS crossing, every sample above it zeroed and none
   ramped, and its ends, clipped to no excess, stay at one as the
   quiet window's do. `test_eventmask` asserts that step and those

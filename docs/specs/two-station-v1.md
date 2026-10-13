@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-09-27 12:29 MDT
+Updated 2026-10-13 08:22 MDT
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -51,8 +51,12 @@ jump of sect. 3 item 4 runs from 167.5 m/s at 1.5 Hz to 25.4 at
 7 Hz. It now stops at one whose RMS distance from `ref=`, each pick
 measured in half the local cycle jump at its own frequency, is at
 most one,
-$$\sqrt{\frac{1}{n} \sum_k \left(\frac{v_k - c_\mathrm{ref}(f_k)}
-{\tfrac12 \Delta v(f_k, c_\mathrm{ref}(f_k))}\right)^2} \le 1,$$
+
+$$
+\sqrt{\frac{1}{n} \sum_k \left(\frac{v_k - c_\mathrm{ref}(f_k)}
+{\tfrac12 \Delta v(f_k, c_\mathrm{ref}(f_k))}\right)^2} \le 1,
+$$
+
 frequency by frequency rather than one value over the picks,
 because the jump changes by a factor of 6.6 across that band and
 one value would be a cycle wide at one end or a small fraction of
@@ -240,8 +244,8 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
 
 1. **Zero-lag mute**: $u = 0$ for $|\tau| < r/v_{f\max}$, then a
    cosine roll-on of `mute=` times that length on each side.
-2. **The folded causal half** $u_c(\tau) = \tfrac12(u(\tau) +
-   u(-\tau))$ for $\tau \ge 0$, the causal and the time-reversed
+2. **The folded causal half**
+   $u_c(\tau) = \tfrac12(u(\tau) + u(-\tau))$ for $\tau \ge 0$, the causal and the time-reversed
    acausal branch averaged (Bensen and others 2007; changed
    2026-09-26, the first review's 3.2, from the causal half alone),
    zero otherwise, zero-padded to `pad=`; its spectrum $S_c(f)$
@@ -254,8 +258,9 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    $\mathrm{Re}\,S_s(f)$ is the Bessel-shaped cross-spectrum of a
    diffuse field (Aki 1957; Kästle and others 2016).
 3. **The image**
-   $$I(f, c) = \mathrm{Re}\!\left[\frac{S_c(f)}{|S_c(f)|}\,
-   e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
+
+   $$I(f, c) = \mathrm{Re}\!\left[\frac{S_c(f)}{|S_c(f)|}\, e^{+i (2\pi f r / c - \pi/4)}\right] \in [-1, 1],$$
+
    on `nv=` velocities from `vmin=` to `vmax=` and the frequency
    grid `fmin=` to `fmax=` step `df=` (the nearest transform bin at
    or above each grid point). The $-\pi/4$ (changed 2026-09-26, the
@@ -271,8 +276,8 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    the predicted velocity is the reference curve's value at the
    first column and afterwards the last pick plus the reference
    curve's change since the last picked frequency; the proximity
-   width is $\sigma = \mathrm{clip}(\tfrac12 \Delta v,\,
-   \min(\texttt{sigmin}, \Delta v),\, \texttt{sigma})$, its floor
+   width is
+   $\sigma = \mathrm{clip}(\tfrac12 \Delta v,\, \min(\texttt{sigmin}, \Delta v),\, \texttt{sigma})$, its floor
    never above one cycle (changed 2026-09-26, the 2026-09-26
    review's 4.2; the floor was `sigmin=` alone); every local
    maximum of the column above `amin=` times the column's maximum
@@ -313,10 +318,9 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    evaluation of $J_0$ (numpy only; within $10^{-8}$ of scipy's).
 8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
    at every column $j$ the curve holds, with velocity $v_j$:
-   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T}
-   \mathrm{Re}\!\left[\frac{S_c(f_k)}{|S_c(f_k)|}\,
-   e^{+i (2\pi f_k r / v_k - \pi/4)}\right],
-   \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+
+   $$q_j = \frac{1}{N_j} \sum_{|f_k - f_j| \le 4/T} \mathrm{Re}\!\left[\frac{S_c(f_k)}{|S_c(f_k)|}\, e^{+i (2\pi f_k r / v_k - \pi/4)}\right], \qquad v_k = v_j + c_\mathrm{ref}(f_k) - c_\mathrm{ref}(f_j),$$
+
    over the $N_j$ transform bins $f_k$ within $4/T$ of $f_j$, $T$ the
    folded trace's length, so the window spans nine independent
    frequencies, along the reference's shape through the pick. It
@@ -331,16 +335,17 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    percent of its peak). A floor on $q$ is D6's and stays deferred.
    *Changed 2026-09-26 11:10 MDT, ruling 14: the floor is
    `qfloor=`, set by the user and off by default; a tier 1 pair whose
-   mean $q$ over its picks is under it is dropped and named (D6).*
+   mean* $q$ *over its picks is under it is dropped and named (D6).*
 9. **The group-arrival gate** (added 2026-09-26, ruling 18 of the
    2026-09-26 triage), per pair and before either tier: a column
    whose group arrival from the reference curve,
-   $$\tau_g(f) = r\, \frac{\mathrm{d}}{\mathrm{d}f}\!\left(\frac{f}{c_\mathrm{ref}(f)}\right)
-   = r\, \frac{c_\mathrm{ref}(f) - f\, c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+
+   $$\tau_g(f) = r\, \frac{\mathrm{d}}{\mathrm{d}f}\!\left(\frac{f}{c_\mathrm{ref}(f)}\right) = r\, \frac{c_\mathrm{ref}(f) - f\, c_\mathrm{ref}'(f)}{c_\mathrm{ref}(f)^2},$$
+
    with $c_\mathrm{ref}$ linear between the points of `ref=` and held
    beyond them (so $c_\mathrm{ref}' = 0$ there), exceeds the last lag
-   the fold holds, $(n_s - 1)\, d_1$ with $n_s = \min(i_0 + 1,\,
-   n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
+   the fold holds, $(n_s - 1)\, d_1$ with
+   $n_s = \min(i_0 + 1,\, n_1 - i_0)$ and $i_0$ the zero lag's index (the input's last lag
    on the symmetric axis `xcorr` writes), is unpicked. Tier 1's image
    column there is zeroed, so the ridge never picks it, and both
    tiers' curves are cut there as `minlam=` cuts (D7); a tier left
@@ -387,8 +392,8 @@ Two layers, with two provenances:
   jump, RMS, each pick at its own frequency; the note of that time
   at the head of this spec*), else
   sweeps flat references, each constant over $\max(0.1, f_{\min})$
-  to $\min(f_{\max}, 5)$ Hz, from `vmin=` to $\max(\min(v_{\max},
-  1.5\, v_{\mathrm{ref},0}),\ v_{\min} + 0.3)$ in 0.3 km/s steps, at most
+  to $\min(f_{\max}, 5)$ Hz, from `vmin=` to
+  $\max(\min(v_{\max}, 1.5\, v_{\mathrm{ref},0}),\ v_{\min} + 0.3)$ in 0.3 km/s steps, at most
   29 of them, where $v_{\mathrm{ref},0}$ is the reference's first value,
   at its lowest frequency, and keeps the best score
   $n_{\mathrm{picks}}\, e^{-\mathrm{RMS}/0.5}$; then
@@ -398,8 +403,8 @@ Two layers, with two provenances:
   median and 0.65 of the old reference (half and half after the
   bootstrap) (*changed 2026-09-27 10:08 MDT, ruling 39: the flat sweep's
   span, top and count and the blend's weights are stated as the
-  code has them; the text had read the top as the reference at
-  $f_{\min}$, left the span and the count unsaid, and the blend
+  code has them; the text had read the top as the reference at*
+  $f_{\min}$, *left the span and the count unsaid, and the blend
   the other way round*). The result is put on the grid as
   tier 1's is (D3). Under `repick=y` (added 2026-09-27, rulings 33
   and 34) a result more than a cycle from the reference, its

@@ -1,6 +1,6 @@
 # The internal review of 2026-09-26: triage, what landed, and the rulings needed
 
-Updated 2026-09-27 12:17 MDT
+Updated 2026-10-13 08:22 MDT
 
 The review is `docs/design/reviews/2026-09-26-internal.md` (five
 sub-reviewers in separate worktrees; gabbro at `5d49867`,
@@ -284,7 +284,7 @@ not one for noise (3.2, 6c0e1c8): a noise-only pair read 0.997
 against a signal pair's 1.000 and now reads 0.03 against 0.99, and
 an acausal-only field that was dropped is picked; dropping a noise
 pair at the default `jump=` needs the D6 floor (sect. 9). `raytomo`
-says and marks a clamped cell (`hitsout=` writes $-(1 + \mathrm{rays})$),
+says and marks a clamped cell (`hitsout=` writes ${-(1 + \mathrm{rays})}$),
 its default sweep runs $10^2$ to $10^7$ and reaches the L-curve
 corner (7499, where it stopped at the grid end, 68), and its
 description carries D1's Fresnel caveat (3.3, 0600dfb). `pickdisp`'s
@@ -297,8 +297,8 @@ norm=y` divides by the traces live at each frequency and writes
 `dispersion_live=` (4.3, 802c4a9; a panel's maximum read 0.50 and
 0.17 and reads 1). `bandpass` and `filter` take `pad=` for the
 linear convolution, the default circular and said (3.4, aba2011; the
-start-up burst was 2.5 and 7.2 times the rms, and is $2 \times
-10^{-7}$ and $5 \times 10^{-4}$ of it padded). `detrend` extends
+start-up burst was 2.5 and 7.2 times the rms, and is
+$2 \times 10^{-7}$ and $5 \times 10^{-4}$ of it padded). `detrend` extends
 each end along its least-squares line before smoothing (3.9,
 5af971c; a line's ends were left at $\pm 0.117$, now under
 $10^{-4}$). `dispersion` refuses a time axis before zero and

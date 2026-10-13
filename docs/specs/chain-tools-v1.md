@@ -1,6 +1,6 @@
 # The three tools the WA DNR chain still needed, and the chain's layout: spec, v1
 
-Updated 2026-09-27 10:06 MDT
+Updated 2026-10-13 08:22 MDT
 
 **Changed 2026-09-26 08:43 MDT, the first review's 3.9: `detrend`'s
 ends.** The Gaussian windows were normalized over the samples
@@ -64,8 +64,8 @@ trend; `trendout=` writes the trend beside the residual.
   extended at both ends as below.
 - **the ends** (changed 2026-09-26, the first review's 3.9; the
   windows were normalized over the samples present): before either
-  type smooths, the residual is extended by $h = \lceil 3\sigma
-  \rceil$ samples at each end along the least-squares line through
+  type smooths, the residual is extended by
+  $h = \lceil 3\sigma \rceil$ samples at each end along the least-squares line through
   the $h + 1$ samples nearest that end (the whole trace when
   shorter), so every window is whole. A line then comes off exactly.
   A window clipped at an end is one-sided, and its mean of a line of
@@ -106,8 +106,8 @@ program defines it:
    of the nonzero pair distances, said on stderr; `maxoff=` the
    largest offset kept, default the largest distance; a pair falls
    in bin $\mathrm{round}(d / \texttt{doff})$ and is discarded
-   beyond `maxoff=`; the bins are $0 \ldots \lfloor \texttt{maxoff}
-   / \texttt{doff} \rfloor$.
+   beyond `maxoff=`; the bins are
+   $0 \ldots \lfloor \texttt{maxoff} / \texttt{doff} \rfloor$.
 2. **The gather**: for every receiver $r$ and bin $b$, the mean of
    the traces of the masters $m$ whose pair falls in $b$; the fold
    is their count. Output `n1` = lag (copied), `n2` = receivers,

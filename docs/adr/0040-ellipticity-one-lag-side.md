@@ -7,7 +7,7 @@
 sect. 11 item 4 (and corrections 5 to 8), ADR 0038, ADR 0053
 (`dispersion side=`)
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-10-13 08:22 MDT
 
 Backfilled on 2026-09-26 from `xcorr-v1.md` sect. 11 item 4 ("RULED
 2026-09-15, the maintainer approved the one-side option") and
@@ -17,8 +17,7 @@ sect. 8, "One lag side, `side=`".
 
 `ellipticity` estimates the Rayleigh $H/V$ ratio from the nine-block
 rotated correlation volume, entirely in the frequency domain:
-$\alpha = \tfrac12 (-i\,C_{ZR} + i\,C_{RZ})\,\overline{C_{ZZ}} /
-(|C_{ZZ}|^2 + \varepsilon Q)$. Working the formula through a
+$\alpha = \tfrac12 (-i\,C_{ZR} + i\,C_{RZ})\,\overline{C_{ZZ}} / (|C_{ZZ}|^2 + \varepsilon Q)$. Working the formula through a
 synthetic showed the ratio is $H/V$ only for a one-way field. With
 energy crossing the pair from both ends the two directions enter the
 numerator with opposite signs: a balanced two-sided field gives

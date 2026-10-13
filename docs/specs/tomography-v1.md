@@ -1,6 +1,6 @@
 # Straight-ray phase-velocity tomography: spec, v1
 
-Updated 2026-09-26 11:13 MDT
+Updated 2026-10-13 08:22 MDT
 
 **Changed 2026-09-26 11:05 MDT, ruling 20 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): `epsmode=lcurve`
@@ -145,16 +145,17 @@ $t_k = r_k / c_k$:
    edges, the report's form (`reg=laplacian`, default): each
    cell's neighbours minus as many copies of itself as it has
    neighbours, self-adjoint, so the normal-equation term is $L^2$;
-   or seislib's first differences, $\rho^2 \sum_{\langle ij
-   \rangle} (\delta s_i - \delta s_j)^2$ (`reg=diff`); and the norm
+   or seislib's first differences,
+   $\rho^2 \sum_{\langle ij \rangle} (\delta s_i - \delta s_j)^2$ (`reg=diff`); and the norm
    $\mu^2 \|\delta s\|^2$; `rdamp=`$\rho$ and `ndamp=`$\mu$ in the
    units that make the terms commensurate with
    $\|G\delta s - d\|^2$ (seconds squared; $G$ in metres,
    $\delta s$ in s/m, so $\rho$ and $\mu$ carry metres). Only the
    pairs with a pick enter $G$ and $d$: the report's bad-pick mask.
 4. **The solve**: CGLS on the augmented system
-   $$\begin{bmatrix} G \\ \rho D_x \\ \rho D_y \\ \mu I \end{bmatrix}
-   \delta s = \begin{bmatrix} d \\ 0 \\ 0 \\ 0 \end{bmatrix},$$
+
+   $$\left[\matrix{G \cr \rho D_x \cr \rho D_y \cr \mu I}\right] \delta s = \left[\matrix{d \cr 0 \cr 0 \cr 0}\right],$$
+
    which is the least-squares problem whose normal equations
    seislib solves with MINRES; CGLS is chosen because it never
    forms $G^\top G$ and stops at `niter=` or when the relative
@@ -320,8 +321,8 @@ maintainer's and needs no offer.
   to 20 percent velocity contrast. And **infinitesimally thin**,
   meaning no finite-frequency width, which for ambient noise at
   the low end usually bites first: at 0.5 Hz and 1000 m/s over a
-  5 km path the Fresnel zone is about $\sqrt{\lambda r/2} \approx
-  2.2$ km wide, comparable to the structure being imaged. A user
+  5 km path the Fresnel zone is about
+  $\sqrt{\lambda r/2} \approx 2.2$ km wide, comparable to the structure being imaged. A user
   reading a map has no way to tell which regime produced it, so
   this belongs in `tools/raytomo/tool.toml` as well as here.
   **Done 2026-09-26**: the description states it, with these
