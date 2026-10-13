@@ -520,11 +520,14 @@ class SlurmSubmitExecutor:
     def _directives(self, jobname, res, out, err):
         '''the #SBATCH lines; every value shell-quoted, so a flow
         directory or a task name with a space survives sbatch's own
-        parse of the line (review 2026-09-25, 2.10). whether sbatch
-        strips these quotes the way a shell does is unverified on a
-        real site (review 2026-10-10, P19): the argv of _sbatch
-        carries the same options unquoted and wins over the script's
-        lines, which is what a site is relied on for until it is.'''
+        parse of the line (review 2026-09-25, 2.10). sbatch strips
+        these quotes the way a shell does: on Wendian's Slurm 26.05.4
+        (2026-10-13, jobs 2659781 and 2659893, the review of
+        2026-10-10, P19) a script with nothing on sbatch's command
+        line ran as 'gb:p19 a b' and as "gb:it's p19", the second
+        quoted '"'"' by shlex, each writing its log into the directory
+        with the space or the apostrophe. the argv of _sbatch carries
+        the same options unquoted as well, and wins over these lines.'''
         q  = shlex.quote
         ds = [f'--job-name={q(jobname)}',
               f'--chdir={q(str(Path.cwd()))}',
