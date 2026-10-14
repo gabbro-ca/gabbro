@@ -7,7 +7,7 @@
 `docs/design/maintainer-attestation.md` sect. 3, `HISTORY.md`
 (2026-09-04), `AUTHORS`, `NOTICE`, `REUSE.toml`
 
-Updated 2026-10-09 13:16 MDT
+Updated 2026-10-13 21:28 MDT
 
 ## Context
 
@@ -53,3 +53,15 @@ tool.
 - A file vendored or translated from another project keeps its own
   holder and licence beside ours: PocketFFT's BSD-3-Clause and the
   seislib translation's MIT notice are recorded in `REUSE.toml`.
+
+## Addendum, 2026-10-13 21:28 MDT
+
+The maintainer, 2026-10-13: he needs no input from Colorado School of
+Mines on the work, and the work is not funded by the Center for Wave
+Phenomena. The audit's finding that work done at the Center may
+belong to the Center, which `docs/design/maintainer-attestation.md`
+sect. 3 left open, therefore does not apply, and counsel is not asked
+the narrower question that section framed for it. The counsel review
+of `PLAN.md` sect. 1, sect. 3 and `PROVENANCE.md` before the first
+public release still stands, and so does the CLA's draft status (ADR
+0024).
