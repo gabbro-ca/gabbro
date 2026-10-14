@@ -1,6 +1,6 @@
 # Phase 9 review: built, not public
 
-Updated 2026-10-10 09:08 MDT
+Updated 2026-10-13 21:06 MDT
 
 **Phase 9 is built and is not closed.** The website builds from
 `docs/` and passes every exit clause that can be met while the site
@@ -11,12 +11,20 @@ counsel are done. It opened beside phase 8 by the maintainer's ruling
 of 2026-10-09 and does not close before phase 8 does (`PLAN.md`
 sect. 8, the dated amendment under phase 9).
 
+*Refreshed 2026-10-13 21:06 MDT: the first of those two is done. Pull request #11
+merged the site to `main` on 2026-10-10 (`f9a08ba`) and #12 the
+tutorials' figures (`0469bca`); `site.yml` has run on every push to
+`main` since, every run green, the latest on `0ba371e`. What stands
+between phase 9 and its close is now phase 8, a human review of this
+file, and the deploy clause, which the private site meets only in a
+scratch clone (sect. 6).*
+
 ## 1. The exit, clause by clause
 
 | clause | verdict | evidence |
 |---|---|---|
-| the site builds from a clean checkout in under 3 minutes | **met locally**; ci measures it on every run | a fresh `git clone` in scratch, a new venv, `pip install '.[plot,docs]'`, `make tools`, `make site`: 51 s on the maintainer's laptop, pip's cache warm. `.github/workflows/site.yml` times checkout to built site and fails over 180 s; it has not run yet |
-| a broken docs build fails CI | **met locally**; ci not run yet | `mkdocs.yml` is strict with every link validation at warn, so a link to nothing aborts the build (shown: "Aborted with 1 warnings in strict mode!"); `site.yml` builds on every push to main and every pull request, whatever paths changed, since ci.yml's push filter leaves most of `docs/` out |
+| the site builds from a clean checkout in under 3 minutes | **met**; ci measures it on every run | a fresh `git clone` in scratch, a new venv, `pip install '.[plot,docs]'`, `make tools`, `make site`: 51 s on the maintainer's laptop, pip's cache warm. `.github/workflows/site.yml` times checkout to built site and fails over 180 s; *by 2026-10-13 21:06 MDT it has, on every push: about 48 s on agirard-gpu, 142 to 158 s on wendian001, where the fresh venv takes 62 to 67 s and the build with the gallery and the tutorials' figures 72 to 77 s (sect. 5)* |
+| a broken docs build fails CI | **met** | `mkdocs.yml` is strict with every link validation at warn, so a link to nothing aborts the build (shown: "Aborted with 1 warnings in strict mode!"); `site.yml` builds on every push to main and every pull request, whatever paths changed, since ci.yml's push filter leaves most of `docs/` out; *it has built on every push since 2026-10-10* |
 | the tool index search finds `window` from the query "crop" | **met** | `scripts/check_site.py`: "crop" finds window; `tool-index.js` itself, run under JavaScriptCore, agrees with the python restatement of its rule on every synonym and eight more queries; in headless Chrome, `tools/?find=crop` shows one row, gbwindow, "1 of 67 tools" |
 | `stable` and `latest` both deploy | **met in a scratch clone**; the real deploy is off by ruling | `mike deploy --alias-type copy --update-aliases dev latest` and `... 0.0.0 stable` into the clone's local `gh-pages`: `versions.json` lists both, `latest/` and `stable/` are directories of the built site, the root redirects to `latest/`. Nothing was pushed. `site.yml`'s deploy job runs only when the repository variable `SITE_DEPLOY` is `true` |
 | no page on the site is absent from `git` | **met** | `scripts/check_site.py`: 107 pages, each mapped by the hooks' manifest to a file `git ls-files` lists; a stray page and an untracked source each fail it |
@@ -88,6 +96,12 @@ strict mode passed a broken link under it. No gate runs mkdocs with
   the built site kept as the artefact `site-preview-11`. The job took
   1 min 5 s in all. Every leg of `ci.yml` passed on the same pull
   request.
+- **The clock's headroom on wendian001** *(added 2026-10-13 21:06 MDT)*: the
+  tutorials' figures took the job from 35 s to 142 to 158 s of its
+  180 s budget there, the runner's fresh venv alone 62 to 67 s; on
+  agirard-gpu the same job is about 48 s. If it crosses the budget,
+  pip's cache in `site.yml` or the figures drawn outside the timed
+  steps would bring it back.
 - **The deploy job has never run.** Its `mike` commands are the ones
   shown in sect. 1, but its "did ci pass on this commit" step, which
   asks `gh` for ci's run, is exercised only when `SITE_DEPLOY` is set.
@@ -113,7 +127,8 @@ strict mode passed a broken link under it. No gate runs mkdocs with
 1. Done 2026-10-10: the branch pushed and pull request #11 opened;
    `site.yml` and ci passed, and the clock, both gates, and the
    artefact are on record (sect. 5).
-2. Pull request #11 merged to `main`.
+2. Done 2026-10-10: pull request #11 merged to `main` (`f9a08ba`),
+   and #12, the tutorials' figures (`0469bca`).
 3. A human review of this file.
 4. Phase 8 closed (`docs/phase-8-review.md` sect. 7).
 5. When the maintainers decide the site is public: the hosting choice,

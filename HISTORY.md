@@ -88,6 +88,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0ba371e` (2026-10-13) docs: the response records the typeset look at the D20 displays, and the escapes GitHub strips
 - `58c0d6e` (2026-10-13) docs: the displays D20 touched typeset correctly on GitHub
 - `aa5b37c` (2026-10-13) docs: the response records P19, G9 and D20 closed, and HISTORY the day
 - `bb9428b` (2026-10-13) flow: the #SBATCH quoting is verified on a real site (P19)

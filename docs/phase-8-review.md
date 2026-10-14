@@ -1,6 +1,6 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-10-09 15:25 MDT
+Updated 2026-10-13 21:05 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
@@ -11,6 +11,19 @@ packaging does not provide, were amended on 2026-09-27 (sect. 2.1). This file sa
 each clause stands, what the phase produced, and what closing it
 takes. `docs/phase-8-progress.md` is the running record it is drawn
 from.
+
+*Refreshed 2026-10-13 21:05 MDT: the outside review of 2026-10-10 reproduced every
+number in this file and called its caveats the right ones, correcting
+one count (gabbro-passive has three tools; its `tools/README.md` made
+some listings say four). The three stops it asked to fix before the
+first tester sits down are on `main`: the python floor stated (U1),
+an example that needs an optional package skipping out loud with the
+examples page carrying a complete install block (P4), and a Building
+section in the sibling's README (G7)
+(`docs/design/reviews/2026-10-10-outside-review-response.md`).
+That review's sect. 10 is offered as material for the human review of
+sect. 7. Nothing else about the exit has changed: two clauses met, the
+testers' clause open.*
 
 ## 1. The exit, in three clauses
 
@@ -81,7 +94,7 @@ None has run yet.
 
 | deliverable | where | how it is kept true |
 |---|---|---|
-| five tutorials | `docs/tutorials/` | `make tutorials` runs every marked block in order, 385 checks; tutorial 3 against a stubbed scheduler in ci and against a real SLURM on Wendian (2026-09-27, e2a7016) |
+| five tutorials | `docs/tutorials/` | `make tutorials` runs every marked block in order, 389 checks on 2026-10-13 (385 when this was written); tutorial 3 against a stubbed scheduler in ci and against a real SLURM on Wendian (2026-09-27, e2a7016) |
 | the guide | `docs/guide/`: the data model, axis ordering, the rebuild model and `gb why`, resources and executors, provenance and `gb repro` | the same runner; axis ordering is taught in tutorial 1, on the data-model page and on its own page, and for the C loop order in tutorial 4 |
 | the migration guide | `docs/migrating/from-madagascar.md` | written from `PLAN.md` sect. 5.4's names and our own examples only, linking to ahay.org for anything about the other package; its table maps 52 names |
 | at least ten reproducible examples, nightly | `examples/` (10) and gabbro-passive's `examples/` (3, wa_dnr the first) | `scripts/test_examples.py --flows`: each runs, passes its own `check.py`, and reproduces bit for bit under `gb repro`; on every push, and nightly in both repositories, whose first nightly runs on 2026-09-27 were green |
@@ -120,6 +133,9 @@ rulings 33 and 34 (ADR 0066).
   to the rule; the gate does not prove it. The maintainer's.
 - The two nightlies have each run once. A nightly is evidence over
   nights, and there has been one.
+  *By 2026-10-13 21:05 MDT: 17 nights in each repository since 2026-09-27, 16
+  green in each; the core's of 2026-10-01 failed and gabbro-passive's
+  of 2026-10-07 did not finish.*
 - The rehearsal of sect. 2.2 is an agent on a container, which says
   the path runs and nothing about how long a person takes to read it.
 - `PLAN.md` sect. 7.5.5 ends with "every doc page carries a 'last
@@ -163,4 +179,6 @@ Not exit items, and pending at the time of writing: the core tag
 `pin-2026-09-27` at 14aa54f (run 200, green), the maintainer's to
 push, and gabbro-passive's `main` fast-forwarded to its designated
 branch, which carries wa_dnr's `repick=y` and `minlam=0.383` and the
-pin.
+pin. *Both done by 2026-10-13 21:05 MDT: the tag is on the remote and `b0739d8` is
+on gabbro-passive's `main`, which has since moved to the core's
+`pin-2026-10-12`.*
