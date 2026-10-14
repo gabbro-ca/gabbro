@@ -1,6 +1,6 @@
-# Clean-Room Rewrite Plan: A Permissively Licensed Successor to Madagascar (m8r)
+# Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-10-09 21:43 MDT
+Updated 2026-10-13 22:17 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1121,7 +1121,7 @@ The agent should not guess at these.
 ## Appendix A: things that are true and that people will get wrong
 
 - **The RSF format is not the licensing problem.** Formats are not copyrightable, and GPLv2 §0 excludes program output. Anyone who says "you can't use RSF because m8r is GPL" is confusing the format with the implementation.
-- **FFTW is the licensing problem.** m8r's own maintainers said as much. Any permissive successor must not link it.
+- **FFTW is the licensing problem.** m8r's own maintainers said as much. Any permissive alternative must not link it.
 - **SCons is MIT.** Leaving SCons is an engineering decision, not a legal one. `rsf.proj` is GPL, which *is* a legal one.
 - **SU is BSD-3 from Release 40 forward, but the tree is not uniformly clean,** and its Stanford lineage is unaudited. Treat it as a specification, not a parts bin.
 - **"Clean room" in the strict two-team sense is probably unnecessary here** and is certainly impractical for a small project. What is necessary: never copy code, document what you consulted, and be able to show a judge a `PROVENANCE.md` and a DCO log. The strict form exists to defeat a claim of copying by someone with access; we defeat it by not having access.

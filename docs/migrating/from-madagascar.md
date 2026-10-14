@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-10-09 04:00 MDT
+Updated 2026-10-13 22:17 MDT
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -11,6 +11,10 @@ package, it gives a program name in the mapping table, a plain word
 for a concept whose counterpart here it points at, a link to our
 record of behavioural departures, or a link to that package's own
 site, so it carries no text and no code of the other package.
+
+gabbro is an independent project. It is not affiliated with, endorsed
+by, or sponsored by the Madagascar project or its authors; the name
+Madagascar is used here only to identify that package.
 
 Every block marked as run below is executed in ci by
 `tests/docs/run_tutorials.py`, and every output shown is pasted from a
