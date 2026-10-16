@@ -34,7 +34,7 @@ int gb_tool_window(int argc, char **argv)
     int            nd, ax, i, nu;
     size_t         esize;
     int64_t        ntr, t;
-    int            ascii;
+    int            ascii, can_seek;
     const char    *rows;
     char          *rbuf  = NULL;  /* the rows= list, tokenized in place */
     char         **rname = NULL;  /* selected row names, in given order */
@@ -229,10 +229,11 @@ int gb_tool_window(int argc, char **argv)
             }
     }
 
-    ascii = gb_format_get(in) == GB_ASCII_FLOAT;
-    esize = ascii ? sizeof(float) : gb_esize(in);
-    tr    = malloc((size_t)nin[1] * esize);
-    row   = malloc((size_t)w[1].n * esize);
+    ascii    = gb_format_get(in) == GB_ASCII_FLOAT;
+    esize    = ascii ? sizeof(float) : gb_esize(in);
+    can_seek = !ascii;                  /* ascii elements have no fixed width */
+    tr       = malloc((size_t)nin[1] * esize);
+    row      = malloc((size_t)w[1].n * esize);
     if (tr == NULL || row == NULL) {
         fprintf(stderr, "window: out of memory\n");
         rc = 1;
@@ -255,8 +256,17 @@ int gb_tool_window(int argc, char **argv)
                 keep = 0;
         }
 
-        /* an unselected row still has to be consumed: the input may
-         * be a pipe, which cannot seek. */
+        /* an unselected row is skipped by a seek where the input can
+         * seek (a file, whose binary was measured against the header
+         * at open), and consumed by a read where it cannot (a pipe);
+         * the first failed seek settles which. */
+        if (!keep && can_seek) {
+            gb_error es;
+
+            gb_error_clear(&es);
+            if (gb_seek(in, nin[1], GB_SEEK_CUR, &es) == 0) continue;
+            can_seek = 0;
+        }
         if (ascii)
             got = gb_read_floats(in, (float *)(void *)tr,
                                  (size_t)nin[1], &e);

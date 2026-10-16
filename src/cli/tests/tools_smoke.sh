@@ -331,6 +331,13 @@ for t in add bandpass cat cut detrend fft1 headermath pad window segment stack t
     check "$t left nothing behind" "absent" \
         "$(test -e "$WORK/trunc_$t.rsf" && echo present || echo absent)"
 done
+# a file input: window seeks past the rows it drops, so a short file whose
+# kept row is present would pass unseen; the open measures the binary
+# against the header first, and refuses.
+check "window on a half-delivered file, kept row present, is refused at open" "1" \
+    "$("$GB"window f1=1 n1=2 n2=1 "$WORK/trunc_half.rsf" pack=y -o "$WORK/trunc_seek.rsf" 2>&1 >/dev/null | grep -c 'header declares')"
+check "window on a half-delivered file left nothing behind" "absent" \
+    "$(test -e "$WORK/trunc_seek.rsf" && echo present || echo absent)"
 check "a half-delivered pipe through a redirect leaves nothing" "absent" \
     "$(cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y > "$WORK/trunc_redir.rsf" 2>/dev/null; \
        test -e "$WORK/trunc_redir.rsf" && echo present || echo absent)"
