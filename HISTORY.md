@@ -89,6 +89,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b60662f` (2026-10-16) window: a file input seeks past the rows it drops
 - `44cf33f` (2026-10-16) segment: cut axis 1 into overlapping segments on a new axis 2
 - `91615cf` (2026-10-16) disfil: a stretched token keeps a space before it
 - `ed7278c` (2026-10-13) docs: ADR 0067 records that the Center finding does not apply, and the counsel review stands
