@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-10-13 08:41 MDT
+Updated 2026-10-16 02:20 MDT
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -36,7 +36,7 @@ word, and only the middle one is D6's subject:
 | sense | what it does | how | cost |
 |---|---|---|---|
 | **crop** | keep a sub-range of an axis: a time range, a set of stations, every `j`th sample | the `window` tool, `f`/`n`/`j`/`min`/`max` per axis | writes the subset |
-| **segment** | cut a continuous record into analysis windows | `put`, a relabelling: contiguous windows are already adjacent in the file, so `n1=ntd*nw` becomes `n1=ntd, n2=nw` and no byte moves | none |
+| **segment** | cut a continuous record into analysis windows | `put`, a relabelling: contiguous windows are already adjacent in the file, so `n1=ntd*nw` becomes `n1=ntd, n2=nw` and no byte moves; `segment len= hop=` for overlapping ones (D6, amended 2026-10-16) | none; the overlap's duplicates |
 | **select** | keep or drop whole windows on a QC verdict | `winselect` | writes the kept subset |
 
 The first sense is a core tool and the chain leans on it
@@ -562,6 +562,15 @@ dated note at the top of this spec, the correlator's tradition.
   after the per-window filtering, not at ingest. The trigger fires
   only if gabbro must *produce* overlapping windows from a
   continuous record, which nothing in hand asks for.
+  *Amended 2026-10-16 02:20 MDT: the trigger fired. The Kilauea
+  array beams (gabbro-passive `docs/design/kilauea-arraybeam-inputs.md`)
+  form the cross-spectral matrix over 40 s segments every 20 s of
+  each hour, overlapping windows gabbro must produce from a record
+  it holds, and the two-cut tiling that document's sect. 9 used as
+  the stand-in (two disjoint `put` cuts offset by the hop, joined
+  with `cat`) is what `segment len= hop=` replaces: one trace in,
+  its segments out on a new axis 2, from a file or a pipe
+  (`docs/tools/segment.md`).*
 - **D7, the window axis. RULED 2026-09-24, the maintainer: stays
   as pinned.** The asymmetry follows from what each tool does to
   the axis. `eventmask` acts on each window independently and

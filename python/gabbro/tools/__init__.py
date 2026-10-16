@@ -2563,6 +2563,39 @@ def scale(
     })
 
 
+def segment(
+    *,
+    len=None,
+    hop=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Cut axis 1 into overlapping segments on a new axis 2. see docs/tools/segment.md.'''
+    return _pack('segment', {
+        'len': len,
+        'hop': hop,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'len': 'int',
+        'hop': 'int',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
 def slant(
     *,
     p0=None,

@@ -307,7 +307,7 @@ check "the refusal names the cap and the history" "1" \
 # complete. nothing is left, whichever route.
 "$GB"spike n1=1000 n2=60 pack=y > "$WORK/trunc_full.rsf"
 head -c 100000 "$WORK/trunc_full.rsf" > "$WORK/trunc_half.rsf"
-for t in add bandpass cat cut detrend fft1 headermath pad window stack transp math; do
+for t in add bandpass cat cut detrend fft1 headermath pad window segment stack transp math; do
     case $t in
         bandpass)   args="fhi=60" ;;
         cat)        args="axis=2" ;;
@@ -316,6 +316,7 @@ for t in add bandpass cat cut detrend fft1 headermath pad window stack transp ma
         headermath) args="expr=N+1" ;;
         pad)        args="end1=1" ;;
         window)     args="f1=1 n1=2" ;;
+        segment)    args="len=2 hop=1" ;;
         stack)      args="axis=2" ;;
         transp)     args="plane=12" ;;
         math)       args="result=input" ;;

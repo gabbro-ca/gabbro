@@ -2983,6 +2983,44 @@ static const gb_example examples_scale[] = {
       "0:             0            1            0", 0 },
 };
 
+static const gb_param params_segment[] = {
+    { "len", "int", "-",
+      "samples per segment; must be given, positive, and at most n1", NULL },
+    { "hop", "int", "-",
+      "samples between segment starts; must be given and positive", NULL },
+};
+static const char desc_segment[] =
+    "Every trace of axis 1 is cut into segments of len= samples\n"
+    "starting every hop= samples, as many as fit whole, and the\n"
+    "segments become a new axis 2 with the axes above shifted up by\n"
+    "one. The segment's own time axis starts at zero; the segment axis\n"
+    "carries the start times, o2 the input's origin and d2 hop= times\n"
+    "d1, labelled Window. A disjoint cut (hop= equal to len=) is what\n"
+    "put achieves by relabelling; an overlapping one duplicates\n"
+    "samples, so the output is larger than the input and this tool\n"
+    "writes it, one trace in and its segments out, from a file or a\n"
+    "pipe. The last samples that do not fill a segment are dropped.\n"
+    "Any element type passes through unchanged.\n";
+static const char *const usage_segment[] = {
+    "" GB_CLI_PREFIX "segment len=... hop=... in.rsf out.rsf",
+    "" GB_CLI_PREFIX "segment len=400 hop=200 < in.rsf > seg.rsf",
+};
+static const gb_input inputs_segment[] = {
+    { "in.rsf", "one", "any",
+      "the data, any element type; stdin when no file is named" },
+};
+static const gb_example examples_segment[] = {
+    { "Ten samples into segments of four every two: four segments",
+      "" GB_CLI_PREFIX "spike n1=10 d1=0.1 | " GB_CLI_PREFIX "segment len=4 hop=2 | " GB_CLI_PREFIX "in",
+      "n2=4           d2=0.2         o2=0          label2=\"Window\" unit2=\"s\"", 0 },
+    { "The samples of a ramp, segment by segment",
+      "" GB_CLI_PREFIX "math n1=6 d1=1 result=x1 | " GB_CLI_PREFIX "segment len=3 hop=2 | " GB_CLI_PREFIX "disfil",
+      "0:             0            1            2            2            3", 0 },
+    { "A segment longer than the axis is refused",
+      "" GB_CLI_PREFIX "spike n1=3 | " GB_CLI_PREFIX "segment len=5 hop=1",
+      "segment: len=5 is more than the 3 samples of axis 1", 1 },
+};
+
 static const gb_param params_slant[] = {
     { "p0",  "float", "none",
       "first slope, in time per offset unit; forward only", NULL },
@@ -4186,6 +4224,12 @@ const gb_tool gb_tools[] = {
       inputs_scale, NP(inputs_scale),
       examples_scale, NP(examples_scale),
       NULL, 0, 0, gb_tool_scale, NULL },
+    { "segment",   "Cut axis 1 into overlapping segments on a new axis 2.",
+      desc_segment, usage_segment, NP(usage_segment),
+      params_segment, NP(params_segment),
+      inputs_segment, NP(inputs_segment),
+      examples_segment, NP(examples_segment),
+      NULL, 0, 0, gb_tool_segment, NULL },
     { "slant",     "Slant stack to the tau-p domain, and its adjoint back.",
       desc_slant, usage_slant, NP(usage_slant),
       params_slant, NP(params_slant),

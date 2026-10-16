@@ -1,0 +1,66 @@
+# the segment tool: Cut axis 1 into overlapping segments on a new axis 2.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, October 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "segment"
+summary = "Cut axis 1 into overlapping segments on a new axis 2."
+
+usage = [
+    "{gb}segment len=... hop=... in.rsf out.rsf",
+    "{gb}segment len=400 hop=200 < in.rsf > seg.rsf",
+]
+
+description = """
+Every trace of axis 1 is cut into segments of len= samples
+starting every hop= samples, as many as fit whole, and the
+segments become a new axis 2 with the axes above shifted up by
+one. The segment's own time axis starts at zero; the segment axis
+carries the start times, o2 the input's origin and d2 hop= times
+d1, labelled Window. A disjoint cut (hop= equal to len=) is what
+put achieves by relabelling; an overlapping one duplicates
+samples, so the output is larger than the input and this tool
+writes it, one trace in and its segments out, from a file or a
+pipe. The last samples that do not fill a segment are dropped.
+Any element type passes through unchanged.
+"""
+
+[[input]]
+name   = "in.rsf"
+count  = "one"
+format = "any"
+doc    = "the data, any element type; stdin when no file is named"
+
+[[example]]
+title   = "Ten samples into segments of four every two: four segments"
+cmd     = "{gb}spike n1=10 d1=0.1 | {gb}segment len=4 hop=2 | {gb}in"
+expect  = "n2=4           d2=0.2         o2=0          label2=\"Window\" unit2=\"s\""
+
+[[example]]
+title   = "The samples of a ramp, segment by segment"
+cmd     = "{gb}math n1=6 d1=1 result=x1 | {gb}segment len=3 hop=2 | {gb}disfil"
+expect  = "0:             0            1            2            2            3"
+
+[[example]]
+title   = "A segment longer than the axis is refused"
+cmd     = "{gb}spike n1=3 | {gb}segment len=5 hop=1"
+expect  = "segment: len=5 is more than the 3 samples of axis 1"
+refuses = true
+
+[[param]]
+name = "len"
+type = "int"
+default = "-"
+doc  = "samples per segment; must be given, positive, and at most n1"
+
+[[param]]
+name = "hop"
+type = "int"
+default = "-"
+doc  = "samples between segment starts; must be given and positive"

@@ -67,6 +67,7 @@ int gb_tool_resamp    (int argc, char **argv);
 int gb_tool_reverse   (int argc, char **argv);
 int gb_tool_rotate    (int argc, char **argv);
 int gb_tool_scale     (int argc, char **argv);
+int gb_tool_segment   (int argc, char **argv);
 int gb_tool_slant     (int argc, char **argv);
 int gb_tool_smooth    (int argc, char **argv);
 int gb_tool_sort      (int argc, char **argv);

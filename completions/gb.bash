@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -71,6 +71,7 @@ _gb_params() {
     reverse) echo "which= opt=" ;;
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
     scale) echo "dscale= rscale= axis=" ;;
+    segment) echo "len= hop=" ;;
     slant) echo "p0= dp= np= inv= x0= dx= nx=" ;;
     smooth) echo "rect1= rect2= rect3= rect4= rect5= rect6= rect7= rect8= rect9= repeat=" ;;
     sort) echo "order= absolute=" ;;
@@ -198,6 +199,7 @@ complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse
 complete -o nospace -o filenames -F _gb_complete gbrotate
 complete -o nospace -o filenames -F _gb_complete gbscale
+complete -o nospace -o filenames -F _gb_complete gbsegment
 complete -o nospace -o filenames -F _gb_complete gbslant
 complete -o nospace -o filenames -F _gb_complete gbsmooth
 complete -o nospace -o filenames -F _gb_complete gbsort

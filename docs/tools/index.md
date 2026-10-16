@@ -59,6 +59,7 @@
 | [gbreverse](reverse.md) | Reverse one or more axes. |
 | [gbrotate](rotate.md) | Rotate axes cyclically. |
 | [gbscale](scale.md) | Multiply by a constant, or normalize blockwise. |
+| [gbsegment](segment.md) | Cut axis 1 into overlapping segments on a new axis 2. |
 | [gbslant](slant.md) | Slant stack to the tau-p domain, and its adjoint back. |
 | [gbsmooth](smooth.md) | Triangle smoothing along any set of axes. |
 | [gbsort](sort.md) | Sort the values of a file. |

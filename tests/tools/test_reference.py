@@ -142,6 +142,54 @@ def test_window(build, work):
               f'shape {got.shape} vs {ref.shape}')
 
 
+## ---- segment -------------------------------------------------------
+## overlapping segments against a numpy stack of strided slices; the
+## segment axis carries the starts, the segment's own time starts at 0.
+
+def test_segment(build, work):
+    rng = np.random.default_rng(20261016)
+    arr = rng.standard_normal((3, 4, 20)).astype('=f4')
+    src = work / 'seg_in.rsf'
+    write_input(src, arr, [
+        rsf.Axis(20, 0.5, -1.0, 'Time', 's'),
+        rsf.Axis(4, 2.0, 10.0, None, None),
+        rsf.Axis(3, 1.0, 0.0, None, None)])
+
+    out = work / 'seg_out.rsf'
+    p = run(build, 'segment', 'len=8', 'hop=4', src, out=out)
+    check('segment runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        nseg = (20 - 8) // 4 + 1
+        ref  = np.stack([arr[..., 4 * s:4 * s + 8] for s in range(nseg)], axis=-2)
+        got  = read_output(out)
+        check('segment equals numpy strided slices',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+        ax = rsf.RsfFile(out).axes
+        check('segment axes: time from 0, starts every hop d1, the rest shifted up',
+              (ax[0].n, ax[0].d, ax[0].o) == (8, 0.5, 0.0)
+              and (ax[1].n, ax[1].d, ax[1].o, ax[1].label, ax[1].unit) == (nseg, 2.0, -1.0, 'Window', 's')
+              and (ax[2].n, ax[2].d, ax[2].o) == (4, 2.0, 10.0)
+              and (ax[3].n, ax[3].d, ax[3].o) == (3, 1.0, 0.0),
+              str([(a.n, a.d, a.o, a.label, a.unit) for a in ax]))
+
+    ## hop equal to len is the disjoint cut put would relabel
+    out2 = work / 'seg_out2.rsf'
+    p = run(build, 'segment', 'len=5', 'hop=5', src, out=out2)
+    check('segment with hop = len runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        ref = arr.reshape(3, 4, 4, 5)
+        got = read_output(out2)
+        check('segment with hop = len is the reshape',
+              got.shape == ref.shape and np.array_equal(got, ref),
+              f'shape {got.shape} vs {ref.shape}')
+
+    p = run(build, 'segment', 'len=25', 'hop=4', src, out=work / 'seg_bad.rsf')
+    check('segment refuses a segment longer than the axis',
+          p.returncode != 0 and 'more than' in p.stderr, p.stderr)
+    check('the refusal left nothing behind', not (work / 'seg_bad.rsf').exists())
+
+
 ## ---- smooth --------------------------------------------------------
 ## an independent triangle: numpy mirrors the edges and correlates
 ## with the weights (r-|lag|)/r^2, in float64, axis by axis.
@@ -5039,6 +5087,7 @@ def main():
         work = Path(tmp)
         test_spike(build, work)
         test_window(build, work)
+        test_segment(build, work)
         test_smooth(build, work)
         test_attr(build, work)
         test_cat(build, work)
