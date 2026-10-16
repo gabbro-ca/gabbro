@@ -49,7 +49,7 @@ static void put_float(writer *w, float v)
 
     begin_line(w);
     if (gb_fmt_float(tok, sizeof tok, v) < 0) snprintf(tok, sizeof tok, "?");
-    printf("%13s", tok);
+    printf(" %12s", tok);        /* a stretched token still gets its space */
     end_value(w);
 }
 
@@ -68,7 +68,7 @@ static void put_complex(writer *w, float re, float im)
     if (gb_fmt_float(r, sizeof r, re) < 0) snprintf(r, sizeof r, "?");
     if (gb_fmt_float(i, sizeof i, im) < 0) snprintf(i, sizeof i, "?");
     snprintf(pair, sizeof pair, "(%s,%s)", r, i);
-    printf("%21s", pair);
+    printf(" %20s", pair);
     end_value(w);
 }
 
