@@ -44,6 +44,10 @@ input is written as 0. count=live is refused with sum, min, max,
 and prod, which divide by nothing.
 """
 
+references = [
+    "Mayne, W. H., 1962, Common reflection point horizontal data stacking techniques: Geophysics, 27, 927-938, doi:10.1190/1.1439118.",
+]
+
 [[input]]
 name   = "in.rsf"
 count  = "one"

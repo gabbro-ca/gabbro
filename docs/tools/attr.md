@@ -56,4 +56,8 @@ prints:
 0.4082483
 ```
 
+## References
+
+- Bendat, J. S., and Piersol, A. G., 2010, Random Data: Analysis and Measurement Procedures, 4th ed.: Wiley (the sample mean, mean square, and variance).
+
 Every tool also takes the universal options (`gbattr --help` lists them); `gbattr --describe` emits this whole reference as json, `gb doc attr` prints it.

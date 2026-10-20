@@ -64,4 +64,8 @@ refuses with:
 correlate: maxlag=5 is past any overlap of 3 and 3 samples
 ```
 
+## References
+
+- Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (cross-correlation and autocorrelation).
+
 Every tool also takes the universal options (`gbcorrelate --help` lists them); `gbcorrelate --describe` emits this whole reference as json, `gb doc correlate` prints it.

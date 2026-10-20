@@ -42,6 +42,7 @@ for anything else.
 
 references = [
     "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).",
+    "Cohen, L., 1993, The scale representation: IEEE Transactions on Signal Processing, 41, 3275-3292, doi:10.1109/78.258073 (the log stretch, under which a dilation becomes a shift).",
 ]
 
 [[input]]
