@@ -8,7 +8,7 @@
  *
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
- * Provenance: implements RSF v1, see docs/specs/rsf-v1.md
+ * Provenance: original work.
  */
 #include <math.h>
 #include <stdio.h>

@@ -581,7 +581,7 @@ have their line here too.
 
 - `tools/add/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/agc/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
-- `tools/attr/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites Bendat and Piersol (2010).
+- `tools/attr/`: its header reads `Provenance: original work`; its tool.toml cites Bendat and Piersol (2010).
 - `tools/bandpass/`: its header reads `Provenance: original work`; its tool.toml cites Butterworth (1930).
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -637,7 +637,7 @@ have their line here too.
 - `tools/sort/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/spike/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
-- `tools/stack/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites Mayne (1962).
+- `tools/stack/`: its header reads `Provenance: original work`; its tool.toml cites Mayne (1962).
 - `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978); Cohen (1993).
 - `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
