@@ -99,16 +99,21 @@ class ToolInfo:
                                 # cuda_built; None means cpu-only
 
     def identity_hash(self, cache, verify='stat'):
-        '''the binary's digest, or None for a tool with no binary. a
-        binary that cannot be read is refused, since a key without it
-        would not see the binary replaced (outside review 2026-10-15,
-        N7).'''
+        '''the binary's digest; None for a tool with no binary, or
+        one not there yet, which a run reaches only to fail at the
+        spawn naming it and whose key changes once it exists (review
+        2026-09-26, 1.10, the binary built while a task runs). a
+        binary that is there and cannot be read is refused: it may
+        still run (an execute-only file) while a key without it
+        would not see it replaced (outside review 2026-10-15, N7).'''
         if self.binary_hash is not None:
             return self.binary_hash
         if self.binary is None:
             return None
         try:
             return cache.content_hash(self.binary, verify=verify)
+        except FileNotFoundError:
+            return None
         except OSError as exc:
             raise FlowError(f'tool {self.name}: its binary {self.binary} '
                             f'cannot be hashed ({exc.strerror or exc}); a '
