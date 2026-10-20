@@ -626,7 +626,7 @@ tool.toml.
              the claim, since an exporter written from
              `docs/specs/rsf-v1.md` and the VTK file format is
              original whether or not such a program exists, so the
-             document now says, in each of the four places it made
+             document now says, in each of the five places it made
              the claim, that we know of none and consulted none.
              Nothing in `src/`, `python/` or `tools/` derives from the
              document (no VTK writer exists in the tree); ADR 0022
