@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-15
 
-Updated 2026-10-20 11:34 MDT
+Updated 2026-10-20 13:33 MDT
 
 Nicholas Dorogy reviewed both repositories by hand on 2026-10-15
 (delivered to the maintainer as `gabbro-review-findings.md`,
@@ -180,6 +180,25 @@ defect returns.
 - The G6 row of `2026-10-10-outside-review-response.md` cites the
   hvsr fault-injection flag that `5531961` removed (sibling
   `32787e3` keeps it in history).
+
+### Addendum 2026-10-20 13:33 MDT: the first six items, closed
+
+Aaron Girard asked on 2026-10-20 for the first six items above to be
+closed, the choice left to the agent where an item asked for a ruling.
+
+| item | what was done | where |
+|---|---|---|
+| `pyvista-assessment.md` | the account of Madagascar's python interface, the mailing-list threads, and the quotations of Madagascar's format description (sect. 9) and of the format's self-description (sect. 2) are removed; the TL;DR and sect. 9 name `docs/specs/rsf-v1.md` as the exporter's source; `PROVENANCE.md` logs the second correction | `d7b4005` |
+| winselect and Claerbout | ruled: the line goes from winselect, whose code ranks windows by RMS and follows nothing in Claerbout's chapter 6 (the hyperbolic penalty and soft clip are deburst's); the spec and the audit say why | `28e253b` |
+| the audit and the two programs | ruled: both rows read C, reimplemented, and `MdetrendSpline.c`, missing from the inventory, is added; a description and parameters carry no copyright, so no grant or consent is owed, and a record from Jeffrey Shragge would settle only the header read of 2026-09-17, not the verdict | `810499d` |
+| the sibling's per-tool lines | the four lines are in its `PROVENANCE.md`, and its ci runs `check_citations.py --root .` at the core pin | sibling `fef792b` |
+| the sibling's `reuse lint` | `REUSE.toml` covers `examples/kilauea_beams/*.json`; the tree is compliant | sibling `d025b73` |
+| attr's and stack's headers | both read `Provenance: original work.`, as their tool.toml banners already did | `c12e3d4` |
+| attr's variance | Welford's (1962) one-pass update replaces the sum of squares less $n\bar{x}^2$; on 4000 values of $10^7 + (0, 1, 2, 3)$ the old form gave 0 and the new gives numpy's 1.2503 to $2.4 \times 10^{-12}$; the reference suite holds the case | `70e5e3a` |
+
+The last three items (arraybeam's silent zeroed map, the records that
+name `LocalExecutor`, and the G6 row of the 2026-10-10 response) stay
+open.
 
 ## 7. The gate on the branch
 
