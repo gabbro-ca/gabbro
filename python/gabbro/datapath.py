@@ -75,12 +75,14 @@ def invert(binary, root):
     return Path('/') / Path(*rel.parts[:-1]) / name
 
 
-def _in_value(header):
+def _read_in_value(header):
     '''the in= of a header, or None when unreadable or unbound. the
     parser is the reader's (gabbro.header), as it is the key's, so a
     live binary is never reported detached and a prose line that
     mentions in= binds nothing (review 2026-09-26, 1.5; review
-    2026-10-10, P2).'''
+    2026-10-10, P2). named apart from gabbro.header.in_value, which
+    parses text and never touches a file (outside review
+    2026-10-15, N10).'''
     try:
         with open(header, 'rb') as f:
             head = f.read(HEADER_MAX).split(SEPARATOR, 1)[0]
@@ -112,7 +114,7 @@ def _claimant(binary, hdir, memo):
                     continue
             except OSError:
                 continue
-            inv = _in_value(Path(e.path))
+            inv = _read_in_value(Path(e.path))
             if inv is None or inv == 'stdin':
                 continue
             target = Path(inv) if os.path.isabs(inv) else Path(e.path).parent / inv
@@ -196,7 +198,7 @@ def scan(root):
                 out.append((b, c, 'renamed', size) if c is not None
                            else (b, h, 'orphan', size))
                 continue
-            inv = _in_value(h)
+            inv = _read_in_value(h)
             if inv is None:
                 out.append((b, h, 'unreadable', size))
             elif inv == 'stdin':

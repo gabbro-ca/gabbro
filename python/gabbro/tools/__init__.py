@@ -18,12 +18,14 @@ Each function checks its keyword arguments against the
 tool's declared parameters, by name and by type, and
 returns the (name, params) pair the flow api and its
 pipelines consume: an int or float parameter refuses a
-value of another type (a bool is never a number), a bool
-takes True, False or y/n and becomes y or n, a string
-passes through as given. The universal options (input,
-output, out, pack, verbose, binary) are accepted by every
-function. Tools with open parameters (put, math) take
-extra keywords as-is.
+value of another type (a bool is never a number), save
+that an int takes a string of digits and becomes an int,
+and a float takes a string that parses as one, passed on
+as given; a bool takes True, False or y/n and becomes y
+or n; a string parameter passes through as given. The
+universal options (input, output, out, pack, verbose,
+binary) are accepted by every function. Tools with open
+parameters (put, math) take extra keywords as-is.
 '''
 import numbers
 import re
