@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-10-12 00:09 MDT
+Updated 2026-10-20 11:13 MDT
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -356,6 +356,12 @@ tool sees a header that describes no shape it could act on.
   unless those are bound: a gap is a length-one axis, not a refusal,
   and a header that binds none of `n1` to `n9` is refused as not an
   RSF header.
+- A `d<i>` or `o<i>` value that does not parse as a number (`d1=abc`)
+  reads as its default, `d<i>=1` or `o<i>=0`, in both readers, while
+  `gbin` shows the raw token. Unlike a count, a sampling value moves
+  no byte, so it is read as permissively as a foreign header's other
+  keys rather than refused; a tool that rewrites the header writes
+  the default (the outside review of 2026-10-15, N5).
 - A shape whose product `n1 * ... * n9` overflows a signed 64-bit
   integer is refused. For a format of fixed width, so is a shape whose
   byte count, that product times the element size, overflows it;

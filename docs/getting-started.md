@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-10-12 00:02 MDT
+Updated 2026-10-20 11:13 MDT
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -230,7 +230,7 @@ work; if it's about the toolbox or a flow, it's `gb <verb>` only.
 gb list                         # every tool and its summary
 gb doc window                   # the manual: usage, what it reads, parameters, examples
 gb find triangle                # search names, summaries, parameters
-gbwindow --help                 # usage, examples, then the reference
+gbwindow --help                 # usage, then the reference
 gbwindow --describe             # the same reference as json
 source completions/gb.bash      # tab completion (zsh: bashcompinit)
 ```
@@ -312,9 +312,10 @@ def build(f):
 Tool names resolve to the binaries beside `gb` on their own; the
 `gabbro.tools` wrappers typo-check keywords as we write them, and
 bare `('window', {'n1': 400})` tuples work too, checked against the
-tool's declared interface at plan time: `j1x=2` dies with *"window
-has no parameter 'j1x'; did you mean 'j1'"* before anything runs,
-not at hour six. A file a tool reads through a parameter
+tool's declared interface at plan time: a tuple's `j1x=2` dies with
+*"window has no parameter 'j1x'; did you mean 'j1'"* before anything
+runs, not at hour six (on the command line the tool itself refuses
+it, as *"window: no option named 'j1x'. try --help"*). A file a tool reads through a parameter
 (`winselect drop=idx.rsf`, `xcorr recs=recs.rsf`) is still listed in
 `inputs=`, after the stream it filters, so the engine tracks it; it
 stays off the command line's positionals because the parameter
@@ -445,5 +446,11 @@ error before any output exists, not a corrupt file after. A refusal
 that can only be found once the output is open (a pipe that ends
 early, a header that would pass the 1 MiB cap, a side output that
 cannot be created) removes the output again, so a nonzero exit never
-leaves a plausible file behind. If a tool says "run dd
+leaves a plausible file behind. The one exception is a shell redirect
+(`gbspike n1=10 > spikes.rsf`): the shell creates the file before the
+tool starts, and the tool, holding only the open stream, cannot remove
+it, so a refusal leaves an empty `spikes.rsf`. Naming the output
+instead (`gbspike n1=10 spikes.rsf` or `out=spikes.rsf`) leaves
+nothing; after a redirect, trust the exit status, not the file's
+presence. If a tool says "run dd
 first", it wants float data: `gbdd type=float < in.rsf | ...`.
