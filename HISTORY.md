@@ -89,6 +89,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8e84532` (2026-10-20) Merge review-2026-10-15: the response to the outside review of 2026-10-15 and the open items closed
 - `5c1da83` (2026-10-20) docs: the response records the first six open items closed
 - `70e5e3a` (2026-10-20) attr: the variance accumulates in one pass by Welford's update
 - `c12e3d4` (2026-10-20) attr, stack: the headers say original work, as their tool.toml banners do
