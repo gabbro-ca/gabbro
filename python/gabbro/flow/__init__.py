@@ -38,10 +38,10 @@ to mean.
 from .cache import Cache
 from .graph import ALL_CPUS, Flow, FlowError, Resources, Task, ToolInfo
 from .keys import ENGINE_VERSION
-from .proc import (LocalExecutor, ProcError, ProcExecutor,
-                   describe, find_tool, local_budget, node_cpus, resolve)
+from .proc import (ProcError, ProcExecutor, describe, find_tool,
+                   local_budget, node_cpus, resolve)
 
 __all__ = ['ALL_CPUS', 'Cache', 'Flow', 'FlowError', 'Resources', 'Task',
-           'ToolInfo', 'ENGINE_VERSION', 'LocalExecutor', 'ProcError',
+           'ToolInfo', 'ENGINE_VERSION', 'ProcError',
            'ProcExecutor', 'describe', 'find_tool', 'local_budget',
            'node_cpus', 'resolve']
