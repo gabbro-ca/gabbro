@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-10-12 00:05 MDT
+Updated 2026-10-20 11:06 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -605,3 +605,30 @@ tool.toml.
              hyperbolas, a flat spike pair through velan).
 - copied?:   no; no Madagascar source, selfdoc, wiki or binary was
              consulted.
+
+### docs/design/pyvista-assessment.md (the correction of 2026-10-20)
+- source:    a web-research summary of PyVista, VTK and the RSF to VTK
+             question (PyPI and release pages, the PyVista README,
+             community threads), filed as a design document in
+             cdb671f on 2026-09-08.
+- consulted: 2026-09-08 (the summary); corrected 2026-10-20 11:06 MDT
+- by:        aaronjgirard, through a web-research tool; corrected
+             through an agentic session
+- what:      its sect. 9 said that no Madagascar program converts RSF
+             to VTK, "confirmed via the source repo, the Guide to
+             madagascar programs, and mailing lists", and named a file
+             path inside the source tree. The outside review of
+             2026-10-15 (finding M5) flagged the sentence against
+             `CLEANROOM.md` sect. 1. Aaron Girard states (2026-10-20)
+             that the document is only a web-research summary and
+             that no Madagascar source repository was opened: the
+             summary overstated its sources. The design does not need
+             the claim, since an exporter written from
+             `docs/specs/rsf-v1.md` and the VTK file format is
+             original whether or not such a program exists, so the
+             document now says, in each of the four places it made
+             the claim, that we know of none and consulted none.
+             Nothing in `src/`, `python/` or `tools/` derives from the
+             document (no VTK writer exists in the tree); ADR 0022
+             cites it only for VTK's array order.
+- copied?:   no.
