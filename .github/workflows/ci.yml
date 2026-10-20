@@ -174,6 +174,16 @@ jobs:
       - name: every tool is documented
         run: python3 scripts/check_docs.py
 
+      ## every dated source a tool's header names in its Algorithm:
+      ## line is among the tool.toml references the manual prints, and
+      ## PROVENANCE.md's line for the tool quotes that Algorithm: line
+      ## and names those references (the 2026-10-15 review, N9). the
+      ## self-test breaks a copy each way and expects each caught.
+      - name: every tool cites the same sources in header, toml and PROVENANCE.md
+        run: |
+          python3 scripts/check_citations.py --self-test
+          python3 scripts/check_citations.py
+
       ## every source file carries the uniform header of
       ## scripts/gbheader.py, its months true to git history. the
       ## self-test stamps a throwaway repository first: its author from

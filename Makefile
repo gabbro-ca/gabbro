@@ -179,7 +179,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -237,7 +237,7 @@ test: all
 check: test reference fixtures wrappers device examples properties crosscheck \
        golden plot segy reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
-       exampleflows
+       exampleflows checkcite
 	@echo "check: every suite passed"
 
 asan:
@@ -337,6 +337,13 @@ exampleflows: tools
 ## description, usage, inputs, examples, and a doc on every param.
 checkdocs:
 	@$(PYTHON) -B scripts/check_docs.py
+
+## a tool's header Algorithm: line, its tool.toml references (what the
+## manual prints) and its PROVENANCE.md line cite the same sources (the
+## 2026-10-15 review, N9); the self-test proves each break is caught.
+checkcite:
+	@$(PYTHON) -B scripts/check_citations.py --self-test
+	@$(PYTHON) -B scripts/check_citations.py
 
 ## the manual as one searchable pdf, toc and index included, from the
 ## guides, the generated tool pages, and the specs (pet-peeves 21).
