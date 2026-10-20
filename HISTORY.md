@@ -89,6 +89,17 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c58afcf` (2026-10-20) flow: only a binary that is there and unreadable is refused
+- `7bf3132` (2026-10-20) PROVENANCE: the pyvista correction touched five places, not four
+- `fa27689` (2026-10-20) paper: Nicholas Dorogy is acknowledged for the outside review
+- `1717f22` (2026-10-20) reviews: the 2026-10-15 engine scripts join the closed gate
+- `47c28df` (2026-10-20) docs: the laptop datapath, the redirect exception, help and typo text
+- `2d1d707` (2026-10-20) python: two in_value helpers named apart; the wrappers' string rule
+- `a4d9285` (2026-10-20) flow: LocalExecutor goes; DispatchExecutor is the local pool
+- `2ed75e3` (2026-10-20) flow: a tool binary that cannot be hashed is refused
+- `8c8d928` (2026-10-20) slurm: status and cancel name a missing client command
+- `3c57b77` (2026-10-20) flow: add() refuses a second task under a taken name
+- `9e6699f` (2026-10-20) docs: the pyvista assessment no longer claims Madagascar sources
 - `b60662f` (2026-10-16) window: a file input seeks past the rows it drops
 - `44cf33f` (2026-10-16) segment: cut axis 1 into overlapping segments on a new axis 2
 - `91615cf` (2026-10-16) disfil: a stretched token keeps a space before it
