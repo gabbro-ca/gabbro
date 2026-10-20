@@ -32,6 +32,10 @@ input is held in memory, and the output beside it. Float data
 only; run dd first for anything else.
 """
 
+references = [
+    "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (discrete convolution).",
+]
+
 [[input]]
 name   = "in.rsf"
 count  = "one"

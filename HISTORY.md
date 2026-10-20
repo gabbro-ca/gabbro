@@ -89,6 +89,30 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5c1da83` (2026-10-20) docs: the response records the first six open items closed
+- `70e5e3a` (2026-10-20) attr: the variance accumulates in one pass by Welford's update
+- `c12e3d4` (2026-10-20) attr, stack: the headers say original work, as their tool.toml banners do
+- `810499d` (2026-10-20) docs: the audit rules C on the two programs offgather and detrend name
+- `28e253b` (2026-10-20) winselect: the Claerbout line goes, since none of its code follows him
+- `d7b4005` (2026-10-20) docs: the PyVista assessment drops what it took from Madagascar's documentation
+- `49c4864` (2026-10-20) docs: the response to the outside review of 2026-10-15
+- `d0f805e` (2026-10-20) codegen: the wrappers' docstring says how strings are taken
+- `01df9c3` (2026-10-20) Merge review-2026-10-15-cite: the citations pass (N9) and its gate
+- `c58afcf` (2026-10-20) flow: only a binary that is there and unreadable is refused
+- `8ec3524` (2026-10-20) check_citations: a tool's header, tool.toml and PROVENANCE line cite the same sources
+- `693bf4d` (2026-10-20) PROVENANCE: every tool's line quotes its Algorithm: line; offgather's and detrend's programs
+- `da262cd` (2026-10-20) references: the tools that implement a published method cite it
+- `09edab3` (2026-10-20) noise, offgather, beamsteer: each header cites what its tool.toml cites
+- `7bf3132` (2026-10-20) PROVENANCE: the pyvista correction touched five places, not four
+- `fa27689` (2026-10-20) paper: Nicholas Dorogy is acknowledged for the outside review
+- `1717f22` (2026-10-20) reviews: the 2026-10-15 engine scripts join the closed gate
+- `47c28df` (2026-10-20) docs: the laptop datapath, the redirect exception, help and typo text
+- `2d1d707` (2026-10-20) python: two in_value helpers named apart; the wrappers' string rule
+- `a4d9285` (2026-10-20) flow: LocalExecutor goes; DispatchExecutor is the local pool
+- `2ed75e3` (2026-10-20) flow: a tool binary that cannot be hashed is refused
+- `8c8d928` (2026-10-20) slurm: status and cancel name a missing client command
+- `3c57b77` (2026-10-20) flow: add() refuses a second task under a taken name
+- `9e6699f` (2026-10-20) docs: the pyvista assessment no longer claims Madagascar sources
 - `b60662f` (2026-10-16) window: a file input seeks past the rows it drops
 - `44cf33f` (2026-10-16) segment: cut axis 1 into overlapping segments on a new axis 2
 - `91615cf` (2026-10-16) disfil: a stretched token keeps a space before it

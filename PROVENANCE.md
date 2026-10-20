@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-10-12 00:05 MDT
+Updated 2026-10-20 13:31 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -520,75 +520,133 @@ written, by its header, as original work or to the RSF spec.
              the seislib translation above
 - copied?:   no, except the translation recorded above
 
-### the remaining tools, one line each
+### tools/offgather/, tools/detrend/ (the maintainers' programs their headers name)
+- source:    the WA DNR Phase I deliverable at
+             `wendian.mines.edu:/projects/cwp/WA_DNR/DELIVERABLES`
+             (docs/design/wa-dnr-reproduction.md), whose `src/`
+             holds `Mxcorr_offset_gather.c` and `MdetrendSpline.c`,
+             two of its eleven programs: the maintainers' own,
+             written at CSM in 2026 against the Madagascar API,
+             unpublished, attributed in the tools' headers to
+             Shragge and Girard (2026) and to Shragge (2026), and
+             licensed by the package GPL-2.0-or-later as works
+             derived from `librsf`. `Mxcorr_offset_gather.c` is also
+             `utils/Mxcorr_offset_gather.c` (535 lines) of the
+             CWP_CTEAM tree, the master-indexed to common-offset
+             reorganization of `Mxcorr_multicomp_gpu` output
+             (docs/design/cwp-cteam-audit.md, "Post-processing, all
+             CSM 2026").
+- consulted: 2026-09-16 (the package's markdown, `par.txt`, and the
+             command histories in its RSF headers) and 2026-09-17
+             (the two programs' headers, for their interfaces;
+             docs/specs/chain-tools-v1.md, Sources)
+- by:        aaronjgirard
+- what:      what each program does and the parameters the
+             deliverable ran it with: the spline detrend's 120 s
+             knots, 60 s Gaussian prefilter and three passes; the
+             offset gathers' 50 m bins to 6500 m, gaps of up to
+             three bins interpolated, and a fold of at least one.
+             docs/specs/chain-tools-v1.md turned these into the
+             `detrend` and `offgather` specs, and the tools were
+             written to the specs. The published methods are cited
+             in the tools' references: de Boor (1978) for the
+             spline, Girard et al. (2024) for offset gathers of
+             correlations in practice.
+- copied?:   no. the program bodies were not read for the specs or
+             the tools (chain-tools-v1.md, Sources). The ground for
+             taking the design is that it is the maintainers' own
+             (ADR 0005 names both as maintainers), reaching gabbro
+             as a description of what the programs do and with what
+             parameters, never as their code; the maintainer's
+             attestation (docs/design/maintainer-attestation.md,
+             sect. 1 and 2) records the eleven WA DNR programs as
+             programs of his own and rules such a program clean.
+             Both tools are `original work.`
 
-Each line quotes the tool's own provenance header and the
-references its tool.toml cites, so the list states what the
-tree records and no more; the full citations are in the
-tool.toml.
+### every tool, one line each
 
-- `tools/add/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+Each line quotes the tool's own header, its `Provenance:` claim
+and every `Algorithm:` line word for word, and names the
+references its tool.toml cites by first author and year, so the
+list states what the tree records and no more; the full
+citations are in the tool.toml, which the manual prints. A tool
+whose tool.toml cites no reference implements no published
+method and is cited through gabbro itself. A source an
+`Algorithm:` line marks as unpublished (a maintainer's program)
+is no reference a user can cite, so it is recorded here and not
+in the toml. `scripts/check_citations.py` holds the three to each
+other (the 2026-10-15 review, N9). The tools with sections of
+their own above (`in`, `attr`, `disfil`, `cp`, `dd`, `pickdisp`)
+have their line here too.
+
+- `tools/add/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/agc/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
+- `tools/attr/`: its header reads `Provenance: original work`; its tool.toml cites Bendat and Piersol (2010); Welford (1962).
 - `tools/bandpass/`: its header reads `Provenance: original work`; its tool.toml cites Butterworth (1930).
-- `tools/beamsteer/`: its header reads `Provenance: original work`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
-- `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
+- `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/clip/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/convert/`: its header reads `Provenance: implements SEG-Y rev 1 and rev 2, see docs/specs/segy-v1.md`; its tool.toml cites Barry et al. (1975); Norris and Faichney (2002); Hagelund and Levin (2017); Stockwell (1999); Miles et al. (2023).
-- `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/deburst/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
+- `tools/convolve/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
+- `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
+- `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/dd/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/deburst/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/deco/`: its header reads `Provenance: original work`; its tool.toml cites Peacock and Treitel (1969); Robinson and Treitel (1980).
-- `tools/detrend/`: its header reads `Provenance: original work`; its tool.toml cites de Boor (1978).
+- `tools/detrend/`: its header reads `Provenance: original work` and `Algorithm: the natural cubic spline after de Boor (1978), A Practical Guide to Splines, Springer; the multi-pass residual scheme after Shragge (2026), MdetrendSpline, a maintainer's program.`; its tool.toml cites de Boor (1978).
 - `tools/dip/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
-- `tools/dispersion/`: its header reads `Provenance: original work`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
+- `tools/disfil/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/dispersion/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
 - `tools/dix/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955).
 - `tools/envelope/`: its header reads `Provenance: original work`; its tool.toml cites Taner et al. (1979).
-- `tools/eventmask/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
+- `tools/eventmask/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/fft1/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
 - `tools/fft3/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
 - `tools/filter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/gain/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
-- `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/headermath/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/histogram/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/headermath/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/histogram/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/in/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/inmo/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
-- `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/mask/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/math/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/mask/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/math/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/mutter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/nmo/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955); Yilmaz (2001); Taner and Koehler (1969).
-- `tools/noise/`: its header reads `Provenance: original work`; its tool.toml cites Marsaglia and Bray (1964); Steele, Lea and Flood (2014).
-- `tools/offgather/`: its header reads `Provenance: original work`; its tool.toml cites Girard et al. (2024).
-- `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/pickdisp/`: its header reads `Provenance: original work`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
-- `tools/pickpanel/`: its header reads `Provenance: original work`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018).
-- `tools/psd/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
-- `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/noise/`: its header reads `Provenance: original work` and `Algorithm: splitmix64 after Steele, Lea and Flood (2014), OOPSLA 2014, 453-472, doi:10.1145/2660193.2660195; the normal variates by the polar method of Marsaglia and Bray (1964), SIAM Review 6:260-264, doi:10.1137/1006063.`; its tool.toml cites Marsaglia and Bray (1964); Steele, Lea and Flood (2014).
+- `tools/offgather/`: its header reads `Provenance: original work` and `Algorithm: common-offset gathers from correlations as in Girard, Shragge, Danilouchkine, Udengaard and Gerritsen (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249; the binning, gap filling and fold floor after Shragge and Girard (2026), Mxcorr_offset_gather, the maintainers' own unpublished program (see PROVENANCE.md).`; its tool.toml cites Girard et al. (2024).
+- `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/pickdisp/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Kastle, Soomro, Weemstra, Boschi and Meier (2016), Geophysical Journal International 207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair image after Girard (2026), unpublished design, and Aki (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
+- `tools/pickpanel/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
+- `tools/psd/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Draganov, Campman, Thorbecke and Verdel (2013), JGR Solid Earth 118:4345-4360.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
+- `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
-- `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/raytomo/`: its header reads `Provenance: original work`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
-- `tools/resamp/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/reverse/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/rotate/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/scale/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
+- `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
+- `tools/resamp/`: its header reads `Provenance: original work`; its tool.toml cites Shannon (1949).
+- `tools/reverse/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/rotate/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/scale/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/segment/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/slant/`: its header reads `Provenance: original work`; its tool.toml cites Stoffa et al. (1981).
 - `tools/smooth/`: its header reads `Provenance: original work` (it read `implements RSF v1` until 2026-10-12, a mislabel: triangle smoothing is an algorithm, not the container format); its tool.toml cites Claerbout (2014).
-- `tools/sort/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/spike/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/stack/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978).
-- `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
+- `tools/sort/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/spike/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/stack/`: its header reads `Provenance: original work`; its tool.toml cites Mayne (1962).
+- `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978); Cohen (1993).
+- `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
-- `tools/transp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
+- `tools/transp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
-- `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference.
-- `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference.
-- `tools/winselect/`: its header reads `Provenance: original work`; its tool.toml cites Girard (2019); Girard and Shragge (2020).
+- `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/winselect/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794.`; its tool.toml cites Girard (2019); Girard and Shragge (2020).
 
 ### examples/velocity_analysis/README.md (why the scan's highest sample sits off $t_0$)
 - source:    Neidell and Taner (1971), Geophysics 36, 482-497, which
@@ -605,3 +663,59 @@ tool.toml.
              hyperbolas, a flat spike pair through velan).
 - copied?:   no; no Madagascar source, selfdoc, wiki or binary was
              consulted.
+
+### docs/design/pyvista-assessment.md (the correction of 2026-10-20)
+- source:    a web-research summary of PyVista, VTK and the RSF to VTK
+             question (PyPI and release pages, the PyVista README,
+             community threads), filed as a design document in
+             cdb671f on 2026-09-08.
+- consulted: 2026-09-08 (the summary); corrected 2026-10-20 11:06 MDT
+             and 2026-10-20 13:25 MDT
+- by:        aaronjgirard, through a web-research tool; corrected
+             through an agentic session
+- what:      its sect. 9 said that no Madagascar program converts RSF
+             to VTK, "confirmed via the source repo, the Guide to
+             madagascar programs, and mailing lists", and named a file
+             path inside the source tree. The outside review of
+             2026-10-15 (finding M5) flagged the sentence against
+             `CLEANROOM.md` sect. 1. Aaron Girard states (2026-10-20)
+             that the document is only a web-research summary and
+             that no Madagascar source repository was opened: the
+             summary overstated its sources. The design does not need
+             the claim, since an exporter written from
+             `docs/specs/rsf-v1.md` and the VTK file format is
+             original whether or not such a program exists, so the
+             document now says, in each of the five places it made
+             the claim, that we know of none and consulted none.
+             Nothing in `src/`, `python/` or `tools/` derives from the
+             document (no VTK writer exists in the tree); ADR 0022
+             cites it only for VTK's array order. The second
+             correction (2026-10-20 13:25 MDT, the response's sect. 6) removed
+             what the summary took from Madagascar's documentation
+             and community pages: sect. 9's account of the internals
+             of Madagascar's python interface, the titles of two
+             mailing-list threads and what they recommend, two
+             quotations of Madagascar's description of the RSF
+             format, and sect. 2's quotation of the format's
+             self-description. The TL;DR and sect. 9 now name
+             `docs/specs/rsf-v1.md` as the exporter's source.
+- copied?:   no.
+
+### tools/attr/ (the variance in one pass, 2026-10-20 13:31 MDT)
+- source:    Welford (1962), *Technometrics* 4:419-420,
+             doi:10.1080/00401706.1962.10490022, the running update of
+             a mean and of the sum of squared deviations from it, from
+             training knowledge of the paper; Chan, Golub and LeVeque
+             (1983), *The American Statistician* 37(3):242-247, for why
+             the textbook form loses precision.
+- consulted: 2026-10-20
+- by:        aaronjgirard, through an agentic session
+- what:      the update $\bar{x}_k = \bar{x}_{k-1} + (x_k - \bar{x}_{k-1})/k$,
+             $M_k = M_{k-1} + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k)$, and the
+             variance $M_n / (n - 1)$, in place of the sum of squares
+             less $n\bar{x}^2$, which reported zero for 4000 values of
+             $10^7 + (0, 1, 2, 3)$ (the response to the outside review of
+             2026-10-15, sect. 6). The mean, rms and norm are formed as
+             before.
+- copied?:   no. original work; the update is the paper's two lines
+             written out.

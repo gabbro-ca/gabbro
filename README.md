@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-10-12 01:00 MDT
+Updated 2026-10-20 11:13 MDT
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -24,6 +24,7 @@ make                            # builds build-make/gb and the gb* links
 make test WERROR=1              # the smoke suite and the C suites, no python needed
 make install PREFIX=$HOME/.local   # optional: PATH is then the whole environment
 export GB_DATAPATH=/scratch/$USER/gabbro   # a scratch dir, gabbro's alone; split outputs put binaries here
+# a laptop has no /scratch: export GB_DATAPATH=$HOME/gabbro-data instead
 ```
 
 Two rules for new users: `GB_DATAPATH` is a directory of their own
@@ -129,3 +130,10 @@ turns it into BibTeX or any other format). Until the paper is
 published, cite the software by its version and the repository URL;
 there is no DOI yet, and `CITATION.cff` gains a `preferred-citation`
 entry when there is one.
+
+Each tool's manual page (`docs/tools/`, or `gb doc <tool>`) lists
+under References the published methods the tool implements; cite
+those as well when a result rests on that method. A tool whose page
+has no References section implements no published method and is
+cited through gabbro itself. `PROVENANCE.md` carries the same
+sources per tool, and ci holds the two to each other.

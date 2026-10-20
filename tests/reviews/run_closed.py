@@ -19,7 +19,9 @@ the bugs they found were regressions waiting to happen (the
 2026-10-10 review, T11). This runner lists the scripts that pass on
 the tree as it is, runs each one unchanged with the arguments its
 own README gives it, and fails if any exits nonzero. `make reviews`
-runs it; `make check` includes it.
+runs it; `make check` includes it. The outside review of 2026-10-15
+adds one script per engine finding it closed, under
+tests/reviews/2026-10-15/, run the same way.
 
 Left out, and why (the 2026-10-10 triage, on macOS 15 and the full
 test venv):
@@ -70,7 +72,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-DAY  = HERE / '2026-09-26'
 
 TIMEOUT = 600           # [s] one script
 
@@ -126,7 +127,7 @@ TOOLS2_ROOT = ('u12_python_header_quadratic', 'u15_codegen_reserved',
                'u16_codegen_param_names', 'u17_docs_table_pipe', 'u19_wrapper_types')
 TOOLS2_TIMEOUT = ('u01_nan_axis_crash', 'u02_zero_axis_sigfpe', 'u08_smooth_rect_hang')
 
-CLOSED = (
+CLOSED_0926 = (
     [(f'boundary/{s}.py', 'root', ()) for s in ROOT_ONLY]
     + [(f'boundary/{s}.py', 'build', ()) for s in BUILD_ONLY]
     + [('boundary/c01_mutant_step_any_failure.py',   'root',  ('yaml',)),
@@ -141,6 +142,14 @@ CLOSED = (
     + [(f'tools2/{s}.py', 'root', ()) for s in TOOLS2_ROOT]
     + [(f'tools2/{s}.py', 'build', ('timeout',)) for s in TOOLS2_TIMEOUT]
 )
+
+## the outside review of 2026-10-15: each script takes the worktree
+## root as its first positional argument, as the engine scripts do
+OUTSIDE_1015 = ('m02_add_duplicate_name', 'n06_slurm_verbs_unguarded',
+                'n07_unhashable_binary_dropped')
+
+CLOSED = ([(f'2026-09-26/{rel}', form, needs) for rel, form, needs in CLOSED_0926]
+          + [(f'2026-10-15/{s}.py', 'pos', ()) for s in OUTSIDE_1015])
 
 
 def argv_for(script, form, build):
@@ -202,7 +211,7 @@ def main():
     failed = skipped = run = 0
     t0 = time.monotonic()
     for rel, form, needs in todo:
-        script = DAY / rel
+        script = HERE / rel
         lack   = missing(needs)
         if lack:
             skipped += 1

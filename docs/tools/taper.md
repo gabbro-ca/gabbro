@@ -72,4 +72,8 @@ refuses with:
 taper: len1=5 reaches past the axis, which holds 4 samples
 ```
 
+## References
+
+- Harris, F. J., 1978, On the use of windows for harmonic analysis with the discrete Fourier transform: Proceedings of the IEEE, 66, 51-83, doi:10.1109/PROC.1978.10837 (the Hann and the triangle weights).
+
 Every tool also takes the universal options (`gbtaper --help` lists them); `gbtaper --describe` emits this whole reference as json, `gb doc taper` prints it.

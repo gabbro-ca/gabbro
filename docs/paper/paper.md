@@ -25,7 +25,7 @@ date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-09-27 14:02 MDT. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-10-20 11:14 MDT. A draft for the maintainers; see README.md. -->
 
 # Summary
 
@@ -96,6 +96,8 @@ This section answers the three questions in order. (1) Within measured limits, y
 This section states the limitations and the trade-off behind each. The release precedes 1.0, and the name is provisional, held in one constant so a rename is cheap. The RSF specification is a draft with known gaps; derived from files, it can be wrong where the corpus is silent, and two implementations catch that only where they disagree. Comparison against the reference programs runs locally, never in CI, since a build dependency on another package is the coupling the project avoids. The engine is young: an external review found four false-negative rebuilds before 1.0, all in key policy, each now fixed with a scenario that fails against the old engine (28 perturbation and 32 adversarial scenarios in all), and any further one reopens the decision to build it. `gb repro` cannot see an undeclared read, nondeterminism that agrees once, or what the key omits (linked libraries, the machine), so a reproduction on the recording machine proves less than one elsewhere. The WA DNR data are not yet public; the repository records a release with a Digital Object Identifier (DOI) expected in October 2026, until which readers cannot repeat the field run.
 
 # Acknowledgments
+
+We thank Nicholas Dorogy for a hands-on review of gabbro and gabbro-passive: he built, installed, and ran every test suite and example from a fresh environment, and each defect and improvement he reported is answered in the repository's record of that review.
 
 [To be supplied by the maintainers: funding; the WA DNR data acknowledgment; the outcome of the authorship offers (ADR 0036).]
 

@@ -99,14 +99,26 @@ class ToolInfo:
                                 # cuda_built; None means cpu-only
 
     def identity_hash(self, cache, verify='stat'):
+        '''the binary's digest; None for a tool with no binary, or
+        one not there yet, which a run reaches only to fail at the
+        spawn naming it and whose key changes once it exists (review
+        2026-09-26, 1.10, the binary built while a task runs). a
+        binary that is there and cannot be read is refused: it may
+        still run (an execute-only file) while a key without it
+        would not see it replaced (outside review 2026-10-15, N7).'''
         if self.binary_hash is not None:
             return self.binary_hash
         if self.binary is None:
             return None
         try:
             return cache.content_hash(self.binary, verify=verify)
-        except OSError:
+        except FileNotFoundError:
             return None
+        except OSError as exc:
+            raise FlowError(f'tool {self.name}: its binary {self.binary} '
+                            f'cannot be hashed ({exc.strerror or exc}); a '
+                            f'task key without it would miss the binary '
+                            f'being replaced') from None
 
 
 ALL_CPUS = 0    # Resources(cpus=ALL_CPUS): the whole budget, alone
@@ -681,9 +693,17 @@ class Flow:
         last (review 2026-09-26, 1.6). refused here, naming both. the
         task's paths are normalised first, so an edge is matched by
         the file and not by its spelling (review 2026-09-25, 2.5):
-        `./work/a.txt` and `work/a.txt` are one file.'''
+        `./work/a.txt` and `work/a.txt` are one file. one task per
+        name too: a second task under a taken name would shadow the
+        first in the registry and drop it from the plan without a
+        word (outside review 2026-10-15, M2).'''
         task.inputs = [normpath(i) for i in task.inputs]
         task.output = normpath(task.output)
+        other = self.by_name.get(task.name)
+        if other is not None:
+            raise FlowError(f'a task named {task.name!r} already exists '
+                            f'(it produces {other.output}); task names '
+                            f'are unique')
         other = self.by_out.get(task.output)
         if other is not None:
             raise FlowError(f'tasks {other.name!r} and {task.name!r} both '

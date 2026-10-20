@@ -38,6 +38,10 @@ finite value. The whole input is held in memory and sorted in
 place. Float data only; run dd first for anything else.
 """
 
+references = [
+    "Hyndman, R. J., and Fan, Y., 1996, Sample quantiles in statistical packages: The American Statistician, 50, 361-365, doi:10.2307/2684934 (definition 7, linear interpolation between order statistics).",
+]
+
 [[input]]
 name   = "in.rsf"
 count  = "one"

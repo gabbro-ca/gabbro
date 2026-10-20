@@ -1,7 +1,7 @@
 # Authorship offers: the running list
 
 **Status: live document.** Created 2026-09-14 at the maintainer's
-direction. **Updated 2026-09-25 10:48 MDT.** This is the record of every authorship offer the
+direction. **Updated 2026-10-20 11:15 MDT.** This is the record of every authorship offer the
 Seismica software report owes, what each offer hinges on, and
 where it stands. Update the status column here as offers are
 sent and answered; the audit
@@ -80,3 +80,10 @@ The maintainer's own work (Girard 2019; Girard and Shragge
   the offer are separate questions, per rule 2 and the audit's
   sect. 1 rule 3: the grant does not discharge the offer. His
   publications are unpinned and are the one gap in the row.
+- 2026-10-20 11:15 MDT: Nicholas Dorogy, the outside reviewer of 2026-10-15,
+  is acknowledged in both paper drafts and owed no offer. He
+  contributed a hands-on review and no code, and the rules name
+  only direct committers (rule 3, by lines added) and upstream
+  authors whose unpublished work the tree holds (rule 1). Should
+  he commit code, he joins the roster by lines added, as any
+  contributor does.

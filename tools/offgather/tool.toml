@@ -9,8 +9,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
-# Algorithm:  after Shragge and Girard (2026), Mxcorr_offset_gather, the
-#             maintainers' own design.
+# Algorithm:  common-offset gathers from correlations as in Girard,
+#             Shragge, Danilouchkine, Udengaard and Gerritsen (2024),
+#             Geophysical Journal International 239(1):17-36,
+#             doi:10.1093/gji/ggae249; the binning, gap filling and
+#             fold floor after Shragge and Girard (2026),
+#             Mxcorr_offset_gather, the maintainers' own unpublished
+#             program (see PROVENANCE.md).
 
 name    = "offgather"
 summary = "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold."

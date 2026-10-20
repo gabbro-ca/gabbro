@@ -311,6 +311,21 @@ def test_attr(build, work):
               np.isclose(got[key], want, rtol=1e-6, atol=0),
               f'{got[key]} vs {want}')
 
+    ## a mean large against the spread: a sum of squares less n times
+    ## the squared mean cancels to zero on 1e7 + (0, 1, 2, 3) repeated,
+    ## and the running form keeps the variance numpy reports.
+    big  = (1.0e7 + np.arange(4000) % 4).astype('=f4').reshape(1, 4000)
+    srcb = work / 'att_big.rsf'
+    write_input(srcb, big, [
+        rsf.Axis(4000, 1.0, 0.0, None, None),
+        rsf.Axis(1, 1.0, 0.0, None, None)])
+    p    = run(build, 'attr', '--json', srcb)
+    want = float(np.var(big.astype('=f8'), ddof=1))
+    got  = json.loads(p.stdout)['variance'] if p.returncode == 0 else None
+    check('attr variance holds when the mean is large against the spread',
+          got is not None and np.isclose(got, want, rtol=1e-6, atol=0),
+          f'{got} vs {want}')
+
 
 ## ---- cat -----------------------------------------------------------
 ## structure moves values without arithmetic, so every comparison in

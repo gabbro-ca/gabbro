@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-09-25 10:48 MDT.**
+**Updated 2026-10-20 13:27 MDT.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -1144,7 +1144,7 @@ institutions.
 | `MexCorr`, `MexCorr3D` | 2 | UWA 2014 | **phase 11** | extended imaging condition, mis-inventoried as passive |
 | GPU ladder, `RT`/`3`/`auto` | ~20 | CSM 2020-2026 | pending, **collapse to one tool** | `MxcorrRT_gpu_v7` is the superset |
 | GPU component and VRT families | ~10 | CSM 2019-2026 | pending, survey before porting | |
-| post-processing trio | 3 | CSM 2026 | pending | one AI-assisted, disclosed |
+| post-processing trio | 3 | CSM 2026 | pending | one AI-assisted, disclosed; `Mxcorr_offset_gather.c` ruled C on 2026-10-20 (below) |
 | `yidan/` copies | 2 | CSM, originals' headers | duplicates, ignore | byte-identical to `cwp_gpu` |
 | `agirard/old/` | 2 | n/a | broken symlinks, ignore | dangling cluster paths |
 
@@ -1169,6 +1169,44 @@ institutions.
 4. ~~Correct `passive-suite.md` sect. 2.~~ **DONE 2026-09-14.**
    `MexCorr` and `MexCorr3D` now sit outside the interferometry
    core with the reason attached.
+
+### `Mxcorr_offset_gather.c` and `MdetrendSpline.c`, ruled 2026-10-20 13:27 MDT
+
+The response to the outside review of 2026-10-15 (sect. 6) found no
+row with a verdict for the two programs that the headers of
+`tools/offgather/` and `tools/detrend/` name.
+`utils/Mxcorr_offset_gather.c` is one of the post-processing trio
+above; `utils/MdetrendSpline.c` sits beside it in `utils/` at the
+pin and was missing from the inventory. Both are also in the `src/`
+of the WA DNR Phase I deliverable, whose package licenses them
+GPL-2.0-or-later as works derived from `librsf` (`PROVENANCE.md`,
+the entry for the two tools).
+
+| file | lines | header | derivation | attested author | verdict | provenance | consent |
+|---|---|---|---|---|---|---|---|
+| `utils/Mxcorr_offset_gather.c` | 535 | not read at the pin; the deliverable's package declares GPL-2.0-or-later | a program against the Madagascar API | Shragge and Girard, as `tools/offgather/`'s header attributes it; not attested in person | **C**, reimplemented as `tools/offgather/` | `original work.` | none owed: no code crossed |
+| `utils/MdetrendSpline.c` | - | the same | the same | Shragge, as `tools/detrend/`'s header attributes it; not attested in person | **C**, reimplemented as `tools/detrend/` | `original work.` | the same |
+
+The verdict is C for both, and it was carried out before it was
+written down: neither body was ever read, and the tools were written
+to `docs/specs/chain-tools-v1.md`, which took from the programs only
+what they do and the parameters the deliverable ran them with. C is
+the right letter because the package's GPL declaration bars the code
+whatever its authors would grant (row format, above). What reached
+gabbro is a description and a set of parameters, which carry no
+copyright, so no grant or consent is needed for the tools; the credit
+the designs are owed stays in each header's `Algorithm:` line. No
+authorship offer arises: the designs are the maintainers' own (ADR
+0005).
+
+A record from Jeffrey Shragge is therefore not a condition of the
+verdict. The one step it would still settle is the reading of
+2026-09-17, when the deliverable's copies were opened for their
+headers only: rule 4 clears a program the maintainer wrote himself,
+and `MdetrendSpline.c` is attributed to Shragge alone. If he confirms
+the two bylines and that both programs are his own work against the
+API, the date goes in the attested-author column; the verdict stands
+either way.
 
 ## The xcorr line, continued: the literature route and the target design
 
@@ -1946,7 +1984,9 @@ later book than GEE. Corrected there.
 The beamsteering tools carry Cole (1995), PhD thesis, Stanford
 University, in place of the Claerbout line. The PSD tool carries
 Draganov, Campman, Thorbecke and Verdel (2013), *JGR Solid Earth*
-118:4345-4360, for the QC usage.
+118:4345-4360, for the QC usage. *Amended 2026-10-20 13:26 MDT: `winselect`
+carries the thesis and paper lines alone, since none of its code
+follows Claerbout (`docs/specs/qc-chain-v1.md` sect. 9).*
 
 ### What the thesis does not cover
 

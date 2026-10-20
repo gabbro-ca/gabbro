@@ -68,4 +68,8 @@ refuses with:
 resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates
 ```
 
+## References
+
+- Shannon, C. E., 1949, Communication in the presence of noise: Proceedings of the IRE, 37, 10-21, doi:10.1109/JRPROC.1949.232969 (the sampling theorem behind the coarser-grid notice).
+
 Every tool also takes the universal options (`gbresamp --help` lists them); `gbresamp --describe` emits this whole reference as json, `gb doc resamp` prints it.

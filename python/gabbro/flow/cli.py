@@ -453,7 +453,12 @@ def _amend_sidecars(flow, rows):
 
 
 def cmd_status(flow, args):
-    rows = _status_rows(flow, args.verify)
+    from .slurm import SlurmError
+    try:
+        rows = _status_rows(flow, args.verify)
+    except SlurmError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
     n    = _amend_sidecars(flow, rows)
     if args.json:
         print(json.dumps(rows, indent=1))
@@ -503,7 +508,7 @@ def _downstream(flow, names):
 
 
 def cmd_cancel(flow, args):
-    from .slurm import base_of, cancel_jobs
+    from .slurm import SlurmError, base_of, cancel_jobs
     jobs = _jobs_of(flow)
     if not jobs:
         print('nothing submitted; no jobs to cancel')
@@ -526,7 +531,11 @@ def cmd_cancel(flow, args):
         ## whole submissions: an array as one, but never a step's
         ## allocation, which is the user's own session.
         ids = sorted({j if '.' in j else base_of(j) for j in jobs.values()})
-    refused = cancel_jobs(ids)
+    try:
+        refused = cancel_jobs(ids)
+    except SlurmError as exc:
+        print(f'error: {exc}', file=sys.stderr)
+        return 2
     for jid, why in refused:
         print(f'scancel {jid}: {why}', file=sys.stderr)
     print(f'cancelled {len(ids) - len(refused)} job(s): '

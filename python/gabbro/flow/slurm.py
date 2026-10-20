@@ -218,6 +218,8 @@ def queue_state(jobids, sacct='sacct', squeue='squeue'):
     the peak rss, squeue for the live state on top. a site may lack
     either (no accounting storage, an aged-out job) and then the
     answer is what the other knows; a jobid neither knows is absent.
+    a command missing from PATH is a SlurmError naming it, not a
+    traceback (outside review 2026-10-15, N6).
     the queue is read per user, never per id: squeue rejects a whole
     request when one id has aged out of the controller.'''
     ids = [j for j in jobids if j]
@@ -225,9 +227,9 @@ def queue_state(jobids, sacct='sacct', squeue='squeue'):
         return {}
     bases = sorted({base_of(j) for j in ids})
     info  = {}
-    p = subprocess.run([sacct, '-n', '-P', '-j', ','.join(bases),
-                        '--format=JobID,State,ExitCode,Elapsed,MaxRSS,'
-                        'NodeList'], capture_output=True, text=True)
+    p = _launch([sacct, '-n', '-P', '-j', ','.join(bases),
+                 '--format=JobID,State,ExitCode,Elapsed,MaxRSS,'
+                 'NodeList'], capture_output=True, text=True)
     if p.returncode == 0:
         rows = {}
         for line in p.stdout.splitlines():
@@ -249,9 +251,9 @@ def queue_state(jobids, sacct='sacct', squeue='squeue'):
                 d.update(state=main[1].split()[0], exit=main[2],
                          elapsed=main[3], node=main[5], reason='')
             info[j] = d
-    p = subprocess.run([squeue, '-h', '-r', '-u', queue_user(),
-                        '-o', '%i|%T|%M|%R'],
-                       capture_output=True, text=True)
+    p = _launch([squeue, '-h', '-r', '-u', queue_user(),
+                 '-o', '%i|%T|%M|%R'],
+                capture_output=True, text=True)
     if p.returncode == 0:
         wanted = set(ids)
         for line in p.stdout.splitlines():
@@ -284,7 +286,7 @@ def live_jobs(jobs, sacct='sacct', squeue='squeue'):
         return {}
     try:
         q = queue_state(jobs.values(), sacct=sacct, squeue=squeue)
-    except FileNotFoundError:
+    except SlurmError:
         return {}
     return {t: j for t, j in jobs.items()
             if q.get(j, {}).get('state') in LIVE_STATES}
@@ -374,8 +376,7 @@ def cancel_jobs(jobids, scancel='scancel'):
     '''scancel each id; the ids that refused, with the reason.'''
     refused = []
     for jid in jobids:
-        p = subprocess.run([scancel, str(jid)], capture_output=True,
-                           text=True)
+        p = _launch([scancel, str(jid)], capture_output=True, text=True)
         if p.returncode != 0:
             refused.append((jid, p.stderr.strip()))
     return refused

@@ -548,31 +548,3 @@ class ProcExecutor:
         ## exists, and a surviving binary in the mirror is an orphan.
         for path in output_files(output):
             remove_output_path(path)
-
-
-class LocalExecutor(ProcExecutor):
-    '''PLAN sect. 6.5's local pool, as a concurrency budget.
-
-    `jobs` is a budget of cpus; a task takes Resources.cpus of it, so
-    tasks declaring nothing count 1 each, and runs its tools with
-    that many threads (OMP_NUM_THREADS, see _env_for); None is the
-    node's usable cpus less two (local_budget, ADR 0020). a task
-    declaring cpus=0 takes the whole budget, alone. the
-    parallelism is the tool subprocesses themselves, the threads
-    that tend them are bookkeeping.
-
-    `gpus` is the second budget (docs/design/gpu-device-story.md): a
-    task takes Resources.gpus of it and runs holding a lease of
-    concrete device tokens, exported to its subprocess as
-    CUDA_VISIBLE_DEVICES. None probes the machine; an integer
-    overrides the count.
-    '''
-
-    def __init__(self, flow, jobs=None, gpus=None, env=None):
-        super().__init__(flow, env=env)
-        self.jobs = max(1, int(jobs)) if jobs else local_budget()
-        if gpus is None:
-            self.gpu_tokens = detect_gpus()
-        else:
-            self.gpu_tokens = [str(i) for i in range(max(0, int(gpus)))]
-        self.gpus = len(self.gpu_tokens)

@@ -36,6 +36,10 @@ output beside it. Float data only; run dd first for anything
 else.
 """
 
+references = [
+    "Shannon, C. E., 1949, Communication in the presence of noise: Proceedings of the IRE, 37, 10-21, doi:10.1109/JRPROC.1949.232969 (the sampling theorem behind the coarser-grid notice).",
+]
+
 [[input]]
 name   = "in.rsf"
 count  = "one"

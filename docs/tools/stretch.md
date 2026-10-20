@@ -76,5 +76,6 @@ stretch: rule=log needs an axis that starts after t=0
 ## References
 
 - Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).
+- Cohen, L., 1993, The scale representation: IEEE Transactions on Signal Processing, 41, 3275-3292, doi:10.1109/78.258073 (the log stretch, under which a dilation becomes a shift).
 
 Every tool also takes the universal options (`gbstretch --help` lists them); `gbstretch --describe` emits this whole reference as json, `gb doc stretch` prints it.

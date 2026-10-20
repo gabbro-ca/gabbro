@@ -1,6 +1,6 @@
 # The ambient QC chain: spec, v1
 
-Updated 2026-10-16 02:20 MDT
+Updated 2026-10-20 13:26 MDT
 
 **Status: spec, written 2026-09-16, before any code**, per the
 spec-before-code rule: this document is the verification plan the
@@ -511,6 +511,16 @@ JGR Solid Earth 118:4345-4360, for the QC usage. The `references`
 lists in the four `tool.toml` files hold the same citations in the
 registry's format. No authorship offer arises: the method's authors
 are the maintainers.
+
+*Amended 2026-10-20 13:26 MDT: `winselect` no longer carries the Claerbout
+line, in its headers or its `references`. Its code ranks windows
+by RMS, against a percentile or an STA/LTA ratio (sect. 4), and
+follows nothing in Claerbout's chapter 6, whose hyperbolic penalty
+and soft clip are `deburst`'s (sect. 5); the line came with the
+audit's block for the three tools. `eventmask` and `deburst` keep
+it. Found by the response to the outside review of 2026-10-15
+(`docs/design/reviews/2026-10-15-outside-review-response.md`,
+sect. 6).*
 
 ## 10. Decisions taken here, and what is flagged
 
