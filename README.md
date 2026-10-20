@@ -130,3 +130,10 @@ turns it into BibTeX or any other format). Until the paper is
 published, cite the software by its version and the repository URL;
 there is no DOI yet, and `CITATION.cff` gains a `preferred-citation`
 entry when there is one.
+
+Each tool's manual page (`docs/tools/`, or `gb doc <tool>`) lists
+under References the published methods the tool implements; cite
+those as well when a result rests on that method. A tool whose page
+has no References section implements no published method and is
+cited through gabbro itself. `PROVENANCE.md` carries the same
+sources per tool, and ci holds the two to each other.

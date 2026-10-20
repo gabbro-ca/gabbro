@@ -76,4 +76,8 @@ prints:
 0:             3            3
 ```
 
+## References
+
+- Mayne, W. H., 1962, Common reflection point horizontal data stacking techniques: Geophysics, 27, 927-938, doi:10.1190/1.1439118.
+
 Every tool also takes the universal options (`gbstack --help` lists them); `gbstack --describe` emits this whole reference as json, `gb doc stack` prints it.

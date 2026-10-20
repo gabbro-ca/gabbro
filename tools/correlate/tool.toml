@@ -33,6 +33,10 @@ output beside them. Float data only; run dd first for anything
 else.
 """
 
+references = [
+    "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (cross-correlation and autocorrelation).",
+]
+
 [[input]]
 name   = "a.rsf"
 count  = "one"

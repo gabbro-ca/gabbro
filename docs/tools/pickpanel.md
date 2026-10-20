@@ -90,5 +90,7 @@ pickpanel: a panel needs phase velocity on axis 2
 
 - Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.
 - Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.
+- Girard, A. J., Shragge, J., and Olofsson, B., 2023, Low-frequency ambient ocean-bottom node surface-wave seismology: A Gulf of Mexico case history: Geophysics, 88, B21-B32, doi:10.1190/geo2021-0732.1.
+- Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249.
 
 Every tool also takes the universal options (`gbpickpanel --help` lists them); `gbpickpanel --describe` emits this whole reference as json, `gb doc pickpanel` prints it.

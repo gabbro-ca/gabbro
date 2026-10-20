@@ -90,6 +90,10 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `c58afcf` (2026-10-20) flow: only a binary that is there and unreadable is refused
+- `8ec3524` (2026-10-20) check_citations: a tool's header, tool.toml and PROVENANCE line cite the same sources
+- `693bf4d` (2026-10-20) PROVENANCE: every tool's line quotes its Algorithm: line; offgather's and detrend's programs
+- `da262cd` (2026-10-20) references: the tools that implement a published method cite it
+- `09edab3` (2026-10-20) noise, offgather, beamsteer: each header cites what its tool.toml cites
 - `7bf3132` (2026-10-20) PROVENANCE: the pyvista correction touched five places, not four
 - `fa27689` (2026-10-20) paper: Nicholas Dorogy is acknowledged for the outside review
 - `1717f22` (2026-10-20) reviews: the 2026-10-15 engine scripts join the closed gate

@@ -9,8 +9,10 @@
  * SPDX-License-Identifier: Apache-2.0
  * SPDX-FileCopyrightText: 2026 The gabbro authors
  * Provenance: original work.
- * Algorithm:  splitmix64 (Vigna, public domain) and Marsaglia's
- *             polar method for the normal variates.
+ * Algorithm:  splitmix64 after Steele, Lea and Flood (2014), OOPSLA
+ *             2014, 453-472, doi:10.1145/2660193.2660195; the normal
+ *             variates by the polar method of Marsaglia and Bray
+ *             (1964), SIAM Review 6:260-264, doi:10.1137/1006063.
  */
 #include <math.h>
 #include <stdio.h>

@@ -25,6 +25,10 @@ real and the imaginary part. The input streams block by
 block; nothing is held whole.
 """
 
+references = [
+    "Bendat, J. S., and Piersol, A. G., 2010, Random Data: Analysis and Measurement Procedures, 4th ed.: Wiley (the sample mean, mean square, and variance).",
+]
+
 [[input]]
 name   = "file"
 count  = "one"

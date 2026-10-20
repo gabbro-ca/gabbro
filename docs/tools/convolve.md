@@ -57,4 +57,8 @@ refuses with:
 convolve: the filter's o1=0.5 does not land on the data's grid of d1=1
 ```
 
+## References
+
+- Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (discrete convolution).
+
 Every tool also takes the universal options (`gbconvolve --help` lists them); `gbconvolve --describe` emits this whole reference as json, `gb doc convolve` prints it.

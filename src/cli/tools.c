@@ -158,6 +158,9 @@ static const gb_example examples_attr[] = {
       "" GB_CLI_PREFIX "spike n1=6 k1=3 | " GB_CLI_PREFIX "attr want=rms",
       "0.4082483", 0 },
 };
+static const char *const refs_attr[] = {
+    "Bendat, J. S., and Piersol, A. G., 2010, Random Data: Analysis and Measurement Procedures, 4th ed.: Wiley (the sample mean, mean square, and variance).",
+};
 
 static const gb_param params_bandpass[] = {
     { "flo", "float", "none",
@@ -483,6 +486,9 @@ static const gb_example examples_convolve[] = {
       "" GB_CLI_PREFIX "spike n1=5 d1=1 k1=3 > a.rsf; " GB_CLI_PREFIX "spike n1=2 d1=1 o1=0.5 | " GB_CLI_PREFIX "convolve a.rsf -",
       "convolve: the filter's o1=0.5 does not land on the data's grid of d1=1", 1 },
 };
+static const char *const refs_convolve[] = {
+    "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (discrete convolution).",
+};
 
 static const gb_param params_correlate[] = {
     { "maxlag", "int", "the full overlap",
@@ -519,6 +525,9 @@ static const gb_example examples_correlate[] = {
     { "A lag past any overlap is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 > a.rsf; " GB_CLI_PREFIX "spike n1=3 d1=1 | " GB_CLI_PREFIX "correlate a.rsf - maxlag=5",
       "correlate: maxlag=5 is past any overlap of 3 and 3 samples", 1 },
+};
+static const char *const refs_correlate[] = {
+    "Robinson, E. A., and Treitel, S., 1980, Geophysical Signal Analysis: Prentice-Hall (cross-correlation and autocorrelation).",
 };
 
 static const gb_param params_cp[] = {
@@ -2472,6 +2481,8 @@ static const gb_example examples_pickpanel[] = {
 static const char *const refs_pickpanel[] = {
     "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
     "Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.",
+    "Girard, A. J., Shragge, J., and Olofsson, B., 2023, Low-frequency ambient ocean-bottom node surface-wave seismology: A Gulf of Mexico case history: Geophysics, 88, B21-B32, doi:10.1190/geo2021-0732.1.",
+    "Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249.",
 };
 
 static const gb_param params_psd[] = {
@@ -2694,6 +2705,9 @@ static const gb_example examples_quantile[] = {
       "" GB_CLI_PREFIX "spike n1=5 | " GB_CLI_PREFIX "quantile pct=150",
       "quantile: pct=150 is not between 0 and 100", 1 },
 };
+static const char *const refs_quantile[] = {
+    "Hyndman, R. J., and Fan, Y., 1996, Sample quantiles in statistical packages: The American Statistician, 50, 361-365, doi:10.2307/2684934 (definition 7, linear interpolation between order statistics).",
+};
 
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
@@ -2885,6 +2899,9 @@ static const gb_example examples_resamp[] = {
     { "A grid past the end of the data is refused",
       "" GB_CLI_PREFIX "spike n1=3 d1=1 o1=0 | " GB_CLI_PREFIX "resamp d1=1 n1=4",
       "resamp: n1=4 at d1=1 reaches past the input, whose axis ends at 2: resamp interpolates, it never extrapolates", 1 },
+};
+static const char *const refs_resamp[] = {
+    "Shannon, C. E., 1949, Communication in the presence of noise: Proceedings of the IRE, 37, 10-21, doi:10.1109/JRPROC.1949.232969 (the sampling theorem behind the coarser-grid notice).",
 };
 
 static const gb_param params_reverse[] = {
@@ -3341,6 +3358,9 @@ static const gb_example examples_stack[] = {
       "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k2=1,3 mag=2,4 | " GB_CLI_PREFIX "stack count=live | " GB_CLI_PREFIX "disfil",
       "0:             3            3", 0 },
 };
+static const char *const refs_stack[] = {
+    "Mayne, W. H., 1962, Common reflection point horizontal data stacking techniques: Geophysics, 27, 927-938, doi:10.1190/1.1439118.",
+};
 
 static const gb_param params_stretch[] = {
     { "rule",  "enum",  "pow",
@@ -3392,6 +3412,7 @@ static const gb_example examples_stretch[] = {
 };
 static const char *const refs_stretch[] = {
     "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48 (the stretched coordinate).",
+    "Cohen, L., 1993, The scale representation: IEEE Transactions on Signal Processing, 41, 3275-3292, doi:10.1109/78.258073 (the log stretch, under which a dilation becomes a shift).",
 };
 
 static const gb_param params_taper[] = {
@@ -3455,6 +3476,9 @@ static const gb_example examples_taper[] = {
     { "A taper longer than the axis is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "taper len1=5",
       "taper: len1=5 reaches past the axis, which holds 4 samples", 1 },
+};
+static const char *const refs_taper[] = {
+    "Harris, F. J., 1978, On the use of windows for harmonic analysis with the discrete Fourier transform: Proceedings of the IEEE, 66, 51-83, doi:10.1109/PROC.1978.10837 (the Hann and the triangle weights).",
 };
 
 static const gb_param params_threshold[] = {
@@ -3907,6 +3931,7 @@ static const gb_example examples_winselect[] = {
 static const char *const refs_winselect[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
     "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
+    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6.",
 };
 
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
@@ -3929,7 +3954,7 @@ const gb_tool gb_tools[] = {
       params_attr, NP(params_attr),
       inputs_attr, NP(inputs_attr),
       examples_attr, NP(examples_attr),
-      NULL, 0, 0, gb_tool_attr, NULL },
+      refs_attr, NP(refs_attr), 0, gb_tool_attr, NULL },
     { "bandpass",  "Zero-phase Butterworth bandpass along axis 1.",
       desc_bandpass, usage_bandpass, NP(usage_bandpass),
       params_bandpass, NP(params_bandpass),
@@ -3965,13 +3990,13 @@ const gb_tool gb_tools[] = {
       params_convolve, 0,
       inputs_convolve, NP(inputs_convolve),
       examples_convolve, NP(examples_convolve),
-      NULL, 0, 0, gb_tool_convolve, NULL },
+      refs_convolve, NP(refs_convolve), 0, gb_tool_convolve, NULL },
     { "correlate", "Cross-correlate traces along axis 1 onto a lag axis.",
       desc_correlate, usage_correlate, NP(usage_correlate),
       params_correlate, NP(params_correlate),
       inputs_correlate, NP(inputs_correlate),
       examples_correlate, NP(examples_correlate),
-      NULL, 0, 0, gb_tool_correlate, NULL },
+      refs_correlate, NP(refs_correlate), 0, gb_tool_correlate, NULL },
     { "cp",        "Copy a file, header and binary.",
       desc_cp, usage_cp, NP(usage_cp),
       params_cp, 0,
@@ -4193,7 +4218,7 @@ const gb_tool gb_tools[] = {
       params_quantile, NP(params_quantile),
       inputs_quantile, NP(inputs_quantile),
       examples_quantile, NP(examples_quantile),
-      NULL, 0, 0, gb_tool_quantile, NULL },
+      refs_quantile, NP(refs_quantile), 0, gb_tool_quantile, NULL },
     { "raytomo",   "Straight-ray phase-velocity tomography on a grid, one inversion per frequency.",
       desc_raytomo, usage_raytomo, NP(usage_raytomo),
       params_raytomo, NP(params_raytomo),
@@ -4205,7 +4230,7 @@ const gb_tool gb_tools[] = {
       params_resamp, NP(params_resamp),
       inputs_resamp, NP(inputs_resamp),
       examples_resamp, NP(examples_resamp),
-      NULL, 0, 0, gb_tool_resamp, NULL },
+      refs_resamp, NP(refs_resamp), 0, gb_tool_resamp, NULL },
     { "reverse",   "Reverse one or more axes.",
       desc_reverse, usage_reverse, NP(usage_reverse),
       params_reverse, NP(params_reverse),
@@ -4265,7 +4290,7 @@ const gb_tool gb_tools[] = {
       params_stack, NP(params_stack),
       inputs_stack, NP(inputs_stack),
       examples_stack, NP(examples_stack),
-      NULL, 0, 0, gb_tool_stack, NULL },
+      refs_stack, NP(refs_stack), 0, gb_tool_stack, NULL },
     { "stretch",   "Resample axis 1 onto a stretched coordinate, t^p or log t, and back.",
       desc_stretch, usage_stretch, NP(usage_stretch),
       params_stretch, NP(params_stretch),
@@ -4277,7 +4302,7 @@ const gb_tool gb_tools[] = {
       params_taper, NP(params_taper),
       inputs_taper, NP(inputs_taper),
       examples_taper, NP(examples_taper),
-      NULL, 0, 0, gb_tool_taper, NULL },
+      refs_taper, NP(refs_taper), 0, gb_tool_taper, NULL },
     { "threshold", "Zero the small values, hard or soft.",
       desc_threshold, usage_threshold, NP(usage_threshold),
       params_threshold, NP(params_threshold),

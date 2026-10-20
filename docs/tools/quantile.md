@@ -69,4 +69,8 @@ refuses with:
 quantile: pct=150 is not between 0 and 100
 ```
 
+## References
+
+- Hyndman, R. J., and Fan, Y., 1996, Sample quantiles in statistical packages: The American Statistician, 50, 361-365, doi:10.2307/2684934 (definition 7, linear interpolation between order statistics).
+
 Every tool also takes the universal options (`gbquantile --help` lists them); `gbquantile --describe` emits this whole reference as json, `gb doc quantile` prints it.
