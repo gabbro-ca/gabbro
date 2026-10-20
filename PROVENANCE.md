@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-10-20 11:27 MDT
+Updated 2026-10-20 13:25 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -670,6 +670,7 @@ have their line here too.
              community threads), filed as a design document in
              cdb671f on 2026-09-08.
 - consulted: 2026-09-08 (the summary); corrected 2026-10-20 11:06 MDT
+             and 2026-10-20 13:25 MDT
 - by:        aaronjgirard, through a web-research tool; corrected
              through an agentic session
 - what:      its sect. 9 said that no Madagascar program converts RSF
@@ -688,5 +689,14 @@ have their line here too.
              the claim, that we know of none and consulted none.
              Nothing in `src/`, `python/` or `tools/` derives from the
              document (no VTK writer exists in the tree); ADR 0022
-             cites it only for VTK's array order.
+             cites it only for VTK's array order. The second
+             correction (2026-10-20 13:25 MDT, the response's sect. 6) removed
+             what the summary took from Madagascar's documentation
+             and community pages: sect. 9's account of the internals
+             of Madagascar's python interface, the titles of two
+             mailing-list threads and what they recommend, two
+             quotations of Madagascar's description of the RSF
+             format, and sect. 2's quotation of the format's
+             self-description. The TL;DR and sect. 9 now name
+             `docs/specs/rsf-v1.md` as the exporter's source.
 - copied?:   no.
