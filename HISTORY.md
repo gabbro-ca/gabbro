@@ -89,6 +89,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8ec3524` (2026-10-20) check_citations: a tool's header, tool.toml and PROVENANCE line cite the same sources
+- `693bf4d` (2026-10-20) PROVENANCE: every tool's line quotes its Algorithm: line; offgather's and detrend's programs
+- `da262cd` (2026-10-20) references: the tools that implement a published method cite it
+- `09edab3` (2026-10-20) noise, offgather, beamsteer: each header cites what its tool.toml cites
 - `b60662f` (2026-10-16) window: a file input seeks past the rows it drops
 - `44cf33f` (2026-10-16) segment: cut axis 1 into overlapping segments on a new axis 2
 - `91615cf` (2026-10-16) disfil: a stretched token keeps a space before it
