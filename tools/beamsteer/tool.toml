@@ -10,9 +10,9 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 # Algorithm:  Cole (1995), PhD thesis, Stanford University (SEP-86);
-#             Cole, Claerbout, Nichols and Zhang, "The ambient
-#             seismic field in three dimensions", Stanford
-#             Exploration Project report; semblance after Neidell
+#             Cole, Claerbout, Nichols and Zhang (1989), "Ambient
+#             seismic field in three dimensions", SEG Expanded
+#             Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell
 #             and Taner (1971), Geophysics 36:482-497; as used in
 #             Girard (2019), UWA PhD thesis, sect. 3.4.2,
 #             doi:10.26182/5d1ad35f77f01.
