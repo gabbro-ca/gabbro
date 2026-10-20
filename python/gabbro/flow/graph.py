@@ -681,9 +681,17 @@ class Flow:
         last (review 2026-09-26, 1.6). refused here, naming both. the
         task's paths are normalised first, so an edge is matched by
         the file and not by its spelling (review 2026-09-25, 2.5):
-        `./work/a.txt` and `work/a.txt` are one file.'''
+        `./work/a.txt` and `work/a.txt` are one file. one task per
+        name too: a second task under a taken name would shadow the
+        first in the registry and drop it from the plan without a
+        word (outside review 2026-10-15, M2).'''
         task.inputs = [normpath(i) for i in task.inputs]
         task.output = normpath(task.output)
+        other = self.by_name.get(task.name)
+        if other is not None:
+            raise FlowError(f'a task named {task.name!r} already exists '
+                            f'(it produces {other.output}); task names '
+                            f'are unique')
         other = self.by_out.get(task.output)
         if other is not None:
             raise FlowError(f'tasks {other.name!r} and {task.name!r} both '
