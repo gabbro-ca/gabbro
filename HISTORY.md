@@ -89,6 +89,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `49c4864` (2026-10-20) docs: the response to the outside review of 2026-10-15
+- `d0f805e` (2026-10-20) codegen: the wrappers' docstring says how strings are taken
+- `01df9c3` (2026-10-20) Merge review-2026-10-15-cite: the citations pass (N9) and its gate
 - `c58afcf` (2026-10-20) flow: only a binary that is there and unreadable is refused
 - `8ec3524` (2026-10-20) check_citations: a tool's header, tool.toml and PROVENANCE line cite the same sources
 - `693bf4d` (2026-10-20) PROVENANCE: every tool's line quotes its Algorithm: line; offgather's and detrend's programs
