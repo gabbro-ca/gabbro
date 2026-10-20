@@ -27,6 +27,8 @@ typedef struct {
     int64_t nonzero;
     double  sum;            /* of the scalar value or the amplitude  */
     double  sumsq;
+    double  mean;           /* running mean, after welford (1962)    */
+    double  m2;             /* squared deviations from that mean     */
     double  vmin, vmax;     /* scalar data                           */
     int64_t imin, imax;
     int     complex;
@@ -45,12 +47,25 @@ static void stats_init(stats *s, int is_complex)
     s->complex = is_complex;
 }
 
+/* welford's (1962) update of the running mean and of the sum of
+ * squared deviations from it, before n counts the value. a sum of
+ * squares less n times the squared mean cancels to nothing when the
+ * mean is large against the spread; this does not. */
+static void feed_moments(stats *s, double v)
+{
+    double dx = v - s->mean;
+
+    s->mean += dx / (double)(s->n + 1);
+    s->m2   += dx * (v - s->mean);
+}
+
 static void feed_scalar(stats *s, double v)
 {
     if (s->n == 0 || v < s->vmin) { s->vmin = v; s->imin = s->n; }
     if (s->n == 0 || v > s->vmax) { s->vmax = v; s->imax = s->n; }
     s->sum   += v;
     s->sumsq += v * v;
+    feed_moments(s, v);
     if (v != 0.0) s->nonzero++;
     s->n++;
 }
@@ -77,6 +92,7 @@ static void feed_complex(stats *s, double re, double im)
     }
     s->sum   += amp;
     s->sumsq += amp * amp;
+    feed_moments(s, amp);
     if (re != 0.0 || im != 0.0) s->nonzero++;
     s->n++;
 }
@@ -89,12 +105,8 @@ static double st_norm(const stats *s) { return sqrt(s->sumsq); }
  * tool reports and what anyone comparing the two will expect. */
 static double st_var(const stats *s)
 {
-    double mean = st_mean(s);
-    double ss   = s->sumsq - (double)s->n * mean * mean;
-
-    if (s->n < 2)  return 0.0;
-    if (ss < 0.0)  ss = 0.0;        /* rounding, not a negative sum */
-    return ss / (double)(s->n - 1);
+    if (s->n < 2) return 0.0;
+    return s->m2 / (double)(s->n - 1);
 }
 
 /* one element past the header's count, read only to see whether the

@@ -59,5 +59,6 @@ prints:
 ## References
 
 - Bendat, J. S., and Piersol, A. G., 2010, Random Data: Analysis and Measurement Procedures, 4th ed.: Wiley (the sample mean, mean square, and variance).
+- Welford, B. P., 1962, Note on a method for calculating corrected sums of squares and products: Technometrics, 4, 419-420, doi:10.1080/00401706.1962.10490022 (the variance, accumulated in one pass).
 
 Every tool also takes the universal options (`gbattr --help` lists them); `gbattr --describe` emits this whole reference as json, `gb doc attr` prints it.

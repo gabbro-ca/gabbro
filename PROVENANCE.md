@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-10-20 13:25 MDT
+Updated 2026-10-20 13:31 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -581,7 +581,7 @@ have their line here too.
 
 - `tools/add/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/agc/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
-- `tools/attr/`: its header reads `Provenance: original work`; its tool.toml cites Bendat and Piersol (2010).
+- `tools/attr/`: its header reads `Provenance: original work`; its tool.toml cites Bendat and Piersol (2010); Welford (1962).
 - `tools/bandpass/`: its header reads `Provenance: original work`; its tool.toml cites Butterworth (1930).
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -700,3 +700,22 @@ have their line here too.
              self-description. The TL;DR and sect. 9 now name
              `docs/specs/rsf-v1.md` as the exporter's source.
 - copied?:   no.
+
+### tools/attr/ (the variance in one pass, 2026-10-20 13:31 MDT)
+- source:    Welford (1962), *Technometrics* 4:419-420,
+             doi:10.1080/00401706.1962.10490022, the running update of
+             a mean and of the sum of squared deviations from it, from
+             training knowledge of the paper; Chan, Golub and LeVeque
+             (1983), *The American Statistician* 37(3):242-247, for why
+             the textbook form loses precision.
+- consulted: 2026-10-20
+- by:        aaronjgirard, through an agentic session
+- what:      the update $\bar{x}_k = \bar{x}_{k-1} + (x_k - \bar{x}_{k-1})/k$,
+             $M_k = M_{k-1} + (x_k - \bar{x}_{k-1})(x_k - \bar{x}_k)$, and the
+             variance $M_n / (n - 1)$, in place of the sum of squares
+             less $n\bar{x}^2$, which reported zero for 4000 values of
+             $10^7 + (0, 1, 2, 3)$ (the response to the outside review of
+             2026-10-15, sect. 6). The mean, rms and norm are formed as
+             before.
+- copied?:   no. original work; the update is the paper's two lines
+             written out.
