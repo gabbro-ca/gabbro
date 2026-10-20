@@ -89,6 +89,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5c1da83` (2026-10-20) docs: the response records the first six open items closed
+- `70e5e3a` (2026-10-20) attr: the variance accumulates in one pass by Welford's update
+- `c12e3d4` (2026-10-20) attr, stack: the headers say original work, as their tool.toml banners do
+- `810499d` (2026-10-20) docs: the audit rules C on the two programs offgather and detrend name
+- `28e253b` (2026-10-20) winselect: the Claerbout line goes, since none of its code follows him
+- `d7b4005` (2026-10-20) docs: the PyVista assessment drops what it took from Madagascar's documentation
 - `49c4864` (2026-10-20) docs: the response to the outside review of 2026-10-15
 - `d0f805e` (2026-10-20) codegen: the wrappers' docstring says how strings are taken
 - `01df9c3` (2026-10-20) Merge review-2026-10-15-cite: the citations pass (N9) and its gate
