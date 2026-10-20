@@ -3931,7 +3931,6 @@ static const gb_example examples_winselect[] = {
 static const char *const refs_winselect[] = {
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
     "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
-    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6.",
 };
 
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])

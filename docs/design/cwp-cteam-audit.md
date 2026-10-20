@@ -1946,7 +1946,9 @@ later book than GEE. Corrected there.
 The beamsteering tools carry Cole (1995), PhD thesis, Stanford
 University, in place of the Claerbout line. The PSD tool carries
 Draganov, Campman, Thorbecke and Verdel (2013), *JGR Solid Earth*
-118:4345-4360, for the QC usage.
+118:4345-4360, for the QC usage. *Amended 2026-10-20 13:26 MDT: `winselect`
+carries the thesis and paper lines alone, since none of its code
+follows Claerbout (`docs/specs/qc-chain-v1.md` sect. 9).*
 
 ### What the thesis does not cover
 

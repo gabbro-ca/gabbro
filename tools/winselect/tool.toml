@@ -12,9 +12,7 @@
 # Algorithm:  Girard (2019), UWA PhD thesis, ch. 3,
 #             doi:10.26182/5d1ad35f77f01;
 #             Girard and Shragge (2020), Geophysical Prospecting
-#             68(1):293-312, doi:10.1111/1365-2478.12794;
-#             after Claerbout (2014), Geophysical Image
-#             Estimation by Example, LULU Press.
+#             68(1):293-312, doi:10.1111/1365-2478.12794.
 
 name    = "winselect"
 summary = "Keep the windows whose rms sits below a global threshold."
@@ -59,7 +57,6 @@ file past it. Float data only; run dd first for anything else.
 references = [
     "Girard, A. J., 2019, Automated processing and direct migration of ambient seismic data: PhD thesis, The University of Western Australia, ch. 3, doi:10.26182/5d1ad35f77f01.",
     "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
-    "Claerbout, J. F., 2014, Geophysical Image Estimation by Example: LULU Press, chap. 6.",
 ]
 
 [[input]]
