@@ -1,6 +1,6 @@
 # Phase 4 handoff
 
-Updated 2026-09-26 11:05 MDT
+Updated 2026-10-20 22:13 MDT
 
 The prompt for whoever runs phase 4, human or agent: paste or read
 this first. Written 2026-08-31 at the close of phase 3
@@ -151,6 +151,11 @@ bridge between them.
 2. **`LocalExecutor` with `--jobs N`** admission control (PLAN
    sect. 6.5), the phase 4 entry item the gate made explicit when
    accepting the serial executor.
+
+   *Amended 2026-10-20 22:13 MDT: `LocalExecutor` was removed on 2026-10-20
+   (`a4d9285`, the outside review of 2026-10-15, N8), since nothing
+   in the package ran it; the local pool with `--jobs N` is the cli's
+   `DispatchExecutor`.*
 3. **The history line**, written by the tools themselves in the
    shared rsf-writing layer, so it exists before the engine hashes
    the output. Deterministic content only (sect. 4). A bare `.rsf`

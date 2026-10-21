@@ -1,5 +1,7 @@
 # Phase 3 review packet
 
+Updated 2026-10-20 22:13 MDT
+
 `PLAN.md` sect. 8 says the agent does not begin phase N+1 until phase
 N's criterion is demonstrably met **and a human has reviewed**. This
 is what there is to review, how to check each claim yourself rather
@@ -301,6 +303,11 @@ Disposition of the sect. 5 items, in order:
    decision is what the criterion tests and it is executor-
    independent. `LocalExecutor` with `--jobs N` admission control is
    an explicit phase 4 entry item, not an aspiration.
+
+   *Amended 2026-10-20 22:13 MDT: `LocalExecutor`, named here and in sect. 5
+   item 2, was removed on 2026-10-20 (`a4d9285`, the outside review
+   of 2026-10-15, N8), since nothing in the package ran it; the local
+   pool with `--jobs N` is the cli's `DispatchExecutor`.*
 3. **Upheld.** `f.add(Task(...))` is the v1 surface; pipelines-as-
    one-node, `f.fetch`, `f.result`, and plan-time param validation
    are phase 4+ work.
