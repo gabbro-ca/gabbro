@@ -89,6 +89,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `88edb0d` (2026-10-20) Merge phase8-refresh: the phase 8 review refreshed, and T1 counted by ruling
 - `9958f97` (2026-10-20) docs: phase 8's T1 is the outside review of 2026-10-15, by ruling
 - `f98d466` (2026-10-20) docs: the phase 8 review refreshed to the trees of 2026-10-20
 - `915d31d` (2026-10-20) Merge open-items-2026-10-20: the last open items of the 2026-10-15 response, closed
