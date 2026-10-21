@@ -89,6 +89,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `915d31d` (2026-10-20) Merge open-items-2026-10-20: the last open items of the 2026-10-15 response, closed
 - `220914d` (2026-10-20) docs: the response's addendum gains the two follow-ups
 - `1475f38` (2026-10-20) docs: the phase 3 review and phase 4 handoff say LocalExecutor went
 - `b9c10ff` (2026-10-20) docs: the response records the last open items closed
