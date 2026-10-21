@@ -1,6 +1,6 @@
 # Maintainer attestation: Madagascar exposure, self-authored programs, ownership
 
-Updated 2026-10-09 13:16 MDT
+Updated 2026-10-20 22:04 MDT
 
 **Status: signed by Aaron Girard, 2026-09-25 20:40 MDT.** Drafted by the agent
 from the maintainer's rulings of 2026-09-25 in response to the
@@ -74,3 +74,21 @@ the code is Apache-2.0 (ADR 0067). Sect. 3's position is now the
 project's ruling. The copyright holder in the headers, "The gabbro
 authors", is the list in `AUTHORS`, and the hold "until counsel rules
 on ownership" is lifted. The text above is left as it was signed.
+
+## Addendum 2026-10-20 22:04 MDT
+
+The maintainer stated on 2026-10-20 that `MdetrendSpline.c`, one of
+the eleven WA DNR programs sect. 1 names, is Jeffrey Shragge's alone,
+as its byline says, and that he read it. Sect. 1 is corrected
+accordingly: ten of the eleven are programs of the maintainer's own,
+and the eleventh, a program of Shragge's against the Madagascar API,
+is an exception to its statement that he read no program other than
+his own in that window. It is not a reading of Madagascar's library,
+and sect. 2's ruling, which covers the maintainer's own programs
+only, does not clear it. Shragge is the co-maintainer (ADR 0005).
+`tools/detrend/` takes from the program only what
+`docs/specs/chain-tools-v1.md` records of it, what it does and the
+parameters the deliverable ran it with, and the audit rules the
+program C (`docs/design/cwp-cteam-audit.md`, the section of
+2026-10-20 13:27 MDT and its amendment of 2026-10-20 22:04 MDT).
+The text above is left as it was signed.

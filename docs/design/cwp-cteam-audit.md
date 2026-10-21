@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-10-20 13:27 MDT.**
+**Updated 2026-10-20 22:04 MDT.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -1207,6 +1207,17 @@ and `MdetrendSpline.c` is attributed to Shragge alone. If he confirms
 the two bylines and that both programs are his own work against the
 API, the date goes in the attested-author column; the verdict stands
 either way.
+
+*Amended 2026-10-20 22:04 MDT: "neither body was ever read" above
+is true of the sessions that wrote the spec and the tools, not of
+the maintainer. He stated on 2026-10-20 that `MdetrendSpline.c` is
+Shragge's alone and that he read it, as the attestation's sect. 1
+records of all eleven WA DNR programs
+(`docs/design/maintainer-attestation.md`, the addendum of 2026-10-20
+22:04 MDT). The verdict stands: what `tools/detrend/` takes from the
+program is the description and parameters the spec records, and C
+answers for the code, which did not cross. Shragge's confirmation of
+the byline is still the one step the paragraph above names.*
 
 ## The xcorr line, continued: the literature route and the target design
 
