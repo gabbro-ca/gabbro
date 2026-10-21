@@ -1,6 +1,6 @@
 # Phase 8 review: not yet closed
 
-Updated 2026-10-13 21:05 MDT
+Updated 2026-10-20 22:55 MDT
 
 **Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
 criterion be demonstrably met and that a human review it. Two of its
@@ -25,13 +25,23 @@ That review's sect. 10 is offered as material for the human review of
 sect. 7. Nothing else about the exit has changed: two clauses met, the
 testers' clause open.*
 
+*Refreshed 2026-10-20 22:55 MDT: the outside review of 2026-10-15 (Nicholas
+Dorogy; `docs/design/reviews/2026-10-15-outside-review-response.md`)
+ran the README to the plotted shot gather and reported that it works
+with no outside help. Its quick-start findings are fixed on `main`:
+a laptop datapath beside `/scratch` (N1), the empty file a refused
+redirect leaves (N2), which path prints which error message (N3), and
+what `--help` prints (N4). The counts in sects. 1, 3 and 5 are
+brought to the trees of 2026-10-20. The exit is unchanged: two clauses
+met, the testers' clause open.*
+
 ## 1. The exit, in three clauses
 
 | clause | verdict | evidence |
 |---|---|---|
 | a new user with no seismic background goes from a source checkout built with `make` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us (amended 2026-09-27; it read "from `pip install gabbro`") | **open** | sect. 2 |
-| every `[[example]]` in every `tool.toml` passes in ci | **met** | 137 in the core's 67 tools and 7 in gabbro-passive's 3, none failing; the core's ci step "every documented example runs and prints what it says" on each of its four platform legs (run 200 on 14aa54f, green), and gabbro-passive's `make examples` (run 32 on 555a738, green) |
-| the doc coverage gate is at 100% | **met** | `scripts/check_docs.py`: "67 tools documented: summary, description, usage, inputs, examples, every parameter", and the same for gabbro-passive's 3; ci's "every tool is documented" |
+| every `[[example]]` in every `tool.toml` passes in ci | **met** | 140 in the core's 68 tools and 9 in gabbro-passive's 4, none failing; the core's ci step "every documented example runs and prints what it says" on each of its four platform legs (run 39485612326 on `8608a8f`, green), and gabbro-passive's "the examples run" (run 39543078926 on `d4e86ae`, green) |
+| the doc coverage gate is at 100% | **met** | `scripts/check_docs.py`: "68 tools documented: summary, description, usage, inputs, examples, every parameter", and the same for gabbro-passive's 4; ci's "every tool is documented" |
 
 ## 2. The first clause
 
@@ -88,7 +98,11 @@ its block was run verbatim from a fresh clone.
 counts, what a tester is given (the repository and one instruction),
 the clock and its three milestones, what the observer records, and a
 run that needed the observer's help not counting. It holds no names.
-None has run yet.
+None has run under it yet. The outside review of 2026-10-15 reached
+the plotted gather unaided, but outside the protocol: it recorded no
+clock or milestones. Whether its reviewer meets sect. 1 of the
+protocol, and whether the run counts towards the three, are the
+maintainer's to rule.
 
 ## 3. What the phase produced
 
@@ -97,7 +111,7 @@ None has run yet.
 | five tutorials | `docs/tutorials/` | `make tutorials` runs every marked block in order, 389 checks on 2026-10-13 (385 when this was written); tutorial 3 against a stubbed scheduler in ci and against a real SLURM on Wendian (2026-09-27, e2a7016) |
 | the guide | `docs/guide/`: the data model, axis ordering, the rebuild model and `gb why`, resources and executors, provenance and `gb repro` | the same runner; axis ordering is taught in tutorial 1, on the data-model page and on its own page, and for the C loop order in tutorial 4 |
 | the migration guide | `docs/migrating/from-madagascar.md` | written from `PLAN.md` sect. 5.4's names and our own examples only, linking to ahay.org for anything about the other package; its table maps 52 names |
-| at least ten reproducible examples, nightly | `examples/` (10) and gabbro-passive's `examples/` (3, wa_dnr the first) | `scripts/test_examples.py --flows`: each runs, passes its own `check.py`, and reproduces bit for bit under `gb repro`; on every push, and nightly in both repositories, whose first nightly runs on 2026-09-27 were green |
+| at least ten reproducible examples, nightly | `examples/` (10) and gabbro-passive's `examples/` (4, wa_dnr the first) | `scripts/test_examples.py --flows`: each runs, passes its own `check.py`, and reproduces bit for bit under `gb repro`; on every push, and nightly in both repositories, whose first nightly runs on 2026-09-27 were green |
 | ADRs backfilled for phases 0 to 7 | `docs/adr/0022` to `0065`, from `docs/adr/backfill-2026-09-26.md` | the inventory states for every decision found the ADR that records it or why none does; ADR 0066 records a D item ruled since |
 | a paper draft | `docs/paper/`, the JOSS form | a draft for the maintainers; the maintainer's Seismica report is written outside the repository |
 
@@ -136,6 +150,10 @@ rulings 33 and 34 (ADR 0066).
   *By 2026-10-13 21:05 MDT: 17 nights in each repository since 2026-09-27, 16
   green in each; the core's of 2026-10-01 failed and gabbro-passive's
   of 2026-10-07 did not finish.*
+  *By 2026-10-20 22:55 MDT: 24 nights in each repository. The core's 22 are
+  green; its failures are 2026-10-01 and 2026-10-15, the second the
+  macOS runner unable to reach PyPI to install numpy. gabbro-passive's
+  23 are green; the one of 2026-10-07 never finished.*
 - The rehearsal of sect. 2.2 is an agent on a container, which says
   the path runs and nothing about how long a person takes to read it.
 - `PLAN.md` sect. 7.5.5 ends with "every doc page carries a 'last
