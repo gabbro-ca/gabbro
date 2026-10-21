@@ -89,6 +89,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `220914d` (2026-10-20) docs: the response's addendum gains the two follow-ups
+- `1475f38` (2026-10-20) docs: the phase 3 review and phase 4 handoff say LocalExecutor went
+- `b9c10ff` (2026-10-20) docs: the response records the last open items closed
+- `31c4448` (2026-10-20) docs: the attestation's addendum on MdetrendSpline.c, and the audit's
+- `4761de4` (2026-10-20) docs: pyvista-assessment's axis-1 label cites gabbro's own specs
+- `1f524a9` (2026-10-20) docs: the records that name LocalExecutor, and the G6 row, say what changed
 - `8e84532` (2026-10-20) Merge review-2026-10-15: the response to the outside review of 2026-10-15 and the open items closed
 - `5c1da83` (2026-10-20) docs: the response records the first six open items closed
 - `70e5e3a` (2026-10-20) attr: the variance accumulates in one pass by Welford's update

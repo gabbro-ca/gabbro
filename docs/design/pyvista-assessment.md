@@ -1,6 +1,6 @@
 # PyVista for Gabbro: A 2026 Assessment and Incorporation Plan
 
-Updated 2026-10-20 13:25 MDT
+Updated 2026-10-20 19:35 MDT
 
 ## TL;DR
 - **PyVista (MIT-licensed, NumFOCUS-affiliated, latest stable 0.49.0 released Sep 8, 2026, built on VTK 9.5) is the right 3D viewer to target for gabbro**, but it must stay an *optional extra* (never a core dependency) because gabbro's core is a hard numpy-only constraint and PyVista pulls in VTK.
@@ -40,7 +40,7 @@ PyVista describes itself as "the foundational Python library for 3D visualizatio
 - **dtype/endianness**: VTK handles float32, float64, and integer types. RSF `native_float` is float32 in machine byte order → pass straight through (keep float32 to save memory). RSF `xdr_*` forms are big-endian (XDR); **byteswap to native before handing to VTK**. VTK has no complex dtype; split complex data into separate real arrays (see §3).
 
 ### 3. Mapping an RSF hypercube to ImageData
-**Axis assignment.** RSF axis 1 varies fastest (default `label1=Time`, `unit1=s`); gabbro's `f.array` is numpy order = slowest-axis-first, i.e. shape `(…, n3, n2, n1)`. VTK `ImageData` is x-fastest. So the natural, transpose-free mapping is:
+**Axis assignment.** RSF axis 1 varies fastest (`docs/specs/rsf-v1.md`, which gives no default label or unit; gabbro's SEG-Y reader writes `label1="Time"`, `unit1="s"` for time data, `docs/specs/segy-v1.md`); gabbro's `f.array` is numpy order = slowest-axis-first, i.e. shape `(…, n3, n2, n1)`. VTK `ImageData` is x-fastest. So the natural, transpose-free mapping is:
 
 | RSF | VTK ImageData |
 |---|---|
@@ -49,6 +49,8 @@ PyVista describes itself as "the foundational Python library for 3D visualizatio
 | axis 3 (n3, o3, d3) | z |
 
 Set `dimensions=(n1,n2,n3)`, `spacing=(d1,d2,d3)`, `origin=(o1,o2,o3)`.
+
+(Corrected 2026-10-20 19:35 MDT: the axis-assignment sentence gave RSF's default axis-1 label and unit as `label1=Time`, `unit1=s`, with no source. gabbro's own specification gives no default, so the sentence now cites it and the SEG-Y reader's labels instead. See `PROVENANCE.md`.)
 
 **The flattening shortcut.** VTK wants a Fortran-order (i1 fastest) flat buffer over `(n1,n2,n3)`. The on-disk RSF binary already stores i1 fastest, so it is *already* in that order. Equivalently, gabbro's C-contiguous `(n3,n2,n1)` numpy view raveled in default C order yields the identical buffer. Net result: `grid.point_data['amp'] = np.ascontiguousarray(f.array).ravel()`: no transpose, one copy.
 

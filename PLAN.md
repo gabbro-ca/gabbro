@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-10-13 22:17 MDT
+Updated 2026-10-20 19:35 MDT
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -652,6 +652,8 @@ Implementations:
 - **`SrunExecutor`**: the driver runs inside an existing allocation (`salloc`/`sbatch` wrapping `gb run`) and dispatches steps via `srun --exclusive -n1 -c<cpus>`. Lower latency, better for many short tasks. Requires the driver to stay alive.
 - **`SlurmArrayExecutor`**: for `f.map()` over N shot gathers, emits a single `sbatch --array=0-N%K` with the task index selecting the shot. **Critical for real seismic work**, where N is commonly 10^3 to 10^4 and one `sbatch` per shot will get you banned by your sysadmin.
 - **`ParslExecutor`**: wraps Parsl for sites with Flux, PBS, LSF, or Cobalt, and for multi-site.
+
+*Amended 2026-10-20 19:35 MDT: `LocalExecutor`, here and in phase 3's list below, was removed on 2026-10-20 (`a4d9285`, the outside review of 2026-10-15, N8), since nothing in the package ran it. The local pool is the cli's `DispatchExecutor` (`python/gabbro/flow/cli.py`), which takes `gb run --jobs N` and admits by the cpu and gpu budgets (ADR 0020, `docs/design/gpu-device-story.md`).*
 
 SLURM specifics the agent must handle:
 

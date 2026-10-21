@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-10-20 13:31 MDT
+Updated 2026-10-20 19:35 MDT
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -669,8 +669,8 @@ have their line here too.
              question (PyPI and release pages, the PyVista README,
              community threads), filed as a design document in
              cdb671f on 2026-09-08.
-- consulted: 2026-09-08 (the summary); corrected 2026-10-20 11:06 MDT
-             and 2026-10-20 13:25 MDT
+- consulted: 2026-09-08 (the summary); corrected 2026-10-20 11:06 MDT,
+             2026-10-20 13:25 MDT and 2026-10-20 19:35 MDT
 - by:        aaronjgirard, through a web-research tool; corrected
              through an agentic session
 - what:      its sect. 9 said that no Madagascar program converts RSF
@@ -698,7 +698,11 @@ have their line here too.
              quotations of Madagascar's description of the RSF
              format, and sect. 2's quotation of the format's
              self-description. The TL;DR and sect. 9 now name
-             `docs/specs/rsf-v1.md` as the exporter's source.
+             `docs/specs/rsf-v1.md` as the exporter's source. The
+             third (2026-10-20 19:35 MDT) replaced sect. 3's unsourced default
+             axis-1 label and unit (`label1=Time`, `unit1=s`) with
+             `docs/specs/rsf-v1.md`, which gives no default, and the
+             SEG-Y reader's labels (`docs/specs/segy-v1.md`).
 - copied?:   no.
 
 ### tools/attr/ (the variance in one pass, 2026-10-20 13:31 MDT)
