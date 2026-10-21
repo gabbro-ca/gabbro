@@ -2,7 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-09-18 21:30 MDT (proposed), 2026-09-25 12:39 MDT (accepted)
-**Updated:** 2026-09-26 11:14 MDT
+**Updated:** 2026-10-20 19:35 MDT
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.5 (`LocalExecutor`, `Resources`),
 ADR 0012 (the srun budget), ADR 0018 (the thread count), ADR 0019
@@ -49,6 +49,12 @@ wrong on the next machine.
   (`--exclusive`, no `--cpus-per-task`) and its worker sets the
   thread count from the node it finds itself on (`node_cpus()`).
   `Resources` stays out of the task key, as before.
+
+*Amended 2026-10-20 19:35 MDT: `LocalExecutor`, named above and in the Related
+line, was removed on 2026-10-20 (`a4d9285`, the outside review of
+2026-10-15, N8), since nothing in the package ran it; the cli's
+`DispatchExecutor` is the local pool and keeps the default this
+decision gives it.*
 
 ## Consequences
 

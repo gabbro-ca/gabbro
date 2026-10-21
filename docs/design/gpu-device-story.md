@@ -1,5 +1,7 @@
 # The device story: gpu tools in the registry and the pool
 
+Updated 2026-10-20 19:35 MDT
+
 **Status:** spec, written 2026-09-14 at phase 7 open, before any
 kernel code exists, per the spec-before-code rule and the phase 7
 handoff's step 1. **Implemented 2026-09-14, same day**: the
@@ -15,6 +17,13 @@ lands with the first device-capable tool, as sect. 3 says. It implements the mai
 directive of 2026-09-13 (recorded in the handoff's standing
 rulings): a GPU tool runs on any machine with a card through the
 local pool, never assumes SLURM, and never falls back silently.
+
+*Amended 2026-10-20 19:35 MDT: `LocalExecutor`, named above and in sect. 2, was
+removed on 2026-10-20 (`a4d9285`, the outside review of 2026-10-15,
+N8). The cli's `DispatchExecutor` (`python/gabbro/flow/cli.py`) is
+the local pool and carries the gpu budget and leases sect. 2
+describes; its capacity is `DispatchExecutor(flow, jobs=None,
+gpus=None)` with the same meaning of `None`.*
 
 Two halves, both core changes that land before the first kernel:
 what a device-capable tool declares in `tool.toml`, and how the

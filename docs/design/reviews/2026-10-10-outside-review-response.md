@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-10
 
-Updated 2026-10-13 08:41 MDT
+Updated 2026-10-20 19:35 MDT
 
 The review of 2026-10-10 (prepared for the maintainer as
 `gabbro-review-2026-10-10/gabbro-review-report.pdf`, off-repo, with its
@@ -158,7 +158,7 @@ points at sect. 5.
 | G2 | fixed | sibling `9bd495f` | `allow-direct-references`; `pip install -e .` succeeds; the package is described as a stub whose binaries come from `make` |
 | G3 | fixed | sibling `9e47113` | a device with no masters in a batch is skipped; `GB_XCORR_CUDA_CAP` lets the agreement test run the two-batch, two-card cells, which it now does |
 | G5, C6 | fixed | sibling `4ab6d05`; core `f3c5a4b` | the dated exception paragraphs in both CONTRIBUTING files with the counts (core 39 of 951 unsigned and 10 AI trailers; sibling 7 of 118 and 5; all the maintainer's, all before the ruling of 2026-09-26) |
-| G6 | fixed | sibling `32787e3` | `hvsr_finish` returns an error on an allocation failure and both backends propagate it; a forced-failure flag proves it |
+| G6 | fixed | sibling `32787e3` | `hvsr_finish` returns an error on an allocation failure and both backends propagate it; a forced-failure flag proved it (amended 2026-10-20 19:35 MDT: sibling `5531961` removed the flag on 2026-10-20, the outside review of 2026-10-15, N12, since no build file or gate set it; `32787e3` keeps it in history) |
 | G7, D3 | fixed | sibling `7dc9139` | a Building section with the five commands; `make` without `CORE=` says "set CORE=<core checkout>" |
 | G8 | fixed | sibling `9e47113` | the rms curve is reduced in a fixed order; two runs on one card are byte-identical, and the test holds it |
 | G9 | fixed | sibling `9e47113` | the window batch is the shape alone; the one device-dependent fallback is recorded in the header as `xcorr_cuda_wbatch` and compared on a rerun; the mem= refusal and the key are kept on the maintainer's ruling of 2026-10-12 (sect. 5a); on a 39 GB shape on V100s the new code is as fast as the old and writes the same bytes (sect. 8) |

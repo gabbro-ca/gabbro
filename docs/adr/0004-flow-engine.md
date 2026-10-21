@@ -14,6 +14,11 @@
 > of code. This document is kept unedited because the record should
 > show what was believed and why it was wrong. Read ADR 0008 for the
 > reasoning that is actually load-bearing.
+>
+> *Amended 2026-10-20 19:35 MDT: `LocalExecutor`, listed below, was removed on
+> 2026-10-20 (`a4d9285`, the outside review of 2026-10-15, N8); the
+> cli's `DispatchExecutor` is the local pool. The body is left as it
+> was.*
 
 ## Context
 
