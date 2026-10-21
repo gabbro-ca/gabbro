@@ -89,6 +89,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `220914d` (2026-10-20) docs: the response's addendum gains the two follow-ups
+- `1475f38` (2026-10-20) docs: the phase 3 review and phase 4 handoff say LocalExecutor went
 - `b9c10ff` (2026-10-20) docs: the response records the last open items closed
 - `31c4448` (2026-10-20) docs: the attestation's addendum on MdetrendSpline.c, and the audit's
 - `4761de4` (2026-10-20) docs: pyvista-assessment's axis-1 label cites gabbro's own specs
