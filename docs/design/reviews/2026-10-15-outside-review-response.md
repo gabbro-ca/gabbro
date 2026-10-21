@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-15
 
-Updated 2026-10-20 22:05 MDT
+Updated 2026-10-20 22:13 MDT
 
 Nicholas Dorogy reviewed both repositories by hand on 2026-10-15
 (delivered to the maintainer as `gabbro-review-findings.md`,
@@ -203,7 +203,7 @@ open.
 ### Addendum 2026-10-20 22:05 MDT: the last three items, closed
 
 Aaron Girard asked on 2026-10-20 for the open items to be closed. The
-last two rows were found while closing the first six.
+last four rows were found while closing.
 
 | item | what was done | where |
 |---|---|---|
@@ -212,6 +212,8 @@ last two rows were found while closing the first six.
 | the G6 row of the 2026-10-10 response | the row says the forced-failure flag went in sibling `5531961` and stays in `32787e3`'s history | `1f524a9` |
 | `pyvista-assessment.md` sect. 3 | the unsourced default `label1=Time`, `unit1=s` is replaced by `docs/specs/rsf-v1.md`, which gives no default, and the SEG-Y reader's labels; `PROVENANCE.md` logs the third correction | `4761de4` |
 | the attestation and `MdetrendSpline.c` | sect. 1 counted all eleven WA DNR programs as the maintainer's own; he stated that `MdetrendSpline.c` is Jeffrey Shragge's alone and that he read it, and a dated addendum corrects sect. 1, the signed text untouched; the audit's ruling says its "never read" is the writing sessions', and the verdict C stands | `31c4448` |
+| the phase 3 review and the phase 4 handoff | both name `LocalExecutor`; each carries a dated amendment like the records above (2026-10-20 22:13 MDT) | `1475f38` |
+| arraybeam's progress line | a zeroed panel or source map left the loop before the line advanced, so a run with any never reached its total; both backends now count it, and the test holds it on the cpu and on a V100 (Wendian job 2865734, 160 checks, 0 failed) | sibling `d3db1a8` |
 
 Nothing from sect. 6 stays open. Shragge's confirmation of the two
 bylines remains optional, as the audit says.
