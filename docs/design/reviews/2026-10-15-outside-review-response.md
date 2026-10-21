@@ -1,6 +1,6 @@
 # Response to the outside review of 2026-10-15
 
-Updated 2026-10-20 13:33 MDT
+Updated 2026-10-20 22:05 MDT
 
 Nicholas Dorogy reviewed both repositories by hand on 2026-10-15
 (delivered to the maintainer as `gabbro-review-findings.md`,
@@ -199,6 +199,22 @@ closed, the choice left to the agent where an item asked for a ruling.
 The last three items (arraybeam's silent zeroed map, the records that
 name `LocalExecutor`, and the G6 row of the 2026-10-10 response) stay
 open.
+
+### Addendum 2026-10-20 22:05 MDT: the last three items, closed
+
+Aaron Girard asked on 2026-10-20 for the open items to be closed. The
+last two rows were found while closing the first six.
+
+| item | what was done | where |
+|---|---|---|
+| arraybeam's zeroed source map | both backends count a group's source map written as zeros for too few live receivers or no entering pair, and stderr reports these maps on a line of their own; the spec and the `nmin=` doc state it, and a test holds it on the cpu and on a V100 (Wendian job 2860383, 158 checks, 0 failed) | sibling `5f872de` |
+| the records that name `LocalExecutor` | `PLAN.md` sect. 6.5, ADR 0004's banner, ADR 0020 and `docs/design/gpu-device-story.md` carry a dated amendment naming `a4d9285` and the cli's `DispatchExecutor`; the bodies stay as records of their day | `1f524a9` |
+| the G6 row of the 2026-10-10 response | the row says the forced-failure flag went in sibling `5531961` and stays in `32787e3`'s history | `1f524a9` |
+| `pyvista-assessment.md` sect. 3 | the unsourced default `label1=Time`, `unit1=s` is replaced by `docs/specs/rsf-v1.md`, which gives no default, and the SEG-Y reader's labels; `PROVENANCE.md` logs the third correction | `4761de4` |
+| the attestation and `MdetrendSpline.c` | sect. 1 counted all eleven WA DNR programs as the maintainer's own; he stated that `MdetrendSpline.c` is Jeffrey Shragge's alone and that he read it, and a dated addendum corrects sect. 1, the signed text untouched; the audit's ruling says its "never read" is the writing sessions', and the verdict C stands | `31c4448` |
+
+Nothing from sect. 6 stays open. Shragge's confirmation of the two
+bylines remains optional, as the audit says.
 
 ## 7. The gate on the branch
 
