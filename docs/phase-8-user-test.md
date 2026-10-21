@@ -1,6 +1,6 @@
 # Phase 8 exit: the protocol for the three testers
 
-Updated 2026-09-27 13:55 MDT
+Updated 2026-10-20 23:04 MDT
 
 This file is the protocol for the one part of phase 8's exit that an
 agent cannot do, and the sheet its results are written on. `PLAN.md`
@@ -66,9 +66,16 @@ judged on the commit it used.
 
 | tester | date | platform | commit | build | first `gb run` | figure | stops and questions | verdict |
 |---|---|---|---|---|---|---|---|---|
-| T1 | | | | | | | | |
+| T1 | 2026-10-15 | macOS 27.0, arm64 (Apple silicon), python 3.12.15 | `a4ef5ca` | `make` in about 19 s; minutes from the start not recorded | reached; minutes not recorded | `shot.png`, both panels, correct; minutes not recorded | one stop: the README's `/scratch` datapath failed at the first named output on macOS (`spike: cannot create directory '/scratch'`), passed unaided; fixed as N1 in `47c28df`. Questions: none recorded (no observer) | unaided, yes; within 20 minutes, not recorded; counted by the maintainer's ruling of 2026-10-20 |
 | T2 | | | | | | | | |
 | T3 | | | | | | | | |
+
+*Ruled 2026-10-20 23:04 MDT, the maintainer: T1 is the outside review of
+2026-10-15 (`docs/design/reviews/2026-10-15-outside-review-response.md`).
+It ran outside sects. 2 and 3, from a review brief instead of the one
+instruction, with no observer and no clock, so its row holds what the
+review reported and leaves the minutes unrecorded. Its one stop is
+fixed, so T2 runs on a commit at or after `47c28df`.*
 
 ## 6. A rehearsal, which is not a tester
 
