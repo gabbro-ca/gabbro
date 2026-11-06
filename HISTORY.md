@@ -91,6 +91,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d1a72a3` (2026-11-06) tests: test_interchange fails a stale DASCore fixture and checks its epoch exactly
 - `ecd7338` (2026-11-06) Merge dascore-fixtures: the DASCore fixture regenerated from dev after the writer fixes
 - `b5167cc` (2026-11-06) tests: DASCore fixture regenerated from dev after the writer fixes
 - `5aa265b` (2026-11-06) docs: phase 8 closed, phase 10 and 11 opened, counsel's review no longer a gate
