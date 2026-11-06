@@ -1,0 +1,5 @@
+in:
+    in="s1d.rsf@"
+    esize=2 type=short form=native 
+    n1=9           d1=1           o1=0          label1="Channel" 
+	9 elements 18 bytes
