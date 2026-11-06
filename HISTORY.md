@@ -91,6 +91,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b5167cc` (2026-11-06) tests: DASCore fixture regenerated from dev after the writer fixes
 - `5aa265b` (2026-11-06) docs: phase 8 closed, phase 10 and 11 opened, counsel's review no longer a gate
 - `681e954` (2026-11-05) Merge dascore-interop: DASCore interop at the file level, native_double and native_short, epoch<i> and coord<i>
 - `1a9e0e2` (2026-11-05) tests: test_interchange --fixtures reads a fresh fixture directory
