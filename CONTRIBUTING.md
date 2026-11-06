@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-06 13:59 MST
+Updated 2026-11-06 14:01 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -222,6 +222,10 @@ not always apply.
       `docs/design/dependency-policy.md` with SPDX and a one-line
       justification. GPL, AGPL, and LGPL are auto-rejected.
 - [ ] The prior-Madagascar declaration above is in the PR body.
+- [ ] A change to the public surface (the command line, the python
+      API, the C library, or a file format) follows
+      `docs/versioning.md`: what it needs of the next version
+      number, and a release of warning before anything is removed.
 - [ ] CI is green.
 
 ### 4a. Running the examples in place

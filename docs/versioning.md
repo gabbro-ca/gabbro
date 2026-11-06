@@ -1,0 +1,164 @@
+# Versioning
+
+Updated 2026-11-06 14:01 MST
+
+What a gabbro release promises, and what each part of its version
+number says about the release before it. From 1.0.0 on, gabbro
+follows Semantic Versioning 2.0.0 (<https://semver.org>): a version
+is MAJOR.MINOR.PATCH, and the public surface of sect. 2 changes only
+as sect. 3 allows. A 0.x release promises nothing.
+
+Ruled by the maintainer on 2026-11-06 (one version number, the core
+only, and the recommendations of the phase 10 plan); this page is the
+statement, and `docs/phase-10-handoff.md` sect. 3.1 item 1 the brief.
+
+## 1. One number
+
+One version numbers the `gb` command line, the `gabbro` python
+package and `libgb` together. It is `GB_VERSION` in
+`src/cli/gbcli.h`; `CMakeLists.txt` and `python/gabbro/__init__.py`
+carry copies, and `scripts/check_version.py` fails ci when a copy
+drifts. `gb --version` and `gabbro.__version__` print it. Where
+`libgb` is built as a shared library (the cmake build), its soname
+carries the major, as `src/libgb/CMakeLists.txt` sets it.
+
+The formats keep numbers of their own: the tool schema
+`gabbro.tool/1`, the provenance sidecar `gabbro.prov/1`, and the RSF
+conventions of `docs/specs/rsf-v1.md`. A change that would give one of
+them a new number (`gabbro.tool/2`, `gabbro.prov/2`) is a gabbro
+major.
+
+## 2. The public surface
+
+Four surfaces are covered. Anything not named here is not (sect. 7).
+
+### 2.1 The command line
+
+- The tools in the registry (`gb list`), and for each one what its
+  `tool.toml` declares: its name, its parameters (name, type,
+  default), and the inputs it takes. `--describe` prints the same,
+  in the form `docs/specs/gabbro-tool-1.md` specifies.
+- The parameters every tool takes, declared once in
+  `src/cli/universal.toml` (`input=`, `output=`, `--help`,
+  `--version`, `--describe` and the rest).
+- The `gb` verbs and their arguments: `list`, `doc`, `find`, and the
+  flow verbs `plan`, `why`, `run`, `clean`, `status`, `cancel`,
+  `resources`, `lineage`, `orphans` and `repro`.
+- Whether a call succeeds or fails, as its exit status reports it.
+
+### 2.2 The python API
+
+- `gabbro`: the names in its `__all__` (`open`, `create`, `Axis`,
+  `RsfError`, `__version__`).
+- `gabbro.io`: the modules in its `__all__`, and in each the names the
+  python API page documents (`docs/api/python.md`).
+- `gabbro.flow`: the names in its `__all__`.
+- `gabbro.plot`: `grey`, `wiggle` and `graph`.
+- `gabbro.tools`: one function per registry tool, generated from its
+  `tool.toml`, so it changes exactly when the tool's command line
+  does (sect. 2.1).
+
+A covered name keeps existing and its call keeps working: its
+positional parameters keep their order, its keyword parameters keep
+their names, and what it returns keeps its type.
+
+### 2.3 The C library
+
+The functions, types and constants that `libgb`'s public headers
+declare, `<gb/error.h>` and `<gb/file.h>` (`docs/api/c.md` prints
+them). Within a major, a program compiled against 1.x builds against
+any later 1.y unchanged (the API), and one linked against the shared
+library runs against any later 1.y (the ABI). The exported-symbol
+list, the version macro and the statement of which structs are
+opaque are phase 10's next item (`docs/phase-10-handoff.md`
+sect. 3.1 item 2); until that gate lands, the two headers are the
+statement.
+
+### 2.4 The file formats
+
+- **RSF**, as `docs/specs/rsf-v1.md` specifies it: what gabbro writes
+  stays readable by a reader written from that document, and what
+  gabbro read it keeps reading.
+- **The interchange conventions** of `rsf-v1.md` (the section of that
+  name: the two added data formats, `epoch<i>`, `coord<i>`, and the
+  metadata of another program). DASCore reads and writes them from
+  that section alone, so within 1.x they only grow: a key or a format
+  may be added, none is removed or given a new meaning. A change that
+  would break a reader written from `rsf-v1.md` is a major.
+- **The provenance sidecar** (`.prov.json`), as
+  `docs/specs/gabbro-prov-1.md` specifies it, and **the tool schema**,
+  as `docs/specs/gabbro-tool-1.md` does: a release may add a field,
+  never remove or retype one. Anything more is a new schema number,
+  and so a major (sect. 1).
+
+## 3. What each number means
+
+| | patch | minor | major |
+|---|---|---|---|
+| command line | fixes | a new tool, verb or parameter; a new optional input | a tool, verb or parameter removed or renamed; a parameter's type or default changed |
+| python | fixes | a new name; a new keyword parameter with a default that keeps the old behaviour | a covered name removed or renamed; a parameter removed, renamed or reordered; a return type changed |
+| C | fixes | a new function, type or constant | a symbol removed; a signature changed; the layout of a struct that is not opaque changed |
+| formats | fixes | a new key, field or data format | a key, field or format removed or given a new meaning; a schema number bumped |
+| results | a fix that brings a tool's output to its documented behaviour (sect. 4) | | a deliberate change to a default, or to what a tool computes |
+| cached results | | an `ENGINE_VERSION` bump (sect. 5) | |
+| deprecations | | a warning added (sect. 6) | the deprecated name removed |
+| python versions | | one dropped, on the schedule of sect. 7 | |
+| platforms | | one added | one of ADR 0007's dropped |
+
+A release takes the highest number any of its changes needs.
+
+## 4. Results
+
+A tool's output is not promised bit-identical from release to release:
+compilers, platforms and the order of a sum all move the last bits
+(`PLAN.md` sect. 5.5, numerical parity and not bit parity). What is
+promised is what the tool's manual says it computes, held to an
+independent reference in the test suite.
+
+- A bug fix that brings a tool's output to its documented behaviour is
+  a patch, even when the numbers move, and `HISTORY.md` records it.
+- A deliberate change to a default, or to what a tool computes, is a
+  major, even when it is an improvement.
+
+## 5. Cached results
+
+`ENGINE_VERSION` (`python/gabbro/flow/keys.py`) is part of every task
+key the flow engine computes. Raising it makes every cached result
+miss, so every task reruns once; no result is ever wrong because of
+it. It may be raised in a minor release, and the release notes say so,
+since the first run after an upgrade then takes as long as the first
+run ever did.
+
+## 6. Deprecation
+
+Nothing on the public surface is removed without a release of warning.
+
+1. A deprecation lands in a minor release, and warns where it is
+   used: a python `DeprecationWarning`, a line on stderr from the
+   tool, or a comment in the C header. The warning names the
+   replacement, if there is one.
+2. `HISTORY.md` records the deprecation, and the release notes carry
+   it.
+3. The deprecated name is removed only at the next major, and only
+   when at least one released minor has carried the warning.
+
+## 7. Not covered
+
+- **Text meant for people**: the wording of `--help`, `gb list`,
+  `gb doc`, the manuals and the error messages, and how a plot looks.
+  A script that parses any of them should read `--describe` or the
+  exit status instead.
+- **Python names not listed in sect. 2.2**: any name with a leading
+  underscore, and any module not named there, `gabbro.passive` among
+  them (the python half of the passive tools, which are reached
+  through their command lines).
+- **The other repositories.** This page covers the core.
+  `gabbro-passive` and the phase 11 siblings adopt it by reference
+  when they reach their own 1.0.
+- **Python versions.** gabbro follows the scientific python community's
+  support window (SPEC 0, <https://scientific-python.org/specs/spec-0000/>):
+  a python version may be dropped in a minor release once that window
+  has passed it.
+- **Platforms beyond ADR 0007's three** (`manylinux_2_28` x86-64 and
+  aarch64, macOS arm64). Building elsewhere may work and is not
+  promised; dropping one of the three needs a major.
