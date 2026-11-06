@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -291,6 +291,66 @@ static void check_uchars(void)
     CHECK_INT(gb_esize(f), 1);
     CHECK_INT(gb_read_uchars(f, got, NELEM, &e), NELEM);
     CHECK(memcmp(got, src, sizeof got) == 0);
+    CHECK_INT(gb_close(f, &e), 0);
+}
+
+/* native_double and native_short: exact round trips, the names and
+ * widths the header states, and a typed call of the wrong width
+ * refused (docs/specs/rsf-v1.md, interchange conventions). */
+static void check_doubles_and_shorts(void)
+{
+    const char *dpath = scratch("doubles.rsf");
+    const char *spath = scratch("shorts.rsf");
+    gb_error    e;
+    gb_file    *f;
+    double      dsrc[NELEM];
+    double      dgot[NELEM];
+    int16_t     ssrc[NELEM];
+    int16_t     sgot[NELEM];
+    float       x;
+    int         i;
+
+    gb_error_clear(&e);
+    for (i = 0; i < NELEM; i++) {
+        dsrc[i] = 1505692800.0 + (double)i * 1.0e-7;
+        ssrc[i] = (int16_t)((i - 12) * 1000);
+    }
+
+    f = gb_open_write(dpath, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_format_set(f, GB_NATIVE_DOUBLE, &e), 0);
+    CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+    CHECK_INT(gb_write_doubles(f, dsrc, NELEM, &e), NELEM);
+    CHECK_INT(gb_close(f, &e), 0);
+
+    f = gb_open_read(dpath, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_esize(f), 8);
+    CHECK(strcmp(gb_format_name(gb_format_get(f)), "native_double") == 0);
+    CHECK_INT(gb_read_floats(f, &x, 1, &e), -1);
+    CHECK_INT(e.code, GB_E_FORMAT);
+    gb_error_clear(&e);
+    CHECK_INT(gb_read_doubles(f, dgot, NELEM, &e), NELEM);
+    CHECK(memcmp(dgot, dsrc, sizeof dgot) == 0);
+    CHECK_INT(gb_close(f, &e), 0);
+
+    f = gb_open_write(spath, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_format_set(f, GB_NATIVE_SHORT, &e), 0);
+    CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
+    CHECK_INT(gb_write_shorts(f, ssrc, NELEM, &e), NELEM);
+    CHECK_INT(gb_close(f, &e), 0);
+
+    f = gb_open_read(spath, &e);
+    CHECK_NOT_NULL(f);
+    if (f == NULL) return;
+    CHECK_INT(gb_esize(f), 2);
+    CHECK(gb_format_parse("native_short") == GB_NATIVE_SHORT);
+    CHECK_INT(gb_read_shorts(f, sgot, NELEM, &e), NELEM);
+    CHECK(memcmp(sgot, ssrc, sizeof sgot) == 0);
     CHECK_INT(gb_close(f, &e), 0);
 }
 
@@ -1712,6 +1772,7 @@ int main(int argc, char **argv)
     check_inline_binary(src);
     check_ints();
     check_uchars();
+    check_doubles_and_shorts();
     check_complex();
     check_seek_and_raw(src);
     check_shape_wins();

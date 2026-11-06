@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -62,6 +63,9 @@ path = [
     "meta/modulefile.in",
     "spikes/flow_doit/runinfo/**",
     "tests/io/golden/**",
+    "tests/io/dascore/*.rsf",
+    "tests/io/dascore/*.rsf@",
+    "tests/io/dascore/MANIFEST.json",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -40,7 +40,9 @@ typedef enum {
     GB_NATIVE_INT     = 3,      /* host-order int32                     */
     GB_NATIVE_UCHAR   = 4,      /* raw bytes                            */
     GB_ASCII_FLOAT    = 5,      /* whitespace-separated decimal text    */
-    GB_XDR_FLOAT      = 6       /* big-endian ieee754 binary32          */
+    GB_XDR_FLOAT      = 6,      /* big-endian ieee754 binary32          */
+    GB_NATIVE_DOUBLE  = 7,      /* host-order ieee754 binary64          */
+    GB_NATIVE_SHORT   = 8       /* host-order int16                     */
 } gb_format;
 
 typedef enum {
@@ -220,7 +222,8 @@ int64_t gb_binary_bytes(const gb_file *f);
 /* n counts elements, not bytes. the typed calls require the file's
  * data_format to have the matching natural element type: floats for
  * native_float, xdr_float, and ascii_float; ints for native_int; uchars
- * for native_uchar; complex for native_complex. otherwise the call
+ * for native_uchar; complex for native_complex; doubles for
+ * native_double; shorts for native_short. otherwise the call
  * fails with GB_E_FORMAT and the caller converts explicitly.
  * short counts at end-of-binary are returned, not treated as errors. */
 
@@ -228,11 +231,15 @@ ssize_t gb_read_floats  (gb_file *f, float      *buf, size_t n, gb_error *err);
 ssize_t gb_read_ints    (gb_file *f, int32_t    *buf, size_t n, gb_error *err);
 ssize_t gb_read_uchars  (gb_file *f, uint8_t    *buf, size_t n, gb_error *err);
 ssize_t gb_read_complex (gb_file *f, gb_complex *buf, size_t n, gb_error *err);
+ssize_t gb_read_doubles (gb_file *f, double     *buf, size_t n, gb_error *err);
+ssize_t gb_read_shorts  (gb_file *f, int16_t    *buf, size_t n, gb_error *err);
 
 ssize_t gb_write_floats (gb_file *f, const float      *buf, size_t n, gb_error *err);
 ssize_t gb_write_ints   (gb_file *f, const int32_t    *buf, size_t n, gb_error *err);
 ssize_t gb_write_uchars (gb_file *f, const uint8_t    *buf, size_t n, gb_error *err);
 ssize_t gb_write_complex(gb_file *f, const gb_complex *buf, size_t n, gb_error *err);
+ssize_t gb_write_doubles(gb_file *f, const double     *buf, size_t n, gb_error *err);
+ssize_t gb_write_shorts (gb_file *f, const int16_t    *buf, size_t n, gb_error *err);
 
 /* uninterpreted binary bytes, for tools that copy rather than compute.
  * not available for ascii_float, whose binary has no fixed element

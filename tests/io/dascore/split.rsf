@@ -1,0 +1,16 @@
+DASCORE 0.1.24.dev563+g5a9c18399   2026-11-05 21:31:34.118379 
+
+data_format="native_float"
+esize=4
+n1=6
+o1=10.0
+d1=2.0
+label1="distance"
+unit1="m"
+n2=50
+o2=0.0
+starttime=1709294400.1234567
+d2=0.004
+label2="time"
+unit2="s"
+in="split_data.rsf@"

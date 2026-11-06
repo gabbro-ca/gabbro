@@ -1,15 +1,19 @@
 # Ecosystem interop: DASCore, obspy, seispy
 
+Updated 2026-11-05 21:18 MST
+
 Assessment of how gabbro sits relative to the Python seismology
 ecosystem. Written 2026-09-04 ahead of Phase 5 (converters, Store ABC,
 SEG-Y). Companion to `dependency-policy.md`.
 
-## DASCore (dascore.org, BSD-3)
+## DASCore (dascore.org, MIT)
 
 Verdict: favorable, likely a help going forward. Core object is the
 `Patch`: an N-D numpy array plus a coordinate dict and validated attrs,
 inspired by xarray's `DataArray`. Container type is the `Spool`.
-BSD-3, numpy-native, safe to depend on under the dependency policy.
+MIT and numpy-native. By the maintainer's ruling of 2026-11-05 it is
+**not** a gabbro dependency, not even an optional extra: the two
+interoperate at the file and spec level, and neither imports the other.
 
 ### What works today
 
@@ -17,8 +21,12 @@ BSD-3, numpy-native, safe to depend on under the dependency policy.
   write-only, tested by the DASCore project against Madagascar 3.1-git.
   Since gabbro RSF v1 (`docs/specs/rsf-v1.md`) is a respec of the same
   on-disk format, `patch.io.write(..., "rsf")` output should open with
-  `gabbro.open()` unmodified. Untested as of this writing; a smoke test
-  is the first Phase 5 action item here.
+  `gabbro.open()` unmodified. Tested 2026-11-05 on DASCore `dev` at
+  `5a9c1839`: it does not. The single-file output has no `\x0c\x0c\x04`
+  separator before the binary, so `gabbro.open()` refuses it at the
+  1 MiB header cap and m8r 4.2 `sfattr` fails; with the separator added
+  both read it, and the samples equal the patch's cast to float32. The
+  writer fixes are under way on the DASCore side (2026-11-05).
 - The reverse direction is nearly mechanical. `RsfFile.array` is a
   read-only `np.memmap` (DASCore wants patch data read-only, so it can
   back a `Patch` zero-copy), and `Axis(n, d, o, label, unit)` maps 1:1
@@ -44,14 +52,14 @@ BSD-3, numpy-native, safe to depend on under the dependency policy.
 ### Extension point
 
 DASCore discovers formats through entry-point `FiberIO` plugins
-(`get_format` / `scan` / `read` / `write`). A thin gabbro-backed reader
-plugin would slot in without touching DASCore core; gabbro's Python
-package depends only on `numpy>=1.24` with no compiled extension, so it
-is a lightweight dependency from DASCore's side. Strategically this
-gives gabbro DASCore's entire ingest surface (SEG-Y, ProdML, vendor
-DAS HDF5 formats) before gabbro's own SEG-Y module exists, and gabbro's
-`.prov.json` provenance sidecar (`docs/specs/gabbro-prov-1.md`) offers
-DASCore workflows something they lack.
+(`get_format` / `scan` / `read` / `write`). gabbro registers none: an
+entry point in gabbro's `pyproject.toml` would import DASCore and make
+it a dependency in all but name, and a plugin named RSF would collide
+with DASCore's own `RSF__V1` (2026-11-05). A reader of gabbro's RSF
+conventions, and possibly of the ChunkStore (`docs/specs/chunkstore-v1.md`),
+belongs in DASCore next to `RSFV1`, written from gabbro's specs;
+Aaron is writing it now, with fixes to `RSFV1` (2026-11-05). gabbro's
+side of the contract is its specs and a conformance corpus.
 
 ### Friction points
 
@@ -67,9 +75,9 @@ DASCore workflows something they lack.
    need casts on write.
 4. Metadata is flat `key=value` strings; DASCore's `PatchAttrs`
    (pydantic, Pint units, history list) needs flattening.
-5. Python `parse_header` drops header prose, so history lines do not
-   survive a Python round-trip (the C core preserves them; `f.history`
-   is promised in `PLAN.md` sect. 4 and unimplemented).
+5. History: `RsfFile.history` now returns the `# ` stamp lines,
+   oldest first, so gabbro's own history survives a Python round-trip.
+   DASCore's `attrs.history` has no mapping onto them yet.
 6. Any bridge must stay on DASCore's numpy-level API and avoid its
    optional obspy conversion path (see below).
 
@@ -107,8 +115,13 @@ moveout correction and depth conversion.
 
 ## Summary table
 
-| Library | License | Depend? | Read source? | Interop mode            |
-|---------|---------|---------|--------------|-------------------------|
-| DASCore | BSD-3   | yes     | yes          | import-level, FiberIO   |
-| obspy   | LGPL-3.0| no      | no           | file-level only         |
-| seispy  | GPL-3.0 | no      | no           | file-level only, if ever|
+| Library | License | Depend? | Read source?        | Interop mode            |
+|---------|---------|---------|---------------------|-------------------------|
+| DASCore | MIT     | no      | yes, not `io/segy/` | file-level, by spec     |
+| obspy   | LGPL-3.0| no      | no                  | file-level only         |
+| seispy  | GPL-3.0 | no      | no                  | file-level only, if ever|
+
+DASCore's `dascore/io/segy/` describes itself as based on obspy's
+SEG-Y implementation, so it is never read for gabbro work. SEG-Y is
+done gabbro's way: `python/gabbro/io/segy.py`, written from the SEG
+standard (`docs/specs/segy-v1.md`).

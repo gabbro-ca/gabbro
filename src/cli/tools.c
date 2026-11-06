@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -686,7 +686,7 @@ static const gb_example examples_cut[] = {
 
 static const gb_param params_dd[] = {
     { "type",        "enum",   NULL,
-      "float, complex, int, or uchar", "float,complex,int,uchar" },
+      "float, complex, int, uchar, double, or short", "float,complex,int,uchar,double,short" },
     { "form",        "enum",   NULL,
       "native, ascii, or xdr", "native,ascii,xdr" },
     { "data_format", "string", NULL,
@@ -699,10 +699,14 @@ static const char desc_dd[] =
     "\n"
     "Converting complex to a real type keeps the real part.\n"
     "Converting a real type to complex sets the imaginary part\n"
-    "to zero. Narrowing to int truncates toward zero; narrowing\n"
-    "to uchar also clamps to 0..255; past the range of either,\n"
-    "a value saturates at the limit, and nan becomes 0. The input\n"
-    "streams block by block; nothing is held whole.\n";
+    "to zero. Narrowing to int or short truncates toward zero;\n"
+    "narrowing to uchar also clamps to 0..255; past the range of\n"
+    "any of them, a value saturates at the limit, and nan\n"
+    "becomes 0. double and short are native_double and\n"
+    "native_short (docs/specs/rsf-v1.md); a value passes between\n"
+    "any two types through a double, so double to double and int\n"
+    "to double are exact. The input streams block by block;\n"
+    "nothing is held whole.\n";
 static const char *const usage_dd[] = {
     "" GB_CLI_PREFIX "dd type=<t> form=<f> < in.rsf > out.rsf",
     "" GB_CLI_PREFIX "dd data_format=<d> in.rsf out.rsf",

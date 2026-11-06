@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -68,6 +68,11 @@ CASES = {
     'u2d.rsf': ('native_uchar', [
         rsf.Axis(6, 1.0, 0.0, None, None),
         rsf.Axis(4, 1.0, 0.0, None, None)]),
+    'd2d.rsf': ('native_double', [
+        rsf.Axis(5, 0.001, 0.0, 'Time', 's'),
+        rsf.Axis(3, 1.0, 0.0, 'Distance', 'm')]),
+    's1d.rsf': ('native_short', [
+        rsf.Axis(9, 1.0, 0.0, 'Channel', None)]),
     'x2d.rsf': ('xdr_float', [
         rsf.Axis(5, 0.002, 0.0, 'Time', 's'),
         rsf.Axis(2, 12.5, 0.0, 'Offset', 'km')]),

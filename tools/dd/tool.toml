@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,10 +25,14 @@ error rather than a silent no-op.
 
 Converting complex to a real type keeps the real part.
 Converting a real type to complex sets the imaginary part
-to zero. Narrowing to int truncates toward zero; narrowing
-to uchar also clamps to 0..255; past the range of either,
-a value saturates at the limit, and nan becomes 0. The input
-streams block by block; nothing is held whole.
+to zero. Narrowing to int or short truncates toward zero;
+narrowing to uchar also clamps to 0..255; past the range of
+any of them, a value saturates at the limit, and nan
+becomes 0. double and short are native_double and
+native_short (docs/specs/rsf-v1.md); a value passes between
+any two types through a double, so double to double and int
+to double are exact. The input streams block by block;
+nothing is held whole.
 """
 
 [[input]]
@@ -50,8 +54,8 @@ expect  = "2.5 2.5 2.5"
 [[param]]
 name = "type"
 type = "enum"
-choices = ["float", "complex", "int", "uchar"]
-doc  = "float, complex, int, or uchar"
+choices = ["float", "complex", "int", "uchar", "double", "short"]
+doc  = "float, complex, int, uchar, double, or short"
 
 [[param]]
 name = "form"

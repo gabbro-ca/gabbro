@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -21,23 +21,57 @@
 
 #define CHUNK 4096
 
-/* every conversion goes through a complex pair, so that one code path
- * covers the whole matrix instead of one per ordered pair of types. */
-static ssize_t read_block(gb_file *f, gb_complex *buf, size_t n, gb_error *err)
+/* every conversion goes through a pair of doubles, so that one code
+ * path covers the whole matrix instead of one per ordered pair of
+ * types, and every element type the format holds passes it exactly. */
+typedef struct {
+    double re;
+    double im;
+} pair;
+
+static ssize_t read_block(gb_file *f, pair *buf, size_t n, gb_error *err)
 {
     gb_format fmt = gb_format_get(f);
     ssize_t   got;
     ssize_t   i;
 
-    if (fmt == GB_NATIVE_COMPLEX) return gb_read_complex(f, buf, n, err);
+    if (fmt == GB_NATIVE_COMPLEX) {
+        gb_complex tmp[CHUNK];
 
+        got = gb_read_complex(f, tmp, n, err);
+        for (i = 0; i < got; i++) {
+            buf[i].re = (double)tmp[i].re;
+            buf[i].im = (double)tmp[i].im;
+        }
+        return got;
+    }
+    if (fmt == GB_NATIVE_DOUBLE) {
+        double tmp[CHUNK];
+
+        got = gb_read_doubles(f, tmp, n, err);
+        for (i = 0; i < got; i++) {
+            buf[i].re = tmp[i];
+            buf[i].im = 0.0;
+        }
+        return got;
+    }
     if (fmt == GB_NATIVE_INT) {
         int32_t tmp[CHUNK];
 
         got = gb_read_ints(f, tmp, n, err);
         for (i = 0; i < got; i++) {
-            buf[i].re = (float)tmp[i];
-            buf[i].im = 0.0f;
+            buf[i].re = (double)tmp[i];
+            buf[i].im = 0.0;
+        }
+        return got;
+    }
+    if (fmt == GB_NATIVE_SHORT) {
+        int16_t tmp[CHUNK];
+
+        got = gb_read_shorts(f, tmp, n, err);
+        for (i = 0; i < got; i++) {
+            buf[i].re = (double)tmp[i];
+            buf[i].im = 0.0;
         }
         return got;
     }
@@ -46,8 +80,8 @@ static ssize_t read_block(gb_file *f, gb_complex *buf, size_t n, gb_error *err)
 
         got = gb_read_uchars(f, tmp, n, err);
         for (i = 0; i < got; i++) {
-            buf[i].re = (float)tmp[i];
-            buf[i].im = 0.0f;
+            buf[i].re = (double)tmp[i];
+            buf[i].im = 0.0;
         }
         return got;
     }
@@ -56,42 +90,61 @@ static ssize_t read_block(gb_file *f, gb_complex *buf, size_t n, gb_error *err)
 
         got = gb_read_floats(f, tmp, n, err);
         for (i = 0; i < got; i++) {
-            buf[i].re = tmp[i];
-            buf[i].im = 0.0f;
+            buf[i].re = (double)tmp[i];
+            buf[i].im = 0.0;
         }
         return got;
     }
 }
 
-static ssize_t write_block(gb_file *f, const gb_complex *buf, size_t n,
+static ssize_t write_block(gb_file *f, const pair *buf, size_t n,
                            gb_error *err)
 {
     gb_format fmt = gb_format_get(f);
     size_t    i;
 
-    if (fmt == GB_NATIVE_COMPLEX) return gb_write_complex(f, buf, n, err);
+    if (fmt == GB_NATIVE_COMPLEX) {
+        gb_complex tmp[CHUNK];
 
+        for (i = 0; i < n; i++) {
+            tmp[i].re = (float)buf[i].re;
+            tmp[i].im = (float)buf[i].im;
+        }
+        return gb_write_complex(f, tmp, n, err);
+    }
+    if (fmt == GB_NATIVE_DOUBLE) {
+        double tmp[CHUNK];
+
+        for (i = 0; i < n; i++) tmp[i] = buf[i].re;
+        return gb_write_doubles(f, tmp, n, err);
+    }
     if (fmt == GB_NATIVE_INT) {
         int32_t tmp[CHUNK];
 
-        for (i = 0; i < n; i++) tmp[i] = gb_sat_int32((double)buf[i].re);
+        for (i = 0; i < n; i++) tmp[i] = gb_sat_int32(buf[i].re);
         return gb_write_ints(f, tmp, n, err);
+    }
+    if (fmt == GB_NATIVE_SHORT) {
+        int16_t tmp[CHUNK];
+
+        for (i = 0; i < n; i++) tmp[i] = gb_sat_int16(buf[i].re);
+        return gb_write_shorts(f, tmp, n, err);
     }
     if (fmt == GB_NATIVE_UCHAR) {
         uint8_t tmp[CHUNK];
 
-        for (i = 0; i < n; i++) tmp[i] = gb_sat_uchar((double)buf[i].re);
+        for (i = 0; i < n; i++) tmp[i] = gb_sat_uchar(buf[i].re);
         return gb_write_uchars(f, tmp, n, err);
     }
     {
         float tmp[CHUNK];
 
-        for (i = 0; i < n; i++) tmp[i] = buf[i].re;
+        for (i = 0; i < n; i++) tmp[i] = (float)buf[i].re;
         return gb_write_floats(f, tmp, n, err);
     }
 }
 
-/* resolve type and form into one of the six data_format values. */
+/* resolve type and form into one of the eight data_format values. */
 static gb_format resolve(const gb_args *a, gb_format src, gb_error *err)
 {
     const char *df   = gbcli_str(a, "data_format", NULL);
@@ -114,6 +167,8 @@ static gb_format resolve(const gb_args *a, gb_format src, gb_error *err)
     case GB_NATIVE_COMPLEX: src_type = "complex"; src_form = "native"; break;
     case GB_NATIVE_INT:     src_type = "int";     src_form = "native"; break;
     case GB_NATIVE_UCHAR:   src_type = "uchar";   src_form = "native"; break;
+    case GB_NATIVE_DOUBLE:  src_type = "double";  src_form = "native"; break;
+    case GB_NATIVE_SHORT:   src_type = "short";   src_form = "native"; break;
     case GB_ASCII_FLOAT:    src_type = "float";   src_form = "ascii";  break;
     case GB_XDR_FLOAT:      src_type = "float";   src_form = "xdr";    break;
     default:                src_type = "float";   src_form = "native"; break;
@@ -126,6 +181,8 @@ static gb_format resolve(const gb_args *a, gb_format src, gb_error *err)
         if (strcmp(type, "complex") == 0) return GB_NATIVE_COMPLEX;
         if (strcmp(type, "int")     == 0) return GB_NATIVE_INT;
         if (strcmp(type, "uchar")   == 0) return GB_NATIVE_UCHAR;
+        if (strcmp(type, "double")  == 0) return GB_NATIVE_DOUBLE;
+        if (strcmp(type, "short")   == 0) return GB_NATIVE_SHORT;
         gb_error_set(err, GB_E_USAGE, "no type named '%s'", type);
         return GB_FORMAT_UNKNOWN;
     }
@@ -201,7 +258,7 @@ int gb_tool_dd(int argc, char **argv)
      * found here, and neither is copied under the declared shape. */
     left = gb_size(in);
     while (left > 0) {
-        gb_complex buf[CHUNK];
+        pair       buf[CHUNK];
         size_t     want_n = left > CHUNK ? CHUNK : (size_t)left;
         ssize_t    got    = read_block(in, buf, want_n, &e);
 
@@ -218,7 +275,7 @@ int gb_tool_dd(int argc, char **argv)
         left -= got;
     }
     {
-        gb_complex probe[CHUNK];
+        pair       probe[CHUNK];
         ssize_t    got = read_block(in, probe, 1, &e);
 
         if (got < 0) { rc = gbcli_fail("dd", &e); goto done; }

@@ -459,7 +459,7 @@
    "name": "dd",
    "binary": "gbdd",
    "summary": "Convert between element types and forms.",
-   "description": "type and form default to the input's. Only float has an\nascii and an xdr form; naming either for another type is an\nerror rather than a silent no-op.\n\nConverting complex to a real type keeps the real part.\nConverting a real type to complex sets the imaginary part\nto zero. Narrowing to int truncates toward zero; narrowing\nto uchar also clamps to 0..255; past the range of either,\na value saturates at the limit, and nan becomes 0. The input\nstreams block by block; nothing is held whole.\n",
+   "description": "type and form default to the input's. Only float has an\nascii and an xdr form; naming either for another type is an\nerror rather than a silent no-op.\n\nConverting complex to a real type keeps the real part.\nConverting a real type to complex sets the imaginary part\nto zero. Narrowing to int or short truncates toward zero;\nnarrowing to uchar also clamps to 0..255; past the range of\nany of them, a value saturates at the limit, and nan\nbecomes 0. double and short are native_double and\nnative_short (docs/specs/rsf-v1.md); a value passes between\nany two types through a double, so double to double and int\nto double are exact. The input streams block by block;\nnothing is held whole.\n",
    "params": [
     {
      "name": "type",

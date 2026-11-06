@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -179,11 +179,23 @@ def main():
                 'from=segy', 'to=rsf', '-', str(tmp / 'x.rsf'),
                 'hdr=none')
 
-        ## a format rsf cannot hold points at zarr by name.
+        ## an 8-byte float line is native_double, exact; a format rsf
+        ## cannot hold points at zarr by name.
         f6 = tmp / 'f6.sgy'
-        segy.write(f6, np.zeros((2, 3)), reel={'hdt': 1000}, fmt=6)
-        refuses('float64 to rsf', 'zarr',
-                'from=segy', 'to=rsf', str(f6), str(tmp / 'x.rsf'),
+        d64 = np.arange(6, dtype=np.float64).reshape(2, 3) / 3
+        segy.write(f6, d64, reel={'hdt': 1000}, fmt=6)
+        r6 = tmp / 'f6.rsf'
+        ok('float64 to rsf', 'from=segy', 'to=rsf', str(f6), str(r6),
+           'hdr=none', 'pack=y')
+        g6 = rsf.open(r6)
+        check(g6.data_format == 'native_double'
+              and (np.asarray(g6) == d64).all(),
+              'float64 line not exact as native_double')
+        f9 = tmp / 'f9.sgy'
+        segy.write(f9, np.zeros((2, 3), dtype=np.int64),
+                   reel={'hdt': 1000}, fmt=9)
+        refuses('int64 to rsf', 'zarr',
+                'from=segy', 'to=rsf', str(f9), str(tmp / 'x.rsf'),
                 'hdr=none')
 
         ## a reordered table cannot rebuild a trace header.

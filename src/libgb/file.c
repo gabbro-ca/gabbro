@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -176,6 +176,8 @@ const char *gb_format_name(gb_format fmt)
     case GB_NATIVE_UCHAR:   return "native_uchar";
     case GB_ASCII_FLOAT:    return "ascii_float";
     case GB_XDR_FLOAT:      return "xdr_float";
+    case GB_NATIVE_DOUBLE:  return "native_double";
+    case GB_NATIVE_SHORT:   return "native_short";
     case GB_FORMAT_UNKNOWN: break;
     }
     return "unknown";
@@ -190,6 +192,8 @@ gb_format gb_format_parse(const char *name)
     if (strcmp(name, "native_uchar")   == 0) return GB_NATIVE_UCHAR;
     if (strcmp(name, "ascii_float")    == 0) return GB_ASCII_FLOAT;
     if (strcmp(name, "xdr_float")      == 0) return GB_XDR_FLOAT;
+    if (strcmp(name, "native_double")  == 0) return GB_NATIVE_DOUBLE;
+    if (strcmp(name, "native_short")   == 0) return GB_NATIVE_SHORT;
     return GB_FORMAT_UNKNOWN;
 }
 
@@ -202,6 +206,8 @@ size_t gb_format_esize(gb_format fmt)
     case GB_NATIVE_UCHAR:   return 1;
     case GB_ASCII_FLOAT:    return 4;
     case GB_XDR_FLOAT:      return 4;
+    case GB_NATIVE_DOUBLE:  return 8;
+    case GB_NATIVE_SHORT:   return 2;
     case GB_FORMAT_UNKNOWN: break;
     }
     return 0;
@@ -1960,6 +1966,38 @@ ssize_t gb_write_complex(gb_file *f, const gb_complex *buf, size_t n, gb_error *
                  n, err) != 0)
         return -1;
     return write_fixed(f, buf, n, 8, err);
+}
+
+ssize_t gb_read_doubles(gb_file *f, double *buf, size_t n, gb_error *err)
+{
+    if (io_guard(f, 0, GB_NATIVE_DOUBLE, GB_NATIVE_DOUBLE, GB_NATIVE_DOUBLE,
+                 n, err) != 0)
+        return -1;
+    return read_fixed(f, buf, n, 8, err);
+}
+
+ssize_t gb_write_doubles(gb_file *f, const double *buf, size_t n, gb_error *err)
+{
+    if (io_guard(f, 1, GB_NATIVE_DOUBLE, GB_NATIVE_DOUBLE, GB_NATIVE_DOUBLE,
+                 n, err) != 0)
+        return -1;
+    return write_fixed(f, buf, n, 8, err);
+}
+
+ssize_t gb_read_shorts(gb_file *f, int16_t *buf, size_t n, gb_error *err)
+{
+    if (io_guard(f, 0, GB_NATIVE_SHORT, GB_NATIVE_SHORT, GB_NATIVE_SHORT,
+                 n, err) != 0)
+        return -1;
+    return read_fixed(f, buf, n, 2, err);
+}
+
+ssize_t gb_write_shorts(gb_file *f, const int16_t *buf, size_t n, gb_error *err)
+{
+    if (io_guard(f, 1, GB_NATIVE_SHORT, GB_NATIVE_SHORT, GB_NATIVE_SHORT,
+                 n, err) != 0)
+        return -1;
+    return write_fixed(f, buf, n, 2, err);
 }
 
 ssize_t gb_read_raw(gb_file *f, void *buf, size_t nbytes, gb_error *err)

@@ -1,0 +1,20 @@
+{
+  "generator": "tests/io/dascore/make_fixtures.py",
+  "generated": "2026-11-05 21:31 MST",
+  "dascore": {
+    "version": "0.1.24.dev563+g5a9c18399",
+    "commit": "5a9c18399e3de65c5d3d063b5fe1b6d25c916050",
+    "dirty": false
+  },
+  "numpy": "2.5.4",
+  "patch": "tests/io/dascore/patch_def.py",
+  "framing": {
+    "packed.rsf": "inline-no-separator",
+    "split.rsf": "separate"
+  },
+  "sha256": {
+    "packed.rsf": "c3fad69cfd2374230e426ae655e7d0f147b8874b6b9dc944bbb12ff95da7fc0d",
+    "split.rsf": "1356a314e037b85f5dc482bf2853bb0ce0934194427dd7298c8707f46ff654d6",
+    "split_data.rsf@": "79add126c626b343043b735761c23cf7b790d93a8cede5e0759aa44da0c0adaa"
+  }
+}

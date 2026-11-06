@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -53,6 +53,16 @@ static void put_float(writer *w, float v)
     end_value(w);
 }
 
+static void put_double(writer *w, double v)
+{
+    char tok[GB_NUM_MAX];
+
+    begin_line(w);
+    if (gb_fmt_double(tok, sizeof tok, v) < 0) snprintf(tok, sizeof tok, "?");
+    printf(" %12s", tok);        /* a stretched token still gets its space */
+    end_value(w);
+}
+
 static void put_int(writer *w, long long v)
 {
     begin_line(w);
@@ -78,12 +88,16 @@ static ssize_t read_one(gb_file *f, gb_format fmt, gb_error *err)
 {
     gb_complex c;
     int32_t    k;
+    int16_t    h;
     uint8_t    u;
+    double     g;
     float      x;
 
     if (fmt == GB_NATIVE_COMPLEX) return gb_read_complex(f, &c, 1, err);
     if (fmt == GB_NATIVE_INT)     return gb_read_ints(f, &k, 1, err);
+    if (fmt == GB_NATIVE_SHORT)   return gb_read_shorts(f, &h, 1, err);
     if (fmt == GB_NATIVE_UCHAR)   return gb_read_uchars(f, &u, 1, err);
+    if (fmt == GB_NATIVE_DOUBLE)  return gb_read_doubles(f, &g, 1, err);
     return gb_read_floats(f, &x, 1, err);
 }
 
@@ -172,12 +186,24 @@ int gb_tool_disfil(int argc, char **argv)
             got = gb_read_ints(f, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
             for (i = 0; i < got; i++) put_int(&w, (long long)buf[i]);
+        } else if (fmt == GB_NATIVE_SHORT) {
+            int16_t buf[CHUNK];
+
+            got = gb_read_shorts(f, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
+            for (i = 0; i < got; i++) put_int(&w, (long long)buf[i]);
         } else if (fmt == GB_NATIVE_UCHAR) {
             uint8_t buf[CHUNK];
 
             got = gb_read_uchars(f, buf, want, &e);
             if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
             for (i = 0; i < got; i++) put_int(&w, (long long)buf[i]);
+        } else if (fmt == GB_NATIVE_DOUBLE) {
+            double buf[CHUNK];
+
+            got = gb_read_doubles(f, buf, want, &e);
+            if (got < 0) { rc = gbcli_fail("disfil", &e); break; }
+            for (i = 0; i < got; i++) put_double(&w, buf[i]);
         } else {
             float buf[CHUNK];
 

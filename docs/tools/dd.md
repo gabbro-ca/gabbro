@@ -16,10 +16,14 @@ error rather than a silent no-op.
 
 Converting complex to a real type keeps the real part.
 Converting a real type to complex sets the imaginary part
-to zero. Narrowing to int truncates toward zero; narrowing
-to uchar also clamps to 0..255; past the range of either,
-a value saturates at the limit, and nan becomes 0. The input
-streams block by block; nothing is held whole.
+to zero. Narrowing to int or short truncates toward zero;
+narrowing to uchar also clamps to 0..255; past the range of
+any of them, a value saturates at the limit, and nan
+becomes 0. double and short are native_double and
+native_short (docs/specs/rsf-v1.md); a value passes between
+any two types through a double, so double to double and int
+to double are exact. The input streams block by block;
+nothing is held whole.
 
 ## Inputs
 
@@ -31,7 +35,7 @@ streams block by block; nothing is held whole.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `type=` | enum | `-` | float, complex, int, or uchar |
+| `type=` | enum | `-` | float, complex, int, uchar, double, or short |
 | `form=` | enum | `-` | native, ascii, or xdr |
 | `data_format=` | string | `-` | name the type and form together, e.g. xdr_float |
 
