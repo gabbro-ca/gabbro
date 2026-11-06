@@ -1,6 +1,6 @@
 # What to read, and what to skip
 
-Updated 2026-10-12 01:00 MDT
+Updated 2026-11-05 22:34 MST
 
 The tree holds 246 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
@@ -37,7 +37,7 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
 | the vendored fft's own README and licence | [third_party/pocketfft/](../third_party/pocketfft/README.md) | 2 |
 
-## Project record (safe to skip, 56 files)
+## Project record (safe to skip, 55 files)
 
 | what | where | files |
 |---|---|---|
@@ -46,4 +46,3 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | design notes, and the reviews received with their triage and responses | [design/](design/) | 25 |
 | the paper, in draft | [paper/](paper/README.md) | 2 |
 | the reproduction scripts of the review of 2026-09-26, one README per area | [tests/reviews/](../tests/reviews/) | 5 |
-| the instructions for agentic tools in a maintainer's session, temporary | [CLAUDE.md](../CLAUDE.md) | 1 |

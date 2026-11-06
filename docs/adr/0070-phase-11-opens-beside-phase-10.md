@@ -1,0 +1,98 @@
+# ADR 0070: Phase 11 opens beside phase 10, acoustic first
+
+**Status:** accepted
+**Date:** 2026-10-30
+**Deciders:** aaronjgirard
+**Related:** ADR 0015 (phase 11 placed after 1.0), ADR 0014 and
+ADR 0016 (the sibling family), ADR 0031 (the imaging deferral),
+ADR 0069 (the two-team protocol, proposed), `PLAN.md` sect. 5.4 and
+sect. 8, `docs/design/overthrust-model-pin.md`,
+`docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
+
+Updated 2026-10-30 23:45 MDT
+
+## Context
+
+ADR 0015 placed the wave and imaging work after 1.0 so that the
+release would not wait on kernels the codebase did not need to be
+useful. On 2026-10-30 the finishing phases stand thus: phase 8 closed
+by ruling that day; phase 9 built and checked on every push, public
+when the maintainer says so; phase 10 unopened, and most of its
+items are the maintainer's own actions (counsel, PyPI, conda-forge,
+the org, the offers) rather than code. Holding phase 11 behind them
+would idle the build work on decisions only one person can make.
+
+The maintainer's rulings of 2026-10-30: close phase 8; wait on
+phase 9; get phase 10 done; take the recommended order for phase 11
+and run it, "eventually all need to go forward".
+
+## Decision
+
+**Phase 11 opens on 2026-10-30 beside phase 10**, the way phase 9
+opened beside phase 8 on 2026-10-09. ADR 0015's placement is
+superseded in that one respect; its substance stands: **1.0's promise
+is unchanged**, a passive and continuous processing framework, and
+no phase 11 item gates the release. `gabbro-wave` and `gabbro-image`
+ship as 1.x siblings.
+
+**Order inside phase 11.** Modelling, in `gabbro-wave`:
+
+1. 2-D acoustic finite differences on the CPU. Gates: the
+   homogeneous-medium analytic solution, a measured convergence
+   order, the absorbing boundary's reflection coefficient,
+   reciprocity; the core's `wavelet` tool supplies the source.
+2. The CUDA backend of the same tool, one tool with two backends as
+   `gabbro-passive` does it, held to the CPU path at `rtol=1e-4`.
+3. 2-D elastic velocity-stress with a free surface. Gates: Lamb's
+   problem against its analytic solution, and a layer over a
+   half-space against a reflectivity reference.
+4. 3-D acoustic and elastic; domain decomposition only where the
+   Overthrust runs demand it (ADR 0039 settled the partition pattern
+   for `xcorr`).
+5. Topography through the mimetic fully-staggered-grid line, last:
+   the largest specification and the most dependent on the
+   literature.
+
+Imaging, in `gabbro-image`: RTM 2-D on the acoustic engine, the
+dot-product test as its first gate and a point diffractor its
+second, with the Marmousi check run by hand once the day it first
+produces an image (ADR 0015); then RTM 3-D and the Overthrust gate;
+the small Kirchhoff for QC contemplated in ADR 0031; ETRI after RTM,
+since it shares the elastic engine and the imaging condition.
+Inversion, in `gabbro-inversion`: LSRTM and the FWI gradient once
+the adjoints exist, beside the TDBayes track already recorded there.
+
+**Method.** The literature first, as `PLAN.md` sect. 8 says; the
+reader-team specifications of ADR 0069 once it is accepted, for what
+the literature does not say. Until it is accepted, no session opens
+`CWP_CTEAM` for phase 11 beyond filenames and headers.
+
+**Step 0 of the phase**, before any specification: re-pin
+`docs/design/cwp-cteam-audit.md` at `3678185` and scan what moved
+since `6811150` (`hsethi/`, 162 files; `yikang/`; `yidan/`; the
+`jshragge/` modesep and vsgstack additions; the restored
+`cwp_gpu/kernelwfld3dgpu.cu`), headers and filenames only;
+`docs/design/wave-suite.md` as the landing map, the counterpart of
+`passive-suite.md`; `docs/phase-11-handoff.md` as the next agent's
+prompt.
+
+**Exit, unchanged:** RTM on the SEG/EAGE Overthrust model meets the
+criterion of `docs/design/overthrust-model-pin.md`; the GPU kernel
+reaches 60 percent of a measured roofline on an A100 or H100; CPU and
+GPU agree to `rtol=1e-4`. The roofline number needs Wendian; the
+RTX 4000 is enough for 2-D development.
+
+## Consequences
+
+- `gabbro-wave` and `gabbro-image` are scaffolded now, on the ADR
+  0014 layout (the core pinned at a tag, the core the tooling's one
+  home). Their PyPI names are already reserved.
+- Two phases run at once, 10 and 11, in different trees for the most
+  part; where they meet (the core's release tag), the shared-tree
+  rule of 2026-09-06 binds.
+- The phase 10 release gate on `CLAUDE.md` (`PLAN.md` sect. 8, "both
+  repos") now has to cover every repository of the family that
+  carries one, five rather than two. `docs/phase-10-handoff.md`
+  records it; the maintainer confirms.
+- Release messaging says what ADR 0015 asked it to say, and may add
+  that modelling and imaging are in progress as siblings.

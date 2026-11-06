@@ -1,11 +1,12 @@
-# Phase 8 review: not yet closed
+# Phase 8 review: closed 2026-10-30
 
-Updated 2026-10-20 23:04 MDT
+Updated 2026-10-30 23:40 MDT
 
-**Phase 8 is not closed.** `PLAN.md` sect. 8 asks that the exit
-criterion be demonstrably met and that a human review it. Two of its
-three clauses are met and held by ci on every push; the third needs
-three people who are not us, whom only the maintainer can recruit.
+**Phase 8 closed on 2026-10-30 by the maintainer's ruling (sect. 2.3).**
+`PLAN.md` sect. 8 asks that the exit criterion be demonstrably met
+and that a human review it. Two of its three clauses are met and
+held by ci on every push; the third needed three people who are not
+us, of whom one ran (T1) and two were waived.
 Its first words, which asked for an install path the project's
 packaging does not provide, were amended on 2026-09-27 (sect. 2.1). This file says where
 each clause stands, what the phase produced, and what closing it
@@ -36,11 +37,23 @@ brought to the trees of 2026-10-20. Two clauses are met; the testers'
 clause is open, with T1 counted by the maintainer's ruling (sect. 2.3)
 and two testers to go.*
 
+*Refreshed 2026-10-30 23:40 MDT: closed. The maintainer's ruling of 2026-10-30,
+asked what skipping T2 and T3 would mean and told: the clause's purpose
+was to find the stops a newcomer hits before the public does; T1 found
+four (N1 to N4) and they are fixed on `main`; the two further passes
+are waived, and the public site (phase 9, when the maintainer makes it
+public) takes their place as the source of that signal, at the cost
+of users meeting any remaining stop in public. The clause is read as
+met, `PLAN.md` sect. 8 carries a dated amendment, and the human review
+the plan asks for is the maintainer's reading of this file on the same
+day. Phase 10 opens with `docs/phase-10-handoff.md`, and phase 11
+beside it (ADR 0070).*
+
 ## 1. The exit, in three clauses
 
 | clause | verdict | evidence |
 |---|---|---|
-| a new user with no seismic background goes from a source checkout built with `make` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us (amended 2026-09-27; it read "from `pip install gabbro`") | **open** | sect. 2: T1 counted by ruling, T2 and T3 to run |
+| a new user with no seismic background goes from a source checkout built with `make` to a windowed, filtered, plotted shot gather in 20 minutes, tested on three real humans who are not us (amended 2026-09-27; it read "from `pip install gabbro`") | **met by ruling** | sect. 2.3: T1 counted 2026-10-20, T2 and T3 waived 2026-10-30 |
 | every `[[example]]` in every `tool.toml` passes in ci | **met** | 140 in the core's 68 tools and 9 in gabbro-passive's 4, none failing; the core's ci step "every documented example runs and prints what it says" on each of its four platform legs (run 39485612326 on `8608a8f`, green), and gabbro-passive's "the examples run" (run 39543078926 on `d4e86ae`, green) |
 | the doc coverage gate is at 100% | **met** | `scripts/check_docs.py`: "68 tools documented: summary, description, usage, inputs, examples, every parameter", and the same for gabbro-passive's 4; ci's "every tool is documented" |
 
@@ -104,6 +117,11 @@ ruling of 2026-10-20 23:04 MDT. It reached the plotted gather unaided but ran
 outside the protocol, with no observer and no clock, so its row in
 sect. 5 of the protocol records what the review reported and leaves
 the minutes unrecorded. T2 and T3 have not run.
+
+**Ruled 2026-10-30 23:40 MDT, the maintainer: T2 and T3 are waived.**
+The reasoning is in the refresh note at the head of this file. The
+protocol in `docs/phase-8-user-test.md` stays as written for anyone
+who wants to run it later; its T2 and T3 rows record the waiver.
 
 ## 3. What the phase produced
 
@@ -193,7 +211,7 @@ rulings 33 and 34 (ADR 0066).
 1. Three testers through `docs/phase-8-user-test.md`, each within 20
    minutes and unaided, their rows filled in sect. 5 of that file.
    *By 2026-10-20 23:04 MDT: T1 counted by the maintainer's ruling (sect. 2.3);
-   T2 and T3 remain.*
+   T2 and T3 remain.* *Waived 2026-10-30 23:40 MDT (sect. 2.3).*
 2. A human review of this file, as `PLAN.md` sect. 8 asks.
 
 Not exit items, and pending at the time of writing: the core tag

@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-10-12 20:02 MDT
+Updated 2026-11-05 22:34 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -251,3 +251,43 @@ bytes happened to spell an identifier it looks for.
 
 Not yet decided. See `PLAN.md` sect. 11.7. Until then, the repository
 owner is the arbiter of merges.
+
+## 6. Style
+
+The tree is concise, modular, and aligned, so that a reader finds
+the same shape everywhere.
+
+- **Modularity.** No hardcoded paths or constants: supply a
+  configuration file or command-line arguments with defaults, and
+  encapsulate in functions and classes.
+- **Naming.** `snake_case`, never camelCase. Short but descriptive:
+  `pred` over `predicted`, `obsd` over `observed`, `xdat` over
+  `x_data`. Function, class, and file names may run longer when
+  clarity demands it.
+- **Comments.** Few. A whole-line comment uses a doubled marker
+  (`##` in python) and explains the block that follows; an inline
+  comment uses a single marker and carries units first. Comment text
+  is not capitalized.
+- **Spacing.** Where statements are similar, column-align them: the
+  `=` at the same column, inline comments starting at the same column.
+  Docstrings carry an aligned `Args:` and `Returns:` block.
+
+```python
+## below is a complicated code block
+base = 4
+pwr  = 4
+sol  = base ** pwr
+
+xdat = df['wavelength']     # [um] wavelength axis of obsd data
+```
+
+- **Text.** No emojis and no em-dashes anywhere: code, comments,
+  commit messages, documents. Rewrite with a comma, colon,
+  parentheses, or two sentences. En-dashes in numeric ranges and
+  compound names (`0.65--1.00`, `Rayleigh--Love`) are correct.
+  Mathematics in Markdown or LaTeX is written in LaTeX.
+- **Timestamps.** A living document keeps an `Updated ...` line near
+  its top with the date, the time of day and the zone
+  (`Updated 2026-09-18 20:55 MDT`), refreshed on every edit; addenda
+  and dated entries carry the same. `HISTORY.md` keeps its own
+  established format.

@@ -1,12 +1,12 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-10-20 19:35 MDT
+Updated 2026-11-05 22:32 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
 **Working project name:** `gabbro` (Python package `gabbro`, CLI namespace `gb`, C library `libgb`). This is a placeholder. It appears exactly once as a constant so it can be renamed with a single pass. See §2.4.
 
-**Author is not a lawyer. Nothing here is legal advice.** §1 states the reasoning the project relies on. Before the first public release, a qualified attorney must review §1, §3, and the `PROVENANCE.md` produced in Phase 0. If the project has an institutional or corporate sponsor, get that review *before* Phase 1, not after.
+**Author is not a lawyer. Nothing here is legal advice.** §1 states the reasoning the project relies on. Before the first public release, a qualified attorney must review §1, §3, and the `PROVENANCE.md` produced in Phase 0. If the project has an institutional or corporate sponsor, get that review *before* Phase 1, not after. *Amended 2026-11-05 22:32 MST: that review is no longer a gate on publication or release; see sect. 8, phase 10.*
 
 ---
 
@@ -1033,6 +1033,8 @@ The five tutorials (§7.5.5), the guide, the migration guide, ≥ 10 reproducibl
 
 *Amended 2026-09-27 13:55 MDT, the maintainer's ruling: "It is ok to require the make." The clause read "from `pip install gabbro`", which by ADR 0009 installs the python package alone, without the C tools that window and filter or the CUDA backends; `docs/phase-8-review.md` sect. 2.1.*
 
+*Amended 2026-10-30 23:40 MDT, the maintainer's ruling: of the three testers, one ran (T1, the outside review of 2026-10-15) and two are waived; the clause is read as met and phase 8 closed that day. `docs/phase-8-review.md` sect. 2.3.*
+
 ### Phase 9: The website
 
 `mkdocs build` of the existing `docs/`, plus: the landing page, the generated searchable tool index built from the aggregated `--describe` JSON, `mike` version switching, per-PR preview deploys, the rendered example gallery with figures, Algolia DocSearch, a Zenodo DOI.
@@ -1053,6 +1055,8 @@ gabbro 1.0 is a passive and continuous processing framework. It does not promise
 
 **Exit:** it ships, and no `CLAUDE.md` is present in either repo.
 
+*Amended 2026-11-05 22:32 MST, the maintainer's ruling, with the other maintainer's agreement (ADR 0005): counsel's review is not a gate on making the repositories public or on any release. The review of sect. 1, sect. 3 and `PROVENANCE.md` that the ruling of 2026-10-13 kept standing may still be sought, beside development rather than ahead of it; sect. 11 item 8 is answered so. The repositories open on the maintainer's word, after the `CLAUDE.md` deletion and a sweep of the git history.*
+
 ### Phase 11: Wave modeling and imaging
 
 Deferred past 1.0 by ADR 0015. Separate repos. `gabbro-wave` (2D/3D acoustic and elastic FD modeling, absorbing boundaries), `gabbro-image` (Kirchhoff, phase-shift, Stolt, RTM, ETRI). CUDA backends. MPI domain decomposition where warranted.
@@ -1060,6 +1064,8 @@ Deferred past 1.0 by ADR 0015. Separate repos. `gabbro-wave` (2D/3D acoustic and
 Neither repo is scaffolded until this phase opens; their PyPI names stay reserved meanwhile. The `CWP_CTEAM` wave and imaging kernels are **not** importable: 62 files there declare themselves derivatives of Madagascar modules, and every one is an FD or migration kernel. They are reimplemented from the literature like everything else, per §9 rule 1.
 
 **Exit:** RTM on the SEG/EAGE Overthrust model meets the imaging criterion recorded in `docs/design/overthrust-model-pin.md`. GPU kernel achieves ≥ 60% of roofline on an A100/H100. CPU/GPU agree to `rtol=1e-4`.
+
+*Amended 2026-10-30 23:40 MDT, the maintainer's rulings of that day: phase 11 opens beside phase 10 rather than after 1.0, with 1.0's promise unchanged, in the order acoustic 2D, its CUDA backend, elastic 2D, 3D, topography, then RTM and ETRI (ADR 0070). How the `CWP_CTEAM` kernels inform the work is ADR 0069, proposed the same day: a reader team that writes no code produces a reviewed functional specification, a writer team that reads no tree implements from it and the literature. "Not importable" above stands for the code; the capability is specified, not ported.*
 
 ---
 
