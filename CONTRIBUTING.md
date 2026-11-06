@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-05 22:34 MST
+Updated 2026-11-06 13:59 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -8,16 +8,11 @@ read `CLEANROOM.md`. It is short and it is binding.
 Code is released under the Apache License 2.0 (see `LICENSE`).
 Documentation is released under CC-BY-4.0 (see `LICENSE-docs`).
 
-## 1. Developer Certificate of Origin (DCO) and CLA
+## 1. Developer Certificate of Origin (DCO)
 
-Two lightweight legal steps are required before your PR can merge:
-
-1. A **DCO sign-off** on every commit, merge commits included (this
-   section).
-2. A **Contributor License Agreement (CLA)**, signed once per
-   contributor, once it is in force; until then the DCO alone is
-   required. The CLA is a draft pending counsel review (sect. 1b,
-   `CLA/README.md`).
+One lightweight legal step is required before your PR can merge: a
+**DCO sign-off** on every commit, merge commits included (sect. 1a).
+There is no Contributor License Agreement (sect. 1b).
 
 ### 1a. DCO
 
@@ -109,25 +104,15 @@ missing. They are left as they are: rewriting published history
 would break every commit hash that `HISTORY.md`, the ADRs, and the
 review records cite. ci checks every commit from the ruling on.
 
-### 1b. CLA
+### 1b. No CLA
 
-The DCO alone forecloses future relicensing. We anticipate this project
-being adopted broadly, and we want to keep the option of relicensing
-open (for example, if a corporate sponsor requires it, or if the
-community later chooses a different permissive license). A CLA gives
-the project that option while still keeping the code under a
-permissive license today.
-
-The CLA is derived from the Apache Individual Contributor License
-Agreement (ICLA) and Corporate Contributor License Agreement (CCLA).
-The text is drafted in `CLA/ICLA.md` and `CLA/CCLA.md`, pending
-counsel review; `CLA/README.md` states its status. Until it is in
-force, contributions from anyone other than the initial maintainers
-are held in review.
-
-Signing will be handled by a bot (CLA Assistant or EasyCLA) that
-blocks PRs from unsigned contributors. Once signed, one signature
-covers all future PRs.
+*Ruled 2026-11-06 by the maintainer.* gabbro asks for no Contributor
+License Agreement. The DCO certifies that you have the right to give
+your contribution under the licence the file states, which is what an
+Apache-2.0 project needs, and no contribution waits on a signature.
+The cost is accepted: relicensing the code later would need the
+consent of every contributor. The drafts of 2026-07-23 stay in `CLA/`
+as a record and are not adopted (ADR 0024, addendum).
 
 ## 2. Prior Madagascar exposure
 

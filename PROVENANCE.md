@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-10-20 19:35 MDT
+Updated 2026-11-06 13:59 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -135,8 +135,9 @@ Format per entry:
              are preserved verbatim from the Apache text. The
              adaptations replace ASF-specific references with
              gabbro-project equivalents (party name, contact,
-             submission workflow) and add a DRAFT banner. Status
-             is DRAFT pending counsel review. See CLA/README.md.
+             submission workflow) and add a DRAFT banner. Not
+             adopted (ruled 2026-11-06); kept as a record. See
+             CLA/README.md.
 - copied?:   yes, the license-grant sections are verbatim from the
              Apache CLA templates. Apache licenses the CLA texts
              for reuse in other projects.

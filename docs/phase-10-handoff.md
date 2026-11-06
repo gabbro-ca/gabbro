@@ -44,7 +44,10 @@ modelling and imaging siblings are in progress.
 C ABI, PyPI and conda-forge, a governance document, a security
 policy, a trademark policy, an SBOM (CycloneDX) per release, the
 `CLAUDE.md` release gate, and counsel's review before anything is
-public. Split by who can do it.
+public. *Amended 2026-11-06 13:59 MST: counsel's review gates neither
+publication nor a release (`PLAN.md` sect. 8, phase 10, amended
+2026-11-05), and there is no CLA (ADR 0024, addendum).* Split by who
+can do it.
 
 ### 3.1 Agent work, one session and one pull request each
 
@@ -87,10 +90,6 @@ maintainer sets `SITE_DEPLOY`.
 
 ### 3.2 The maintainer's work
 
-- **Counsel.** The review of `PLAN.md` sect. 1 and sect. 3,
-  `CLEANROOM.md` (as amended by ADR 0069, if accepted),
-  `PROVENANCE.md` and the CLA draft, before the first public release.
-  Not Mines (the ruling of 2026-10-13); the choice of counsel is his.
 - **PyPI.** The `gabbro` name is registered and nothing is published.
   Configure a trusted publisher on the project (GitHub Actions: the
   org, the repository, the workflow file, the environment name) so

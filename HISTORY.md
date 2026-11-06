@@ -19,6 +19,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-11-06  Ruled by the maintainer: no CLA. The DCO sign-off is the only legal step a contribution takes, and no contribution is held for a signature; relicensing later would need every contributor's consent, which is accepted (ADR 0024, addendum; PLAN sect. 11 item 4 answered). The drafts stay in CLA/ as a record, marked not adopted. Counsel and the CLA leave the phase 10 handoff's list of the maintainer's work.
 - 2026-11-05  Ruled by the maintainer, with Jeffrey Shragge's agreement: counsel's review is no longer a gate on making the repositories public or on a release (PLAN sect. 8, phase 10, amended). The review the ruling of 2026-10-13 kept standing may still be sought, beside development rather than ahead of it. The repositories open on the maintainer's word, after the CLAUDE.md deletion and a sweep of the git history.
 - 2026-10-30  Phase 8 closed by the maintainer's ruling: T1 (the outside review of 2026-10-15) counted, T2 and T3 waived; the other two clauses already held by ci. Phase 10 (1.0) opened with docs/phase-10-handoff.md, and phase 11 opened beside it (ADR 0070), the maintainer's rulings of 2026-10-30. ADR 0069 proposed: the CWP_CTEAM tree read by a reader team that writes no code, reimplemented by a writer team that reads no tree, a reviewed functional specification between them.
 - 2026-10-13  Ruled by the maintainer: he needs no input from Colorado School of Mines on the work, and the work is not funded by the Center for Wave Phenomena, so the audit's finding that Center work may belong to the Center does not apply (ADR 0067, addendum). The counsel review of PLAN sect. 1, sect. 3 and PROVENANCE.md before the first public release stands, and the CLA stays a draft.
@@ -91,6 +92,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eedc326` (2026-11-06) docs: no CLA, the DCO alone; counsel leaves the phase 10 handoff
 - `1580fa7` (2026-11-06) Merge interchange-tighten: test_interchange fails a stale DASCore fixture and checks its epoch exactly
 - `d1a72a3` (2026-11-06) tests: test_interchange fails a stale DASCore fixture and checks its epoch exactly
 - `ecd7338` (2026-11-06) Merge dascore-fixtures: the DASCore fixture regenerated from dev after the writer fixes

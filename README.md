@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-10-20 11:13 MDT
+Updated 2026-11-06 13:59 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -118,9 +118,8 @@ which is safe to skip. Then, in order:
   states its licence and holder, with the texts in `LICENSES/`;
   `reuse lint` passes, and ci holds it there.
 
-Contributions are accepted under the DCO (see `CONTRIBUTING.md`). A CLA
-derived from the Apache ICLA/CCLA is drafted in `CLA/`, pending counsel
-review; `CLA/README.md` states its status.
+Contributions are accepted under the DCO (see `CONTRIBUTING.md`); there
+is no CLA.
 
 ## Citing
 
