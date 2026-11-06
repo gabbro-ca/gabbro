@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-11-05 22:32 MST
+Updated 2026-11-06 13:59 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1114,7 +1114,7 @@ The agent should not guess at these.
 1. **License:** Apache-2.0 (recommended, patent grant) vs BSD-3-Clause (simpler, symmetric with SU) vs MIT. If any corporate sponsor may want to build proprietary derivatives, Apache-2.0 and a CLA.
 2. **Project name.** Provisionally `gabbro` / prefix `gb` (§2.4). **Not `Mauritius`/`m7s`**, for the reasons in §2.4 and §1.5; if the committee overrides that, get counsel's view on the naming optics first, not after. Before committing: check PyPI, conda-forge, the GitHub org, USPTO TESS (class 9 and class 42), and the domain. Register all five on the same day. Then write `docs/adr/0001-name.md`. The name is cheap to change until it is published and impossible afterward, so the deadline for this decision is the first public commit, not the first release.
 3. **Is MPL-2.0 acceptable** (Eigen)? If no, plan on LAPACK directly.
-4. **Is a CLA wanted** in addition to DCO? DCO alone forecloses future relicensing, which is arguably a feature.
+4. **Is a CLA wanted** in addition to DCO? DCO alone forecloses future relicensing, which is arguably a feature. *Answered 2026-11-06 13:59 MST by the maintainer: no. The DCO alone (ADR 0024, addendum).*
 5. **Zarr v3 or HDF5** for `ChunkStore`.
 6. **Do we support Windows?** It roughly doubles the CI and packaging burden and the multicall design needs shims.
 7. **Governance:** BDFL, steering committee, or foundation. Decide before there are contributors, not after.

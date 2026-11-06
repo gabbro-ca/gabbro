@@ -1,10 +1,13 @@
-# Contributor License Agreements (DRAFT)
+# Contributor License Agreements (not adopted)
 
-**Status: DRAFT. Not yet in force.** These agreements have not been
-reviewed by counsel. Until they are reviewed and activated, the DCO
-sign-off requirement in `CONTRIBUTING.md` is the only legal
-prerequisite for contribution. See PLAN.md sect. 11 and
-CONTRIBUTING.md sect. 1b.
+Updated 2026-11-06 13:59 MST
+
+**Status: NOT ADOPTED.** Ruled 2026-11-06 by the maintainer: gabbro
+asks for no CLA, and the DCO sign-off of `CONTRIBUTING.md` sect. 1a is
+the only legal prerequisite for contribution (`CONTRIBUTING.md`
+sect. 1b, ADR 0024, addendum). The drafts below are kept as the record
+of what was considered; nothing in this directory is in force, and
+the "Activation" steps will not be taken.
 
 ## Why a CLA in addition to DCO
 

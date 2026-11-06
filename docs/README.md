@@ -1,6 +1,6 @@
 # What to read, and what to skip
 
-Updated 2026-11-05 22:34 MST
+Updated 2026-11-06 13:59 MST
 
 The tree holds 246 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
@@ -27,11 +27,11 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 
 | what | where | files |
 |---|---|---|
-| how to contribute: the DCO, the CLA, adding a tool, the PR checklist | [CONTRIBUTING.md](../CONTRIBUTING.md) | 1 |
+| how to contribute: the DCO, adding a tool, the PR checklist | [CONTRIBUTING.md](../CONTRIBUTING.md) | 1 |
 | the clean-room rules, binding on every contribution | [CLEANROOM.md](../CLEANROOM.md) | 1 |
 | the complete design, legal reasoning, and roadmap | [PLAN.md](../PLAN.md) | 1 |
 | where every piece of the tree came from | [PROVENANCE.md](../PROVENANCE.md) | 1 |
-| the contributor licence agreement, drafted and pending counsel | [CLA/](../CLA/README.md) | 3 |
+| the contributor licence agreement drafts, not adopted | [CLA/](../CLA/README.md) | 3 |
 | the specifications: the contract each format and interface is held to | [specs/](specs/) | 10 |
 | the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 68 |
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
