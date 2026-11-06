@@ -92,6 +92,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6d3d28a` (2026-11-06) docs: versioning.md, what a release promises and what each number means
 - `2eae4c9` (2026-11-06) Merge no-cla: no CLA, the DCO alone, and counsel leaves the phase 10 handoff
 - `eedc326` (2026-11-06) docs: no CLA, the DCO alone; counsel leaves the phase 10 handoff
 - `1580fa7` (2026-11-06) Merge interchange-tighten: test_interchange fails a stale DASCore fixture and checks its epoch exactly
