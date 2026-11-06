@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-10-20 11:13 MDT
+Updated 2026-11-05 21:18 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -387,6 +387,109 @@ tool sees a header that describes no shape it could act on.
   escapes a byte that is not part of a UTF-8 sequence as `\u00xx`.
 - The python writer refuses `data_format="ascii_float"` by name; only
   the C tools write it.
+
+## Interchange conventions (gabbro convention, 2026-11-05)
+
+Written for interchange with DASCore (MIT), which reads and writes
+this format from this document alone and imports nothing of gabbro's,
+as gabbro imports nothing of DASCore's (the maintainer's ruling of
+2026-11-05). Specified, not yet implemented: until the readers and
+writers carry them, these sections describe the target.
+
+### Two more data formats
+
+| `data_format`    | `esize` | element                         |
+|------------------|---------|---------------------------------|
+| `native_double`  | 8       | host-order IEEE 754 binary64    |
+| `native_short`   | 2       | host-order two's-complement int16 |
+
+Both readers take both formats and the python writer writes them.
+The names are the ones the reference implementation uses, observed
+as a black box on m8r 4.2: `sfin` reports `native_double` as
+`type=double`, and `sfdd type=short` writes `native_short`, which
+`sfattr` reads. The reference tools' support for doubles is partial
+(`sfattr` reports zeros for them and `sfdd` refuses float to
+double), so a file meant for the reference tools is written as
+`native_float`.
+
+### Absolute time: `epoch<i>`
+
+`epoch<i>` is a quoted string, an ISO 8601 UTC instant of the form
+`YYYY-MM-DDTHH:MM:SS[.fffffffff]Z` with zero to nine fraction digits,
+bound to axis $i$:
+
+    epoch2="2017-09-18T00:00:00.000000000Z"
+
+It is the absolute time of the axis's zero. `o<i>` and `d<i>` stay
+relative seconds and `unit<i>` is `"s"`, so the absolute time of
+sample $j$ of axis $i$ is
+
+$$t_j = E_i + o_i + j\,d_i,$$
+
+with $E_i$ the instant `epoch<i>` names. UTC is counted as POSIX time
+and `numpy.datetime64` count it, without leap seconds.
+
+- Keeping $o_i$ relative is what lets a tool that knows nothing of
+  epochs stay correct: a window or a shift updates `o<i>` and carries
+  `epoch<i>` forward as one of its input's free keys.
+- A tool that moves axes (`transp`) must move `epoch<i>` with the
+  axis keys. A reader honours `epoch<i>` only when `unit<i>` is
+  `"s"` and ignores it, with a warning, otherwise, which catches an
+  epoch left behind on an axis that is no longer time and one that a
+  transform to frequency made meaningless.
+- `o<i>` is never an epoch: the reference writer formats header
+  floats at six significant digits (the third pass above), which
+  would round a present-day epoch to tens of seconds.
+- A reader also takes the key `starttime=`, float seconds since
+  1970-01-01 UTC, as DASCore's RSF writer emitted it in 2026, as the
+  epoch of the axis labelled `time`, when no `epoch<i>` is bound.
+  Writers emit `epoch<i>`; a writer may also keep `starttime=` while it
+  has older readers to serve, and a reader that finds both reads
+  `epoch<i>` (the maintainer's ruling of 2026-11-05, so that DASCore
+  keeps writing it).
+
+### Irregular coordinates: `coord<i>`
+
+`coord<i>="<path>"` names a one-axis RSF file, `native_double`, with
+`n1` equal to `n<i>`, holding the coordinate of each sample of axis
+$i$ in `unit<i>` (relative seconds when `epoch<i>` is bound). A
+relative path resolves against the header's own directory, as `in=`
+does. The coordinate file may itself be packed.
+
+- `n<i>`, `d<i>` and `o<i>` stay bound, as an index axis when no
+  better regular description exists, so every tool still runs on the
+  samples.
+- A reader that finds the coordinate file's `n1` different from
+  `n<i>` ignores `coord<i>` with a warning: some tool changed the axis
+  without knowing the key. A tool that windows, reorders or moves
+  axis $i$ must drop or move `coord<i>`; until every tool does, the
+  length check is the only guard, and a tool that reorders an axis
+  without changing its length (`reverse`) is not caught by it.
+- A coordinate that is not an axis (a latitude along a distance axis)
+  is `coord_<name>="<path>"` with `coord_<name>_axis=<i>`, under the
+  same rules.
+- A gap between recordings is not an irregular coordinate: two
+  recordings are two files.
+
+### Metadata and history from another program
+
+For a writer outside gabbro, so that its files read the same way
+everywhere:
+
+- One key per scalar attribute; a datetime as an ISO 8601 UTC string
+  as for `epoch<i>`; a unit as its string form; anything nested or a
+  list as one quoted JSON string, which the escapes above carry.
+- An attribute whose name collides with a structural key (`n<i>`,
+  `d<i>`, `o<i>`, `label<i>`, `unit<i>`, `epoch<i>`, `coord<i>`,
+  `esize`, `data_format`, `in`) is written with the program's name
+  and an underscore before it (`dascore_in`).
+- Every value reads back as a string; a reader that wants types
+  applies its own schema.
+- History as `# ` lines, one per operation, under the gabbro history
+  line rules above (`=` rendered `:`, nothing from a clock), opening
+  with the program's name and version: `# dascore 0.1.24
+  pass_filter(corners:'4')`. gabbro tools then carry them forward
+  verbatim.
 
 ## Remaining known gaps
 
