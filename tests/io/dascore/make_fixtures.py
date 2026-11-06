@@ -19,7 +19,11 @@ gabbro does not depend on it (the maintainer's ruling of 2026-11-05,
 docs/design/ecosystem-interop.md). Regenerate after DASCore's RSF
 writer changes, then rerun tests/io/test_interchange.py:
 
-    python3 tests/io/dascore/make_fixtures.py [--out DIR]
+    python3 tests/io/dascore/make_fixtures.py [--out DIR] [--split]
+
+--split adds a header with its binary beside it. DASCore's writer
+names that binary by its absolute path (dev 9ccc7b2e), so the pair is a
+scratch check against --out DIR and is not committed.
 '''
 import argparse
 import hashlib
@@ -78,6 +82,8 @@ def framing(path):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[1])
     ap.add_argument('--out', default=str(HERE), help='fixture directory')
+    ap.add_argument('--split', action='store_true',
+                    help='also write a header with its binary beside it')
     args = ap.parse_args(argv)
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -91,7 +97,8 @@ def main(argv=None):
         for p in out.glob('*.rsf*'):
             p.unlink()
         patch.io.write('packed.rsf', 'rsf')
-        patch.io.write('split.rsf', 'rsf', data_path='split_data.rsf')
+        if args.split:
+            patch.io.write('split.rsf', 'rsf', data_path='split_data.rsf')
     finally:
         os.chdir(cwd)
 

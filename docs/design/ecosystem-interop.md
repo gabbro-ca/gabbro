@@ -1,6 +1,6 @@
 # Ecosystem interop: DASCore, obspy, seispy
 
-Updated 2026-11-05 21:18 MST
+Updated 2026-11-06 10:07 MST
 
 Assessment of how gabbro sits relative to the Python seismology
 ecosystem. Written 2026-09-04 ahead of Phase 5 (converters, Store ABC,
@@ -27,6 +27,12 @@ interoperate at the file and spec level, and neither imports the other.
   1 MiB header cap and m8r 4.2 `sfattr` fails; with the separator added
   both read it, and the samples equal the patch's cast to float32. The
   writer fixes are under way on the DASCore side (2026-11-05).
+  *2026-11-06 10:07 MST: fixed by DASDAE/dascore#1459, merged to `dev` as `a8c78b5a`.
+  On `dev` at `9ccc7b2e` the single-file output carries the separator
+  and `epoch<i>` to the nanosecond, and `gabbro.open()` reads it
+  exactly; it is the committed fixture `tests/io/dascore/packed.rsf`.
+  The two-file output names its binary by absolute path, so it is
+  checked from scratch (`make_fixtures.py --split`), not committed.*
 - The reverse direction is nearly mechanical. `RsfFile.array` is a
   read-only `np.memmap` (DASCore wants patch data read-only, so it can
   back a `Patch` zero-copy), and `Axis(n, d, o, label, unit)` maps 1:1
