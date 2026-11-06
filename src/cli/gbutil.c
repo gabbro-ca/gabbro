@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -105,6 +105,14 @@ int32_t gb_sat_int32(double v)
     if (v >= 2147483647.0)      return INT32_MAX;
     if (v <= -2147483648.0)     return INT32_MIN;
     return (int32_t)v;
+}
+
+int16_t gb_sat_int16(double v)
+{
+    if (v != v)              return 0;
+    if (v >= 32767.0)        return INT16_MAX;
+    if (v <= -32768.0)       return INT16_MIN;
+    return (int16_t)v;
 }
 
 uint8_t gb_sat_uchar(double v)

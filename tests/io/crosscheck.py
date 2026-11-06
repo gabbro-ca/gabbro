@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -79,7 +79,7 @@ import gabbro                                                 # noqa: E402
 from gabbro.io import rsf                                     # noqa: E402
 
 FORMATS = ['native_float', 'native_int', 'native_complex',
-           'native_uchar', 'xdr_float']
+           'native_uchar', 'xdr_float', 'native_double', 'native_short']
 
 fails = []
 checks = 0
@@ -134,6 +134,10 @@ def sample(fmt, shape):
         return np.arange(-n // 2, n - n // 2, dtype='=i4').reshape(shape)
     if fmt == 'native_uchar':
         return (np.arange(n, dtype='=u1') * 7).reshape(shape)
+    if fmt == 'native_short':
+        return (np.arange(-n // 2, n - n // 2, dtype='=i2') * 1009).reshape(shape)
+    if fmt == 'native_double':
+        return (1505692800.0 + np.arange(n, dtype='=f8') * 1e-7).reshape(shape)
     if fmt == 'native_complex':
         re_ = np.arange(n, dtype='=f4') * 0.5
         im_ = np.arange(n, dtype='=f4') * -0.25
@@ -268,7 +272,8 @@ def c_writes_python_reads(build, work):
 def python_writes_c_reads(build, work):
     '''our header must be one the C reader accepts, and gbattr's
     statistics must match what numpy computes over the same values.'''
-    for fmt in ['native_float', 'native_int', 'native_complex']:
+    for fmt in ['native_float', 'native_int', 'native_complex',
+                'native_double', 'native_short']:
         path = work / f'py_{fmt}.rsf'
         vals = sample(fmt, (5, 4))
         dt   = rsf.DTYPES[fmt]
@@ -301,6 +306,15 @@ def python_writes_c_reads(build, work):
             check(f'python writes {fmt}: C agrees on the mean',
                   abs(got - want) <= 1e-5 * max(1.0, abs(want)),
                   f'{got} vs {want}')
+
+        ## dd passes values through a double, so a double copy is exact.
+        if fmt == 'native_double':
+            again = work / 'py_double_again.rsf'
+            rc, _o, err = run(build, 'dd', 'data_format=native_double',
+                              str(path), str(again))
+            check('C copies native_double exactly', rc == 0 and
+                  np.array_equal(np.asarray(gabbro.open(again).array), vals),
+                  err.strip())
 
 
 ## ---- neither writes an exponent -----------------------------------------

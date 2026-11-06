@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-10-12 00:15 MDT
+Updated 2026-11-05 21:26 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -313,7 +313,7 @@ follows. The original code is recorded on the RSF cube as
 | 3  | 2-byte two's complement | `native_int` | widened; write-back refuses a value outside int16 |
 | 4  | 4-byte fixed point with gain | refused | obsolete since rev 1; no lossless meaning |
 | 5  | 4-byte IEEE float     | `native_float` | exact both ways; the default for a fresh float write |
-| 6  | 8-byte IEEE float     | refused for RSF | RSF has no 8-byte format; convert to Zarr instead |
+| 6  | 8-byte IEEE float     | `native_double` | exact both ways (since 2026-11-05; refused for RSF before) |
 | 7  | 3-byte two's complement | `native_int` | widened; write-back refuses a value outside int24 |
 | 8  | 1-byte two's complement | `native_int` | widened; write-back refuses a value outside int8 |
 | 9  | 8-byte two's complement | refused for RSF | does not fit int32; convert to Zarr instead |

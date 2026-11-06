@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -115,12 +115,16 @@ static ssize_t read_one(gb_file *f, gb_format fmt, gb_error *err)
 {
     gb_complex c;
     int32_t    k;
+    int16_t    h;
     uint8_t    u;
+    double     g;
     float      x;
 
     if (fmt == GB_NATIVE_COMPLEX) return gb_read_complex(f, &c, 1, err);
     if (fmt == GB_NATIVE_INT)     return gb_read_ints(f, &k, 1, err);
+    if (fmt == GB_NATIVE_SHORT)   return gb_read_shorts(f, &h, 1, err);
     if (fmt == GB_NATIVE_UCHAR)   return gb_read_uchars(f, &u, 1, err);
+    if (fmt == GB_NATIVE_DOUBLE)  return gb_read_doubles(f, &g, 1, err);
     return gb_read_floats(f, &x, 1, err);
 }
 
@@ -153,12 +157,24 @@ static int collect(gb_file *f, stats *s, gb_error *err)
             got = gb_read_ints(f, buf, want, err);
             if (got < 0) return -1;
             for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
+        } else if (fmt == GB_NATIVE_SHORT) {
+            int16_t buf[CHUNK];
+
+            got = gb_read_shorts(f, buf, want, err);
+            if (got < 0) return -1;
+            for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
         } else if (fmt == GB_NATIVE_UCHAR) {
             uint8_t buf[CHUNK];
 
             got = gb_read_uchars(f, buf, want, err);
             if (got < 0) return -1;
             for (i = 0; i < got; i++) feed_scalar(s, (double)buf[i]);
+        } else if (fmt == GB_NATIVE_DOUBLE) {
+            double buf[CHUNK];
+
+            got = gb_read_doubles(f, buf, want, err);
+            if (got < 0) return -1;
+            for (i = 0; i < got; i++) feed_scalar(s, buf[i]);
         } else {
             float buf[CHUNK];
 

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -39,12 +39,12 @@ PROG = 'convert'
 ## refusals, per the spec's sample-formats table.
 FORMAT_TO_RSF = {
     1:  'native_float', 2: 'native_int', 3: 'native_int',
-    5:  'native_float', 7: 'native_int', 8: 'native_int',
-    11: 'native_int', 15: 'native_int', 16: 'native_uchar',
+    5:  'native_float', 6: 'native_double', 7: 'native_int',
+    8:  'native_int', 11: 'native_int', 15: 'native_int',
+    16: 'native_uchar',
 }
 FORMAT_REFUSED = {
     4:  'obsolete since rev 1, no lossless meaning',
-    6:  'RSF has no 8-byte float; convert to zarr instead',
     9:  'an 8-byte integer does not fit int32; convert to zarr instead',
     10: 'a 4-byte unsigned does not fit int32; convert to zarr instead',
     12: 'an 8-byte unsigned does not fit int32; convert to zarr instead',
@@ -384,7 +384,8 @@ def zarr_to_segy(src, dst, opt):
 
 ## what a zarr element type becomes in an rsf file; anything absent
 ## is a refusal naming the type (chunkstore spec, refusals).
-DTYPE_TO_RSF = {'float32', 'int32', 'uint8', 'complex64'}
+DTYPE_TO_RSF = {'float32', 'int32', 'uint8', 'complex64', 'float64',
+                'int16'}
 
 ## keys the destination derives for itself; carrying them across
 ## would point a header at the wrong shape or the wrong binary.

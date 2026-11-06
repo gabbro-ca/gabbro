@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -41,6 +41,7 @@ void gb_unravel(const gb_file *f, int64_t pos, int *idx, int nd);
  * and x86-64 and arm64 answer them differently, so a golden or a
  * content-addressed key could not be trusted across the two. */
 int32_t gb_sat_int32(double v);
+int16_t gb_sat_int16(double v);
 uint8_t gb_sat_uchar(double v);
 
 /* the bytes a tool may hold at once, for the tools that would

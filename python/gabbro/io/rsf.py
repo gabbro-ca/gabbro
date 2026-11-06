@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -60,13 +60,17 @@ _KEY_NAME  = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')   # a key as the grammar bind
 _AXIS_KEY  = re.compile(r'n([1-9][0-9]*)')
 
 ## data_format to a numpy dtype. '=' is host order, which is what
-## native_ means; '>' is big-endian, which is what xdr_ means. the six
-## formats here are the six the C reader takes (src/libgb/file.c).
+## native_ means; '>' is big-endian, which is what xdr_ means. the eight
+## formats here are the eight the C reader takes (src/libgb/file.c);
+## native_double and native_short are the interchange formats of
+## docs/specs/rsf-v1.md (2026-11-05).
 DTYPES = {
     'native_float':   np.dtype('=f4'),
     'native_int':     np.dtype('=i4'),
     'native_complex': np.dtype('=c8'),
     'native_uchar':   np.dtype('=u1'),
+    'native_double':  np.dtype('=f8'),
+    'native_short':   np.dtype('=i2'),
     'xdr_float':      np.dtype('>f4'),
     'ascii_float':    np.dtype('=f4'),   # nominal; the binary is text
 }

@@ -1,6 +1,6 @@
 # ChunkStore v1: the hypercube on Zarr v3
 
-Updated 2026-10-12 00:15 MDT
+Updated 2026-11-05 21:26 MST
 
 **Status:** normative. Written 2026-09-07, ahead of the
 `gabbro.io.zarr_store` implementation it governs (the
@@ -21,9 +21,10 @@ holds:
   the python API: axis 1 of the RSF convention is the *last* zarr
   axis. Element types map one to one where RSF has a type
   (`native_float` = float32, `native_int` = int32, `native_uchar` =
-  uint8, `native_complex` = complex64) and the store may also hold
-  what RSF cannot (float64, int64, uint32, uint64), which is where
-  the SEG-Y formats the RSF conversion refuses go.
+  uint8, `native_complex` = complex64, and since 2026-11-05
+  `native_double` = float64, `native_short` = int16) and the store
+  may also hold what RSF cannot (int64, uint32, uint64), which is
+  where the SEG-Y formats the RSF conversion refuses go.
 - **The metadata** is one attribute named after the project, a
   mapping with:
   - `store`: the integer 1, this document's version.

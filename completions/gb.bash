@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -97,7 +97,7 @@ _gb_choices() {
     convert:from) echo "from=rsf from=segy from=su from=zarr" ;;
     convert:to) echo "to=rsf to=segy to=su to=zarr" ;;
     convert:endian) echo "endian=big endian=little" ;;
-    dd:type) echo "type=float type=complex type=int type=uchar" ;;
+    dd:type) echo "type=float type=complex type=int type=uchar type=double type=short" ;;
     dd:form) echo "form=native form=ascii form=xdr" ;;
     deburst:domain) echo "domain=time domain=freq" ;;
     deburst:clip) echo "clip=hard clip=soft" ;;

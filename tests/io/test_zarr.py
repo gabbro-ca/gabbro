@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -168,7 +168,9 @@ def main():
         ## complex and int cubes ride along exactly.
         for dtype, dfmt in [('complex64', 'native_complex'),
                             ('int32', 'native_int'),
-                            ('uint8', 'native_uchar')]:
+                            ('uint8', 'native_uchar'),
+                            ('float64', 'native_double'),
+                            ('int16', 'native_short')]:
             c2 = tmp / f'{dtype}.rsf'
             with rsf.create(c2, (rsf.Axis(4), rsf.Axis(2)),
                             dtype=dtype, pack=True) as w:
@@ -184,7 +186,7 @@ def main():
                   and (np.asarray(r2) == 1).all(),
                   f'{dtype} did not survive the round trip')
 
-        ## segy -> zarr keeps what rsf refuses: an 8-byte float line.
+        ## segy -> zarr keeps an 8-byte float line exactly.
         f6 = tmp / 'f6.sgy'
         d64 = np.arange(6, dtype=np.float64).reshape(2, 3) / 3
         segy.write(f6, d64, reel={'hdt': 1000}, fmt=6)
@@ -208,10 +210,16 @@ def main():
         check(b6.read_bytes() == f6.read_bytes(),
               'segy -> zarr -> segy is not byte-identical')
 
-        ## the refusals: float64 toward rsf names segy; a plain file
+        ## the refusals: int64 toward rsf names segy; a plain file
         ## in the way of a store is not overwritten.
-        refuses('float64 to rsf', 'SEG-Y', 'from=zarr', 'to=rsf',
-                str(z6), str(tmp / 'x.rsf'), 'pack=y')
+        f9 = tmp / 'f9.sgy'
+        segy.write(f9, np.arange(6, dtype=np.int64).reshape(2, 3),
+                   reel={'hdt': 1000}, fmt=9)
+        z9 = tmp / 'f9.zarr'
+        ok('int64 segy to zarr', 'from=segy', 'to=zarr', str(f9),
+           str(z9), 'hdr=none')
+        refuses('int64 to rsf', 'SEG-Y', 'from=zarr', 'to=rsf',
+                str(z9), str(tmp / 'x.rsf'), 'pack=y')
         plain = tmp / 'plain.dir'
         plain.mkdir()
         (plain / 'keep.txt').write_text('mine\n')
