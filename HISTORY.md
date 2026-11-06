@@ -89,6 +89,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fa616aa` (2026-11-05) tests: golden gbin output for the native_double and native_short cases
+- `d0736c1` (2026-11-05) io: epoch<i> and coord<i> in the python reader, and DASCore fixtures
+- `f007438` (2026-11-05) io: native_double and native_short, in both readers and the tools
+- `94040b2` (2026-11-05) docs: DASCore interop is file-level, and the interchange conventions
 - `88edb0d` (2026-10-20) Merge phase8-refresh: the phase 8 review refreshed, and T1 counted by ruling
 - `9958f97` (2026-10-20) docs: phase 8's T1 is the outside review of 2026-10-15, by ruling
 - `f98d466` (2026-10-20) docs: the phase 8 review refreshed to the trees of 2026-10-20
