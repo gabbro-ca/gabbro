@@ -89,6 +89,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `1a9e0e2` (2026-11-05) tests: test_interchange --fixtures reads a fresh fixture directory
 - `fa616aa` (2026-11-05) tests: golden gbin output for the native_double and native_short cases
 - `d0736c1` (2026-11-05) io: epoch<i> and coord<i> in the python reader, and DASCore fixtures
 - `f007438` (2026-11-05) io: native_double and native_short, in both readers and the tools
