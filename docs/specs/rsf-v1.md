@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-11-05 21:18 MST
+Updated 2026-11-05 21:34 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -393,8 +393,13 @@ tool sees a header that describes no shape it could act on.
 Written for interchange with DASCore (MIT), which reads and writes
 this format from this document alone and imports nothing of gabbro's,
 as gabbro imports nothing of DASCore's (the maintainer's ruling of
-2026-11-05). Specified, not yet implemented: until the readers and
-writers carry them, these sections describe the target.
+2026-11-05). Implemented as of 2026-11-05: both data formats in both
+readers, the python writer and the tools that convert (`dd`, `convert`);
+`epoch<i>`, `coord<i>` and `coord_<name>` in the python reader
+(`RsfFile.epochs`, `coords`, `extra_coords`), tested in
+`tests/io/test_interchange.py` with files DASCore wrote
+(`tests/io/dascore/`). Not yet: the C reader's view of the three keys,
+and `transp` and `reverse` moving or dropping them.
 
 ### Two more data formats
 

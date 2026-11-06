@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated October 2026.
+## Updated November 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -179,7 +179,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy interchange plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -235,7 +235,7 @@ test: all
 ## suites needing numpy (reference, golden, segy, plot, properties)
 ## say so and skip out loud when it is absent.
 check: test reference fixtures wrappers device examples properties crosscheck \
-       golden plot segy reviews scenarios realtool adversarial flowcli flowpipe \
+       golden plot segy interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
        exampleflows checkcite
 	@echo "check: every suite passed"
@@ -279,6 +279,12 @@ segy:
 	@$(PYTHON) -B tests/io/test_su.py
 	@$(PYTHON) -B tests/io/test_convert.py
 	@$(PYTHON) -B tests/io/test_zarr.py
+
+## the interchange conventions of docs/specs/rsf-v1.md (epoch<i>,
+## coord<i>) and the rsf files DASCore wrote (tests/io/dascore), read
+## without DASCore. needs numpy.
+interchange:
+	@$(PYTHON) -B tests/io/test_interchange.py
 
 ## the three drawings on their geometry and refusals. needs numpy;
 ## skips out loud when matplotlib is not installed.

@@ -39,6 +39,7 @@ wrong makes every downstream bug a transpose.
     arr = f[:, :, 100:400]           # a view, no copy
 '''
 import builtins
+import functools
 import math
 import os
 import re
@@ -58,6 +59,9 @@ INT64_MAX  = (1 << 63) - 1  # the C reader's int64_t; a shape past it is refused
 _INT       = re.compile(r'-?[0-9]+')
 _KEY_NAME  = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')   # a key as the grammar binds it
 _AXIS_KEY  = re.compile(r'n([1-9][0-9]*)')
+_EPOCH     = re.compile(r'([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
+                        r'[0-9]{2})(?:\.([0-9]{1,9}))?Z')
+_EXTRA     = re.compile(r'coord_([A-Za-z0-9_]+?)')
 
 ## data_format to a numpy dtype. '=' is host order, which is what
 ## native_ means; '>' is big-endian, which is what xdr_ means. the eight
@@ -153,8 +157,9 @@ class RsfFile:
     Axis in on-disk order, axis 1 first), rsf_shape (n1, n2, ...),
     shape (numpy order, reversed), size, ndim, binary_path and
     binary_offset (where the bytes are), and array (the memmap, or
-    the parsed values of an ascii_float file). indexing the file
-    indexes the array; a with block closes the map.'''
+    the parsed values of an ascii_float file); epochs, coords and
+    extra_coords read the interchange keys of docs/specs/rsf-v1.md.
+    indexing the file indexes the array; a with block closes the map.'''
 
     def __init__(self, path):
         self.path = Path(path)
@@ -289,6 +294,105 @@ class RsfFile:
     @property
     def ndim(self):
         return len(self.axes)
+
+    ## ---- interchange keys (rsf-v1.md, 2026-11-05) ------------------
+
+    def _warn(self, msg):
+        warnings.warn(f'{self.path}: {msg}', stacklevel=4)
+
+    def _time_axis(self, i, key):
+        '''whether axis i (1-based) may carry an epoch: its unit is s.'''
+        if self.axes[i - 1].unit == 's':
+            return True
+        self._warn(f'{key} ignored: unit{i} is '
+                   f'{self.axes[i - 1].unit!r}, not "s"')
+        return False
+
+    @functools.cached_property
+    def epochs(self):
+        '''the absolute time of each axis's zero, axis 1 first: a
+        numpy datetime64[ns] where epoch<i> is bound on an axis whose
+        unit is s, else None. with no epoch<i> on it, the first axis
+        labelled time takes the legacy starttime= (float seconds since
+        1970 UTC). sample j of axis i sits at epochs[i-1] + o + j*d.'''
+        out = [None] * self.ndim
+        for i in range(1, self.ndim + 1):
+            text = self.header.get(f'epoch{i}')
+            if text is None or not self._time_axis(i, f'epoch{i}'):
+                continue
+            m = _EPOCH.fullmatch(text)
+            if m is None:
+                self._warn(f'epoch{i}={text!r} ignored: not '
+                           f'YYYY-MM-DDTHH:MM:SS[.fffffffff]Z')
+                continue
+            frac = int((m.group(2) or '').ljust(9, '0'))
+            out[i - 1] = (np.datetime64(m.group(1), 'ns')
+                          + np.timedelta64(frac, 'ns'))
+        legacy = self.header.get('starttime')
+        if legacy is not None:
+            for i, a in enumerate(self.axes, start=1):
+                if (a.label or '').lower() != 'time':
+                    continue
+                if out[i - 1] is None and self._time_axis(i, 'starttime'):
+                    try:
+                        ns = int(Decimal(legacy) * 1000000000)
+                    except (ArithmeticError, ValueError):
+                        self._warn(f'starttime={legacy!r} ignored: not '
+                                   f'a number')
+                        break
+                    out[i - 1] = (np.datetime64(0, 'ns')
+                                  + np.timedelta64(ns, 'ns'))
+                break
+        return tuple(out)
+
+    def _coord_file(self, key, n):
+        '''the values a coordinate key names, float64, or None with a
+        warning when the file is not one axis of n samples.'''
+        p = Path(self.header[key])
+        p = p if p.is_absolute() else self.path.parent / p
+        try:
+            c = RsfFile(p)
+        except (OSError, RsfError) as exc:
+            self._warn(f'{key} ignored: {exc}')
+            return None
+        if c.ndim != 1 or c.size != n or c.data_format == 'native_complex':
+            self._warn(f'{key} ignored: {p} holds {c.rsf_shape} '
+                       f'{c.data_format}, not {n} real values')
+            return None
+        with c:
+            return np.array(c.array, dtype=np.float64)
+
+    @functools.cached_property
+    def coords(self):
+        '''the coordinate of every sample, axis 1 first: a float64
+        array read from the file coord<i> names, in unit<i> (relative
+        seconds when the axis has an epoch), or None where no coord<i>
+        is bound; o + j*d still describes the axis to every tool.'''
+        return tuple(
+            self._coord_file(f'coord{i}', a.n)
+            if f'coord{i}' in self.header else None
+            for i, a in enumerate(self.axes, start=1))
+
+    @functools.cached_property
+    def extra_coords(self):
+        '''the coordinates that are not axes: name to (axis, values),
+        from coord_<name> and coord_<name>_axis, axis 1-based.'''
+        out = {}
+        for key in self.header:
+            m = _EXTRA.fullmatch(key)
+            if m is None or key.endswith('_axis'):
+                continue
+            name = m.group(1)
+            ax = self.header.get(f'{key}_axis')
+            if ax is None or not _INT.fullmatch(ax) or not \
+                    1 <= int(ax) <= self.ndim:
+                self._warn(f'{key} ignored: {key}_axis={ax!r} names no '
+                           f'axis')
+                continue
+            vals = self._coord_file(key, self.axes[int(ax) - 1].n)
+            if vals is not None:
+                out[name] = (int(ax), vals)
+        return out
 
     ## ---- data --------------------------------------------------------
 
