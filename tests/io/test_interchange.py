@@ -151,15 +151,11 @@ def check_dascore_fixtures(fixtures):
     start = np.datetime64(pdef.START, 'ns')
     for name, framing in man['framing'].items():
         path = fixtures / name
-        ## a known DASCore defect (2026-11-05): an inline binary with
-        ## no separator; refused, and read once DASCore fixes it.
+        ## an inline binary with no separator was DASCore's defect
+        ## before dascore#1459; a fixture written so is stale.
         if framing == 'inline-no-separator':
-            try:
-                rsf.open(path)
-            except rsf.RsfError:
-                check(True, '')
-            else:
-                check(False, f'{name}: no separator, yet it opened')
+            check(False, f'{name}: no separator; regenerate from a '
+                         'DASCore with dascore#1459')
             continue
         f = rsf.open(path)
         check(f.shape == want.shape and
@@ -172,12 +168,10 @@ def check_dascore_fixtures(fixtures):
         check((tim.n, tim.d, tim.o, tim.unit) ==
               (pdef.NTIME, pdef.DT_NS / 1e9, 0.0, 's'),
               f'{name}: time axis {tim}')
-        ## starttime is float seconds, so the last digits of the ns
-        ## are gone; one microsecond is the honest bound.
+        ## epoch2 carries the ns and the reader prefers it to
+        ## starttime, so the epoch is exact.
         e = f.epochs[1]
-        check(e is not None and
-              abs(int((e - start) / np.timedelta64(1, 'ns'))) < 1000,
-              f'{name}: epoch {e} vs {start}')
+        check(e == start, f'{name}: epoch {e} vs {start}')
 
 
 def main(argv=None):
