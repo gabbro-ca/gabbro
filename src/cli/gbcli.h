@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -16,6 +16,7 @@
 #include "dict.h"
 #include "gb/error.h"
 #include "gb/file.h"
+#include "gb/version.h"
 
 /* argument handling shared by every tool.
  *
@@ -31,9 +32,6 @@
  * gbcli_int, gbcli_float, gbcli_str and gbcli_bool. per-tool
  * generated parsers (_params.h) are deferred, ADR 0025 item 3. */
 
-#ifndef GB_VERSION
-#define GB_VERSION "0.0.0"
-#endif
 
 /* the project name and the launcher name are derived constants, read
  * from meta/project.toml by the build and never written into a source

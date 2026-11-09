@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -93,7 +93,7 @@ def main():
     ## the library. the makefile carries paths, cmake carries basenames
     ## relative to src/libgb/.
     mk_lib = [Path(p).name for p in make_var(mk, 'LIB_SRC')]
-    cm_lib_src = cmake_call(cm_lib, r'add_library\(\$\{GB_LIB\}([^)]*)\)',
+    cm_lib_src = cmake_call(cm_lib, r'add_library\(\$\{GB_LIB\}\s+STATIC([^)]*)\)',
                             'src/libgb/CMakeLists.txt')
     compare('library sources', mk_lib, cm_lib_src, 'Makefile', 'cmake')
 

@@ -131,12 +131,21 @@ jobs:
           python3 scripts/check_licenses.py --self-test
           python3 scripts/check_licenses.py
 
-      ## one version: src/cli/gbcli.h's, which the cmake and setuptools
-      ## literals are held to here (the 2026-09-26 review, p03).
-      - name: the version literals agree with gbcli.h
+      ## one version: src/libgb/include/gb/version.h's string, which its
+      ## three numbers and the cmake and setuptools literals are held to
+      ## here (the 2026-09-26 review, p03; docs/versioning.md sect. 1).
+      - name: the version literals agree with gb/version.h
         run: |
           python3 scripts/check_version.py --self-test
           python3 scripts/check_version.py
+
+      ## the c api is src/libgb/libgb.sym, and the public headers declare
+      ## exactly what it lists (docs/versioning.md sect. 2.3). the
+      ## libraries are held to it after the build, in the c core job.
+      - name: the c api list agrees with the public headers
+        run: |
+          python3 scripts/check_abi.py --self-test
+          python3 scripts/check_abi.py
 
       ## every commit line of HISTORY.md names a commit in the history
       ## of HEAD: a rebase or an amend after the post-commit hook wrote
@@ -337,6 +346,15 @@ jobs:
         run: |
           python3 scripts/check_link_map.py --self-test
           python3 scripts/check_link_map.py --build build --build build-make
+
+      ## the c api in both builds (docs/versioning.md sect. 2.3): each
+      ## archive defines every listed function and no global symbol
+      ## without the c prefix, and cmake's shared library exports the
+      ## list and nothing else.
+      - name: the c api holds in the archives and the shared library
+        run: |
+          python3 scripts/check_abi.py --static build-make/libgb.a
+          python3 scripts/check_abi.py --static build/src/libgb/libgb.a --shared build/src/libgb
 
       ## the vendored fft timed at seismic trace lengths (PLAN sect.
       ## 10), in the step summary so the risk-register claim stays a

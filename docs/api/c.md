@@ -74,6 +74,13 @@ The c99 core for the rsf container: no globals, no exit, no stderr.
 
 #define GB_MAX_DIM 9
 
+/* the abi (docs/versioning.md sect. 2.3): gb_file is opaque, held only
+ * through a pointer, so its contents may change in any release. the
+ * other types here and in gb/error.h are public: the layouts of
+ * gb_axis, gb_complex and gb_error, GB_MAX_DIM and GB_ERR_MSG_MAX are
+ * fixed for a major, and every enum keeps the values it states, a new
+ * one taking the next number. the functions are those src/libgb/libgb.sym
+ * lists. */
 typedef struct gb_file gb_file;
 
 typedef enum {
@@ -148,10 +155,10 @@ gb_file *gb_open_header(const char *path, gb_error *err);
  * name to place a binary by; a redirected stdout has one and is a
  * named output. DATAPATH is never read. */
 typedef enum {
-    GB_LAYOUT_AUTO,
-    GB_LAYOUT_PACKED,
-    GB_LAYOUT_SPLIT,
-    GB_LAYOUT_BESIDE
+    GB_LAYOUT_AUTO   = 0,
+    GB_LAYOUT_PACKED = 1,
+    GB_LAYOUT_SPLIT  = 2,
+    GB_LAYOUT_BESIDE = 3
 } gb_layout;
 
 void      gb_layout_set(gb_layout l);
@@ -296,4 +303,22 @@ int gb_seek(gb_file *f, int64_t element_offset, gb_whence whence, gb_error *err)
 
 /* current element position, or -1 if unknown. */
 int64_t gb_tell(const gb_file *f);
+```
+
+## `#include <gb/version.h>`
+
+The version: one number for the cli, the python package, and this library.
+
+```c
+/* the one source of the version (docs/versioning.md sect. 1): the
+ * Makefile reads the string here, and scripts/check_version.py holds
+ * the three numbers to it and the cmake and python copies to both. a
+ * program built against libgb compares these at compile time; within
+ * a major, a later minor or patch is a drop-in replacement. */
+#define GB_VERSION_MAJOR 0
+#define GB_VERSION_MINOR 0
+#define GB_VERSION_PATCH 0
+#define GB_VERSION       "0.0.0"
+
+#endif
 ```

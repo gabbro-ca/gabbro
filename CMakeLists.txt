@@ -2,7 +2,7 @@
 ##
 ## Written by Aaron Girard, Center for Wave Phenomena,
 ## Colorado School of Mines, August 2026.
-## Updated October 2026.
+## Updated November 2026.
 ##
 ## Copyright 2026 The gabbro authors
 ##
@@ -36,10 +36,10 @@ gb_read_meta(cli_prefix GB_CLI_PREFIX)
 ## gets on disk, so the target is the library name with `lib` stripped.
 string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 
-## the version is src/cli/gbcli.h's GB_VERSION; this literal and
-## pyproject.toml's are held equal to it by scripts/check_version.py
-## in the policy gates, since neither cmake nor setuptools reads a C
-## header on its own.
+## the version is GB_VERSION in src/libgb/include/gb/version.h; this
+## literal and pyproject.toml's are held equal to it by
+## scripts/check_version.py in the policy gates, since neither cmake
+## nor setuptools reads a C header on its own.
 project(${GB_NAME} VERSION 0.0.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD          99)
