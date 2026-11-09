@@ -150,4 +150,5 @@ nav:
   - Contributing:
     - contributing.md
     - clean-room.md
+    - versioning.md
   - License: license.md

@@ -1,6 +1,6 @@
 # What to read, and what to skip
 
-Updated 2026-11-06 13:59 MST
+Updated 2026-11-06 14:01 MST
 
 The tree holds 246 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
@@ -23,12 +23,13 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 11 |
 | the website's own pages: home, install, the two API pages, the licence page | [index.md](index.md), [install.md](install.md), [api/](api/), [license.md](license.md) | 5 |
 
-## For contributors (88 files)
+## For contributors (89 files)
 
 | what | where | files |
 |---|---|---|
 | how to contribute: the DCO, adding a tool, the PR checklist | [CONTRIBUTING.md](../CONTRIBUTING.md) | 1 |
 | the clean-room rules, binding on every contribution | [CLEANROOM.md](../CLEANROOM.md) | 1 |
+| what a release promises: the public surface, and what each part of the version number means | [versioning.md](versioning.md) | 1 |
 | the complete design, legal reasoning, and roadmap | [PLAN.md](../PLAN.md) | 1 |
 | where every piece of the tree came from | [PROVENANCE.md](../PROVENANCE.md) | 1 |
 | the contributor licence agreement drafts, not adopted | [CLA/](../CLA/README.md) | 3 |
