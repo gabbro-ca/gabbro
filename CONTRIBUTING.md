@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-06 14:01 MST
+Updated 2026-11-09 13:22 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -199,7 +199,7 @@ about seven minutes), and the policy scripts ci runs first
 (`scripts/check_provenance.py`, `scripts/check_third_party.py`,
 `scripts/check_licenses.py`, `scripts/check_no_m8r.py`,
 `scripts/check_hardcoded_name.py`, `scripts/check_version.py`,
-`scripts/check_history.py`, `scripts/check_build_lists.py`,
+`scripts/check_abi.py`, `scripts/check_history.py`, `scripts/check_build_lists.py`,
 `scripts/codegen.py --check`, `scripts/check_docs.py`,
 `scripts/stamp_headers.py --check`, and `reuse lint` from a venv). New C compiles with
 `-Werror=sign-conversion` on the cmake legs, which the Makefile does

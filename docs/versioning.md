@@ -1,6 +1,6 @@
 # Versioning
 
-Updated 2026-11-06 14:01 MST
+Updated 2026-11-09 13:22 MST
 
 What a gabbro release promises, and what each part of its version
 number says about the release before it. From 1.0.0 on, gabbro
@@ -15,12 +15,15 @@ statement, and `docs/phase-10-handoff.md` sect. 3.1 item 1 the brief.
 ## 1. One number
 
 One version numbers the `gb` command line, the `gabbro` python
-package and `libgb` together. It is `GB_VERSION` in
-`src/cli/gbcli.h`; `CMakeLists.txt` and `python/gabbro/__init__.py`
-carry copies, and `scripts/check_version.py` fails ci when a copy
-drifts. `gb --version` and `gabbro.__version__` print it. Where
-`libgb` is built as a shared library (the cmake build), its soname
-carries the major, as `src/libgb/CMakeLists.txt` sets it.
+package and `libgb` together. It is `GB_VERSION` in the public
+header `<gb/version.h>` (`src/libgb/include/gb/version.h`), beside
+`GB_VERSION_MAJOR`, `GB_VERSION_MINOR` and `GB_VERSION_PATCH`, which a
+C program compares at compile time; `CMakeLists.txt` and
+`python/gabbro/__init__.py` carry copies, and
+`scripts/check_version.py` fails ci when a copy or one of the three
+numbers drifts. `gb --version` and `gabbro.__version__` print it. The
+cmake build makes a shared `libgb` beside the static one, and its
+soname carries the major, as `src/libgb/CMakeLists.txt` sets it.
 
 The formats keep numbers of their own: the tool schema
 `gabbro.tool/1`, the provenance sidecar `gabbro.prov/1`, and the RSF
@@ -65,14 +68,27 @@ their names, and what it returns keeps its type.
 ### 2.3 The C library
 
 The functions, types and constants that `libgb`'s public headers
-declare, `<gb/error.h>` and `<gb/file.h>` (`docs/api/c.md` prints
-them). Within a major, a program compiled against 1.x builds against
-any later 1.y unchanged (the API), and one linked against the shared
-library runs against any later 1.y (the ABI). The exported-symbol
-list, the version macro and the statement of which structs are
-opaque are phase 10's next item (`docs/phase-10-handoff.md`
-sect. 3.1 item 2); until that gate lands, the two headers are the
-statement.
+declare, `<gb/error.h>`, `<gb/file.h>` and `<gb/version.h>`
+(`docs/api/c.md` prints them). Within a major, a program compiled
+against 1.x builds against any later 1.y unchanged (the API), and one
+linked against the shared library runs against any later 1.y (the
+ABI).
+
+- **The functions** are those `src/libgb/libgb.sym` lists, one per
+  line, each with the `gb_` prefix. The shared library exports them
+  and nothing else; the static library also carries the internals the
+  tools use, every one of them prefixed (the vendored fft's entry
+  points are renamed by the build), so a program that links it meets
+  no clash.
+- **Opaque:** `gb_file`, held only through a pointer; its contents may
+  change in any release.
+- **Public, their layouts fixed for a major:** `gb_axis`,
+  `gb_complex` and `gb_error`, with `GB_MAX_DIM` and `GB_ERR_MSG_MAX`.
+- **Enums** (`gb_code`, `gb_format`, `gb_whence`, `gb_layout`) keep
+  the values they state; a new one takes the next number, in a minor.
+
+`scripts/check_abi.py` holds the list to the headers in the policy
+gates, and both libraries to the list after every build in ci.
 
 ### 2.4 The file formats
 

@@ -31,6 +31,13 @@ extern "C" {
 
 #define GB_MAX_DIM 9
 
+/* the abi (docs/versioning.md sect. 2.3): gb_file is opaque, held only
+ * through a pointer, so its contents may change in any release. the
+ * other types here and in gb/error.h are public: the layouts of
+ * gb_axis, gb_complex and gb_error, GB_MAX_DIM and GB_ERR_MSG_MAX are
+ * fixed for a major, and every enum keeps the values it states, a new
+ * one taking the next number. the functions are those src/libgb/libgb.sym
+ * lists. */
 typedef struct gb_file gb_file;
 
 typedef enum {
@@ -105,10 +112,10 @@ gb_file *gb_open_header(const char *path, gb_error *err);
  * name to place a binary by; a redirected stdout has one and is a
  * named output. DATAPATH is never read. */
 typedef enum {
-    GB_LAYOUT_AUTO,
-    GB_LAYOUT_PACKED,
-    GB_LAYOUT_SPLIT,
-    GB_LAYOUT_BESIDE
+    GB_LAYOUT_AUTO   = 0,
+    GB_LAYOUT_PACKED = 1,
+    GB_LAYOUT_SPLIT  = 2,
+    GB_LAYOUT_BESIDE = 3
 } gb_layout;
 
 void      gb_layout_set(gb_layout l);

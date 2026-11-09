@@ -1,0 +1,69 @@
+# the public api of libgb: the functions include/gb/ declares, one per
+# line, and all the shared library exports (docs/versioning.md sect. 2.3).
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+#
+# a name joins this list in the release that adds it to a public header
+# (a minor) and leaves it only at a major, after a release of warning.
+# scripts/check_abi.py fails when this list and the headers disagree,
+# and when either library defines the list otherwise.
+gb_axis_get
+gb_axis_set
+gb_binary_bytes
+gb_binary_offset
+gb_binary_path
+gb_close
+gb_code_name
+gb_discard
+gb_error_clear
+gb_error_msg
+gb_error_ok
+gb_error_set
+gb_esize
+gb_flush_header
+gb_format_esize
+gb_format_get
+gb_format_name
+gb_format_parse
+gb_format_set
+gb_get_float
+gb_get_int
+gb_get_int64
+gb_get_string
+gb_history_add
+gb_history_at
+gb_history_count
+gb_history_stamp
+gb_key_at
+gb_key_count
+gb_layout_get
+gb_layout_set
+gb_leftsize
+gb_ndim
+gb_open_header
+gb_open_note
+gb_open_read
+gb_open_write
+gb_put_float
+gb_put_int
+gb_put_int64
+gb_put_string
+gb_read_complex
+gb_read_doubles
+gb_read_floats
+gb_read_ints
+gb_read_raw
+gb_read_shorts
+gb_read_uchars
+gb_seek
+gb_shape_size
+gb_size
+gb_tell
+gb_write_complex
+gb_write_doubles
+gb_write_floats
+gb_write_ints
+gb_write_raw
+gb_write_shorts
+gb_write_uchars

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# check_version: the three version literals agree with src/cli/gbcli.h.
+# check_version: the version literals agree with src/libgb/include/gb/version.h.
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -11,10 +11,13 @@
 # SPDX-FileCopyrightText: 2026 The gabbro authors
 # Provenance: original work.
 '''
-check_version: the three version literals agree with src/cli/gbcli.h.
+check_version: the version literals agree with
+src/libgb/include/gb/version.h.
 
-GB_VERSION in src/cli/gbcli.h is the version (the Makefile, the
-modulefile and every history line read it there). cmake and
+GB_VERSION in src/libgb/include/gb/version.h is the version (the
+Makefile, the modulefile and every history line read it there), and
+GB_VERSION_MAJOR, _MINOR and _PATCH beside it must spell the same
+number (docs/versioning.md sect. 1). cmake and
 setuptools each want a literal of their own and neither reads a C
 header, so CMakeLists.txt and python/<name>/__init__.py (which
 pyproject.toml reads as its dynamic version) carry copies, and this
@@ -38,9 +41,11 @@ repo_root = Path(__file__).resolve().parent.parent
 with open(repo_root / 'meta/project.toml', 'rb') as _fp:
     PKG_NAME = tomllib.load(_fp)['project']['name']
 PKG_INIT = f'python/{PKG_NAME}/__init__.py'
+SOURCE   = 'src/libgb/include/gb/version.h'
+PARTS    = re.compile(r'^#define GB_VERSION_(MAJOR|MINOR|PATCH)\s+(\d+)\s*$', re.M)
 
 SOURCES = {
-    'src/cli/gbcli.h': re.compile(r'^#define GB_VERSION "([^"]+)"', re.M),
+    SOURCE:            re.compile(r'^#define GB_VERSION\s+"([^"]+)"', re.M),
     'CMakeLists.txt':  re.compile(r'project\([^)]*VERSION\s+([0-9][0-9A-Za-z.+-]*)', re.M),
     PKG_INIT:          re.compile(r"^__version__\s*=\s*'([^']+)'", re.M),
 }
@@ -51,15 +56,20 @@ def versions(root):
     for rel, pat in SOURCES.items():
         m = pat.search((root / rel).read_text())
         out[rel] = m.group(1) if m else None
+    ## the three numbers, joined, stand as one more copy of the string
+    parts = dict(PARTS.findall((root / SOURCE).read_text()))
+    out[SOURCE + ' (MAJOR.MINOR.PATCH)'] = (
+        '.'.join(parts[k] for k in ('MAJOR', 'MINOR', 'PATCH'))
+        if len(parts) == 3 else None)
     return out
 
 
 def check(root):
     got = versions(root)
-    source = got['src/cli/gbcli.h']
+    source = got[SOURCE]
     bad = [rel for rel, v in got.items() if v is None or v != source]
     for rel in bad:
-        print(f'FAIL {rel}: version {got[rel]!r}, src/cli/gbcli.h says '
+        print(f'FAIL {rel}: version {got[rel]!r}, {SOURCE} says '
               f'{source!r}', file=sys.stderr)
     return bad, got
 
@@ -74,11 +84,18 @@ def self_test():
     text  = drift.read_text()
     drift.write_text(re.sub(r"^__version__\s*=\s*'[^']+'", "__version__ = '9.9.9'", text, flags=re.M))
     drifted = check(work)[0]
+    drift.write_text(text)
+    hdr   = work / SOURCE
+    htext = hdr.read_text()
+    hdr.write_text(re.sub(r'^(#define GB_VERSION_MINOR\s+)\d+', r'\g<1>9', htext, flags=re.M))
+    split = check(work)[0]
     shutil.rmtree(work, ignore_errors=True)
-    if ok and drifted == [PKG_INIT]:
-        print('ok: self-test: the tree passes and a drifted __init__.py fails.')
+    if ok and drifted == [PKG_INIT] and split == [SOURCE + ' (MAJOR.MINOR.PATCH)']:
+        print('ok: self-test: the tree passes, and a drifted __init__.py '
+              'and a minor number unlike the string each fail.')
         return 0
-    print(f'self-test failed: unbroken {ok}, drifted {drifted}', file=sys.stderr)
+    print(f'self-test failed: unbroken {ok}, drifted {drifted}, split {split}',
+          file=sys.stderr)
     return 1
 
 
@@ -91,7 +108,7 @@ def main():
     bad, got = check(repo_root)
     if bad:
         return 1
-    print(f"ok: version {got['src/cli/gbcli.h']} in src/cli/gbcli.h, "
+    print(f'ok: version {got[SOURCE]} in {SOURCE} (string and numbers), '
           f'CMakeLists.txt and {PKG_INIT}.')
     return 0
 

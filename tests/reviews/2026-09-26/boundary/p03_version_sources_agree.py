@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,7 +25,9 @@ def grab(rel, pat):
     m = re.search(pat, open(os.path.join(a.root, rel)).read(), re.M)
     return m.group(1) if m else None
 v = {'CMakeLists.txt': grab('CMakeLists.txt', r'project\([^)]*VERSION\s+([0-9.]+)'),
-     'src/cli/gbcli.h': grab('src/cli/gbcli.h', r'#define GB_VERSION "([^"]+)"'),
+     ## the source moved to the public gb/version.h on 2026-11-09
+     ## (docs/versioning.md sect. 1); the property held is the same.
+     'src/libgb/include/gb/version.h': grab('src/libgb/include/gb/version.h', r'#define GB_VERSION\s+"([^"]+)"'),
      'python/gabbro/__init__.py': grab('python/gabbro/__init__.py', r"^__version__\s*=\s*'([^']+)'")}
 print(' '.join(f'{k}={val}' for k, val in v.items()))
 sys.exit(0 if len(set(v.values())) == 1 and None not in v.values() else 1)

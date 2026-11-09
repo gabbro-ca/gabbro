@@ -117,7 +117,7 @@ SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
 ## the install layout. the launcher probes $(PREFIX)/lib/$(PROJ_NAME)/python
 ## from $(PREFIX)/bin on its own (src/cli/main.c), so an installed tree
 ## needs PATH and nothing else; the modulefile says exactly that.
-VERSION := $(shell sed -n 's/^.define GB_VERSION "\([^"]*\)".*/\1/p' src/cli/gbcli.h)
+VERSION := $(shell sed -n 's/^.define GB_VERSION  *"\([^"]*\)".*/\1/p' src/libgb/include/gb/version.h)
 BINDIR   = $(DESTDIR)$(PREFIX)/bin
 PYDIR    = $(DESTDIR)$(PREFIX)/lib/$(PROJ_NAME)/python
 COMPDIR  = $(DESTDIR)$(PREFIX)/share/bash-completion/completions
@@ -142,6 +142,17 @@ LIB     = $(BUILD)/libgb.a
 ## into libgb, so a tool links the fft as it links everything else.
 FFT_SRC = third_party/pocketfft/pocketfft.c
 FFT_OBJ = $(FFT_SRC:%.c=$(BUILD)/%.o)
+
+## the fft's ten entry points carry the c prefix inside libgb, renamed
+## by the preprocessor wherever pocketfft.h is read, so the vendored
+## files stay byte for byte and a program that links libgb beside a
+## pocketfft of its own meets no clash (docs/versioning.md sect. 2.3;
+## scripts/check_abi.py fails an unprefixed symbol in the archive).
+## src/libgb/CMakeLists.txt carries the same list.
+FFT_NAMES = make_cfft_plan destroy_cfft_plan cfft_backward cfft_forward \
+            cfft_length make_rfft_plan destroy_rfft_plan rfft_backward \
+            rfft_forward rfft_length
+CPPFLAGS += $(foreach s,$(FFT_NAMES),-D$(s)=gb_fft_$(s))
 
 TEST_SRC = src/libgb/tests/test_dict.c \
            src/libgb/tests/test_fmt.c  \
