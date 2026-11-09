@@ -92,6 +92,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `97a2fc3` (2026-11-09) Merge tidy: the docs map recounted, and the gates' CLAUDE.md exemptions dropped
 - `c4ea86c` (2026-11-09) docs, scripts: the docs map counts 253 files, and the gates drop CLAUDE.md
 - `1b5cb73` (2026-11-09) Merge versioning: docs/versioning.md, what a release promises and what each number means (#13)
 - `6d3d28a` (2026-11-06) docs: versioning.md, what a release promises and what each number means
