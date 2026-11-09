@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -94,7 +94,6 @@ allow_files = {
     'scripts/rsf_reader_prototype.py',
     '.github/workflows/ci.yml',
     'NOTICE',
-    'CLAUDE.md',
     '.gitignore',
 }
 ## docs, and the review records, which discuss the relationship and

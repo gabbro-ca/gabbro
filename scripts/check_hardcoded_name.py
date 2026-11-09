@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -59,7 +59,6 @@ allow_files = {
     '.github/workflows/nightly.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
     'mkdocs.yml',              # the site's nav lists docs/specs/<name>-*.md by file name
-    'CLAUDE.md',               # temporary agent notes, deleted before release
 }
 allow_dirs = {
     ## documentation discusses the project by name throughout; every
