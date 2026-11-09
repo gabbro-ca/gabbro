@@ -93,6 +93,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8cd9c9a` (2026-11-09) Merge c-abi: the c abi gate, an export list, gb/version.h, and the opaque types stated (#14)
 - `de4a588` (2026-11-09) libgb: the c abi gate, an export list, gb/version.h, and the opaque types stated
 - `8bb406c` (2026-11-09) Merge p11-record: gabbro-wave and gabbro-image scaffolded, ADR 0070 amended
 - `59c25b0` (2026-11-09) docs: gabbro-wave and gabbro-image scaffolded, ADR 0070 amended
