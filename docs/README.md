@@ -1,15 +1,15 @@
 # What to read, and what to skip
 
-Updated 2026-11-06 14:01 MST
+Updated 2026-11-09 13:02 MST
 
-The tree holds 246 Markdown files, this map included, in three piles: the pages a user
+The tree holds 253 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
 which nobody needs to open to use or to change the software. The
 counts are of tracked files on the date above; the website
 (`make site`) publishes the first pile and the two contributor
 policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 
-## For users (101 files)
+## For users (102 files)
 
 | what | where | files |
 |---|---|---|
@@ -19,11 +19,11 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the tutorials, five pages followed in order, and their index | [tutorials/](tutorials/README.md) | 6 |
 | the guide, one topic per page: the data model, axis ordering, the rebuild model, resources and executors, provenance | [guide/](guide/README.md) | 6 |
 | migrating from another package | [migrating/](migrating/README.md) | 2 |
-| the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 68 |
+| the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 69 |
 | the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 11 |
 | the website's own pages: home, install, the two API pages, the licence page | [index.md](index.md), [install.md](install.md), [api/](api/), [license.md](license.md) | 5 |
 
-## For contributors (89 files)
+## For contributors (92 files)
 
 | what | where | files |
 |---|---|---|
@@ -34,16 +34,16 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | where every piece of the tree came from | [PROVENANCE.md](../PROVENANCE.md) | 1 |
 | the contributor licence agreement drafts, not adopted | [CLA/](../CLA/README.md) | 3 |
 | the specifications: the contract each format and interface is held to | [specs/](specs/) | 10 |
-| the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 68 |
+| the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 71 |
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
 | the vendored fft's own README and licence | [third_party/pocketfft/](../third_party/pocketfft/README.md) | 2 |
 
-## Project record (safe to skip, 55 files)
+## Project record (safe to skip, 58 files)
 
 | what | where | files |
 |---|---|---|
 | the curated log of events and commits | [HISTORY.md](../HISTORY.md) | 1 |
-| the phase packets: the handoffs, progress notes, and gate reviews of phases 1 to 9 | `phase-*.md` | 22 |
-| design notes, and the reviews received with their triage and responses | [design/](design/) | 25 |
+| the phase packets: the handoffs, progress notes, and gate reviews of phases 1 to 10 | `phase-*.md` | 23 |
+| design notes, and the reviews received with their triage and responses | [design/](design/) | 26 |
 | the paper, in draft | [paper/](paper/README.md) | 2 |
-| the reproduction scripts of the review of 2026-09-26, one README per area | [tests/reviews/](../tests/reviews/) | 5 |
+| the reproduction scripts of the review of 2026-09-26, one README per area | [tests/reviews/](../tests/reviews/) | 6 |
