@@ -9,7 +9,7 @@ ADR 0069 (the two-team protocol, proposed), `PLAN.md` sect. 5.4 and
 sect. 8, `docs/design/overthrust-model-pin.md`,
 `docs/design/cwp-cteam-audit.md`, `docs/phase-10-handoff.md`
 
-Updated 2026-10-30 23:45 MDT
+Updated 2026-11-09 13:09 MST
 
 ## Context
 
@@ -87,6 +87,10 @@ RTX 4000 is enough for 2-D development.
 - `gabbro-wave` and `gabbro-image` are scaffolded now, on the ADR
   0014 layout (the core pinned at a tag, the core the tooling's one
   home). Their PyPI names are already reserved.
+  *Amended 2026-11-09 13:09 MST: scaffolded that day, not on
+  2026-10-30 (gabbro-wave 0eae401, gabbro-image ad4ccdf, both pinned
+  at pin-2026-10-20); the GitHub repositories follow on the
+  maintainer's word.*
 - Two phases run at once, 10 and 11, in different trees for the most
   part; where they meet (the core's release tag), the shared-tree
   rule of 2026-09-06 binds.

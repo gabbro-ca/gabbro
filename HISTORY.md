@@ -19,6 +19,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-11-09  gabbro-wave and gabbro-image scaffolded, the two phase 11 siblings ADR 0070 said exist (ADR 0070, amended): the ADR 0014 layout after gabbro-passive, the core pinned at pin-2026-10-20, ci running the core's gates and the sign-off check through --root, pull requests on github's hosted runner once public, the CLAUDE.md release gate, and a stub python package at 0.0.0. Local only: the GitHub repositories are not yet created and nothing is pushed.
 - 2026-11-06  Ruled by the maintainer: no CLA. The DCO sign-off is the only legal step a contribution takes, and no contribution is held for a signature; relicensing later would need every contributor's consent, which is accepted (ADR 0024, addendum; PLAN sect. 11 item 4 answered). The drafts stay in CLA/ as a record, marked not adopted. Counsel and the CLA leave the phase 10 handoff's list of the maintainer's work.
 - 2026-11-05  Ruled by the maintainer, with Jeffrey Shragge's agreement: counsel's review is no longer a gate on making the repositories public or on a release (PLAN sect. 8, phase 10, amended). The review the ruling of 2026-10-13 kept standing may still be sought, beside development rather than ahead of it. The repositories open on the maintainer's word, after the CLAUDE.md deletion and a sweep of the git history.
 - 2026-10-30  Phase 8 closed by the maintainer's ruling: T1 (the outside review of 2026-10-15) counted, T2 and T3 waived; the other two clauses already held by ci. Phase 10 (1.0) opened with docs/phase-10-handoff.md, and phase 11 opened beside it (ADR 0070), the maintainer's rulings of 2026-10-30. ADR 0069 proposed: the CWP_CTEAM tree read by a reader team that writes no code, reimplemented by a writer team that reads no tree, a reviewed functional specification between them.
@@ -92,6 +93,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `59c25b0` (2026-11-09) docs: gabbro-wave and gabbro-image scaffolded, ADR 0070 amended
 - `97a2fc3` (2026-11-09) Merge tidy: the docs map recounted, and the gates' CLAUDE.md exemptions dropped
 - `c4ea86c` (2026-11-09) docs, scripts: the docs map counts 253 files, and the gates drop CLAUDE.md
 - `1b5cb73` (2026-11-09) Merge versioning: docs/versioning.md, what a release promises and what each number means (#13)
