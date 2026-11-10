@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -285,4 +285,3 @@ double gb_expr_eval(const gb_expr *m, const double *vals)
     }
     return stk[sp - 1];
 }
-

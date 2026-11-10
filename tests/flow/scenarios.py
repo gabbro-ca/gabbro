@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -31,7 +31,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from spec import (ENV_ALLOWLIST, IMPLICIT_DEFAULTS, STAGES, downstream_of,
+from spec import (ENV_ALLOWLIST, IMPLICIT_DEFAULTS, downstream_of,
                   reference_flow, shot_chain)
 
 

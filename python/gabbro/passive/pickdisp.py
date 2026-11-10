@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -33,7 +33,6 @@ diagnostic, and tier 2, the maintainer's sweeps around seislib's
 picker (seislib_pick, translated), catches the pairs the ridge
 cannot follow. numpy only.
 '''
-import os
 import sys
 import tempfile
 from pathlib import Path

@@ -59,9 +59,9 @@ gbin gather.rsf
 ```text
 gather.rsf:
     in="stdin"
-    esize=4 type=float form=native 
-    n1=500         d1=0.004       o1=0          label1="Time" unit1="s" 
-    n2=48          d2=0.025       o2=0          label2="Offset" unit2="km" 
+    esize=4 type=float form=native
+    n1=500         d1=0.004       o1=0          label1="Time" unit1="s"
+    n2=48          d2=0.025       o2=0          label2="Offset" unit2="km"
 	24000 elements 96000 bytes
 ```
 

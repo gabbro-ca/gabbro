@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,7 +24,7 @@ and absorbing stays. the script digests the flow directory less
 pending record, and exits 1 when anything outside .gabbro changed;
 cache.db written and the record consumed are reported, and allowed.
 '''
-import hashlib, json, os, shutil, subprocess, sys, time
+import hashlib, json, os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path
 

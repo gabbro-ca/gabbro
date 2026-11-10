@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, July 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -28,7 +28,6 @@ check header semantics and binary bytes.
 '''
 import argparse
 import re
-import struct
 import sys
 from pathlib import Path
 from dataclasses import dataclass, field

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -30,7 +30,6 @@ import gabbro
 ## the flow's parameters, read from its source: no byte code is
 ## written, so an edit to flow.py can never be shadowed by a stale one
 sys.dont_write_bytecode = True
-from flow import CFG                                        # noqa: E402
 
 CORR_MIN = 0.99     # least correlation of the output with the reflectivity
 RMS_TOL  = 0.02     # relative tolerance on the output's rms

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -16,7 +16,7 @@ the next driver plan must rebuild, and the requeued worker must
 overwrite the partial output and record it. exit 1 when the partial
 output reads as up to date or survives the requeue.
 '''
-import json, os, shutil, signal, subprocess, sys
+import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path
 ROOT = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).resolve().parents[4])

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -76,3 +76,31 @@ version = { attr = "gabbro.__version__" }
 [tool.setuptools.packages.find]
 where   = ["python"]
 include = ["gabbro*"]
+
+## the python linter, ruff check, run by the lint hooks
+## (.pre-commit-config.yaml): syntax errors and pyflakes (unused imports
+## and variables, undefined names). its formatter is not used.
+[tool.ruff]
+target-version = "py310"
+extend-exclude = ["third_party", "spikes"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+## the spelling check, typos, on the pages a reader sees: the words
+## below are the tree's names and terms, not misspellings.
+[tool.typos.default.extend-words]
+nd          = "nd"            # the number of dimensions
+nin         = "nin"           # the number of inputs
+iy          = "iy"
+iz          = "iz"
+ba          = "ba"
+stae        = "stae"          # a SEG-Y trace-header field
+thn         = "thn"           # SEG-Y trace-header name fields
+thr         = "thr"           # a threshold parameter
+arange      = "arange"        # numpy
+Shepard     = "Shepard"       # Shepard interpolation
+seeked      = "seeked"
+unparseable = "unparseable"
+PN          = "PN"
+OFR         = "OFR"

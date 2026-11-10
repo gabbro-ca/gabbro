@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -23,7 +23,6 @@ is left. the review's own standard is a refusal that leaves no
 output, or removes it.
 '''
 import numpy as np
-import os
 
 import common
 

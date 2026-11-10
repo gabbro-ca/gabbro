@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -279,7 +279,6 @@ class Sweep:
     def hostile_cases(self, tool):
         n1, n2, n3, extra = SHAPES.get(tool, CANON)
         _, canon_bin = self.canonical(tool)
-        nel = n1 * n2 * n3
         H = header_text
         big_hist = ('# ' + 'x' * 998 + '\n') * 1047
         cases = [

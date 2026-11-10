@@ -1,0 +1,7 @@
+## the labels of the project's self-hosted runners, so actionlint knows
+## them (the header of .github/workflows/ci.yml names each machine).
+self-hosted-runner:
+  labels:
+    - ubuntu24
+    - rocky9
+    - rhel8

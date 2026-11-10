@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -14,7 +14,7 @@ F6: segy-v1.md (byte order) says "the reader says which order it
 settled on"; a little-endian file without the rev 2 constant converts
 with an empty stderr. exit 1 while nothing is said.
 '''
-import argparse, os, struct, subprocess, sys, tempfile
+import argparse, os, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 ap = argparse.ArgumentParser()

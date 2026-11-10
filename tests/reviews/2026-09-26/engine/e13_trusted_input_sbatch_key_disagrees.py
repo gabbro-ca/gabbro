@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -18,7 +18,7 @@ worker's key, the driver never finds it, and every gb run --executor
 slurm resubmits the task until --verify=hash. the stub sbatch runs
 the job script synchronously. exit 1 when present.
 '''
-import json, os, shutil, subprocess, sys
+import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path
 

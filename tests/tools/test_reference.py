@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -4774,7 +4774,6 @@ def test_raytomo_pool(build, work):
     ## records each final solve's iterations and relative residual
     nx, ny, dx, dy, ox, oy = 6, 5, 100.0, 100.0, 0.0, 0.0
     xa, ya, xb, yb = rt_perimeter(nx, ny, dx, dy, ox, oy, 6)
-    dist = np.hypot(xb - xa, yb - ya)
     nf   = 5
     rng  = np.random.default_rng(20260927)
     c    = 1500.0 + 40.0 * rng.standard_normal((len(xa), nf))

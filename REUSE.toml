@@ -60,6 +60,8 @@ path = [
     "CITATION.cff",
     ".gitignore",
     ".github/workflows/*.yml",
+    ".github/actionlint.yaml",
+    ".pre-commit-config.yaml",
     "meta/modulefile.in",
     "spikes/flow_doit/runinfo/**",
     "tests/io/golden/**",

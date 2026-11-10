@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,7 +25,7 @@ would run it, its own job script, whose worker reads the manifest
 the task to). exit 0 when the worker refuses, naming the task, and
 writes nothing, or writes the planned element.
 '''
-import json, os, shutil, subprocess, sys
+import os, shutil, subprocess, sys
 import tempfile
 from pathlib import Path
 ROOT = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).resolve().parents[4])
