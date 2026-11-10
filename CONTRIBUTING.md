@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-09 23:34 MST
+Updated 2026-11-09 23:50 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -189,10 +189,12 @@ fails the build for a tool missing any of the above.
 
 ## 4. PR checklist
 
-ci runs on four self-hosted platforms, so a push costs no billed
-minutes: an Ubuntu 24.04 workstation (the Slurm and sanitizer legs
-run there too), Rocky Linux 9 on the Wendian cluster, RHEL 8.10 (glibc 2.28, gcc 8.5), and macOS on arm64; the header
-comment of `.github/workflows/ci.yml` names each and what it carries.
+ci runs on four platforms: Ubuntu, Rocky Linux 9, RHEL 8 (glibc
+2.28, gcc 8.5), and macOS on arm64. While the repository is private
+these are the maintainer's self-hosted machines; once it is public
+they are GitHub's runners, with Rocky 9 and RHEL 8 as containers. The
+header comment of `.github/workflows/ci.yml` names each and what it
+carries.
 Before pushing, run locally what ci will: `make -j"$(nproc)"` and
 `make test WERROR=1` (the quick gate), `make check` (every suite,
 about seven minutes), and the policy scripts ci runs first

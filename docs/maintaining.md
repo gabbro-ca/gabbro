@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-09 22:10 MST
+Updated 2026-11-09 23:50 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -71,9 +71,10 @@ The first Monday's issue adds:
   Runners, every one idle.
 - **Unreleased changes**: whether it is time for a release.
 
-The python pins of `meta/ci-constraints.txt` and the hooks of
-`.pre-commit-config.yaml` are moved by hand: change the version there,
-let ci run, and merge.
+The python pins of `meta/ci-constraints.txt`, the hooks of
+`.pre-commit-config.yaml`, and the two container images of the rocky 9
+and rhel 8 legs (pinned by digest in `ci.yml` and `nightly.yml`) are
+moved by hand: change the version there, let ci run, and merge.
 
 ## Each release
 
@@ -144,6 +145,17 @@ name twice, so a bad release is followed by a new patch number.
 | `maintainer-week` | the weekly checklist issues |
 
 ## Once, at going public
+
+Once public, every ci job runs on GitHub's runners, not the
+maintainer's machines: the workflows read whether the repository is
+private and pick the runner themselves. The day before, run the
+public configuration once while still private: **Actions**, workflow
+**ci**, **Run workflow**, tick **hosted**. Green there is green on
+the day.
+
+After the first public run is green, the self-hosted runners serve
+only the repositories still private. Once none is, remove them under
+the organization's **Settings, Actions, Runners**.
 
 The settings no file can carry:
 

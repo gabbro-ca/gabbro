@@ -26,26 +26,28 @@ concurrency:
 ## coverage gates read tools/*/tool.toml, not docs/*.md, so a push
 ## touching only markdown exercises nothing those runs would catch.
 ##
-## where a job runs (the 2026-10-10 review, T1). pushes and the
-## nightly run on the project's self-hosted runners, which bill no
-## minutes: the arm64 mac, wendian (rocky 9, label rocky9, an hpc
-## login node with neither root nor apt), agirard-gpu (ubuntu 24.04,
-## label ubuntu24, a workstation with both), and waveform (rhel 8.10,
-## label rhel8, glibc 2.28 and gcc 8.5). a pull request runs there
-## too while the repository is private, when only the maintainers
-## can open one. the day the repository is public, every pull-request
-## job moves to github's ubuntu-latest with no edit here: the runs-on
+## where a job runs (the 2026-10-10 review, T1; the maintainer's
+## ruling of 2026-11-09, ci off his machines once public). while the
+## repository is private, pushes, pull requests and the nightly run
+## on the project's self-hosted runners, which bill no minutes: the
+## arm64 mac, wendian (rocky 9, label rocky9, an hpc login node with
+## neither root nor apt), agirard-gpu (ubuntu 24.04, label ubuntu24, a
+## workstation with both), and waveform (rhel 8.10, label rhel8, glibc
+## 2.28 and gcc 8.5). the day the repository is public, every job
+## moves to github's runners with no edit here: the runs-on
 ## expressions below read github.event.repository.private, so a
 ## stranger's fork never executes on the maintainers' machines
 ## (github's own guidance on self-hosted runners and public
-## repositories). the c-core matrix becomes its one ubuntu-latest leg
-## on such a pull request; the rocky9, rhel8, and macos legs, and the
-## real-slurm and sanitizer jobs' self-hosted homes, stay as they are
-## on every push. the setup-python steps and the slurm job's cluster
-## install are gated on runner.environment == 'github-hosted' and
-## take over on that day. "require approval for all outside
-## collaborators" in the repository's actions settings is the
-## maintainer's switch to flip beside this.
+## repositories), and no push needs them either. the c-core matrix
+## keeps its four legs there: ubuntu-latest, rocky 9 and rhel 8 (ubi
+## 8) as containers on ubuntu-latest, and macos-latest. the
+## setup-python steps and the slurm job's cluster install are gated
+## on runner.environment == 'github-hosted' and take over on that
+## day. run by hand with "hosted" ticked, this file takes the public
+## configuration while still private, to see it green before the day
+## it is needed. "require approval for all outside collaborators" in
+## the repository's actions settings is the maintainer's switch to
+## flip beside this.
 ## docs-only pushes skip ci, except the generated manuals under
 ## docs/tools/, which codegen --check holds to the tool.toml files: a
 ## hand edit there must not land green (the 2026-09-26 review, c02).
@@ -69,6 +71,14 @@ on:
   ## the release workflow runs this whole file again on the tagged
   ## commit, as its gate (.github/workflows/release.yml).
   workflow_call:
+  ## by hand: "hosted" runs every job on github's runners, as they
+  ## will run once the repository is public.
+  workflow_dispatch:
+    inputs:
+      hosted:
+        description: every job on github's runners, as once public
+        type: boolean
+        default: false
 
 jobs:
   ## the lint hooks of .pre-commit-config.yaml on every file: python
@@ -78,7 +88,7 @@ jobs:
   ## by hand what it only reports (CONTRIBUTING.md sect. 4).
   lint:
     name: lint
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
@@ -97,7 +107,7 @@ jobs:
 
   policy-gates:
     name: policy gates
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
@@ -310,31 +320,60 @@ jobs:
   ## or compiler goes in soft for one run, then hard once it is seen
   ## green, rather than reddening main on the day it is added.
   ##
-  ## the matrix is one expression: the four self-hosted legs on a
-  ## push, on a pull request while private, and on the nightly; the
-  ## one github-hosted leg on a pull request once the repository is
-  ## public (the header comment has the why). the two lists are
-  ## written out as json because the strategy block takes an
-  ## expression or a literal, never a mix.
+  ## the matrix is one expression: the four self-hosted legs while the
+  ## repository is private; four github-hosted legs once it is public,
+  ## or when run by hand with "hosted" (the header comment has the
+  ## why). there rocky 9 and rhel 8 are containers on ubuntu-latest:
+  ## ubi 8 carries the same glibc 2.28 and gcc 8.5, so the floor gate
+  ## above holds there too. the two lists are written out as json
+  ## because the strategy block takes an expression or a literal,
+  ## never a mix.
   c-core:
     name: c core (${{ matrix.leg }})
     runs-on: ${{ matrix.labels }}
     strategy:
       fail-fast: false
       matrix: >-
-        ${{ github.event_name == 'pull_request' && !github.event.repository.private
+        ${{ (inputs.hosted || !github.event.repository.private)
         && fromJSON('{"include": [
-        {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "soft": false, "slurm": false}]}')
+        {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "image": "", "soft": false, "slurm": false},
+        {"leg": "rocky9", "labels": "ubuntu-latest", "image": "quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "soft": false, "slurm": false},
+        {"leg": "rhel8",  "labels": "ubuntu-latest", "image": "registry.access.redhat.com/ubi8/ubi:8.10@sha256:122a1f5c1ea12daa5a409f8fd98150f87922f379b5e7d9055e45e2c1ee1260c2", "soft": false, "slurm": false},
+        {"leg": "macos",  "labels": "macos-latest",  "image": "", "soft": false, "slurm": false}]}')
         || fromJSON('{"include": [
-        {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "soft": false, "slurm": false},
-        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "soft": false, "slurm": true},
-        {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "soft": false, "slurm": false},
-        {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "soft": false, "slurm": false}]}') }}
+        {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "image": "", "soft": false, "slurm": false},
+        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "image": "", "soft": false, "slurm": true},
+        {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "soft": false, "slurm": false},
+        {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "image": "", "soft": false, "slurm": false}]}') }}
+    ## an empty image runs the leg on the runner itself. the two images
+    ## are pinned by digest, as the actions are by sha, and moved by
+    ## hand (docs/maintaining.md, every month).
+    container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
     continue-on-error: ${{ matrix.soft }}
     defaults:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
+      ## a container leg starts from the bare system: its own compiler,
+      ## glibc and cmake, and its python 3.12 as python3, as the
+      ## self-hosted legs have; git first, so the checkout is a clone.
+      ## the system directories go on the job's PATH by hand: the
+      ## runner builds a container step's PATH from $GITHUB_PATH and the
+      ## image's own setting, and the rocky image sets none, so the
+      ## venv's directory alone would be left once added. root in the
+      ## container does not own the mounted checkout, so git is told to
+      ## trust it system-wide, since the tutorials run with a home of
+      ## their own and their git describe needs it.
+      - name: the container's toolchain
+        if: matrix.image != ''
+        shell: bash -e {0}
+        run: |
+          dnf -y -q install gcc make cmake git binutils diffutils findutils \
+            which file procps-ng python3.12 python3.12-pip
+          ln -sf /usr/bin/python3.12 /usr/local/bin/python3
+          printf '%s\n' /bin /sbin /usr/bin /usr/sbin /usr/local/bin >> "$GITHUB_PATH"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           persist-credentials: false
@@ -345,9 +384,10 @@ jobs:
       ## setup-python cannot serve a self-hosted runner here: its
       ## macos builds hardcode the hosted tool cache under
       ## /Users/runner, and it prebuilds no python for rocky 9. both
-      ## legs use their machine's own python 3.12 instead.
+      ## legs use their machine's own python 3.12 instead, and so do
+      ## the container legs.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
-        if: runner.environment == 'github-hosted'
+        if: runner.environment == 'github-hosted' && matrix.image == ''
         with:
           python-version: '3.12'
 
@@ -566,7 +606,7 @@ jobs:
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
@@ -695,7 +735,7 @@ jobs:
   ## and point --workdir at a shared filesystem.
   slurm:
     name: real slurm end to end
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
@@ -768,7 +808,7 @@ jobs:
   ## linux-only, so this job never moves to the mac.
   sanitizers:
     name: asan + ubsan
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
@@ -797,7 +837,7 @@ jobs:
   ## scripts/check_commits.py, which first proves it can fail.
   dco:
     name: DCO sign-off, and no AI assistant credited
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:

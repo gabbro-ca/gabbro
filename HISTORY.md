@@ -23,6 +23,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-11-09  CI leaves the maintainer's machines once the repository is public (the maintainer's ruling): every job of ci, nightly, site and the release gate picks GitHub's runners when the repository is not private, the c-core and nightly matrices keep their four legs there (ubuntu-latest, Rocky 9 and UBI 8 containers pinned by digest, macos-latest), and ci run by hand with "hosted" tries the public configuration while still private.
 - 2026-11-09  The pull-request tooling, after DASCore's (the maintainer's ask): a pull-request template with a Changelog section and the `changelog` check that reads it, a bug-report template, CODEOWNERS asking the maintainer to review every pull request, Dependabot's monthly update of the pinned actions (its commits exempt from sign-off), the labels kept in scripts/sync_labels.py, a weekly maintainer issue and a comment of the merge steps on each pull request marked ready (both stopped by MAINTAINER_REMINDERS=off), and CodeRabbit's configuration for the reviewer chosen at going public. docs/maintaining.md is the routine.
 - 2026-11-09  The lint hooks, after DASCore's (the maintainer's ask): .pre-commit-config.yaml with whitespace and file-sanity hooks, ruff check (pyflakes rules; not its formatter, which would undo the column alignment), typos on the pages a reader sees, actionlint and zizmor on the workflows; a `lint` job in ci, and the git pre-commit hook runs them on staged files once pre-commit is installed. The 32 python findings and the stray whitespace fixed; zizmor's findings fixed (no checkout keeps its credentials but the site deploy's, and the sign-off step reads the event through the environment).
 - 2026-11-09  Ruled by the maintainer, who needs no co-maintainer's confirmation for it (the scaffold and the code carried into it are his, ADR 0067): the governance, the security route and the name (ADR 0071, PLAN sect. 11 item 7 answered). The two maintainers decide together, an ADR records each decision, and Aaron Girard decides a disagreement; reports come through GitHub's private vulnerability reporting, the latest release alone is fixed, and a report is acknowledged within 7 days; the name and the artwork are his, a distributed modification takes another name, and the artwork is no other project's logo. GOVERNANCE.md, SECURITY.md and TRADEMARK.md say so; CONTRIBUTING sect. 5 points to them.
@@ -102,6 +103,10 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `85f71a0` (2026-11-10) Merge hosted-api-jobs: the jobs that call GitHub's API run on GitHub's runners (#21)
 - `ee3bc10` (2026-11-09) ci: the jobs that call github's api run on github's runners, which carry gh
+- `41083cb` (2026-11-10) ci: the container legs trust the checkout system-wide, the tutorials having a home of their own
+- `003086e` (2026-11-10) ci: the container legs trust the mounted checkout for git
+- `f91b9b3` (2026-11-09) ci: what the hosted legs found: a truncatable key buffer in gb math, two shellcheck notes, the container PATH, a root-only check
+- `f791f80` (2026-11-09) ci: every job on GitHub's runners once public, the four legs kept as containers and macos-latest
 - `6eacfb5` (2026-11-09) Merge release-workflow: the release workflow, its checks and the bill of materials (#17)
 - `6982ab3` (2026-11-09) Merge pr-flow: the pull-request tooling and the maintainer's routine (#18)
 - `0f7acc1` (2026-11-09) Merge lint: the lint hooks and the ci lint job (#19)
