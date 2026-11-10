@@ -101,6 +101,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `41083cb` (2026-11-10) ci: the container legs trust the checkout system-wide, the tutorials having a home of their own
 - `003086e` (2026-11-10) ci: the container legs trust the mounted checkout for git
 - `f91b9b3` (2026-11-09) ci: what the hosted legs found: a truncatable key buffer in gb math, two shellcheck notes, the container PATH, a root-only check
 - `f791f80` (2026-11-09) ci: every job on GitHub's runners once public, the four legs kept as containers and macos-latest
