@@ -1,0 +1,17 @@
+## Codecov's settings (.github/workflows/coverage.yml):
+## report-only, by the maintainer's ruling of 2026-11-09. both of its
+## checks are informational, so a number never turns a pull request
+## red; the comment states the change in coverage and the files that
+## moved.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: false

@@ -109,6 +109,9 @@ CLI_PREFIX := $(shell sed -n 's/^cli_prefix[ 	]*=[ 	]*"\([^"]*\)".*/\1/p' $(META
 NAME_DEFS   = -DGB_NAME='"$(PROJ_NAME)"' -DGB_CLI_PREFIX='"$(CLI_PREFIX)"'
 
 SANFLAGS = -fsanitize=address,undefined -fno-omit-frame-pointer
+COVFLAGS = --coverage -fprofile-update=atomic
+COVBUILD = $(BUILD)-cov
+COVDIR   = $(COVBUILD)/cov
 
 ## the asan build hands its flags down as CFLAGS, which ALL_CFLAGS
 ## adds to the standard, the warnings, and openmp, so the parallel
@@ -190,7 +193,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan ompcheck corpus tools install crosscheck properties segy interchange plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy interchange plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -256,6 +259,38 @@ asan:
 	    BUILD=$(BUILD)-asan OPT="-O1 -g" \
 	    CFLAGS="$(SANFLAGS)" \
 	    LDLIBS="$(LDLIBS) $(SANFLAGS)"
+
+## the line coverage of the C core and the python, report-only (the
+## maintainer's ruling of 2026-11-09): every suite of check, on a
+## build compiled with --coverage, every python process measured by
+## coverage.py's startup hook, which COVERAGE_PROCESS_START arms (the
+## tools the launcher execs included). needs coverage.py: pip install
+## coverage. the table goes to standard out; $(COVDIR) keeps the
+## files ci sends to Codecov. the build is $(COVBUILD), apart from the
+## normal one; ci, on a fresh checkout, names build-make itself
+## (COVBUILD=build-make), since three review scripts read that
+## directory whatever build they are given. the guide's own compile
+## lines (docs/guide/axis-ordering.md) link the instrumented library
+## with a plain cc, so a cc first on PATH adds --coverage to every
+## compile of the run, theirs included.
+coverage:
+	@rm -rf $(COVDIR) && mkdir -p $(COVDIR)/bin
+	@printf '#!/bin/sh\nexec %s "$$@" --coverage\n' "$$(command -v $(CC))" \
+	    > $(COVDIR)/bin/cc && chmod +x $(COVDIR)/bin/cc
+	@find $(COVBUILD) -name '*.gcda' -exec rm -f {} + 2>/dev/null || true
+	@PATH="$(CURDIR)/$(COVDIR)/bin:$$PATH" \
+	 COVERAGE_PROCESS_START=$(CURDIR)/pyproject.toml \
+	 COVERAGE_FILE=$(CURDIR)/$(COVDIR)/py \
+	    $(MAKE) --no-print-directory check \
+	    BUILD=$(COVBUILD) OPT="-O0 -g" \
+	    CFLAGS="$(COVFLAGS)" \
+	    LDLIBS="$(LDLIBS) $(COVFLAGS)"
+	@COVERAGE_FILE=$(COVDIR)/py $(PYTHON) -m coverage combine -q
+	@COVERAGE_FILE=$(COVDIR)/py $(PYTHON) -m coverage json -q -o $(COVDIR)/python.json
+	@COVERAGE_FILE=$(COVDIR)/py $(PYTHON) -m coverage xml  -q -o $(COVDIR)/python.xml
+	@$(PYTHON) -B scripts/coverage_summary.py --build $(COVBUILD) \
+	    --python-json $(COVDIR)/python.json --codecov $(COVDIR)/c.json \
+	    --table $(COVDIR)/summary.md
 
 ## a build that has openmp compiles its objects with it. the test
 ## binaries are compiled and linked in one step and get -fopenmp from
@@ -509,7 +544,7 @@ install: tools
 	@echo "  module: module use $(PREFIX)/share/modulefiles && module load $(PROJ_NAME)"
 
 clean:
-	rm -rf $(BUILD) $(BUILD)-asan
+	rm -rf $(BUILD) $(BUILD)-asan $(BUILD)-cov
 
 ## the generated header dependencies. the test and tool binaries are
 ## compiled in one step, so their .d files sit beside the binary.

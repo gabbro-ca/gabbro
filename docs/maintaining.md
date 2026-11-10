@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-09 22:10 MST
+Updated 2026-11-09 23:45 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -22,7 +22,9 @@ ready (The reminders, below).
 3. **Read the bots.** CodeRabbit writes a summary and line comments;
    anyone can ask it a question by writing `@coderabbitai` in a
    comment. Each of its comments is fixed by the author, or answered
-   and **Resolved**. The bots advise; the maintainer decides.
+   and **Resolved**. Once public, Codecov comments how much of the
+   code the tests run, and which lines the change left untested; it
+   reports and never blocks. The bots advise; the maintainer decides.
 4. **Check the clean room.** No bot can:
    - a contributor who has read Madagascar source has made the
      statement of `CONTRIBUTING.md` sect. 2;
@@ -112,6 +114,7 @@ name twice, so a bad release is followed by a new patch number.
 | **asan + ubsan** | a memory or undefined-behaviour error the sanitizers caught | the log names the line; `make asan` reproduces it |
 | **flow engine**, **real slurm end to end** | the flow engine's tests, or a real cluster run | the step names the test file; run it with `--build build-make` |
 | **build and check the website** | the site does not build, or a link in it is broken | `make site` |
+| **line coverage (report only)** | a suite failed on the coverage build; a coverage number never turns it red, and it is not a required check | `make coverage` (needs `pip install coverage`) |
 
 ## The reminders
 
@@ -163,5 +166,7 @@ The settings no file can carry:
 4. **Settings, Code security:** "Private vulnerability reporting"
    (`SECURITY.md`).
 5. **Settings, General, Features:** Discussions.
-6. **The apps:** Zenodo (the DOI), and CodeRabbit (the reviewer;
-   `.coderabbit.yaml` is its configuration).
+6. **The apps:** Zenodo (the DOI), CodeRabbit (the reviewer;
+   `.coderabbit.yaml` is its configuration), and Codecov (the
+   coverage comment; `.github/codecov.yml`). Codecov needs no token:
+   the coverage workflow proves itself by its OIDC identity.

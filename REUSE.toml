@@ -67,6 +67,7 @@ path = [
     ".github/pull_request_template.md",
     ".github/ISSUE_TEMPLATE/*",
     ".coderabbit.yaml",
+    ".github/codecov.yml",
     "meta/modulefile.in",
     "spikes/flow_doit/runinfo/**",
     "tests/io/golden/**",
