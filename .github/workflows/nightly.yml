@@ -8,8 +8,10 @@
 ## pushes, and the step summary keeps each night's timings.
 ##
 ## the runner labels, the checkout, and the python idioms are
-## ci.yml's: one leg per toolchain, pinned by label, and setup-python
-## only on a github-hosted fallback. so is the rocky9 leg's route to a
+## ci.yml's: one leg per toolchain, pinned by label, on the
+## self-hosted runners while the repository is private and on
+## github's once it is public (rocky 9 and rhel 8 as containers), and
+## setup-python only on github's runners outside a container. so is the rocky9 leg's route to a
 ## compute node through scripts/ci_slurm.sh, where wendian's runner
 ## names a partition: ci.yml's c-core comment has the why and the
 ## runner's settings. the flows step takes the default shell so that
@@ -37,30 +39,41 @@ jobs:
     runs-on: ${{ matrix.labels }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - leg:    ubuntu24
-            labels: [self-hosted, ubuntu24]
-            slurm:  false
-          - leg:    rocky9
-            labels: [self-hosted, rocky9]
-            slurm:  true
-          - leg:    rhel8
-            labels: [self-hosted, rhel8]
-            slurm:  false
-          - leg:    macos
-            labels: [self-hosted, macOS]
-            slurm:  false
+      matrix: >-
+        ${{ !github.event.repository.private
+        && fromJSON('{"include": [
+        {"leg": "ubuntu-latest", "labels": "ubuntu-latest", "image": "", "slurm": false},
+        {"leg": "rocky9", "labels": "ubuntu-latest", "image": "quay.io/rockylinux/rockylinux:9@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f", "slurm": false},
+        {"leg": "rhel8",  "labels": "ubuntu-latest", "image": "registry.access.redhat.com/ubi8/ubi:8.10@sha256:122a1f5c1ea12daa5a409f8fd98150f87922f379b5e7d9055e45e2c1ee1260c2", "slurm": false},
+        {"leg": "macos",  "labels": "macos-latest",  "image": "", "slurm": false}]}')
+        || fromJSON('{"include": [
+        {"leg": "ubuntu24", "labels": ["self-hosted", "ubuntu24"], "image": "", "slurm": false},
+        {"leg": "rocky9",   "labels": ["self-hosted", "rocky9"],   "image": "", "slurm": true},
+        {"leg": "rhel8",    "labels": ["self-hosted", "rhel8"],    "image": "", "slurm": false},
+        {"leg": "macos",    "labels": ["self-hosted", "macOS"],    "image": "", "slurm": false}]}') }}
+    ## an empty image runs the leg on the runner itself. the two images
+    ## are pinned by digest, as the actions are by sha, and moved by
+    ## hand (docs/maintaining.md, every month).
+    container: ${{ matrix.image }}  # zizmor: ignore[unpinned-images] every image in the matrix is pinned by digest
     defaults:
       run:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
+      ## as in ci.yml's c-core: a container leg's toolchain, git first.
+      - name: the container's toolchain
+        if: matrix.image != ''
+        shell: bash -e {0}
+        run: |
+          dnf -y -q install gcc make cmake git binutils diffutils findutils \
+            which file procps-ng python3.12 python3.12-pip
+          ln -sf /usr/bin/python3.12 /usr/local/bin/python3
+
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
-        if: runner.environment == 'github-hosted'
+        if: runner.environment == 'github-hosted' && matrix.image == ''
         with:
           python-version: '3.12'
 

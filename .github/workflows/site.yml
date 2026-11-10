@@ -34,12 +34,12 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ## a pull request builds on github's ubuntu-latest once the
-  ## repository is public, as ci.yml's jobs do (its header has the
-  ## rule); pushes stay on the self-hosted linux pool.
+  ## on github's ubuntu-latest once the repository is public, as
+  ## ci.yml's jobs are (its header has the rule); on the self-hosted
+  ## linux pool while it is private.
   build:
     name: build and check the website
-    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
+    runs-on: ${{ !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
     steps:
       - name: start the clock
         run: echo "SITE_T0=$(date +%s)" >> "$GITHUB_ENV"
@@ -91,7 +91,7 @@ jobs:
     if: >-
       vars.SITE_DEPLOY == 'true' && github.event_name == 'push' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    runs-on: [self-hosted, Linux]
+    runs-on: ${{ !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
     permissions:
       contents: write
       actions: read
