@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-11-06 13:59 MST
+Updated 2026-11-09 17:51 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1117,7 +1117,7 @@ The agent should not guess at these.
 4. **Is a CLA wanted** in addition to DCO? DCO alone forecloses future relicensing, which is arguably a feature. *Answered 2026-11-06 13:59 MST by the maintainer: no. The DCO alone (ADR 0024, addendum).*
 5. **Zarr v3 or HDF5** for `ChunkStore`.
 6. **Do we support Windows?** It roughly doubles the CI and packaging burden and the multicall design needs shims.
-7. **Governance:** BDFL, steering committee, or foundation. Decide before there are contributors, not after.
+7. **Governance:** BDFL, steering committee, or foundation. Decide before there are contributors, not after. *Answered 2026-11-09 17:51 MST by the maintainer: the two maintainers decide together, an ADR records each decision, and he decides a disagreement; reviewed when three outside contributors contribute regularly (ADR 0071, `GOVERNANCE.md`; Jeffrey Shragge to confirm).*
 8. **Who is counsel,** and when do they review?
 9. **Is bit-compatible RSF output with m8r a requirement** for any downstream consumer? (If yes, that constrains float formatting in ASCII headers. If no, we have more freedom.)
 10. **Minimum SLURM version and site list** for Phase 4 testing.

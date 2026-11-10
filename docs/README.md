@@ -1,8 +1,8 @@
 # What to read, and what to skip
 
-Updated 2026-11-09 13:02 MST
+Updated 2026-11-09 17:51 MST
 
-The tree holds 253 Markdown files, this map included, in three piles: the pages a user
+The tree holds 257 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
 which nobody needs to open to use or to change the software. The
 counts are of tracked files on the date above; the website
@@ -23,18 +23,19 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 11 |
 | the website's own pages: home, install, the two API pages, the licence page | [index.md](index.md), [install.md](install.md), [api/](api/), [license.md](license.md) | 5 |
 
-## For contributors (92 files)
+## For contributors (96 files)
 
 | what | where | files |
 |---|---|---|
 | how to contribute: the DCO, adding a tool, the PR checklist | [CONTRIBUTING.md](../CONTRIBUTING.md) | 1 |
 | the clean-room rules, binding on every contribution | [CLEANROOM.md](../CLEANROOM.md) | 1 |
+| who decides and how, reporting a vulnerability, the use of the name and the artwork | [GOVERNANCE.md](../GOVERNANCE.md), [SECURITY.md](../SECURITY.md), [TRADEMARK.md](../TRADEMARK.md) | 3 |
 | what a release promises: the public surface, and what each part of the version number means | [versioning.md](versioning.md) | 1 |
 | the complete design, legal reasoning, and roadmap | [PLAN.md](../PLAN.md) | 1 |
 | where every piece of the tree came from | [PROVENANCE.md](../PROVENANCE.md) | 1 |
 | the contributor licence agreement drafts, not adopted | [CLA/](../CLA/README.md) | 3 |
 | the specifications: the contract each format and interface is held to | [specs/](specs/) | 10 |
-| the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 71 |
+| the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 72 |
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
 | the vendored fft's own README and licence | [third_party/pocketfft/](../third_party/pocketfft/README.md) | 2 |
 

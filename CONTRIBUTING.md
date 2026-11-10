@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-09 13:22 MST
+Updated 2026-11-09 17:51 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -238,8 +238,11 @@ bytes happened to spell an identifier it looks for.
 
 ## 5. Governance
 
-Not yet decided. See `PLAN.md` sect. 11.7. Until then, the repository
-owner is the arbiter of merges.
+`GOVERNANCE.md`: the two maintainers decide together, an ADR records
+each decision about what the project is, and Aaron Girard decides
+when they disagree (ADR 0071). A vulnerability is reported privately,
+as `SECURITY.md` says; the use of the name and the artwork is in
+`TRADEMARK.md`.
 
 ## 6. Style
 
