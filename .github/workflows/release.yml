@@ -1,0 +1,182 @@
+## the release, PLAN.md phase 10 and docs/phase-10-handoff.md sect.
+## 3.1 item 3.
+##
+## a tag vMAJOR.MINOR.PATCH on main releases it, in four jobs, each
+## needing the one before:
+##
+## 1. the gate: scripts/release_check.py (the tag names the version the
+##    tree carries, the commit is on main, HISTORY.md's Releases
+##    section has the tag's entry, no CLAUDE.md), then the whole of
+##    ci.yml run again on the tagged commit, called rather than
+##    copied, so the release is held to the gate main is.
+## 2. the build: the sdist and the one py3-none-any wheel, twine's
+##    metadata check, the wheel installed into a fresh venv and
+##    imported, and the CycloneDX bill of materials (scripts/sbom.py)
+##    read from that venv. the files are kept as the run's artifact.
+## 3. the upload to pypi by trusted publishing: no token is stored;
+##    the job's oidc identity is the credential, and pypi accepts it
+##    only from this repository, this file and the environment named
+##    below, which the maintainer registers on pypi. the job gets
+##    id-token: write and nothing else.
+## 4. the github release on the tag: the wheel, the sdist, the bill
+##    and their sha256 sums, the HISTORY.md entry as its notes. the
+##    job gets contents: write and nothing else.
+##
+## run by hand (workflow_dispatch) it is a dry run: the gate's script
+## against the version the tree carries, then the build; nothing is
+## uploaded and no release is made.
+##
+## on the self-hosted ubuntu24 runner, as ci.yml's cheap jobs are.
+
+name: release
+
+permissions:
+  contents: read
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+## one release run per ref, never cancelled. the group is not
+## "release-<ref>", which is the group ci.yml takes when this file
+## calls it (its group reads github.workflow, the caller's name).
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: the tag is releasable
+    runs-on: [self-hosted, Linux, ubuntu24]
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          fetch-depth: 0
+
+      - name: the self-test fails each defect
+        run: python3 scripts/release_check.py --self-test
+
+      ## the last two jobs need these on the runner; a dry run finds
+      ## out before a tag does.
+      - name: the runner has gh and sha256sum
+        run: gh --version && sha256sum --version | head -1
+
+      ## a dry run names the tag the tree's version would have.
+      - name: the tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = push ]; then
+            tag="${{ github.ref_name }}"
+          else
+            tag="v$(sed -n 's/^#define GB_VERSION  *"\(.*\)"/\1/p' src/libgb/include/gb/version.h)"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: the tag names the carried version, on main, with its entry
+        if: github.event_name == 'push'
+        run: python3 scripts/release_check.py --tag "${{ steps.tag.outputs.tag }}"
+
+  gate:
+    name: the full ci on the tagged commit
+    needs: check
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: the wheel, the sdist and the bill of materials
+    needs: [check, gate]
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
+    runs-on: [self-hosted, Linux, ubuntu24]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          fetch-depth: 0
+
+      - name: a venv with the build tools
+        run: sh scripts/ci_venv.sh --new build twine
+
+      - name: build
+        run: python3 -m build --sdist --wheel --outdir dist .
+
+      - name: the metadata pypi will read
+        run: python3 -m twine check --strict dist/*
+
+      ## the wheel alone, in a venv of its own, with what it declares.
+      - name: the wheel installs and imports
+        run: |
+          python3 -m venv "$RUNNER_TEMP/smoke"
+          "$RUNNER_TEMP/smoke/bin/pip" install --quiet dist/*.whl
+          tag="${{ needs.check.outputs.tag }}"
+          "$RUNNER_TEMP/smoke/bin/python3" -I scripts/release_smoke.py "${tag#v}"
+
+      - name: the bill of materials
+        run: |
+          tag="${{ needs.check.outputs.tag }}"
+          python3 scripts/sbom.py --self-test
+          python3 scripts/sbom.py --python "$RUNNER_TEMP/smoke/bin/python3" \
+            --out "dist/sbom-${tag#v}.cdx.json"
+
+      - name: the sums
+        run: cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: upload to pypi
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: [self-hosted, Linux, ubuntu24]
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: a venv with twine
+        run: sh scripts/ci_venv.sh --new twine
+
+      ## the wheel and the sdist only; the bill and the sums go to the
+      ## github release.
+      - name: upload
+        run: python3 -m twine upload --non-interactive dist/*.whl dist/*.tar.gz
+
+  github-release:
+    name: the github release
+    needs: [check, pypi]
+    runs-on: [self-hosted, Linux, ubuntu24]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: the notes, from HISTORY.md
+        run: |
+          python3 scripts/release_check.py --tag "${{ needs.check.outputs.tag }}" \
+            --notes "$RUNNER_TEMP/notes.md"
+
+      - name: the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ needs.check.outputs.tag }}" dist/* \
+            --verify-tag --title "${{ needs.check.outputs.tag }}" \
+            --notes-file "$RUNNER_TEMP/notes.md"

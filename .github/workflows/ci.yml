@@ -66,6 +66,9 @@ on:
       - '!*.md'
   pull_request:
     branches: [main]
+  ## the release workflow runs this whole file again on the tagged
+  ## commit, as its gate (.github/workflows/release.yml).
+  workflow_call:
 
 jobs:
   policy-gates:
@@ -155,6 +158,13 @@ jobs:
         run: |
           python3 scripts/check_history.py --self-test
           python3 scripts/check_history.py
+
+      ## the release's own scripts, proven able to fail before a tag
+      ## needs them (.github/workflows/release.yml).
+      - name: the release gate and the bill of materials
+        run: |
+          python3 scripts/release_check.py --self-test
+          python3 scripts/sbom.py --self-test
 
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until

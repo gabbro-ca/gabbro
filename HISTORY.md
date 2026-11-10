@@ -17,6 +17,10 @@ the change in your next commit.
 
 Newest entries appear at the top of each section.
 
+## Releases
+
+<!-- releases: newest first; one entry per tag, "- vX.Y.Z (YYYY-MM-DD): notes", indented lines under it carried with it. scripts/release_check.py refuses a tag without its entry, and the entry is the GitHub release's notes. -->
+
 ## Events
 
 - 2026-11-09  Ruled by the maintainer, who needs no co-maintainer's confirmation for it (the scaffold and the code carried into it are his, ADR 0067): the governance, the security route and the name (ADR 0071, PLAN sect. 11 item 7 answered). The two maintainers decide together, an ADR records each decision, and Aaron Girard decides a disagreement; reports come through GitHub's private vulnerability reporting, the latest release alone is fixed, and a report is acknowledged within 7 days; the name and the artwork are his, a distributed modification takes another name, and the artwork is no other project's logo. GOVERNANCE.md, SECURITY.md and TRADEMARK.md say so; CONTRIBUTING sect. 5 points to them.
