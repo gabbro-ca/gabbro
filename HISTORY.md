@@ -100,6 +100,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `85f71a0` (2026-11-10) Merge hosted-api-jobs: the jobs that call GitHub's API run on GitHub's runners (#21)
 - `ee3bc10` (2026-11-09) ci: the jobs that call github's api run on github's runners, which carry gh
 - `6eacfb5` (2026-11-09) Merge release-workflow: the release workflow, its checks and the bill of materials (#17)
 - `6982ab3` (2026-11-09) Merge pr-flow: the pull-request tooling and the maintainer's routine (#18)
