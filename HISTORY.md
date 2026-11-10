@@ -102,6 +102,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2f159c5` (2026-11-10) Merge coverage: line coverage of the C and the python, report-only (#23)
 - `c530848` (2026-11-10) Merge hosted-ci: every job on GitHub's runners once public (#22)
 - `85f71a0` (2026-11-10) Merge hosted-api-jobs: the jobs that call GitHub's API run on GitHub's runners (#21)
 - `ee3bc10` (2026-11-09) ci: the jobs that call github's api run on github's runners, which carry gh
