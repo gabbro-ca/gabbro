@@ -96,6 +96,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6982ab3` (2026-11-09) Merge pr-flow: the pull-request tooling and the maintainer's routine (#18)
 - `0f7acc1` (2026-11-09) Merge lint: the lint hooks and the ci lint job (#19)
 - `4dcebe1` (2026-11-09) lint: the pre-commit hooks, a ci lint job, and the findings fixed
 - `473fe38` (2026-11-09) github: the pull-request tooling, the maintainer's reminders, and the reviewer's configuration
