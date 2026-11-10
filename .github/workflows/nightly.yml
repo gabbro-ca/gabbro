@@ -67,6 +67,7 @@ jobs:
           dnf -y -q install gcc make cmake git binutils diffutils findutils \
             which file procps-ng python3.12 python3.12-pip
           ln -sf /usr/bin/python3.12 /usr/local/bin/python3
+          printf '%s\n' /bin /sbin /usr/bin /usr/sbin /usr/local/bin >> "$GITHUB_PATH"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:

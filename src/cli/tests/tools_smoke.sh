@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -399,9 +399,16 @@ check "a missing input carries the reason" "1" \
 # made.
 check "out=/dev/null leaves no binary under GB_DATAPATH" "0 absent" \
     "$("$GB"window n1=2 out=/dev/null < "$WORK/a.rsf" 2>/dev/null; echo $?) $(test -e "$GB_DATAPATH/dev/null@" && echo present || echo absent)"
+# root writes through a read-only directory, so the refusal cannot
+# be provoked there (a container leg of ci runs as root).
 mkdir -p "$WORK/ro_dir" && chmod 500 "$WORK/ro_dir"
+if [ "$(id -u)" -ne 0 ]; then
 check "a header that cannot be created leaves no empty mirror directory" "1 absent" \
     "$("$GB"window n1=2 out="$WORK/ro_dir/x.rsf" < "$WORK/a.rsf" >/dev/null 2>&1; echo $?) $(find "$GB_DATAPATH" -type d -name ro_dir | grep -q . && echo present || echo absent)"
+else
+    printf 'tools_smoke: skipping 1 check (root writes through a read-only directory)\n' >&2
+    skips=$((skips + 1))
+fi
 chmod 700 "$WORK/ro_dir"
 check "a discarded split output takes its empty mirror directory too" "absent" \
     "$(mkdir -p "$WORK/prune_dir"; cat "$WORK/trunc_half.rsf" | "$GB"add - -o "$WORK/prune_dir/x.rsf" >/dev/null 2>&1; \
@@ -2571,7 +2578,7 @@ check "raytomo's description states the Fresnel-zone limit of straight rays" "1"
     "$("$GB"raytomo --describe | grep -c 'the Fresnel zone, about sqrt(lambda r / 2)')"
 
 if [ "$skips" -gt 0 ]; then
-    printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy)\n' \
+    printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
         "$checks" "$fail" "$skips" >&2
 else
     printf 'tools_smoke: %d checks, %d failed\n' "$checks" "$fail" >&2

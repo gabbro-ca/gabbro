@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -151,7 +151,7 @@ int gb_tool_math(int argc, char **argv)
             if (gbcli_has(&a, key)) nd = ax;
         }
         for (ax = 1; ax <= nd; ax++) {
-            char nkey[16], dkey[16], okey[16], lkey[16], ukey[16];
+            char nkey[24], dkey[24], okey[24], lkey[24], ukey[24];
 
             snprintf(nkey, sizeof nkey, "n%d",     ax);
             snprintf(dkey, sizeof dkey, "d%d",     ax);

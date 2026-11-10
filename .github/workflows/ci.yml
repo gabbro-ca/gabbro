@@ -357,6 +357,10 @@ jobs:
       ## a container leg starts from the bare system: its own compiler,
       ## glibc and cmake, and its python 3.12 as python3, as the
       ## self-hosted legs have; git first, so the checkout is a clone.
+      ## the system directories go on the job's PATH by hand: the
+      ## runner builds a container step's PATH from $GITHUB_PATH and the
+      ## image's own setting, and the rocky image sets none, so the
+      ## venv's directory alone would be left once added.
       - name: the container's toolchain
         if: matrix.image != ''
         shell: bash -e {0}
@@ -364,6 +368,7 @@ jobs:
           dnf -y -q install gcc make cmake git binutils diffutils findutils \
             which file procps-ng python3.12 python3.12-pip
           ln -sf /usr/bin/python3.12 /usr/local/bin/python3
+          printf '%s\n' /bin /sbin /usr/bin /usr/sbin /usr/local/bin >> "$GITHUB_PATH"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:

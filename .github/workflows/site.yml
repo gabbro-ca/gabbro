@@ -120,7 +120,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for i in $(seq 1 90); do
+          for _ in $(seq 1 90); do
             st=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" \
                  --json status,conclusion --limit 1 \
                  -q '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
