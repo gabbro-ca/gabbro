@@ -16,9 +16,18 @@
 ## ci refuses a stale header (scripts/stamp_headers.py --check), so this
 ## is the convenience, not the enforcement.
 ##
+## then, when the pre-commit tool is installed (pip install pre-commit),
+## the lint hooks of .pre-commit-config.yaml on the staged files; a
+## hook that fixes a file stops the commit, so stage the fix and commit
+## again. without the tool the commit goes ahead and ci's lint job
+## checks instead.
+##
 ## install via: scripts/install_git_hooks.sh
 
 set -eu
 repo_root=$(git rev-parse --show-toplevel)
 command -v python3 >/dev/null 2>&1 || exit 0
 python3 "$repo_root/scripts/stamp_headers.py" --staged >/dev/null
+if command -v pre-commit >/dev/null 2>&1; then
+    pre-commit run --config "$repo_root/.pre-commit-config.yaml"
+fi

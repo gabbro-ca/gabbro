@@ -594,14 +594,14 @@ not threaded.
 
 
 == pass A 8GB cap4: declared 1000000x2000 floats, RLIMIT_AS 4.0 GB, 6.0 s
-add         rc=0       peak_rss=       3 MB  finished 
+add         rc=0       peak_rss=       3 MB  finished
 agc         rc=1       peak_rss=       0 MB  refused  agc: out of memory
 attr        rc=killed  peak_rss=       3 MB  streams  
 bandpass    rc=killed  peak_rss=     160 MB  streams  
-cat         rc=0       peak_rss=       3 MB  finished 
+cat         rc=0       peak_rss=       3 MB  finished
 clip        rc=1       peak_rss=       0 MB  refused  clip: out of memory
 cp          rc=killed  peak_rss=       3 MB  streams  
-cut         rc=0       peak_rss=       7 MB  finished 
+cut         rc=0       peak_rss=       7 MB  finished
 dd          rc=killed  peak_rss=       3 MB  streams  
 deburst     rc=1       peak_rss=       0 MB  refused  deburst: out of memory
 deco        rc=1       peak_rss=       0 MB  refused  deco: out of memory
@@ -616,22 +616,22 @@ fft1        rc=killed  peak_rss=     217 MB  streams
 fft3        rc=killed  peak_rss=      79 MB  streams  
 filter      rc=1       peak_rss=       0 MB  refused  filter: out of memory
 gain        rc=1       peak_rss=       0 MB  refused  gain: out of memory
-headermath  rc=0       peak_rss=       7 MB  finished 
+headermath  rc=0       peak_rss=       7 MB  finished
 histogram   rc=1       peak_rss=       0 MB  refused  histogram: out of memory
-in          rc=0       peak_rss=       0 MB  finished 
+in          rc=0       peak_rss=       0 MB  finished
 inmo        rc=1       peak_rss=       0 MB  refused  inmo: out of memory
 psd         rc=killed  peak_rss=     194 MB  streams  
 scale       rc=killed  peak_rss=      64 MB  streams  
 
 == pass B 2.5GB cap6: declared 1000000x625 floats, RLIMIT_AS 6.0 GB, 3.0 s
-add         rc=0       peak_rss=       3 MB  finished 
+add         rc=0       peak_rss=       3 MB  finished
 agc         rc=1       peak_rss=       0 MB  refused  agc: out of memory
 attr        rc=killed  peak_rss=       3 MB  streams  
 bandpass    rc=killed  peak_rss=     160 MB  streams  
-cat         rc=0       peak_rss=       3 MB  finished 
+cat         rc=0       peak_rss=       3 MB  finished
 clip        rc=killed  peak_rss=     761 MB  buffers  
 cp          rc=killed  peak_rss=       3 MB  streams  
-cut         rc=0       peak_rss=       7 MB  finished 
+cut         rc=0       peak_rss=       7 MB  finished
 dd          rc=killed  peak_rss=       3 MB  streams  
 deburst     rc=killed  peak_rss=     804 MB  buffers  
 deco        rc=killed  peak_rss=    1233 MB  buffers  
@@ -646,9 +646,9 @@ fft1        rc=killed  peak_rss=     217 MB  streams
 fft3        rc=killed  peak_rss=      79 MB  streams  
 filter      rc=killed  peak_rss=    2130 MB  buffers  
 gain        rc=killed  peak_rss=    2135 MB  buffers  
-headermath  rc=0       peak_rss=       7 MB  finished 
+headermath  rc=0       peak_rss=       7 MB  finished
 histogram   rc=killed  peak_rss=    2387 MB  buffers  
-in          rc=0       peak_rss=       0 MB  finished 
+in          rc=0       peak_rss=       0 MB  finished
 inmo        rc=killed  peak_rss=    2130 MB  buffers  
 psd         rc=killed  peak_rss=     194 MB  streams  
 scale       rc=0       peak_rss=      64 MB  finished

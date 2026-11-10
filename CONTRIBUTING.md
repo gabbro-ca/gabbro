@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-09 17:51 MST
+Updated 2026-11-09 22:03 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -204,6 +204,19 @@ about seven minutes), and the policy scripts ci runs first
 `scripts/stamp_headers.py --check`, and `reuse lint` from a venv). New C compiles with
 `-Werror=sign-conversion` on the cmake legs, which the Makefile does
 not always apply.
+
+**The lint hooks.** Once, after cloning:
+
+    pip install pre-commit
+    scripts/install_git_hooks.sh
+
+From then on every commit runs the hooks of `.pre-commit-config.yaml`
+on the files it stages: python lint, spelling in the pages a reader
+sees, the workflow files' mistakes and security holes, stray
+whitespace. A hook that can fix what it finds fixes it and stops the
+commit; `git add` the fix and commit again. What it only reports, fix
+by hand. `pre-commit run --all-files` runs them all, which is what
+ci's `lint` job does.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header

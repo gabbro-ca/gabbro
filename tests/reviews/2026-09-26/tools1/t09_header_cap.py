@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -24,7 +24,6 @@ elements); clip writes it plus one stamp line and its output reads
 "header declares no axes" or "no in= key", exit 0.
 '''
 import common
-import os
 
 HDR_MAX = 1 << 20
 

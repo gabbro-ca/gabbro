@@ -45,6 +45,8 @@ jobs:
         run: echo "SITE_T0=$(date +%s)" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
@@ -94,7 +96,7 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5  # zizmor: ignore[artipacked] mike pushes gh-pages with these credentials
         with:
           fetch-depth: 0
 

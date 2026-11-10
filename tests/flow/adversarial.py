@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -457,7 +457,7 @@ def a14_renamed_target_reads_up_to_date(eng, root):
     not exist at all: gb run answers up to date and builds nothing.
     found by the phase 4 orphan-clean test; the recorded result must
     be for this task's output, not merely for this key.'''
-    flow = _steady(eng, root)
+    _steady(eng, root)
     root = Path(root)
     flow2 = eng.new_flow(root / '.flow')
     flow2.tool(ToolInfo(name='filt', tool_id='filt@1',
@@ -543,7 +543,7 @@ def a15_binary_rebuilt_while_task_runs(eng, root):
     a key taken afterwards carries the new binary's hash, the task
     reads as accounted for under a binary that never produced its
     output, and nothing ever reruns it.'''
-    flow = _steady(eng, root)
+    _steady(eng, root)
     root = Path(root)
     tool = root / 'bin' / 'gbfilt'
     inner = act('filt')
@@ -616,7 +616,7 @@ def a17_trusted_input_replaced_under_verify_hash(eng, root):
     2.3): a raw file a colleague replaced is seen by exactly that
     verb.'''
     root = Path(root)
-    flow = _steady(eng, root)
+    _steady(eng, root)
     seed = root / 'raw' / 'seed.rsf'
 
     def trusting():
@@ -651,7 +651,7 @@ def a18_big_header_binary_swapped(eng, root):
     this one is one line short of the cap (review 2026-09-26, 1.10:
     a 96 KB header passed against a cap of 128 KB).'''
     root = Path(root)
-    flow = _steady(eng, root)
+    _steady(eng, root)
     seed = root / 'raw' / 'seed.rsf'
     tail = 'n1=64\nesize=1\ndata_format="native_uchar"\nin="seed.rsf@"\n'
     line = f'hist="{"x" * 70}"\n'
@@ -675,7 +675,7 @@ def a15b_binary_built_while_task_runs(eng, root):
     produced its output; a15 cannot see that, because its binary is
     memoized before the run and a recompute behind the memo reads
     the old hash. here the memo never held the binary.'''
-    flow = _steady(eng, root)
+    _steady(eng, root)
     root = Path(root)
     tool = root / 'bin' / 'gbfilt'
     tool.unlink()
@@ -1167,7 +1167,7 @@ def a29_edges_by_normalised_path(eng, root):
     at once, and the consumer reads a file that is not there yet or
     is stale. the edge must hold: the consumer rebuilds with its
     producer, why walks to it, and a pooled run works.'''
-    flow = _steady(eng, root)
+    _steady(eng, root)
     root = Path(root)
     flow2 = eng.new_flow(root / '.flow')
     flow2.tool(ToolInfo(name='filt', tool_id='filt@1',

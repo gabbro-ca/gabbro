@@ -99,7 +99,7 @@ allow_files = {
 ## docs, and the review records, which discuss the relationship and
 ## probe this gate with m8r-shaped strings by design.
 allow_dirs = {'docs', '.git', 'tests/reviews'}
-skip_dirs  = {'.git', '.claude', '.venv', 'venv', '__pycache__',
+skip_dirs  = {'.git', '.claude', '.ruff_cache', '.venv', 'venv', '__pycache__',
               'node_modules', 'build', 'dist', '.hypothesis',
               '.pytest_cache', '.mypy_cache'}
 

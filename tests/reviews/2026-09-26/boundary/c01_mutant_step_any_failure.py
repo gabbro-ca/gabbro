@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -18,7 +18,6 @@ leave it green. exit 0 when every step does both, 1 otherwise.
   c01_mutant_step_any_failure.py [--root <dir>]
 '''
 import argparse
-import os
 import re
 import subprocess
 import sys

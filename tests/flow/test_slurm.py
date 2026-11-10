@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -648,7 +648,7 @@ def body(root):
           members('.gabbro/slurm/w@0.manifest') ==
           ['w-0', 'w-1', 'w-2', 'w-3'])
     check('array logs land per group, element-indexed',
-          f'/.gabbro/logs/w/%A_%a.out' in script and
+          '/.gabbro/logs/w/%A_%a.out' in script and
           Path('.gabbro/logs/w').is_dir(), script)
     stack_line = next(l for l in got if 'stack.sb' in l)
     check('the stack waits on the array as a whole',

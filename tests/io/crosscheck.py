@@ -276,7 +276,6 @@ def python_writes_c_reads(build, work):
                 'native_double', 'native_short']:
         path = work / f'py_{fmt}.rsf'
         vals = sample(fmt, (5, 4))
-        dt   = rsf.DTYPES[fmt]
         with rsf.create(path, axes=[rsf.Axis(4, 0.5, -1.0, 'a', 'm'),
                                     rsf.Axis(5, 2.0, 0.0, 'b', 'km')],
                         data_format=fmt) as w:

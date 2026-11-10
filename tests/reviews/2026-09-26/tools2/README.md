@@ -541,7 +541,7 @@ no input and are absent.
     wiggle           rr       rr       rr       rr       rr       rr       rr       rr       rr       rr       rr       rr       rr       rr       HH       HH       rr       rr       rr       rr       rr       rr       rr       rr
     window           rr       SS       rr       ..       ..       ..       ..       ..       rW       SS       SS       ..       ..       rr       ..       rr       rW       rW       rr       rr       rW       ..       ..       ..
     winselect        rr       rr       rr       ..       ..       ..       ..       ..       r.       ..       rr       ..       ..       rr       ..       rr       rr       rr       rr       rr       rr       rr       ..       ..
-    
+
 
 Reading the columns: `n1=0`/`n2=0` C cells are U2, the `.` cells write
 a legitimately empty output except window (U5) and stack (`.` but U6);

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -35,7 +35,7 @@ source_ext = {'.c', '.h', '.cc', '.cpp', '.hpp', '.cu', '.py', '.sh'}
 ## spdx headers; they are checked for the licence line only.
 build_names = {'CMakeLists.txt', 'Makefile'}
 
-skip_dirs = {'.git', '.claude', '.hypothesis', '.venv', 'venv', '__pycache__',
+skip_dirs = {'.git', '.claude', '.ruff_cache', '.hypothesis', '.venv', 'venv', '__pycache__',
              'node_modules', 'build', 'dist', 'third_party'}
 
 ## a build directory can sit anywhere; catch the conventional spellings.

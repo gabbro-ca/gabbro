@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -207,7 +207,6 @@ def build_file(path, ntraces=3, ns=5, fmt=1, little=False, rev=(1, 0),
     for rec in xtext_records:
         out += rec
 
-    esize = {1: 4, 2: 4, 3: 2, 5: 4, 8: 1, 16: 1, 11: 2}[fmt]
     for t in range(ntraces):
         hdr = bytearray(240)
         hdr[0:4]     = struct.pack(bo + 'i', t + 1)           # tracl

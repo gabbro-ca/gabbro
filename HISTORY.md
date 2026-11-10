@@ -19,6 +19,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-11-09  The lint hooks, after DASCore's (the maintainer's ask): .pre-commit-config.yaml with whitespace and file-sanity hooks, ruff check (pyflakes rules; not its formatter, which would undo the column alignment), typos on the pages a reader sees, actionlint and zizmor on the workflows; a `lint` job in ci, and the git pre-commit hook runs them on staged files once pre-commit is installed. The 32 python findings and the stray whitespace fixed; zizmor's findings fixed (no checkout keeps its credentials but the site deploy's, and the sign-off step reads the event through the environment).
 - 2026-11-09  Ruled by the maintainer, who needs no co-maintainer's confirmation for it (the scaffold and the code carried into it are his, ADR 0067): the governance, the security route and the name (ADR 0071, PLAN sect. 11 item 7 answered). The two maintainers decide together, an ADR records each decision, and Aaron Girard decides a disagreement; reports come through GitHub's private vulnerability reporting, the latest release alone is fixed, and a report is acknowledged within 7 days; the name and the artwork are his, a distributed modification takes another name, and the artwork is no other project's logo. GOVERNANCE.md, SECURITY.md and TRADEMARK.md say so; CONTRIBUTING sect. 5 points to them.
 - 2026-11-09  gabbro-wave and gabbro-image scaffolded, the two phase 11 siblings ADR 0070 said exist (ADR 0070, amended): the ADR 0014 layout after gabbro-passive, the core pinned at pin-2026-10-20, ci running the core's gates and the sign-off check through --root, pull requests on github's hosted runner once public, the CLAUDE.md release gate, and a stub python package at 0.0.0. Local only: the GitHub repositories are not yet created and nothing is pushed.
 - 2026-11-06  Ruled by the maintainer: no CLA. The DCO sign-off is the only legal step a contribution takes, and no contribution is held for a signature; relicensing later would need every contributor's consent, which is accepted (ADR 0024, addendum; PLAN sect. 11 item 4 answered). The drafts stay in CLA/ as a record, marked not adopted. Counsel and the CLA leave the phase 10 handoff's list of the maintainer's work.
@@ -94,6 +95,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `4dcebe1` (2026-11-09) lint: the pre-commit hooks, a ci lint job, and the findings fixed
 - `a721032` (2026-11-09) Merge governance: governance, security reporting, and the name (ADR 0071) (#16)
 - `58112e8` (2026-11-09) Merge rsf-quotes: writers emit nothing the reference reader refuses or alters (#15)
 - `f01eac8` (2026-11-09) ADR 0071: accepted on the maintainer's word, no co-maintainer confirmation

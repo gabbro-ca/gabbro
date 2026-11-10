@@ -1,0 +1,64 @@
+## the lint hooks: ci's "lint" job runs them on every file, and
+## scripts/git-hooks/pre-commit runs them on the staged files at each
+## commit once the pre-commit tool is installed (CONTRIBUTING.md
+## sect. 4). a hook that can fix what it finds fixes it; stage the fix
+## and commit again. run them all by hand with
+##
+##     pre-commit run --all-files
+##
+## every hook is pinned to a release at least two weeks old when it was
+## chosen; Dependabot does not move these, so move one here and let ci
+## run. ruff's formatter is deliberately absent: it would undo the
+## column alignment of CONTRIBUTING.md sect. 6.
+
+## vendored files and licence texts are upstream's byte for byte (the
+## vendored hashes are checked), the spikes are throwaway, and the
+## generated and fixture files have writers of their own
+## (scripts/codegen.py --check holds the generated ones).
+exclude: '^(third_party/|spikes/|LICENSE|tests/io/golden/|tests/io/dascore/|python/[a-z]+/tools/__init__\.py$)|\.rsf@?$'
+
+repos:
+  ## small fixes: a final newline, no trailing blanks, one line ending,
+  ## no merge-conflict markers left behind, yaml and toml that parse.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: ['--markdown-linebreak-ext=md']
+      - id: mixed-line-ending
+        args: ['--fix=lf']
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+
+  ## python: syntax errors, unused imports and variables, undefined
+  ## names (the rule set is pyproject.toml's [tool.ruff]).
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.2
+    hooks:
+      - id: ruff-check
+        args: ['--fix']
+
+  ## misspellings in the pages a user or a contributor reads; the
+  ## project's record (HISTORY.md, the design notes, the phase packets,
+  ## the reviews) is kept as written. the words the tree means are
+  ## listed in pyproject.toml's [tool.typos].
+  - repo: https://github.com/crate-ci/typos
+    rev: v1.51.1
+    hooks:
+      - id: typos
+        files: '\.md$'
+        exclude: '^(HISTORY\.md|docs/design/|docs/phase-|docs/adr/|tests/reviews/)'
+
+  ## the workflows: mistakes (actionlint, with .github/actionlint.yaml
+  ## naming the self-hosted runners) and security holes (zizmor).
+  - repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+    rev: v1.7.12.25
+    hooks:
+      - id: actionlint
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.31.1
+    hooks:
+      - id: zizmor
+        args: ['--offline']

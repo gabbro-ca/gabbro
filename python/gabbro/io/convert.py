@@ -23,7 +23,6 @@ The conversion decisions themselves live in docs/specs/segy-v1.md;
 this module only routes bytes between gabbro.io.segy and
 gabbro.io.rsf and derives the axes the spec states.
 '''
-import os
 import re
 import sys
 from pathlib import Path
@@ -247,8 +246,8 @@ def _reel_from_keys(header):
             try:
                 binhdr = bytes.fromhex(raw)
             except ValueError:
-                fail(f'segy_binhdr= is the raw reel block in hex and '
-                     f'this one does not parse')
+                fail('segy_binhdr= is the raw reel block in hex and '
+                     'this one does not parse')
             continue
         if name not in segy.REEL_NAMES:
             fail(f'{key}= names no binary reel header field the '

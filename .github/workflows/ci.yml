@@ -68,6 +68,30 @@ on:
     branches: [main]
 
 jobs:
+  ## the lint hooks of .pre-commit-config.yaml on every file: python
+  ## lint, spelling in the reader's pages, the workflows' mistakes and
+  ## security holes, stray whitespace. red here means: run
+  ## `pre-commit run --all-files` locally, commit what it fixes, and fix
+  ## by hand what it only reports (CONTRIBUTING.md sect. 4).
+  lint:
+    name: lint
+    runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+        if: runner.environment == 'github-hosted'
+        with:
+          python-version: '3.12'
+
+      - name: a venv with pre-commit
+        run: sh scripts/ci_venv.sh --new pre-commit
+
+      - name: every hook on every file
+        run: pre-commit run --all-files --show-diff-on-failure --color always
+
   policy-gates:
     name: policy gates
     runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
@@ -76,6 +100,7 @@ jobs:
       ## updated months out of git log.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       ## setup-python has prebuilt pythons for github's ubuntu and
@@ -293,6 +318,8 @@ jobs:
         shell: ${{ matrix.slurm && 'sh scripts/ci_slurm.sh run {0}' || 'bash -e {0}' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
 
       ## the python package implements the format a second time, so the
       ## two implementations are held against each other. ADR 0009 makes
@@ -524,6 +551,8 @@ jobs:
     runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         if: runner.environment == 'github-hosted'
@@ -651,6 +680,8 @@ jobs:
     runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
 
       - name: build the tools
         run: make
@@ -722,6 +753,8 @@ jobs:
     runs-on: ${{ github.event_name == 'pull_request' && !github.event.repository.private && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
 
       - name: configure
         run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DGB_SANITIZE=ON
@@ -750,6 +783,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
@@ -760,14 +794,20 @@ jobs:
       - name: the check fails an unsigned merge and a Co-Authored-By Claude
         run: python3 scripts/check_commits.py --self-test
 
+      ## the event's values reach the script through the environment,
+      ## never pasted into the shell text (zizmor, template-injection).
       - name: every commit the event adds is signed off and credits no AI
+        env:
+          EVENT:   ${{ github.event_name }}
+          BASE:    ${{ github.event.pull_request.base.sha }}
+          HEAD:    ${{ github.event.pull_request.head.sha }}
+          BEFORE:  ${{ github.event.before }}
+          AFTER:   ${{ github.sha }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            python3 scripts/check_commits.py --pr \
-              "${{ github.event.pull_request.base.sha }}" \
-              "${{ github.event.pull_request.head.sha }}"
+          if [ "$EVENT" = pull_request ]; then
+            python3 scripts/check_commits.py --pr "$BASE" "$HEAD"
           else
-            python3 scripts/check_commits.py --push \
-              "${{ github.event.before }}" "${{ github.sha }}" \
-              --default-branch "${{ github.event.repository.default_branch }}"
+            python3 scripts/check_commits.py --push "$BEFORE" "$AFTER" \
+              --default-branch "$DEFAULT"
           fi

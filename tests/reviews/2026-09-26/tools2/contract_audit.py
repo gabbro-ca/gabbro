@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -29,7 +29,6 @@ tool in the tree (item 6 of sub-review B2).
 '''
 import argparse
 import importlib
-import json
 import os
 import re
 import shutil
@@ -299,7 +298,6 @@ def audit_examples(root, build, tools, prefix, do_run):
             if not last_has_tool and ';' in seps:
                 flags.append('the tool is not in the last command and a ; precedes it: its exit status is not checked')
             if refuses:
-                hits = sum(src.count(want[:30]) for src in srcs)
                 lib_hit = any(want[:30] in src for src in srcs[-2:])
                 if lib_hit:
                     flags.append('refuses= expect is a library message any tool prints')

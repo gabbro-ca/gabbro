@@ -81,7 +81,7 @@ allow_dirs = {
     'examples',                # so do the example flows (a sibling's, ADR 0014)
 }
 
-skip_dirs = {'.git', '.claude', '.hypothesis', '.venv', 'venv', '__pycache__',
+skip_dirs = {'.git', '.claude', '.ruff_cache', '.hypothesis', '.venv', 'venv', '__pycache__',
              'node_modules', 'build', 'dist'}
 
 ## an out-of-source build tree can be named anything; catch the

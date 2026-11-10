@@ -26,3 +26,6 @@ zarr==3.4.1       ; python_version >= "3.12"
 zarr==3.1.6       ; python_version <  "3.12"
 matplotlib==3.11.2
 hypothesis==6.169.0
+## the lint job's runner of the hooks (.pre-commit-config.yaml pins
+## the hooks themselves), 2026-11-09.
+pre-commit==4.7.0
