@@ -19,6 +19,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-11-09  Ruled by the maintainer, who needs no co-maintainer's confirmation for it (the scaffold and the code carried into it are his, ADR 0067): the governance, the security route and the name (ADR 0071, PLAN sect. 11 item 7 answered). The two maintainers decide together, an ADR records each decision, and Aaron Girard decides a disagreement; reports come through GitHub's private vulnerability reporting, the latest release alone is fixed, and a report is acknowledged within 7 days; the name and the artwork are his, a distributed modification takes another name, and the artwork is no other project's logo. GOVERNANCE.md, SECURITY.md and TRADEMARK.md say so; CONTRIBUTING sect. 5 points to them.
 - 2026-11-09  gabbro-wave and gabbro-image scaffolded, the two phase 11 siblings ADR 0070 said exist (ADR 0070, amended): the ADR 0014 layout after gabbro-passive, the core pinned at pin-2026-10-20, ci running the core's gates and the sign-off check through --root, pull requests on github's hosted runner once public, the CLAUDE.md release gate, and a stub python package at 0.0.0. Local only: the GitHub repositories are not yet created and nothing is pushed.
 - 2026-11-06  Ruled by the maintainer: no CLA. The DCO sign-off is the only legal step a contribution takes, and no contribution is held for a signature; relicensing later would need every contributor's consent, which is accepted (ADR 0024, addendum; PLAN sect. 11 item 4 answered). The drafts stay in CLA/ as a record, marked not adopted. Counsel and the CLA leave the phase 10 handoff's list of the maintainer's work.
 - 2026-11-05  Ruled by the maintainer, with Jeffrey Shragge's agreement: counsel's review is no longer a gate on making the repositories public or on a release (PLAN sect. 8, phase 10, amended). The review the ruling of 2026-10-13 kept standing may still be sought, beside development rather than ahead of it. The repositories open on the maintainer's word, after the CLAUDE.md deletion and a sweep of the git history.
@@ -94,6 +95,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `58112e8` (2026-11-09) Merge rsf-quotes: writers emit nothing the reference reader refuses or alters (#15)
+- `f01eac8` (2026-11-09) ADR 0071: accepted on the maintainer's word, no co-maintainer confirmation
+- `66ed144` (2026-11-09) docs: governance, security reporting, and the name (ADR 0071)
 - `38ff570` (2026-11-09) rsf: writers emit nothing the reference reader refuses or alters
 - `8cd9c9a` (2026-11-09) Merge c-abi: the c abi gate, an export list, gb/version.h, and the opaque types stated (#14)
 - `de4a588` (2026-11-09) libgb: the c abi gate, an export list, gb/version.h, and the opaque types stated

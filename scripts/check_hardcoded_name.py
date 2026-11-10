@@ -40,6 +40,9 @@ allow_files = {
     'CONTRIBUTING.md',         # phase 0: not yet templated
     'CLEANROOM.md',            # phase 0: not yet templated
     'PROVENANCE.md',           # phase 0: not yet templated
+    'GOVERNANCE.md',           # policy file at the root (ADR 0071)
+    'SECURITY.md',             # policy file at the root (ADR 0071)
+    'TRADEMARK.md',            # the name itself is its subject (ADR 0071)
     'PLAN.md',                 # design document, references the name
     'HISTORY.md',              # project event log, references the name
     'scripts/check_hardcoded_name.py',  # this file, in comments
