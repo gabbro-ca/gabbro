@@ -1,13 +1,13 @@
 # ADR 0071: Governance, security reporting, and the name
 
-**Status:** accepted by aaronjgirard; jshragge to confirm
+**Status:** accepted
 **Date:** 2026-11-09
 **Deciders:** aaronjgirard
 **Related:** ADR 0001 (the name), ADR 0005 (the maintainers), ADR
 0067 (ownership), `PLAN.md` sect. 11 item 7, `docs/phase-10-handoff.md`
 sect. 3.1 item 5, `GOVERNANCE.md`, `SECURITY.md`, `TRADEMARK.md`
 
-Updated 2026-11-09 17:51 MST
+Updated 2026-11-09 21:19 MST
 
 ## Context
 
@@ -23,7 +23,9 @@ the artwork is permitted.
 ## Decision
 
 The maintainer took the recommended terms on 2026-11-09 ("take your
-recs"), to be discussed with Jeffrey Shragge.
+recs"). He ruled the same evening that Jeffrey Shragge's
+confirmation is not needed: the scaffold is his, and the code in it
+was carried in by him (ADR 0067).
 
 - **Governance.** The two maintainers of ADR 0005 decide together,
   and an ADR records each decision about what the project is. When
@@ -51,5 +53,3 @@ recs"), to be discussed with Jeffrey Shragge.
 - Turning on private vulnerability reporting joins the maintainer's
   go-public steps (`docs/phase-10-handoff.md` sect. 3.2 already lists
   it).
-- Until Jeffrey Shragge confirms, the status above says so; his
-  confirmation, or a change he asks for, is an addendum here.
