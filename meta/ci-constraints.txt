@@ -30,6 +30,10 @@ hypothesis==6.169.0
 ## the hooks themselves), 2026-11-09.
 pre-commit==4.7.0
 
+## the coverage workflow's measure of the python
+## (.github/workflows/coverage.yml), 2026-11-09.
+coverage==7.17.0
+
 ## the release workflow's tools (.github/workflows/release.yml), the
 ## versions its dry run passed on, 2026-11-09.
 build==1.6.1

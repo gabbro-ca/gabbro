@@ -1,6 +1,6 @@
 # Dependency policy
 
-Updated 2026-11-09 23:35 MST
+Updated 2026-11-09 23:45 MST
 
 Every new dependency requires an entry in this file with its SPDX
 identifier and a one-line justification. GPL, AGPL, and LGPL are
@@ -136,6 +136,8 @@ library dependencies because `libgb` has none.
 | typos 1.51        | MIT OR Apache-2.0 | misspellings in the pages a reader sees |
 | actionlint 1.7 (via actionlint-py) | MIT | mistakes in the workflow files |
 | zizmor 1.31       | MIT        | security holes in the workflow files |
+| coverage 7        | Apache-2.0 | `make coverage` and the coverage workflow only: which lines of the python the suites run |
+| codecov-action 7  | MIT        | the coverage workflow only, once public: sends the counts to Codecov, a service that comments them on each pull request; report-only, no token stored |
 
 CMake is not required to build or test the core. It earns its place
 later, when there are wheels to produce for three platforms, and the

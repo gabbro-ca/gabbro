@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-09 23:50 MST
+Updated 2026-11-10 10:52 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -219,6 +219,14 @@ whitespace. A hook that can fix what it finds fixes it and stops the
 commit; `git add` the fix and commit again. What it only reports, fix
 by hand. `pre-commit run --all-files` runs them all, which is what
 ci's `lint` job does.
+
+**Coverage.** `make coverage` (after `pip install coverage`) runs
+every suite of `make check` on a build compiled for coverage and
+prints the share of the C and the python lines the suites run, by
+directory. ci's `coverage` workflow puts the same table in its
+summary and, once the repository is public, Codecov comments it on
+the pull request. It reports and never gates: a test that runs a new
+line is welcome, never required.
 
 - [ ] Every commit is `Signed-off-by`.
 - [ ] Every source file carries the uniform header
