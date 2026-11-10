@@ -1582,6 +1582,21 @@ static void hb_puts(hbuf *b, const char *s)
     hb_put(b, s, strlen(s));
 }
 
+/* a history line; in a "# " line every double quote is written as a
+ * single quote: the reference reader tokenises such a line as it does
+ * a line of keys, and an odd count of double quotes leaves it a
+ * string it never closes (docs/specs/rsf-v1.md, the history line).
+ * another program's command line is written as it was read. */
+static void hb_hist(hbuf *b, const char *s)
+{
+    size_t i = b->len;
+
+    hb_puts(b, s);
+    if (strncmp(s, "# ", 2) == 0)
+        for (; i < b->len; i++) if (b->s[i] == '"') b->s[i] = '\'';
+    hb_put(b, "\n", 1);
+}
+
 static void hb_kv(hbuf *b, const char *key, const char *val, int quoted)
 {
     hb_puts(b, key);
@@ -1626,14 +1641,8 @@ int gb_flush_header(gb_file *f, gb_error *err)
     /* history first: inherited lines in order, then this writer's own
      * stamp, so lineage reads top to bottom. all of it is prose to
      * every parser. */
-    for (k = 0; k < f->nhist; k++) {
-        hb_puts(&b, f->hist[k]);
-        hb_put(&b, "\n", 1);
-    }
-    if (f->stamp != NULL) {
-        hb_puts(&b, f->stamp);
-        hb_put(&b, "\n", 1);
-    }
+    for (k = 0; k < f->nhist; k++) hb_hist(&b, f->hist[k]);
+    if (f->stamp != NULL)           hb_hist(&b, f->stamp);
     hist_bytes = b.len;
 
     /* free keys first, shape keys last: the last binding wins, so the

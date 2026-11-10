@@ -317,6 +317,58 @@ def python_writes_c_reads(build, work):
                   err.strip())
 
 
+## ---- quotes, backslashes and one line -------------------------------------
+
+def quotes_and_one_line(build, work):
+    '''what the reference reader takes, black-box (rsf-v1.md, escapes):
+    a plain value is written verbatim by both writers, a tool refuses a
+    value it would read otherwise, a history line carries no double
+    quote, and a value with a newline is refused before anything is
+    written, which the python writer once wrote raw.'''
+    path = work / 'q_plain.rsf'
+    with rsf.create(path, axes=[rsf.Axis(4, 1.0, 0.0, '\\gamma', 'it\'s')],
+                    keys={'where': 'C:\\data\\a'},
+                    history='# probe 0.0.0 t:5" < x"y.rsf', pack=True) as w:
+        w.array[:] = 0
+    text = path.read_bytes().split(rsf.SEPARATOR)[0].decode()
+    check('python writes a plain value verbatim',
+          'label1="\\gamma"' in text and 'unit1="it\'s"' in text and
+          'where="C:\\data\\a"' in text, text)
+    check('python writes a history quote as a single quote',
+          "# probe 0.0.0 t:5' < x'y.rsf" in text, text)
+    rc, out, err = run(build, 'in', '--json', str(path))
+    check('C reads the plain values alike',
+          rc == 0 and json.loads(out)['axes'][0]['label'] == '\\gamma',
+          err.strip() or out)
+
+    for keys, axis in (({'title': 'a\nn1=1'}, rsf.Axis(4)),
+                       ({}, rsf.Axis(4, label='a\nb'))):
+        bad = work / 'q_newline.rsf'
+        try:
+            rsf.create(bad, axes=[axis], keys=keys, pack=True)
+            refused = False
+        except rsf.RsfError:
+            refused = True
+        check('python refuses a newline in a value, writing nothing',
+              refused and not bad.exists(), str(keys or axis))
+
+    for val in ('5" casing', 'a\\', 'a\\\\b'):
+        rc, _o, err = run(build, 'put', f'label1={val}', '-i', str(path),
+                          '-o', str(work / 'q_put.rsf'), 'pack=y')
+        check(f'a tool refuses label1={val!r}',
+              rc != 0 and 'double quote' in err, err.strip())
+
+    ## a value an older writer escaped is still read, and carried.
+    old = work / 'q_old.rsf'
+    old.write_bytes(b'n1=4 esize=4 data_format="native_float" in="stdin"\n'
+                    b'label1="5\\" casing"\n' + rsf.SEPARATOR + bytes(16))
+    rc, _o, err = run(build, 'put', 'title=x', '-i', str(old),
+                      '-o', str(work / 'q_carried.rsf'), 'pack=y')
+    check('an escaped quote from an older file reads and carries',
+          rc == 0 and rsf.open(work / 'q_carried.rsf').axes[0].label ==
+          '5" casing', err.strip())
+
+
 ## ---- neither writes an exponent -----------------------------------------
 
 TOKEN = re.compile(r'^([dno]\d)=(\S+)$', re.M)
@@ -758,6 +810,8 @@ def main():
     array_protocol(work)
     print('== python writes, C reads ==')
     python_writes_c_reads(args.build, work)
+    print('== quotes, backslashes and one line ==')
+    quotes_and_one_line(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
     ## the synthetic corpus rides along so that the edge cases live in

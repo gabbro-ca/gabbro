@@ -514,7 +514,26 @@ def _fmt(v):
 
 
 def _quote(s):
-    return '"' + str(s).replace('\\', '\\\\').replace('"', '\\"') + '"'
+    '''the quoted form gb_hdr_quote writes: a quote is escaped, and so
+    is a backslash before a backslash, a quote or the closing quote;
+    every other character is written as it is.'''
+    s   = str(s)
+    out = ['"']
+    for i, c in enumerate(s):
+        nxt = s[i + 1:i + 2]
+        if c == '"' or (c == '\\' and nxt in ('\\', '"', '')):
+            out.append('\\')
+        out.append(c)
+    out.append('"')
+    return ''.join(out)
+
+
+def _one_line(what, v):
+    '''refuse a string value holding a newline or the separator, as
+    gb_hdr_value_ok does: written, it would split the header.'''
+    if isinstance(v, str) and ('\n' in v or SEPARATOR.decode('latin-1') in v):
+        raise RsfError(f'{what} holds a newline or the binary separator; '
+                       f'a header value is one line')
 
 
 def create(path, axes, dtype='float32', data_format=None, keys=None,
@@ -590,6 +609,11 @@ class RsfWriter:
                                f'opening with a digit, under {KEY_MAX} '
                                f'characters; written as is it would be '
                                f'lost on read')
+        for k, v in self.keys.items():
+            _one_line(f'the value of {k!r}', v)
+        for i, a in enumerate(self.axes, start=1):
+            _one_line(f'the label or unit of axis {i}', a.label)
+            _one_line(f'the label or unit of axis {i}', a.unit)
         if len(self.axes) > MAX_DIM:
             raise RsfError(f'{len(self.axes)} axes; the format holds at '
                            f'most {MAX_DIM} (n1..n{MAX_DIM}), and a reader '
@@ -671,10 +695,13 @@ class RsfWriter:
         ## history prose first, then free keys, shape last: later
         ## assignments win, so the declared shape cannot be shadowed
         ## by a stray key.
+        ## a double quote in a '# ' line is written as a single quote,
+        ## as the C writer does (rsf-v1.md, the history line).
         for line in self.history:
             if '\n' in line:
                 raise RsfError('a history line is one line')
-            out.append(line)
+            out.append(line.replace('"', "'") if line.startswith('# ')
+                       else line)
         for k, v in self.keys.items():
             out.append(f'{k}={_quote(v)}' if isinstance(v, str)
                        else f'{k}={_fmt(v)}')

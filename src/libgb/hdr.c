@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -164,6 +164,18 @@ int gb_hdr_value_ok(const char *v)
     return strchr(v, '\n') == NULL && strstr(v, GB_SEP) == NULL;
 }
 
+int gb_hdr_value_plain(const char *v)
+{
+    const char *p;
+
+    if (!gb_hdr_value_ok(v)) return 0;
+    for (p = v; *p != '\0'; p++) {
+        if (*p == '"') return 0;
+        if (*p == '\\' && (p[1] == '\\' || p[1] == '\0')) return 0;
+    }
+    return 1;
+}
+
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
 {
     size_t beg = 0;
@@ -179,12 +191,20 @@ int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err)
     return 0;
 }
 
+/* 1 when the byte at p is written behind a backslash: a quote, or a
+ * backslash the reader would otherwise pair with what follows it. */
+static int escaped(const char *p)
+{
+    return *p == '"' ||
+           (*p == '\\' && (p[1] == '\\' || p[1] == '"' || p[1] == '\0'));
+}
+
 size_t gb_hdr_quoted_len(const char *val)
 {
     const char *p;
     size_t      n = 2;
 
-    for (p = val; *p != '\0'; p++) n += (*p == '"' || *p == '\\') ? 2 : 1;
+    for (p = val; *p != '\0'; p++) n += escaped(p) ? 2 : 1;
     return n;
 }
 
@@ -194,7 +214,7 @@ void gb_hdr_quote(char *dst, const char *val)
 
     *dst++ = '"';
     for (p = val; *p != '\0'; p++) {
-        if (*p == '"' || *p == '\\') *dst++ = '\\';
+        if (escaped(p)) *dst++ = '\\';
         *dst++ = *p;
     }
     *dst++ = '"';

@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -166,6 +166,13 @@ static int bind(gb_args *a, const gb_tool *tool, const char *key,
     if (!gb_hdr_value_ok(val))
         return gb_error_set(err, GB_E_USAGE, "%s= holds a newline or the "
                             "binary separator; a value is one line", key);
+    /* nor a double quote, nor a backslash before another or at its
+     * end: written to a header, the reference reader would refuse
+     * such a value or read it altered (docs/specs/rsf-v1.md). */
+    if (!gb_hdr_value_plain(val))
+        return gb_error_set(err, GB_E_USAGE, "%s= holds a double quote, "
+                            "or a backslash before another or at its "
+                            "end; a value carries neither", key);
     rc = flag_key(a, key, val, err);
     if (rc != 0) return rc < 0 ? -1 : 0;
     {

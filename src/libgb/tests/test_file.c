@@ -1653,7 +1653,7 @@ static void check_history(const float *src)
     CHECK_INT(gb_axis_set(f, 1, mkaxis(NELEM, 1.0, 0.0, NULL, NULL), &e), 0);
     CHECK_INT(gb_history_add(f, "# one 0.0.0 a:1", &e), 0);
     CHECK_INT(gb_history_add(f, "# two 0.0.0 b:2 < x.rsf", &e), 0);
-    CHECK_INT(gb_history_stamp(f, "# three 0.0.0 c:3 < y.rsf", &e), 0);
+    CHECK_INT(gb_history_stamp(f, "# three 0.0.0 c:3 t:5\" < y.rsf", &e), 0);
     CHECK_INT(gb_write_floats(f, src, NELEM, &e), NELEM);
     /* the header is out: history is frozen with the keys. */
     CHECK_INT(gb_history_add(f, "# late", &e), -1);
@@ -1662,14 +1662,15 @@ static void check_history(const float *src)
     CHECK_INT(gb_close(f, &e), 0);
 
     /* the reader keeps every line, inherited and stamp alike, in
-     * emission order, and none of them binds a key. */
+     * emission order, and none of them binds a key; a double quote
+     * was written as a single quote. */
     f = gb_open_read(path, &e);
     CHECK_NOT_NULL(f);
     if (f == NULL) return;
     CHECK_INT(gb_history_count(f), 3);
     CHECK_STR(gb_history_at(f, 0), "# one 0.0.0 a:1");
     CHECK_STR(gb_history_at(f, 1), "# two 0.0.0 b:2 < x.rsf");
-    CHECK_STR(gb_history_at(f, 2), "# three 0.0.0 c:3 < y.rsf");
+    CHECK_STR(gb_history_at(f, 2), "# three 0.0.0 c:3 t:5' < y.rsf");
     CHECK_NULL(gb_history_at(f, 3));
     {
         const char *v;
@@ -1690,7 +1691,7 @@ static void check_history(const float *src)
         char        fpath[640];
         char        out[640];
         const char  text[] =
-            "another n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1\n"
+            "another n1=35 k1=2 mag=7 t=\"a b\" : someone@somewhere Mon Jan 1\n"
             "\tn1=35\n\tesize=4\n\tdata_format=\"native_float\"\n"
             "\tin=\"foreign.rsf@\"\n";
         char        side[648];
@@ -1713,7 +1714,7 @@ static void check_history(const float *src)
         if (f == NULL) return;
         CHECK_INT(gb_history_count(f), 1);
         CHECK_STR(gb_history_at(f, 0),
-                  "another n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+                  "another n1=35 k1=2 mag=7 t=\"a b\" : someone@somewhere Mon Jan 1");
         {
             const char *v;
 
@@ -1739,7 +1740,7 @@ static void check_history(const float *src)
         if (f != NULL) {
             CHECK_INT(gb_history_count(f), 2);
             CHECK_STR(gb_history_at(f, 0),
-                      "another n1=35 k1=2 mag=7 : someone@somewhere Mon Jan 1");
+                      "another n1=35 k1=2 mag=7 t=\"a b\" : someone@somewhere Mon Jan 1");
             CHECK_STR(gb_history_at(f, 1), "# copy 0.0.0 < foreign.rsf");
             gb_close(f, &e);
         }

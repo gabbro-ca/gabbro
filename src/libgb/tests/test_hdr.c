@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -134,20 +134,42 @@ int main(void)
     CHECK_INT(gb_hdr_value_ok("a\x0cb"), 1);
     CHECK_INT(gb_hdr_value_ok(NULL), 0);
 
-    /* the writer escapes exactly what the reader unescapes, so a value
-     * carrying both a quote and a backslash survives a full trip out
-     * through the quoter and back in through the parser. */
+    /* a parameter value is plain: one line, no double quote, and no
+     * backslash before another or at its end. */
+    CHECK_INT(gb_hdr_value_plain("Two Way Time"), 1);
+    CHECK_INT(gb_hdr_value_plain("\\gamma"), 1);
+    CHECK_INT(gb_hdr_value_plain("C:\\data\\a"), 1);
+    CHECK_INT(gb_hdr_value_plain("it's"), 1);
+    CHECK_INT(gb_hdr_value_plain(""), 1);
+    CHECK_INT(gb_hdr_value_plain("5\" casing"), 0);
+    CHECK_INT(gb_hdr_value_plain("a\\\\b"), 0);
+    CHECK_INT(gb_hdr_value_plain("a\\"), 0);
+    CHECK_INT(gb_hdr_value_plain("a\nb"), 0);
+    CHECK_INT(gb_hdr_value_plain(NULL), 0);
+
+    /* the writer escapes exactly what the reader would otherwise pair,
+     * so any value survives a full trip out through the quoter and
+     * back in through the parser; a plain one is written as it is. */
     {
-        const char *awkward = "say \"hi\" \\ here";
-        char        line[320];
+        static const char *vals[] = {
+            "say \"hi\" \\ here", "a\\", "a\\\\b", "\\\"", "\\gamma",
+            "C:\\data\\a", "" };
+        char   line[320];
+        size_t k;
 
-        CHECK_INT(gb_hdr_quoted_len(awkward), 20);
-        gb_hdr_quote(buf, awkward);
-        CHECK_STR(buf, "\"say \\\"hi\\\" \\\\ here\"");
-
-        snprintf(line, sizeof line, "label1=%s\n", buf);
-        parse(line);
-        CHECK_STR(gb_dict_get(&d, "label1"), awkward);
+        for (k = 0; k < sizeof vals / sizeof vals[0]; k++) {
+            gb_hdr_quote(buf, vals[k]);
+            CHECK_INT((int)gb_hdr_quoted_len(vals[k]), (int)strlen(buf));
+            snprintf(line, sizeof line, "label1=%s\n", buf);
+            parse(line);
+            CHECK_STR(gb_dict_get(&d, "label1"), vals[k]);
+        }
+        gb_hdr_quote(buf, "say \"hi\" \\ here");
+        CHECK_STR(buf, "\"say \\\"hi\\\" \\ here\"");
+        gb_hdr_quote(buf, "\\gamma");
+        CHECK_STR(buf, "\"\\gamma\"");
+        gb_hdr_quote(buf, "a\\");
+        CHECK_STR(buf, "\"a\\\\\"");
     }
 
     gb_dict_free(&d);

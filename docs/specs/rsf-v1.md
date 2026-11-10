@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-11-05 21:34 MST
+Updated 2026-11-09 16:26 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -263,23 +263,43 @@ directory.
 This is strictly more permissive than the reference implementation: it
 reads files that the reference rejects, and reads no file differently.
 
-## Escapes in quoted values (gabbro convention, 2026-08-24)
+## Escapes in quoted values (gabbro convention, 2026-08-24; observed 2026-11-09)
 
-The corpus contains no string value carrying a quote or a backslash,
-so the reference writer's behavior here is unobserved and this is a
-gabbro convention rather than a confirmed observation. The Phase 1
-reader and writer in `src/libgb/` agree on:
+The corpus contains no string value carrying a quote or a backslash.
+The reference reader was probed black-box on 2026-11-09 (its `in`
+and `get` programs run on hand-written headers, no source read):
 
-- Inside a quoted value, `\"` (or `\'` inside a single-quoted value)
-  denotes the quote character, and `\\` denotes one backslash.
-- Any other backslash is literal and both characters are kept, so a
-  value such as `"\gamma"` or a Windows-style path survives unchanged.
-- The writer emits double quotes and escapes only `"` and `\`.
+- one `\"` inside a double-quoted value: refused, "unterminated
+  string";
+- two `\"`: read, with the backslashes kept, so the value differs;
+- `\\`: read as two backslashes; `"\gamma"` and `"a\"` read as
+  written;
+- `'it"s'`, and a newline inside a value: refused;
+- a single quote inside a double-quoted value: read as written.
 
-This is a superset of what the corpus exercises, so it introduces no
-regression against real files. If a reference-writer file is ever
-observed using a different convention, this section loses to the
-observation.
+So the reference reader honours no escape: a backslash is an ordinary
+character, and a double quote opens or closes a string wherever it
+stands. gabbro's rule follows from that.
+
+- **Writing.** A gabbro tool refuses a parameter value that holds a
+  double quote, or a backslash before another backslash or at the
+  value's end (`gb_hdr_value_plain`), as it refuses a newline. Every
+  other value is written exactly as it is, in double quotes, and so
+  reads the same in both readers. The quoter escapes a `"`, and a
+  backslash before a backslash, a `"` or the closing quote; for the
+  values a tool takes, it escapes nothing.
+- **Reading.** Inside a quoted value, `\"` (or `\'` inside a
+  single-quoted value) denotes the quote character, and `\\` one
+  backslash; any other backslash is literal and both characters are
+  kept. Files written before 2026-11-09, which escaped every quote
+  and backslash, read as they did.
+- **Carrying.** A value read from a file (an older gabbro file, or
+  another program's JSON string) is carried to the output escaped as
+  above. Such a file reads in gabbro and not in the reference reader;
+  `gb put` replaces the value with a plain one.
+- The python writer, which once wrote a newline inside a value raw
+  and then misread its own file, refuses a newline or the separator
+  in a value, as the C writer does.
 
 ## The gabbro history line (gabbro convention, 2026-08-31)
 
@@ -299,8 +319,12 @@ says how it was made (`PLAN.md` sect. 6.7):
   verbatim.
 - Every `=` in a rendered token becomes `:`, and every embedded
   newline or tab a space, so no token in the line can parse as a
-  `key=value` binding under the grammar above. The line is prose to
-  every reader, ours and the reference implementation's alike.
+  `key=value` binding under the grammar above. Every double quote is
+  written as a single quote: the reference reader tokenises a `# `
+  line for quotes as it does a line of keys, and refuses the whole
+  header over an odd count of double quotes there (observed
+  2026-11-09, as above); a single quote it takes. The line is prose
+  to every reader, ours and the reference implementation's alike.
 - Nothing in the line comes from a clock, the working directory, or
   the user: rerunning the same command writes the same bytes. This
   is load-bearing for the flow engine's content addressing and for
@@ -308,7 +332,9 @@ says how it was made (`PLAN.md` sect. 6.7):
 - A writing tool re-emits the history lines of its (first) input,
   verbatim and in order, ahead of its own line, so lineage reads top
   to bottom. All history precedes every key. Verbatim means verbatim:
-  an inherited line is never re-rendered, whatever it says.
+  an inherited line is never re-rendered, whatever it says, except
+  that a double quote in a `# ` line is written as a single quote, as
+  in a stamp.
 
 The reference implementation writes its own history differently (a
 prose command line with a timestamp, whose `key=value` tokens do
@@ -483,7 +509,10 @@ everywhere:
 
 - One key per scalar attribute; a datetime as an ISO 8601 UTC string
   as for `epoch<i>`; a unit as its string form; anything nested or a
-  list as one quoted JSON string, which the escapes above carry.
+  list as one quoted JSON string, which the escapes above carry. Its
+  quotes make the file one the reference reader refuses (above); a
+  writer that wants both readers flattens the value into one key per
+  scalar instead.
 - An attribute whose name collides with a structural key (`n<i>`,
   `d<i>`, `o<i>`, `label<i>`, `unit<i>`, `epoch<i>`, `coord<i>`,
   `esize`, `data_format`, `in`) is written with the program's name

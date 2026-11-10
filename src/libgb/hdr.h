@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -33,6 +33,12 @@
  * so a writer refuses it before anything is written. */
 int gb_hdr_value_ok(const char *v);
 
+/* a value a tool may take as a parameter: one line, with no double
+ * quote and no backslash before another or at its end. such a value
+ * is written exactly as it is, which is the one form the reference
+ * reader and ours read alike (docs/specs/rsf-v1.md, escapes). 1 or 0. */
+int gb_hdr_value_plain(const char *v);
+
 /* what a line of header text is. a line whose first token is a
  * key=value binding is a KEYS line and every token on it binds. a
  * line that opens with our history mark ("# "), or that opens with
@@ -49,9 +55,11 @@ gb_line_kind gb_hdr_line_kind(const char *s, size_t len);
  * later assignments win. */
 int gb_hdr_parse(gb_dict *d, const char *text, size_t len, gb_error *err);
 
-/* the quoted, escaped form of a token value, "..." with every quote
- * and backslash escaped: its length, and the text into dst, which
- * must hold that length plus a terminator. one rule, both writers. */
+/* the quoted form of a token value, "...": a quote is escaped, and
+ * so is a backslash before a backslash, a quote or the closing quote;
+ * every other byte is written as it is, so a plain value is written
+ * verbatim. its length, and the text into dst, which must hold that
+ * length plus a terminator. one rule, both writers. */
 size_t gb_hdr_quoted_len(const char *val);
 void   gb_hdr_quote     (char *dst, const char *val);
 
