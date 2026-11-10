@@ -98,6 +98,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6ad3c5c` (2026-11-09) release: GitHub's runners once public, values through the environment, no stored credentials
 - `8b92af0` (2026-11-09) release: the tag workflow, the bill of materials, and the release gate
 - `a721032` (2026-11-09) Merge governance: governance, security reporting, and the name (ADR 0071) (#16)
 - `58112e8` (2026-11-09) Merge rsf-quotes: writers emit nothing the reference reader refuses or alters (#15)
