@@ -1,0 +1,21 @@
+## Dependabot: one pull request a month that moves every pinned action
+## (the commit shas the workflows name) to its newest release, held
+## back a week after that release in case it is withdrawn. the python
+## pins of meta/ci-constraints.txt and the hooks of
+## .pre-commit-config.yaml are moved by hand (docs/maintaining.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    labels:
+      - dependencies
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - '*'

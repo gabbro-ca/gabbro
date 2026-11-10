@@ -1,0 +1,167 @@
+# Maintaining
+
+Updated 2026-11-09 22:10 MST
+
+The maintainer's routine, written down so it can be followed before it
+is habit. `GOVERNANCE.md` says who maintains and how decisions are
+made; this page says what the maintainer does, and when. Two
+reminders carry it for the first months: a weekly issue with this
+page's checklist in it, and a comment on each pull request marked
+ready (The reminders, below).
+
+## Every pull request
+
+1. **Read the description.** It says what changed and why, and its
+   Changelog section lists what a user will see (the `changelog`
+   check reads it).
+2. **Wait for the checks.** A red one: open the pull request's
+   **Checks** tab, click the red job, expand its first red step, and
+   read the last lines. The table in What a red check means says what each check
+   means and how its failure is fixed. Tell the author the line that
+   matters, or fix it yourself on their branch.
+3. **Read the bots.** CodeRabbit writes a summary and line comments;
+   anyone can ask it a question by writing `@coderabbitai` in a
+   comment. Each of its comments is fixed by the author, or answered
+   and **Resolved**. The bots advise; the maintainer decides.
+4. **Check the clean room.** No bot can:
+   - a contributor who has read Madagascar source has made the
+     statement of `CONTRIBUTING.md` sect. 2;
+   - a new dependency has its row in
+     `docs/design/dependency-policy.md`;
+   - nothing is said to be derived from Madagascar.
+5. **Read the diff** in **Files changed**. Comment on lines; then
+   **Review changes**, **Approve** or **Request changes**.
+6. **Squash and merge.** In the message box:
+   - keep the `Signed-off-by` lines;
+   - delete any `Co-Authored-By` line naming an AI assistant, or the
+     check on main turns red.
+
+   The branch deletes itself.
+
+A Dependabot pull request (label `dependencies`) is the same, quicker:
+green checks, then squash and merge. Its commits need no sign-off;
+`scripts/check_commits.py` exempts them.
+
+## Your own changes
+
+The same steps:
+- a branch, and a pull request with its Changelog;
+- the `ready_for_review` label;
+- green checks and the bots read;
+- squash and merge.
+
+## Every week
+
+The Monday issue lists these with live links:
+
+- the pull requests labelled `ready_for_review`, and those waiting on
+  your review;
+- issues nobody has labelled: label, answer, or close as a duplicate
+  with a link to the original;
+- Discussions: answer, or turn one into an issue;
+- the nightly run: a red night that green pushes do not show is
+  usually a runner or a network, not the code.
+
+## Every month
+
+The first Monday's issue adds:
+
+- **Dependabot's update** of the pinned actions: merge it once green.
+- **The runners**, while any are self-hosted: Settings, Actions,
+  Runners, every one idle.
+- **Unreleased changes**: whether it is time for a release.
+
+The python pins of `meta/ci-constraints.txt` and the hooks of
+`.pre-commit-config.yaml` are moved by hand: change the version there,
+let ci run, and merge.
+
+## Each release
+
+`.github/workflows/release.yml` does the mechanics; the steps around
+it are:
+
+1. Bump the version in `src/libgb/include/gb/version.h`. The version
+   check names any copy left behind.
+2. Write the tag's entry under HISTORY.md's Releases section, from the
+   merged pull requests' Changelog bullets: Added, Changed,
+   Deprecated, Removed, Fixed, Security, each with its pull request
+   number, the breaking ones first. Merge it.
+3. Tag main and push the tag:
+
+       git tag -a vX.Y.Z -m vX.Y.Z
+       git push origin vX.Y.Z
+
+4. Watch **Actions**, workflow **release**, through its five jobs.
+5. Check that PyPI shows the version, the GitHub release carries the
+   wheel, the sdist, the bill of materials and the sums, and Zenodo
+   has minted the DOI.
+6. Merge conda-forge's bot pull request on the feedstock.
+
+A published tag is never moved or deleted: PyPI never takes a file
+name twice, so a bad release is followed by a new patch number.
+
+## What a red check means
+
+| check | what it means | how it is fixed |
+|---|---|---|
+| **lint** | a lint hook found something: a python error or unused name, a misspelling in a page a reader sees, a mistake or a security hole in a workflow, stray whitespace | `pre-commit run --all-files`, commit what it fixed, fix the rest by hand (`CONTRIBUTING.md` sect. 4) |
+| **changelog** | the description has no Changelog section, or a bullet does not open with a category | edit the description; the check reruns by itself |
+| **DCO sign-off, and no AI assistant credited** | a commit has no `Signed-off-by`, or credits an AI | `git commit --amend -s` for the last commit, `git rebase --signoff main` for several, then push with `--force-with-lease` |
+| **policy gates** | a licence header, the name, the version copies, the C API list, HISTORY.md, the build lists, the tool docs or citations | the failing step names the file and the script; run that script locally |
+| **c core** (four legs) | the C build or its tests failed on that platform | `make test WERROR=1` locally; a failure on one leg only is that platform's compiler or C library |
+| **asan + ubsan** | a memory or undefined-behaviour error the sanitizers caught | the log names the line; `make asan` reproduces it |
+| **flow engine**, **real slurm end to end** | the flow engine's tests, or a real cluster run | the step names the test file; run it with `--build build-make` |
+| **build and check the website** | the site does not build, or a link in it is broken | `make site` |
+
+## The reminders
+
+- **The weekly issue.** `.github/workflows/maintainer.yml` opens one
+  every Monday at 08:00 MST, assigned to the maintainer, and closes
+  the week before's.
+- **The ready comment.** `.github/workflows/housekeeping.yml` comments
+  the steps of "Every pull request" once on each pull request labelled
+  `ready_for_review`.
+- **Turning them off.** Both stop when the repository variable
+  `MAINTAINER_REMINDERS` is `off` (Settings, Secrets and variables,
+  Actions, Variables).
+- **Review requests.** `.github/CODEOWNERS` asks the maintainer to
+  review every pull request, so each one is in the review queue and
+  the notifications.
+
+## The labels
+
+`scripts/sync_labels.py` keeps the list and sets it on GitHub.
+
+| label | use |
+|---|---|
+| `ready_for_review` | the author says it is done; the maintainer's steps begin |
+| `wip` | not ready |
+| `breaking` | breaks something written against the last release |
+| `bug`, `documentation`, `question` | what an issue is about |
+| `good first issue`, `help wanted` | for newcomers; a good first issue says where to start |
+| `dependencies` | Dependabot's update |
+| `duplicate`, `wontfix` | closed, with a comment saying why |
+| `maintainer-week` | the weekly checklist issues |
+
+## Once, at going public
+
+The settings no file can carry:
+
+1. **Settings, General, Pull Requests:**
+   - "Allow squash merging", with "Pull request title and commit
+     details";
+   - "Allow rebase merging";
+   - not "Allow merge commits": GitHub's merge commit carries no
+     sign-off, which the check on main refuses;
+   - "Automatically delete head branches".
+2. **Settings, Rules:** a ruleset on `main` that requires a pull
+   request (no required approvals) and the checks **lint**,
+   **policy gates**, **DCO sign-off**, **c core** and **flow engine**,
+   and blocks force pushes.
+3. **Settings, Actions, General:** "Require approval for all outside
+   collaborators".
+4. **Settings, Code security:** "Private vulnerability reporting"
+   (`SECURITY.md`).
+5. **Settings, General, Features:** Discussions.
+6. **The apps:** Zenodo (the DOI), and CodeRabbit (the reviewer;
+   `.coderabbit.yaml` is its configuration).

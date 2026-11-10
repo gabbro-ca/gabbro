@@ -1,6 +1,6 @@
 # Contributing
 
-Updated 2026-11-09 17:51 MST
+Updated 2026-11-09 22:10 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
@@ -235,6 +235,16 @@ running the repository's policy scripts: `scripts/check_no_m8r.py`
 reads every file in the tree, binary outputs included, and after an
 in-place run of all ten examples it failed on 19 outputs whose random
 bytes happened to spell an identifier it looks for.
+
+**Opening the pull request.** The template asks for a description, a
+Changelog (one bullet per change a user sees, opening with added,
+changed, deprecated, removed, fixed or security; the `changelog` check
+reads it) and a short checklist. Open it as a draft while it is not
+done; add the `ready_for_review` label when it is. CodeRabbit, an AI
+reviewer, summarises the change and comments on lines; answer it, or
+ask it something by writing `@coderabbitai` in a comment. The
+maintainer reviews and squashes it into one commit on main
+(`docs/maintaining.md`).
 
 ## 5. Governance
 

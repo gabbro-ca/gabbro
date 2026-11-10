@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+## the AI reviewer, CodeRabbit (docs/maintaining.md): it reviews every
+## pull request that is not a draft, writes a plain summary of what
+## changed, and answers when someone writes @coderabbitai in a comment.
+## it advises; the maintainer decides and merges (GOVERNANCE.md), and
+## no AI is ever a commit's author or co-author (CONTRIBUTING.md
+## sect. 1). the app is installed on the organisation at going public.
+language: en-US
+tone_instructions: >-
+  Kind, plain and brief. Many contributors are scientists new to open
+  source: say why, suggest the fix, never scold. Point to CONTRIBUTING.md
+  or CLEANROOM.md when one applies.
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: true
+  review_status: true
+  request_changes_workflow: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_instructions:
+    - path: '**'
+      instructions: >-
+        The clean room of CLEANROOM.md is binding: flag code or comments
+        that cite Madagascar source files, reuse its identifiers, or say a
+        change was derived from it. Every source file carries the uniform
+        header: a purpose line, the SPDX lines and a Provenance line.
+    - path: '**/*.py'
+      instructions: >-
+        The style of CONTRIBUTING.md sect. 6 column-aligns similar
+        statements and prefers short snake_case names; do not suggest
+        reformatting or renaming for style alone.
+    - path: '**/*.c'
+      instructions: >-
+        C99 with no library dependency beyond the vendored fft
+        (docs/design/dependency-policy.md); look for unchecked
+        allocations, integer narrowing and sign conversions.
+chat:
+  auto_reply: true

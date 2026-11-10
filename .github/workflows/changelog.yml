@@ -1,0 +1,41 @@
+## the changelog a pull request's description carries, which the
+## release notes are built from (scripts/check_pr_changelog.py says
+## the form; the pull request template shows it). it runs again when
+## the description is edited, so fixing it there turns this green.
+## Dependabot's monthly update is exempt: it changes nothing a user
+## sees.
+##
+## on github's ubuntu-latest once the repository is public, on the
+## self-hosted ubuntu24 runner while it is private.
+
+name: changelog
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+    branches: [main]
+
+concurrency:
+  group: changelog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    name: the description has its changelog
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
+
+      - name: the self-test fails each defect
+        run: python3 scripts/check_pr_changelog.py --self-test
+
+      - name: the changelog section
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 scripts/check_pr_changelog.py
