@@ -95,6 +95,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `473fe38` (2026-11-09) github: the pull-request tooling, the maintainer's reminders, and the reviewer's configuration
 - `a721032` (2026-11-09) Merge governance: governance, security reporting, and the name (ADR 0071) (#16)
 - `58112e8` (2026-11-09) Merge rsf-quotes: writers emit nothing the reference reader refuses or alters (#15)
 - `f01eac8` (2026-11-09) ADR 0071: accepted on the maintainer's word, no co-maintainer confirmation
