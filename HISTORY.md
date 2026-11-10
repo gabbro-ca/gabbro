@@ -17,6 +17,10 @@ the change in your next commit.
 
 Newest entries appear at the top of each section.
 
+## Releases
+
+<!-- releases: newest first; one entry per tag, "- vX.Y.Z (YYYY-MM-DD): notes", indented lines under it carried with it. scripts/release_check.py refuses a tag without its entry, and the entry is the GitHub release's notes. -->
+
 ## Events
 
 - 2026-11-09  The pull-request tooling, after DASCore's (the maintainer's ask): a pull-request template with a Changelog section and the `changelog` check that reads it, a bug-report template, CODEOWNERS asking the maintainer to review every pull request, Dependabot's monthly update of the pinned actions (its commits exempt from sign-off), the labels kept in scripts/sync_labels.py, a weekly maintainer issue and a comment of the merge steps on each pull request marked ready (both stopped by MAINTAINER_REMINDERS=off), and CodeRabbit's configuration for the reviewer chosen at going public. docs/maintaining.md is the routine.
@@ -100,6 +104,8 @@ Newest entries appear at the top of each section.
 - `0f7acc1` (2026-11-09) Merge lint: the lint hooks and the ci lint job (#19)
 - `4dcebe1` (2026-11-09) lint: the pre-commit hooks, a ci lint job, and the findings fixed
 - `473fe38` (2026-11-09) github: the pull-request tooling, the maintainer's reminders, and the reviewer's configuration
+- `6ad3c5c` (2026-11-09) release: GitHub's runners once public, values through the environment, no stored credentials
+- `8b92af0` (2026-11-09) release: the tag workflow, the bill of materials, and the release gate
 - `a721032` (2026-11-09) Merge governance: governance, security reporting, and the name (ADR 0071) (#16)
 - `58112e8` (2026-11-09) Merge rsf-quotes: writers emit nothing the reference reader refuses or alters (#15)
 - `f01eac8` (2026-11-09) ADR 0071: accepted on the maintainer's word, no co-maintainer confirmation

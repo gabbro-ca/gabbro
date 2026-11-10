@@ -29,3 +29,8 @@ hypothesis==6.169.0
 ## the lint job's runner of the hooks (.pre-commit-config.yaml pins
 ## the hooks themselves), 2026-11-09.
 pre-commit==4.7.0
+
+## the release workflow's tools (.github/workflows/release.yml), the
+## versions its dry run passed on, 2026-11-09.
+build==1.6.1
+twine==7.0.0

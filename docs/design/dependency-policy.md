@@ -1,6 +1,6 @@
 # Dependency policy
 
-Updated 2026-11-09 22:03 MST
+Updated 2026-11-09 23:35 MST
 
 Every new dependency requires an entry in this file with its SPDX
 identifier and a one-line justification. GPL, AGPL, and LGPL are
@@ -127,6 +127,8 @@ library dependencies because `libgb` has none.
 | pymdown-extensions | MIT       | the site's Markdown extensions (math, fenced code, snippets) |
 | Python-Markdown, Jinja2 | BSD-3-Clause | MkDocs' own dependencies |
 | mike 2            | BSD-3-Clause | the site's versions (`latest`, `stable`, each release) |
+| build 1.6         | MIT        | the release workflow only: builds the sdist and the wheel through the setuptools backend |
+| twine 7           | Apache-2.0 | the release workflow only: checks the metadata, and uploads to PyPI by trusted publishing (the job's OIDC identity, no stored token) |
 | MathJax 3         | Apache-2.0 | typesets the site's math in the reader's browser, from a CDN; nothing in the repository carries it |
 | pre-commit 4      | MIT        | the lint hooks, run by ci's `lint` job and, when installed, by the git pre-commit hook; each hook below is fetched by it at the release `.pre-commit-config.yaml` pins |
 | pre-commit-hooks 6 | MIT       | the whitespace, line-ending, merge-marker, yaml and toml hooks |
@@ -150,6 +152,12 @@ rule against GPL-family dependencies does not reach it (added
 The lint tools (added 2026-11-09 22:03 MST) check the tree and ship nothing;
 `pre-commit` fetches each hook into a cache of its own at the version
 `.pre-commit-config.yaml` pins.
+
+The release's tools (added 2026-11-09 21:30 MST, phase 10) run in
+`.github/workflows/release.yml` alone, in a venv of their own, pinned
+in `meta/ci-constraints.txt`; nothing gabbro ships imports either. The
+bill of materials is written by `scripts/sbom.py`, standard library
+only, so no generator joins this list for it.
 
 The website's tools (added 2026-10-09 21:32 MDT, phase 9) are the
 `docs` extra of `pyproject.toml`: needed to build the site, never to
