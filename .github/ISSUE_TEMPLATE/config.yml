@@ -1,0 +1,10 @@
+## the issue chooser: a bug report, a blank issue, or a question in
+## Discussions. a vulnerability goes privately, as SECURITY.md says.
+blank_issues_enabled: true
+contact_links:
+  - name: Ask a question
+    url: https://github.com/gabbro-ca/gabbro/discussions
+    about: Questions and ideas go to the Discussions board
+  - name: Report a vulnerability
+    url: https://github.com/gabbro-ca/gabbro/security/advisories/new
+    about: Privately, as SECURITY.md says; not as a public issue

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -22,7 +22,10 @@ request the commits in base..head; on a push those in before..after,
 or, when before is all zeros (a new branch), those not reachable
 from the default branch. A commit fails, by hash and subject, when
 its message has no Signed-off-by line, or when its author, its
-committer, or a Co-Authored-By trailer names an AI assistant.
+committer, or a Co-Authored-By trailer names an AI assistant. A
+commit Dependabot authored needs no sign-off: it moves a pinned
+version and nothing else, it cannot sign, and the maintainer who
+merges it answers for it (docs/maintaining.md; ruled 2026-11-09).
 
     scripts/check_commits.py --pr BASE HEAD
     scripts/check_commits.py --push BEFORE AFTER [--default-branch main]
@@ -51,6 +54,11 @@ AI_EMAIL = re.compile(r'noreply@anthropic\.com', re.I)
 COAUTHOR = re.compile(r'^co-authored-by:\s*(.*?)\s*(?:<([^>]*)>)?\s*$', re.I | re.M)
 
 ZERO = re.compile(r'^0+$')
+
+## Dependabot's address on github.com, the author of its commits and of
+## the squash that merges one.
+BOT = re.compile(r'^\d+\+dependabot\[bot\]@users\.noreply\.github\.com$',
+                 re.I)
 
 
 def git(*args, cwd=None):
@@ -104,7 +112,7 @@ def problems(sha, cwd=None):
               cwd=cwd)
     an, ae, cn, ce, body = raw.split('\0', 4)
     out = []
-    if not SIGNED.search(body):
+    if not SIGNED.search(body) and not BOT.match(ae):
         out.append('no Signed-off-by line')
     if is_ai(an, ae):
         out.append(f'the author is an AI assistant ({an} <{ae}>)')
@@ -181,6 +189,10 @@ def self_test():
            '\nCo-Authored-By: Claude Dupont <cd@example.org>')
     run('checkout', '-q', 'clean')
     commit('a signed change' + sign)
+    env.update(GIT_AUTHOR_NAME='dependabot[bot]', GIT_AUTHOR_EMAIL=
+               '49699333+dependabot[bot]@users.noreply.github.com')
+    commit('ci: bump the actions group, unsigned as Dependabot commits are')
+    env.update(GIT_AUTHOR_NAME='A Tester', GIT_AUTHOR_EMAIL='tester@example.org')
     good = merge('clean-side', 'a signed merge' + sign)
     clean = check(revisions(argparse.Namespace(pr=(base, good)), work),
                   work, '  wrongly caught', sys.stdout)
@@ -190,7 +202,8 @@ def self_test():
     print(f'check_commits self-test: an unsigned merge failed {unsigned} '
           f'commit (want 1), a Co-Authored-By: Claude trailer failed '
           f'{credited} (want 1), a signed history with a signed merge '
-          f'failed {clean} (want 0): {"ok" if ok else "FAIL"}')
+          f'and an unsigned Dependabot commit failed {clean} (want 0): '
+          f'{"ok" if ok else "FAIL"}')
     return 0 if ok else 1
 
 

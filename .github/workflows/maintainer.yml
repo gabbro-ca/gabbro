@@ -1,0 +1,49 @@
+## the maintainer's weekly checklist: every monday at 08:00 MST
+## (15:00 UTC), one issue assigned to the maintainer, built by
+## scripts/maintainer_week.py, the week before's closed. the first
+## week of a month carries the monthly list too (docs/maintaining.md).
+##
+## it is a reminder for the first months, not a gate: the repository
+## variable MAINTAINER_REMINDERS set to "off" stops it, and the
+## variable MAINTAINER names someone else to assign it to. on github's
+## ubuntu-latest once the repository is public, on the self-hosted
+## ubuntu24 runner while it is private.
+
+name: maintainer
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '0 15 * * 1'
+  workflow_dispatch:
+
+jobs:
+  week:
+    name: this week's checklist
+    if: vars.MAINTAINER_REMINDERS != 'off'
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
+
+      - name: the issue, and the week before's closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO:  ${{ github.repository }}
+          WHO:      ${{ vars.MAINTAINER || 'aaronjgirard' }}
+        run: |
+          python3 scripts/maintainer_week.py --self-test
+          python3 scripts/maintainer_week.py --repo "$GH_REPO" > "$RUNNER_TEMP/week.md"
+          gh label create maintainer-week --color ededed --force \
+            --description "the maintainer's weekly checklist (.github/workflows/maintainer.yml)"
+          for n in $(gh issue list --label maintainer-week --state open --json number -q '.[].number'); do
+            gh issue close "$n" --comment "This week's checklist replaces this one."
+          done
+          gh issue create --title "Maintainer: the week of $(date -u +%F)" \
+            --label maintainer-week --assignee "$WHO" --body-file "$RUNNER_TEMP/week.md"

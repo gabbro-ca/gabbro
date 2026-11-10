@@ -181,6 +181,14 @@ jobs:
           python3 scripts/check_history.py --self-test
           python3 scripts/check_history.py
 
+      ## the pull-request tooling's scripts, proven able to fail
+      ## (docs/maintaining.md): the changelog check and the weekly
+      ## maintainer issue.
+      - name: the changelog check and the weekly checklist
+        run: |
+          python3 scripts/check_pr_changelog.py --self-test
+          python3 scripts/maintainer_week.py --self-test
+
       ## the source lists are written out by hand in the Makefile, in
       ## the cmake files, and (for tools) in src/cli/tools.c, until
       ## Phase 2 generates the tool copies from tool.toml. this catches

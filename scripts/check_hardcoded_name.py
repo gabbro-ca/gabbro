@@ -60,6 +60,9 @@ allow_files = {
     '.github/workflows/ci.yml',
     '.github/workflows/release-gate.yml',
     '.github/workflows/nightly.yml',
+    ## the issue chooser links the repository's Discussions and its
+    ## private vulnerability form, which take absolute URLs.
+    '.github/ISSUE_TEMPLATE/config.yml',
     '.gitignore',              # ignores the .<name>/ local cache dir
     'mkdocs.yml',              # the site's nav lists docs/specs/<name>-*.md by file name
 }
