@@ -95,6 +95,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0f7acc1` (2026-11-09) Merge lint: the lint hooks and the ci lint job (#19)
 - `4dcebe1` (2026-11-09) lint: the pre-commit hooks, a ci lint job, and the findings fixed
 - `a721032` (2026-11-09) Merge governance: governance, security reporting, and the name (ADR 0071) (#16)
 - `58112e8` (2026-11-09) Merge rsf-quotes: writers emit nothing the reference reader refuses or alters (#15)
