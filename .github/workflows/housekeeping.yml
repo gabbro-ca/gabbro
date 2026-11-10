@@ -10,8 +10,10 @@
 ## the two pull-request jobs run on pull_request_target so that they
 ## can write to a pull request from a fork; neither checks out or runs
 ## the pull request's code, which is what makes that trigger safe
-## here. on github's ubuntu-latest once the repository is public, on
-## the self-hosted ubuntu24 runner while it is private.
+## here. on github's ubuntu-latest, private or public: the jobs only
+## call github's api, which needs gh, and the self-hosted runners
+## carry no gh (the maintainer's ruling of 2026-11-09, ci off his
+## machines).
 
 name: housekeeping
 
@@ -30,7 +32,7 @@ jobs:
   labels:
     name: the labels
     if: github.event_name != 'pull_request_target'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
@@ -52,7 +54,7 @@ jobs:
       && github.event.action == 'labeled'
       && github.event.label.name == 'ready_for_review'
       && vars.MAINTAINER_REMINDERS != 'off'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:
@@ -81,7 +83,7 @@ jobs:
       github.event_name == 'pull_request_target'
       && github.event.action == 'closed'
       && contains(github.event.pull_request.labels.*.name, 'ready_for_review')
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:

@@ -26,9 +26,10 @@
 ## against the version the tree carries, then the build; nothing is
 ## uploaded and no release is made.
 ##
-## on github's ubuntu-latest once the repository is public, as every
-## job is then (the maintainer's ruling of 2026-11-09); on the
-## self-hosted ubuntu24 runner while it is private. tag and version
+## on github's ubuntu-latest, private or public, the gate excepted,
+## which runs where ci.yml puts it: the jobs need gh, which the
+## self-hosted runners lack, and the release leaves the maintainer's
+## machines (his ruling of 2026-11-09). tag and version
 ## reach the shell through the environment, never pasted into it
 ## (zizmor, template-injection); no checkout keeps its credentials.
 
@@ -52,7 +53,7 @@ concurrency:
 jobs:
   check:
     name: the tag is releasable
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
@@ -99,12 +100,16 @@ jobs:
     name: the wheel, the sdist and the bill of materials
     needs: [check, gate]
     if: ${{ !cancelled() && needs.check.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+        with:
+          python-version: '3.12'
 
       - name: a venv with the build tools
         run: sh scripts/ci_venv.sh --new build twine
@@ -147,7 +152,7 @@ jobs:
     name: upload to pypi
     needs: build
     if: github.event_name == 'push'
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     environment: pypi
     permissions:
       id-token: write
@@ -161,6 +166,10 @@ jobs:
           name: dist
           path: dist/
 
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+        with:
+          python-version: '3.12'
+
       - name: a venv with twine
         run: sh scripts/ci_venv.sh --new twine
 
@@ -172,7 +181,7 @@ jobs:
   github-release:
     name: the github release
     needs: [check, pypi]
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
