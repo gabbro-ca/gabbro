@@ -101,6 +101,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f791f80` (2026-11-09) ci: every job on GitHub's runners once public, the four legs kept as containers and macos-latest
 - `6eacfb5` (2026-11-09) Merge release-workflow: the release workflow, its checks and the bill of materials (#17)
 - `6982ab3` (2026-11-09) Merge pr-flow: the pull-request tooling and the maintainer's routine (#18)
 - `0f7acc1` (2026-11-09) Merge lint: the lint hooks and the ci lint job (#19)
