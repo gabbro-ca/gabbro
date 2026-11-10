@@ -94,6 +94,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f01eac8` (2026-11-09) ADR 0071: accepted on the maintainer's word, no co-maintainer confirmation
 - `66ed144` (2026-11-09) docs: governance, security reporting, and the name (ADR 0071)
 - `8cd9c9a` (2026-11-09) Merge c-abi: the c abi gate, an export list, gb/version.h, and the opaque types stated (#14)
 - `de4a588` (2026-11-09) libgb: the c abi gate, an export list, gb/version.h, and the opaque types stated
