@@ -26,7 +26,11 @@
 ## against the version the tree carries, then the build; nothing is
 ## uploaded and no release is made.
 ##
-## on the self-hosted ubuntu24 runner, as ci.yml's cheap jobs are.
+## on github's ubuntu-latest once the repository is public, as every
+## job is then (the maintainer's ruling of 2026-11-09); on the
+## self-hosted ubuntu24 runner while it is private. tag and version
+## reach the shell through the environment, never pasted into it
+## (zizmor, template-injection); no checkout keeps its credentials.
 
 name: release
 
@@ -48,13 +52,14 @@ concurrency:
 jobs:
   check:
     name: the tag is releasable
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: the self-test fails each defect
         run: python3 scripts/release_check.py --self-test
@@ -67,9 +72,12 @@ jobs:
       ## a dry run names the tag the tree's version would have.
       - name: the tag
         id: tag
+        env:
+          EVENT: ${{ github.event_name }}
+          REF:   ${{ github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = push ]; then
-            tag="${{ github.ref_name }}"
+          if [ "$EVENT" = push ]; then
+            tag="$REF"
           else
             tag="v$(sed -n 's/^#define GB_VERSION  *"\(.*\)"/\1/p' src/libgb/include/gb/version.h)"
           fi
@@ -77,7 +85,9 @@ jobs:
 
       - name: the tag names the carried version, on main, with its entry
         if: github.event_name == 'push'
-        run: python3 scripts/release_check.py --tag "${{ steps.tag.outputs.tag }}"
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: python3 scripts/release_check.py --tag "$TAG"
 
   gate:
     name: the full ci on the tagged commit
@@ -89,11 +99,12 @@ jobs:
     name: the wheel, the sdist and the bill of materials
     needs: [check, gate]
     if: ${{ !cancelled() && needs.check.result == 'success' && (needs.gate.result == 'success' || needs.gate.result == 'skipped') }}
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: a venv with the build tools
         run: sh scripts/ci_venv.sh --new build twine
@@ -106,15 +117,19 @@ jobs:
 
       ## the wheel alone, in a venv of its own, with what it declares.
       - name: the wheel installs and imports
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
           python3 -m venv "$RUNNER_TEMP/smoke"
           "$RUNNER_TEMP/smoke/bin/pip" install --quiet dist/*.whl
-          tag="${{ needs.check.outputs.tag }}"
+          tag="$TAG"
           "$RUNNER_TEMP/smoke/bin/python3" -I scripts/release_smoke.py "${tag#v}"
 
       - name: the bill of materials
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          tag="${{ needs.check.outputs.tag }}"
+          tag="$TAG"
           python3 scripts/sbom.py --self-test
           python3 scripts/sbom.py --python "$RUNNER_TEMP/smoke/bin/python3" \
             --out "dist/sbom-${tag#v}.cdx.json"
@@ -132,12 +147,14 @@ jobs:
     name: upload to pypi
     needs: build
     if: github.event_name == 'push'
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
     environment: pypi
     permissions:
       id-token: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -155,13 +172,14 @@ jobs:
   github-release:
     name: the github release
     needs: [check, pypi]
-    runs-on: [self-hosted, Linux, ubuntu24]
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","Linux","ubuntu24"]') || 'ubuntu-latest' }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -169,14 +187,17 @@ jobs:
           path: dist/
 
       - name: the notes, from HISTORY.md
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          python3 scripts/release_check.py --tag "${{ needs.check.outputs.tag }}" \
+          python3 scripts/release_check.py --tag "$TAG" \
             --notes "$RUNNER_TEMP/notes.md"
 
       - name: the release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO:  ${{ github.repository }}
+          TAG:      ${{ needs.check.outputs.tag }}
         run: |
-          gh release create "${{ needs.check.outputs.tag }}" dist/* \
-            --verify-tag --title "${{ needs.check.outputs.tag }}" \
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" \
             --notes-file "$RUNNER_TEMP/notes.md"
