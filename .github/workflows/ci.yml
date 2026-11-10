@@ -360,7 +360,9 @@ jobs:
       ## the system directories go on the job's PATH by hand: the
       ## runner builds a container step's PATH from $GITHUB_PATH and the
       ## image's own setting, and the rocky image sets none, so the
-      ## venv's directory alone would be left once added.
+      ## venv's directory alone would be left once added. root in the
+      ## container does not own the mounted checkout, so git is told to
+      ## trust it, as the tutorials' git describe needs.
       - name: the container's toolchain
         if: matrix.image != ''
         shell: bash -e {0}
@@ -369,6 +371,7 @@ jobs:
             which file procps-ng python3.12 python3.12-pip
           ln -sf /usr/bin/python3.12 /usr/local/bin/python3
           printf '%s\n' /bin /sbin /usr/bin /usr/sbin /usr/local/bin >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
