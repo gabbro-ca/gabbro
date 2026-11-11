@@ -1,6 +1,6 @@
 # Tutorial 5: make a result reproducible
 
-Updated 2026-10-10 09:08 MDT
+Updated 2026-11-10 18:06 MST
 
 In this tutorial we make a result, read the record the engine keeps
 beside it, trace it back to the data it came from, and then prove it:
@@ -151,8 +151,8 @@ tool           window|bandpass
 tool_id        window|bandpass
 tool_hash      None
 params         {}
-stages         window@0.0.0    499ff4dab2552b0fbedb9d100bc5c985  46 params
-stages         bandpass@0.0.0  499ff4dab2552b0fbedb9d100bc5c985  5 params
+stages         window@1.0.0    499ff4dab2552b0fbedb9d100bc5c985  46 params
+stages         bandpass@1.0.0  499ff4dab2552b0fbedb9d100bc5c985  5 params
                {'fhi': '30', 'flo': '5', 'nhi': '4', 'nlo': '4', 'pad': 'n'}
 inputs         [{'hash': '3be271b4ae7ff4d92fb1456a1f8c64b4', 'path': 'gather.rsf'}]
 output_hash    39c0f8719757399fb601b4920ec1adc7
@@ -266,8 +266,8 @@ head -n 2 gather.rsf
 
 <!-- expect -->
 ```text
-# math 0.0.0 n1:500 d1:0.004 n2:48 d2:0.025 label2:Offset unit2:km result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)
-# noise 0.0.0 seed:1 var:0.04 < -
+# math 1.0.0 n1:500 d1:0.004 n2:48 d2:0.025 label2:Offset unit2:km result:(1-2*(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)*exp(-(pi*20*(x1-sqrt(0.16+(x2/2)^2)))^2)
+# noise 1.0.0 seed:1 var:0.04 < -
 ```
 
 The history names the tools and their parameters, with no digest and
@@ -738,9 +738,9 @@ That takes three things:
   place for the two to disagree (ADR 0021).
 - **The exact core version** that built the tools. The sidecars pin
   the build by digest, which proves a mismatch but cannot say which
-  source to build, and before a release `gb --version` prints `0.0.0`
-  for every build, so the version to cite is the commit the tools
-  were built from, by its tag where it has one:
+  source to build, and between releases `gb --version` prints the
+  last release's number for every build, so the version to cite is
+  the commit the tools were built from, by its tag where it has one:
 
 <!-- run -->
 ```sh
@@ -750,10 +750,10 @@ git -C "$CHECKOUT" describe --tags --always
 
 <!-- output -->
 ```text
-gb 0.0.0
+gb 1.0.0
 pin-2026-09-26-8-gfb901a2
 ```
-<!-- expect: gb 0.0.0 -->
+<!-- expect: gb 1.0.0 -->
 
 Tools built from a tree with uncommitted changes have no commit to
 cite, and `git describe --dirty` says so by adding `-dirty`.

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -33,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent
 
 os.environ['MPLBACKEND'] = 'Agg'
 
+from gabbro import __version__                                # noqa: E402
 from gabbro.io import rsf                                     # noqa: E402
 
 CHECKS = 0
@@ -240,7 +241,7 @@ def main():
                                        'cur.rsf'])
         check(opt.get('nx') == '2' and opt.get('pack') == 'y'
               and pos == ['cur.rsf'], f'raytomo grammar: {opt} {pos}')
-        ver = os.environ.get('GB_TOOL_VERSION', '0.0.0')
+        ver = os.environ.get('GB_TOOL_VERSION', __version__)
         line = pickdisp.stamp({'recs': 'r.rsf', 'fmin': '1', 'pack': 'y',
                                'binary': 'beside', 'out': 'cv.rsf',
                                'input': 'c.rsf', 'tier': 'a=b'}, ['c.rsf'])

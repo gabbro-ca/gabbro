@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-09-26 12:11 MDT
+Updated 2026-11-10 18:06 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -37,7 +37,7 @@ sed -n '1,/^in=/p' spikes.rsf
 
 <!-- expect -->
 ```text
-# spike 0.0.0 n1:4 n2:2 k1:2 mag:3
+# spike 1.0.0 n1:4 n2:2 k1:2 mag:3
 n1=4
 d1=0.004
 o1=0
@@ -236,10 +236,10 @@ print(rsf.open('hist.rsf').history)"
 
 <!-- output -->
 ```text
-# spike 0.0.0 n1:6
-# window 0.0.0 n1:4 < -
-# scale 0.0.0 dscale:2 < -
-['# spike 0.0.0 n1:6', '# window 0.0.0 n1:4 < -', '# scale 0.0.0 dscale:2 < -']
+# spike 1.0.0 n1:6
+# window 1.0.0 n1:4 < -
+# scale 1.0.0 dscale:2 < -
+['# spike 1.0.0 n1:6', '# window 1.0.0 n1:4 < -', '# scale 1.0.0 dscale:2 < -']
 ```
 <!-- expect: n1:4 < - -->
 <!-- expect: dscale:2 < - -->

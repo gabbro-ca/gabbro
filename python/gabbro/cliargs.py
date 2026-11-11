@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -119,8 +119,10 @@ def stamp(prog, opt, inputs):
     history line): the tool, its version, every parameter as name:value
     with any = turned to : and any newline or tab a space, then the
     inputs after a <. The universal options and the output are left
-    out, as the C stamp leaves them out.'''
-    ver = os.environ.get('GB_TOOL_VERSION', '0.0.0')
+    out, as the C stamp leaves them out. the version is the launcher's,
+    or the package's when the tool runs without it.'''
+    from . import __version__
+    ver = os.environ.get('GB_TOOL_VERSION', __version__)
     parts = [f'# {prog} {ver}']
     for name, val in opt.items():
         if name in STAMP_SKIP:
