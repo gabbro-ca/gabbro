@@ -1,6 +1,6 @@
 # Release checklist: 1.0
 
-Updated 2026-11-10 22:39 MST
+Updated 2026-11-10 23:13 MST
 
 The one-time path from a private tree to the public 1.0 release, in
 order, and who does each step. `PLAN.md` phase 10 and
@@ -25,28 +25,34 @@ ticked by the pull request that does the step, with its date.
   its copies, 2026-11-10.
 - [x] The conda-forge recipe, drafted in the repository (item 4),
   `packaging/conda-forge/`, 2026-11-10.
-- [ ] The siblings' CI off the maintainer's machines once public, as
-  #22 did for the core.
-- [ ] No `CLAUDE.md` in any repository of the family (`PLAN.md`
-  phase 10, the release gate). On 2026-11-10 none is on any
-  repository's main; the gabbro-passive branch `kilauea-arraybeam`
-  still carries one, to remove before that branch merges.
-  `scripts/release_check.py` refuses a tag while one is in the tree.
-- [ ] REUSE lint green in each repository. On 2026-11-10 it passes
-  in gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
-  gabbro-image, and fails in gabbro-workshop-2027, which carries no
-  licence information yet.
+- [x] The siblings' CI off the maintainer's machines once public, as
+  #22 did for the core: gabbro-passive #10, gabbro-inversion #2,
+  gabbro-wave #1, gabbro-image #1, 2026-11-10.
+- [x] No `CLAUDE.md` in any repository of the family (`PLAN.md`
+  phase 10, the release gate): none on any repository's main, and
+  the gabbro-passive branch `kilauea-arraybeam` dropped its own
+  (a24fb2c), 2026-11-10. `scripts/release_check.py` refuses a tag
+  while one is in the tree.
+- [x] REUSE lint green in each repository going public: gabbro,
+  gabbro-passive, gabbro-inversion, gabbro-wave and gabbro-image,
+  2026-11-10. gabbro-workshop-2027 stays private at 1.0 (the
+  maintainer's ruling of 2026-11-10), so its missing licence
+  information does not gate the release.
 - [x] The history sweep of every repository going public, and the
   ruling on its findings (sect. 3), 2026-11-10.
 - [ ] The day before: ci run by hand with **hosted** ticked, green
-  ([maintaining.md](maintaining.md), "Once, at going public").
+  ([maintaining.md](maintaining.md), "Once, at going public"). A
+  first run on 2026-11-10 was green in all five repositories (the
+  core's run 42967065798, every job on github's runners, and
+  gabbro-passive's nightly with it); run it again the day before.
 
 ## 2. The maintainer's steps, in order
 
 1. **PyPI.** A trusted publisher on the `gabbro` project: owner
    `gabbro-ca`, repository `gabbro`, workflow `release.yml`,
    environment `pypi`.
-2. **Public.** Make the repositories public, then the settings of
+2. **Public.** Make the repositories public (all but
+   gabbro-workshop-2027), then the settings of
    [maintaining.md](maintaining.md), "Once, at going public",
    Zenodo's link to the core among them, before any tag.
 3. **The site.** Set the repository variable `SITE_DEPLOY` to `true`.
