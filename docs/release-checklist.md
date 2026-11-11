@@ -1,6 +1,6 @@
 # Release checklist: 1.0
 
-Updated 2026-11-10 18:13 MST
+Updated 2026-11-10 21:22 MST
 
 The one-time path from a private tree to the public 1.0 release, in
 order, and who does each step. `PLAN.md` phase 10 and
@@ -35,7 +35,8 @@ ticked by the pull request that does the step, with its date.
   in gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
   gabbro-image, and fails in gabbro-workshop-2027, which carries no
   licence information yet.
-- [ ] The history sweep of every repository going public (sect. 3).
+- [x] The history sweep of every repository going public, and the
+  ruling on its findings (sect. 3), 2026-11-10.
 - [ ] The day before: ci run by hand with **hosted** ticked, green
   ([maintaining.md](maintaining.md), "Once, at going public").
 
@@ -83,8 +84,13 @@ Results of 2026-11-10, all six repositories of the family:
   co-author in 10 of gabbro and 5 of gabbro-passive, all between
   2026-09-17 and 2026-09-26, before the sign-off check refused such
   credit, and as the author of one in gabbro-inversion (9e960ff,
-  2026-10-14). Leaving them, or rewriting those histories, is the
-  maintainer's ruling, open. A rewrite of gabbro changes the id of
-  every commit since 2026-09-17, so gabbro-passive's core pin, the
-  `pin-*` tags, HISTORY.md's commit list and every document citing a
-  commit id would need redoing.
+  2026-10-14).
+
+Ruled by the maintainer on 2026-11-10: the 15 commits of gabbro and
+gabbro-passive stay as they are, since a rewrite of gabbro changes the
+id of every commit since 2026-09-17, and gabbro-passive's core pin,
+the `pin-*` tags, HISTORY.md's commit list and every document citing a
+commit id would need redoing. The gabbro-inversion commit is rewritten
+with Aaron Girard as its author and a sign-off, its content and dates
+unchanged (428d3e9, and the commit after it a014cc7); nothing cited
+either old id.
