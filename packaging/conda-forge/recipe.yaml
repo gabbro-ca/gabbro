@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# SPDX-License-Identifier: Apache-2.0
+#
+## the conda-forge recipe for the python package, in the v1 format
+## (rattler-build, schema_version 1) that staged-recipes takes. it
+## builds from the sdist on pypi, so it is submitted after the release
+## workflow has published that version (README.md beside this file).
+## pure python and numpy only (pyproject.toml), so one noarch package.
+schema_version: 1
+
+context:
+  name: gabbro
+  version: "1.0.0"
+  python_min: "3.10"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  ## a placeholder: the sha256 of the sdist pypi serves for this
+  ## version, filled in once it is published. the sums file of the
+  ## github release carries the same number.
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - setuptools >=77
+    - pip
+  run:
+    - python >=${{ python_min }}
+    - numpy >=1.24
+
+tests:
+  - python:
+      imports:
+        - gabbro
+        - gabbro.flow
+        - gabbro.io
+      pip_check: true
+      python_version: ${{ python_min }}.*
+  - requirements:
+      run:
+        - python ${{ python_min }}.*
+    script:
+      - python -c "import gabbro; assert gabbro.__version__ == '${{ version }}', gabbro.__version__"
+
+about:
+  homepage: https://github.com/gabbro-ca/gabbro
+  repository: https://github.com/gabbro-ca/gabbro
+  documentation: https://github.com/gabbro-ca/gabbro/tree/main/docs
+  summary: Reproducible multidimensional data analysis. RSF-compatible.
+  description: |
+    The python package of gabbro: the RSF reader and writer, the flow
+    engine and the python tools. The C command-line tools are a
+    separate build and are not in this package.
+  ## the code is Apache-2.0; the seislib translation the package
+  ## carries is MIT, with its notice (pyproject.toml, license-files).
+  license: Apache-2.0 AND MIT
+  license_file:
+    - LICENSE
+    - NOTICE
+    - third_party/seislib/LICENSE.txt
+
+extra:
+  recipe-maintainers:
+    - aaronjgirard
