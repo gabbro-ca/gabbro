@@ -1,6 +1,6 @@
 # Release checklist: 1.0
 
-Updated 2026-11-10 23:13 MST
+Updated 2026-11-11 14:33 MST
 
 The one-time path from a private tree to the public 1.0 release, in
 order, and who does each step. `PLAN.md` phase 10 and
@@ -55,7 +55,14 @@ ticked by the pull request that does the step, with its date.
    gabbro-workshop-2027), then the settings of
    [maintaining.md](maintaining.md), "Once, at going public",
    Zenodo's link to the core among them, before any tag.
-3. **The site.** Set the repository variable `SITE_DEPLOY` to `true`.
+3. **The site.** Set the repository variable `SITE_DEPLOY` to `true`,
+   and point `docs.gabbro.ca` at it: a Cloudflare DNS record `docs`,
+   CNAME to `gabbro-ca.github.io`, DNS only, and the custom domain
+   `docs.gabbro.ca` in this repository's Settings, Pages. Then merge
+   the front door at `gabbro.ca` (branch `full-site` of its source
+   repository, now `aaronjgirard/gabbro`): install, documentation,
+   packages, community, cite and about, every address in its
+   `_variables.yml`. Its draft release post goes live in step 5.
 4. **The release entry.** HISTORY.md's Releases section gets
    `- v1.0.0 (YYYY-MM-DD): ...` with the day's date, merged to main;
    the release workflow refuses a tag without it, and the entry is
@@ -64,13 +71,16 @@ ticked by the pull request that does the step, with its date.
    [maintaining.md](maintaining.md), "Each release", steps 4 and 5:
    PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
    the bill of materials and the sums, and Zenodo has minted the DOI.
+   The site's release post then takes the tag's date and the DOI and
+   drops its `draft` line, and `cite.qmd` takes the DOI.
 6. **The paper.** The DOI goes to the Seismica software paper and to
    the README's citation.
 7. **conda-forge.** The staged-recipes pull request from the
    maintainer's account, from the recipe of sect. 1.
 
 Not gating the release: the dataset DOIs and their sweep (handoff
-item 7), the authorship offers, and where `gabbro.ca` is served.
+item 7), the authorship offers, and moving the `gabbro.ca` source
+repository into the `gabbro-ca` organisation.
 
 ## 3. The history sweep
 
