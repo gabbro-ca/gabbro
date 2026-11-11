@@ -152,4 +152,5 @@ nav:
     - clean-room.md
     - versioning.md
     - maintaining.md
+    - release-checklist.md
   - License: license.md

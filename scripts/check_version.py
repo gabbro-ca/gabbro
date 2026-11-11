@@ -23,7 +23,7 @@ header, so CMakeLists.txt and python/<name>/__init__.py (which
 pyproject.toml reads as its dynamic version) carry copies, and this
 gate holds the copies to the source: three sources that agree by
 coincidence are one source and two checks (the 2026-09-26 review,
-p03). The number itself, 0.0.0, is a ruling and not this script's.
+p03). The number itself is the maintainer's ruling and not this script's.
 
     scripts/check_version.py              the tree
     scripts/check_version.py --self-test  a drifted copy fails

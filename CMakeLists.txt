@@ -40,7 +40,7 @@ string(REGEX REPLACE "^lib" "" GB_LIB "${GB_C_LIBRARY}")
 ## literal and pyproject.toml's are held equal to it by
 ## scripts/check_version.py in the policy gates, since neither cmake
 ## nor setuptools reads a C header on its own.
-project(${GB_NAME} VERSION 0.0.0 LANGUAGES C)
+project(${GB_NAME} VERSION 1.0.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD          99)
 set(CMAKE_C_STANDARD_REQUIRED ON)

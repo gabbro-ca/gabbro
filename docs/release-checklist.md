@@ -1,0 +1,96 @@
+# Release checklist: 1.0
+
+Updated 2026-11-10 21:22 MST
+
+The one-time path from a private tree to the public 1.0 release, in
+order, and who does each step. `PLAN.md` phase 10 and
+`docs/phase-10-handoff.md` sect. 3 hold the reasons. Every release
+after 1.0 follows [maintaining.md](maintaining.md), "Each release";
+the repository settings are its "Once, at going public". A box is
+ticked by the pull request that does the step, with its date.
+
+## 1. In the tree, before going public
+
+- [x] The versioning commitment, `docs/versioning.md` (handoff
+  item 1).
+- [x] The C ABI gate, `scripts/check_abi.py` (item 2).
+- [x] The release workflow and the bill of materials,
+  `.github/workflows/release.yml` (item 3). Dry run green on
+  2026-11-10, run 42869515698.
+- [x] `GOVERNANCE.md`, `SECURITY.md`, `TRADEMARK.md` (item 5).
+- [x] CI off the maintainer's machines once public (#21, #22),
+  coverage (#23), and the cpu/gpu agreement gate run nightly on the
+  card's machine (gabbro-passive #9), 2026-11-10.
+- [x] The version is 1.0.0 in `src/libgb/include/gb/version.h` and
+  its copies, 2026-11-10.
+- [ ] The conda-forge recipe, drafted in the repository (item 4).
+- [ ] The siblings' CI off the maintainer's machines once public, as
+  #22 did for the core.
+- [ ] No `CLAUDE.md` in any repository of the family (`PLAN.md`
+  phase 10, the release gate). On 2026-11-10 none is on any
+  repository's main; the gabbro-passive branch `kilauea-arraybeam`
+  still carries one, to remove before that branch merges.
+  `scripts/release_check.py` refuses a tag while one is in the tree.
+- [ ] REUSE lint green in each repository. On 2026-11-10 it passes
+  in gabbro, gabbro-passive, gabbro-inversion, gabbro-wave and
+  gabbro-image, and fails in gabbro-workshop-2027, which carries no
+  licence information yet.
+- [x] The history sweep of every repository going public, and the
+  ruling on its findings (sect. 3), 2026-11-10.
+- [ ] The day before: ci run by hand with **hosted** ticked, green
+  ([maintaining.md](maintaining.md), "Once, at going public").
+
+## 2. The maintainer's steps, in order
+
+1. **PyPI.** A trusted publisher on the `gabbro` project: owner
+   `gabbro-ca`, repository `gabbro`, workflow `release.yml`,
+   environment `pypi`.
+2. **Public.** Make the repositories public, then the settings of
+   [maintaining.md](maintaining.md), "Once, at going public",
+   Zenodo's link to the core among them, before any tag.
+3. **The site.** Set the repository variable `SITE_DEPLOY` to `true`.
+4. **The release entry.** HISTORY.md's Releases section gets
+   `- v1.0.0 (YYYY-MM-DD): ...` with the day's date, merged to main;
+   the release workflow refuses a tag without it, and the entry is
+   the GitHub release's notes.
+5. **The tag.** `git tag -a v1.0.0 -m v1.0.0` on main, pushed; then
+   [maintaining.md](maintaining.md), "Each release", steps 4 and 5:
+   PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
+   the bill of materials and the sums, and Zenodo has minted the DOI.
+6. **The paper.** The DOI goes to the Seismica software paper and to
+   the README's citation.
+7. **conda-forge.** The staged-recipes pull request from the
+   maintainer's account, from the recipe of sect. 1.
+
+Not gating the release: the dataset DOIs and their sweep (handoff
+item 7), the authorship offers, and where `gabbro.ca` is served.
+
+## 3. The history sweep
+
+Every blob and every path each repository's history holds, all refs,
+checked for credentials (token and key patterns, assigned passwords),
+files over 5 MB, sensitive paths (`CLAUDE.md`, data formats, office
+documents, key files, the names of the restricted collections), the
+people the commits name, and co-author trailers.
+
+Results of 2026-11-10, all six repositories of the family:
+
+- no credential, and no file over 5 MB, anywhere in any history;
+- the deleted `CLAUDE.md` of gabbro and gabbro-passive names no host,
+  address, private path or credential;
+- the commits name Aaron Girard, GitHub and Dependabot, with one
+  exception below;
+- an AI assistant is credited in 16 commits, all on main: as
+  co-author in 10 of gabbro and 5 of gabbro-passive, all between
+  2026-09-17 and 2026-09-26, before the sign-off check refused such
+  credit, and as the author of one in gabbro-inversion (9e960ff,
+  2026-10-14).
+
+Ruled by the maintainer on 2026-11-10: the 15 commits of gabbro and
+gabbro-passive stay as they are, since a rewrite of gabbro changes the
+id of every commit since 2026-09-17, and gabbro-passive's core pin,
+the `pin-*` tags, HISTORY.md's commit list and every document citing a
+commit id would need redoing. The gabbro-inversion commit is rewritten
+with Aaron Girard as its author and a sign-off, its content and dates
+unchanged (428d3e9, and the commit after it a014cc7); nothing cited
+either old id.

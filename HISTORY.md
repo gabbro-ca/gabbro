@@ -23,6 +23,7 @@ Newest entries appear at the top of each section.
 
 ## Events
 
+- 2026-11-10  The tree carries version 1.0.0 (the maintainer's word, "start the 1.0.0 checklist"): GB_VERSION and its cmake and python copies, the tutorials' and guides' history lines that print it, and a python tool run outside the launcher now stamps the package's version rather than 0.0.0. `docs/release-checklist.md` is the one-time path to the public release, with the history sweep of all six repositories: no credential and no large file; an AI assistant credited in 16 early commits, the maintainer's ruling open. The release's own entry and its date come on the day of the tag.
 - 2026-11-09  CI leaves the maintainer's machines once the repository is public (the maintainer's ruling): every job of ci, nightly, site and the release gate picks GitHub's runners when the repository is not private, the c-core and nightly matrices keep their four legs there (ubuntu-latest, Rocky 9 and UBI 8 containers pinned by digest, macos-latest), and ci run by hand with "hosted" tries the public configuration while still private.
 - 2026-11-09  Line coverage, report-only (the maintainer's ruling): `make coverage` runs every suite of `make check` on a build compiled with --coverage, every python process measured by coverage.py, and scripts/coverage_summary.py tables the C (gcov) and python counts by directory; the coverage workflow puts the table in its summary and, once public, sends the counts to Codecov by OIDC, with both of Codecov's checks informational.
 - 2026-11-09  The pull-request tooling, after DASCore's (the maintainer's ask): a pull-request template with a Changelog section and the `changelog` check that reads it, a bug-report template, CODEOWNERS asking the maintainer to review every pull request, Dependabot's monthly update of the pinned actions (its commits exempt from sign-off), the labels kept in scripts/sync_labels.py, a weekly maintainer issue and a comment of the merge steps on each pull request marked ready (both stopped by MAINTAINER_REMINDERS=off), and CodeRabbit's configuration for the reviewer chosen at going public. docs/maintaining.md is the routine.
@@ -102,6 +103,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a949c94` (2026-11-10) docs: the C API page regenerated for version 1.0.0
+- `f826016` (2026-11-10) docs: the release checklist records the ruling on the AI-credited commits
+- `b74a7db` (2026-11-10) release: version 1.0.0 in the tree, and the checklist to the public release
 - `2f159c5` (2026-11-10) Merge coverage: line coverage of the C and the python, report-only (#23)
 - `c530848` (2026-11-10) Merge hosted-ci: every job on GitHub's runners once public (#22)
 - `85f71a0` (2026-11-10) Merge hosted-api-jobs: the jobs that call GitHub's API run on GitHub's runners (#21)
