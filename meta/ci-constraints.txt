@@ -15,17 +15,22 @@
 ## repository's workflows read it from the core checkout at its pin.
 ## the runners' pythons run from 3.11 (rocky9) to 3.13 (ubuntu24), and
 ## numpy 2.5 and zarr 3.2 on need 3.12, so those two pin by python
-## version; ci needs 3.11 or newer, since no zarr 3 installs on 3.10.
-## the versions are the ones an unpinned install resolved on
-## 2026-10-12, which the gates passed on (the 2026-10-10 review, T16;
-## the maintainer's ruling of 2026-10-12). to move one, change it here
+## version. the python-floor job runs 3.10, where numpy stops at 2.2,
+## matplotlib at 3.10 and hypothesis at 6.168, and no zarr 3 installs
+## at all, so that job never installs zarr. the versions are the ones
+## an unpinned install resolved on 2026-10-12 (3.10's on 2026-11-11),
+## which the gates passed on (the 2026-10-10 review, T16; the
+## maintainer's ruling of 2026-10-12). to move one, change it here
 ## and let ci run.
-numpy==2.5.4      ; python_version >= "3.12"
-numpy==2.4.6      ; python_version <  "3.12"
-zarr==3.4.1       ; python_version >= "3.12"
-zarr==3.1.6       ; python_version <  "3.12"
-matplotlib==3.11.2
-hypothesis==6.169.0
+numpy==2.5.4        ; python_version >= "3.12"
+numpy==2.4.6        ; python_version >= "3.11" and python_version < "3.12"
+numpy==2.2.6        ; python_version <  "3.11"
+zarr==3.4.1         ; python_version >= "3.12"
+zarr==3.1.6         ; python_version <  "3.12"
+matplotlib==3.11.2  ; python_version >= "3.11"
+matplotlib==3.10.9  ; python_version <  "3.11"
+hypothesis==6.169.0 ; python_version >= "3.11"
+hypothesis==6.168.5 ; python_version <  "3.11"
 ## the lint job's runner of the hooks (.pre-commit-config.yaml pins
 ## the hooks themselves), 2026-11-09.
 pre-commit==4.7.0

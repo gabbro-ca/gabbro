@@ -603,6 +603,79 @@ jobs:
         shell: bash -e {0}
         run: sh scripts/ci_slurm.sh release
 
+  ## the python floor: pyproject.toml says requires-python >= 3.10, and
+  ## every other job runs 3.11 or newer, so this one holds the claim.
+  ## setup-python gives 3.10 on both the hosted and the self-hosted
+  ## ubuntu runner. it installs the package from source with its plot
+  ## extra, then runs the suites a user's python touches: io, plot,
+  ## the tools against their references, the flow engine and its
+  ## verbs, and the tutorials and guide pages. two things are left
+  ## out, each needing 3.11: the zarr extra (no zarr 3 installs on
+  ## 3.10) and the developer scripts, codegen and the example gate,
+  ## which read toml with tomllib; tutorial 04 runs codegen, so it is
+  ## left out with them.
+  python-floor:
+    name: python 3.10 (the floor)
+    runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+        with:
+          python-version: '3.10'
+
+      - name: a fresh venv on 3.10, with numpy and hypothesis
+        run: |
+          sh scripts/ci_venv.sh --new numpy hypothesis
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 10), sys.version'
+
+      - name: the package installs from source with its plot extra
+        run: sh scripts/ci_venv.sh '.[plot]'
+
+      - name: build the tools
+        run: make -j"$(nproc)"
+
+      - name: io, the two rsf implementations, and the properties
+        run: |
+          python3 -B tests/io/crosscheck.py --build build-make
+          python3 -B tests/io/test_segy.py
+          python3 -B tests/io/test_convert.py
+          python3 -B tests/io/test_su.py
+          python3 -B tests/io/golden.py --build build-make
+          GB_BUILD=build-make python3 -B tests/io/test_properties.py
+
+      - name: plot
+        run: python3 -B tests/plot/test_plot.py
+
+      - name: tools against their references and fixtures
+        run: |
+          python3 -B tests/tools/test_reference.py --build build-make
+          python3 -B tests/tools/test_fixtures.py --build build-make
+
+      - name: the flow engine, its executors, and its verbs
+        run: |
+          python3 -B tests/flow/run_scenarios.py
+          python3 -B tests/flow/run_scenarios.py --jobs 2
+          python3 -B tests/flow/test_resources.py
+          python3 -B tests/flow/test_slurm.py
+          python3 -B tests/flow/run_adversarial.py
+          python3 -B tests/flow/test_real_tool.py --build build-make
+          python3 -B tests/flow/test_cli.py --build build-make
+          python3 -B tests/flow/test_pipeline.py --build build-make
+          python3 -B tests/flow/test_map.py --build build-make
+          python3 -B tests/flow/test_recovery.py --build build-make
+          python3 -B tests/flow/test_repro.py --build build-make
+
+      - name: the tutorials and the guide run as written, but tutorial 04
+        run: |
+          python3 -B tests/docs/run_tutorials.py --build build-make \
+            01-read-and-plot.md 02-first-flow.md 03-same-flow-on-slurm.md \
+            05-reproducible-result.md \
+            data-model.md axis-ordering.md rebuild-model.md \
+            resources-and-executors.md provenance.md from-madagascar.md
+
   ## the flow engine is stdlib python, so this job installs nothing.
   flow:
     name: flow engine
