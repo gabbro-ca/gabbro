@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `64d345c` (2026-11-10) docs: the release checklist ticks the siblings' CI, CLAUDE.md and REUSE
 - `ba30e06` (2026-11-10) Merge conda-recipe: the conda-forge recipe, drafted for the maintainer to submit (#25)
 - `662068b` (2026-11-10) packaging: the conda-forge recipe, drafted for the maintainer to submit after the PyPI release
 - `c2319ce` (2026-11-10) Merge release-1.0: version 1.0.0 in the tree, and the checklist to the public release (#24)
