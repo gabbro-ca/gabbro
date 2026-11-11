@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a949c94` (2026-11-10) docs: the C API page regenerated for version 1.0.0
 - `f826016` (2026-11-10) docs: the release checklist records the ruling on the AI-credited commits
 - `b74a7db` (2026-11-10) release: version 1.0.0 in the tree, and the checklist to the public release
 - `2f159c5` (2026-11-10) Merge coverage: line coverage of the C and the python, report-only (#23)
