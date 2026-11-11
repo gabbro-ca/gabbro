@@ -1,6 +1,6 @@
 # Release checklist: 1.0
 
-Updated 2026-11-10 21:22 MST
+Updated 2026-11-10 22:39 MST
 
 The one-time path from a private tree to the public 1.0 release, in
 order, and who does each step. `PLAN.md` phase 10 and
@@ -23,7 +23,8 @@ ticked by the pull request that does the step, with its date.
   card's machine (gabbro-passive #9), 2026-11-10.
 - [x] The version is 1.0.0 in `src/libgb/include/gb/version.h` and
   its copies, 2026-11-10.
-- [ ] The conda-forge recipe, drafted in the repository (item 4).
+- [x] The conda-forge recipe, drafted in the repository (item 4),
+  `packaging/conda-forge/`, 2026-11-10.
 - [ ] The siblings' CI off the maintainer's machines once public, as
   #22 did for the core.
 - [ ] No `CLAUDE.md` in any repository of the family (`PLAN.md`

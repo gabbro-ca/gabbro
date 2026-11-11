@@ -82,6 +82,7 @@ allow_dirs = {
     'python',
     'tests',                   # tests import the package by name
     'examples',                # so do the example flows (a sibling's, ADR 0014)
+    'packaging',               # the conda-forge recipe names the distribution, as pyproject.toml does
 }
 
 skip_dirs = {'.git', '.claude', '.ruff_cache', '.hypothesis', '.venv', 'venv', '__pycache__',

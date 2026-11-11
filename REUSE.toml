@@ -32,6 +32,7 @@ path = [
     "CLA/README.md",
     "examples/README.md",
     "examples/*/README.md",
+    "packaging/**/README.md",
     "tests/**/README.md",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
