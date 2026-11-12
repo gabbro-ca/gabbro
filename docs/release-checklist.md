@@ -1,6 +1,6 @@
 # Release checklist: 1.0
 
-Updated 2026-11-11 14:33 MST
+Updated 2026-11-11 21:27 MST
 
 The one-time path from a private tree to the public 1.0 release, in
 order, and who does each step. `PLAN.md` phase 10 and
@@ -59,8 +59,9 @@ ticked by the pull request that does the step, with its date.
    and point `docs.gabbro.ca` at it: a Cloudflare DNS record `docs`,
    CNAME to `gabbro-ca.github.io`, DNS only, and the custom domain
    `docs.gabbro.ca` in this repository's Settings, Pages. Then merge
-   the front door at `gabbro.ca` (branch `full-site` of its source
-   repository, now `aaronjgirard/gabbro`): install, documentation,
+   the front door at `gabbro.ca` (branch `full-site` of
+   `gabbro-ca/gabbro.ca`, moved there from `aaronjgirard/gabbro` on
+   2026-11-11): install, documentation,
    packages, community, cite and about, every address in its
    `_variables.yml`. Its draft release post goes live in step 5.
 4. **The release entry.** HISTORY.md's Releases section gets
@@ -79,8 +80,7 @@ ticked by the pull request that does the step, with its date.
    maintainer's account, from the recipe of sect. 1.
 
 Not gating the release: the dataset DOIs and their sweep (handoff
-item 7), the authorship offers, and moving the `gabbro.ca` source
-repository into the `gabbro-ca` organisation.
+item 7) and the authorship offers.
 
 ## 3. The history sweep
 
