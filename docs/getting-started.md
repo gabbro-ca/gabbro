@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-10-20 11:13 MDT
+Updated 2026-11-11 21:25 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -26,12 +26,12 @@ format crosscheck, and the flow engine's suites), each also a
 target of its own. The python suites are plain runners that print
 a summary and exit nonzero on a failure; pytest collects nothing
 from them, by design. Those suites need the python package, which
-needs python 3.10 or newer, with its test, zarr, and plot extras, so
+needs python 3.11 or newer, with its test, zarr, and plot extras, so
 install it first, in a venv. This is the one install block; the
 examples page and the tutorials point here:
 
 ```sh
-python3 -m venv .venv && . .venv/bin/activate   # python 3.10 or newer
+python3 -m venv .venv && . .venv/bin/activate   # python 3.11 or newer
 python3 -m pip install --upgrade pip            # an old pip fails on the editable install
 python3 -m pip install -e ".[test,zarr,plot]"   # the package and its extras
 ```

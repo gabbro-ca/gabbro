@@ -11,7 +11,7 @@ schema_version: 1
 context:
   name: gabbro
   version: "1.0.0"
-  python_min: "3.10"
+  python_min: "3.11"
 
 package:
   name: ${{ name }}

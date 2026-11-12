@@ -1,6 +1,6 @@
 # Install
 
-Updated 2026-10-12 00:40 MDT
+Updated 2026-11-11 21:25 MST
 
 The tools are built from a source checkout. Packages for `pip` and
 `conda` come with the first release; until then, this page is the
@@ -11,7 +11,7 @@ whole story.
 | for | needs |
 |---|---|
 | the tools and `gb` | a C99 compiler and `make` |
-| flows and the Python package | Python 3.10 or newer, and NumPy |
+| flows and the Python package | Python 3.11 or newer, and NumPy |
 | figures | matplotlib (the `plot` extra) |
 | the chunked store | zarr 3 (the `zarr` extra) |
 
@@ -28,7 +28,7 @@ CMake works too (`cmake -B build && cmake --build build`).
 
 ## The Python package
 
-Python 3.10 or newer, in a virtual environment of its own. This is
+Python 3.11 or newer, in a virtual environment of its own. This is
 the block [Getting started](getting-started.md) maintains; `.[plot]`
 is enough to run and draw, `.[test,zarr,plot]` is what `make check`
 needs:

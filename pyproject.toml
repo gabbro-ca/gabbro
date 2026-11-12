@@ -32,7 +32,7 @@ name            = "gabbro"
 dynamic         = ["version"]
 description     = "Reproducible multidimensional data analysis. RSF-compatible."
 readme          = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license         = "Apache-2.0"
 ## the MIT notice travels with the seislib translation the wheel
 ## carries (python/gabbro/passive/seislib_pick.py; NOTICE names it).
