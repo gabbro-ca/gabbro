@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6f0692c` (2026-11-11) docs: the checklist names gabbro-ca/gabbro.ca, the site's repository now
 - `5fd2370` (2026-11-11) docs: the release checklist takes the site's go-live
 - `997f89b` (2026-11-10) Merge checklist-ticks: the release checklist ticks the siblings' CI, CLAUDE.md and REUSE (#26)
 - `64d345c` (2026-11-10) docs: the release checklist ticks the siblings' CI, CLAUDE.md and REUSE
