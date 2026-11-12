@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `de6a295` (2026-11-12) ci: the python floor job checks out the full history
 - `9178f98` (2026-11-11) python: the floor is 3.11, and its ci job runs every suite
 - `cbeef21` (2026-11-11) ci: a python 3.10 job holds the requires-python floor
 - `997f89b` (2026-11-10) Merge checklist-ticks: the release checklist ticks the siblings' CI, CLAUDE.md and REUSE (#26)
