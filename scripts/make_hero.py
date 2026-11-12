@@ -14,7 +14,7 @@ make_hero: the site's hero, a synthetic gather drawn as wiggle traces.
 
 A reflectivity series with six dipping events, convolved with a Ricker
 wavelet and drawn variable-area: black traces on white paper, the
-positive lobes filled red. It is the gabbro.ca hero (that site's
+positive lobes filled red. It is the front door's hero (that site's
 make_hero.py) at the portrait shape of the manual's landing page, on a
 paper ground of its own so it reads on the dark scheme too.
 meta/project.toml names the file it writes.
@@ -29,7 +29,7 @@ import numpy as np
 repo_root = Path(__file__).resolve().parent.parent
 
 ## (t0 as a fraction of the trace, dip and curvature in samples per
-## trace, amplitude), the gabbro.ca hero's six events
+## trace, amplitude), the front door hero's six events
 EVENTS = [
     (0.146,  0.55,  0.95, 0.004),
     (0.288, -0.30,  0.62, 0.000),
