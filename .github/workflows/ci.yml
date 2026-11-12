@@ -616,9 +616,12 @@ jobs:
     name: python 3.11 (the floor)
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
+      ## full history: codegen --check reads each generated file's
+      ## months out of git log.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
         with:
