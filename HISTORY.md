@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c13209d` (2026-11-12) citation: the paper's authors with their ORCIDs, version 1.0.0, and the version gate holds it
 - `e83732c` (2026-11-12) Merge ci-py310: the python floor is 3.11, held by a ci job (#27)
 - `de6a295` (2026-11-12) ci: the python floor job checks out the full history
 - `9178f98` (2026-11-11) python: the floor is 3.11, and its ci job runs every suite
