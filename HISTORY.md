@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `bc945c0` (2026-11-12) Merge brand: the manual takes the brand of gabbro.ca, wiggle traces, red and blue, and its logo (#30)
 - `a2d6334` (2026-11-12) Merge recipe-license: the conda-forge recipe declares Apache-2.0, as pyproject.toml does (#31)
 - `a4f42ee` (2026-11-12) Merge main into brand
 - `7d2197f` (2026-11-12) site: the maple leaf of traces is the manual's logo and favicon, and PLAN records the new brand
