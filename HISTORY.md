@@ -104,8 +104,10 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `4c7c6a3` (2026-11-12) Merge checklist-site: the release checklist's site step, docs.gabbro.ca and the front door (#28)
+- `c7ccf2f` (2026-11-12) Merge main into release-docs
 - `e83732c` (2026-11-12) Merge ci-py310: the python floor is 3.11, held by a ci job (#27)
 - `de6a295` (2026-11-12) ci: the python floor job checks out the full history
+- `a975702` (2026-11-11) docs: the readme's status is the 1.0.0 release, and install names pypi and conda-forge
 - `9178f98` (2026-11-11) python: the floor is 3.11, and its ci job runs every suite
 - `cbeef21` (2026-11-11) ci: a python 3.10 job holds the requires-python floor
 - `6f0692c` (2026-11-11) docs: the checklist names gabbro-ca/gabbro.ca, the site's repository now
