@@ -106,9 +106,12 @@ Newest entries appear at the top of each section.
 - `9b7eebf` (2026-11-12) docs: the code of conduct, discussions' categories, the citation's release-day steps, and the name is final
 - `6af82f3` (2026-11-12) Merge main into release-meta
 - `c13209d` (2026-11-12) citation: the paper's authors with their ORCIDs, version 1.0.0, and the version gate holds it
+- `7a3d809` (2026-11-12) Merge release-docs: the readme's status is 1.0.0, and install names pypi and conda-forge (#29)
 - `4c7c6a3` (2026-11-12) Merge checklist-site: the release checklist's site step, docs.gabbro.ca and the front door (#28)
+- `c7ccf2f` (2026-11-12) Merge main into release-docs
 - `e83732c` (2026-11-12) Merge ci-py310: the python floor is 3.11, held by a ci job (#27)
 - `de6a295` (2026-11-12) ci: the python floor job checks out the full history
+- `a975702` (2026-11-11) docs: the readme's status is the 1.0.0 release, and install names pypi and conda-forge
 - `9178f98` (2026-11-11) python: the floor is 3.11, and its ci job runs every suite
 - `cbeef21` (2026-11-11) ci: a python 3.10 job holds the requires-python floor
 - `6f0692c` (2026-11-11) docs: the checklist names gabbro-ca/gabbro.ca, the site's repository now

@@ -1,10 +1,10 @@
 # Install
 
-Updated 2026-11-11 21:25 MST
+Updated 2026-11-11 21:27 MST
 
-The tools are built from a source checkout. Packages for `pip` and
-`conda` come with the first release; until then, this page is the
-whole story.
+The tools build from a source checkout. The Python package alone
+also installs from PyPI, and a conda-forge package follows the first
+release there.
 
 ## What it needs
 
@@ -38,6 +38,31 @@ python3 -m venv .venv && . .venv/bin/activate
 python3 -m pip install --upgrade pip
 python3 -m pip install -e ".[plot]"
 ```
+
+## From PyPI
+
+The Python package without the tools, to read, write and plot RSF
+data:
+
+```sh
+python3 -m pip install gabbro              # numpy only
+python3 -m pip install "gabbro[plot]"      # with matplotlib
+python3 -m pip install "gabbro[zarr]"      # the chunked store
+```
+
+The wheel is pure Python, one file for every platform. It carries no
+command-line tools; build those from source as above.
+
+## conda-forge
+
+The package goes to conda-forge after its first PyPI release. Until
+the feedstock is live, use `pip` inside a conda environment.
+
+## Release downloads
+
+Each [GitHub release](https://github.com/gabbro-ca/gabbro/releases)
+carries the wheel, the source distribution, a bill of materials and
+the sums of all three.
 
 ## Where the binaries go
 
