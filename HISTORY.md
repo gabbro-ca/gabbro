@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a4f42ee` (2026-11-12) Merge main into brand
 - `7d2197f` (2026-11-12) site: the maple leaf of traces is the manual's logo and favicon, and PLAN records the new brand
 - `c3feeca` (2026-11-12) site: make_hero names the front door, not the project, as the name gate asks
 - `7a3d809` (2026-11-12) Merge release-docs: the readme's status is 1.0.0, and install names pypi and conda-forge (#29)
