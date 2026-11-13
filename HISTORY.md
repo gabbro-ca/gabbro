@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a2d6334` (2026-11-12) Merge recipe-license: the conda-forge recipe declares Apache-2.0, as pyproject.toml does (#31)
 - `7a3d809` (2026-11-12) Merge release-docs: the readme's status is 1.0.0, and install names pypi and conda-forge (#29)
 - `4c7c6a3` (2026-11-12) Merge checklist-site: the release checklist's site step, docs.gabbro.ca and the front door (#28)
 - `c7ccf2f` (2026-11-12) Merge main into release-docs
