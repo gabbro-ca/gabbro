@@ -15,11 +15,11 @@
 ## repository's workflows read it from the core checkout at its pin.
 ## the runners' pythons run from 3.11 (rocky9) to 3.13 (ubuntu24), and
 ## numpy 2.5 and zarr 3.2 on need 3.12, so those two pin by python
-## version; ci needs 3.11 or newer, since no zarr 3 installs on 3.10.
-## the versions are the ones an unpinned install resolved on
-## 2026-10-12, which the gates passed on (the 2026-10-10 review, T16;
-## the maintainer's ruling of 2026-10-12). to move one, change it here
-## and let ci run.
+## version. the python-floor job runs 3.11, the floor of
+## requires-python. the versions are the ones an unpinned install
+## resolved on 2026-10-12, which the gates passed on (the 2026-10-10
+## review, T16; the maintainer's ruling of 2026-10-12). to move one,
+## change it here and let ci run.
 numpy==2.5.4      ; python_version >= "3.12"
 numpy==2.4.6      ; python_version <  "3.12"
 zarr==3.4.1       ; python_version >= "3.12"

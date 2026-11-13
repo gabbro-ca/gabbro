@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-11-06 13:59 MST
+Updated 2026-11-11 21:25 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -66,7 +66,7 @@ gb run --executor slurm && gb status   # the same on a cluster
 ```
 
 The flow verbs need only a stock `python3`; the python package
-(`import gabbro`, the examples' checks, the figures) needs python 3.10
+(`import gabbro`, the examples' checks, the figures) needs python 3.11
 or newer, and its one install block is in `docs/getting-started.md`
 (Build).
 
