@@ -49,7 +49,6 @@ hooks:
 theme:
   name: material
   custom_dir: docs/theme/overrides
-  favicon: theme/hero.svg
   features:
     - navigation.sections
     - navigation.top
