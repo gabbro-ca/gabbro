@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `ce8765a` (2026-11-12) docs: the readme no longer calls the name provisional
 - `20663e5` (2026-11-12) Merge main into release-meta
 - `9b7eebf` (2026-11-12) docs: the code of conduct, discussions' categories, the citation's release-day steps, and the name is final
 - `6af82f3` (2026-11-12) Merge main into release-meta
