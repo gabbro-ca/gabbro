@@ -61,9 +61,10 @@ about:
     The python package of gabbro: the RSF reader and writer, the flow
     engine and the python tools. The C command-line tools are a
     separate build and are not in this package.
-  ## the code is Apache-2.0; the seislib translation the package
-  ## carries is MIT, with its notice (pyproject.toml, license-files).
-  license: Apache-2.0 AND MIT
+  ## Apache-2.0, as pyproject.toml declares (the maintainer's ruling
+  ## of 2026-11-12); the MIT notice of the seislib translation the
+  ## package carries travels in the license files, as in the wheel.
+  license: Apache-2.0
   license_file:
     - LICENSE
     - NOTICE

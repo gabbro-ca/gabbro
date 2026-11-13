@@ -1,6 +1,6 @@
 # The conda-forge recipe
 
-Updated 2026-11-10 22:39 MST
+Updated 2026-11-12 20:03 MST
 
 `recipe.yaml` packages the python distribution for conda-forge, in the
 v1 recipe format (rattler-build) that staged-recipes accepts. It builds
@@ -29,8 +29,9 @@ it, as they are not in the wheel.
 
 - `run` holds exactly `dependencies` of `pyproject.toml`, and
   `python_min` its `requires-python`.
-- `license` is Apache-2.0 for the code and MIT for the seislib
-  translation the package carries (`NOTICE`); `license_file` lists the
-  `license-files` of `pyproject.toml`.
+- `license` is Apache-2.0, as `pyproject.toml` declares; the MIT
+  notice of the seislib translation the package carries (`NOTICE`)
+  travels in `license_file`, which lists the `license-files` of
+  `pyproject.toml`.
 - The tests import the package and compare `gabbro.__version__` with
   the recipe's version.
