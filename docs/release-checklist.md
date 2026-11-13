@@ -1,6 +1,6 @@
 # Release checklist: 1.0
 
-Updated 2026-11-11 21:27 MST
+Updated 2026-11-12 20:30 MST
 
 The one-time path from a private tree to the public 1.0 release, in
 order, and who does each step. `PLAN.md` phase 10 and
@@ -54,7 +54,10 @@ ticked by the pull request that does the step, with its date.
 2. **Public.** Make the repositories public (all but
    gabbro-workshop-2027), then the settings of
    [maintaining.md](maintaining.md), "Once, at going public",
-   Zenodo's link to the core among them, before any tag.
+   Zenodo's link to the core among them, before any tag. Push the
+   code of conduct to `gabbro-ca/.github` (the organisation's public
+   profile repository; committed in its local clone and held, so
+   every repository shows it from going public, not before).
 3. **The site.** Set the repository variable `SITE_DEPLOY` to `true`,
    and point `docs.gabbro.ca` at it: a Cloudflare DNS record `docs`,
    CNAME to `gabbro-ca.github.io`, DNS only, and the custom domain
@@ -65,17 +68,23 @@ ticked by the pull request that does the step, with its date.
    packages, community, cite and about, every address in its
    `_variables.yml`. Its draft release post goes live in step 5.
 4. **The release entry.** HISTORY.md's Releases section gets
-   `- v1.0.0 (YYYY-MM-DD): ...` with the day's date, merged to main;
-   the release workflow refuses a tag without it, and the entry is
-   the GitHub release's notes.
+   `- v1.0.0 (YYYY-MM-DD): ...` with the day's date, and
+   `CITATION.cff` gets `date-released: YYYY-MM-DD`, the same date, in
+   the same pull request, merged to main; the release workflow
+   refuses a tag without the entry, and the entry is the GitHub
+   release's notes. Zenodo reads `CITATION.cff` at the tag.
 5. **The tag.** `git tag -a v1.0.0 -m v1.0.0` on main, pushed; then
    [maintaining.md](maintaining.md), "Each release", steps 4 and 5:
    PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
    the bill of materials and the sums, and Zenodo has minted the DOI.
    The site's release post then takes the tag's date and the DOI and
    drops its `draft` line, and `cite.qmd` takes the DOI.
+   `CITATION.cff` takes Zenodo's concept DOI, the one that always
+   resolves to the newest version, as `doi`, so no later release
+   edits it.
 6. **The paper.** The DOI goes to the Seismica software paper and to
-   the README's citation.
+   the README's citation. Once the paper has a DOI of its own,
+   `CITATION.cff` takes it as a `preferred-citation` block.
 7. **conda-forge.** The staged-recipes pull request from the
    maintainer's account, from the recipe of sect. 1.
 
