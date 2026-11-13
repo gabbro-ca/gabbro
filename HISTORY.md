@@ -104,7 +104,6 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `c7ccf2f` (2026-11-12) Merge main into release-docs
-- `c7ccf2f` (2026-11-12) Merge main into release-docs
 - `e83732c` (2026-11-12) Merge ci-py310: the python floor is 3.11, held by a ci job (#27)
 - `de6a295` (2026-11-12) ci: the python floor job checks out the full history
 - `a975702` (2026-11-11) docs: the readme's status is the 1.0.0 release, and install names pypi and conda-forge
