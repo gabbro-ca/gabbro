@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-11-09 21:19 MST
+Updated 2026-11-12 20:26 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -933,6 +933,8 @@ Corollary: the site is versioned. `mike` deploys `latest`, `stable`, and every t
 The landing page must answer, above the fold, in this order: *what is this*, *why is it not Madagascar*, *show me code*, *how do I install it*. Nothing else. No mission statement.
 
 #### 7.6.4 The hero, and how to throw it away
+
+*Amended 2026-11-12 20:26 MST, the maintainer's ruling of 2026-11-11: the site takes the brand of the front door at gabbro.ca, so the hero is a synthetic gather drawn as wiggle traces (`scripts/make_hero.py`), the palette black, red and blue, the logo the maple leaf of traces, and the tagline "Unlocking the signals in large seismic datasets." The crust column and its tagline below are the first brand, kept as the record; `meta/project.toml` `[brand]` holds what is live.*
 
 The landing page opens with a stratigraphic column: sediments, pillow basalts, sheeted dikes, then **gabbro highlighted**, then the Moho drawn as the line beneath it, then mantle peridotite. Alongside it, the tagline from `[brand]`:
 

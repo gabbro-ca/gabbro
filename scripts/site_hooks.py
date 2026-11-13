@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -15,7 +16,7 @@ PLAN.md sect. 7.6. The site is `mkdocs build` over docs/, and these
 hooks add only what docs/ cannot hold by itself, every piece of it
 read from a tracked file:
 
-- the brand: the project name, tagline, subtitle, hero, and palette
+- the brand: the project name, tagline, subtitle, hero, palette and logo
   come from meta/project.toml, so mkdocs.yml and the templates name
   none of them (sect. 7.6.4);
 - pages kept outside docs/ (the contributor policies, the example
@@ -76,10 +77,12 @@ def on_config(config):
         meta = tomllib.load(fp)
     brand = dict(meta['brand'])
     docs  = Path(config['docs_dir']).resolve()
-    for key in ('hero', 'palette'):
+    for key in ('hero', 'palette', 'logo'):
         path = (repo_root / brand[key]).resolve()
         brand[key + '_url'] = path.relative_to(docs).as_posix()
     config['site_name'] = meta['project']['name']
+    config['theme']['logo']    = brand['logo_url']
+    config['theme']['favicon'] = brand['logo_url']
     config['extra']['brand'] = brand
     config['extra']['stamp'] = _stamp()
     if brand['palette_url'] not in config['extra_css']:

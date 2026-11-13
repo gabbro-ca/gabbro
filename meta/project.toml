@@ -24,3 +24,4 @@ subtitle = "Reproducible multidimensional data analysis. RSF-compatible."
 hero     = "docs/theme/hero.svg"      # swap this file, swap the theme
 hero_alt = "A synthetic seismic gather: six dipping reflectors drawn as variable-area wiggle traces."
 palette  = "docs/theme/palette.css"
+logo     = "docs/theme/logo.png"      # the header mark and the favicon
