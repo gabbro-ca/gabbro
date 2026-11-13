@@ -1,21 +1,36 @@
-# the citation metadata github and cffconvert read; the licence and
-# holder of this file are stated in REUSE.toml. a preferred-citation
-# block is added here when the paper has a doi; it has none yet.
+# the citation metadata github, cffconvert and zenodo read; the licence
+# and holder of this file are stated in REUSE.toml. the authors are the
+# paper's, in its order (lines of code added). on release day the tag's
+# date goes in date-released, and the concept doi zenodo mints goes in
+# doi (docs/release-checklist.md); a preferred-citation block is added
+# here when the paper has a doi.
 cff-version: 1.2.0
 message: "If you use gabbro, please cite it with the metadata below."
 type: software
 title: gabbro
 abstract: >-
-  A clean-room, permissively licensed rewrite of a self-describing
-  multidimensional array processing framework. RSF-compatible.
+  Unlocking the signals in large seismic datasets. gabbro processes
+  large multidimensional arrays, seismic data first: small command-line
+  tools read and write RSF files and chain in shell pipes, and a Python
+  flow engine runs the same tools as a graph, on a laptop or a SLURM
+  cluster, rebuilds only what changed, and records how every output was
+  made. It is an independent, clean-room implementation under the
+  Apache 2.0 licence, and reads and writes Madagascar's RSF files
+  unchanged.
 authors:
   - family-names: Girard
-    given-names: Aaron
+    given-names: Aaron J.
     email: aaron.j.girard@gmail.com
-    affiliation: "Center for Wave Phenomena, Colorado School of Mines"
+    orcid: "https://orcid.org/0000-0002-1455-2514"
+    affiliation: "Center for Wave Phenomena, Colorado School of Mines, Golden, Colorado, USA"
+  - family-names: Shragge
+    given-names: Jeffrey
+    orcid: "https://orcid.org/0000-0002-1986-0399"
+    affiliation: "Center for Wave Phenomena, Colorado School of Mines, Golden, Colorado, USA"
 repository-code: "https://github.com/gabbro-ca/gabbro"
+url: "https://gabbro.ca"
 license: Apache-2.0
-version: 0.0.0
+version: 1.0.0
 keywords:
   - seismic
   - geophysics
