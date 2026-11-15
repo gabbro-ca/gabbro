@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -177,13 +177,16 @@ _ENV_PARTS = frozenset(('site-packages', 'dist-packages'))
 ## module rebuilds what it wrote. tests/flow/test_real_tool.py holds
 ## this table to the calls in tools/*/main.c.
 PYTHON_SEAM = {
-    'convert':  'io.convert',
-    'graph':    'plot.cli',
-    'grey':     'plot.cli',
-    'in':       'io.info',
-    'pickdisp': 'passive.pickdisp',
-    'raytomo':  'passive.raytomo',
-    'wiggle':   'plot.cli',
+    'backproject': 'passive.backproject',
+    'convert':     'io.convert',
+    'graph':       'plot.cli',
+    'grey':        'plot.cli',
+    'in':          'io.info',
+    'pairasym':    'passive.pairasym',
+    'pickdisp':    'passive.pickdisp',
+    'raytomo':     'passive.raytomo',
+    'srclocate':   'passive.srclocate',
+    'wiggle':      'plot.cli',
 }
 
 _PACKAGE = __name__.split('.')[0]
