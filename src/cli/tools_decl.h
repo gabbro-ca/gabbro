@@ -89,5 +89,6 @@ int gb_tool_wavelet    (int argc, char **argv);
 int gb_tool_wiggle     (int argc, char **argv);
 int gb_tool_window     (int argc, char **argv);
 int gb_tool_winselect  (int argc, char **argv);
+int gb_tool_zerocross  (int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */

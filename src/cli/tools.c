@@ -4878,6 +4878,135 @@ static const char *const refs_winselect[] = {
     "Girard, A. J., and Shragge, J., 2020, Automated processing strategies for ambient seismic data: Geophysical Prospecting, 68, 293-312, doi:10.1111/1365-2478.12794.",
 };
 
+static const gb_param params_zerocross[] = {
+    { "recs",      "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given", NULL },
+    { "block",     "string", "ZZ when the blocks are named, else 0",
+      "the block, by its name in xcorr_blocks= or by index; RT, TR, "
+      "ZT and TZ are refused, having no diffuse-field kernel", NULL },
+    { "kernel",    "enum",   "j0",
+      "the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - "
+      "J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a "
+      "named block decides it, and another kernel= is refused there", "j0,dj1,j1" },
+    { "fold",      "enum",   "even",
+      "the fold about zero lag: half the sum of the two sides "
+      "(even), half their difference (odd), or the causal side "
+      "alone (none); when not given, the kernel's parity, odd for "
+      "j1; stderr says when the fold does not match the kernel, "
+      "which cancels the signal", "even,odd,none" },
+    { "fmin",      "float",  "0.05",
+      "the lowest crossing frequency, Hz", NULL },
+    { "fmax",      "float",  "2",
+      "the highest crossing frequency, Hz; below the Nyquist "
+      "frequency", NULL },
+    { "dmin",      "float",  "0",
+      "the shortest pair, metres; pairs at zero separation are "
+      "dropped and counted", NULL },
+    { "dmax",      "float",  "no limit",
+      "the longest pair, metres", NULL },
+    { "pad",       "int",    "four times n1, rounded up to a power of 2",
+      "the transform length, rounded up to a power of 2", NULL },
+    { "ncross",    "int",    "58",
+      "the crossings kept per branch, at most 256", NULL },
+    { "nbranch",   "int",    "40",
+      "the branches, the kernel's first zeros, at most 256", NULL },
+    { "smin",      "float",  "2",
+      "a crossing whose narrowband ratio is below this is dropped; "
+      "zero keeps every crossing", NULL },
+    { "vmin",      "float",  "0",
+      "a dot slower than this is not kept, m/s; zero keeps every "
+      "dot", NULL },
+    { "v0min",     "float",  "0",
+      "the first point of a curve is at least this, m/s; zero "
+      "leaves it free", NULL },
+    { "slopemax",  "float",  "0",
+      "the largest dc/df a curve's step may have, m/s per Hz; zero, "
+      "the default, admits no rise", NULL },
+    { "kmin",      "int",    "0",
+      "the first diagonal offset of curvesout=", NULL },
+    { "kmax",      "int",    "0",
+      "the last diagonal offset of curvesout=", NULL },
+    { "t0mute",    "int",    "0",
+      "samples zeroed at zero lag, then ramped back by a half "
+      "cosine over as many", NULL },
+    { "t0half",    "bool",   "n",
+      "halve the zero-lag sample before the transform, which "
+      "removes the constant offset x(0)/2 from the folded trace's "
+      "spectrum; the ratio sees the trace unhalved", NULL },
+    { "curvesout", "string", NULL,
+      "where to write the diagonal-offset curves: complex (f, c), "
+      "n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the "
+      "points packed from the first", NULL },
+    { "maskout",   "string", NULL,
+      "where to write 1 for each dot a curve's rules dropped, 0 "
+      "elsewhere: float, curvesout='s layout", NULL },
+    { "pairout",   "string", NULL,
+      "where to write the pair geometry: float, n1 = 6 (master, "
+      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+    { "gvelout",   "string", NULL,
+      "where to write each kept crossing's group velocity: complex "
+      "(f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the "
+      "time of the ratio's envelope peak", NULL },
+};
+static const char desc_zerocross[] =
+    "The zero-crossing candidates of the 2023 Kilauea chain\n"
+    "(docs/specs/crossing-heatmap-v1.md sect. 9), ported from the\n"
+    "maintainer's Mbessel_disp.c, for pickheatmap. The input is what\n"
+    "xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3\n"
+    "(every station a master), blocks on axis 4, block= by the name in\n"
+    "xcorr_blocks= (default ZZ) or by index; recs= is the station\n"
+    "coordinates (n1 = 2, x and y in metres). Every pair between dmin= and\n"
+    "dmax= metres is taken in the program's order, master i3 and the\n"
+    "receivers i2 below it. Its trace is folded about zero lag (fold=even,\n"
+    "or odd, or none), its causal part padded to pad= and transformed,\n"
+    "and every sign change of the real part (the imaginary part for\n"
+    "kernel=j1) between fmin= and fmax= is interpolated to a crossing. A\n"
+    "crossing whose narrowband ratio falls below smin= is dropped; the\n"
+    "ratio is the program's, the envelope's peak between r/5000 and r/200\n"
+    "s over the rms of the earlier samples (spec D13). Each crossing kept\n"
+    "at frequency f gives the velocity 2 pi f r / z on every branch, z\n"
+    "the branch's zero of the kernel: j0 for ZZ, dj1 (J0 - J2) for RR\n"
+    "and TT, j1 for ZR and RZ, which a named block decides. Every crossing\n"
+    "is matched to every zero, so the sign of the kernel never enters, and\n"
+    "no branch is chosen here: pickheatmap chooses it. The output is the\n"
+    "dots: complex, frequency in Hz as the real part and velocity in m/s\n"
+    "as the imaginary part, the crossings of each branch on axis 1 (ncross=\n"
+    "of them at most), the branches on axis 2 (nbranch=), the pairs on\n"
+    "axis 3, zero where there is none, the kernel recorded as kernel=.\n"
+    "curvesout= writes the diagonal-offset curves, the crossing b + k on\n"
+    "branch b for each offset k from kmin= to kmax=, kept while the\n"
+    "frequency rises, no velocity is below vmin=, the first is at least\n"
+    "v0min=, and no slope exceeds slopemax= (zero, the default, admits\n"
+    "none that rise); maskout= marks the dots those rules dropped;\n"
+    "pairout= is the pair table (master, receiver, their x and y), the\n"
+    "layout raytomo and pickheatmap read; gvelout= is each kept crossing's\n"
+    "group velocity, r over the time of the ratio's envelope peak. t0mute=\n"
+    "zeroes that many samples at zero lag and ramps the next as many back;\n"
+    "t0half=y halves the zero-lag sample, which removes a constant offset\n"
+    "from the one-sided spectrum of a folded trace. One master's\n"
+    "correlations are held at a time.\n";
+static const char *const usage_zerocross[] = {
+    "" GB_CLI_PREFIX "zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
+    "" GB_CLI_PREFIX "zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
+};
+static const gb_input inputs_zerocross[] = {
+    { "c.rsf", "one", "float",
+      "the correlation volume: lag, receiver, master, blocks; stdin when no file is named" },
+};
+static const gb_example examples_zerocross[] = {
+    { "The stations are required",
+      "" GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "zerocross",
+      "zerocross: recs= must be given", 1 },
+    { "A block that vanishes in a diffuse field has no kernel",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 > r.rsf; " GB_CLI_PREFIX "spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | " GB_CLI_PREFIX "put xcorr_blocks=ZZ,RT | " GB_CLI_PREFIX "zerocross recs=r.rsf block=RT",
+      "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)", 1 },
+};
+static const char *const refs_zerocross[] = {
+    "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
+    "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.",
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
@@ -5325,6 +5454,12 @@ const gb_tool gb_tools[] = {
       inputs_winselect, NP(inputs_winselect),
       examples_winselect, NP(examples_winselect),
       refs_winselect, NP(refs_winselect), 0, gb_tool_winselect, NULL },
+    { "zerocross",  "Every zero crossing of every pair's cross-spectrum, matched to every zero of the kernel.",
+      desc_zerocross, usage_zerocross, NP(usage_zerocross),
+      params_zerocross, NP(params_zerocross),
+      inputs_zerocross, NP(inputs_zerocross),
+      examples_zerocross, NP(examples_zerocross),
+      refs_zerocross, NP(refs_zerocross), 0, gb_tool_zerocross, NULL },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

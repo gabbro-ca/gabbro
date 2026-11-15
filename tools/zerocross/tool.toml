@@ -1,0 +1,221 @@
+# the zerocross tool: Every zero crossing of every pair's cross-spectrum, matched to every zero of the kernel.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient DELIVERABLES/src
+#             Mbessel_disp.c, a maintainer's program; the zero
+#             crossings matched to the kernel's zeros after Ekstrom,
+#             Abers and Webb (2009), Geophysical Research Letters
+#             36(18):L18301, doi:10.1029/2009GL039131; the kernels
+#             after Aki (1957), Bull. Earthq. Res. Inst. 35:415-456.
+
+name    = "zerocross"
+summary = "Every zero crossing of every pair's cross-spectrum, matched to every zero of the kernel."
+
+usage = [
+    "{gb}zerocross recs=recs.rsf [block=ZZ] [kernel=...] [fold=...] [fmin=0.05] [fmax=2] [dmin=0] [dmax=...] [ncross=58] [nbranch=40] [smin=2] [kmin=0] [kmax=0] [curvesout=...] [pairout=...] c.rsf dots.rsf",
+    "{gb}zerocross recs=recs.rsf fmin=0.7 fmax=1.2 dmin=1223 dmax=4892 nbranch=60 kmin=-5 kmax=5 vmin=10 v0min=400 pad=2048 t0half=y t0mute=2 curvesout=curves.rsf pairout=pairs.rsf out=dots.rsf < c.rsf",
+]
+
+description = """
+The zero-crossing candidates of the 2023 Kilauea chain
+(docs/specs/crossing-heatmap-v1.md sect. 9), ported from the
+maintainer's Mbessel_disp.c, for pickheatmap. The input is what
+xcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3
+(every station a master), blocks on axis 4, block= by the name in
+xcorr_blocks= (default ZZ) or by index; recs= is the station
+coordinates (n1 = 2, x and y in metres). Every pair between dmin= and
+dmax= metres is taken in the program's order, master i3 and the
+receivers i2 below it. Its trace is folded about zero lag (fold=even,
+or odd, or none), its causal part padded to pad= and transformed,
+and every sign change of the real part (the imaginary part for
+kernel=j1) between fmin= and fmax= is interpolated to a crossing. A
+crossing whose narrowband ratio falls below smin= is dropped; the
+ratio is the program's, the envelope's peak between r/5000 and r/200
+s over the rms of the earlier samples (spec D13). Each crossing kept
+at frequency f gives the velocity 2 pi f r / z on every branch, z
+the branch's zero of the kernel: j0 for ZZ, dj1 (J0 - J2) for RR
+and TT, j1 for ZR and RZ, which a named block decides. Every crossing
+is matched to every zero, so the sign of the kernel never enters, and
+no branch is chosen here: pickheatmap chooses it. The output is the
+dots: complex, frequency in Hz as the real part and velocity in m/s
+as the imaginary part, the crossings of each branch on axis 1 (ncross=
+of them at most), the branches on axis 2 (nbranch=), the pairs on
+axis 3, zero where there is none, the kernel recorded as kernel=.
+curvesout= writes the diagonal-offset curves, the crossing b + k on
+branch b for each offset k from kmin= to kmax=, kept while the
+frequency rises, no velocity is below vmin=, the first is at least
+v0min=, and no slope exceeds slopemax= (zero, the default, admits
+none that rise); maskout= marks the dots those rules dropped;
+pairout= is the pair table (master, receiver, their x and y), the
+layout raytomo and pickheatmap read; gvelout= is each kept crossing's
+group velocity, r over the time of the ratio's envelope peak. t0mute=
+zeroes that many samples at zero lag and ramps the next as many back;
+t0half=y halves the zero-lag sample, which removes a constant offset
+from the one-sided spectrum of a folded trace. One master's
+correlations are held at a time.
+"""
+
+references = [
+    "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
+    "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456.",
+]
+
+[[input]]
+name   = "c.rsf"
+count  = "one"
+format = "float"
+doc    = "the correlation volume: lag, receiver, master, blocks; stdin when no file is named"
+
+[[example]]
+title   = "The stations are required"
+cmd     = "{gb}spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | {gb}zerocross"
+expect  = "zerocross: recs= must be given"
+refuses = true
+
+[[example]]
+title   = "A block that vanishes in a diffuse field has no kernel"
+cmd     = "{gb}spike n1=2 n2=2 > r.rsf; {gb}spike n1=41 n2=2 n3=2 n4=2 o1=-2 d1=0.1 | {gb}put xcorr_blocks=ZZ,RT | {gb}zerocross recs=r.rsf block=RT"
+expect  = "zerocross: block RT has no diffuse-field kernel: it vanishes in a diffuse field (ADR 0072)"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+
+[[param]]
+name = "block"
+type = "string"
+default = "ZZ when the blocks are named, else 0"
+doc  = "the block, by its name in xcorr_blocks= or by index; RT, TR, ZT and TZ are refused, having no diffuse-field kernel"
+
+[[param]]
+name = "kernel"
+type = "enum"
+choices = ["j0", "dj1", "j1"]
+default = "j0"
+doc  = "the zeros the crossings are matched to: j0 (ZZ), dj1 (J0 - J2, RR and TT), j1 (ZR and RZ, on the imaginary part); a named block decides it, and another kernel= is refused there"
+
+[[param]]
+name = "fold"
+type = "enum"
+choices = ["even", "odd", "none"]
+default = "even"
+doc  = "the fold about zero lag: half the sum of the two sides (even), half their difference (odd), or the causal side alone (none); when not given, the kernel's parity, odd for j1; stderr says when the fold does not match the kernel, which cancels the signal"
+
+[[param]]
+name = "fmin"
+type = "float"
+default = "0.05"
+doc  = "the lowest crossing frequency, Hz"
+
+[[param]]
+name = "fmax"
+type = "float"
+default = "2"
+doc  = "the highest crossing frequency, Hz; below the Nyquist frequency"
+
+[[param]]
+name = "dmin"
+type = "float"
+default = "0"
+doc  = "the shortest pair, metres; pairs at zero separation are dropped and counted"
+
+[[param]]
+name = "dmax"
+type = "float"
+default = "no limit"
+doc  = "the longest pair, metres"
+
+[[param]]
+name = "pad"
+type = "int"
+default = "four times n1, rounded up to a power of 2"
+doc  = "the transform length, rounded up to a power of 2"
+
+[[param]]
+name = "ncross"
+type = "int"
+default = "58"
+doc  = "the crossings kept per branch, at most 256"
+
+[[param]]
+name = "nbranch"
+type = "int"
+default = "40"
+doc  = "the branches, the kernel's first zeros, at most 256"
+
+[[param]]
+name = "smin"
+type = "float"
+default = "2"
+doc  = "a crossing whose narrowband ratio is below this is dropped; zero keeps every crossing"
+
+[[param]]
+name = "vmin"
+type = "float"
+default = "0"
+doc  = "a dot slower than this is not kept, m/s; zero keeps every dot"
+
+[[param]]
+name = "v0min"
+type = "float"
+default = "0"
+doc  = "the first point of a curve is at least this, m/s; zero leaves it free"
+
+[[param]]
+name = "slopemax"
+type = "float"
+default = "0"
+doc  = "the largest dc/df a curve's step may have, m/s per Hz; zero, the default, admits no rise"
+
+[[param]]
+name = "kmin"
+type = "int"
+default = "0"
+doc  = "the first diagonal offset of curvesout="
+
+[[param]]
+name = "kmax"
+type = "int"
+default = "0"
+doc  = "the last diagonal offset of curvesout="
+
+[[param]]
+name = "t0mute"
+type = "int"
+default = "0"
+doc  = "samples zeroed at zero lag, then ramped back by a half cosine over as many"
+
+[[param]]
+name = "t0half"
+type = "bool"
+default = "n"
+doc  = "halve the zero-lag sample before the transform, which removes the constant offset x(0)/2 from the folded trace's spectrum; the ratio sees the trace unhalved"
+
+[[param]]
+name = "curvesout"
+type = "string"
+doc  = "where to write the diagonal-offset curves: complex (f, c), n1 = nbranch, n2 = offsets (o2 = kmin), n3 = pairs, the points packed from the first"
+
+[[param]]
+name = "maskout"
+type = "string"
+doc  = "where to write 1 for each dot a curve's rules dropped, 0 elsewhere: float, curvesout='s layout"
+
+[[param]]
+name = "pairout"
+type = "string"
+doc  = "where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs"
+
+[[param]]
+name = "gvelout"
+type = "string"
+doc  = "where to write each kept crossing's group velocity: complex (f in Hz, U in m/s), n1 = ncross, n2 = pairs, r over the time of the ratio's envelope peak"
