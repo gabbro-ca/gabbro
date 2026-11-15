@@ -33,6 +33,7 @@
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
 | [gbfft3](fft3.md) | Fourier transform along one axis of complex data, zero frequency in the middle, and back. |
 | [gbfilter](filter.md) | Shape the spectrum with a piecewise-linear amplitude response. |
+| [gbftan](ftan.md) | Group and phase velocity of every station pair by frequency-time analysis. |
 | [gbgain](gain.md) | Programmed gain along axis 1: t-power, exponential, and amplitude power. |
 | [gbgraph](graph.md) | Draw values against the axis-1 coordinate. |
 | [gbgrey](grey.md) | Draw a hypercube as a grey-scale image. |

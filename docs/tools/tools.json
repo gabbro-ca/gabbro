@@ -910,6 +910,139 @@
    "page": "filter.md"
   },
   {
+   "name": "ftan",
+   "binary": "gbftan",
+   "summary": "Group and phase velocity of every station pair by frequency-time analysis.",
+   "description": "Frequency-time analysis of a correlation volume\n(docs/specs/ftan-eikonal-v1.md): the group and phase velocity of\nevery station pair at nf= centre frequencies from fmin= to fmax=,\nmeasured in time on the correlation itself, so with no zero\ncrossings and no Bessel branches the same measurement serves every\nblock, phi0= carrying the block's phase offset. The input is what\nxcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis\n2, masters on axis 3, blocks on axis 4, every station a master\n(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\nindex; recs= is the station coordinates as xcorr takes them (n1 =\n2, x and y in metres). Per master the two sides of every receiver's\ncorrelation, the positive lags and the negative lags reversed, are\nmuted at zero lag (t0mute= samples zeroed and ramped back over as\nmany or, with mutev= above zero, a gaussian notch of width\n(d - muter0=)/mutev= seconds, at most mutesmax=, d the pair\ndistance), padded to pad= and transformed. Per centre frequency f\neach side is filtered by a gaussian of half-width bw= times f and\nmade analytic; E+ and E- are the band's energies on the two sides\ninside the window from d/vmax= to d/vmin=, and the side measured is\nthe fold (the mean of the two) unless side=auto finds |E+ - E-|/(E+\n+ E-) at least amin=, when it is the more energetic one; side=sym,\npos and neg force one. A pair, master m and receiver r above it\nwith d between dmin= and dmax=, is measured on the stack of r's band\nsignal with those of r's neighbours in m's gather within\nmin(stackr=, stackwl= wavelengths) of r and at least half nwl=\nwavelengths from m, each moved to r by the moveout at the reference\nvelocity, in whole samples and a carrier rotation, and weighted to\nunit band energy; stackr=0 measures r alone. Neighbours nearer and\nfarther than r carry opposite phase errors when the reference is\nwrong, so the stack does not pull the pick toward it. The group\ntime is the envelope maximum inside the window, refined by a\nparabola, kept when the peak is at least smin= times the rms of the\nband beyond the window widened by 2 s on each side; the phase time\nis the group time less (the phase at the peak - 2 pi phi0=)/(2 pi\nf), on the cycle nearest d/c(f), c(f) read from ref= (linear between\nits points, its end values beyond them), or without ref= on the\ncycle nearest ucr= times the group time. The default phi0= of 1/8\ncycle is the far-field pi/4 (Lin and others 2008). With ref= a pair\nshorter than nwl= wavelengths is not measured. A trace of zeros (a\ndead station, a pair the volume does not hold) or one with a sample\nthat is not finite is no trace: its pair is not measured and it\nenters no stack, and stderr counts the second kind. Output: frequency on\naxis 1, one column per pair on axis 2 in (master, receiver) order,\nreceiver above master, as pickdisp orders them; the group velocity\nin m/s, zero exactly where no measurement was made, as raytomo reads\na curve file. phaseout= writes the phase velocity, snrout= the\nratio, margout= |tp - d/c(f)| f in cycles (0 to 0.5; near 0.5 the\ncycle was ambiguous) and nstkout= the traces stacked, each zero\nwhere the group velocity is; asymout= writes (E+ - E-)/(E+ + E-)\nand energyout= E+ + E- for every pair and band. xcorr puts energy\nthat reaches the master later at positive lag, so a source nearer\nthe receiver makes the asymmetry positive, as pairasym says.\npairout= writes n1 = 6 (master, receiver, master x, y, receiver x,\ny), raytomo's pairs=. The tool holds one master's spectra at a time,\nabout 32 n2 (pad + n1) bytes, and reads the volume once, a master at\na time; the receivers run in parallel (OpenMP) with the same bytes\nat any thread count. stderr says the fraction measured and the mean\nstack, with a progress line on a terminal. Float data only.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "block",
+     "type": "string"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "nf",
+     "type": "int"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "bw",
+     "type": "float"
+    },
+    {
+     "name": "side",
+     "type": "string"
+    },
+    {
+     "name": "amin",
+     "type": "float"
+    },
+    {
+     "name": "smin",
+     "type": "float"
+    },
+    {
+     "name": "nwl",
+     "type": "float"
+    },
+    {
+     "name": "phi0",
+     "type": "float"
+    },
+    {
+     "name": "ucr",
+     "type": "float"
+    },
+    {
+     "name": "pad",
+     "type": "int"
+    },
+    {
+     "name": "t0mute",
+     "type": "int"
+    },
+    {
+     "name": "mutev",
+     "type": "float"
+    },
+    {
+     "name": "muter0",
+     "type": "float"
+    },
+    {
+     "name": "mutesmax",
+     "type": "float"
+    },
+    {
+     "name": "stackr",
+     "type": "float"
+    },
+    {
+     "name": "stackwl",
+     "type": "float"
+    },
+    {
+     "name": "dmin",
+     "type": "float"
+    },
+    {
+     "name": "dmax",
+     "type": "float"
+    },
+    {
+     "name": "phaseout",
+     "type": "string"
+    },
+    {
+     "name": "snrout",
+     "type": "string"
+    },
+    {
+     "name": "asymout",
+     "type": "string"
+    },
+    {
+     "name": "energyout",
+     "type": "string"
+    },
+    {
+     "name": "margout",
+     "type": "string"
+    },
+    {
+     "name": "nstkout",
+     "type": "string"
+    },
+    {
+     "name": "pairout",
+     "type": "string"
+    }
+   ],
+   "page": "ftan.md"
+  },
+  {
    "name": "gain",
    "binary": "gbgain",
    "summary": "Programmed gain along axis 1: t-power, exponential, and amplitude power.",

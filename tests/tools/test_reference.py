@@ -5424,6 +5424,407 @@ def test_backproject(build, work):
           in p.stderr, p.stderr)
 
 
+## ---- ftan ----------------------------------------------------------
+## docs/specs/ftan-eikonal-v1.md sect. 3 and 4 in numpy, from the text:
+## the sides muted at zero lag, the gaussian band made analytic, the
+## side rule, the receiver-side stack and the pick; then the
+## maintainer's tests of the method (METHODS.md sect. 11, items 1, 2
+## and 6) on synthetics whose velocities are known.
+
+FT_KEYS = ('group', 'phase', 'snr', 'asym', 'energy', 'marg', 'nstk')
+
+
+def ft_mute(npos, t0mute):
+    '''the fixed zero-lag mute of sect. 3 item 1 on npos lags from zero.'''
+    d = np.arange(npos, dtype=float)
+    w = np.ones(npos)
+    if t0mute > 0:
+        w[d < t0mute] = 0.0
+        ramp = (d >= t0mute) & (d < 2 * t0mute)
+        w[ramp] = 0.5 * (1.0 - np.cos(np.pi * (d[ramp] - t0mute + 0.5) / t0mute))
+    return w
+
+
+def ft_band(x, nfft, dt, fk, bw):
+    '''the analytic signal of the gaussian band about fk, sect. 3 item 2.'''
+    f = np.arange(nfft) / (nfft * dt)
+    g = np.exp(-0.5 * ((f - fk) / (bw * fk)) ** 2)
+    g[1:nfft // 2] *= 2.0
+    g[nfft // 2 + 1:] = 0.0
+    return np.fft.ifft(np.fft.fft(x, nfft) * g)
+
+
+def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref):
+    '''the pick of sect. 3 item 5 on one band signal: (tg, tp, snr, marg) or None.'''
+    n   = len(a)
+    tlo = max(int(r / vmax / dt), 1)
+    thi = min(int(r / vmin / dt), n - 2)
+    if thi <= tlo:
+        return None
+    env = np.abs(a)
+    tb  = tlo + int(np.argmax(env[tlo:thi + 1]))
+    gap = int(2.0 / dt)
+    far = np.concatenate([a.real[:max(tlo - gap, 0)], a.real[thi + gap:]])
+    snr = env[tb] / np.sqrt(np.mean(far ** 2) + 1e-300) if len(far) >= 10 else 0.0
+    if snr < smin:
+        return None
+    em, ea = env[tb - 1], env[tb + 1]
+    den    = em - 2.0 * env[tb] + ea
+    frac   = float(np.clip(0.5 * (em - ea) / den, -0.5, 0.5)) if den < 0 else 0.0
+    tg     = (tb + frac) * dt
+    tn     = tb + (1 if frac >= 0 else -1)
+    dph    = np.angle(a[tn]) - np.angle(a[tb])
+    dph    = (dph + np.pi) % (2.0 * np.pi) - np.pi
+    phi    = np.angle(a[tb]) + abs(frac) * dph
+    tp0    = tg - (phi - 2.0 * np.pi * phi0) / (2.0 * np.pi * fk)
+    tp     = tp0 + np.floor((tref - tp0) * fk + 0.5) / fk
+    if tp <= 0:
+        return None
+    return tg, tp, snr, abs((tp - tref) * fk)
+
+
+def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, bw=0.2, side='auto', amin=0.3, smin=3.0,
+                 nwl=1.0, phi0=0.125, ucr=0.7, t0mute=2, stackr=800.0, stackwl=1.0,
+                 ref=None):
+    '''every output of sect. 4 for vol [master, receiver, lag]: a dict of [pair, band].'''
+    n, n1 = len(xy), vol.shape[-1]
+    it0   = int(round(-o1 / dt))
+    npos  = n1 - it0
+    nfft  = 1
+    while nfft < 4 * n1:
+        nfft *= 2
+    pairs = [(m, r) for m in range(n) for r in range(m + 1, n)
+             if np.hypot(*(xy[r] - xy[m])) > 0]
+    res   = {k: np.zeros((len(pairs), len(fks))) for k in FT_KEYS}
+    w     = ft_mute(npos, t0mute)
+    dist  = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    for m in range(n):
+        rr  = dist[m]
+        x   = vol[m].astype('=f4').astype('=f8')
+        live = np.array([j != m and np.any(x[j] != 0) for j in range(n)])
+        xp  = x[:, it0:] * w
+        xn  = np.zeros_like(xp)
+        xn[:, :it0 + 1] = x[:, it0::-1][:, :npos] * w[:it0 + 1]
+        for k, fk in enumerate(fks):
+            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1])) if ref is not None else -1.0
+            cstk = cr if cr > 0 else 1000.0
+            lam  = cstk / fk
+            rad  = min(stackr, stackwl * lam) if stackr > 0 else 0.0
+            rnb  = 0.5 * nwl * lam if cr > 0 else 0.0
+            tm   = rr / cstk
+            bp   = np.array([ft_band(xp[j], nfft, dt, fk, bw)[:npos] for j in range(n)])
+            bn   = np.array([ft_band(xn[j], nfft, dt, fk, bw)[:npos] for j in range(n)])
+            tlo  = (rr / vmax / dt).astype(int)
+            thi  = np.minimum((rr / vmin / dt).astype(int), npos - 1)
+            ep   = np.array([np.sum(np.abs(bp[j, tlo[j]:thi[j] + 1]) ** 2) if thi[j] > tlo[j]
+                             else 0.0 for j in range(n)])
+            en   = np.array([np.sum(np.abs(bn[j, tlo[j]:thi[j] + 1]) ** 2) if thi[j] > tlo[j]
+                             else 0.0 for j in range(n)])
+            ep[~live] = 0.0
+            en[~live] = 0.0
+            wgt  = {1: 1.0 / np.sqrt(np.sum(np.abs(bp) ** 2, 1) + 1e-300),
+                    2: 1.0 / np.sqrt(np.sum(np.abs(bn) ** 2, 1) + 1e-300),
+                    0: 1.0 / np.sqrt(np.sum(np.abs(0.5 * (bp + bn)) ** 2, 1) + 1e-300)}
+            sig  = {1: bp, 2: bn, 0: 0.5 * (bp + bn)}
+            asym = (ep - en) / (ep + en + 1e-300)
+            for q, (pm_, r) in enumerate(pairs):
+                if pm_ != m:
+                    continue
+                res['asym'][q, k]   = asym[r]
+                res['energy'][q, k] = ep[r] + en[r]
+                if not live[r] or (cr > 0 and rr[r] * fk / cr < nwl):
+                    continue
+                u = {'pos': 1, 'neg': 2, 'sym': 0}.get(side)
+                if u is None:
+                    u = (1 if asym[r] > 0 else 2) if abs(asym[r]) >= amin else 0
+                stk, cnt = np.zeros(npos, dtype=complex), 0
+                nbrs = [r] + [j for j in range(n) if j != r and rad > 0 and dist[r, j] <= rad]
+                for j in nbrs:
+                    if not live[j] or rr[j] < (rnb if rad > 0 else 0.0):
+                        continue
+                    dl = tm[j] - tm[r]
+                    ns = int(np.floor(dl / dt + 0.5))
+                    t  = np.arange(npos)
+                    ok = (t + ns >= 0) & (t + ns < npos)
+                    stk[ok] += wgt[u][j] * sig[u][j, t[ok] + ns] * \
+                        np.exp(1j * 2.0 * np.pi * fk * (dl - ns * dt))
+                    cnt += 1
+                if cnt < 1:
+                    continue
+                if cr > 0:
+                    tref = rr[r] / cr
+                else:
+                    m0 = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / 1000.0)
+                    if m0 is None:
+                        continue
+                    tref = m0[0] * ucr
+                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, tref)
+                if got is None:
+                    continue
+                tg, tp, snr, marg = got
+                res['group'][q, k] = rr[r] / tg
+                res['phase'][q, k] = rr[r] / tp
+                res['snr'][q, k]   = snr
+                res['marg'][q, k]  = marg
+                res['nstk'][q, k]  = cnt
+    return pairs, res
+
+
+def ft_packet(n1, o1, dt, r, c, u, f0=1.0, width=0.5):
+    '''a carrier of phase velocity c under a gaussian envelope at group velocity u,
+    at distance r, on the positive lags only.'''
+    t = o1 + dt * np.arange(n1)
+    w = np.cos(2.0 * np.pi * f0 * (t - r / c)) * np.exp(-0.5 * ((t - r / u) / width) ** 2)
+    return np.where(t > 0, w, 0.0)
+
+
+def ft_curve(work, tag, f, v):
+    p = work / f'ft_{tag}_ref.rsf'
+    write_input(p, np.column_stack([f, v]).astype('=f4'),
+                [rsf.Axis(2, 1.0, 0.0, None, None), rsf.Axis(len(f), 1.0, 0.0, None, None)])
+    return p
+
+
+def ft_run(build, work, tag, vp, rp, *args, threads=None):
+    '''one run with every output named; (process, dict of arrays [pair, band]).'''
+    outs = {k: work / f'ft_{tag}_{k}.rsf' for k in FT_KEYS + ('pairs',)}
+    side = [f'{k.rstrip("s")}out={outs[k]}' if k == 'pairs' else f'{k}out={outs[k]}'
+            for k in FT_KEYS[1:] + ('pairs',)]
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    if threads is not None:
+        env['OMP_NUM_THREADS'] = str(threads)
+    cmd  = [str(build / 'gb'), 'ftan', f'recs={rp}', *[str(a) for a in args], *side,
+            str(vp), str(outs['group'])]
+    p    = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if p.returncode != 0:
+        return p, None
+    got  = {k: read_output(outs[k]) for k in FT_KEYS}
+    nf   = got['group'].shape[-1] if got['group'].ndim > 1 else got['group'].size
+    got  = {k: v.reshape(-1, nf) for k, v in got.items()}
+    got['pairs'] = read_output(outs['pairs']).reshape(-1, 6)
+    got['bytes'] = b''.join(got[k].astype('=f4').tobytes() for k in FT_KEYS)
+    return p, got
+
+
+def test_ftan(build, work):
+    o1, dt, n1 = -16.0, 0.01, 3201
+    win = ['vmin=300', 'vmax=3000']
+
+    ## F1, METHODS item 1: a carrier of phase velocity 1000 m/s under an
+    ## envelope at U/c = 0.5, 0.7 and 1, three receivers 2 km from the
+    ## source, phi0=0 and a reference 10 percent fast (0.18 cycle at
+    ## 1 Hz): U and c within 0.5 percent
+    xy  = np.array([[0.0, 0.0], [2000.0, 0.0], [0.0, 2000.0], [-2000.0, 0.0]])
+    us  = [500.0, 700.0, 1000.0]
+    vol = np.zeros((4, 4, n1))
+    for r, u in zip((1, 2, 3), us):
+        vol[0, r] = ft_packet(n1, o1, dt, 2000.0, 1000.0, u)
+        vol[r, 0] = vol[0, r][::-1]
+    rp  = sl_recs(work, 'ft1', xy)
+    cp  = ft_curve(work, 'f1', [0.5, 2.0], [1100.0, 1100.0])
+    vp  = sl_volume(work, 'ft1', vol, o1, dt)
+    p, got = ft_run(build, work, 'f1', vp, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1', 'phi0=0',
+                    *win)
+    check('ftan F1 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    check('ftan F1 the pairs are (master, receiver above it), with their geometry',
+          got['pairs'].shape == (6, 6) and np.array_equal(got['pairs'][:3, :2],
+                                                          [[0, 1], [0, 2], [0, 3]])
+          and np.array_equal(got['pairs'][0, 2:], [0, 0, 2000, 0]), f'{got["pairs"]}')
+    g, c = got['group'][:3, 0], got['phase'][:3, 0]
+    check('ftan F1 recovers U within 0.5 percent at U/c 0.5, 0.7 and 1',
+          bool(np.all(np.abs(g / us - 1) < 5e-3)), f'{g} against {us}')
+    check('ftan F1 recovers c within 0.5 percent at U/c 0.5, 0.7 and 1',
+          bool(np.all(np.abs(c / 1000.0 - 1) < 5e-3)), f'{c}')
+    check('ftan F1 the receiver pairs, zero traces, are not measured',
+          bool(np.all(got['group'][3:] == 0) and np.all(got['nstk'][3:] == 0)),
+          f'{got["group"][3:]}')
+    check('ftan F1 one-sided arrivals give an asymmetry of 1',
+          bool(np.all(got['asym'][:3] == 1.0)), f'{got["asym"][:3]}')
+
+    ## F2, METHODS item 2: the same traces on the negative lags give an
+    ## asymmetry of -1 and the same velocities under side=auto, to the bit;
+    ## a symmetric trace gives zero and the fold, again the same
+    vol2 = np.zeros_like(vol)
+    vol3 = np.zeros_like(vol)
+    for r in (1, 2, 3):
+        vol2[0, r], vol2[r, 0] = vol[0, r][::-1], vol[0, r]
+        vol3[0, r] = vol3[r, 0] = vol[0, r] + vol[0, r][::-1]
+    for tag, v, a0 in (('f2', vol2, -1.0), ('f3', vol3, 0.0)):
+        vp2 = sl_volume(work, tag, v, o1, dt)
+        p2, got2 = ft_run(build, work, tag, vp2, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
+                          'phi0=0', *win)
+        what = 'negative-lag' if a0 < 0 else 'symmetric'
+        check(f'ftan F2 {what} arrivals run', p2.returncode == 0, p2.stderr)
+        if p2.returncode != 0:
+            continue
+        check(f'ftan F2 {what} arrivals give an asymmetry of {a0:g}',
+              bool(np.all(got2['asym'][:3] == a0)), f'{got2["asym"][:3]}')
+        check(f'ftan F2 {what} arrivals give the same group and phase velocity to the bit',
+              np.array_equal(got2['group'], got['group'])
+              and np.array_equal(got2['phase'], got['phase']),
+              f'{got2["group"][:3, 0]} {got2["phase"][:3, 0]}')
+
+    ## F3, the tool against the numpy evaluation of sect. 4, every output,
+    ## on six stations with noise: with ref= and the stack, and without
+    ## either (the cycle from ucr=)
+    rng = np.random.default_rng(31)
+    xy6 = rng.uniform(-1500.0, 1500.0, (6, 2))
+    vol6 = np.zeros((6, 6, n1))
+    for m in range(6):
+        for r in range(m + 1, 6):
+            d = float(np.hypot(*(xy6[r] - xy6[m])))
+            tr = ft_packet(n1, o1, dt, d, 1000.0, 750.0) + \
+                0.4 * ft_packet(n1, o1, dt, d, 1000.0, 750.0)[::-1] + \
+                0.02 * rng.standard_normal(n1)
+            vol6[m, r], vol6[r, m] = tr, tr[::-1]
+    rp6 = sl_recs(work, 'ft6', xy6)
+    cp6 = ft_curve(work, 'f6', [0.5, 1.0, 2.0], [1150.0, 1050.0, 980.0])
+    vp6 = sl_volume(work, 'ft6', vol6, o1, dt)
+    fks = [0.8, 1.0, 1.2]
+    band = ['fmin=0.8', 'fmax=1.2', 'nf=3', 'vmin=300', 'vmax=3000']
+    curve = np.array([[0.5, 1150.0], [1.0, 1050.0], [2.0, 980.0]], dtype='=f4')
+    for tag, args, kw in (
+            ('ref and stack', [f'ref={cp6}', 'stackr=1500', 'nwl=0.5'],
+             dict(ref=curve, stackr=1500.0, nwl=0.5)),
+            ('neither', ['stackr=0'], dict(stackr=0.0))):
+        p6, g6 = ft_run(build, work, 'f6', vp6, rp6, *band, *args)
+        check(f'ftan F3 {tag} runs', p6.returncode == 0, p6.stderr)
+        if p6.returncode != 0:
+            continue
+        _, ref = ft_reference(vol6, xy6, o1, dt, fks, 300.0, 3000.0, **kw)
+        meas = ref['nstk'] > 0
+        check(f'ftan F3 {tag}: the pairs and bands measured are numpy\'s',
+              np.array_equal(g6['nstk'] > 0, meas) and meas.sum() >= 30,
+              f'{(g6["nstk"] > 0).sum()} against {meas.sum()}')
+        for k in FT_KEYS:
+            check(f'ftan F3 {tag}: {k} equals the numpy evaluation of sect. 4',
+                  g6[k].shape == ref[k].shape and np.allclose(g6[k], ref[k], rtol=2e-5,
+                                                              atol=1e-6),
+                  f'{np.abs(g6[k] - ref[k]).max() if g6[k].shape == ref[k].shape else g6[k].shape}')
+
+    ## the same bytes at one and three threads
+    outs = []
+    for nthr in (1, 3):
+        p6, g6 = ft_run(build, work, f'thr{nthr}', vp6, rp6, *band, f'ref={cp6}', 'stackr=1500',
+                        threads=nthr)
+        outs.append(g6['bytes'] if g6 is not None else None)
+    check('ftan F3 is the same bytes at one and three threads',
+          outs[0] is not None and outs[0] == outs[1])
+
+    ## F4, METHODS item 6: c = 1000 m/s, U = 700 m/s, 273 receivers on a
+    ## 100 m grid 1 to 3 km from the source (21 by 13 here; the methods do
+    ## not give the layout), a 1 Hz band, a reference of 1100 m/s, nwl=0.9
+    ## so that the receivers at 1000 m count. Noise free, single traces
+    ## are exact and the stack within 400 m reproduces c within 0.1 percent
+    ## and U within 0.4 percent, every receiver whose neighbourhood the
+    ## grid does not cut within those bounds (an edge biases the stack's
+    ## phase by its mean range offset times the reference's slowness
+    ## error, methods sect. 5.1). With white noise three times the
+    ## signal's peak, single traces lose picks and lean to the reference
+    ## and the stack keeps more and does not. The methods give no
+    ## sampling interval for that noise, so its numbers here are this
+    ## synthetic's and the checks are the methods' claims, not its counts.
+    gx, gy = np.meshgrid(np.arange(1000.0, 3001.0, 100.0), np.arange(-600.0, 601.0, 100.0))
+    xya  = np.vstack([[0.0, 0.0], np.column_stack([gx.ravel(), gy.ravel()])])
+    na   = len(xya)
+    inner = (xya[1:, 0] >= 1400) & (xya[1:, 0] <= 2600) & (np.abs(xya[1:, 1]) <= 200)
+    ## the source's gather only; the other masters' traces are zeros, no
+    ## trace to the tool, so the volume is mostly empty and the run short
+    o1a, dta, n1a = -8.0, 0.05, 321
+    rpa  = sl_recs(work, 'fta', xya)
+    cpa  = ft_curve(work, 'fa', [0.5, 2.0], [1100.0, 1100.0])
+    run4 = ['fmin=1', 'fmax=1', 'nf=1', 'vmin=600', 'vmax=2500', f'ref={cpa}', 'phi0=0',
+            'nwl=0.9']
+    for noise in (0.0, 3.0):
+        rng  = np.random.default_rng(6)
+        vola = np.zeros((na, na, n1a), dtype='=f4')
+        for r in range(1, na):
+            d = float(np.hypot(*xya[r]))
+            vola[0, r] = ft_packet(n1a, o1a, dta, d, 1000.0, 700.0) + \
+                noise * rng.standard_normal(n1a)
+        vpa = sl_volume(work, 'fta', vola, o1a, dta)
+        del vola
+        res = {}
+        for rad in (0, 400):
+            pa, ga = ft_run(build, work, f'fa{rad}', vpa, rpa, *run4, f'stackr={rad}')
+            check(f'ftan F4 noise {noise:g} stackr={rad} runs', pa.returncode == 0, pa.stderr)
+            if pa.returncode == 0:
+                res[rad] = (ga['nstk'][:na - 1, 0] > 0, ga['phase'][:na - 1, 0],
+                            ga['group'][:na - 1, 0])
+        if len(res) < 2:
+            continue
+        (k0, c0, u0), (k4, c4, u4) = res[0], res[400]
+        if noise == 0.0:
+            check('ftan F4 noise free: every receiver is measured, alone and stacked',
+                  bool(k0.all() and k4.all()), f'{k0.sum()} {k4.sum()}')
+            ## the group time's parabola through envelope samples 0.05 s apart
+            ## is good to a few milliseconds, 0.2 percent at the nearest receivers
+            check('ftan F4 noise free: single traces give c within 0.01 and U within 0.25 '
+                  'percent', bool(np.all(np.abs(c0 / 1000 - 1) < 1e-4)
+                                  and np.all(np.abs(u0 / 700 - 1) < 2.5e-3)),
+                  f'{np.abs(c0 / 1000 - 1).max()} {np.abs(u0 / 700 - 1).max()}')
+            check('ftan F4 noise free: the stack within 400 m gives c within 0.1 and U within '
+                  '0.4 percent on average', abs(c4.mean() / 1000 - 1) < 1e-3
+                  and abs(u4.mean() / 700 - 1) < 4e-3, f'{c4.mean()} {u4.mean()}')
+            check('ftan F4 noise free: so does every receiver the grid\'s edge does not cut',
+                  bool(np.all(np.abs(c4[inner] / 1000 - 1) < 1e-3)
+                       and np.all(np.abs(u4[inner] / 700 - 1) < 4e-3)),
+                  f'{np.abs(c4[inner] / 1000 - 1).max()} {np.abs(u4[inner] / 700 - 1).max()}')
+        else:
+            check('ftan F4 noisy: the stack measures half again as many receivers as single '
+                  'traces', k4.sum() >= 1.5 * k0.sum(), f'{k0.sum()} {k4.sum()}')
+            check('ftan F4 noisy: single traces lean to the reference, the stack does not',
+                  c0[k0].mean() > 1050 and abs(np.median(c4[k4]) / 1000 - 1) < 0.01,
+                  f'{c0[k0].mean()} {np.median(c4[k4])}')
+            check('ftan F4 noisy: the stack\'s group velocity is nearer 700 m/s than single '
+                  'traces\'', abs(np.median(u4[k4]) - 700) < 0.5 * abs(np.median(u0[k0]) - 700),
+                  f'{np.median(u4[k4])} {np.median(u0[k0])}')
+
+    ## F5, the gates and the refusals
+    p, g = ft_run(build, work, 'f5a', vp, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
+                  'nwl=2', *win)
+    check('ftan F5 a pair shorter than nwl= wavelengths is not measured, its asymmetry is',
+          g is not None and bool(np.all(g['group'][:3] == 0)) and bool(np.all(g['asym'][:3] == 1)),
+          p.stderr)
+    vb  = np.stack([np.zeros_like(vol), vol])
+    vpb = sl_volume(work, 'ftb', vb, o1, dt, names='ZZ,RR')
+    ref1 = got['group']
+    for tag, blk in (('name', 'block=RR'), ('index', 'block=1')):
+        p, g = ft_run(build, work, f'f5{tag}', vpb, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
+                      'phi0=0', blk, *win)
+        check(f'ftan F5 block= by {tag} reads the second block',
+              g is not None and np.array_equal(g['group'], ref1), p.stderr)
+    out = work / 'ft_pipe.rsf'
+    p = subprocess.run(f'{build / "gb"} window < {vpb} | {build / "gb"} ftan recs={rp} ref={cp} '
+                       f'fmin=1 fmax=1 nf=1 phi0=0 block=RR vmin=300 vmax=3000 > {out}',
+                       shell=True, capture_output=True, text=True,
+                       env=dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR))
+    check('ftan F5 a pipe, past a block it cannot seek, gives the same velocities',
+          p.returncode == 0 and np.array_equal(read_output(out).reshape(-1, 1), ref1), p.stderr)
+    volx = vol.copy()
+    volx[0, 2, 100] = np.nan
+    vpx = sl_volume(work, 'ftx', volx, o1, dt)
+    p, g = ft_run(build, work, 'f5x', vpx, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
+                  'phi0=0', *win)
+    check('ftan F5 a trace with a sample that is not finite is left out and counted',
+          g is not None and g['group'][1, 0] == 0 and g['group'][0, 0] == ref1[0, 0]
+          and '1 trace(s) held a sample that is not finite' in p.stderr, p.stderr)
+    vpm = sl_volume(work, 'ftm', vol[:3], o1, dt)
+    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vpm,
+            out=work / 'ft_m.rsf')
+    check('ftan F5 refuses a volume whose masters are not every station',
+          p.returncode != 0 and 'every station must be a master' in p.stderr, p.stderr)
+    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=60', *win, vp, out=work / 'ft_m.rsf')
+    check('ftan F5 refuses fmax= at the Nyquist frequency or above',
+          p.returncode != 0 and 'Nyquist' in p.stderr, p.stderr)
+    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=2', 'side=left', *win, vp,
+            out=work / 'ft_m.rsf')
+    check('ftan F5 refuses an unknown side=', p.returncode != 0 and 'side=left' in p.stderr,
+          p.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -5494,6 +5895,7 @@ def main():
         test_pairasym(build, work)
         test_srclocate(build, work)
         test_backproject(build, work)
+        test_ftan(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

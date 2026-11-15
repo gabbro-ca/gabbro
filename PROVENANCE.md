@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-15 12:18 MST
+Updated 2026-11-15 12:44 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -605,6 +605,7 @@ have their line here too.
 - `tools/eventmask/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/fft1/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
 - `tools/fft3/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
+- `tools/ftan/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES Mftan_disp.c, a maintainer's program; frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427; the far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`, and its ftan_core.h `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES ftan_core.h, a maintainer's program; frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427.`; its tool.toml cites Dziewonski et al. (1969); Lin et al. (2008); Bensen et al. (2007).
 - `tools/filter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/gain/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/graph/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
@@ -760,3 +761,42 @@ have their line here too.
              xcorr's lag convention pinned, the pairs in pickdisp's
              order, a lag outside the volume reading zero, and an
              unmeasurable ratio written as zero.
+
+## 2026-11-15: the Kilauea pair picker
+
+### tools/ftan/ (main.c, ftan_core.h)
+- source:    the maintainer's programs `Mftan_disp.c` and `ftan_core.h`
+             and his specification `METHODS.md`, all of `NEW_CODES/`
+             in github.com/aaronjgirard/Kilauea_ambient at `f868090`
+             (2026-10-06): C with the Madagascar API for file input
+             and output and nothing else, "AUTHOR: Aaron J. Girard
+             (Colorado School of Mines), September 2026", no licence
+             text, his own (audit rule 4; the Kilauea_ambient section
+             of docs/design/cwp-cteam-audit.md), read in full;
+             Dziewonski, Bloch and Landisman (1969), checked on
+             2026-11-15 against the journal's record of the paper,
+             with Lin, Moschetti and Ritzwoller (2008) and Bensen et
+             al. (2007) as cited in pickdisp's tool.toml;
+             docs/specs/ftan-eikonal-v1.md
+- consulted: 2026-11-15
+- by:        aaronjgirard, through an agentic session
+- what:      the zero-lag mutes; the gaussian band made analytic; the
+             window energies, the asymmetry and the side rule; the
+             unit-energy weights and the receiver-side stack with its
+             whole-sample shift and carrier rotation; the group time
+             from the envelope peak and its parabola, the ratio, the
+             phase time on the cycle nearest the reference, and the
+             cycle margin; the pair loop with its wavelength gate and
+             reference time; the program's defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code:
+             ftan_core.h keeps the original's statements in its
+             numerical routines, under gabbro's names, with the
+             caller-owned buffers and per-receiver calls the threading
+             needs; main.c is written new against libgb. The
+             arithmetic follows the programs so that a run can be held
+             to their numbers (the spec's sect. 1 and F6), with the
+             departures its sect. 9 records:
+             pickdisp's reference curve, zero where not measured,
+             pickdisp's pair order, one master read at a time, no
+             trace for zeros and for samples that are not finite, and
+             gabbro's parameter names.
