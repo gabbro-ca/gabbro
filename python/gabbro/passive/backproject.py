@@ -1,0 +1,265 @@
+# the backproject tool: correlation envelopes stacked on a source grid at the lags a point source would produce.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient SRCTEST script
+#             backproject.py, a maintainer's program; the source grid
+#             search after Shapiro, Ritzwoller and Bensen (2006),
+#             Geophysical Research Letters 33:L18310,
+#             doi:10.1029/2006GL027010, and Ballmer, Wolfe, Okubo,
+#             Haney and Thurber (2013), Geophysical Journal
+#             International 194(1):512-523, doi:10.1093/gji/ggt112.
+'''
+the backproject tool: docs/specs/source-location-v1.md sect. 3 items
+1, 2, 4, 5 and 7.
+
+The C shim (tools/backproject) validates the call against the
+registry and execs this module. Every station pair whose band-passed
+envelope peak inside the velocity window stands above the noise is
+kept, its envelope divided by its rms inside the window; at every node
+of a source grid, every velocity and sign, the envelopes are read at
+the lag a source at the node would produce and averaged. The map peaks
+where the one-sided energy of many pairs agrees on one source. numpy
+only.
+'''
+import sys
+import tempfile
+
+import numpy as np
+
+from .. import cliargs
+from ..io import rsf
+from . import corrpairs as cp
+
+PROG = 'backproject'
+
+
+def fail(msg):
+    raise rsf.RsfError(msg)
+
+
+def getf(opt, name, default=None):
+    if name not in opt:
+        if default is None:
+            fail(f'{name}= must be given')
+        return default
+    try:
+        return float(opt[name])
+    except ValueError:
+        fail(f'{name}= takes a number, not {opt[name]!r}')
+
+
+def geti(opt, name, default):
+    if name not in opt:
+        return default
+    try:
+        return int(opt[name])
+    except ValueError:
+        fail(f'{name}= takes an integer, not {opt[name]!r}')
+
+
+## ---- the numerics, pure functions the reference test repeats ----------
+
+def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
+    '''
+    The ratio of sect. 3 item 4 and the normalised envelopes of item 7,
+    for the pairs of one master.
+
+    Args:
+        x      (array): correlations [npair, n1], float64
+        r      (array): pair distances [npair], metres
+        lag    (array): lags [n1], seconds
+        win    (array): band window, cp.band_window
+        nfft   (int):   transform length, cp.nfft_of
+        vlo    (float): slow edge of the window [m/s]
+        guard  (float): gap beyond the window before the noise [s]
+        nnoise (int):   fewest noise samples for a ratio
+
+    Returns:
+        tuple: snr [npair], normalised envelopes [npair, n1] float32
+    '''
+    xb, env = cp.band_envelope(x, nfft, win)
+    thi     = (r / vlo)[:, None]
+    inw     = np.abs(lag[None, :]) <= thi
+    far     = np.abs(lag[None, :]) > thi + guard
+    nfar    = far.sum(1)
+    noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
+    pk      = (env * inw).max(1)
+    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
+    rms     = np.sqrt((env ** 2 * inw).sum(1) / np.maximum(inw.sum(1), 1))
+    return snr, (env / np.maximum(rms, 1e-30)[:, None]).astype('=f4')
+
+
+def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
+    '''
+    The mean normalised envelope at the lags a source at (x0, y0) would
+    produce, for every (sign, velocity), sect. 3 item 7.
+
+    Args:
+        x0, y0 (float): the node [m]
+        xm, ym (array): masters of the pairs [m]
+        xr, yr (array): receivers of the pairs [m]
+        env    (array): normalised envelopes [npair, n1]
+        o1, dt (float): the lag axis [s]
+        vels   (array): velocities [m/s]
+        signs  (list):  lag signs, +1 first
+
+    Returns:
+        array: values [len(signs), len(vels)]
+    '''
+    npair, n1 = env.shape
+    rows = np.arange(npair)
+    dd   = np.hypot(x0 - xm, y0 - ym) - np.hypot(x0 - xr, y0 - yr)
+    val  = np.zeros((len(signs), len(vels)))
+    for i, s in enumerate(signs):
+        for j, v in enumerate(vels):
+            k  = np.rint((s * dd / v - o1) / dt).astype(np.int64)
+            ok = (k >= 0) & (k < n1)
+            val[i, j] = env[rows[ok], k[ok]].sum(dtype='=f8') / npair
+    return val
+
+
+def main(argv):
+    try:
+        opt, pos = cliargs.parse_args(argv, fail=fail, doc=__doc__)
+        pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
+        verb  = opt.get('verbose', 'n').lower() in ('y', '1', 'true')
+        files = [opt['input']] if opt.get('input') else []
+        files += pos
+        out   = opt.get('out', opt.get('output'))
+        if out is None and len(files) > 1:
+            out = files.pop()
+        if len(files) > 1:
+            fail(f'one correlation volume; got {len(files)}')
+        if 'recs' not in opt:
+            fail('recs= must be given')
+        if 'vels' not in opt:
+            fail('vels= must be given')
+        if out in (None, '-', ''):
+            fail('the maps are written to a named file: out=maps.rsf or a '
+                 'second positional')
+        flo    = getf(opt, 'flo')
+        fhi    = getf(opt, 'fhi')
+        vlo    = getf(opt, 'vlo')
+        dx     = getf(opt, 'dx')
+        dy     = getf(opt, 'dy', dx)
+        margin = getf(opt, 'margin', 0.0)
+        taper  = getf(opt, 'taper', 0.1)
+        dmin   = getf(opt, 'dmin', 0.0)
+        dmax   = getf(opt, 'dmax', np.inf)
+        guard  = getf(opt, 'guard', 2.0)
+        nnoise = geti(opt, 'nnoise', 10)
+        smin   = getf(opt, 'smin', 3.0)
+        nsub   = geti(opt, 'nsub', 400000)
+        seed   = geti(opt, 'seed', 2)
+        signs  = cp.signs_of(opt, fail)
+        try:
+            vels = np.array([float(v) for v in opt['vels'].split(',')])
+        except ValueError:
+            fail(f'vels= takes a comma list of velocities, not {opt["vels"]!r}')
+        if not (0 < flo < fhi) or vlo <= 0 or not (0 < taper < 1):
+            fail('need 0 < flo < fhi, vlo > 0 and 0 < taper < 1')
+        if np.any(vels <= 0):
+            fail('every velocity of vels= must be positive')
+        if dx <= 0 or dy <= 0 or margin < 0 or nsub < 1 or nnoise < 1:
+            fail('need positive dx, dy, nsub and nnoise, and margin >= 0')
+        if dmin < 0 or dmax < dmin or guard < 0:
+            fail('need 0 <= dmin <= dmax and guard >= 0')
+
+        with tempfile.TemporaryDirectory(prefix='gb-backproject-') as scratch:
+            vol          = cp.open_input(files[0] if files else None, scratch, fail)
+            data, o1, dt = cp.read_block(vol, opt, fail)
+            nrec, n1     = data.shape[1], data.shape[2]
+            xy           = cp.read_recs(opt['recs'], nrec, fail)
+            im, ir, d    = cp.pair_list(xy, dmin, dmax)
+            if fhi >= 0.5 / dt:
+                fail(f'fhi={fhi:g} is not below the Nyquist frequency {0.5 / dt:g} Hz')
+            lag  = o1 + dt * np.arange(n1)
+            nfft = cp.nfft_of(n1)
+            win  = cp.band_window(nfft, dt, flo, fhi, taper)
+
+            ## pass 1: the normalised envelopes of the pairs the gate keeps
+            envs, kms, krs = [], [], []
+            masters = np.unique(im)
+            prog = cp.Progress(PROG, 'masters', len(masters), verb)
+            prog.step(0)
+            for k, m in enumerate(masters):
+                sel  = np.nonzero(im == m)[0]
+                x    = np.array(data[m, ir[sel], :], dtype='=f8')
+                snr, env = gate(x, d[sel], lag, win, nfft, vlo, guard, nnoise)
+                keep = snr >= smin
+                if keep.any():
+                    envs.append(env[keep])
+                    kms.append(np.full(int(keep.sum()), m))
+                    krs.append(ir[sel][keep])
+                prog.step(k + 1)
+            if not envs:
+                fail(f'no pair passes snr >= {smin:g} among {len(im)}: lower smin=')
+            env = np.concatenate(envs)
+            km  = np.concatenate(kms)
+            kr  = np.concatenate(krs)
+            npass = len(km)
+            if npass > nsub:
+                sel = np.random.default_rng(seed).choice(npass, nsub, replace=False)
+                env, km, kr = env[sel], km[sel], kr[sel]
+            xm, ym = xy[km, 0], xy[km, 1]
+            xr, yr = xy[kr, 0], xy[kr, 1]
+
+            ## pass 2: the stack at the predicted lag
+            gx, gy = cp.source_grid(xy, dx, dy, margin, fail)
+            maps = np.zeros((len(signs), len(vels), len(gy), len(gx)))
+            prog = cp.Progress(PROG, 'rows', len(gy), verb)
+            prog.step(0)
+            for iy, y0 in enumerate(gy):
+                for ix, x0 in enumerate(gx):
+                    maps[:, :, iy, ix] = node_values(x0, y0, xm, ym, xr, yr, env,
+                                                     o1, dt, vels, signs)
+                prog.step(iy + 1)
+
+            peaks = []
+            for i, s in enumerate(signs):
+                for j, v in enumerate(vels):
+                    mp     = maps[i, j]
+                    jy, jx = np.unravel_index(int(np.argmax(mp)), mp.shape)
+                    med    = float(np.median(mp))
+                    sharp  = float(mp.max()) / med if med > 0 else 0.0
+                    peaks.append([v, s, gx[jx], gy[jy], float(mp.max()), sharp])
+            peaks = np.array(peaks)
+
+            line = cliargs.stamp(PROG, opt, files)
+            axes = [rsf.Axis(len(gx), dx, float(gx[0]), 'x', 'm'),
+                    rsf.Axis(len(gy), dy, float(gy[0]), 'y', 'm'),
+                    rsf.Axis(len(vels), 1.0, 0.0, 'Velocity index', None),
+                    rsf.Axis(len(signs), -2.0 if len(signs) > 1 else 1.0, signs[0],
+                             'Sign', None)]
+            keys = {'backproject_vels': ','.join(f'{v:g}' for v in vels)}
+            with rsf.create(out, axes, dtype='float32', keys=keys, history=line,
+                            pack=pack) as g:
+                g.array[:] = maps.astype('=f4')
+            if opt.get('peakout'):
+                with rsf.create(opt['peakout'], [rsf.Axis(6, 1.0, 0.0, None, None),
+                                                 rsf.Axis(len(peaks), 1.0, 0.0, 'Map', None)],
+                                dtype='float32', history=line, pack=pack) as g:
+                    g.array[:] = peaks.astype('=f4')
+            for row in peaks:
+                print(f'{PROG}: {row[0]:g} m/s, sign {int(row[1]):+d}: peak at '
+                      f'({row[2]:g}, {row[3]:g}) m, {row[4]:.4g}, {row[5]:.3f} times '
+                      f'the median', file=sys.stderr)
+            b = int(np.argmax(peaks[:, 5]))
+            print(f'{PROG}: {len(km)} pairs of {npass} that pass, of {len(im)}; the sharpest '
+                  f'map is {peaks[b, 0]:g} m/s, sign {int(peaks[b, 1]):+d}, peak at '
+                  f'({peaks[b, 2]:g}, {peaks[b, 3]:g}) m', file=sys.stderr)
+        return 0
+    except rsf.RsfError as e:
+        print(f'{PROG}: {e}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

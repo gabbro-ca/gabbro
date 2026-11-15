@@ -2571,6 +2571,34 @@ else
     printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&2
     skips=$((skips + 3))
 fi
+# ---- pairasym, srclocate, backproject ------------------------------
+# an arrival at +1 s on the one pair of two stations a kilometre apart
+# has its peak lag at 1 s and an apparent velocity of 1000 m/s; two
+# pairs heard from station 0 at -1 s, 1 km apart, put the source at
+# station 0 at 1000 m/s with no residual, and their arrivals stack
+# there (docs/specs/source-location-v1.md).
+if [ -n "$PYNP" ]; then
+"$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/pa_recs.rsf"
+check "pairasym finds the peak lag and the apparent velocity" \
+    "   0:             1         1000" \
+    "$("$GB"spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | "$GB"pairasym recs="$WORK/pa_recs.rsf" flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out="$WORK/pa_tab.rsf" 2>/dev/null && "$GB"window f1=4 n1=2 < "$WORK/pa_tab.rsf" | "$GB"disfil)"
+check "pairasym refuses a missing band" "1" \
+    "$("$GB"spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | "$GB"pairasym recs="$WORK/pa_recs.rsf" vlo=500 vhi=2000 out="$WORK/pa_tab.rsf" > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > "$WORK/sl_recs.rsf"
+"$GB"spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > "$WORK/sl_tab.rsf"
+check "srclocate puts the source at station 0, 1000 m/s, no residual" \
+    "   0:             0            0         1000            1            0" \
+    "$("$GB"srclocate recs="$WORK/sl_recs.rsf" dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout="$WORK/sl_best.rsf" "$WORK/sl_tab.rsf" "$WORK/sl_cost.rsf" 2>/dev/null && "$GB"window n1=5 < "$WORK/sl_best.rsf" | "$GB"disfil)"
+check "backproject peaks at station 0 for 1000 m/s" \
+    "   0:          1000            1            0            0" \
+    "$("$GB"spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | "$GB"backproject recs="$WORK/sl_recs.rsf" flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout="$WORK/bp_peaks.rsf" out="$WORK/bp_maps.rsf" 2>/dev/null && "$GB"window n1=4 < "$WORK/bp_peaks.rsf" | "$GB"disfil)"
+check "backproject refuses missing velocities" "1" \
+    "$("$GB"spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | "$GB"backproject recs="$WORK/sl_recs.rsf" flo=0.5 fhi=4 vlo=500 dx=500 out="$WORK/bp_maps.rsf" > /dev/null 2>&1; echo $?)"
+else
+    printf 'tools_smoke: skipping 5 source-location checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 5))
+fi
+
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
 # without python.

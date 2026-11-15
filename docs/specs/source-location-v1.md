@@ -1,0 +1,255 @@
+# Source location from correlation lags: spec, v1
+
+Updated 2026-11-15 11:58 MST
+
+**Status: proposed.** Written by the agent on the maintainer's
+instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
+that now"), after it listed the noise-source locators of the 2023
+Kilauea work. The spec lands in the same draft pull requests as the
+three tools it specifies, so the approval ADR 0068 asks for before
+any code is given in the maintainer's review of those requests
+rather than before them; sect. 8 lists what that review rules on.
+
+## 1. Three tools, and where they land
+
+The 2023 Kilauea chain located a persistent noise source from the
+correlations themselves, in three steps the maintainer wrote as
+scripts (`Kilauea_ambient/SRCTEST/`, read in full on 2026-11-15 at
+`f868090`): the causal against acausal energy of every pair
+(`src_asym.py`), a point source fitted to the peak lags of the
+one-sided pairs (`src_locate.py`), and the correlation envelopes
+stacked on a source grid (`backproject.py`). They put the 1.2 to
+2 Hz source 250 m from the centroid of the 2018 collapse footprint
+(`SRCTEST/RESULTS.md`). This spec makes them three tools:
+
+- `pairasym`: per pair, the energy of the band-passed envelope on
+  each side of zero lag inside a velocity window, their asymmetry,
+  the lag of the largest envelope peak, the apparent velocity, and
+  a signal-to-noise ratio.
+- `srclocate`: a point source and a velocity fitted by grid search
+  to the peak lags of the one-sided pairs `pairasym` wrote.
+- `backproject`: the normalised envelopes of every pair that passes
+  a signal-to-noise gate, read at the lag a source at each grid
+  point would produce, averaged, per velocity.
+
+All three land in the core as python-seam tools (numpy only), CPU,
+no GPU twin. ADR 0046 admits the seam for a translation whose value
+is in staying close to its source, which these are: the source is
+three numpy scripts whose numbers are on record, and the tools keep
+their arithmetic (sect. 3) so that a run on the Kilauea cube can be
+held against `RESULTS.md`. ADR 0014 and 0015 put single-purpose CPU
+programs in the core registry. A GPU `backproject` is a later
+question (sect. 5).
+
+## 2. Interface
+
+**The correlation volume** (`pairasym`, `backproject`): what
+`xcorr domain=time` writes, lag on axis 1 ($o_1 < 0$, $d_1 > 0$),
+receivers on axis 2, masters on axis 3, blocks on axis 4, every
+station a master ($n_3 = n_2$), `block=` by the name in
+`xcorr_blocks=` (default `ZZ`) or by index: `pickdisp`'s reading,
+unchanged. `recs=`: float, $n_1 = 2$ ($x$, $y$ in metres),
+$n_2$ = receivers. Pairs are $(m, r)$ with $r > m$, in that order,
+as `pickdisp` writes them.
+
+**`pairasym`**: `flo=`, `fhi=` (Hz) and `vlo=`, `vhi=` (m/s) must be
+given; `taper=` (0.1), `dmin=` (0), `dmax=` (no limit), `guard=`
+(2 s), `nnoise=` (10). Output: float, $n_1 = 9$ (master, receiver,
+distance in m, asymmetry, peak lag in s, apparent velocity in m/s,
+signal-to-noise ratio, causal energy, acausal energy), $n_2$ = kept
+pairs.
+
+**`srclocate`**: the input is `pairasym`'s output; `recs=` must be
+given, and so must `dx=` (m), `vmin=`, `vmax=` (m/s). `dy=` (`dx=`),
+`margin=` (0 m), `nv=` (17), `amin=` (0.5), `smin=` (3), `nsub=`
+(40000), `seed=` (1), `sign=` (`1`; `-1`, `both`), `refx=`, `refy=`
+(off). Output: the cost map, float, $n_1$ = $x$, $n_2$ = $y$ at the
+grid nodes, the median absolute lag residual in s. `vout=`: the
+signed velocity of each node's minimum, the map's axes.
+`bestout=`: float, $n_1 = 8$ ($x$, $y$, velocity, sign, residual,
+diffuse residual, reference residual, pairs used).
+
+**`backproject`**: `flo=`, `fhi=`, `vlo=`, `vels=` (a comma list in
+m/s) and `dx=` must be given; `taper=`, `dmin=`, `dmax=`, `guard=`,
+`nnoise=` as `pairasym`; `smin=` (3), `nsub=` (400000), `seed=` (2),
+`dy=`, `margin=`, `sign=` (`1`; `-1`, `both`). Output: float,
+$n_1$ = $x$, $n_2$ = $y$, $n_3$ = velocity (an index axis, the
+values in the header key `backproject_vels=`), $n_4$ = sign (one
+or two, $+1$ first), the mean normalised envelope. `peakout=`:
+float, $n_1 = 6$ (velocity, sign, $x$, $y$, peak, peak over the
+map's median), one column per map.
+
+The two grid tools share one grid: nodes at
+$x_{\min} - $ `margin=` $+ i\,$`dx=` while below
+$x_{\max} + $ `margin=`, the same in $y$, with $x_{\min}$ and
+$x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
+
+## 3. Definitions, pinned
+
+Per pair $(m, r)$ at distance $d = \lVert x_r - x_m \rVert$ with
+$d_{\min} \le d \le d_{\max}$, the trace $c(\tau_l)$,
+$\tau_l = o_1 + l\,d_1$, $l = 0, \dots, n_1 - 1$:
+
+1. **The band.** $N$ is the smallest power of two not below
+   $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\,W)$ truncated
+   to $n_1$ samples, with $W(f)$ one on $[f_\mathrm{lo}, f_\mathrm{hi}]$,
+   $\tfrac12(1 - \cos(\pi (f - a)/(f_\mathrm{lo} - a)))$ on
+   $[a, f_\mathrm{lo})$ with $a = f_\mathrm{lo}(1 - \epsilon)$,
+   $\tfrac12(1 + \cos(\pi (f - f_\mathrm{hi})/(b - f_\mathrm{hi})))$ on
+   $(f_\mathrm{hi}, b]$ with $b = f_\mathrm{hi}(1 + \epsilon)$, and
+   zero elsewhere; $\epsilon$ is `taper=`.
+2. **The envelope.** $U = \mathrm{fft}(u, N)$; bins $1$ to
+   $N/2 - 1$ doubled, bins above $N/2$ zeroed;
+   $e = \lvert \mathrm{ifft}(U) \rvert$ truncated to $n_1$.
+3. **The windows** (`pairasym`). $W_+ = \{l : d/v_\mathrm{hi} \le
+   \tau_l \le d/v_\mathrm{lo}\}$ and $W_-$ its mirror
+   $\{l : d/v_\mathrm{hi} \le -\tau_l \le d/v_\mathrm{lo}\}$.
+   $E_\pm = \sum_{W_\pm} e_l^2$, the asymmetry
+   $a = (E_+ - E_-)/(E_+ + E_-)$, zero when both are zero. The peak
+   $l^* = \arg\max_{W_+ \cup W_-} e_l$, the first on a tie; the peak
+   lag $\tau^* = \tau_{l^*}$; the apparent velocity
+   $d/\max(\lvert\tau^*\rvert, d_1)$. A pair whose $W_+ \cup W_-$
+   holds no sample is dropped and counted on stderr.
+4. **The signal-to-noise ratio.** The noise samples
+   $F = \{l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\}$, $g$ the
+   `guard=`; when $\lvert F\rvert \ge$ `nnoise=`,
+   $\mathrm{snr} = e_{l^*} / \sqrt{\mathrm{mean}_F\, u_l^2}$, else 0.
+   `backproject` takes its peak over
+   $\{l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\}$ instead of
+   $W_\pm$, and keeps a pair whose ratio is at least `smin=`.
+5. **The lag convention.** `xcorr` puts energy arriving at the
+   master later at positive lag. A source at $s$ heard at speed $v$
+   therefore puts pair $(m, r)$'s arrival at
+   $\hat\tau = \sigma\,(\lVert s - x_m\rVert - \lVert s - x_r\rVert)/v$
+   with $\sigma = +1$; `sign=-1` takes $\sigma = -1$ for a volume of
+   the opposite convention, and `sign=both` scans both, as the
+   scripts did (D1).
+6. **The point-source fit** (`srclocate`). The one-sided pairs are
+   those with $\mathrm{snr} \ge$ `smin=` and
+   $\lvert a\rvert \ge$ `amin=`; when there are more than `nsub=`,
+   `nsub=` of them are drawn without replacement by numpy's
+   `default_rng(seed)`. The velocities are `nv=` values evenly from
+   `vmin=` to `vmax=`. At each node, the cost is the minimum over
+   $(\sigma, v)$ of $\mathrm{median}_k \lvert \tau^*_k - \hat\tau_k\rvert$;
+   the best is the first minimum in the order ($y$, $x$, $\sigma$
+   with $+1$ first, $v$ ascending), the scripts' loop order. The
+   diffuse residual is
+   $\min_v \mathrm{median}_k \lvert\,\lvert\tau^*_k\rvert - d_k/v\rvert$.
+   With `refx=`, `refy=`, the reference residual is the cost at the
+   node nearest the reference point, and stderr reports the share
+   of one-sided pairs whose $\mathrm{sign}(a)$ equals
+   $\sigma\,\mathrm{sign}(\lVert x_\mathrm{ref} - x_m\rVert - \lVert x_\mathrm{ref} - x_r\rVert)$
+   (0.5 is no directionality).
+7. **The back-projection** (`backproject`). Each kept envelope is
+   divided by its root mean square over
+   $\{l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\}$; when more than
+   `nsub=` pairs pass, `nsub=` are drawn as in item 6. At each node,
+   velocity and sign, the map is the mean over the pairs of the
+   normalised envelope at sample $\mathrm{rint}((\hat\tau - o_1)/d_1)$,
+   a sample outside the volume contributing zero (D3). `peakout=`
+   gives each map's first maximum and the ratio of that maximum to
+   the map's median.
+
+## 4. Verification, the plan this spec is
+
+Numpy constructions from sect. 3, `rtol=1e-5` unless said:
+
+- **S1, one-sided arrivals**: three stations on a line, a
+  band-limited wavelet at $+d/800$ s on every pair: `pairasym`
+  gives an asymmetry above 0.99, a peak lag within one sample of
+  $d/800$, an apparent velocity within one sample's worth of 800,
+  and the whole table equals a numpy evaluation of items 1 to 4.
+- **S2, symmetric arrivals**: the same wavelet at $\pm d/800$: the
+  asymmetry is within $10^{-3}$ of zero.
+- **S3, the gates**: a pair outside `dmin=`/`dmax=` is absent; a
+  window wholly beyond the volume drops its pair and stderr counts
+  it; fewer than `nnoise=` noise samples give a ratio of 0;
+  `block=` by name and by index read the same block; $n_3 \ne n_2$
+  refuses.
+- **S4, exact recovery** (`srclocate`): stations scattered over a
+  box, a source on a grid node and a velocity in the scan, the
+  table written with $\tau^* = \hat\tau$ exactly: the best node is
+  the source's, the velocity the source's, the residual zero to
+  float32 rounding, and the diffuse residual positive. The same
+  lags negated under `sign=-1`, and under `sign=both`, return the
+  same node with $\sigma = -1$.
+- **S5, the cost map** equals a numpy brute force of item 6 on a
+  noisy table, and `nsub=` with `seed=` draws the scripts' subset.
+- **S6, the back-projection** (`backproject`): wavelets placed at
+  $\hat\tau$ of a source on a grid node: the map of the source's
+  velocity peaks at that node, and the maps equal a numpy
+  evaluation of item 7.
+- **S7, real data**: the Kilauea `owills` ZZ cube at 1.2 to 2 Hz,
+  black-box on Wendian, against `SRCTEST/RESULTS.md` (best source
+  250 m from the footprint centroid). Real data holds the veto.
+
+## 5. Out of scope, on purpose
+
+The parts of the scripts that belong to Kilauea: the pit-crossing
+grouping (`DEM_merged` pair flags), the collapse footprint read from
+a GeoTIFF, the table of apparent velocity against the angle to the
+caldera, and the figures. A GPU backend for `backproject`, whose
+cost is nodes times maps times pairs; the scripts ran it on CPU.
+Locating earthquakes from their own records, as distinct from
+sources heard in correlations: a separate spec, since the travel
+times, the picks or envelopes, and the origin time are new.
+
+## 6. Provenance
+
+    Provenance: original work.
+    Algorithm:  after Girard (2026), Kilauea_ambient SRCTEST scripts
+                src_asym.py, src_locate.py and backproject.py, a
+                maintainer's program; the causal and acausal energy
+                after Stehly, Campillo and Shapiro (2006), Journal of
+                Geophysical Research 111:B10306,
+                doi:10.1029/2005JB004237; the source grid search
+                after Shapiro, Ritzwoller and Bensen (2006),
+                Geophysical Research Letters 33:L18310,
+                doi:10.1029/2006GL027010.
+
+each tool's file naming the parts it carries. The scripts are the
+maintainer's own (audit rule 4; the Kilauea_ambient README), python,
+no Madagascar API, no licence text; they were read in full.
+
+## 7. Papers
+
+- Ballmer, S., Wolfe, C. J., Okubo, P. G., Haney, M. M. and
+  Thurber, C. H. (2013). Ambient seismic noise interferometry in
+  Hawai'i reveals long-range observability of volcanic tremor.
+  GJI 194(1), 512-523, doi:10.1093/gji/ggt112.
+- Bensen, G. D. and others (2007). Processing seismic ambient noise
+  data to obtain reliable broad-band surface wave dispersion
+  measurements. GJI 169, 1239-1260.
+- Shapiro, N. M., Ritzwoller, M. H. and Bensen, G. D. (2006).
+  Source location of the 26 sec microseism from cross-correlations
+  of ambient seismic noise. GRL 33, L18310.
+- Stehly, L., Campillo, M. and Shapiro, N. M. (2006). A study of
+  the seismic noise from its long-range correlation properties.
+  JGR 111, B10306.
+
+## 8. Decisions taken here, and what is flagged
+
+- **D1, the sign.** The scripts scanned both signs because the
+  convention of the Madagascar cube was never pinned. `xcorr`'s is
+  (sect. 3 item 5), so `sign=1` is the default and `both` stays
+  available for volumes from elsewhere. Flagged: whether `both`
+  should be the default for parity with the Kilauea runs.
+- **D2, the pair order.** Receiver above master, `pickdisp`'s order;
+  the scripts took receiver below master. With every station a
+  master the two are the same pairs reversed in time, so each
+  pair's asymmetry and lag change sign and nothing downstream does.
+- **D3, a lag outside the volume.** The script clipped the index to
+  the volume's ends, reading the edge sample; the tool counts it as
+  zero, so a source whose lags leave the volume is not credited
+  with the edge envelope. A recorded departure (ADR 0025).
+- **D4, the band filter.** The scripts' cosine-tapered window on
+  the transform, not `bandpass`'s Butterworth: S7 holds the tools to
+  numbers made with it.
+- **D5, an unmeasurable ratio.** `src_asym.py` wrote NaN and
+  `backproject.py` zero; both tools write zero, and both scripts
+  then rejected the pair, which zero still does under any positive
+  `smin=`.
+- **D6, the scripts' constants** (the 2 s guard, the 10 noise
+  samples, the 0.1 taper, the subset seeds 1 and 2) are parameters
+  with the scripts' values as defaults; the scale-dependent ones
+  (band, velocities, grid step) have no default, as in `pickdisp`.

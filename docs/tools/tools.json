@@ -89,6 +89,91 @@
    "page": "attr.md"
   },
   {
+   "name": "backproject",
+   "binary": "gbbackproject",
+   "summary": "Correlation envelopes stacked on a source grid at the lags a point source would produce.",
+   "description": "Locating a noise source by stacking the correlations themselves\n(docs/specs/source-location-v1.md). The input is what xcorr\ndomain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,\nmasters on axis 3, blocks on axis 4, every station a master (n3 =\nn2), block= by the name in xcorr_blocks= (default ZZ) or by index;\nrecs= is the station coordinates (n1 = 2, x and y in metres). Per\npair, master m and receiver r above it at distance d between dmin=\nand dmax=, the correlation is band passed and its envelope formed as\npairasym forms them (flo=, fhi=, taper=), and the pair is kept when\nthe envelope's peak at lags within d/vlo= of zero stands at least\nsmin= times above the rms of the band-passed trace beyond d/vlo= +\nguard= seconds (a ratio of zero when fewer than nnoise= samples lie\nthere). A kept envelope is divided by its rms within d/vlo= of zero;\nwhen more than nsub= pairs are kept, that many are drawn without\nreplacement by numpy's generator seeded with seed=. The grid runs\nfrom the stations' extent less margin= to their extent plus margin=,\na node every dx= in x and dy= in y. At each node s, each velocity v\nof vels= and each sign, every kept envelope is read at the sample\nnearest the lag (|s - x_m| - |s - x_r|)/v times the sign, a lag\noutside the volume reading zero, and the map is their mean. xcorr\nputs energy that reaches the master later at positive lag (sign=1,\nthe default); sign=-1 takes the opposite convention and sign=both\nscans the two. Output: x on axis 1 and y on axis 2 at the nodes,\nthe velocities on axis 3 as an index (their values in the header\nkey backproject_vels=), the signs on axis 4 (+1 first), the mean\nnormalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,\npeak, peak over the map's median) per map, and stderr says each and\nwhich is sharpest. Runs in the python package (numpy only); the\nkept envelopes are held whole, pairs times lags in float32, and the\nstack visits every node once per map, with a progress line on a\nterminal; the outputs are named files. Float data only.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "block",
+     "type": "string"
+    },
+    {
+     "name": "flo",
+     "type": "float"
+    },
+    {
+     "name": "fhi",
+     "type": "float"
+    },
+    {
+     "name": "vlo",
+     "type": "float"
+    },
+    {
+     "name": "vels",
+     "type": "string"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "dy",
+     "type": "float"
+    },
+    {
+     "name": "margin",
+     "type": "float"
+    },
+    {
+     "name": "taper",
+     "type": "float"
+    },
+    {
+     "name": "dmin",
+     "type": "float"
+    },
+    {
+     "name": "dmax",
+     "type": "float"
+    },
+    {
+     "name": "guard",
+     "type": "float"
+    },
+    {
+     "name": "nnoise",
+     "type": "int"
+    },
+    {
+     "name": "smin",
+     "type": "float"
+    },
+    {
+     "name": "nsub",
+     "type": "int"
+    },
+    {
+     "name": "seed",
+     "type": "int"
+    },
+    {
+     "name": "sign",
+     "type": "enum"
+    },
+    {
+     "name": "peakout",
+     "type": "string"
+    }
+   ],
+   "page": "backproject.md"
+  },
+  {
    "name": "bandpass",
    "binary": "gbbandpass",
    "summary": "Zero-phase Butterworth bandpass along axis 1.",
@@ -1448,6 +1533,59 @@
    "page": "pad.md"
   },
   {
+   "name": "pairasym",
+   "binary": "gbpairasym",
+   "summary": "Causal against acausal energy, peak lag and apparent velocity of every station pair.",
+   "description": "The first step of locating a noise source from the correlations\nthemselves (docs/specs/source-location-v1.md). The input is what\nxcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\naxis 2, masters on axis 3, blocks on axis 4, every station a master\n(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\nindex; recs= is the station coordinates as xcorr takes them (n1 = 2,\nx and y in metres). Per pair, master m and receiver r above it at\ndistance d between dmin= and dmax=, the correlation is band passed\nby a window on its transform, one from flo= to fhi= with raised\ncosine flanks taper= of each corner wide, over the smallest power of\ntwo at least twice its length, and its envelope formed from the\nanalytic signal. The causal window holds the lags from d/vhi= to\nd/vlo=, the acausal window their mirror; the envelope's energy in\neach, E+ and E-, gives the asymmetry (E+ - E-)/(E+ + E-). The\nlargest envelope sample in either window is the peak: its lag, and\nd over that lag (at least one sample) the apparent velocity. The\nsignal-to-noise ratio is the peak over the rms of the band-passed\ntrace at lags beyond d/vlo= + guard= seconds on either side, zero\nwhen fewer than nnoise= samples lie there. xcorr puts energy that\nreaches the master later at positive lag, so a source nearer the\nreceiver makes a pair's asymmetry positive; a diffuse field scatters\nthe asymmetries about zero. A pair whose windows hold no lag of the\nvolume, or whose stations sit at one point, is dropped and counted.\nOutput: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag\nin s, apparent velocity in m/s, signal-to-noise ratio, causal energy,\nacausal energy), one column per pair in (master, receiver) order with\nreceiver above master, as pickdisp orders them. stderr says the\nmedian asymmetry and apparent velocity. Runs in the python package\n(numpy only), a master at a time, with a progress line on a\nterminal; the output is a named file. Float data only.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "block",
+     "type": "string"
+    },
+    {
+     "name": "flo",
+     "type": "float"
+    },
+    {
+     "name": "fhi",
+     "type": "float"
+    },
+    {
+     "name": "vlo",
+     "type": "float"
+    },
+    {
+     "name": "vhi",
+     "type": "float"
+    },
+    {
+     "name": "taper",
+     "type": "float"
+    },
+    {
+     "name": "dmin",
+     "type": "float"
+    },
+    {
+     "name": "dmax",
+     "type": "float"
+    },
+    {
+     "name": "guard",
+     "type": "float"
+    },
+    {
+     "name": "nnoise",
+     "type": "int"
+    }
+   ],
+   "page": "pairasym.md"
+  },
+  {
    "name": "pickdisp",
    "binary": "gbpickdisp",
    "summary": "Two-station phase-velocity curves from a correlation volume.",
@@ -2295,6 +2433,79 @@
     }
    ],
    "page": "spray.md"
+  },
+  {
+   "name": "srclocate",
+   "binary": "gbsrclocate",
+   "summary": "A point source and velocity fitted by grid search to the peak lags of one-sided pairs.",
+   "description": "The second step of locating a noise source from the correlations\n(docs/specs/source-location-v1.md). The input is a pairasym table,\nn1 = 9, named; recs= is the same station coordinates. The pairs it\nfits are the one-sided ones, with a signal-to-noise ratio of at\nleast smin= and an asymmetry of at least amin= in size; when there\nare more than nsub=, that many are drawn without replacement by\nnumpy's generator seeded with seed=. The grid runs from the\nstations' extent less margin= to their extent plus margin=, a node\nevery dx= in x and dy= in y. At each node s and each of nv=\nvelocities v evenly from vmin= to vmax=, a pair (m, r) is predicted\nat the lag (|s - x_m| - |s - x_r|)/v: xcorr puts energy that reaches\nthe master later at positive lag (sign=1, the default); sign=-1\ntakes the opposite convention, for a volume made elsewhere, and\nsign=both scans the two. The node's cost is the smallest, over the\nvelocities and signs, median absolute difference between the\npredicted and the measured peak lags, in seconds. The best source is\nthe first smallest cost, rows of y outer, then x, then the sign (+1\nfirst), then the velocity, ascending. Beside it the diffuse model,\nlag size equal to distance over velocity, is fitted at its best\nvelocity, and with refx= and refy= the cost at the node nearest that\npoint is reported, and stderr says the share of one-sided pairs\nwhose asymmetry has the sign a source there would give (0.5 is no\ndirectionality). Output: the cost map, x on axis 1 and y on axis 2\nat the nodes, seconds. vout= writes the signed velocity of each\nnode's best fit on the same axes; bestout= writes n1 = 8 (x, y,\nvelocity, sign, cost, diffuse cost, reference cost or zero, pairs\nfitted). Runs in the python package (numpy only), a row of nodes at\na time, with a progress line on a terminal; the outputs are named\nfiles. Float data only.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "dy",
+     "type": "float"
+    },
+    {
+     "name": "margin",
+     "type": "float"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "nv",
+     "type": "int"
+    },
+    {
+     "name": "amin",
+     "type": "float"
+    },
+    {
+     "name": "smin",
+     "type": "float"
+    },
+    {
+     "name": "nsub",
+     "type": "int"
+    },
+    {
+     "name": "seed",
+     "type": "int"
+    },
+    {
+     "name": "sign",
+     "type": "enum"
+    },
+    {
+     "name": "refx",
+     "type": "float"
+    },
+    {
+     "name": "refy",
+     "type": "float"
+    },
+    {
+     "name": "vout",
+     "type": "string"
+    },
+    {
+     "name": "bestout",
+     "type": "string"
+    }
+   ],
+   "page": "srclocate.md"
   },
   {
    "name": "stack",

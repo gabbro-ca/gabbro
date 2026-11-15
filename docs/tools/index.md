@@ -10,6 +10,7 @@
 | [gbadd](add.md) | Combine files element by element. |
 | [gbagc](agc.md) | Automatic gain control: divide by the rms in a sliding window. |
 | [gbattr](attr.md) | Report statistics over the values in a file. |
+| [gbbackproject](backproject.md) | Correlation envelopes stacked on a source grid at the lags a point source would produce. |
 | [gbbandpass](bandpass.md) | Zero-phase Butterworth bandpass along axis 1. |
 | [gbbeamsteer](beamsteer.md) | The plane-wave dip spectrum of each window: semblance over a slowness grid. |
 | [gbcat](cat.md) | Concatenate files along an axis. |
@@ -47,6 +48,7 @@
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
 | [gboffgather](offgather.md) | Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
+| [gbpairasym](pairasym.md) | Causal against acausal energy, peak lag and apparent velocity of every station pair. |
 | [gbpickdisp](pickdisp.md) | Two-station phase-velocity curves from a correlation volume. |
 | [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum per frequency. |
 | [gbpsd](psd.md) | The one-sided power spectral density of every trace. |
@@ -65,6 +67,7 @@
 | [gbsort](sort.md) | Sort the values of a file. |
 | [gbspike](spike.md) | Generate a hypercube of spikes on a zero background. |
 | [gbspray](spray.md) | Replicate data along a new axis. |
+| [gbsrclocate](srclocate.md) | A point source and velocity fitted by grid search to the peak lags of one-sided pairs. |
 | [gbstack](stack.md) | Collapse an axis to one sample. |
 | [gbstretch](stretch.md) | Resample axis 1 onto a stretched coordinate, t^p or log t, and back. |
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
