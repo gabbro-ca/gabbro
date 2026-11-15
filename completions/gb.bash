@@ -65,7 +65,7 @@ _gb_params() {
     pairasym) echo "recs= block= flo= fhi= vlo= vhi= taper= dmin= dmax= guard= nnoise=" ;;
     pickdisp) echo "recs= ref= fmin= fmax= vmin= vmax= df= dmin= minlam= minlam2= dmax= vfmin= vfmax= pad= nv= sigma= sigmin= jump= amin= mute= kernel= tier= xstep= nstep= maxiter= minpicks= block= qout= qfloor= repick= tierout= pairout= zcout=" ;;
     pickheatmap) echo "pairs= curves= ref= recs= fmin= fmax= nf= cmin= cmax= nc= fwidth= cheight= vmin= vmax= priorup= priordn= hwup= hwdn= slopetol= refwt= reflo= refhi= p95wt= niter= pick= ireal= seed= spacing= kernel= pairout= qout= refout=" ;;
-    pickpanel) echo "f0= corr= qmin= vmin= vmax= qout=" ;;
+    pickpanel) echo "f0= corr= qmin= vmin= vmax= qout= method= lam= dlmax= ngap= gpen= bias= bfac= bmin= cfac= prom= edge= hwmax= ridge= hwout= gapout=" ;;
     psd) echo "taper=" ;;
     put) echo "" ;;
     pwd) echo "p= dip=" ;;
@@ -119,6 +119,7 @@ _gb_choices() {
     pickheatmap:pick) echo "pick=max pick=draw" ;;
     pickheatmap:spacing) echo "spacing=program spacing=zeros" ;;
     pickheatmap:kernel) echo "kernel=j0 kernel=dj1 kernel=j1" ;;
+    pickpanel:method) echo "method=guided method=ridge" ;;
     psd:taper) echo "taper=hann taper=none" ;;
     raytomo:reg) echo "reg=laplacian reg=diff" ;;
     raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;

@@ -3,43 +3,58 @@
 
 # gbpickpanel
 
-A dispersion curve from a panel: the guided maximum per frequency.
+A dispersion curve from a panel: the guided maximum, or a tracked ridge.
 
 ```sh
 gbpickpanel [f0=...] [corr=0.2] [qmin=0] [vmin=...] [vmax=...] [qout=q.rsf] panel.rsf curve.rsf
+gbpickpanel method=ridge [f0=...] [lam=6] [dlmax=0.2] [ngap=2] [bfac=3] [ridge=1] [qout=q.rsf] [hwout=hw.rsf] [gapout=g.rsf] panel.rsf curve.rsf
 gbpickpanel corr=0.1 < panel.rsf > curve.rsf
 ```
 
-The guided-maximum picker of MASW practice, made automatic by a
-corridor (docs/specs/surface-wave-v1.md sect. 3). The input is a
-panel from dispersion, frequency on axis 1 and phase velocity on
-axis 2; every index beyond is another panel, picked on its own.
-The curve starts at f0=, by default the frequency of the panel's
-largest value, where the pick is the velocity of the maximum
-within vmin= to vmax= (default the whole axis). It then walks
-outward in both directions, and at each bin picks the maximum
-within corr= times the previous pick on either side of it, a
-fraction; the first bin on each side whose pick falls below
-qmin=, a fraction of the panel's largest value, ends the curve
-there, and the seed itself must clear it. Note what that
-fraction is of: the panel's own maximum, so the floor scales
-down with a weak panel instead of catching it. Under norm=y the
-panel is a coherence in [0, 1] whose noise floor is 1/sqrt(m) for
+A dispersion curve from a panel, by one of two pickers. The input is
+a panel from dispersion, frequency on axis 1 and phase velocity on
+axis 2; every index beyond is another panel, picked on its own. The
+search is held to vmin= to vmax= (default the whole axis). Outside
+the curve the output is zero; qout= writes the panel value at every
+pick. Axis 1 of the output is the panel's frequency axis, one
+velocity per bin; the panel axes beyond 2 follow.
+
+method=guided (the default) is the guided maximum of MASW practice,
+made automatic by a corridor (docs/specs/surface-wave-v1.md sect.
+3). The curve starts at f0=, by default the frequency of the panel's
+largest value, at the velocity of the maximum there. It walks
+outward both ways, at each bin picking the maximum within corr=
+times the previous pick on either side; the first bin on a side
+whose pick falls below qmin=, a fraction of the panel's largest
+value, ends the curve there, and the seed must clear it. Under
+norm=y the panel is a coherence whose noise floor is 1/sqrt(m) for
 the m traces live at a frequency (dispersion writes the fewest as
 dispersion_live=), so check that qmin= times the panel maximum lands
-comfortably above that floor; where it does not, the curve can
-follow noise while appearing to be guarded. Outside the curve the
-output is zero. qout= writes the panel value at every pick, the
-curve's quality. Axis 1 of the output is the panel's frequency
-axis, one velocity per bin; the panel axes beyond 2 follow. This
-is not a path search and claims no optimality, and it is the
-only picker here because it is the one with a published anchor,
-not because pickers were compared and this one won: a path
-search would do better at mode jumps, at crossing modes, and
-wherever the panel is weak enough that the maximum wanders.
-Read the curve with that in mind, and check it against the
-panel it came from. The whole input is held in memory. Float
-data only; run dd first for anything else.
+above that floor, or the curve can follow noise while appearing
+guarded.
+
+method=ridge is the maintainer's continuity-tracked ridge, a path
+search (docs/specs/panel-ridge-v1.md, ADR 0073). Its states are each
+bin's local maxima at least edge= samples from the axis ends, at
+least cfac= times the bin's median, of prominence at least prom=
+times their value and of half-width at half height at most hwmax=
+times their velocity. A Viterbi path from the strongest state (in
+the bin of f0= when given) maximises the sum of each state's value
+over its bin's maximum less bias=, less lam= times (d ln c)^2 per
+step and gpen= per bin bridged; a step never exceeds dlmax= in |d ln
+c| per bin, and a link may bridge up to ngap= bins. Outward from the
+seed the ridge ends where its value stays below bfac= times the
+bin's median, or below bmin=, for more than ngap= bins; a bridged
+bin takes the velocity interpolated in ln c. ridge=2 writes the
+second ridge, seeded at the strongest state outside the bins of the
+first. hwout= writes the half-width at half height at every pick,
+the panel's resolution there and not an error; gapout= is 1 at a
+bridged bin.
+
+Neither picker claims optimality, and they have not been compared
+with each other (ADR 0055 note 1): read the curve against the panel
+it came from. The whole input is held in memory. Float data
+only; run dd first for anything else.
 
 ## Inputs
 
@@ -51,12 +66,27 @@ data only; run dd first for anything else.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `f0=` | float | the panel's maximum | the frequency the curve starts from, in axis-1 units |
-| `corr=` | float | 0.2 | the corridor: each pick within this fraction of the previous pick on either side |
-| `qmin=` | float | 0 | a pick below this fraction of the panel's largest value ends the curve on its side |
+| `f0=` | float | the panel's maximum | the frequency the curve starts from, in axis-1 units; under method=ridge the bin the seed is taken in |
+| `corr=` | float | 0.2 | method=guided: the corridor, each pick within this fraction of the previous pick on either side |
+| `qmin=` | float | 0 | method=guided: a pick below this fraction of the panel's largest value ends the curve on its side |
 | `vmin=` | float | the axis | the lowest velocity searched, in axis-2 units |
 | `vmax=` | float | the axis | the highest velocity searched, in axis-2 units |
 | `qout=` | string | `-` | where to write the panel value at every pick: float, the curve's axes |
+| `method=` | enum | guided | guided, the corridor-guided maximum; ridge, the continuity-tracked ridge (docs/specs/panel-ridge-v1.md). A parameter of the other method is refused |
+| `lam=` | float | 6 | method=ridge: the penalty on (d ln c)^2 per bin, against a bin's value over its maximum |
+| `dlmax=` | float | 0.2 | method=ridge: the largest &#124;d ln c&#124; a step may take per bin |
+| `ngap=` | int | 2 | method=ridge: the bins a link may bridge, and the run of weak bins that ends the ridge when exceeded |
+| `gpen=` | float | 0.3 | method=ridge: the score paid per bin bridged |
+| `bias=` | float | 0.5 | method=ridge: subtracted from each state's value over its bin's maximum, so a bin rewards the path only above this fraction |
+| `bfac=` | float | 3 | method=ridge: the ridge ends where its value stays below this times the bin's median |
+| `bmin=` | float | 0.02 | method=ridge: and where it stays below this, in the panel's units |
+| `cfac=` | float | 3 | method=ridge: a state is at least this times its bin's median |
+| `prom=` | float | 0.05 | method=ridge: a state's prominence over the higher of its flanking minima is at least this fraction of its value |
+| `edge=` | int | 3 | method=ridge: velocity samples at either end of the axis that are never states |
+| `hwmax=` | float | 0.9 | method=ridge: a state's half-width at half height is at most this times its velocity |
+| `ridge=` | int | 1 | method=ridge: 1 writes the first ridge; 2 the second, seeded at the strongest state outside the bins of the first (f0= seeds the first only) |
+| `hwout=` | string | `-` | method=ridge: where to write the half-width at half height at every pick, in axis-2 units, the panel's resolution and not an error; the curve's layout |
+| `gapout=` | string | `-` | method=ridge: where to write 1 at a bridged bin and 0 elsewhere; the curve's layout |
 
 ## Examples
 
@@ -72,6 +102,30 @@ prints:
 
 ```
 0:             2            2            2
+```
+
+**The tracked ridge of the same kind of panel picks 2 everywhere**
+
+```sh
+gbmath n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" | gbpickpanel method=ridge | gbdisfil
+```
+
+prints:
+
+```
+0:             2            2            2
+```
+
+**A parameter of the other method is refused**
+
+```sh
+gbmath n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" | gbpickpanel method=ridge corr=0.1
+```
+
+refuses with:
+
+```
+pickpanel: corr= and qmin= belong to method=guided; method=ridge ends on bfac= and bmin=
 ```
 
 **A panel needs a velocity axis**
@@ -92,5 +146,8 @@ pickpanel: a panel needs phase velocity on axis 2
 - Olafsdottir, E. A., Erlingsson, S., and Bessason, B., 2018, Tool for analysis of multichannel analysis of surface waves (MASW) field data and evaluation of shear wave velocity profiles of soils: Canadian Geotechnical Journal, 55, 217-233, doi:10.1139/cgj-2016-0302.
 - Girard, A. J., Shragge, J., and Olofsson, B., 2023, Low-frequency ambient ocean-bottom node surface-wave seismology: A Gulf of Mexico case history: Geophysics, 88, B21-B32, doi:10.1190/geo2021-0732.1.
 - Girard, A. J., Shragge, J., Danilouchkine, M., Udengaard, C., and Gerritsen, S., 2024, Observations from the seafloor: ultra-low-frequency ambient ocean-bottom nodal seismology at the Amendment field: Geophysical Journal International, 239, 17-36, doi:10.1093/gji/ggae249.
+- Viterbi, A. J., 1967, Error bounds for convolutional codes and an asymptotically optimum decoding algorithm: IEEE Transactions on Information Theory, 13(2), 260-269, doi:10.1109/TIT.1967.1054010.
+- Yao, H., van der Hilst, R. D., and de Hoop, M. V., 2006, Surface-wave array tomography in SE Tibet from ambient seismic noise and two-station analysis: I. Phase velocity maps: Geophysical Journal International, 166, 732-744, doi:10.1111/j.1365-246X.2006.03028.x.
+- Foti, S., Hollender, F., Garofalo, F., Albarello, D., Asten, M., Bard, P.-Y., Comina, C., Cornou, C., Cox, B., Di Giulio, G., Forbriger, T., Hayashi, K., Lunedei, E., Martin, A., Mercerat, D., Ohrnberger, M., Poggi, V., Renalier, F., Sicilia, D., and Socco, V., 2018, Guidelines for the good practice of surface wave analysis: a product of the InterPACIFIC project: Bulletin of Earthquake Engineering, 16, 2367-2420, doi:10.1007/s10518-017-0206-7.
 
 Every tool also takes the universal options (`gbpickpanel --help` lists them); `gbpickpanel --describe` emits this whole reference as json, `gb doc pickpanel` prints it.

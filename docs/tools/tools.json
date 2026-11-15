@@ -2216,8 +2216,8 @@
   {
    "name": "pickpanel",
    "binary": "gbpickpanel",
-   "summary": "A dispersion curve from a panel: the guided maximum per frequency.",
-   "description": "The guided-maximum picker of MASW practice, made automatic by a\ncorridor (docs/specs/surface-wave-v1.md sect. 3). The input is a\npanel from dispersion, frequency on axis 1 and phase velocity on\naxis 2; every index beyond is another panel, picked on its own.\nThe curve starts at f0=, by default the frequency of the panel's\nlargest value, where the pick is the velocity of the maximum\nwithin vmin= to vmax= (default the whole axis). It then walks\noutward in both directions, and at each bin picks the maximum\nwithin corr= times the previous pick on either side of it, a\nfraction; the first bin on each side whose pick falls below\nqmin=, a fraction of the panel's largest value, ends the curve\nthere, and the seed itself must clear it. Note what that\nfraction is of: the panel's own maximum, so the floor scales\ndown with a weak panel instead of catching it. Under norm=y the\npanel is a coherence in [0, 1] whose noise floor is 1/sqrt(m) for\nthe m traces live at a frequency (dispersion writes the fewest as\ndispersion_live=), so check that qmin= times the panel maximum lands\ncomfortably above that floor; where it does not, the curve can\nfollow noise while appearing to be guarded. Outside the curve the\noutput is zero. qout= writes the panel value at every pick, the\ncurve's quality. Axis 1 of the output is the panel's frequency\naxis, one velocity per bin; the panel axes beyond 2 follow. This\nis not a path search and claims no optimality, and it is the\nonly picker here because it is the one with a published anchor,\nnot because pickers were compared and this one won: a path\nsearch would do better at mode jumps, at crossing modes, and\nwherever the panel is weak enough that the maximum wanders.\nRead the curve with that in mind, and check it against the\npanel it came from. The whole input is held in memory. Float\ndata only; run dd first for anything else.\n",
+   "summary": "A dispersion curve from a panel: the guided maximum, or a tracked ridge.",
+   "description": "A dispersion curve from a panel, by one of two pickers. The input is\na panel from dispersion, frequency on axis 1 and phase velocity on\naxis 2; every index beyond is another panel, picked on its own. The\nsearch is held to vmin= to vmax= (default the whole axis). Outside\nthe curve the output is zero; qout= writes the panel value at every\npick. Axis 1 of the output is the panel's frequency axis, one\nvelocity per bin; the panel axes beyond 2 follow.\n\nmethod=guided (the default) is the guided maximum of MASW practice,\nmade automatic by a corridor (docs/specs/surface-wave-v1.md sect.\n3). The curve starts at f0=, by default the frequency of the panel's\nlargest value, at the velocity of the maximum there. It walks\noutward both ways, at each bin picking the maximum within corr=\ntimes the previous pick on either side; the first bin on a side\nwhose pick falls below qmin=, a fraction of the panel's largest\nvalue, ends the curve there, and the seed must clear it. Under\nnorm=y the panel is a coherence whose noise floor is 1/sqrt(m) for\nthe m traces live at a frequency (dispersion writes the fewest as\ndispersion_live=), so check that qmin= times the panel maximum lands\nabove that floor, or the curve can follow noise while appearing\nguarded.\n\nmethod=ridge is the maintainer's continuity-tracked ridge, a path\nsearch (docs/specs/panel-ridge-v1.md, ADR 0073). Its states are each\nbin's local maxima at least edge= samples from the axis ends, at\nleast cfac= times the bin's median, of prominence at least prom=\ntimes their value and of half-width at half height at most hwmax=\ntimes their velocity. A Viterbi path from the strongest state (in\nthe bin of f0= when given) maximises the sum of each state's value\nover its bin's maximum less bias=, less lam= times (d ln c)^2 per\nstep and gpen= per bin bridged; a step never exceeds dlmax= in |d ln\nc| per bin, and a link may bridge up to ngap= bins. Outward from the\nseed the ridge ends where its value stays below bfac= times the\nbin's median, or below bmin=, for more than ngap= bins; a bridged\nbin takes the velocity interpolated in ln c. ridge=2 writes the\nsecond ridge, seeded at the strongest state outside the bins of the\nfirst. hwout= writes the half-width at half height at every pick,\nthe panel's resolution there and not an error; gapout= is 1 at a\nbridged bin.\n\nNeither picker claims optimality, and they have not been compared\nwith each other (ADR 0055 note 1): read the curve against the panel\nit came from. The whole input is held in memory. Float data\nonly; run dd first for anything else.\n",
    "params": [
     {
      "name": "f0",
@@ -2241,6 +2241,66 @@
     },
     {
      "name": "qout",
+     "type": "string"
+    },
+    {
+     "name": "method",
+     "type": "enum"
+    },
+    {
+     "name": "lam",
+     "type": "float"
+    },
+    {
+     "name": "dlmax",
+     "type": "float"
+    },
+    {
+     "name": "ngap",
+     "type": "int"
+    },
+    {
+     "name": "gpen",
+     "type": "float"
+    },
+    {
+     "name": "bias",
+     "type": "float"
+    },
+    {
+     "name": "bfac",
+     "type": "float"
+    },
+    {
+     "name": "bmin",
+     "type": "float"
+    },
+    {
+     "name": "cfac",
+     "type": "float"
+    },
+    {
+     "name": "prom",
+     "type": "float"
+    },
+    {
+     "name": "edge",
+     "type": "int"
+    },
+    {
+     "name": "hwmax",
+     "type": "float"
+    },
+    {
+     "name": "ridge",
+     "type": "int"
+    },
+    {
+     "name": "hwout",
+     "type": "string"
+    },
+    {
+     "name": "gapout",
      "type": "string"
     }
    ],

@@ -6897,6 +6897,244 @@ def test_pickheatmap(build, work):
     check('pickheatmap H14 a refusal leaves nothing behind', not (work / 'hm_refused.rsf').exists())
 
 
+## ---- pickpanel method=ridge ------------------------------------------
+## the continuity-tracked ridge of the Kilauea review (docs/specs/
+## panel-ridge-v1.md). The reference is sect. 3 of the spec in numpy:
+## the states, the Viterbi each way from the seed, the ends, and the
+## bridged bins in ln c.
+
+RG_DEF = dict(lam=6.0, dlmax=0.2, bfac=3.0, bmin=0.02, ngap=2, gpen=0.3, bias=0.5, cfac=3.0,
+              prom=0.05, edge=3, hwmax=0.9)
+
+
+def rg_half_width(row, i, cax):
+    half = row >= 0.5 * row[i]
+    lo = hi = i
+    while lo > 0 and half[lo - 1]:
+        lo -= 1
+    while hi < len(row) - 1 and half[hi + 1]:
+        hi += 1
+    return 0.5 * abs(cax[lo] - cax[hi])
+
+
+def rg_states(row, cax, P, lo, hi):
+    '''the states of one bin, ascending (spec sect. 3 item 1)'''
+    bg = np.median(row)
+    out = []
+    for i in range(1, len(row) - 1):
+        if not (row[i] >= row[i - 1] and row[i] >= row[i + 1] and row[i] > 0):
+            continue
+        if i < P['edge'] or i > len(row) - 1 - P['edge'] or i < lo or i > hi:
+            continue
+        if row[i] < P['cfac'] * bg:
+            continue
+        a = b = i
+        while a > 0 and row[a - 1] <= row[a]:
+            a -= 1
+        while b < len(row) - 1 and row[b + 1] <= row[b]:
+            b += 1
+        if row[i] - max(row[a], row[b]) < P['prom'] * row[i]:
+            continue
+        if rg_half_width(row, i, cax) > P['hwmax'] * cax[i]:
+            continue
+        out.append(i)
+    return out
+
+
+def rg_grow(Bn, lc, st, k0, i0, ks, P):
+    '''the Viterbi from (k0, i0) through the bins ks; the best end walked back'''
+    rows = [k0] + list(ks)
+    S, back = {k0: {i0: 0.0}}, {k0: {i0: None}}
+    kend, jend, sbest = k0, i0, 0.0
+    for n, k in enumerate(rows[1:], start=1):
+        S[k], back[k] = {}, {}
+        for j in st[k]:
+            best, bp = -np.inf, None
+            for g in range(1, P['ngap'] + 2):
+                if n - g < 0:
+                    break
+                kp = rows[n - g]
+                for p_, sp in S[kp].items():
+                    dl = abs(lc[j] - lc[p_])
+                    if dl > P['dlmax'] * g:
+                        continue
+                    v = sp - P['lam'] * dl * dl / g - P['gpen'] * (g - 1)
+                    if v > best:
+                        best, bp = v, (kp, p_)
+            if bp is not None:
+                S[k][j] = best + Bn[k, j] - P['bias']
+                back[k][j] = bp
+                if S[k][j] > sbest:
+                    kend, jend, sbest = k, j, S[k][j]
+    path, k, j = {}, kend, jend
+    while True:
+        path[k] = j
+        if back[k][j] is None:
+            return path
+        k, j = back[k][j]
+
+
+def rg_reference(B, cax, P, lo=0, hi=None, excl=None, kseed=None):
+    '''one ridge of a panel B (bins by velocities); None when there is none'''
+    nk, nv = B.shape
+    hi = nv - 1 if hi is None else hi
+    lc = np.log(np.where(cax > 0, cax, 1.0))
+    Bn = B / np.maximum(B.max(axis=1, keepdims=True), 1e-30)
+    st = [[] if (excl is not None and excl[k]) else rg_states(B[k], cax, P, lo, hi)
+          for k in range(nk)]
+    best = (-1.0, -1, -1)
+    for k in range(nk):
+        if kseed is not None and k != kseed:
+            continue
+        for i in st[k]:
+            if B[k, i] > best[0]:
+                best = (B[k, i], k, i)
+    if best[1] < 0:
+        return None
+    k0, i0 = best[1], best[2]
+    thr = np.maximum(P['bfac'] * np.median(B, axis=1), P['bmin'])
+    path = rg_grow(Bn, lc, st, k0, i0, range(k0 + 1, nk), P)
+    path.update(rg_grow(Bn, lc, st, k0, i0, range(k0 - 1, -1, -1), P))
+    ok = np.zeros(nk, bool)
+    ok[k0] = True
+    for ks in (range(k0 + 1, nk), range(k0 - 1, -1, -1)):
+        run, last = 0, k0
+        for k in ks:
+            if k in path and B[k, path[k]] >= thr[k]:
+                run, last = 0, k
+            else:
+                run += 1
+                if run > P['ngap']:
+                    break
+        ok[min(last, k0):max(last, k0) + 1] = True
+    kp = np.array(sorted(k for k in path if ok[k]))
+    cp = np.array([cax[path[k]] for k in kp])
+    out = {x: np.zeros(nk) for x in ('c', 'b', 'hw', 'gap')}
+    for k in range(nk):
+        if not ok[k]:
+            continue
+        if k in path:
+            i = path[k]
+            out['c'][k] = cax[i]
+            out['gap'][k] = 0.0 if B[k, i] >= thr[k] else 1.0
+        else:
+            out['c'][k] = np.exp(np.interp(k, kp, np.log(cp)))
+            i = int(np.argmin(np.abs(cax - out['c'][k])))
+            out['gap'][k] = 1.0
+        out['b'][k] = B[k, i]
+        out['hw'][k] = rg_half_width(B[k], i, cax)
+    out['ok'] = ok
+    return out
+
+
+def rg_panel(seed, noise, nk=45, f0=0.3, df=0.05, c0=200.0, dc=10.0, nv=281, two=False):
+    '''a fundamental 700 + 600 exp(-1.5 f) m/s of width 8 per cent, with
+    a mode 1.6 times faster above 1 Hz, weaker at the band's ends; or
+    (two=True) the fundamental below 1.2 Hz and a mode 2.2 times faster
+    above 1.4 Hz, which no step under dlmax= joins to it'''
+    rng = np.random.default_rng(seed)
+    f = f0 + df * np.arange(nk)
+    c = c0 + dc * np.arange(nv)
+    cf = 700 + 600 * np.exp(-1.5 * f)
+    if two:
+        B = np.exp(-((c[None, :] - cf[:, None]) / (0.08 * cf[:, None])) ** 2) * (f[:, None] < 1.2)
+        c2 = 2.2 * cf
+        B = B + 0.8 * np.exp(-((c[None, :] - c2[:, None]) / (0.06 * c2[:, None])) ** 2) * \
+            (f[:, None] > 1.4)
+    else:
+        B = np.exp(-((c[None, :] - cf[:, None]) / (0.08 * cf[:, None])) ** 2)
+        c2 = 1.6 * cf
+        B = B + 0.6 * np.exp(-((c[None, :] - c2[:, None]) / (0.06 * c2[:, None])) ** 2) * \
+            (f[:, None] > 1.0)
+        B = B * (0.3 + 0.7 * np.exp(-((f - 1.2) / 0.8) ** 2))[:, None]
+    B = B + noise * rng.random(B.shape)
+    return f, c, B.astype('=f4')
+
+
+def rg_run(build, work, tag, f, c, B, *args):
+    '''one run on a panel; (process, dict of curve, q, hw, gap)'''
+    pin = work / f'rg_{tag}_panel.rsf'
+    write_input(pin, B.T, [rsf.Axis(len(f), float(f[1] - f[0]), float(f[0]), None, None),
+                           rsf.Axis(len(c), float(c[1] - c[0]), float(c[0]), None, None)])
+    outs = {k: work / f'rg_{tag}_{k}.rsf' for k in ('c', 'q', 'hw', 'gap')}
+    p = run(build, 'pickpanel', *args, f'qout={outs["q"]}', f'hwout={outs["hw"]}',
+            f'gapout={outs["gap"]}', pin, out=outs['c'])
+    if p.returncode != 0:
+        return p, None
+    return p, {k: read_output(v).ravel() for k, v in outs.items()}
+
+
+def test_pickpanel_ridge(build, work):
+    P = dict(RG_DEF)
+
+    ## R1: the ridge against the reference on six panels of rising noise
+    worst = {'c': 0.0, 'q': 0.0, 'hw': 0.0, 'gap': 0.0}
+    rows = []
+    for seed in range(6):
+        f, c, B = rg_panel(seed, 0.02 + 0.03 * seed)
+        want = rg_reference(B.astype('=f8'), c, P)
+        p, got = rg_run(build, work, f'r1_{seed}', f, c, B, 'method=ridge')
+        if got is None or want is None:
+            check(f'pickpanel R1 panel {seed} runs and has a ridge', False, p.stderr)
+            continue
+        for k, w in (('c', want['c']), ('q', want['b']), ('hw', want['hw']), ('gap', want['gap'])):
+            worst[k] = max(worst[k], float(np.max(np.abs(got[k] - w))))
+        rows.append(int(want['ok'].sum()))
+    check('pickpanel R1 method=ridge is the reference on six panels',
+          worst['c'] < 1e-3 and worst['q'] < 1e-6 and worst['hw'] < 1e-3 and worst['gap'] == 0,
+          f'{worst}, rows {rows}')
+
+    ## R2, R3: the second ridge outside the bins of the first, and f0=
+    ## seeding the first in the second's band
+    f, c, B = rg_panel(1, 0.03, two=True)
+    r1 = rg_reference(B.astype('=f8'), c, P)
+    r2 = rg_reference(B.astype('=f8'), c, P, excl=r1['ok'])
+    p, g2 = rg_run(build, work, 'r2', f, c, B, 'method=ridge', 'ridge=2')
+    check('pickpanel R2 ridge=2 is the reference\'s second ridge, above 1.4 Hz',
+          g2 is not None and r2 is not None and np.allclose(g2['c'], r2['c'], atol=1e-3) and
+          np.all(f[g2['c'] > 0] > 1.35) and np.sum(g2['c'] > 0) >= 15, p.stderr)
+    p, g1 = rg_run(build, work, 'r3', f, c, B, 'method=ridge')
+    p, gf = rg_run(build, work, 'r3f', f, c, B, 'method=ridge', 'f0=2.0')
+    check('pickpanel R3 the first ridge is the stronger mode, and f0= seeds it in the other',
+          g1 is not None and gf is not None and np.allclose(g1['c'], r1['c'], atol=1e-3) and
+          np.all(f[g1['c'] > 0] < 1.25) and np.allclose(gf['c'], g2['c'], atol=1e-3), p.stderr)
+
+    ## R4: a ridge at 1000 m/s of half-width w sqrt(ln 2): every bin within
+    ## a sample, hwout= within a sample, and the bytes repeat
+    nk, nv = 30, 201
+    f = 0.5 + 0.05 * np.arange(nk)
+    c = 200.0 + 10.0 * np.arange(nv)
+    w = 120.0
+    B = (np.exp(-((c[None, :] - 1000.0) / w) ** 2) +
+         0.02 * np.random.default_rng(7).random((nk, nv))).astype('=f4')
+    p, g = rg_run(build, work, 'r4', f, c, B, 'method=ridge')
+    p2, gg = rg_run(build, work, 'r4b', f, c, B, 'method=ridge')
+    check('pickpanel R4 a ridge at 1000 m/s is picked at every bin within a sample',
+          g is not None and np.all(np.abs(g['c'] - 1000.0) <= 10.0), p.stderr)
+    check('pickpanel R4 hwout= is the half-width at half height within a sample',
+          g is not None and np.all(np.abs(g['hw'] - w * np.sqrt(np.log(2.0))) <= 10.0),
+          str(g['hw'][:4] if g is not None else None))
+    check('pickpanel R4 the bytes repeat', g is not None and gg is not None and
+          all(np.array_equal(g[k], gg[k]) for k in g))
+
+    ## R5: a panel of noise alone has no ridge, said on stderr
+    B = (0.02 * np.random.default_rng(3).random((nk, nv))).astype('=f4')
+    p, g = rg_run(build, work, 'r5', f, c, B, 'method=ridge')
+    check('pickpanel R5 noise alone holds no ridge, and stderr says so',
+          g is not None and np.all(g['c'] == 0) and 'no ridge' in p.stderr, p.stderr)
+
+    ## R6: the refusals
+    pin = work / 'rg_r4_panel.rsf'
+    for args, msg in ((['method=ridge', 'corr=0.1'], 'belong to method=guided'),
+                      (['lam=3'], 'belongs to method=ridge'),
+                      (['method=ridge', 'ridge=3'], 'ridge= is 1'),
+                      (['method=ridge', 'dlmax=0'], 'must be positive'),
+                      (['method=path'], 'method')):
+        p = run(build, 'pickpanel', *args, pin, out=work / 'rg_refused.rsf')
+        check(f'pickpanel R6 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
+    check('pickpanel R6 a refusal leaves nothing behind', not (work / 'rg_refused.rsf').exists())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -6971,6 +7209,7 @@ def main():
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)
+        test_pickpanel_ridge(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

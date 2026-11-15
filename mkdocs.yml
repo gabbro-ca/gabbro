@@ -44,6 +44,7 @@ exclude_docs: |
   specs/source-location-v1.md
   specs/ftan-eikonal-v1.md
   specs/crossing-heatmap-v1.md
+  specs/panel-ridge-v1.md
   theme/overrides/
 
 hooks:
