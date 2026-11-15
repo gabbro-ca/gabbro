@@ -2615,6 +2615,16 @@ check "ftan reads a pulse on the negative lags with an asymmetry of -1" \
 check "ftan refuses a missing band" "1" \
     "$("$GB"spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | "$GB"ftan recs="$WORK/ft_recs.rsf" vmin=500 vmax=2000 out="$WORK/ft_group.rsf" > /dev/null 2>&1; echo $?)"
 
+# ---- eikonal --------------------------------------------------------
+# a volume of zeros holds no trace: no pick, and a map of zeros on the
+# grid asked for, its cell centres on axes 1 and 2.
+"$GB"spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > "$WORK/ek_recs.rsf"
+check "eikonal maps nothing from a volume of zeros" \
+    "   0:             0            0            0            0" \
+    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | "$GB"eikonal recs="$WORK/ek_recs.rsf" fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out="$WORK/ek_map.rsf" 2>/dev/null && "$GB"disfil "$WORK/ek_map.rsf")"
+check "eikonal refuses a missing grid" "1" \
+    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 | "$GB"eikonal recs="$WORK/ek_recs.rsf" fmin=2 fmax=2 vmin=500 vmax=2000 out="$WORK/ek_map.rsf" > /dev/null 2>&1; echo $?)"
+
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
 # without python.

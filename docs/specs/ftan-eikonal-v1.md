@@ -1,17 +1,16 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-15 12:40 MST
+Updated 2026-11-15 13:20 MST
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
 that now"), after it listed the pickers of the 2023 Kilauea work.
-This revision specifies the measurement both tools share (sect. 3)
-and the pair tool `ftan` (sect. 4); the `eikonal` tool follows in
-its own change and adds sect. 5. The spec lands in the same draft
-pull request as the tool it specifies, as `source-location-v1.md`
-did, so the approval ADR 0068 asks for before code is given in the
-maintainer's review of that request; sect. 9 lists what the review
-rules on.
+It specifies the measurement both tools share (sect. 3), the pair
+tool `ftan` (sect. 4) and the map tool `eikonal` (sect. 5), each
+landing in its own draft pull request with this spec, as
+`source-location-v1.md` did, so the approval ADR 0068 asks for
+before code is given in the maintainer's review of those requests;
+sect. 9 lists what the review rules on.
 
 ## 1. Two tools, and where they land
 
@@ -184,19 +183,104 @@ This section pins what `ftan` does with sect. 3, after
    a progress line on a terminal, a line per master under
    `verbose=`.
 
-## 5. The eikonal tool
+## 5. The eikonal tool, pinned
 
-Added with that tool.
+This section pins what `eikonal` does with sect. 3, after
+`Meikonal_ant.c` and `METHODS.md` sect. 7.
+
+**Interface.** The volume, `recs=`, `ref=`, `block=` and the
+measurement's parameters as `ftan` takes them (sect. 2), and
+`nx=`, `ny=` (must be given), `dx=`, `dy=`, `ox=`, `oy=` with
+`raytomo`'s defaults (the stations' box over $n_x - 2$ and $n_y - 2$
+cells, one cell of margin), `radius=800`, `nfit=6`, `tres=0.25`,
+`nmin=10`, `cov=0.5`, `vwin=0`, `srcmode=virtual` with `xsrc=`,
+`ysrc=`, `az=`, `sign=1`, `cone=0`, `msub=1`, `moff=0`, `master=`.
+Output: $x$ on axis 1 and $y$ on axis 2 at the cell centres,
+frequency on axis 3, `raytomo`'s layout: the phase velocity, and
+`groupout=`, `scatterout=`, `groupscatterout=`, `hitsout=`,
+`anisout=`, `fastout=`, `groupanisout=`, `groupfastout=`; with
+`master=`, `timesout=`: $n_1$ = stations, $n_2$ = frequency,
+$n_3 = 4$ (group time, phase time, phase time after the continuity,
+the velocity of the station's phase fit), zero where none.
+
+1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} =
+   \texttt{moff}$, or the one `master=`, in index order.
+2. **Per band**, $c_r$ = `ref=` at $f_k$, or 1000 m/s without it;
+   $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
+   \texttt{stackwl}\,\lambda)$; the model time $t^{mod}_i = r_i/c_r$
+   in virtual mode, $\sigma (d_m - d_i)/c_r$ in the source-aware
+   modes, $d$ the distance from (`xsrc`, `ysrc`) (`point`) or the
+   coordinate along `az=` (`plane`), $\sigma$ = `sign`, 1 for
+   `xcorr`'s lag convention.
+3. **The picks.** At every station $i \neq m$ farther than 1 m, with
+   a trace, inside `cone=` when it is set (the half-angle about the
+   line from $m$ through (`xsrc`, `ysrc`), either way along it): in
+   virtual mode, skipped when $r_i f_k / c_r < n_{wl}$; the stack of
+   sect. 3 item 4 with $r_{nb} = n_{wl}\lambda/2$; the pick of
+   sect. 3 item 5 in the window $[r/v_{max}, r/v_{min}]$ with
+   $t_{ref} = r/c_r$, or without `ref=` the first pick's group time
+   times `ucr`; with `vwin=` $w$, the window is
+   $[r/(c_r(1+w)), r/(c_r(1-w))]$, widened about its centre to one
+   period when narrower, and $t_p \le 0$ is rejected. In the
+   source-aware modes the whole two-sided trace is used (muted about
+   zero lag, one band signal, the weight of its energy, no side
+   rule); a station with $|t^{mod}_i| f_k < 1/2$ is skipped;
+   $r_{nb} = 0$; the window is $t^{mod}_i \pm (|t^{mod}_i|/2 +
+   2/f_k)$, clipped to $\pm(r_i/v_{min} + 1/f_k)$; $t_{ref} =
+   t^{mod}_i$; the times are signed lags.
+4. **The reference slowness** $s_{ref} = 1/c_r$, or without `ref=`
+   the upper median of `ucr` $t_g/r$ over the source's picks; with
+   fewer than three picks the band adds nothing for this source.
+5. **Continuity.** In order of distance from $m$ (ties by index),
+   each station with a phase time and at least two nearer stations
+   with one within `radius=` moves its time by whole cycles to the
+   value nearest the mean of their reduced times
+   $t_p - t^{mod}$ plus its own $t^{mod}$, with
+   $t^{mod} = r\,s_{ref}$ in virtual mode and as in item 2
+   otherwise.
+6. **Gradients.** For the phase and then the group times, at every
+   station with a time: the plane $t = a + g_x x + g_y y$ by least
+   squares through it and its neighbours within `radius=` with a
+   time, the source excluded, at least `nfit` of them; rejected when
+   the points lie on a line (the determinant of their centred
+   covariance at most $10^{-6}$ times the product of its diagonal),
+   when the rms residual exceeds `tres` (twice it for group times),
+   or when $s = |g|$ lies outside $[1/v_{max}, 1/v_{min}]$. With
+   `cone=`, the slope of $t$ against the distance along the cone's
+   axis instead, rejected when the points spread less than 100 m
+   along it. $\psi = \operatorname{atan2}(g_y, g_x)$.
+7. **Sums.** The station's cell (`floor` of its offset from
+   `ox`, `oy` over `dx`, `dy`; none outside the grid) adds $1$,
+   $\cos 2\psi$, $\sin 2\psi$, $s$, $s\cos 2\psi$, $s\sin 2\psi$,
+   $\cos^2 2\psi$, $\sin^2 2\psi$, $\cos 2\psi \sin 2\psi$, $s^2$,
+   in station order; the phase fits also mark which of eight 45
+   degree sectors of $\psi$ over the full circle they fall in.
+8. **Per cell and band** with $n \ge$ `nmin` sources: $s_0$ the mean
+   slowness and the scatter $\sqrt{\langle s^2\rangle - s_0^2}/s_0$;
+   when at least $\lceil 8\,\mathrm{cov}\rceil$ sectors are marked
+   (the phase's marks serve both maps) and the $3 \times 3$ normal
+   system of $s = s_0 + \alpha\cos 2\psi + \beta\sin 2\psi$ has a
+   determinant above $10^{-12} n^3$, its solution by Cramer's rule
+   replaces $s_0$, and gives the anisotropy
+   $\sqrt{\alpha^2 + \beta^2}/s_0$ and the fast azimuth
+   $\operatorname{atan2}(\beta, \alpha)/2 + 90$ degrees. The
+   velocity is $1/s_0$; a cell whose $s_0 \le 0$ stays zero.
+9. **Order and threads.** The sources run in sequence, a master's
+   slab at a time; within one, the spectra, bands, stacks, picks and
+   fits run in parallel over stations, each writing its own
+   station's result, and the sums are taken afterwards in station
+   order, so the bytes do not depend on the thread count.
 
 ## 6. Out of scope, on purpose
 
 The near-field anchor (`METHODS.md` sect. 8, the reference curve
 and the calibration of $\phi_0$ from pairs shorter than a
 wavelength), which is a `pickdisp` and `pickpanel` question; the
-diagnostics of sect. 9 there; the source-aware modes of
-`Meikonal_ant.c` until the eikonal change; a GPU backend, which the
-cost does not yet ask for (the Kilauea ZZ cube's 1812 stations ran
-on CPU).
+diagnostics of sect. 9 there; the passes of sect. 7.2 (s1, s2, hi)
+and their table, which are runs of the tool and not the tool; the
+Helmholtz amplitude term, which the program leaves out too; a GPU
+backend, which the cost does not yet ask for (the Kilauea ZZ cube's
+1812 stations ran on CPU).
 
 ## 7. Verification, the plan this spec is
 
@@ -246,6 +330,77 @@ Numpy constructions and synthetics with known velocities
   than a wavelength within 3 percent of the near-field anchor once
   $\phi_0$ is calibrated). Not yet run; real data holds the veto.
 
+`test_eikonal` holds sect. 5:
+
+- **E1, the numpy evaluation**: 49 stations, a noisy symmetric
+  arrival at $r/1000$, two bands; with `ref=` and a 300 m stack, and
+  with neither: the cells mapped are numpy's and all nine maps equal
+  numpy's to `rtol=1e-4`; the same bytes at one and three threads.
+- **E2, a homogeneous medium** (item 3): 100 stations 200 m apart,
+  symmetric arrivals at $r/c$, 4 Hz, `radius=300`. A plane fitted
+  over a curved front averages its normals, so the map reads fast by
+  about $R^2/8r^2$ near each source: every cell lies between 1000
+  and 1030 m/s, phase and group, as the methods' cube A read 1017 to
+  1027 outside its disk; the anisotropy's median is below 1 percent
+  and its largest value below 2.5.
+- **E3, continuity** (item 4): a reference 20 percent fast puts 55
+  of 74 stations a whole cycle off at 4 Hz; from a source inside the
+  array with `radius=400`, the continuity brings every one within
+  0.05 cycle of $r/c$. From a corner of the same jittered grid some
+  stations have fewer than two nearer neighbours and keep their
+  cycle, and the error then runs along the edge (9 of 71 stations
+  from station 44 at `radius=300`).
+- **E4, one real source** (item 7, cube B in small): a source 5 km
+  north, every arrival at $(d_m - d_r)/c$, noise half the amplitude:
+  `srcmode=point` maps every cell within 2 percent (observed 1.2);
+  `sign=-1` keeps half the picks and scatters by up to 47 percent;
+  the virtual model scatters by up to 7 percent.
+- **E5, the refusals**: a missing grid, `vwin=` without `ref=`,
+  `cone=` under `srcmode=plane`, `srcmode=point` without `xsrc=`,
+  and `timesout=` without `master=`.
+- **E6, the methods' cubes at full size** (item 7), run once and not
+  in the suite (it takes minutes on two cores): 400 random stations
+  in a 6 km box, a 900 m/s disk of 1 km radius in 1000 m/s, a 2 Hz
+  pulse of 0.5 s width, noise of half its amplitude, five bands 1.2
+  to 2.8 Hz, `radius=800`, `stackr=800`. The numbers are in sect.
+  7.1.
+- **E7, real data**: the Kilauea ZZ cube, against the program's maps
+  and `METHODS.md` sect. 11 item 5. Not yet run; real data holds the
+  veto.
+
+### 7.1 The methods' cubes at full size
+
+This subsection records E6, run once on 2026-11-15 on two cores
+(about 110 s a run) by `tests/tools/eikonal_cubes.py`, with the
+synthetics of `METHODS.md` sect. 11 item 7 built from its text: 400 stations uniform in a 6 km box
+(seed 2026), a 900 m/s disk of 1 km radius at its centre in a
+1000 m/s medium, straight-ray times through it, a 2 Hz carrier under
+a gaussian envelope of 0.5 s standard deviation, white noise of half
+its amplitude, 0.05 s sampling, five bands from 1.2 to 2.8 Hz,
+`radius=800`, `stackr=800`, `vmin=700`, `vmax=2500`, and a 12 by 12
+grid of 500 m cells. The values are medians over the 12 cells whose
+centres lie inside the disk and the 103 more than 500 m outside it,
+the ranges over the five bands:
+
+| cube, model | disk (m/s) | outside (m/s) | a reference 10 percent fast moves the map by | the methods |
+|---|---|---|---|---|
+| A, virtual | 948 to 958 | 1014 to 1022 | 0.3 to 1.9 percent | disk 935, outside 1017 to 1027, at most 1 percent |
+| B, point | 917 to 920 at 1.6 to 2.4 Hz; 940 at 1.2 and 2.8 Hz | 993 to 1003; 979 at 1.2 Hz | 0.6 to 1.0 percent at 1.6 to 2.4 Hz; 3.2 and 5.8 at the edges | disk 918 to 929, outside 987 to 1015, 1 percent |
+| B, virtual | 969 to 1028 | 990 to 1023 | 5.1 to 8.3 percent | disk 976 to 1077, 7 to 8 percent |
+
+We note three agreements. First, the virtual model maps cube A
+about 2 percent fast outside the disk, as the methods' run did.
+Second, the point model maps cube B as well as the virtual model
+maps cube A, and a 10 percent shift of the reference moves it by
+about 1 percent in the inner bands. Third, the virtual model on
+cube B does not find the disk and follows the reference by 5 to 8
+percent. The disk of cube A reads slower in the methods' run (935)
+than here; the medians here take 500 m cells whose edges reach past
+the disk, which the 800 m fit also smooths, and the methods do not
+say how their disk value was taken. The edge bands depart most; this
+pulse puts them 2.5 standard deviations from its spectral peak, and
+the methods' "0.5 s width" may name another measure of the pulse.
+
 ## 8. Provenance
 
     Provenance: original work.
@@ -259,11 +414,26 @@ Numpy constructions and synthetics with known velocities
                 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.
 
 `ftan_core.h` carries the first two parts with `ftan_core.h` named.
+`eikonal`'s header reads
+
+    Provenance: original work.
+    Algorithm:  after Girard (2026), Kilauea_ambient NEW_CODES
+                Meikonal_ant.c, a maintainer's program; eikonal
+                tomography after Lin, Ritzwoller and Snieder (2009),
+                Geophysical Journal International 177(3):1091-1110,
+                doi:10.1111/j.1365-246X.2009.04105.x; the arrival
+                times by frequency-time analysis after Dziewonski, Bloch
+                and Landisman (1969), Bulletin of the Seismological
+                Society of America 59(1):427-444,
+                doi:10.1785/BSSA0590010427.
+
+and it includes `tools/ftan/ftan_core.h`, whose full-trace mode
+serves its source-aware modes.
 The programs are the maintainer's own (`docs/design/cwp-cteam-audit.md`,
 the Kilauea_ambient section, verdict A under rule 4); they use the
 Madagascar API for their files and nothing else, and the tool
-replaces those calls with libgb's. `METHODS.md`, `Mftan_disp.c` and
-`ftan_core.h` were read in full.
+replaces those calls with libgb's. `METHODS.md`, `Mftan_disp.c`,
+`Meikonal_ant.c` and `ftan_core.h` were read in full.
 
 ## 9. Decisions taken here, and what is flagged
 
@@ -302,4 +472,39 @@ replaces those calls with libgb's. `METHODS.md`, `Mftan_disp.c` and
   `stackwl=` (the same with underscores), `margout=` (`nmarg=`),
   `nstkout=` (`nstk=`), the `*out=` side outputs, and `pairout=`
   for the program's `pairs=` and `geom_out=`; coordinates in metres,
-  as `xcorr` takes them, with no `gunit=`.
+  as `xcorr` takes them, with no `gunit=`. In `eikonal`: `groupout=`,
+  `scatterout=`, `groupscatterout=`, `hitsout=`, `anisout=`,
+  `fastout=`, `groupanisout=`, `groupfastout=` for `grp=`,
+  `out_std=`, `grp_std=`, `hits=`, `aamp=`, `adir=`, `gaamp=`,
+  `gadir=`; `master=` and `timesout=` for the debugging `src=` and
+  `tsurf=`, zero where the program wrote $-1$ or $-10^{30}$.
+- **D9, the lag sign of the source-aware modes.** `sign=` with
+  `srclocate`'s meaning (source-location-v1 sect. 3 item 5): 1 is
+  `xcorr`'s convention. The program's `lagsign=` was "the sign of
+  the lag of a later arrival at the receiver", default 1, set on the
+  Kilauea cube by running both; under `xcorr`'s convention a later
+  arrival at the receiver has a negative lag, so `sign=1` is the
+  program's `lagsign=-1`.
+- **D10, sums in station order.** The program ran its sources in
+  parallel into per-thread sums and added them at the end, so its
+  bytes moved with the schedule; the tool runs the sources in
+  sequence and their stations in parallel (sect. 5 item 9).
+- **D11, the grid.** `raytomo`'s parameters and defaults, so the two
+  maps can be compared cell for cell; the program required `nx=`,
+  `ny=`, `ox=`, `oy=` and took 100 m cells. A station outside the
+  grid adds to no cell, as there, and stderr counts them.
+- **D12, no fit, no azimuth.** Where the 2-psi fit is not made the
+  anisotropy and the fast azimuth are zero; the program wrote an
+  azimuth of 90 degrees there, its formula at $\alpha = \beta = 0$.
+- **D13, refusals for what the program ignored**: `vwin=` without
+  `ref=` or outside virtual mode, `cone=` under `srcmode=plane`,
+  `timesout=` without `master=`, `nfit=` below 3.
+- **D14, the sectors.** Eight of 45 degrees over the full circle of
+  $\psi$, as the program's code and `METHODS.md` sect. 7 have them
+  (its header comment says 22.5); the group fit uses the phase's
+  marks, as there. Flagged: $\psi$ and $\psi + 180$ degrees are one
+  direction of the 2-psi term, so the coverage counts opposite
+  propagation twice; whether it should be taken on $2\psi$.
+- **D15, without `ref=`** the near field, the stack's radius and
+  moveout, and the source-aware model use 1000 m/s, as in the
+  program; stderr says so. Flagged with D7.

@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-15 12:44 MST
+Updated 2026-11-15 13:30 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -601,6 +601,7 @@ have their line here too.
 - `tools/disfil/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/dispersion/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
 - `tools/dix/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955).
+- `tools/eikonal/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES Meikonal_ant.c, a maintainer's program; eikonal tomography after Lin, Ritzwoller and Snieder (2009), Geophysical Journal International 177(3):1091-1110, doi:10.1111/j.1365-246X.2009.04105.x; the arrival times by frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427.`; its tool.toml cites Lin et al. (2009); Dziewonski et al. (1969).
 - `tools/envelope/`: its header reads `Provenance: original work`; its tool.toml cites Taner et al. (1979).
 - `tools/eventmask/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/fft1/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
@@ -800,3 +801,32 @@ have their line here too.
              pickdisp's pair order, one master read at a time, no
              trace for zeros and for samples that are not finite, and
              gabbro's parameter names.
+
+## 2026-11-15: the Kilauea eikonal tool
+
+### tools/eikonal/ (main.c), tools/ftan/ftan_core.h (the full-trace mode)
+- source:    the maintainer's program `Meikonal_ant.c`, the full-trace
+             routines of his `ftan_core.h` and sect. 7 and 11 of his
+             `METHODS.md`, all of `NEW_CODES/` in
+             github.com/aaronjgirard/Kilauea_ambient at `f868090`
+             (2026-10-06), his own as the ftan entry above records,
+             read in full; Lin, Ritzwoller and Snieder (2009), checked
+             on 2026-11-15 against the University of Colorado's
+             record of the paper; docs/specs/ftan-eikonal-v1.md
+- consulted: 2026-11-15
+- by:        aaronjgirard, through an agentic session
+- what:      every station a virtual source; the picks of each
+             source's stations on the receiver-side stack, with the
+             near field, the mode window and the source-aware models
+             (a point, a plane wave, the cone); the continuity on the
+             reduced time; the plane and line fits of the time
+             surfaces; the sums per cell, the 2-psi fit by Cramer's
+             rule, the sectors and the program's defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code:
+             the fits keep the original's statements under gabbro's
+             names; main.c is written new against libgb, with the
+             sources run in sequence and the sums taken in station
+             order. The departures are the spec's sect. 9, D9 to D15:
+             srclocate's lag sign, the sums in station order,
+             raytomo's grid, no azimuth without a fit, refusals for
+             what the program ignored, and gabbro's names.

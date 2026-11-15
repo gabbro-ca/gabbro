@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-15 12:46 MST.**
+**Updated 2026-11-15 13:30 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -2310,7 +2310,7 @@ row below had a verdict.
 | file | header | read | verdict | crossing as | owner |
 |---|---|---|---|---|---|
 | `SRCTEST/src_asym.py`, `src_locate.py`, `backproject.py` | python, no licence text, no Madagascar API; the README and `RESULTS.md` name the maintainer | in full, 2026-11-15 | **A, port** (rule 4) | `pairasym`, `srclocate`, `backproject` (docs/specs/source-location-v1.md) | maintainer's own |
-| `NEW_CODES/Mftan_disp.c`, `Meikonal_ant.c`, `ftan_core.h`, `METHODS.md` | "AUTHOR: Aaron J. Girard (Colorado School of Mines), September 2026"; `METHODS.md` is written as the implementation-independent description for gabbro | headers; `METHODS.md`; `Mftan_disp.c` and `ftan_core.h` in full, 2026-11-15, for `ftan` | **A, port** (rule 4) | `ftan` (docs/specs/ftan-eikonal-v1.md), `eikonal` | maintainer's own |
+| `NEW_CODES/Mftan_disp.c`, `Meikonal_ant.c`, `ftan_core.h`, `METHODS.md` | "AUTHOR: Aaron J. Girard (Colorado School of Mines), September 2026"; `METHODS.md` is written as the implementation-independent description for gabbro | headers; `METHODS.md`; `Mftan_disp.c`, `Meikonal_ant.c` and `ftan_core.h` in full, 2026-11-15 | **A, port** (rule 4) | `ftan` and `eikonal` (docs/specs/ftan-eikonal-v1.md) | maintainer's own |
 | `DELIVERABLES/src/Mheatmap_dispersion.c` | no author and no licence line | header only, until the statement below | **A, port** (rule 4, on the statement) | a heatmap picker | maintainer's own, by his statement |
 | `DELIVERABLES/src/Mbessel_disp.c` | "Author: generated for Madagascar project"; "kernel= / fold= generalisation: Aaron J. Girard, September 2026"; "License: GNU GPL v2 (Madagascar standard)" | header only, until the statement below | **A, port** (rule 4, on the statement), the GPL line flagged | the horizontal kernels of `pickdisp` | maintainer's own, by his statement |
 

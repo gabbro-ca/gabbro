@@ -36,6 +36,7 @@ int gb_tool_dip        (int argc, char **argv);
 int gb_tool_disfil     (int argc, char **argv);
 int gb_tool_dispersion (int argc, char **argv);
 int gb_tool_dix        (int argc, char **argv);
+int gb_tool_eikonal    (int argc, char **argv);
 int gb_tool_envelope   (int argc, char **argv);
 int gb_tool_eventmask  (int argc, char **argv);
 int gb_tool_fft1       (int argc, char **argv);

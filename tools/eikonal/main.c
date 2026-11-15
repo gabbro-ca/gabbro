@@ -1,0 +1,1082 @@
+/* the eikonal tool: Phase and group velocity maps by eikonal tomography of a correlation volume.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, November 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ * Algorithm:  after Girard (2026), Kilauea_ambient NEW_CODES
+ *             Meikonal_ant.c, a maintainer's program; eikonal
+ *             tomography after Lin, Ritzwoller and Snieder (2009),
+ *             Geophysical Journal International 177(3):1091-1110,
+ *             doi:10.1111/j.1365-246X.2009.04105.x; the arrival
+ *             times by frequency-time analysis after Dziewonski, Bloch
+ *             and Landisman (1969), Bulletin of the Seismological
+ *             Society of America 59(1):427-444,
+ *             doi:10.1785/BSSA0590010427.
+ */
+/* docs/specs/ftan-eikonal-v1.md sect. 5. Every station is a virtual
+ * source. Per source and band the arrival times at every other station
+ * are picked on the receiver-side stack (ftan_core.h), the phase times
+ * made continuous outward from the source on the reduced time, and the
+ * gradient of each time surface fitted over the stations within
+ * radius=; its magnitude is the local slowness in the source's
+ * propagation direction. The sums over sources give per cell the mean
+ * slowness, its scatter, and the 2-psi fit. The masters run in
+ * sequence, a slab of receivers at a time; their receivers run in
+ * parallel, and every sum is taken in station order, so the bytes do
+ * not depend on the thread count. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#include <unistd.h>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+#include "gb/file.h"
+#include "gbcli.h"
+#include "gbutil.h"
+#include "tools.h"
+
+#include "../ftan/ftan_core.h"
+
+#define PROG "eikonal"
+#define NACC 10              /* per cell and band: n, c, s, t, tc, ts, cc, ss, cs, tt */
+#define NONE (-1e30)         /* no pick: the lags of the source-aware modes are signed */
+
+/* the outputs after the phase velocity map: eight maps, then the times */
+enum { O_GROUP, O_SCAT, O_GSCAT, O_HITS, O_ANIS, O_FAST, O_GANIS, O_GFAST, NMAP,
+       O_TIMES = NMAP, NSIDE };
+
+static const char *const okey[NSIDE] = {
+    "groupout", "scatterout", "groupscatterout", "hitsout", "anisout", "fastout",
+    "groupanisout", "groupfastout", "timesout"
+};
+
+static int fail_msg(const char *msg)
+{
+    fprintf(stderr, PROG ": %s\n", msg);
+    return 1;
+}
+
+static double now_s(void)
+{
+    struct timespec ts;
+
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + 1e-9 * (double)ts.tv_nsec;
+}
+
+/* the sources done: a line each under verbose=, one updating line when
+ * stderr is a terminal, nothing otherwise (arraybeam's rule) */
+static void progress(int mode, int done, int total, double t0)
+{
+    double now, left;
+
+    if (mode == 0) return;
+    now  = now_s();
+    left = done > 0 ? (now - t0) * (double)(total - done) / (double)done : 0.0;
+    fprintf(stderr, "%s" PROG ": %d of %d sources, %.0f s elapsed, about %.0f s left%s%s",
+            mode == 2 ? "\r" : "", done, total, now - t0, left,
+            mode == 2 ? "      " : "", (mode == 2 && done < total) ? "" : "\n");
+    fflush(stderr);
+}
+
+/* the reference curve, np pairs (f, v), at f: linear between its points
+ * and its end values beyond them */
+static double ref_at(const float *crv, int np, double f)
+{
+    int k;
+
+    if (f <= crv[0]) return crv[1];
+    for (k = 1; k < np; k++) {
+        double f0 = crv[2 * (k - 1)], f1 = crv[2 * k];
+        double v0 = crv[2 * (k - 1) + 1], v1 = crv[2 * k + 1];
+
+        if (f <= f1) return v0 + (f - f0) / (f1 - f0) * (v1 - v0);
+    }
+    return crv[2 * (np - 1) + 1];
+}
+
+/* n floats, a short read refused */
+static int read_all(gb_file *f, float *buf, size_t n, gb_error *e)
+{
+    ssize_t got = gb_read_floats(f, buf, n, e);
+
+    if (got < 0) return -1;
+    if ((size_t)got < n) return gb_error_set(e, GB_E_IO, "the input ended early");
+    return 0;
+}
+
+/* past nslab slabs of n floats: a seek where the input can, reads into
+ * buf where it cannot (a pipe) */
+static int skip_slabs(gb_file *f, int nslab, float *buf, size_t n, gb_error *e)
+{
+    gb_error es;
+    int      q;
+
+    if (nslab <= 0) return 0;
+    gb_error_clear(&es);
+    if (gb_seek(f, (int64_t)nslab * (int64_t)n, GB_SEEK_CUR, &es) == 0) return 0;
+    for (q = 0; q < nslab; q++)
+        if (read_all(f, buf, n, e) != 0) return -1;
+    return 0;
+}
+
+/* the block named or numbered by blk among nblk, pickdisp's rule: a name
+ * from the comma-separated list names, else an index; -1 said */
+static int block_index(const char *names, const char *blk, int nblk)
+{
+    int ib = -1;
+
+    if (names != NULL) {
+        const char *p   = names;
+        size_t      lb  = strlen(blk);
+        int         idx = 0;
+
+        for (;;) {
+            const char *c  = strchr(p, ',');
+            size_t      ln = c ? (size_t)(c - p) : strlen(p);
+
+            while (ln > 0 && *p == ' ') { p++; ln--; }
+            while (ln > 0 && p[ln - 1] == ' ') ln--;
+            if (ln == lb && strncmp(p, blk, lb) == 0) { ib = idx; break; }
+            if (c == NULL) break;
+            p = c + 1;
+            idx++;
+        }
+    }
+    if (ib < 0) {
+        char *end;
+        long  v = strtol(blk, &end, 10);
+
+        if (*blk == '\0' || *end != '\0') {
+            fprintf(stderr, PROG ": block=%s is not among %s\n", blk,
+                    names ? names : "the blocks, which have no names");
+            return -1;
+        }
+        if (v < 0 || v >= nblk) {
+            fprintf(stderr, PROG ": block index %ld outside %d blocks\n", v, nblk);
+            return -1;
+        }
+        ib = (int)v;
+    }
+    if (ib >= nblk) {
+        fprintf(stderr, PROG ": block %s is index %d, outside %d blocks\n", blk, ib, nblk);
+        return -1;
+    }
+    return ib;
+}
+
+/* an output on three axes, opened and described; path null is the
+ * primary output */
+static gb_file *open_out(const gb_args *a, const char *path, gb_axis a1, gb_axis a2,
+                         gb_axis a3, gb_error *e)
+{
+    gb_file *f = (path == NULL) ? gbcli_open_output(a, 1, e) : gb_open_write(path, e);
+
+    if (f == NULL) return NULL;
+    if (gbcli_stamp(f, gb_tool_find(PROG), a, 1, e) != 0 ||
+        gb_axis_set(f, 1, a1, e) != 0 || gb_axis_set(f, 2, a2, e) != 0 ||
+        gb_axis_set(f, 3, a3, e) != 0) {
+        gb_discard(f);
+        gb_close(f, NULL);
+        return NULL;
+    }
+    return f;
+}
+
+static double min_d(double x, double y) { return x < y ? x : y; }
+
+/* the least-squares plane t = a + gx x + gy y through n points; the rms
+ * residual, or -1 when the points lie on a line */
+static double plane_fit(const double *x, const double *y, const double *t, int n,
+                        double *gx, double *gy)
+{
+    double sx = 0, sy = 0, st = 0, sxx = 0, syy = 0, sxy = 0, sxt = 0, syt = 0;
+    double mx, my, mt, cxx, cyy, cxy, cxt, cyt, det, res = 0.0;
+    int    i;
+
+    for (i = 0; i < n; i++) {
+        sx  += x[i];        sy  += y[i];        st  += t[i];
+        sxx += x[i] * x[i]; syy += y[i] * y[i]; sxy += x[i] * y[i];
+        sxt += x[i] * t[i]; syt += y[i] * t[i];
+    }
+    mx  = sx / n;  my  = sy / n;  mt = st / n;
+    cxx = sxx / n - mx * mx;  cyy = syy / n - my * my;  cxy = sxy / n - mx * my;
+    cxt = sxt / n - mx * mt;  cyt = syt / n - my * mt;
+    det = cxx * cyy - cxy * cxy;
+    if (det <= 1e-6 * (cxx * cyy + 1e-30)) return -1.0;
+    *gx = (cyt * (-cxy) + cxt * cyy) / det;
+    *gy = (cxx * cyt - cxy * cxt) / det;
+    for (i = 0; i < n; i++) {
+        double e = t[i] - mt - *gx * (x[i] - mx) - *gy * (y[i] - my);
+
+        res += e * e;
+    }
+    return sqrt(res / n);
+}
+
+/* the slope of t against the distance rho along (ux, uy) through n
+ * points, as the gradient (gx, gy); the rms residual, or -1 when the
+ * points spread less than 100 m along the line */
+static double line_fit(const double *x, const double *y, const double *t, int n, double ux,
+                       double uy, double *gx, double *gy)
+{
+    double sr = 0, st = 0, srr = 0, srt = 0, vr, sl, res = 0.0;
+    int    i;
+
+    for (i = 0; i < n; i++) {
+        double rho = x[i] * ux + y[i] * uy;
+
+        sr += rho; st += t[i]; srr += rho * rho; srt += rho * t[i];
+    }
+    vr = srr / n - (sr / n) * (sr / n);
+    if (vr < 1e4) return -1.0;
+    sl = (srt / n - (sr / n) * (st / n)) / vr;
+    for (i = 0; i < n; i++) {
+        double rho = x[i] * ux + y[i] * uy, e = t[i] - st / n - sl * (rho - sr / n);
+
+        res += e * e;
+    }
+    *gx = sl * ux;
+    *gy = sl * uy;
+    return sqrt(res / n);
+}
+
+/* the determinant of a 3 by 3 matrix */
+static double det3(double m[3][3])
+{
+    return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
+         - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
+         + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+}
+
+int gb_tool_eikonal(int argc, char **argv)
+{
+    gb_args      a;
+    gb_error     e;
+    gb_file     *in = NULL, *rf = NULL, *cf = NULL, *out = NULL, *side_f[NSIDE];
+    const char  *names = NULL, *blk, *sides, *modes, *opath[NSIDE];
+    float       *xy = NULL, *crv = NULL, *slab = NULL, *map[NMAP + 1], *times = NULL;
+    double      *sx = NULL, *sy = NULL, *rr = NULL, *msig = NULL, *tm = NULL, *dsrc = NULL;
+    double      *tg = NULL, *tp = NULL, *accp = NULL, *accg = NULL, *fs = NULL, *fpsi = NULL;
+    double     **fx = NULL;
+    unsigned char *secp = NULL;
+    int         *ord = NULL, *incone = NULL, *fcell = NULL, *nnf = NULL, **nbf = NULL;
+    int         *nns = NULL, **nbs = NULL;
+    ftan_src    *src = NULL;
+    ftan_work  **wk = NULL;
+    double     **sc = NULL;
+    ftan_cpx   **stk = NULL;
+    gb_axis      ax1, axx, axy, axf;
+    double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0, ucr;
+    double       mutev, muter0, mutesmax, stackr, stackwl, radius, tres, cov, vwin, cone;
+    double       ox, oy, dx, dy, xsrc = 0.0, ysrc = 0.0, az = 0.0, sgn, cone_cos, t0;
+    double       xmin, xmax, ymin, ymax;
+    int          nf, side, srcmode, t0mute, pad, nfit, nmin, msub, moff, one, nx, ny;
+    int          nd, nt, nrec = 0, nblk = 1, ib, it0, npos, nwork, nfft, nsrc = 0, nout = 0;
+    int          nrp = 0, m, q, nthr = 1, mode, done = 0;
+    size_t       ncell, nmap, slabn, c;
+    long long    npick = 0, nstk = 0, nbad = 0;
+    int          rc = 0;
+
+    for (q = 0; q < NSIDE; q++) { opath[q] = NULL; side_f[q] = NULL; }
+    for (q = 0; q <= NMAP; q++) map[q] = NULL;
+    gb_error_clear(&e);
+    if (gbcli_parse(&a, gb_tool_find(PROG), argc, argv, &e) != 0) {
+        gbcli_free(&a);
+        return gbcli_fail(PROG, &e);
+    }
+    if (a.describe) {
+        gbcli_describe(gb_tool_find(PROG));
+        gbcli_free(&a);
+        return 0;
+    }
+    if (a.version) {
+        printf(PROG " %s\n", GB_VERSION);
+        gbcli_free(&a);
+        return 0;
+    }
+    if (gbcli_wants_usage(&a, argc)) {
+        gbcli_usage(gb_tool_find(PROG), a.help);
+        rc = a.help ? 0 : 1;
+        gbcli_free(&a);
+        return rc;
+    }
+
+    /* ---- parameters, every one checked before an output opens ---- */
+    {
+        static const char *const need[] = { "recs", "fmin", "fmax", "vmin", "vmax", "nx", "ny" };
+
+        for (q = 0; q < 7; q++) {
+            if (!gbcli_has(&a, need[q])) {
+                fprintf(stderr, PROG ": %s= must be given\n", need[q]);
+                rc = 1;
+                goto done;
+            }
+        }
+    }
+    f_lo     = gbcli_float(&a, "fmin", 0.0);
+    f_hi     = gbcli_float(&a, "fmax", 0.0);
+    nf       = gbcli_int  (&a, "nf", 30);
+    vmin     = gbcli_float(&a, "vmin", 0.0);
+    vmax     = gbcli_float(&a, "vmax", 0.0);
+    bw       = gbcli_float(&a, "bw", 0.2);
+    amin     = gbcli_float(&a, "amin", 0.3);
+    smin     = gbcli_float(&a, "smin", 3.0);
+    nwl      = gbcli_float(&a, "nwl", 1.0);
+    phi0     = gbcli_float(&a, "phi0", 0.125);
+    ucr      = gbcli_float(&a, "ucr", 0.7);
+    pad      = gbcli_int  (&a, "pad", 0);
+    t0mute   = gbcli_int  (&a, "t0mute", 2);
+    mutev    = gbcli_float(&a, "mutev", 0.0);
+    muter0   = gbcli_float(&a, "muter0", 300.0);
+    mutesmax = gbcli_float(&a, "mutesmax", 0.5);
+    stackr   = gbcli_float(&a, "stackr", 800.0);
+    stackwl  = gbcli_float(&a, "stackwl", 1.0);
+    radius   = gbcli_float(&a, "radius", 800.0);
+    nfit     = gbcli_int  (&a, "nfit", 6);
+    tres     = gbcli_float(&a, "tres", 0.25);
+    nmin     = gbcli_int  (&a, "nmin", 10);
+    cov      = gbcli_float(&a, "cov", 0.5);
+    msub     = gbcli_int  (&a, "msub", 1);
+    moff     = gbcli_int  (&a, "moff", 0);
+    one      = gbcli_int  (&a, "master", -1);
+    vwin     = gbcli_float(&a, "vwin", 0.0);
+    cone     = gbcli_float(&a, "cone", 0.0);
+    sgn      = gbcli_float(&a, "sign", 1.0);
+    nx       = gbcli_int  (&a, "nx", 0);
+    ny       = gbcli_int  (&a, "ny", 0);
+    sides    = gbcli_str  (&a, "side", "auto");
+    modes    = gbcli_str  (&a, "srcmode", "virtual");
+    if      (strcmp(sides, "auto") == 0) side = 0;
+    else if (strcmp(sides, "sym")  == 0) side = 1;
+    else if (strcmp(sides, "pos")  == 0) side = 2;
+    else if (strcmp(sides, "neg")  == 0) side = 3;
+    else {
+        fprintf(stderr, PROG ": side=%s is not auto, sym, pos or neg\n", sides);
+        rc = 1;
+        goto done;
+    }
+    if      (strcmp(modes, "virtual") == 0) srcmode = 0;
+    else if (strcmp(modes, "point")   == 0) srcmode = 1;
+    else if (strcmp(modes, "plane")   == 0) srcmode = 2;
+    else {
+        fprintf(stderr, PROG ": srcmode=%s is not virtual, point or plane\n", modes);
+        rc = 1;
+        goto done;
+    }
+    if (!(f_lo > 0.0) || !(f_hi >= f_lo) || !isfinite(f_hi) || nf < 1 ||
+        (nf > 1 && !(f_hi > f_lo))) {
+        rc = fail_msg("need 0 < fmin <= fmax and nf >= 1, with fmin < fmax when nf > 1");
+        goto done;
+    }
+    if (!(vmin > 0.0) || !(vmax > vmin) || !isfinite(vmax)) {
+        rc = fail_msg("need 0 < vmin < vmax: vmin= is the slow edge of the window");
+        goto done;
+    }
+    if (!(bw > 0.0) || !(ucr > 0.0) || !(stackwl > 0.0) || !(radius > 0.0) || !(tres > 0.0) ||
+        !isfinite(bw) || !isfinite(ucr) || !isfinite(stackwl) || !isfinite(radius) ||
+        !isfinite(tres)) {
+        rc = fail_msg("bw=, ucr=, stackwl=, radius= and tres= must be positive");
+        goto done;
+    }
+    if (!(amin >= 0.0) || !(smin >= 0.0) || !(nwl >= 0.0) || !(mutev >= 0.0) ||
+        !(mutesmax >= 0.0) || !(stackr >= 0.0) || t0mute < 0 || pad < 0 ||
+        !isfinite(smin) || !isfinite(nwl) || !isfinite(mutev) || !isfinite(mutesmax) ||
+        !isfinite(stackr) || !isfinite(phi0) || !isfinite(muter0)) {
+        rc = fail_msg("amin=, smin=, nwl=, mutev=, mutesmax=, stackr=, t0mute= and pad= must "
+                      "not be negative, and phi0= and muter0= finite");
+        goto done;
+    }
+    if (pad > (1 << 26)) { rc = fail_msg("pad= is too long"); goto done; }
+    if (nfit < 3 || nmin < 1 || !(cov >= 0.0 && cov <= 1.0)) {
+        rc = fail_msg("need nfit >= 3 (a plane needs three stations), nmin >= 1 and "
+                      "0 <= cov <= 1");
+        goto done;
+    }
+    if (msub < 1 || moff < 0 || moff >= msub) {
+        rc = fail_msg("need msub >= 1 and 0 <= moff < msub");
+        goto done;
+    }
+    if (!(sgn == 1.0 || sgn == -1.0)) { rc = fail_msg("sign= is 1 or -1"); goto done; }
+    if (!(vwin >= 0.0 && vwin < 1.0)) { rc = fail_msg("need 0 <= vwin < 1"); goto done; }
+    if (!(cone >= 0.0 && cone < 90.0)) {
+        rc = fail_msg("cone= is a half-angle from 0 (off) to below 90 degrees");
+        goto done;
+    }
+    if (vwin > 0.0 && (srcmode != 0 || !gbcli_has(&a, "ref"))) {
+        rc = fail_msg("vwin= needs srcmode=virtual and ref=: the window is about the "
+                      "reference's lags");
+        goto done;
+    }
+    if (srcmode == 2 && cone > 0.0) {
+        rc = fail_msg("cone= has no axis under srcmode=plane");
+        goto done;
+    }
+    if (srcmode == 1 || cone > 0.0) {
+        if (!gbcli_has(&a, "xsrc") || !gbcli_has(&a, "ysrc")) {
+            rc = fail_msg(srcmode == 1 ? "srcmode=point needs xsrc= and ysrc="
+                                       : "cone= needs xsrc= and ysrc= for its axis");
+            goto done;
+        }
+        xsrc = gbcli_float(&a, "xsrc", 0.0);
+        ysrc = gbcli_float(&a, "ysrc", 0.0);
+        if (!isfinite(xsrc) || !isfinite(ysrc)) { rc = fail_msg("xsrc=, ysrc= must be finite"); goto done; }
+    }
+    if (srcmode == 2) {
+        if (!gbcli_has(&a, "az")) { rc = fail_msg("srcmode=plane needs az="); goto done; }
+        az = gbcli_float(&a, "az", 0.0);
+        if (!isfinite(az)) { rc = fail_msg("az= must be finite"); goto done; }
+    }
+    cone_cos = cos(cone * FTAN_PI / 180.0);
+    if (nx < 1 || ny < 1) { rc = fail_msg("need nx >= 1 and ny >= 1"); goto done; }
+    for (q = 0; q < NSIDE; q++) {
+        if (gbcli_output_named(&a, okey[q], &opath[q], &e) != 0) {
+            rc = gbcli_fail(PROG, &e);
+            goto done;
+        }
+    }
+    if (opath[O_TIMES] != NULL && one < 0) {
+        rc = fail_msg("timesout= needs master=: it holds one source's arrival times");
+        goto done;
+    }
+
+    /* ---- the volume: lag, receiver, master, blocks ---- */
+    in = gb_open_read(gbcli_input(&a, 0), &e);
+    if (in == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (gb_format_get(in) != GB_NATIVE_FLOAT && gb_format_get(in) != GB_XDR_FLOAT &&
+        gb_format_get(in) != GB_ASCII_FLOAT) {
+        rc = fail_msg("float data only; run dd first");
+        goto done;
+    }
+    nd = gb_ndim(in);
+    if (nd < 3) { rc = fail_msg("the volume needs lag, receiver, and master axes"); goto done; }
+    ax1  = gb_axis_get(in, 1);
+    nt   = ax1.n;
+    nrec = gb_axis_get(in, 2).n;
+    for (q = 4; q <= nd; q++) nblk *= gb_axis_get(in, q).n;
+    if (gb_axis_get(in, 3).n != nrec) {
+        fprintf(stderr, PROG ": every station must be a master: n3=%d but n2=%d\n",
+                gb_axis_get(in, 3).n, nrec);
+        rc = 1;
+        goto done;
+    }
+    if (!(ax1.d > 0.0) || !(ax1.o < 0.0)) {
+        rc = fail_msg("axis 1 must be lag with o1 < 0 and d1 > 0, as xcorr domain=time writes");
+        goto done;
+    }
+    it0 = (int)lround(-ax1.o / ax1.d);
+    if (it0 <= 0 || it0 >= nt - 1) { rc = fail_msg("the zero lag lies outside axis 1"); goto done; }
+    npos = nt - it0;
+    if (!(f_hi < 0.5 / ax1.d)) {
+        fprintf(stderr, PROG ": fmax=%g is not below the Nyquist frequency %g Hz\n", f_hi,
+                0.5 / ax1.d);
+        rc = 1;
+        goto done;
+    }
+    if (nt > (1 << 26)) { rc = fail_msg("the lag axis is too long"); goto done; }
+    if (one >= nrec) {
+        fprintf(stderr, PROG ": master=%d is outside the %d stations\n", one, nrec);
+        rc = 1;
+        goto done;
+    }
+    (void)gb_get_string(in, "xcorr_blocks", &names);
+    blk = gbcli_str(&a, "block", names ? "ZZ" : "0");
+    ib  = block_index(names, blk, nblk);
+    if (ib < 0) { rc = 1; goto done; }
+
+    /* ---- the stations, the reference curve and the grid ---- */
+    rf = gb_open_read(gbcli_str(&a, "recs", NULL), &e);
+    if (rf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    if (gb_axis_get(rf, 1).n != 2 || gb_size(rf) != 2 * (int64_t)nrec) {
+        fprintf(stderr, PROG ": recs= must hold n1 = 2 and n2 = %d stations\n", nrec);
+        rc = 1;
+        goto done;
+    }
+    xy = malloc(2 * (size_t)nrec * sizeof *xy);
+    sx = malloc((size_t)nrec * sizeof *sx);
+    sy = malloc((size_t)nrec * sizeof *sy);
+    if (xy == NULL || sx == NULL || sy == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if (read_all(rf, xy, 2 * (size_t)nrec, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    for (m = 0; m < nrec; m++) {
+        sx[m] = xy[2 * m];
+        sy[m] = xy[2 * m + 1];
+        if (!isfinite(sx[m]) || !isfinite(sy[m])) {
+            fprintf(stderr, PROG ": station %d of recs= is not finite\n", m);
+            rc = 1;
+            goto done;
+        }
+    }
+    if (gbcli_has(&a, "ref")) {
+        cf = gb_open_read(gbcli_str(&a, "ref", NULL), &e);
+        if (cf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+        nrp = (int)(gb_size(cf) / 2);
+        if (gb_axis_get(cf, 1).n != 2 || nrp < 2) {
+            rc = fail_msg("ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), "
+                          "n2 >= 2 points");
+            goto done;
+        }
+        crv = malloc(2 * (size_t)nrp * sizeof *crv);
+        if (crv == NULL) { rc = fail_msg("out of memory"); goto done; }
+        if (read_all(cf, crv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+        for (q = 0; q < nrp; q++) {
+            if (!(crv[2 * q + 1] > 0.0f) || !isfinite(crv[2 * q + 1]) || !isfinite(crv[2 * q]) ||
+                (q > 0 && !(crv[2 * q] > crv[2 * q - 2]))) {
+                rc = fail_msg("ref= needs increasing frequencies and positive velocities");
+                goto done;
+            }
+        }
+    }
+    xmin = xmax = sx[0];
+    ymin = ymax = sy[0];
+    for (m = 1; m < nrec; m++) {
+        xmin = min_d(xmin, sx[m]); xmax = sx[m] > xmax ? sx[m] : xmax;
+        ymin = min_d(ymin, sy[m]); ymax = sy[m] > ymax ? sy[m] : ymax;
+    }
+    dx = gbcli_has(&a, "dx") ? gbcli_float(&a, "dx", 0.0) : (xmax - xmin) / (nx > 2 ? nx - 2 : 1);
+    dy = gbcli_has(&a, "dy") ? gbcli_float(&a, "dy", 0.0) : (ymax - ymin) / (ny > 2 ? ny - 2 : 1);
+    if (!(dx > 0.0) || !(dy > 0.0) || !isfinite(dx) || !isfinite(dy)) {
+        rc = fail_msg("dx= and dy= must be positive (a one-cell grid, or stations on a line, "
+                      "needs them given)");
+        goto done;
+    }
+    ox = gbcli_has(&a, "ox") ? gbcli_float(&a, "ox", 0.0) : xmin - dx;
+    oy = gbcli_has(&a, "oy") ? gbcli_float(&a, "oy", 0.0) : ymin - dy;
+    if (!isfinite(ox) || !isfinite(oy)) { rc = fail_msg("ox=, oy= must be finite"); goto done; }
+    for (m = 0; m < nrec; m++) {
+        double ix = floor((sx[m] - ox) / dx), iy = floor((sy[m] - oy) / dy);
+
+        if (ix < 0 || ix >= nx || iy < 0 || iy >= ny) nout++;
+    }
+    ncell = (size_t)nx * (size_t)ny;
+    nmap  = ncell * (size_t)nf;
+    if (nmap > ((size_t)1 << 30) / NACC) { rc = fail_msg("the grid is too large"); goto done; }
+
+    /* ---- work space ---- */
+    nwork = srcmode ? nt : npos;
+    nfft  = ftan_next_pow2(pad > 0 ? pad : 4 * nt);
+    if (nfft < nwork) {
+        fprintf(stderr, PROG ": pad=%d is shorter than the %d lags in use\n", pad, nwork);
+        rc = 1;
+        goto done;
+    }
+    df    = nf > 1 ? (f_hi - f_lo) / (nf - 1) : 0.0;
+    slabn = (size_t)nrec * (size_t)nt;
+    slab  = malloc(slabn * sizeof *slab);
+    rr    = malloc((size_t)nrec * sizeof *rr);
+    msig  = malloc((size_t)nrec * sizeof *msig);
+    tm    = malloc((size_t)nrec * sizeof *tm);
+    dsrc  = malloc((size_t)nrec * sizeof *dsrc);
+    ord   = malloc((size_t)nrec * sizeof *ord);
+    incone = malloc((size_t)nrec * sizeof *incone);
+    fs    = malloc((size_t)nrec * sizeof *fs);
+    fpsi  = malloc((size_t)nrec * sizeof *fpsi);
+    fcell = malloc((size_t)nrec * sizeof *fcell);
+    tg    = malloc((size_t)nf * (size_t)nrec * sizeof *tg);
+    tp    = malloc((size_t)nf * (size_t)nrec * sizeof *tp);
+    accp  = calloc(nmap * NACC, sizeof *accp);
+    accg  = calloc(nmap * NACC, sizeof *accg);
+    secp  = calloc(nmap, sizeof *secp);
+    src   = ftan_src_alloc(nrec, nwork, nfft);
+    if (slab == NULL || rr == NULL || msig == NULL || tm == NULL || dsrc == NULL ||
+        ord == NULL || incone == NULL || fs == NULL || fpsi == NULL || fcell == NULL ||
+        tg == NULL || tp == NULL || accp == NULL || accg == NULL || secp == NULL ||
+        src == NULL) {
+        rc = fail_msg("out of memory: one source's spectra and the map's sums do not fit");
+        goto done;
+    }
+    src->full = srcmode ? 1 : 0;
+    if (opath[O_TIMES] != NULL) {
+        times = calloc(4 * (size_t)nf * (size_t)nrec, sizeof *times);
+        if (times == NULL) { rc = fail_msg("out of memory"); goto done; }
+    }
+    if (ftan_neighbours(sx, sy, nrec, radius, &nnf, &nbf) != 0 ||
+        (stackr > 0.0 && ftan_neighbours(sx, sy, nrec, stackr, &nns, &nbs) != 0)) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    for (m = 0; m < nrec; m++) {
+        if      (srcmode == 1) dsrc[m] = hypot(sx[m] - xsrc, sy[m] - ysrc);
+        else if (srcmode == 2) dsrc[m] = sx[m] * cos(az * FTAN_PI / 180.0) +
+                                         sy[m] * sin(az * FTAN_PI / 180.0);
+        else                   dsrc[m] = 0.0;
+    }
+#ifdef _OPENMP
+    nthr = omp_get_max_threads();
+#endif
+    wk  = calloc((size_t)nthr, sizeof *wk);
+    sc  = calloc((size_t)nthr, sizeof *sc);
+    stk = calloc((size_t)nthr, sizeof *stk);
+    fx  = calloc((size_t)nthr, sizeof *fx);
+    if (wk == NULL || sc == NULL || stk == NULL || fx == NULL) {
+        rc = fail_msg("out of memory");
+        goto done;
+    }
+    for (q = 0; q < nthr; q++) {
+        wk[q]  = ftan_work_alloc(nfft);
+        sc[q]  = malloc(3 * (size_t)nwork * sizeof *sc[q]);
+        stk[q] = malloc((size_t)nwork * sizeof *stk[q]);
+        fx[q]  = malloc(3 * (size_t)nrec * sizeof *fx[q]);
+        if (wk[q] == NULL || sc[q] == NULL || stk[q] == NULL || fx[q] == NULL) {
+            rc = fail_msg("out of memory");
+            goto done;
+        }
+    }
+    for (m = 0; m < nrec; m++) {
+        if (one >= 0 ? m == one : (m % msub) == moff) nsrc++;
+    }
+
+    /* ---- the outputs open before the work, so a bad name costs nothing ---- */
+    axx.n = nx; axx.o = ox + 0.5 * dx; axx.d = dx; axx.label = "x"; axx.unit = "m";
+    axy.n = ny; axy.o = oy + 0.5 * dy; axy.d = dy; axy.label = "y"; axy.unit = "m";
+    axf.n = nf; axf.o = f_lo; axf.d = nf > 1 ? df : 1.0; axf.label = "Frequency"; axf.unit = "Hz";
+    out = open_out(&a, NULL, axx, axy, axf, &e);
+    if (out == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    for (q = 0; q < NSIDE; q++) {
+        if (opath[q] == NULL) continue;
+        if (q == O_TIMES) {
+            gb_axis a1, a3;
+
+            a1.n = nrec; a1.o = 0.0; a1.d = 1.0; a1.label = "Station"; a1.unit = NULL;
+            a3.n = 4;    a3.o = 0.0; a3.d = 1.0; a3.label = NULL;      a3.unit = NULL;
+            side_f[q] = open_out(&a, opath[q], a1, axf, a3, &e);
+        } else {
+            side_f[q] = open_out(&a, opath[q], axx, axy, axf, &e);
+        }
+        if (side_f[q] == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    }
+    if (a.verbose)
+        fprintf(stderr, PROG ": %d sources of %d stations, %d bands from %g to %g Hz, grid %d "
+                "by %d of %g by %g m, srcmode=%s, nfft %d, %d thread(s)\n", nsrc, nrec, nf,
+                f_lo, f_hi, nx, ny, dx, dy, modes, nfft, nthr);
+    if (crv == NULL)
+        fprintf(stderr, PROG ": no ref=: the phase cycle is taken at ucr=%g times the group "
+                "time and the reference slowness is the median of ucr times the group "
+                "slowness; the near field, %sthe moveout use 1000 m/s\n", ucr,
+                stackr > 0.0 ? "the stack radius and " : "");
+    if (nout > 0)
+        fprintf(stderr, PROG ": %d station(s) lie outside the grid and add to no cell\n", nout);
+
+    /* ---- the sources, one slab at a time ---- */
+    if (skip_slabs(in, ib * nrec, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    mode = a.verbose ? 1 : (isatty(2) ? 2 : 0);
+    t0   = now_s();
+    progress(mode, 0, nsrc, t0);
+    for (m = 0; m < nrec; m++) {
+        double ux = 1.0, uy = 0.0;
+        int    r, k;
+
+        if (read_all(in, slab, slabn, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+        if (one >= 0 ? m != one : (m % msub) != moff) continue;
+        for (c = 0; c < (size_t)nf * (size_t)nrec; c++) tg[c] = tp[c] = NONE;
+        for (r = 0; r < nrec; r++) rr[r] = (r == m) ? 0.0 : hypot(sx[r] - sx[m], sy[r] - sy[m]);
+        if (srcmode == 1 || (srcmode == 0 && cone > 0.0)) {
+            double dm0 = hypot(xsrc - sx[m], ysrc - sy[m]) + 1e-9;
+
+            ux = (xsrc - sx[m]) / dm0;
+            uy = (ysrc - sy[m]) / dm0;
+        }
+        for (r = 0; r < nrec; r++) {
+            double cs = (r == m) ? 0.0 : ((sx[r] - sx[m]) * ux + (sy[r] - sy[m]) * uy) /
+                                         (rr[r] + 1e-9);
+            double sg = mutev > 0.0 ? (rr[r] - muter0) / mutev : 0.0;
+
+            incone[r] = cone <= 0.0 || fabs(cs) >= cone_cos;
+            if (sg > mutesmax) sg = mutesmax;
+            msig[r] = sg > 0.0 ? sg / ax1.d : 0.0;
+        }
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 4) reduction(+:nbad)
+#endif
+        for (r = 0; r < nrec; r++) {
+            int     th = 0;
+            double *s;
+
+#ifdef _OPENMP
+            th = omp_get_thread_num();
+#endif
+            s = sc[th];
+            if (ftan_src_spectrum(src, wk[th], slab + (size_t)r * (size_t)nt, nt, it0, t0mute,
+                                  msig[r], r, m, s, s + nwork, s + 2 * nwork) == 2)
+                nbad++;
+        }
+
+        /* the arrival times at every station, on the receiver-side stack */
+        for (k = 0; k < nf; k++) {
+            double    fk  = f_lo + k * df;
+            double    cr  = crv ? ref_at(crv, nrp, fk) : 1000.0, lam = cr / fk;
+            double    rad = stackr > 0.0 ? min_d(stackr, stackwl * lam) : 0.0;
+            double    rnb = srcmode ? 0.0 : 0.5 * nwl * lam;
+            double   *tgk = tg + (size_t)k * (size_t)nrec, *tpk = tp + (size_t)k * (size_t)nrec;
+            long long lp  = 0, ls = 0;
+
+            for (r = 0; r < nrec; r++)
+                tm[r] = srcmode ? sgn * (dsrc[m] - dsrc[r]) / cr : rr[r] / cr;
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 4)
+#endif
+            for (r = 0; r < nrec; r++) {
+                int th = 0;
+
+#ifdef _OPENMP
+                th = omp_get_thread_num();
+#endif
+                ftan_src_band(src, wk[th], r, ax1.d, fk, bw, rr[r], vmin, vmax, side, amin);
+                if (cone > 0.0 && !incone[r]) src->use[r] = -1;
+            }
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 4) reduction(+:lp, ls)
+#endif
+            for (r = 0; r < nrec; r++) {
+                int       th = 0, cnt;
+                double    rv = rr[r];
+                ftan_meas mm;
+
+                if (r == m || rv < 1.0 || src->use[r] < 0) continue;
+                if (!srcmode && rv * fk / cr < nwl) continue;
+                if (srcmode && fabs(tm[r]) * fk < 0.5) continue;
+#ifdef _OPENMP
+                th = omp_get_thread_num();
+#endif
+                if (rad > 0.0)
+                    cnt = ftan_src_stack(src, r, nbs[r], nns[r], rr, sx, sy, rad, rnb, tm, fk,
+                                         ax1.d, stk[th]);
+                else
+                    cnt = ftan_src_stack(src, r, NULL, 0, rr, sx, sy, 0.0, 0.0, tm, fk, ax1.d,
+                                         stk[th]);
+                if (cnt < 1) continue;
+                if (srcmode) {
+                    /* about the model lag on the two-sided trace, inside |lag| <= r/vmin */
+                    double half = 0.5 * fabs(tm[r]) + 2.0 / fk, tmax = rv / vmin + 1.0 / fk;
+                    double lo = tm[r] - half, hi = tm[r] + half;
+
+                    if (lo < -tmax) lo = -tmax;
+                    if (hi >  tmax) hi =  tmax;
+                    mm = ftan_measure_win(stk[th], nt, ax1.d, it0 + (int)floor(lo / ax1.d),
+                                          it0 + (int)ceil(hi / ax1.d), fk, smin, phi0,
+                                          tm[r] + it0 * ax1.d);
+                    if (mm.tg < 0.0) continue;
+                    mm.tg -= it0 * ax1.d;
+                    mm.tp -= it0 * ax1.d;
+                } else {
+                    double tref;
+
+                    if (crv != NULL) {
+                        tref = rv / cr;
+                    } else {
+                        ftan_meas m0 = ftan_measure(stk[th], npos, ax1.d, rv, fk, vmin, vmax,
+                                                    smin, phi0, rv / 1000.0);
+
+                        if (m0.tg < 0.0) continue;
+                        tref = m0.tg * ucr;
+                    }
+                    if (vwin > 0.0) {
+                        /* the lags of the reference widened by vwin, at least a period */
+                        double wlo = rv / (cr * (1.0 + vwin)), whi = rv / (cr * (1.0 - vwin));
+                        int    tlo, thi;
+
+                        if (whi - wlo < 1.0 / fk) {
+                            double wc = 0.5 * (wlo + whi);
+
+                            wlo = wc - 0.5 / fk;
+                            whi = wc + 0.5 / fk;
+                        }
+                        tlo = (int)floor(wlo / ax1.d);
+                        thi = (int)ceil(whi / ax1.d);
+                        if (tlo < 1) tlo = 1;
+                        if (thi > npos - 2) thi = npos - 2;
+                        if (thi <= tlo + 1) continue;
+                        mm = ftan_measure_win(stk[th], npos, ax1.d, tlo, thi, fk, smin, phi0,
+                                              tref);
+                        if (mm.tg < 0.0 || mm.tp <= 0.0) continue;
+                    } else {
+                        mm = ftan_measure(stk[th], npos, ax1.d, rv, fk, vmin, vmax, smin, phi0,
+                                          tref);
+                        if (mm.tg < 0.0) continue;
+                    }
+                }
+                tgk[r] = mm.tg;
+                tpk[r] = mm.tp;
+                lp++;
+                ls += cnt;
+            }
+            npick += lp;
+            nstk  += ls;
+        }
+        if (times != NULL) {
+            for (c = 0; c < (size_t)nf * (size_t)nrec; c++) {
+                times[c]                          = tg[c] > NONE ? (float)tg[c] : 0.0f;
+                times[(size_t)nf * (size_t)nrec + c] = tp[c] > NONE ? (float)tp[c] : 0.0f;
+            }
+        }
+
+        /* the stations in order of distance from the source, ties by index */
+        for (r = 0; r < nrec; r++) {
+            int v = r, b = r - 1;
+
+            while (b >= 0 && rr[ord[b]] > rr[v]) { ord[b + 1] = ord[b]; b--; }
+            ord[b + 1] = v;
+        }
+
+        /* per band: continuity, gradients, sums */
+        for (k = 0; k < nf; k++) {
+            double  fk  = f_lo + k * df;
+            double  cr  = crv ? ref_at(crv, nrp, fk) : 1000.0, sref;
+            double *tgk = tg + (size_t)k * (size_t)nrec, *tpk = tp + (size_t)k * (size_t)nrec;
+            int     which, io;
+
+            if (crv != NULL) {
+                sref = 1.0 / cr;
+            } else {
+                /* the median of ucr tg / r over the source's picks, the upper one of two */
+                double *tmp = fs;
+                int     cnt = 0, i1;
+
+                for (r = 0; r < nrec; r++)
+                    if (tgk[r] > NONE && rr[r] > 0.0) tmp[cnt++] = ucr * tgk[r] / rr[r];
+                if (cnt < 3) continue;
+                for (i1 = 1; i1 < cnt; i1++) {
+                    double v  = tmp[i1];
+                    int    j1 = i1 - 1;
+
+                    while (j1 >= 0 && tmp[j1] > v) { tmp[j1 + 1] = tmp[j1]; j1--; }
+                    tmp[j1 + 1] = v;
+                }
+                sref = tmp[cnt / 2];
+            }
+            /* continuity outward from the source on the reduced time tp - model */
+            for (r = 0; r < nrec; r++)
+                tm[r] = srcmode ? sgn * (dsrc[m] - dsrc[r]) / cr : rr[r] * sref;
+            for (io = 0; io < nrec; io++) {
+                int    i = ord[io], cnt = 0, j;
+                double sum = 0.0;
+
+                if (tpk[i] <= NONE) continue;
+                for (j = 0; j < nnf[i]; j++) {
+                    int b = nbf[i][j];
+
+                    if (tpk[b] > NONE && rr[b] < rr[i]) { sum += tpk[b] - tm[b]; cnt++; }
+                }
+                if (cnt >= 2)
+                    tpk[i] += floor((sum / cnt + tm[i] - tpk[i]) * fk + 0.5) / fk;
+            }
+            if (times != NULL)
+                for (r = 0; r < nrec; r++)
+                    times[(2 * (size_t)nf + (size_t)k) * (size_t)nrec + (size_t)r] =
+                        tpk[r] > NONE ? (float)tpk[r] : 0.0f;
+
+            /* the gradient at every station, phase then group; the sums in station order */
+            for (which = 0; which < 2; which++) {
+                double *tt  = which ? tgk : tpk;
+                double *acc = which ? accg : accp;
+                double  tol = which ? 2.0 * tres : tres;
+
+#ifdef _OPENMP
+#pragma omp parallel for schedule(dynamic, 8)
+#endif
+                for (r = 0; r < nrec; r++) {
+                    int     th = 0, n = 0, j, ix, iy;
+                    double *px, *py, *pt, gx = 0.0, gy = 0.0, res, s;
+
+                    fcell[r] = -1;
+                    if (tt[r] <= NONE || r == m) continue;
+#ifdef _OPENMP
+                    th = omp_get_thread_num();
+#endif
+                    px = fx[th]; py = px + nrec; pt = py + nrec;
+                    px[n] = sx[r]; py[n] = sy[r]; pt[n] = tt[r]; n++;
+                    for (j = 0; j < nnf[r]; j++) {
+                        int b = nbf[r][j];
+
+                        if (tt[b] <= NONE || b == m) continue;
+                        px[n] = sx[b]; py[n] = sy[b]; pt[n] = tt[b]; n++;
+                    }
+                    if (n < nfit) continue;
+                    res = (cone > 0.0) ? line_fit(px, py, pt, n, ux, uy, &gx, &gy)
+                                       : plane_fit(px, py, pt, n, &gx, &gy);
+                    if (res < 0.0 || res > tol) continue;
+                    s = hypot(gx, gy);
+                    if (s < 1.0 / vmax || s > 1.0 / vmin) continue;
+                    ix = (int)floor((sx[r] - ox) / dx);
+                    iy = (int)floor((sy[r] - oy) / dy);
+                    fs[r]   = s;
+                    fpsi[r] = atan2(gy, gx);
+                    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny) {
+                        fcell[r] = -2;
+                        continue;
+                    }
+                    fcell[r] = (int)(((size_t)k * (size_t)ny + (size_t)iy) * (size_t)nx +
+                                     (size_t)ix);
+                }
+                for (r = 0; r < nrec; r++) {
+                    double *A, c2, s2, s = fs[r], psi = fpsi[r];
+
+                    if (fcell[r] == -1) continue;
+                    if (times != NULL && !which)
+                        times[(3 * (size_t)nf + (size_t)k) * (size_t)nrec + (size_t)r] =
+                            (float)(1.0 / s);
+                    if (fcell[r] < 0) continue;
+                    A  = acc + (size_t)fcell[r] * NACC;
+                    c2 = cos(2.0 * psi);
+                    s2 = sin(2.0 * psi);
+                    A[0] += 1.0;    A[1] += c2;     A[2] += s2;     A[3] += s;
+                    A[4] += s * c2; A[5] += s * s2; A[6] += c2 * c2; A[7] += s2 * s2;
+                    A[8] += c2 * s2; A[9] += s * s;
+                    if (!which) {
+                        int sec = (int)floor((psi + FTAN_PI) / (2.0 * FTAN_PI) * 8.0);
+
+                        if (sec < 0) sec = 0;
+                        if (sec > 7) sec = 7;
+                        secp[fcell[r]] = (unsigned char)(secp[fcell[r]] | (1u << sec));
+                    }
+                }
+            }
+        }
+        progress(mode, ++done, nsrc, t0);
+    }
+
+    /* ---- per cell and band: the mean, the scatter and the 2-psi fit ---- */
+    for (q = 0; q <= NMAP; q++) {
+        map[q] = calloc(nmap, sizeof *map[q]);
+        if (map[q] == NULL) { rc = fail_msg("out of memory"); goto done; }
+    }
+    {
+        /* map[NMAP] is the phase velocity, the primary output */
+        float *vel[2]  = { map[NMAP], map[O_GROUP] };
+        float *scat[2] = { map[O_SCAT], map[O_GSCAT] };
+        float *anis[2] = { map[O_ANIS], map[O_GANIS] };
+        float *fast[2] = { map[O_FAST], map[O_GFAST] };
+        int    which, nsec_min = (int)(cov * 8.0 + 0.999);
+
+        for (which = 0; which < 2; which++) {
+            double *acc = which ? accg : accp;
+
+            for (c = 0; c < nmap; c++) {
+                double *A = acc + c * NACC, n = A[0], s0, var, coef[3], amp;
+                int     nsec = 0, b, fit = 0;
+
+                if (!which) map[O_HITS][c] = (float)n;
+                if (n < nmin) continue;
+                s0      = A[3] / n;
+                var     = A[9] / n - s0 * s0;
+                coef[0] = s0; coef[1] = coef[2] = 0.0;
+                for (b = 0; b < 8; b++) if (secp[c] & (1u << b)) nsec++;
+                if (nsec >= nsec_min) {
+                    double M[3][3] = { { n, A[1], A[2] }, { A[1], A[6], A[8] },
+                                       { A[2], A[8], A[7] } };
+                    double rhs[3]  = { A[3], A[4], A[5] }, det = det3(M);
+                    int    col, i2, j2;
+
+                    if (fabs(det) > 1e-12 * n * n * n) {
+                        for (col = 0; col < 3; col++) {
+                            double Mc[3][3];
+
+                            for (i2 = 0; i2 < 3; i2++)
+                                for (j2 = 0; j2 < 3; j2++)
+                                    Mc[i2][j2] = (j2 == col) ? rhs[i2] : M[i2][j2];
+                            coef[col] = det3(Mc) / det;
+                        }
+                        fit = 1;
+                    }
+                }
+                if (coef[0] <= 0.0) continue;
+                amp          = hypot(coef[1], coef[2]);
+                vel[which][c]  = (float)(1.0 / coef[0]);
+                scat[which][c] = (float)(sqrt(var > 0.0 ? var : 0.0) / s0);
+                if (fit) {
+                    anis[which][c] = (float)(amp / coef[0]);
+                    fast[which][c] = (float)(180.0 / FTAN_PI *
+                                             (0.5 * atan2(coef[2], coef[1]) + 0.5 * FTAN_PI));
+                }
+            }
+        }
+    }
+
+    /* ---- the writes ---- */
+    if (gb_write_floats(out, map[NMAP], nmap, &e) < 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    for (q = 0; q < NMAP; q++) {
+        if (side_f[q] == NULL) continue;
+        if (gb_write_floats(side_f[q], map[q], nmap, &e) < 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    }
+    if (side_f[O_TIMES] != NULL &&
+        gb_write_floats(side_f[O_TIMES], times, 4 * (size_t)nf * (size_t)nrec, &e) < 0) {
+        rc = gbcli_fail(PROG, &e);
+        goto done;
+    }
+    if (nbad > 0)
+        fprintf(stderr, PROG ": %lld trace(s) held a sample that is not finite and were "
+                "left out\n", nbad);
+    {
+        size_t nok = 0;
+
+        for (c = 0; c < nmap; c++) if (map[NMAP][c] > 0.0f) nok++;
+        fprintf(stderr, PROG ": %d sources, %d bands from %g to %g Hz: %lld station picks, "
+                "mean stack %.1f traces; %zu of %zu cells and bands mapped\n", nsrc, nf, f_lo,
+                f_hi, npick, npick ? (double)nstk / (double)npick : 0.0, nok, nmap);
+    }
+
+done:
+    if (rc != 0) {
+        gb_discard(out);
+        for (q = 0; q < NSIDE; q++) gb_discard(side_f[q]);
+    }
+    for (q = 0; q < NSIDE; q++) {
+        if (gb_close(side_f[q], &e) != 0 && rc == 0) rc = gbcli_fail(PROG, &e);
+    }
+    if (gb_close(out, &e) != 0 && rc == 0) rc = gbcli_fail(PROG, &e);
+    gb_close(in, &e);
+    gb_close(rf, &e);
+    gb_close(cf, &e);
+    if (wk != NULL)  for (q = 0; q < nthr; q++) ftan_work_free(wk[q]);
+    if (sc != NULL)  for (q = 0; q < nthr; q++) free(sc[q]);
+    if (stk != NULL) for (q = 0; q < nthr; q++) free(stk[q]);
+    if (fx != NULL)  for (q = 0; q < nthr; q++) free(fx[q]);
+    free(wk);
+    free(sc);
+    free(stk);
+    free(fx);
+    if (nbf != NULL) {
+        for (m = 0; m < nrec; m++) free(nbf[m]);
+        free(nbf);
+    }
+    if (nbs != NULL) {
+        for (m = 0; m < nrec; m++) free(nbs[m]);
+        free(nbs);
+    }
+    free(nnf);
+    free(nns);
+    ftan_src_free(src);
+    for (q = 0; q <= NMAP; q++) free(map[q]);
+    free(times);
+    free(xy);
+    free(crv);
+    free(slab);
+    free(sx);
+    free(sy);
+    free(rr);
+    free(msig);
+    free(tm);
+    free(dsrc);
+    free(ord);
+    free(incone);
+    free(fs);
+    free(fpsi);
+    free(fcell);
+    free(tg);
+    free(tp);
+    free(accp);
+    free(accg);
+    free(secp);
+    gbcli_free(&a);
+    return rc;
+}

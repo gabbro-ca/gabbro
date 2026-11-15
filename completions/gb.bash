@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pairasym pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix eikonal envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pairasym pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -40,6 +40,7 @@ _gb_params() {
     disfil) echo "number= count=" ;;
     dispersion) echo "vmin= vmax= nv= fmin= fmax= x= offsets= side= norm= fnorm= pad=" ;;
     dix) echo "inv=" ;;
+    eikonal) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= nx= ny= dx= dy= ox= oy= radius= nfit= tres= nmin= cov= bw= side= amin= smin= nwl= phi0= ucr= vwin= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= srcmode= xsrc= ysrc= az= sign= cone= msub= moff= master= groupout= scatterout= groupscatterout= hitsout= anisout= fastout= groupanisout= groupfastout= timesout=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
@@ -174,6 +175,7 @@ complete -o nospace -o filenames -F _gb_complete gbdip
 complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbdispersion
 complete -o nospace -o filenames -F _gb_complete gbdix
+complete -o nospace -o filenames -F _gb_complete gbeikonal
 complete -o nospace -o filenames -F _gb_complete gbenvelope
 complete -o nospace -o filenames -F _gb_complete gbeventmask
 complete -o nospace -o filenames -F _gb_complete gbfft1

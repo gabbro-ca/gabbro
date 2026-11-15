@@ -261,10 +261,21 @@ static inline void ftan_sides(const float *x, int nt, int it0, int t0mute, doubl
     }
 }
 
+/* the whole two-sided trace of nt samples, muted about zero lag as
+ * ftan_sides mutes each side, for the source-aware modes of eikonal */
+static inline void ftan_full(const float *x, int nt, int it0, int t0mute, double sig,
+                             double *xf)
+{
+    int t;
+
+    for (t = 0; t < nt; t++) xf[t] = x[t] * ftan_mute_w(abs(t - it0), t0mute, sig);
+}
+
 /* the receivers of one virtual source: spectra of both sides, band
  * signals, window energies, unit-energy weights and the side in use */
 typedef struct {
     int       nrec, npos, nfft;
+    int       full;         /* 1: the whole two-sided trace in sp and bp, npos its length  */
     ftan_cpx *sp, *sn;      /* [nrec][nfft] spectra: positive side, reversed negative side */
     ftan_cpx *bp, *bn;      /* [nrec][npos] band signals of the current band              */
     double   *ep, *en;      /* [nrec] window energies, positive and negative              */
@@ -286,7 +297,7 @@ static inline ftan_src *ftan_src_alloc(int nrec, int npos, int nfft)
     size_t    nr = (size_t)nrec;
 
     if (s == NULL) return NULL;
-    s->nrec = nrec; s->npos = npos; s->nfft = nfft;
+    s->nrec = nrec; s->npos = npos; s->nfft = nfft; s->full = 0;
     s->sp  = malloc(nr * (size_t)nfft * sizeof *s->sp);
     s->sn  = malloc(nr * (size_t)nfft * sizeof *s->sn);
     s->bp  = malloc(nr * (size_t)npos * sizeof *s->bp);
@@ -310,7 +321,8 @@ static inline ftan_src *ftan_src_alloc(int nrec, int npos, int nfft)
  * station, a pair the volume does not hold) or with a sample that is
  * not finite is no trace, as the source itself is: it is not measured
  * and enters no stack. Returns 0, 1 for a trace of zeros, 2 for one
- * that is not finite. */
+ * that is not finite. In full mode the one spectrum of the muted
+ * two-sided trace goes to sp, and xp must hold nt samples. */
 static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, int nt,
                                     int it0, int t0mute, double sig, int rcv, int m,
                                     double *xp, double *xn, double *xs)
@@ -326,6 +338,12 @@ static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, i
     }
     if (!any) return 1;
     s->use[rcv] = 0;
+    if (s->full) {
+        ftan_full(x, nt, it0, t0mute, sig, xp);
+        ftan_spectrum(w, xp, nt);
+        memcpy(s->sp + off, w->spec, (size_t)s->nfft * sizeof *w->spec);
+        return 0;
+    }
     ftan_sides(x, nt, it0, t0mute, sig, xp, xn, xs);
     ftan_spectrum(w, xp, s->npos);
     memcpy(s->sp + off, w->spec, (size_t)s->nfft * sizeof *w->spec);
@@ -335,7 +353,9 @@ static inline int ftan_src_spectrum(ftan_src *s, ftan_work *w, const float *x, i
 }
 
 /* receiver rcv's band signals, window energies, weights and side for one
- * band; r its distance to the source; side 0 auto, 1 fold, 2 pos, 3 neg */
+ * band; r its distance to the source; side 0 auto, 1 fold, 2 pos, 3 neg.
+ * In full mode the band of the whole trace goes to bp, its energy to ep
+ * and its weight to wp, and the side is always the one trace. */
 static inline void ftan_src_band(ftan_src *s, ftan_work *w, int rcv, double dt,
                                  double fk, double bw, double r, double vmin,
                                  double vmax, int side, double amin)
@@ -350,6 +370,16 @@ static inline void ftan_src_band(ftan_src *s, ftan_work *w, int rcv, double dt,
     }
     bp  = s->bp + (size_t)rcv * (size_t)n;
     bn  = s->bn + (size_t)rcv * (size_t)n;
+    if (s->full) {
+        ftan_band_from(w, s->sp + (size_t)rcv * (size_t)s->nfft, dt, fk, bw);
+        memcpy(bp, w->band, (size_t)n * sizeof *bp);
+        for (t = 0; t < n; t++) tp += bp[t].r * bp[t].r + bp[t].i * bp[t].i;
+        s->wp[rcv]  = 1.0 / sqrt(tp + 1e-300);
+        s->ep[rcv]  = tp;
+        s->en[rcv]  = 0.0;
+        s->use[rcv] = 1;
+        return;
+    }
     tlo = (int)(r / vmax / dt);
     thi = (int)(r / vmin / dt);
     if (thi >= n) thi = n - 1;
