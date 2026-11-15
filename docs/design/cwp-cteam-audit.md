@@ -2324,4 +2324,3 @@ it asks him to say so in so many words before it merges. The audit
 rows of `agirard/Mbessel_disp.c` and `agirard/Mbesselpick.c` above
 (B, reimplement, deferred) describe the CWP_CTEAM copies and stand
 as written; the Kilauea copy is the one the statement names.
-
