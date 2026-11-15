@@ -1,6 +1,6 @@
 # Two-station phase-velocity picking from correlation volumes: spec, v1
 
-Updated 2026-10-13 08:41 MDT
+Updated 2026-11-15 13:30 MST
 
 **Changed 2026-09-27 11:04 MDT, rulings 33 and 34: `repick=`, a walked
 pick re-picked on the reference's branch.** The maintainer ruled
@@ -316,6 +316,11 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    $n - k$ for the $k$-th crossing of its kind. $J_0$'s zeros come
    from McMahon's expansion refined by four Newton steps on a series
    evaluation of $J_0$ (numpy only; within $10^{-8}$ of scipy's).
+   **Added 2026-11-15, ADR 0072 (proposed):** under `kernel=dj1`
+   the crossings are matched to the zeros of $J_0 - J_2$ instead,
+   found by bisection to $2 \times 10^{-8}$; $J_0 - J_2$ starts
+   positive and falls through its first zero as $J_0$ does, so the
+   rule above holds unchanged.
 8. **Tier 1's quality** (added 2026-09-26, the first review's 3.2),
    at every column $j$ the curve holds, with velocity $v_j$:
 
@@ -373,8 +378,12 @@ Two layers, with two provenances:
   `linregress`, `jn_zeros`, and `j0` are replaced by numpy
   equivalents (the Bessel zeros within $10^{-8}$ of scipy's);
   obspy's `cosine_taper` is replaced by a plain Tukey taper of our
-  own (obspy is LGPL and barred); the plotting, the manual picking,
-  and the horizontal-polarization branches are dropped (D5). The
+  own (obspy is LGPL and barred); the plotting and the manual
+  picking are dropped. The horizontal-polarization branch, dropped
+  with D5, is carried since 2026-11-15 (ADR 0072, proposed) as
+  `kernel=dj1`, with the zeros of $J_0 - J_2$ found to
+  $2 \times 10^{-8}$ where seislib interpolates them linearly on a
+  grid of five points a zero (good there to $2 \times 10^{-3}$). The
   picker keeps seislib's units, kilometres and km/s, because
   several of its thresholds are kilometre numbers; the tool
   converts on the way in and out.
@@ -515,6 +524,19 @@ arithmetic the reference repeats, exact where it moves values:
   numpy-2 shim for its `np.in1d`); skipped out loud otherwise. The
   velocity filter is not compared, since the taper is ours by
   design.
+- **K1 to K5, the horizontal kernel** (ADR 0072, added
+  2026-11-15): the azimuthal averages of plane waves, by quadrature,
+  are $J_0$, $\tfrac12(J_0 - J_2)$ for in-line motion and
+  $\tfrac12(J_0 + J_2)$ across it (K1); the zeros of $J_0 - J_2$
+  agree with a bisection on that quadrature to $10^{-7}$ and with
+  scipy's zeros of $J_1'$ to $5 \times 10^{-8}$ (K2); a
+  $J_0 - J_2$ cross-spectrum's crossings put one branch on $c_0$
+  within one percent against $J_0 - J_2$'s zeros and none against
+  $J_0$'s (K3); on a diffuse-field RR pair `kernel=dj1` tracks
+  $c(f)$ within one image sample through tier 1 and within two
+  percent through tier 2, and the header records the kernel (K4);
+  a named block that does not match its kernel, `kernel=j1`, ZR
+  and RT are refused (K5).
 - **T5, real data**: the GSN II.COCO and II.KAPI pair of the
   maintainer's notebook, black-box in scratch, the picked curve
   against the notebook's, when the volume is produced through
@@ -526,8 +548,9 @@ arithmetic the reference repeats, exact where it moves values:
 
 The spline extrapolation onto the grid (D3), the
 Gaussian distance-scaled zero-lag taper of the tree (D4), the
-horizontal-polarization $J_0 - J_2$ branches for Love and radial
-Rayleigh (D5), per-master reference cubes and VSG-panel steering
+mixed-component $J_1$ branches of ZR and RZ (D5 and ADR 0072; the
+$J_0 - J_2$ branches of RR and TT are in, `kernel=dj1`),
+per-master reference cubes and VSG-panel steering
 (the tree's `refcube` and `panel=`), and the straight-ray
 tomography that consumes the curves (item 5).
 
@@ -694,7 +717,13 @@ sweeps are the maintainer's own.
 - **D5, vertical-component branches only** ($J_0$); the
   horizontal-polarization form waits for a use. **RULED
   2026-09-24, the maintainer: stays pinned, with the two notes
-  below.**
+  below.** **2026-11-15: superseded by ADR 0072, proposed**: RR and
+  TT read with $J_0 - J_2$ (`kernel=dj1`) in both tiers, the forms
+  derived from plane waves by quadrature and held to seislib's
+  `horizontal_polarization`; note 2 does not reach RR or TT, whose
+  products of two horizontals do not change with the handedness of
+  T or the station order; ZR and RZ wait for the sense of the
+  motion, which sets the sign of their $J_1$.
 
   Pinned on anchors, not on effort. The generalization is not one
   formula with a component index: each component pair has its own

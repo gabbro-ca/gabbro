@@ -2550,9 +2550,13 @@ check "pickdisp refuses a missing ref=" "1" \
     "$("$GB"spike n1=401 n2=2 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
 check "pickdisp refuses a volume whose masters are not every station" "1" \
     "$("$GB"spike n1=401 n2=3 n3=2 d1=0.01 o1=-2 | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 > /dev/null 2>&1; echo $?)"
+# a named horizontal block takes the J0 - J2 kernel (ADR 0072)
+check "pickdisp refuses RR read with the vertical kernel" \
+    "pickdisp: block RR reads with kernel=dj1, not kernel=j0" \
+    "$("$GB"spike n1=401 n2=2 n3=2 n4=2 d1=0.01 o1=-2 | "$GB"put xcorr_blocks=ZZ,RR | "$GB"pickdisp recs="$WORK/pd_recs.rsf" ref="$WORK/pd_ref.rsf" fmin=1 fmax=6 vmin=500 vmax=2000 block=RR out="$WORK/pd_curves.rsf" 2>&1 >/dev/null)"
 else
-    printf 'tools_smoke: skipping 4 pickdisp checks (python3 with numpy not found)\n' >&2
-    skips=$((skips + 4))
+    printf 'tools_smoke: skipping 5 pickdisp checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 5))
 fi
 
 # ---- raytomo -------------------------------------------------------

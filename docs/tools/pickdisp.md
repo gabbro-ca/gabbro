@@ -6,7 +6,7 @@
 Two-station phase-velocity curves from a correlation volume.
 
 ```sh
-gbpickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [tier=auto] [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf
+gbpickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [kernel=j0] [block=ZZ] [tier=auto] [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf
 gbpickdisp recs=recs.rsf ref=ref.rsf fmin=0.1 fmax=2 vmin=500 vmax=4000 out=curves.rsf < c.rsf
 ```
 
@@ -15,12 +15,13 @@ maintainer's per-pair image with its ridge followed against a
 reference curve; tier 2, the fallback for a pair whose ridge cannot
 be followed, is the maintainer's preset and step-schedule sweeps
 around seislib's kernel-density picker (translated, MIT, see
-third_party/seislib/MANIFEST.toml). tier=auto tries the ridge and
+third_party/seislib). tier=auto tries the ridge and
 falls back; tier=1 and tier=2 force one. The input
 is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers
 on axis 2, masters on axis 3, blocks on axis 4; v1 needs every
 station as a master (n3 = n2) and takes block= by the name in
-xcorr_blocks= (default ZZ) or by index. recs= is the station
+xcorr_blocks= (default ZZ) or by index, with kernel= (ADR
+0072). recs= is the station
 coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=
 is a reference dispersion curve, n1 = 2 (frequency in Hz, phase
 velocity in m/s), n2 = points, and must be given: pickpanel on a
@@ -76,8 +77,7 @@ on the pairs the ridge could not follow.
 pairout= writes n1 = 6 (master, receiver, master x,
 y, receiver x, y) per pair; zcout= writes the symmetric trace's
 zero crossings and their Bessel branches (Kastle and others 2016),
-n1 = 4 (frequency, velocity, branch, pair column). Runs in the
-python package
+n1 = 4 (frequency, velocity, branch, pair column). Runs in python
 (numpy only); the outputs are named files, never a pipe. Float
 data only.
 
@@ -111,6 +111,7 @@ data only.
 | `jump=` | float | 0.65 | a pick further than this many widths from the last is skipped |
 | `amin=` | float | 0.25 | a column's local maxima below this fraction of its maximum are ignored |
 | `mute=` | float | 0.2 | the zero-lag mute's cosine roll-on, as a fraction of the mute length |
+| `kernel=` | enum | j0 | the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; dj1, J0 - J2, for RR and TT, the form of their Love and radial Rayleigh waves (Kastle and others 2016), whose far-field phase is J0's, so tier 1 reads them as it reads ZZ and tier 2 matches the crossings to the zeros of J0 - J2. The other wave type adds J0 + J2, a tenth of the signal at 1.5 wavelengths, so minlam=1.5 keeps the nearer pairs from tier 1, and stderr says so below it. A block named in xcorr_blocks= must match its kernel: ZR and RZ (J1) are refused, their sign following the Rayleigh wave's ellipticity, which both tiers need, and RT, TR, ZT and TZ vanish in a diffuse field; a block given by index is the user's to match. The curves' header records pickdisp_kernel= |
 | `tier=` | enum | auto | auto follows the ridge and falls back to the kernel-density picker; 1 or 2 forces one |
 | `xstep=` | float | 0.05 | tier 2: the smallest x-step of the schedule, in zero-crossing spacings |
 | `nstep=` | int | 6 | tier 2: steps in the geometric x-step schedule |

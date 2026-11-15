@@ -15,7 +15,11 @@
 ## seislib.an (velocity_filter, get_zero_crossings, extract_dispcurve)
 ## onto numpy alone, and it carries the "derived from" Provenance form
 ## of CLEANROOM.md sect. 3 pointing here. no seislib file is vendored,
-## so an adaptation edits nothing listed below.
+## so an adaptation edits nothing listed below. the
+## horizontal_polarization branch of get_zero_crossings and
+## extract_dispcurve, dropped at first, is carried since 2026-11-15
+## (ADR 0072), its zeros of J0 - J2 found by bisection where seislib
+## interpolates them linearly on a coarse grid.
 
 [upstream]
 name         = "seislib"

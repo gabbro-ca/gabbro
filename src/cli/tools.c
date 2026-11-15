@@ -2863,6 +2863,20 @@ static const gb_param params_pickdisp[] = {
     { "mute",     "float",  "0.2",
       "the zero-lag mute's cosine roll-on, as a fraction of the "
       "mute length", NULL },
+    { "kernel",   "enum",   "j0",
+      "the block's diffuse-field form (ADR 0072): j0, J0, for ZZ; "
+      "dj1, J0 - J2, for RR and TT, the form of their Love and "
+      "radial Rayleigh waves (Kastle and others 2016), whose "
+      "far-field phase is J0's, so tier 1 reads them as it reads ZZ "
+      "and tier 2 matches the crossings to the zeros of J0 - J2. "
+      "The other wave type adds J0 + J2, a tenth of the signal at "
+      "1.5 wavelengths, so minlam=1.5 keeps the nearer pairs from "
+      "tier 1, and stderr says so below it. A block named in "
+      "xcorr_blocks= must match its kernel: ZR and RZ (J1) are "
+      "refused, their sign following the Rayleigh wave's "
+      "ellipticity, which both tiers need, and RT, TR, ZT and TZ "
+      "vanish in a diffuse field; a block given by index is the "
+      "user's to match. The curves' header records pickdisp_kernel=", "j0,dj1" },
     { "tier",     "enum",   "auto",
       "auto follows the ridge and falls back to the kernel-density "
       "picker; 1 or 2 forces one", "auto,1,2" },
@@ -2919,12 +2933,13 @@ static const char desc_pickdisp[] =
     "reference curve; tier 2, the fallback for a pair whose ridge cannot\n"
     "be followed, is the maintainer's preset and step-schedule sweeps\n"
     "around seislib's kernel-density picker (translated, MIT, see\n"
-    "third_party/seislib/MANIFEST.toml). tier=auto tries the ridge and\n"
+    "third_party/seislib). tier=auto tries the ridge and\n"
     "falls back; tier=1 and tier=2 force one. The input\n"
     "is what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers\n"
     "on axis 2, masters on axis 3, blocks on axis 4; v1 needs every\n"
     "station as a master (n3 = n2) and takes block= by the name in\n"
-    "xcorr_blocks= (default ZZ) or by index. recs= is the station\n"
+    "xcorr_blocks= (default ZZ) or by index, with kernel= (ADR\n"
+    "0072). recs= is the station\n"
     "coordinates as xcorr takes them (n1 = 2, x and y in metres); ref=\n"
     "is a reference dispersion curve, n1 = 2 (frequency in Hz, phase\n"
     "velocity in m/s), n2 = points, and must be given: pickpanel on a\n"
@@ -2980,12 +2995,11 @@ static const char desc_pickdisp[] =
     "pairout= writes n1 = 6 (master, receiver, master x,\n"
     "y, receiver x, y) per pair; zcout= writes the symmetric trace's\n"
     "zero crossings and their Bessel branches (Kastle and others 2016),\n"
-    "n1 = 4 (frequency, velocity, branch, pair column). Runs in the\n"
-    "python package\n"
+    "n1 = 4 (frequency, velocity, branch, pair column). Runs in python\n"
     "(numpy only); the outputs are named files, never a pipe. Float\n"
     "data only.\n";
 static const char *const usage_pickdisp[] = {
-    "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [tier=auto] [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf",
+    "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [kernel=j0] [block=ZZ] [tier=auto] [dmin=0] [dmax=...] [pad=n1] [df=bin] [nv=300] [pairout=pairs.rsf] [zcout=zc.rsf] c.rsf curves.rsf",
     "" GB_CLI_PREFIX "pickdisp recs=recs.rsf ref=ref.rsf fmin=0.1 fmax=2 vmin=500 vmax=4000 out=curves.rsf < c.rsf",
 };
 static const gb_input inputs_pickdisp[] = {

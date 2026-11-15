@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-15 13:30 MST
+Updated 2026-11-15 13:32 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -830,3 +830,37 @@ have their line here too.
              srclocate's lag sign, the sums in station order,
              raytomo's grid, no azimuth without a fit, refusals for
              what the program ignored, and gabbro's names.
+
+## 2026-11-15: pickdisp's horizontal kernel
+
+### python/gabbro/passive/pickdisp.py, python/gabbro/passive/seislib_pick.py, tools/pickdisp/tool.toml
+- source:    seislib's `get_zero_crossings` and `extract_dispcurve`
+             (MIT) as they stand at `86a59d3` of
+             github.com/fmagrini/seislib, read on 2026-11-15 (the
+             repository carries no release tags, and release 1.1.4,
+             the translation's base, was not read again), for the
+             `horizontal_polarization` branch the translation had
+             dropped, J0 - J2 for Love and radial Rayleigh waves after
+             Kastle and others (2016), already cited by both files;
+             the kernel section, the fold rule and the header of the
+             maintainer's `Mbessel_disp.c` (Kilauea_ambient
+             `DELIVERABLES/src/`, his by his statement of 2026-11-15)
+             for the kernel names and the 1.5-wavelength advice;
+             gabbro-passive `docs/specs/xcorr-v1.md` sect. 8 for the
+             mixed components' J1 and its sign; Haney, Mikesell, van
+             Wijk and Nakahara (2012), the citation checked against
+             the USGS and Alaska Volcano Observatory records;
+             docs/adr/0072-pickdisp-horizontal-kernel.md
+- consulted: 2026-11-15
+- by:        aaronjgirard, through an agentic session
+- what:      `kernel=j0|dj1`, the J0 - J2 zeros for tier 2 and the
+             crossings diagnostic, tier 1 unchanged, the block and
+             kernel match, the near-field note and the header key;
+             the kernel forms derived from plane waves averaged over
+             azimuth and checked by quadrature in the tests, so none
+             is taken on recollection
+- copied?:   seislib's branch is translated as the rest of the file
+             is (its `derived from` header covers it), with the zeros
+             of J0 - J2 found by bisection to 2e-8 where seislib
+             interpolates them linearly to 2e-3, a recorded
+             departure. No code of `Mbessel_disp.c` is carried.

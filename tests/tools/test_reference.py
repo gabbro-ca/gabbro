@@ -4723,6 +4723,177 @@ def test_pickdisp(build, work):
           p.stderr[-300:])
 
 
+## ---- pickdisp's horizontal kernel ---------------------------------------
+## ADR 0072: RR and TT read with J0 - J2. K1 derives the kernels from
+## plane waves averaged over azimuth, by quadrature, so no Bessel form is
+## taken on recollection; K2 to K5 hold the zeros, the crossings, both
+## tiers and the gates to it.
+
+def j02_ref(x):
+    '''J0 - J2 from scipy when it imports, else the translation's own,
+    whose zeros K2 holds to a quadrature and to scipy.'''
+    try:
+        from scipy.special import j0, jv
+        return j0(x) - jv(2, x)
+    except ImportError:
+        from gabbro.passive import seislib_pick as sp
+        return sp.bessel_j02(x)
+
+
+def pd_volume_kernel(work, n1, dt, r, cfun, kern, names=None, band=(1.0, 8.0),
+                     noise=0.02, seed=3, name='pd_vol_k.rsf'):
+    '''a diffuse-field pair whose symmetric spectrum is w(f) K(2 pi f r / c(f)),
+    K = J0 or J0 - J2, as one block or as the last of the blocks names lists,
+    the others zero.'''
+    rng = np.random.default_rng(seed)
+    o1 = -(n1 // 2) * dt
+    f = np.fft.rfftfreq(n1, dt)
+    w = np.zeros_like(f)
+    m = (f >= band[0]) & (f <= band[1])
+    w[m] = np.sin(np.pi * (f[m] - band[0]) / (band[1] - band[0])) ** 2
+    x = 2 * np.pi * f * r / np.where(cfun(f) > 0, cfun(f), 1.0)
+    S = w * (j0_ref(x) if kern == 'j0' else j02_ref(x)) + noise * rng.standard_normal(len(f))
+    u = np.fft.irfft(S, n1)
+    i0 = n1 // 2
+    tr = np.zeros(n1)
+    tr[i0:] = u[:n1 - i0]
+    tr[:i0] = u[n1 - i0:]
+    nb = len(names.split(',')) if names else 1
+    vol = np.zeros((nb, 2, 2, n1), dtype='=f4')
+    vol[-1, 0, 1] = tr
+    vol[-1, 1, 0] = tr[::-1]
+    src = work / name
+    axes = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(2, 1.0, 0.0, 'Receiver', None),
+            rsf.Axis(2, 1.0, 0.0, 'Master', None)]
+    if nb > 1:
+        axes.append(rsf.Axis(nb, 1.0, 0.0, 'Block', None))
+    with rsf.create(src, axes=axes, data_format='native_float',
+                    keys={'xcorr_blocks': names} if names else None) as wr:
+        wr.array[:] = vol.reshape(wr.array.shape)
+    recs = work / 'pd_recs_k.rsf'
+    write_input(recs, np.array([[0.0, 0.0], [r, 0.0]], dtype='=f4'), [
+        rsf.Axis(2, 1.0, 0.0, None, 'm'),
+        rsf.Axis(2, 1.0, 0.0, 'Receiver', None)])
+    return src, recs
+
+
+def test_pickdisp_kernel(build, work):
+    from gabbro.passive import seislib_pick as sp
+    pd = pickdisp_module()
+
+    ## K1, the kernels from plane waves: a wave from azimuth theta to the
+    ## pair's line has the phase difference x cos(theta), x = k r. Averaged
+    ## over theta, ZZ gives J0; a component along the line sees in-line
+    ## motion (radial Rayleigh) as cos(theta) at each station, so RR's
+    ## Rayleigh part is cos^2 times it, (J0 - J2)/2, and motion across the
+    ## propagation (Love) as sin(theta), (J0 + J2)/2; TT is the other way
+    ## about. Trapezoids on a periodic integrand are exact to rounding here
+    th = np.linspace(0.0, 2 * np.pi, 4096, endpoint=False)
+    x  = np.linspace(0.05, 60.0, 400)
+    ph = np.cos(x[:, None] * np.cos(th)[None, :])
+    zz = ph.mean(1)
+    inl = (ph * np.cos(th) ** 2).mean(1)
+    crs = (ph * np.sin(th) ** 2).mean(1)
+    check('pickdisp K1 the azimuthal average of plane waves is J0 for ZZ',
+          np.allclose(zz, sp.bessel_j0(x), atol=1e-7), f'{np.abs(zz - sp.bessel_j0(x)).max()}')
+    check('pickdisp K1 in-line motion averages to (J0 - J2)/2, the dj1 kernel',
+          np.allclose(inl, 0.5 * sp.bessel_j02(x), atol=1e-7),
+          f'{np.abs(inl - 0.5 * sp.bessel_j02(x)).max()}')
+    check('pickdisp K1 motion across the line averages to (J0 + J2)/2 = J1(x)/x',
+          np.allclose(crs, sp.bessel_j1(x) / x, atol=1e-7),
+          f'{np.abs(crs - sp.bessel_j1(x) / x).max()}')
+
+    ## K2, the zeros of J0 - J2 against a bisection on the quadrature
+    ## itself, and against scipy's zeros of J1' when it imports
+    z = sp.j02_zeros(60)
+    a, b = z - 0.05, z + 0.05
+
+    def q(v):
+        '''(J0 - J2)/2 as K1's quadrature, the average of cos^2 times the phase'''
+        return (np.cos(np.asarray(v)[:, None] * np.cos(th)[None, :])
+                * (np.cos(th) ** 2)[None, :]).mean(1)
+
+    fa = q(a)
+    for _ in range(50):
+        c = 0.5 * (a + b)
+        fc = q(c)
+        left = fa * fc <= 0
+        b = np.where(left, c, b)
+        a = np.where(left, a, c)
+        fa = np.where(left, fa, fc)
+    check('pickdisp K2 the zeros of J0 - J2 agree with the quadrature\'s within 1e-7',
+          np.allclose(z, 0.5 * (a + b), atol=1e-7), f'{np.abs(z - 0.5 * (a + b)).max()}')
+    try:
+        from scipy.special import jnp_zeros
+        check('pickdisp K2 the zeros of J0 - J2 agree with scipy\'s zeros of J1\'',
+              np.allclose(z, jnp_zeros(1, 60), atol=5e-8), f'{np.abs(z - jnp_zeros(1, 60)).max()}')
+    except ImportError:
+        skip('pickdisp K2 the zeros against scipy', 'scipy not importable')
+
+    ## K3, the crossings of a J0 - J2 cross-spectrum sit at its zeros and
+    ## one branch carries c0; matched to J0's zeros instead, none does
+    dt, r, c0 = 0.004, 3000.0, 1500.0
+    fr = np.fft.rfftfreq(8192, dt)
+    re = j02_ref(2 * np.pi * fr * r / c0)
+    for horiz, ok_want, what in ((True, True, 'the zeros of J0 - J2'),
+                                 (False, False, 'the zeros of J0')):
+        zc = pd.zero_crossings(fr, re, r, 0.5, 7.0, 800.0, 2500.0, horiz)
+        br = np.unique(zc[:, 2])
+        nx = len(np.unique(np.round(zc[:, 0], 6)))
+        good = [b_ for b_ in br if np.sum(zc[:, 2] == b_) == nx
+                and np.all(np.abs(zc[zc[:, 2] == b_, 1] - c0) <= 0.01 * c0)]
+        check(f'pickdisp K3 a J0 - J2 spectrum matched to {what}: '
+              f'{"one branch carries" if ok_want else "no branch carries"} c0 within one percent',
+              (len(good) == 1) == ok_want, f'{len(good)} branches, {nx} crossings')
+
+    ## K4, the tool on a diffuse-field RR pair: kernel=dj1 through both
+    ## tiers; the header says the kernel
+    cf = lambda f: 1800.0 - 60.0 * f
+    srck, recsk = pd_volume_kernel(work, 8192, dt, r, cf, 'dj1', names='ZZ,RR')
+    refk = pd_ref(work, [1.0, 8.0], [1.05 * cf(1.0), 1.05 * cf(8.0)], 'pd_refk.rsf')
+    outk = work / 'pd_k.rsf'
+    base = [f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7', 'vmin=800', 'vmax=2500',
+            'nv=341', 'block=RR', 'kernel=dj1']
+    for tier, tol, frac in (('1', 6.0, 0.9), ('2', 0.02, 0.3)):
+        p = run(build, 'pickdisp', *base, f'tier={tier}', srck, out=outk)
+        check(f'pickdisp K4 kernel=dj1 tier={tier} runs on the RR pair', p.returncode == 0,
+              p.stderr[-300:])
+        if p.returncode != 0:
+            continue
+        got = read_output(outk)[0]
+        fq = rsf.RsfFile(outk).axes[0]
+        fk = fq.o + fq.d * np.arange(fq.n)
+        inside = got > 0
+        err = np.abs(got[inside] - cf(fk[inside]))
+        lim = tol if tier == '1' else tol * cf(fk[inside])
+        check(f'pickdisp K4 kernel=dj1 tier={tier} tracks c(f) on the RR pair',
+              inside.mean() >= frac and np.mean(err <= lim) >= 0.9,
+              f'{inside.mean():.2f} picked, {np.mean(err <= lim) if inside.any() else 0:.2f} '
+              f'close, max {err.max() if inside.any() else 0:.1f} m/s')
+    h = rsf.RsfFile(outk).header if outk.exists() else {}
+    check('pickdisp K4 the curves\' header records the kernel',
+          h.get('pickdisp_kernel') == 'dj1', repr(h.get('pickdisp_kernel')))
+    check('pickdisp K4 kernel=dj1 below minlam=1.5 says why',
+          'minlam=1.5 keeps the pairs nearer' in p.stderr, p.stderr[-300:])
+
+    ## K5, the gates: a named block must match its kernel
+    for args, msg in ((['kernel=j1'], 'kernel=j1 is not one of j0 or dj1'),
+                      (['kernel=dj1', 'block=ZZ'], 'block ZZ reads with kernel=j0'),
+                      (['block=RR'], 'block RR reads with kernel=dj1'),
+                      (['kernel=dj1'], 'kernel=dj1 reads RR or TT: name the block')):
+        p = run(build, 'pickdisp', f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7',
+                'vmin=800', 'vmax=2500', *args, srck, out=outk)
+        check(f'pickdisp K5 refuses: {msg}', p.returncode != 0 and msg in p.stderr,
+              p.stderr[-300:])
+    for blk, msg in (('ZR', 'block ZR reads with J1'), ('RT', 'block RT vanishes')):
+        srcb, _ = pd_volume_kernel(work, 2048, dt, r, cf, 'j0', names=f'ZZ,{blk}',
+                                   name='pd_vol_kb.rsf')
+        p = run(build, 'pickdisp', f'recs={recsk}', f'ref={refk}', 'fmin=2', 'fmax=7',
+                'vmin=800', 'vmax=2500', f'block={blk}', srcb, out=outk)
+        check(f'pickdisp K5 refuses {blk}', p.returncode != 0 and msg in p.stderr,
+              p.stderr[-300:])
+
+
 ## ---- raytomo ---------------------------------------------------------
 ## docs/specs/tomography-v1.md sect. 4, R1 to R5: the ray operator by
 ## the crossing method, exact recovery of a consistent model, the
@@ -6224,6 +6395,7 @@ def main():
         test_dispersion_side(build, work)
         test_beamsteer(build, work)
         test_pickdisp(build, work)
+        test_pickdisp_kernel(build, work)
         test_raytomo(build, work)
         test_raytomo_pool(build, work)
         test_pairasym(build, work)

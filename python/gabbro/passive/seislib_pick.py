@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -49,6 +49,11 @@ kilometre numbers and are kept as they are. scipy, obspy, and the
 plotting are replaced or dropped: linear interpolation with
 extrapolation, peak finding, the line fit, and the Bessel zeros are
 numpy here; the cosine taper is a plain Tukey taper of our own.
+seislib's horizontal_polarization branch (J0 - J2 for Love and radial
+Rayleigh waves, after Kastle and others 2016) is carried since
+November 2026 (ADR 0072), with the zeros of J0 - J2 found to 2e-8
+(the Bessel evaluation's own accuracy) where seislib interpolates
+them linearly on a grid of five points a zero, good there to 2e-3.
 '''
 import numpy as np
 
@@ -205,6 +210,33 @@ def j0_zeros(n):
     return z
 
 
+def bessel_j02(x):
+    '''J0 - J2 = 2 J0 - 2 J1 / x (the recurrence for J2), one at zero:
+    the horizontal-polarization kernel of seislib, twice J1'.'''
+    x = np.asarray(x, dtype='=f8')
+    xs = np.where(x == 0.0, 1.0, x)
+    return np.where(x == 0.0, 1.0, 2.0 * bessel_j0(x) - 2.0 * bessel_j1(x) / xs)
+
+
+def j02_zeros(n):
+    '''the first n positive zeros of J0 - J2: its sign changes on a grid
+    0.05 apart, bracketing one zero each since they lie about pi apart,
+    then 60 bisections; within 2e-8 of scipy's jnp_zeros(1, n), the
+    accuracy of the Bessel evaluation the bisection runs on.'''
+    x = np.arange(0.5, (n + 1) * np.pi + 1.0, 0.05)
+    g = bessel_j02(x)
+    i = np.flatnonzero(g[:-1] * g[1:] < 0)[:n]
+    a, b, ga = x[i], x[i + 1], g[i]
+    for _ in range(60):
+        c = 0.5 * (a + b)
+        gc = bessel_j02(c)
+        left = ga * gc <= 0
+        b = np.where(left, c, b)
+        a = np.where(left, a, c)
+        ga = np.where(left, ga, gc)
+    return 0.5 * (a + b)
+
+
 ## ---- the three routines, translated ------------------------------------
 
 def velocity_filter(freq, corr_spectrum, dist, cmin=1.0, cmax=5.0, p=0.05):
@@ -228,9 +260,11 @@ def velocity_filter(freq, corr_spectrum, dist, cmin=1.0, cmax=5.0, p=0.05):
 
 
 def get_zero_crossings(freq, xcorr, dist, freqmin=0, freqmax=1, cmin=1,
-                       cmax=5, return_indexes=False):
-    '''seislib.an.get_zero_crossings, vertical polarization only:
-    rows (frequency, velocity[, branch]).'''
+                       cmax=5, horizontal_polarization=False, return_indexes=False):
+    '''seislib.an.get_zero_crossings: rows (frequency, velocity[, branch]),
+    the crossings matched to the zeros of J0, or of J0 - J2 under
+    horizontal_polarization (Love and radial Rayleigh waves, Kastle
+    and others 2016).'''
     def get_crossings(x, y):
         icross = np.flatnonzero(y[:-1] * y[1:] < 0)
         x_cross = x[icross]
@@ -246,7 +280,7 @@ def get_zero_crossings(freq, xcorr, dist, freqmin=0, freqmax=1, cmin=1,
     omega = 2 * np.pi * freq[-1]
     pos_crossings, neg_crossings = get_crossings(freq, xcorr)
     no_bessel_zeros = int(omega * dist / cmin / np.pi)
-    j_zeros = j0_zeros(max(no_bessel_zeros, 2))
+    j_zeros = (j02_zeros if horizontal_polarization else j0_zeros)(max(no_bessel_zeros, 2))
     pos_bessel_zeros = j_zeros[1::2]
     neg_bessel_zeros = j_zeros[0::2]
     crossings1, crossings2 = [], []
@@ -289,7 +323,8 @@ def dv_cycle_jump(frequency, velocity, dist):
 
 def extract_dispcurve(frequencies, corr_spectrum, dist, ref_curve,
                       freqmin=0, freqmax=1, cmin=1, cmax=5, filt_width=3,
-                      filt_height=1.0, x_step=None, pick_threshold=2):
+                      filt_height=1.0, x_step=None, pick_threshold=2,
+                      horizontal_polarization=False):
     '''seislib.an.extract_dispcurve without plotting or manual picking:
     returns (crossings used, dispersion curve (k, 2)).'''
 
@@ -494,7 +529,9 @@ def extract_dispcurve(frequencies, corr_spectrum, dist, ref_curve,
     ## main
     zero_crossings = get_zero_crossings(frequencies, corr_spectrum, dist,
                                         freqmin=freqmin, freqmax=freqmax,
-                                        cmin=cmin, cmax=cmax, return_indexes=True)
+                                        cmin=cmin, cmax=cmax,
+                                        horizontal_polarization=horizontal_polarization,
+                                        return_indexes=True)
     if len(zero_crossings) < 3:
         return (zero_crossings[:, :2] if len(zero_crossings) else np.zeros((0, 2)),
                 np.zeros((0, 3)))
