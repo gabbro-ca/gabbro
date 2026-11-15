@@ -2629,6 +2629,18 @@ check "eikonal maps nothing from a volume of zeros" \
 check "eikonal refuses a missing grid" "1" \
     "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 | "$GB"eikonal recs="$WORK/ek_recs.rsf" fmin=2 fmax=2 vmin=500 vmax=2000 out="$WORK/ek_map.rsf" > /dev/null 2>&1; echo $?)"
 
+# ---- pickheatmap ----------------------------------------------------
+# dots of zeros hold no candidate: no pick, zeros at the frequencies
+# asked for, for the one pair a kilometre long; and the pair table is
+# required (docs/specs/crossing-heatmap-v1.md).
+"$GB"spike n1=6 n2=1 nsp=2 k1=2,5 mag=1,1000 > "$WORK/hm_pairs.rsf"
+"$GB"spike n1=1 n2=1 mag=1000 d1=1 o1=1 > "$WORK/hm_ref.rsf"
+check "pickheatmap picks nothing from dots of zeros" \
+    "   0:             0            0            0            0" \
+    "$("$GB"spike n1=4 n2=3 n3=1 mag=0 | "$GB"dd type=complex | "$GB"pickheatmap pairs="$WORK/hm_pairs.rsf" ref="$WORK/hm_ref.rsf" fmin=1 fmax=2 nf=4 out="$WORK/hm_picks.rsf" 2>/dev/null && "$GB"disfil "$WORK/hm_picks.rsf")"
+check "pickheatmap refuses a missing pair table" "1" \
+    "$("$GB"spike n1=4 n2=3 n3=1 mag=0 | "$GB"dd type=complex | "$GB"pickheatmap ref="$WORK/hm_ref.rsf" fmin=1 fmax=2 out="$WORK/hm_picks.rsf" > /dev/null 2>&1; echo $?)"
+
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
 # without python.

@@ -2077,6 +2077,143 @@
    "page": "pickdisp.md"
   },
   {
+   "name": "pickheatmap",
+   "binary": "gbpickheatmap",
+   "summary": "A phase-velocity curve per pair from its zero-crossing dots, by a heatmap.",
+   "description": "The heatmap picker of the 2023 Kilauea chain\n(docs/specs/crossing-heatmap-v1.md), ported from the maintainer's\nMheatmap_dispersion.c. The input is the dots of zero-crossing\npicking: per pair, every zero crossing of the cross-spectrum matched\nto every zero of the kernel, each a candidate on one branch. It is\ncomplex, frequency in Hz as the real part and phase velocity in m/s\nas the imaginary part, crossings on axis 1, branches on axis 2\n(branch b is the kernel's zero b + 1), pairs on axis 3, zero where\nthere is no dot: what the maintainer's Mbessel_disp.c writes as dots=.\npairs= is the pair table, n1 = 6 as ftan's pairout= (master,\nreceiver, their x and y in metres), or n1 = 3 as the program's\npairs= (indices i2 and i3, separation in km), recs= then giving the\ncoordinates for pairout=. Per pair, every dot with vmin <= c <=\nvmax gets the kernel cos(pi u / 2) cos(pi v / 2) inside the unit\nellipse, of half-width fwidth= times the distance to the nearest\ndot of its branch in frequency, and cheight= times the spacing to\nthe neighbouring branches in velocity: under spacing=program the\nprogram's estimate f r / b and f r / (b + 2), about c / 2 and wider\nthan the true spacing from the second branch on (spec D6); under\nspacing=zeros the neighbours' own velocities, from the zeros of\nkernel=. Each dot is weighted by one over the dots of its\nbranch and by a gaussian prior about a reference curve, priorup=\ntimes the reference wide above it and priordn= below. The map has\nnf= frequencies from fmin= to fmax= and nc= velocities from cmin= to\ncmax=. At each frequency the pick is taken inside a window hwdn=\nbelow and hwup= above a prediction (the reference, then refwt=\ntimes it plus the rest times the last pick), never below reflo=,\nabove a tenth of the map's maximum, and not more than slopetol=\nabove the last pick. pick=max takes the window's maximum, refined\nby a parabola; pick=draw draws a velocity at random in proportion\nto the map, by the program's stream of seed= and ireal=, so a run\nrepeats exactly. With curves= (the program's hvsr=n) the reference\nis the median over pairs of each pair's best diagonal-offset curve\nby the program's Q score, its gaps filled, smoothed and clamped to\nreflo= to refhi=; with ref= (hvsr=y) it is read from a file.\nniter= above 1 replaces the reference by the 75th percentile of the\npicks, smoothed and clamped, and picks again. qout= writes each\npick's ridge dominance on the map without the prior, 1 - h2/h1,\nwhere h2 is the largest value outside the pick's lobe: zero means\nanother ridge of the comb is as strong, and the prior chose. Read it\nbefore the curves: on the Kilauea dots it was zero for every pick,\nof the data and of a null with the separations scrambled. The output\nis phase velocity in m/s, frequency on axis 1 and pairs on axis 2,\nzero where there is no pick, the layout raytomo reads. The whole\ndots volume is held in memory.\n",
+   "params": [
+    {
+     "name": "pairs",
+     "type": "string"
+    },
+    {
+     "name": "curves",
+     "type": "string"
+    },
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "nf",
+     "type": "int"
+    },
+    {
+     "name": "cmin",
+     "type": "float"
+    },
+    {
+     "name": "cmax",
+     "type": "float"
+    },
+    {
+     "name": "nc",
+     "type": "int"
+    },
+    {
+     "name": "fwidth",
+     "type": "float"
+    },
+    {
+     "name": "cheight",
+     "type": "float"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "vmax",
+     "type": "float"
+    },
+    {
+     "name": "priorup",
+     "type": "float"
+    },
+    {
+     "name": "priordn",
+     "type": "float"
+    },
+    {
+     "name": "hwup",
+     "type": "float"
+    },
+    {
+     "name": "hwdn",
+     "type": "float"
+    },
+    {
+     "name": "slopetol",
+     "type": "float"
+    },
+    {
+     "name": "refwt",
+     "type": "float"
+    },
+    {
+     "name": "reflo",
+     "type": "float"
+    },
+    {
+     "name": "refhi",
+     "type": "float"
+    },
+    {
+     "name": "p95wt",
+     "type": "float"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "pick",
+     "type": "enum"
+    },
+    {
+     "name": "ireal",
+     "type": "int"
+    },
+    {
+     "name": "seed",
+     "type": "int"
+    },
+    {
+     "name": "spacing",
+     "type": "enum"
+    },
+    {
+     "name": "kernel",
+     "type": "enum"
+    },
+    {
+     "name": "pairout",
+     "type": "string"
+    },
+    {
+     "name": "qout",
+     "type": "string"
+    },
+    {
+     "name": "refout",
+     "type": "string"
+    }
+   ],
+   "page": "pickheatmap.md"
+  },
+  {
    "name": "pickpanel",
    "binary": "gbpickpanel",
    "summary": "A dispersion curve from a panel: the guided maximum per frequency.",

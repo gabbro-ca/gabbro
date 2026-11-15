@@ -6330,6 +6330,573 @@ def test_eikonal(build, work):
         check(f'eikonal E5 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
 
 
+## ---- pickheatmap ----------------------------------------------------
+## the heatmap picker of the 2023 Kilauea chain (docs/specs/
+## crossing-heatmap-v1.md). The reference is a binary32 evaluation of
+## spec sect. 3 in numpy, written from the spec, so the tool is held to
+## the program's arithmetic; the dots are a noise-free comb: per pair,
+## every zero crossing of J0(2 pi f r / c(f)) matched to every zero.
+
+HM_F32 = np.float32
+
+
+def hm_mix32(x):
+    m = 0xFFFFFFFF
+    x = (x + 0x9e3779b9) & m
+    x ^= x >> 16
+    x = (x * 0x21f0aaad) & m
+    x ^= x >> 15
+    x = (x * 0x735a2d97) & m
+    x ^= x >> 15
+    return x
+
+
+class HmStream:
+    '''the program's xorshift32 stream of one pair, pass, realization and seed'''
+    def __init__(self, ip, it, ireal, seed):
+        s = hm_mix32(ip ^ hm_mix32(it ^ hm_mix32(ireal ^ hm_mix32(seed))))
+        self.s = s if s else 0x9e3779b9
+
+    def urand(self):
+        x = self.s
+        x ^= (x << 13) & 0xFFFFFFFF
+        x ^= x >> 17
+        x ^= (x << 5) & 0xFFFFFFFF
+        self.s = x if x else 0x9e3779b9
+        return HM_F32(HM_F32(self.s >> 8) / HM_F32(16777216.0))
+
+
+def hm_lerp(x, y, xi):
+    '''the program's lerp1d, in binary32'''
+    n = len(x)
+    if xi <= x[0]:
+        return y[0]
+    if xi >= x[n - 1]:
+        return y[n - 1]
+    lo, hi = 0, n - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if x[mid] <= xi:
+            lo = mid
+        else:
+            hi = mid
+    t = HM_F32((xi - x[lo]) / (x[hi] - x[lo] + HM_F32(1e-30)))
+    return HM_F32(y[lo] + t * (y[hi] - y[lo]))
+
+
+def hm_smooth(v):
+    '''three passes of the five-point mean, shortened at the ends'''
+    v = v.astype(HM_F32).copy()
+    n = len(v)
+    for _ in range(3):
+        t = np.empty(n, HM_F32)
+        for i in range(n):
+            lo, hi = max(i - 2, 0), min(i + 2, n - 1)
+            acc = HM_F32(0.0)
+            for k in range(lo, hi + 1):
+                acc = HM_F32(acc + v[k])
+            t[i] = HM_F32(acc / HM_F32(hi - lo + 1))
+        v = t
+    return v
+
+
+def hm_fill(v, fallback):
+    '''gaps filled linearly inside, the end values held outside'''
+    v = v.copy()
+    ok = np.flatnonzero(v > 0)
+    if len(ok) == 0:
+        return np.full_like(v, fallback)
+    a, b = ok[0], ok[-1]
+    v[:a] = v[a]
+    v[b + 1:] = v[b]
+    for i in range(a + 1, b):
+        if v[i] <= 0:
+            j = i + 1
+            while j < b and v[j] <= 0:
+                j += 1
+            t = HM_F32(HM_F32(1.0) / HM_F32(j - (i - 1)))
+            v[i] = HM_F32(v[i - 1] + t * (v[j] - v[i - 1]))
+    return v
+
+
+def hm_seed(cp, fmin, fmax, tfrq):
+    '''the Q-score seed of one pair: cp (noff, nbrn) complex'''
+    best, bf, bc = HM_F32(-1.0), None, None
+    nbrn = cp.shape[1]
+    for row in cp:
+        ok = (row.real > 0) & (row.imag > 0)
+        tf, tc = row.real[ok].astype(HM_F32), row.imag[ok].astype(HM_F32)
+        n = len(tf)
+        if n < 2:
+            continue
+        L = HM_F32(HM_F32(n) / HM_F32(nbrn))
+        B = min(max(HM_F32((tf[-1] - tf[0]) / HM_F32(HM_F32(fmax) - HM_F32(fmin))), HM_F32(0.0)),
+                HM_F32(1.0))
+        ss = HM_F32(0.0)
+        for i in range(n - 1):
+            d = HM_F32(tf[i + 1] - tf[i])
+            if d > HM_F32(1e-12):
+                ss = HM_F32(ss + HM_F32(abs(tc[i + 1] - tc[i]) / d))
+        S = HM_F32(HM_F32(1.0) / HM_F32(HM_F32(1.0) + HM_F32(ss / HM_F32(n - 1))))
+        Q = HM_F32(HM_F32(HM_F32(0.4) * L + HM_F32(0.3) * B) + HM_F32(0.3) * S)
+        if Q > best:
+            best, bf, bc = Q, tf, tc
+    out = np.zeros(len(tfrq), HM_F32)
+    if bf is None:
+        return out
+    for i, fj in enumerate(tfrq):
+        if fj < bf[0] or fj > bf[-1]:
+            continue
+        lo = 0
+        while lo < len(bf) - 1 and bf[lo + 1] < fj:
+            lo += 1
+        t = HM_F32((fj - bf[lo]) / (bf[lo + 1] - bf[lo] + HM_F32(1e-30)))
+        out[i] = HM_F32(bc[lo] + t * (bc[lo + 1] - bc[lo]))
+    return out
+
+
+def hm_pick(dp, dist, ref_v, P, tfrq, stream, kz=None):
+    '''spec sect. 3 for one pair: dp (nbrn, nz) complex; (picks, quality)'''
+    nf, nc, cmin, dc, tdf = P['nf'], P['nc'], P['cmin'], P['dc'], P['tdf']
+    nbrn = dp.shape[0]
+    tobs, qual = np.zeros(nf, HM_F32), np.zeros(nf, HM_F32)
+    fi, ci = dp.real.astype(HM_F32), dp.imag.astype(HM_F32)
+    ok = (fi > 0) & (ci >= P['vmin']) & (ci <= P['vmax'])
+    brn = np.broadcast_to(np.arange(nbrn)[:, None], fi.shape)[ok]
+    f, c = fi[ok], ci[ok]
+    nd = len(f)
+    if nd < 4:
+        return tobs, qual
+    cnt = np.bincount(brn, minlength=nbrn)
+    w = (HM_F32(1.0) / cnt[brn].astype(HM_F32)).astype(HM_F32)
+    sf = np.empty(nd, HM_F32)
+    for b in np.unique(brn):
+        idx = np.flatnonzero(brn == b)
+        d = np.abs(f[idx][:, None] - f[idx][None, :]).astype(HM_F32)
+        d[d <= HM_F32(1e-6)] = HM_F32(1e30)
+        near = d.min(1)
+        near[near > HM_F32(1e20)] = HM_F32(0.05)
+        sf[idx] = P['fwidth'] * near
+    sc = np.empty(nd, HM_F32)
+    tp = HM_F32(2.0 * np.pi)
+    for k in range(nd):
+        b = brn[k]
+        if kz is None:
+            ca = HM_F32(f[k] * dist / HM_F32(b)) if b > 0 else HM_F32(-1.0)
+            cb = HM_F32(f[k] * dist / HM_F32(b + 2)) if b < nbrn - 1 else HM_F32(-1.0)
+        else:
+            ca = HM_F32(tp * f[k] * dist / kz[b - 1]) if b > 0 else HM_F32(-1.0)
+            cb = HM_F32(tp * f[k] * dist / kz[b + 1]) if b < nbrn - 1 else HM_F32(-1.0)
+        if ca > P['vmax']:
+            ca = HM_F32(-1.0)
+        if cb < P['vmin']:
+            cb = HM_F32(-1.0)
+        if ca >= 0 and cb >= 0:
+            dlc = HM_F32(HM_F32(0.5) * HM_F32(abs(ca - c[k]) + abs(c[k] - cb)))
+        elif ca >= 0:
+            dlc = HM_F32(abs(ca - c[k]))
+        elif cb >= 0:
+            dlc = HM_F32(abs(c[k] - cb))
+        else:
+            dlc = HM_F32(dc * HM_F32(5.0))
+        sc[k] = HM_F32(P['cheight'] * dlc)
+    hmap = np.zeros((nc, nf), HM_F32)
+    hraw = np.zeros((nc, nf), HM_F32)
+    half = HM_F32(HM_F32(np.pi) * HM_F32(0.5))
+    for k in range(nd):
+        xf, xc, s_f, s_c, wk = f[k], c[k], sf[k], sc[k], w[k]
+        w0 = wk
+        if s_f < HM_F32(1e-10) or s_c < HM_F32(1e-10):
+            continue
+        if P['priorup'] > 0 and P['priordn'] > 0:
+            ra = hm_lerp(tfrq, ref_v, xf)
+            sp = HM_F32(P['priorup'] * ra) if xc >= ra else HM_F32(P['priordn'] * ra)
+            dv = HM_F32((xc - ra) / HM_F32(sp + HM_F32(1.0)))
+            wk = HM_F32(wk * np.exp(HM_F32(HM_F32(-0.5) * dv) * dv, dtype=HM_F32))
+        i_lo = max(int(np.floor((xf - s_f - tfrq[0]) / tdf)), 0)
+        i_hi = min(int(np.ceil((xf + s_f - tfrq[0]) / tdf)), nf - 1)
+        j_lo = max(int(np.floor((xc - s_c - cmin) / dc)), 0)
+        j_hi = min(int(np.ceil((xc + s_c - cmin) / dc)), nc - 1)
+        for j in range(j_lo, j_hi + 1):
+            v = HM_F32((HM_F32(cmin + HM_F32(j) * dc) - xc) / s_c)
+            if abs(v) >= 1:
+                continue
+            kv = np.cos(half * v, dtype=HM_F32)
+            for i in range(i_lo, i_hi + 1):
+                u = HM_F32((tfrq[i] - xf) / s_f)
+                if HM_F32(u * u + v * v) < 1:
+                    kk = HM_F32(np.cos(half * u, dtype=HM_F32) * kv)
+                    hmap[j, i] = HM_F32(hmap[j, i] + HM_F32(wk * kk))
+                    hraw[j, i] = HM_F32(hraw[j, i] + HM_F32(w0 * kk))
+    gmax = hmap.max()
+    if gmax < HM_F32(1e-10):
+        return tobs, qual
+    flr = HM_F32(HM_F32(0.1) * gmax)
+    c_last, npick = ref_v[0], 0
+    jflr = int(np.floor((P['reflo'] - cmin) / dc))
+    for i in range(nf):
+        cp = ref_v[i] if npick == 0 else HM_F32(P['refwt'] * ref_v[i] +
+                                                 HM_F32(HM_F32(1.0) - P['refwt']) * c_last)
+        jlo = max(int(np.floor((cp - P['hwdn'] - cmin) / dc)), jflr, 0)
+        jhi = min(int(np.ceil((cp + P['hwup'] - cmin) / dc)), nc - 1)
+        if jlo > jhi:
+            continue
+        col = hmap[jlo:jhi + 1, i]
+        if not P['draw']:
+            jb = int(np.argmax(col))
+            if col[jb] <= flr:
+                continue
+            jbst = jlo + jb
+            vel = HM_F32(cmin + HM_F32(jbst) * dc)
+            if 0 < jbst < nc - 1:
+                ym, y0, yp = hmap[jbst - 1, i], hmap[jbst, i], hmap[jbst + 1, i]
+                dn = HM_F32(HM_F32(ym - HM_F32(2.0) * y0) + yp)
+                if dn < HM_F32(-1e-10):
+                    vel = HM_F32(vel + HM_F32(HM_F32(HM_F32(0.5) * HM_F32(ym - yp)) / dn) * dc)
+        else:
+            above = np.where(col > flr, col, HM_F32(0.0))
+            wsum = HM_F32(0.0)
+            for h in above:
+                wsum = HM_F32(wsum + h)
+            if wsum < HM_F32(1e-10):
+                continue
+            r = HM_F32(stream.urand() * wsum)
+            acc, jbst = HM_F32(0.0), -1
+            for jj, h in enumerate(above):
+                acc = HM_F32(acc + h)
+                if acc >= r:
+                    jbst = jlo + jj
+                    break
+            if jbst < 0:
+                continue
+            vel = HM_F32(cmin + HM_F32(HM_F32(HM_F32(jbst) + stream.urand()) - HM_F32(0.5)) * dc)
+        if npick > 0 and vel > c_last + P['slopetol']:
+            continue
+        if P['vmin'] <= vel <= P['vmax']:
+            tobs[i], c_last, npick = vel, vel, npick + 1
+    jj = np.arange(nc)
+    for i in range(nf):
+        cc = tobs[i]
+        if cc <= 0:
+            continue
+        dcb = HM_F32(cc * cc / HM_F32(HM_F32(HM_F32(2.0) * tfrq[i]) * dist + HM_F32(1e-30)))
+        jp = int(np.floor((cc - cmin) / dc + HM_F32(0.5)))
+        nl = max(int(np.ceil(HM_F32(0.4) * dcb / dc)), 1)
+        inl = np.abs(jj - jp) <= nl
+        h1 = max(HM_F32(0.0), hraw[inl, i].max()) if inl.any() else HM_F32(0.0)
+        h2 = max(HM_F32(0.0), hraw[~inl, i].max()) if (~inl).any() else HM_F32(0.0)
+        q = HM_F32(HM_F32(1.0) - h2 / h1) if h1 > HM_F32(1e-10) else HM_F32(0.0)
+        qual[i] = min(max(q, HM_F32(0.0)), HM_F32(1.0))
+    return tobs, qual
+
+
+def hm_cfun(f):
+    '''the comb's true phase velocity, m/s'''
+    return 700.0 + 600.0 * np.exp(-1.5 * f)
+
+
+def hm_synth(work, tag, npar=12, nz=40, nbrn=30, kmin=-6, kmax=6, fmin=0.3, fmax=2.5, seed=1,
+             truth_only=False):
+    '''the noise-free comb: dots, curves, the six- and three-row pair
+    tables and the stations; returns the paths and the separations'''
+    from gabbro.passive.seislib_pick import j0_zeros
+    rng = np.random.default_rng(seed)
+    z = j0_zeros(nbrn + 60)
+    th = rng.uniform(0, 2 * np.pi, npar)
+    rr = rng.uniform(1800.0, 4400.0, npar)
+    xs = rng.uniform(0.0, 6000.0, (npar, 2)).astype(HM_F32)
+    xr = (xs + np.column_stack([rr * np.cos(th), rr * np.sin(th)])).astype(HM_F32)
+    dist = np.array([HM_F32(np.hypot(float(b[0]) - float(a[0]), float(b[1]) - float(a[1])))
+                     for a, b in zip(xs, xr)], HM_F32)
+    noff = kmax - kmin + 1
+    dots = np.zeros((npar, nbrn, nz), np.complex64)
+    curves = np.zeros((npar, noff, nbrn), np.complex64)
+    for p in range(npar):
+        r = float(dist[p])
+        tab = np.zeros((nbrn, nz, 2), HM_F32)
+        cnt = np.zeros(nbrn, int)
+        for n, zn in enumerate(z):
+            def g(f):
+                return 2 * np.pi * f * r / hm_cfun(f) - zn
+            if g(fmin) > 0:
+                continue
+            if g(fmax) < 0:
+                break
+            a, b = fmin, fmax
+            for _ in range(60):
+                m = 0.5 * (a + b)
+                if g(m) > 0:
+                    b = m
+                else:
+                    a = m
+            fc = HM_F32(0.5 * (a + b))
+            for gb in range(nbrn):
+                if (truth_only and gb != n) or cnt[gb] >= nz:
+                    continue
+                tab[gb, cnt[gb]] = (fc, HM_F32(HM_F32(2 * np.pi) * fc * dist[p] / HM_F32(z[gb])))
+                cnt[gb] += 1
+        dots[p] = tab[:, :, 0] + 1j * tab[:, :, 1]
+        for ko, k in enumerate(range(kmin, kmax + 1)):
+            pts, prev = [], None
+            for b in range(nbrn):
+                iz = b + k
+                if iz < 0 or iz >= nz or tab[b, iz, 0] <= 0:
+                    continue
+                f, c = tab[b, iz]
+                if prev is not None and (f <= prev[0] or (c - prev[1]) / (f - prev[0]) > 0):
+                    continue
+                pts.append(f + 1j * c)
+                prev = (f, c)
+            curves[p, ko, :len(pts)] = pts
+    paths = {k: work / f'hm_{tag}_{k}.rsf' for k in ('dots', 'curves', 'p6', 'p3', 'recs')}
+    ax = rsf.Axis
+    with rsf.create(paths['dots'], axes=[ax(nz, 1.0, 0.0, None, None), ax(nbrn, 1.0, 0.0, None, None),
+                                         ax(npar, 1.0, 0.0, None, None)],
+                    data_format='native_complex', keys={'kernel': 'j0'}) as wr:
+        wr.array[:] = dots
+    with rsf.create(paths['curves'], axes=[ax(nbrn, 1.0, 0.0, None, None),
+                                           ax(noff, 1.0, float(kmin), None, None),
+                                           ax(npar, 1.0, 0.0, None, None)],
+                    data_format='native_complex') as wr:
+        wr.array[:] = curves
+    p6 = np.zeros((npar, 6), HM_F32)
+    p6[:, 0], p6[:, 1] = 2 * np.arange(npar) + 1, 2 * np.arange(npar)
+    p6[:, 2:4], p6[:, 4:6] = xr, xs
+    write_input(paths['p6'], p6, [ax(6, 1.0, 0.0, None, None), ax(npar, 1.0, 0.0, None, None)])
+    p3 = np.zeros((npar, 3), HM_F32)
+    p3[:, 0], p3[:, 1], p3[:, 2] = 2 * np.arange(npar), 2 * np.arange(npar) + 1, dist / HM_F32(1000)
+    write_input(paths['p3'], p3, [ax(3, 1.0, 0.0, None, None), ax(npar, 1.0, 0.0, None, None)])
+    rec = np.zeros((2 * npar, 2), HM_F32)
+    rec[0::2], rec[1::2] = xs, xr
+    write_input(paths['recs'], rec, [ax(2, 1.0, 0.0, None, None), ax(2 * npar, 1.0, 0.0, None, None)])
+    return paths, dist, dots, curves, p6
+
+
+## the delivered method A (DELIVERABLES/par.txt), reflo= lowered to 600 m/s
+## under the comb's slowest, 716 m/s
+HM_A = dict(nf=21, fmin=0.4, fmax=2.4, nc=2000, cmin=200.0, cmax=5000.0, fwidth=0.6, cheight=0.3,
+            vmin=100.0, vmax=3600.0, priorup=1.0, priordn=0.8, hwup=1000.0, hwdn=2000.0,
+            slopetol=25.0, refwt=0.0, reflo=600.0, refhi=3600.0, draw=0)
+
+
+def hm_args(P, extra=()):
+    keys = ('nf', 'fmin', 'fmax', 'nc', 'cmin', 'cmax', 'fwidth', 'cheight', 'vmin', 'vmax',
+            'priorup', 'priordn', 'hwup', 'hwdn', 'slopetol', 'refwt', 'reflo', 'refhi')
+    return [f'{k}={P[k]:g}' for k in keys] + ['pick=draw' if P['draw'] else 'pick=max'] + list(extra)
+
+
+def hm_run(build, work, tag, dots, *args, threads=None):
+    '''one run; (process, picks [pair, freq], quality, reference)'''
+    out, q, r = (work / f'hm_{tag}_{k}.rsf' for k in ('picks', 'q', 'ref'))
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    if threads is not None:
+        env['OMP_NUM_THREADS'] = str(threads)
+    cmd = [str(build / 'gb'), 'pickheatmap', *[str(a) for a in args], f'qout={q}', f'refout={r}',
+           str(dots), str(out)]
+    p = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if p.returncode != 0:
+        return p, None, None, None
+    return p, read_output(out), read_output(q), read_output(r).ravel()
+
+
+def hm_ref_from_curves(curves, P, tfrq):
+    '''the seed reference: the median Q-score curve, filled, smoothed, clamped'''
+    seeds = np.array([hm_seed(cp, P['fmin'], P['fmax'], tfrq) for cp in curves])
+    ref = np.zeros(P['nf'], HM_F32)
+    for i in range(P['nf']):
+        col = np.sort(seeds[:, i][seeds[:, i] > 0])
+        ref[i] = col[len(col) // 2] if len(col) >= 3 else 0
+    ref = hm_smooth(hm_fill(ref, HM_F32(1500.0)))
+    return np.clip(ref, HM_F32(P['reflo']), HM_F32(P['refhi'])).astype(HM_F32)
+
+
+def hm_grid(P):
+    '''the parameters in binary32, and the pick frequencies'''
+    Q = dict(P)
+    Q['tdf'] = HM_F32((HM_F32(P['fmax']) - HM_F32(P['fmin'])) / HM_F32(P['nf'] - 1))
+    Q['dc'] = HM_F32((HM_F32(P['cmax']) - HM_F32(P['cmin'])) / HM_F32(P['nc'] - 1))
+    for k in ('cmin', 'vmin', 'vmax', 'priorup', 'priordn', 'hwup', 'hwdn', 'slopetol', 'refwt',
+              'reflo', 'fwidth', 'cheight'):
+        Q[k] = HM_F32(P[k])
+    tfrq = (HM_F32(P['fmin']) + np.arange(P['nf'], dtype=HM_F32) * Q['tdf']).astype(HM_F32)
+    return Q, tfrq
+
+
+def hm_within(a, tru):
+    '''the fraction of the picks within 5 per cent of the truth'''
+    t = np.broadcast_to(tru[None, :], a.shape)
+    m = a > 0
+    return float(np.mean(np.abs(a[m] - t[m]) / t[m] < 0.05)) if m.any() else 0.0
+
+
+def test_pickheatmap(build, work):
+    paths, dist, dots, curves, p6 = hm_synth(work, 's')
+    P = dict(HM_A)
+    Q, tfrq = hm_grid(P)
+    base = [f'pairs={paths["p6"]}', f'curves={paths["curves"]}']
+    ax = rsf.Axis
+
+    ## H1 to H3: pick=max and pick=draw against the binary32 reference,
+    ## and the Q-score seed reference
+    want_ref = hm_ref_from_curves(curves, P, tfrq)
+    p, got, gq, gref = hm_run(build, work, 'h1', paths['dots'], *base, *hm_args(P))
+    check('pickheatmap H1 runs', p.returncode == 0, p.stderr)
+    if got is None:
+        return
+    check('pickheatmap H3 the seed reference is the median of the Q-score curves',
+          np.allclose(gref, want_ref, rtol=1e-6, atol=1e-3), f'{gref} vs {want_ref}')
+    want = np.zeros_like(got)
+    wq = np.zeros_like(got)
+    for ip in range(len(dist)):
+        want[ip], wq[ip] = hm_pick(dots[ip], dist[ip], gref.astype(HM_F32), Q, tfrq,
+                                   HmStream(ip, 0, 0, 42))
+    check('pickheatmap H1 pick=max is the reference to 0.01 m/s',
+          np.allclose(got, want, rtol=0, atol=1e-2) and np.array_equal(got > 0, want > 0),
+          f'max diff {np.abs(got - want).max()}')
+    check('pickheatmap H1 the quality is the reference to 1e-4',
+          np.allclose(gq, wq, rtol=0, atol=1e-4), f'max diff {np.abs(gq - wq).max()}')
+    Pd = dict(P, draw=1)
+    Qd, _ = hm_grid(Pd)
+    p, gotd, _, _ = hm_run(build, work, 'h2', paths['dots'], *base, *hm_args(Pd))
+    wantd = np.zeros_like(got)
+    for ip in range(len(dist)):
+        wantd[ip], _ = hm_pick(dots[ip], dist[ip], gref.astype(HM_F32), Qd, tfrq,
+                               HmStream(ip, 0, 0, 42))
+    same = float(np.mean(gotd == wantd)) if gotd is not None else 0.0
+    check('pickheatmap H2 pick=draw draws the cells of the reference stream',
+          gotd is not None and same >= 0.95 and np.all(np.abs(gotd - wantd) <= 1.5 * Q['dc']),
+          f'identical {same:.3f}')
+
+    ## H4, H5: the bytes at one and three threads; the realizations
+    runs = [hm_run(build, work, f'h4t{n}', paths['dots'], *base, *hm_args(Pd), threads=n)
+            for n in (1, 3)]
+    check('pickheatmap H4 the same bytes at one and three threads',
+          runs[0][1] is not None and runs[1][1] is not None and
+          runs[0][1].tobytes() == runs[1][1].tobytes() and
+          runs[0][2].tobytes() == runs[1][2].tobytes())
+    p, g1, _, _ = hm_run(build, work, 'h5', paths['dots'], *base, *hm_args(Pd, ['ireal=1']))
+    check('pickheatmap H5 another realization draws other picks',
+          g1 is not None and not np.array_equal(g1, gotd))
+    p, g2, _, _ = hm_run(build, work, 'h5b', paths['dots'], *base, *hm_args(Pd, ['seed=42']))
+    check('pickheatmap H5 the same seed repeats', g2 is not None and np.array_equal(g2, gotd))
+
+    ## H6, H7: ref= of the seed reference picks as curves= does; in km/s too
+    rp = work / 'hm_refv.rsf'
+    write_input(rp, gref.astype('=f4'), [ax(P['nf'], float(Q['tdf']), P['fmin'], None, None)])
+    p, gr, _, _ = hm_run(build, work, 'h6', paths['dots'], f'pairs={paths["p6"]}', f'ref={rp}',
+                         *hm_args(P))
+    check('pickheatmap H6 ref= of the seed reference picks as curves= does',
+          gr is not None and np.array_equal(gr, got), p.stderr)
+    rk = work / 'hm_refk.rsf'
+    write_input(rk, (gref / 1000).astype('=f4'), [ax(P['nf'], float(Q['tdf']), P['fmin'], None, None)])
+    p, gk, _, _ = hm_run(build, work, 'h7', paths['dots'], f'pairs={paths["p6"]}', f'ref={rk}',
+                         *hm_args(P))
+    check('pickheatmap H7 a reference in km/s is read as km/s, and said',
+          gk is not None and np.allclose(gk, got, atol=0.5) and 'km/s' in p.stderr, p.stderr)
+
+    ## H8: the program's three-row pair table, and pairout= from it
+    po = work / 'hm_po.rsf'
+    p, g3, _, _ = hm_run(build, work, 'h8', paths['dots'], f'pairs={paths["p3"]}',
+                         f'curves={paths["curves"]}', f'recs={paths["recs"]}', f'pairout={po}',
+                         *hm_args(P))
+    check('pickheatmap H8 a three-row pairs= picks as the six-row one, to 0.05 m/s',
+          g3 is not None and np.allclose(g3, got, atol=0.05) and np.array_equal(g3 > 0, got > 0),
+          p.stderr)
+    if g3 is not None:
+        tab = read_output(po).reshape(-1, 6)
+        check('pickheatmap H8 pairout= names i3 the master, with the stations of recs=',
+              np.array_equal(tab, p6), f'{tab[:2]} vs {p6[:2]}')
+
+    ## H9, H10: spacing=zeros against the reference; and spec D6 on the
+    ## comb: under the program's spacing the data pick as the null with
+    ## the separations scrambled, under the kernel's zeros they do not
+    from gabbro.passive.seislib_pick import j0_zeros
+    kz = j0_zeros(dots.shape[1]).astype(HM_F32)
+    p, gz, _, _ = hm_run(build, work, 'h9', paths['dots'], *base, *hm_args(P, ['spacing=zeros']))
+    wz = np.zeros_like(got)
+    for ip in range(len(dist)):
+        wz[ip], _ = hm_pick(dots[ip], dist[ip], gref.astype(HM_F32), Q, tfrq,
+                            HmStream(ip, 0, 0, 42), kz=kz)
+    check('pickheatmap H9 spacing=zeros is the reference to 0.01 m/s',
+          gz is not None and np.allclose(gz, wz, rtol=0, atol=1e-2), p.stderr)
+    tru = hm_cfun(tfrq.astype(float))
+    pn = work / 'hm_null.rsf'
+    write_input(pn, p6[np.roll(np.arange(len(dist)), 5)],
+                [ax(6, 1.0, 0.0, None, None), ax(len(dist), 1.0, 0.0, None, None)])
+    res = {}
+    for sp in ('program', 'zeros'):
+        for nm, pp in (('data', paths['p6']), ('null', pn)):
+            p, g, _, _ = hm_run(build, work, f'h10{sp}{nm}', paths['dots'], f'pairs={pp}',
+                                f'curves={paths["curves"]}', *hm_args(P, [f'spacing={sp}']))
+            res[f'{sp} {nm}'] = hm_within(g, tru) if g is not None else -1.0
+    check('pickheatmap H10 spacing=program: the data come no nearer the truth than the null',
+          0.0 <= res['program data'] < 0.15 and abs(res['program data'] - res['program null']) < 0.15,
+          str(res))
+    check('pickheatmap H10 spacing=zeros: the data come nearer the truth than the null',
+          res['zeros data'] > res['zeros null'] + 0.1, str(res))
+
+    ## H11: the quality is near zero on the comb and not on a single
+    ## branch (the program's own test on the Kilauea b4 dots gave 0 and
+    ## 0.275; a lone ridge does not reach 1, its neighbouring crossings
+    ## putting a second maximum in the same column)
+    pt = hm_synth(work, 't', truth_only=True)[0]
+    p, gt, gtq, _ = hm_run(build, work, 'h11', pt['dots'], f'pairs={pt["p6"]}', f'ref={rp}',
+                           *hm_args(P))
+    check('pickheatmap H11 the comb\'s picks have no dominance, a single branch\'s do',
+          gt is not None and gq[got > 0].mean() < 0.05 and gtq[gt > 0].mean() > 0.15,
+          f'{gq[got > 0].mean()} {gtq[gt > 0].mean() if gt is not None else None}')
+
+    ## H12: niter=2 moves the reference to the 75th percentile of the first picks
+    p, _, _, r12 = hm_run(build, work, 'h12', paths['dots'], *base, *hm_args(P, ['niter=2']))
+    upd = gref.astype(HM_F32).copy()
+    for i in range(P['nf']):
+        col = np.sort(got[:, i][got[:, i] > 0])
+        if len(col) >= 3:
+            upd[i] = col[int(HM_F32(0.75) * HM_F32(len(col) - 1))]
+    upd = np.clip(hm_smooth(upd), HM_F32(P['reflo']), HM_F32(P['refhi']))
+    check('pickheatmap H12 niter=2 picks again about the 75th percentile of the first picks',
+          r12 is not None and np.allclose(r12, upd, rtol=1e-6, atol=1e-3), f'{r12} vs {upd}')
+
+    ## H13: a dot that is not finite is dropped and counted; a pair at
+    ## no separation is left unpicked
+    bad = dots.copy()
+    bad[0, 3, 2] = np.nan
+    bp = work / 'hm_bad_dots.rsf'
+    with rsf.create(bp, axes=[ax(n, 1.0, 0.0, None, None) for n in bad.shape[::-1]],
+                    data_format='native_complex') as wr:
+        wr.array[:] = bad
+    z6 = p6.copy()
+    z6[1, 4:6] = z6[1, 2:4]
+    zp = work / 'hm_zero_pairs.rsf'
+    write_input(zp, z6, [ax(6, 1.0, 0.0, None, None), ax(len(dist), 1.0, 0.0, None, None)])
+    p, gbad, _, _ = hm_run(build, work, 'h13', bp, f'pairs={zp}', f'curves={paths["curves"]}',
+                           *hm_args(P))
+    check('pickheatmap H13 a dot that is not finite is dropped and said; a zero separation unpicked',
+          gbad is not None and 'not finite' in p.stderr and 'zero separation' in p.stderr and
+          np.all(gbad[1] == 0) and np.array_equal(gbad[2:], got[2:]), p.stderr)
+
+    ## H14: refusals
+    fl = work / 'hm_float.rsf'
+    write_input(fl, np.zeros((2, 4), '=f4'), [ax(4, 1.0, 0.0, None, None), ax(2, 1.0, 0.0, None, None)])
+    d = paths['dots']
+    for args, msg in (
+            ([f'curves={paths["curves"]}', 'fmin=1', 'fmax=2', d], 'pairs= must be given'),
+            ([f'pairs={paths["p6"]}', f'curves={paths["curves"]}', f'ref={rp}', 'fmin=1', 'fmax=2', d],
+             'not both'),
+            ([f'pairs={paths["p6"]}', 'fmin=1', 'fmax=2', d], 'give curves='),
+            ([f'pairs={paths["p6"]}', f'ref={rp}', 'fmin=1', 'fmax=2', fl], 'complex'),
+            ([f'pairs={fl}', f'ref={rp}', 'fmin=1', 'fmax=2', d], 'n1 = 6 or 3'),
+            ([f'pairs={paths["p6"]}', f'curves={d}', 'fmin=1', 'fmax=2', d], 'branches as the dots'),
+            ([f'pairs={paths["p6"]}', f'ref={rp}', 'fmin=1', 'fmax=2', 'nf=1', d], 'nf >= 2'),
+            ([f'pairs={paths["p6"]}', f'ref={rp}', 'fmin=1', 'fmax=2', 'vmin=0', d], '0 < vmin'),
+            ([f'pairs={paths["p3"]}', f'ref={rp}', 'fmin=1', 'fmax=2', f'pairout={work / "hm_x.rsf"}', d],
+             'needs recs='),
+            ([f'pairs={paths["p6"]}', f'ref={rp}', 'fmin=1', 'fmax=2', 'pick=mode', d], 'pick')):
+        p = run(build, 'pickheatmap', *args, out=work / 'hm_refused.rsf')
+        check(f'pickheatmap H14 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
+    check('pickheatmap H14 a refusal leaves nothing behind', not (work / 'hm_refused.rsf').exists())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -6403,6 +6970,7 @@ def main():
         test_backproject(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
+        test_pickheatmap(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

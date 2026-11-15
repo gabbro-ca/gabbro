@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-10-12 00:02 MDT
+Updated 2026-11-15 14:03 MST
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -413,6 +413,13 @@ maintainers are the authors of the usage papers.
   here; what it needs is an anchor identified and pinned the way
   the anchors in sect. 8 were, which has not been done. Either
   route is open.
+
+  **Note 3, 2026-11-15.** Audit rule 4, ruled the day after this
+  item, admits the maintainer's own programs, and on 2026-11-15 he
+  asked for the pickers of the Kilauea work. ADR 0073 (proposed)
+  brings in his heatmap picker as `pickheatmap` and his
+  continuity-tracked ridge as `pickpanel method=ridge`; on its
+  acceptance this item points there, and Note 1 stands.
 - **D4, the slowness convention**: $\vec p$ points along
   propagation, the grid is Cartesian, and backazimuth is the
   plot's conversion. Cole's disc plots put apparent slowness on

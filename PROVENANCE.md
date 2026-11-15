@@ -625,6 +625,7 @@ have their line here too.
 - `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/pairasym/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script src_asym.py, a maintainer's program; the causal and acausal energy after Stehly, Campillo and Shapiro (2006), Journal of Geophysical Research 111:B10306, doi:10.1029/2005JB004237.`; its tool.toml cites Stehly et al. (2006); Bensen et al. (2007).
 - `tools/pickdisp/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Kastle, Soomro, Weemstra, Boschi and Meier (2016), Geophysical Journal International 207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair image after Girard (2026), unpublished design, and Aki (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
+- `tools/pickheatmap/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient DELIVERABLES/src Mheatmap_dispersion.c, a maintainer's program; the zero-crossing candidates after Ekstrom, Abers and Webb (2009), Geophysical Research Letters 36(18):L18301, doi:10.1029/2009GL039131.`; its tool.toml cites Ekstrom et al. (2009).
 - `tools/pickpanel/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
 - `tools/psd/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Draganov, Campman, Thorbecke and Verdel (2013), JGR Solid Earth 118:4345-4360.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
 - `tools/put/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -864,3 +865,45 @@ have their line here too.
              of J0 - J2 found by bisection to 2e-8 where seislib
              interpolates them linearly to 2e-3, a recorded
              departure. No code of `Mbessel_disp.c` is carried.
+
+## 2026-11-15: the Kilauea heatmap picker
+
+### tools/pickheatmap/ (main.c)
+- source:    the maintainer's program `Mheatmap_dispersion.c` of
+             `DELIVERABLES/src/` in
+             github.com/aaronjgirard/Kilauea_ambient at `f868090`
+             (2026-10-06): C with the Madagascar API for file input
+             and output and nothing else, no author or licence line,
+             his own by his statement of 2026-11-15 (audit rule 4; the
+             Kilauea_ambient section of docs/design/cwp-cteam-audit.md),
+             read in full; for the layouts it reads, all of his
+             `Mbessel_disp.c` but its FFT and filter routines, his by
+             the same statement; for the
+             delivered parameters, `DELIVERABLES/SConstruct` and
+             `par.txt`; for a check by hand, his REV1 port
+             `REV1/c1_picks/c1_common.py`; Ekstrom, Abers and Webb
+             (2009), checked on 2026-11-15 against CiNii's record of
+             the paper; docs/specs/crossing-heatmap-v1.md
+- consulted: 2026-11-15
+- by:        aaronjgirard, through an agentic session
+- what:      the dots read branch by branch; the branch weights; the
+             cosine kernels with their adaptive widths; the asymmetric
+             prior; the windowed pick by maximum or by draw, with the
+             program's hash and xorshift32 stream; the slope rule and
+             the floor; the ridge dominance; the Q-score seed, the
+             median, the gap filling, smoothing and clamping of the
+             reference; the HVSR rows of ref=; the passes; the
+             program's defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code:
+             the routines keep the original's statements in binary32,
+             in its order of operations, under gabbro's names; main.c
+             is written new against libgb. The departures are the
+             spec's sect. 8: zero for no pick, the mode following
+             curves= or ref=, refusals and dropped dots where the
+             program read on, the nearest same-branch dot found in
+             frequency order (the same minimum), both pair tables,
+             gabbro's names, and spacing=zeros, an option the program
+             does not have, whose zeros are found by a scan and
+             bisection on libm's Bessel functions as seislib_pick's
+             python finds them. No code of `Mbessel_disp.c` is
+             carried.
