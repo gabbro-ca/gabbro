@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -60,6 +60,8 @@ def mutate(cmd, tool, prefix):
 ## construction; each names why, so the exemption is a statement and
 ## not a gap. every other example must fail the gate once mutated.
 EXEMPT = {
+    ('backproject', 'Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there'):
+        'the band shapes the peak and not its place: a source is imaged where it is in every band',
     ('cat', 'A pipe joins where - names it'):
         'axis=2 on one-dimensional inputs joins the same values in the same order; the example shows the order - sets',
     ('deburst', 'back=local brings a lone tone down to its empty neighbourhood'):
@@ -70,8 +72,12 @@ EXEMPT = {
         'len is the taper length; a one-sample taper beside a one-sample excess leaves the same mask',
     ('eventmask', 'A lone spike is the loudest thing in its window, and goes'):
         'len is the taper length; a one-sample taper beside a one-sample excess leaves the same output',
+    ('ftan', 'A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s'):
+        'a pulse without dispersion has the same group and phase velocity at every frequency, so the band moves nothing',
     ('offgather', "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0"):
         'a 100 m pair rounds into bin 1 at doff=100 and at doff=200; the example shows the averaging, not the width',
+    ('pairasym', 'Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s'):
+        'a broadband arrival peaks at its own lag in every band, so the band moves neither the lag nor the velocity',
     ('pickdisp', 'A pulse one second out at one kilometre: one pair kept, its geometry written'):
         'the pair geometry it prints does not depend on the band',
     ('spike', 'One spike of height 3 at sample 2'):
