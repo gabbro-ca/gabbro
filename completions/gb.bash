@@ -40,7 +40,7 @@ _gb_params() {
     disfil) echo "number= count=" ;;
     dispersion) echo "vmin= vmax= nv= fmin= fmax= x= offsets= side= norm= fnorm= pad=" ;;
     dix) echo "inv=" ;;
-    eikonal) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= nx= ny= dx= dy= ox= oy= radius= nfit= tres= nmin= cov= bw= side= amin= smin= nwl= phi0= ucr= vwin= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= srcmode= xsrc= ysrc= az= sign= cone= msub= moff= master= groupout= scatterout= groupscatterout= hitsout= anisout= fastout= groupanisout= groupfastout= timesout=" ;;
+    eikonal) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= nx= ny= dx= dy= ox= oy= radius= nfit= tres= nmin= cov= bw= side= amin= smin= noise= nwl= phi0= vwin= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= srcmode= xsrc= ysrc= az= sign= cone= msub= moff= master= groupout= scatterout= groupscatterout= hitsout= anisout= fastout= groupanisout= groupfastout= timesout=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
@@ -110,6 +110,7 @@ _gb_choices() {
     deburst:back) echo "back=global back=local" ;;
     detrend:type) echo "type=spline type=gauss" ;;
     dispersion:offsets) echo "offsets=fold offsets=causal offsets=acausal" ;;
+    eikonal:noise) echo "noise=both noise=after" ;;
     fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
     ftan:noise) echo "noise=both noise=after" ;;

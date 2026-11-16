@@ -22,7 +22,7 @@ name    = "eikonal"
 summary = "Phase and group velocity maps by eikonal tomography of a correlation volume."
 
 usage = [
-    "{gb}eikonal recs=recs.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [ref=ref.rsf] [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [groupout=...] [hitsout=...] c.rsf phase.rsf",
+    "{gb}eikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf",
     "{gb}eikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf",
 ]
 
@@ -36,22 +36,20 @@ cycle is fixed by continuity outward from the source. The input is
 what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
 (n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
-index; recs= is the station coordinates (n1 = 2, x and y in metres).
-Per source and centre frequency the arrival times at every other
-station are measured as ftan measures a pair, on the receiver-side
-stack about the station (its manual and the spec's sect. 3): the
-group time at the envelope peak inside the window from r/vmax= to
-r/vmin=, the phase time on the cycle nearest r/c(f), c(f) from ref=,
-or without ref= nearest ucr= times the group time. Stations within
-nwl= wavelengths of the source are skipped. With vwin= and ref= the
-window is the lags of the reference widened by that fraction, at
+index; recs= is the station coordinates (n1 = 2, x and y in metres);
+ref= is the reference phase velocity c(f), pickdisp's curve, and
+must be given. Per source and centre frequency the arrival times at
+every other station are measured as ftan measures a pair, on the
+receiver-side stack about the station (its manual and the spec's
+sect. 3): the group time at the envelope peak inside the window from
+r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time
+on the cycle nearest r/c(f). Stations within nwl= wavelengths of the
+source are skipped. With vwin= the window is the lags of the reference widened by that fraction, at
 least a period wide, so a second mode at another velocity falls
 outside it. The phase times are then made continuous: in order of
 distance from the source, each station's cycle is moved to the one
-nearest the mean reduced time (the phase time less r over the
-reference velocity, or without ref= less r times the median of ucr=
-times the group slowness) of at least two nearer stations within
-radius=. At every station with a time, a plane is fitted to the
+nearest the mean reduced time (the phase time less r/c(f)) of at
+least two nearer stations within radius=. At every station with a time, a plane is fitted to the
 times of it and its neighbours within radius= (at least nfit=
 stations), and kept when its rms residual is at most tres= (twice
 that for group times) and its slowness within 1/vmax= and 1/vmin=;
@@ -103,8 +101,14 @@ doc    = "the time-domain correlation volume from xcorr domain=time; stdin when 
 
 [[example]]
 title   = "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for"
-cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | {gb}eikonal recs=recs.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && {gb}disfil map.rsf"
+cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; {gb}spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | {gb}eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && {gb}disfil map.rsf"
 expect  = "0:             0            0            0            0"
+
+[[example]]
+title   = "The reference must be given"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | {gb}eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf"
+expect  = "eikonal: ref= must be given"
+refuses = true
 
 [[example]]
 title   = "The grid must be said"
@@ -120,7 +124,7 @@ doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; mus
 [[param]]
 name = "ref"
 type = "string"
-doc  = "a reference phase-velocity curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout and the continuity's reduced time"
+doc  = "the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given"
 
 [[param]]
 name = "block"
@@ -248,10 +252,17 @@ default = "3"
 doc  = "the smallest signal-to-noise ratio of a station's pick"
 
 [[param]]
+name = "noise"
+type = "enum"
+choices = ["both", "after"]
+default = "both"
+doc  = "where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected"
+
+[[param]]
 name = "nwl"
 type = "float"
 default = "1"
-doc  = "the near field, in wavelengths of the reference (of 1000 m/s without ref=); the stack's neighbours keep half as many from the source"
+doc  = "the near field, in wavelengths of the reference; the stack's neighbours keep half as many from the source"
 
 [[param]]
 name = "phi0"
@@ -260,16 +271,10 @@ default = "0.125"
 doc  = "the phase offset of the arrival in cycles; 1/8 is the far-field pi/4"
 
 [[param]]
-name = "ucr"
-type = "float"
-default = "0.7"
-doc  = "without ref=: the phase cycle is taken nearest ucr= times the group time, and the reference slowness is the median of ucr= times the group slowness"
-
-[[param]]
 name = "vwin"
 type = "float"
 default = "0"
-doc  = "with ref= in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax="
+doc  = "in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax="
 
 [[param]]
 name = "pad"
@@ -311,7 +316,7 @@ doc  = "the receiver-side stack's radius, metres; 0 measures each station alone"
 name = "stackwl"
 type = "float"
 default = "1"
-doc  = "the stack radius's cap in wavelengths at the reference velocity (1000 m/s without ref=)"
+doc  = "the stack radius's cap in wavelengths at the reference velocity"
 
 [[param]]
 name = "srcmode"

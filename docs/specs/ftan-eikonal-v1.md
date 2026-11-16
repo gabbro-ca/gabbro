@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-15 21:41 MST
+Updated 2026-11-15 21:45 MST
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -15,9 +15,10 @@ sect. 9 lists what the review rules on.
 **The maintainer's rulings of 2026-11-15 on sect. 9**, applied the
 same day: D3, every pair measured in both of its stations' gathers
 and the two picks combined (sect. 4 items 4 and 5); D6, both noise
-windows of the ratio, as `noise=both|after` (sect. 3 item 5); D7,
-`ref=` required (sect. 2), so that the reference and not a fixed
-velocity sets the cycle, the stack and the near-field gate.
+windows of the ratio, as `noise=both|after` (sect. 3 item 5), in
+both tools; D7 and with it D15, `ref=` required in both tools
+(sect. 2), so that the reference and not a fixed velocity sets the
+cycle, the stack, the near-field gate and the source-aware model.
 
 ## 1. Two tools, and where they land
 
@@ -216,8 +217,9 @@ This section pins what `ftan` does with sect. 3, after
 This section pins what `eikonal` does with sect. 3, after
 `Meikonal_ant.c` and `METHODS.md` sect. 7.
 
-**Interface.** The volume, `recs=`, `ref=`, `block=` and the
-measurement's parameters as `ftan` takes them (sect. 2), and
+**Interface.** The volume, `recs=`, `ref=` (which must be given),
+`block=` and the measurement's parameters as `ftan` takes them
+(sect. 2), `noise=` among them, and
 `nx=`, `ny=` (must be given), `dx=`, `dy=`, `ox=`, `oy=` with
 `raytomo`'s defaults (the stations' box over $n_x - 2$ and $n_y - 2$
 cells, one cell of margin), `radius=800`, `nfit=6`, `tres=0.25`,
@@ -233,8 +235,7 @@ the velocity of the station's phase fit), zero where none.
 
 1. **Sources.** Every station $m$ with $m \bmod \texttt{msub} =
    \texttt{moff}$, or the one `master=`, in index order.
-2. **Per band**, $c_r$ = `ref=` at $f_k$, or 1000 m/s without it;
-   $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
+2. **Per band**, $c_r$ = `ref=` at $f_k$; $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
    \texttt{stackwl}\,\lambda)$; the model time $t^{mod}_i = r_i/c_r$
    in virtual mode, $\sigma (d_m - d_i)/c_r$ in the source-aware
    modes, $d$ the distance from (`xsrc`, `ysrc`) (`point`) or the
@@ -246,8 +247,7 @@ the velocity of the station's phase fit), zero where none.
    virtual mode, skipped when $r_i f_k / c_r < n_{wl}$; the stack of
    sect. 3 item 4 with $r_{nb} = n_{wl}\lambda/2$; the pick of
    sect. 3 item 5 in the window $[r/v_{max}, r/v_{min}]$ with
-   $t_{ref} = r/c_r$, or without `ref=` the first pick's group time
-   times `ucr`; with `vwin=` $w$, the window is
+   $t_{ref} = r/c_r$; with `vwin=` $w$, the window is
    $[r/(c_r(1+w)), r/(c_r(1-w))]$, widened about its centre to one
    period when narrower, and $t_p \le 0$ is rejected. In the
    source-aware modes the whole two-sided trace is used (muted about
@@ -256,9 +256,7 @@ the velocity of the station's phase fit), zero where none.
    $r_{nb} = 0$; the window is $t^{mod}_i \pm (|t^{mod}_i|/2 +
    2/f_k)$, clipped to $\pm(r_i/v_{min} + 1/f_k)$; $t_{ref} =
    t^{mod}_i$; the times are signed lags.
-4. **The reference slowness** $s_{ref} = 1/c_r$, or without `ref=`
-   the upper median of `ucr` $t_g/r$ over the source's picks; with
-   fewer than three picks the band adds nothing for this source.
+4. **The reference slowness** $s_{ref} = 1/c_r$.
 5. **Continuity.** In order of distance from $m$ (ties by index),
    each station with a phase time and at least two nearer stations
    with one within `radius=` moves its time by whole cycles to the
@@ -372,9 +370,9 @@ Numpy constructions and synthetics with known velocities
 `test_eikonal` holds sect. 5:
 
 - **E1, the numpy evaluation**: 49 stations, a noisy symmetric
-  arrival at $r/1000$, two bands; with `ref=` and a 300 m stack, and
-  with neither: the cells mapped are numpy's and all nine maps equal
-  numpy's to `rtol=1e-4`; the same bytes at one and three threads.
+  arrival at $r/1000$, two bands; with a 300 m stack and without
+  one: the cells mapped are numpy's and all nine maps equal numpy's
+  to `rtol=1e-4`; the same bytes at one and three threads.
 - **E2, a homogeneous medium** (item 3): 100 stations 200 m apart,
   symmetric arrivals at $r/c$, 4 Hz, `radius=300`. A plane fitted
   over a curved front averages its normals, so the map reads fast by
@@ -393,10 +391,15 @@ Numpy constructions and synthetics with known velocities
   north, every arrival at $(d_m - d_r)/c$, noise half the amplitude:
   `srcmode=point` maps every cell within 2 percent (observed 1.2);
   `sign=-1` keeps half the picks and scatters by up to 47 percent;
-  the virtual model scatters by up to 7 percent.
-- **E5, the refusals**: a missing grid, `vwin=` without `ref=`,
-  `cone=` under `srcmode=plane`, `srcmode=point` without `xsrc=`,
-  and `timesout=` without `master=`.
+  the virtual model scatters by up to 7 percent. With the same
+  source noise-free and a burst 5.6 s before zero lag on one
+  station's trace, more than 2 s before its window, `noise=both`
+  rejects that station's pick and `noise=after` keeps it, the other
+  picks unchanged (D6).
+- **E5, the refusals**: a missing grid, a missing `ref=`, `vwin=`
+  outside virtual mode, `cone=` under `srcmode=plane`,
+  `srcmode=point` without `xsrc=`, and `timesout=` without
+  `master=`.
 - **E6, the methods' cubes at full size** (item 7), run once and not
   in the suite (it takes minutes on two cores): 400 random stations
   in a 6 km box, a 900 m/s disk of 1 km radius in 1000 m/s, a 2 Hz
@@ -557,9 +560,10 @@ replaces those calls with libgb's. `METHODS.md`, `Mftan_disp.c`,
 - **D12, no fit, no azimuth.** Where the 2-psi fit is not made the
   anisotropy and the fast azimuth are zero; the program wrote an
   azimuth of 90 degrees there, its formula at $\alpha = \beta = 0$.
-- **D13, refusals for what the program ignored**: `vwin=` without
-  `ref=` or outside virtual mode, `cone=` under `srcmode=plane`,
-  `timesout=` without `master=`, `nfit=` below 3.
+- **D13, refusals for what the program ignored**: `vwin=` outside
+  virtual mode (and, before D7's ruling, without `ref=`), `cone=`
+  under `srcmode=plane`, `timesout=` without `master=`, `nfit=`
+  below 3.
 - **D14, the sectors.** Eight of 45 degrees over the full circle of
   $\psi$, as the program's code and `METHODS.md` sect. 7 have them
   (its header comment says 22.5); the group fit uses the phase's
@@ -568,4 +572,8 @@ replaces those calls with libgb's. `METHODS.md`, `Mftan_disp.c`,
   propagation twice; whether it should be taken on $2\psi$.
 - **D15, without `ref=`** the near field, the stack's radius and
   moveout, and the source-aware model use 1000 m/s, as in the
-  program; stderr says so. Flagged with D7.
+  program; stderr says so. Flagged with D7. *Ruled 2026-11-15*, with
+  D7: `ref=` must be given to `eikonal` too. `ucr=`, the 1000 m/s
+  model and the reference slowness from the median of the group
+  picks, with its rule that a source with fewer than three picks
+  adds nothing to a band, are gone; $s_{ref} = 1/c_r$ always.

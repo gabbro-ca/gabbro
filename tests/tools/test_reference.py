@@ -5919,9 +5919,9 @@ EK_KEYS = ('phase', 'group', 'scatter', 'groupscatter', 'hits', 'anis', 'fast', 
            'groupfast')
 
 
-def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref=None, stackr=800.0, stackwl=1.0,
+def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stackwl=1.0,
                  radius=800.0, nfit=6, tres=0.25, nmin=10, cov=0.5, nwl=1.0, bw=0.2,
-                 amin=0.3, smin=3.0, phi0=0.125, ucr=0.7, t0mute=2):
+                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both'):
     '''every map of sect. 5, virtual mode, for vol [master, receiver, lag]:
     a dict of [band, y, x].'''
     nx, ny, dx, dy, ox, oy = grid
@@ -5945,7 +5945,7 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref=None, stackr=800.0,
         tg   = np.full((len(fks), n), np.nan)
         tp   = np.full((len(fks), n), np.nan)
         for k, fk in enumerate(fks):
-            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1])) if ref is not None else 1000.0
+            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1]))
             lam  = cr / fk
             rad  = min(stackr, stackwl * lam) if stackr > 0 else 0.0
             rnb  = 0.5 * nwl * lam
@@ -5981,26 +5981,12 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref=None, stackr=800.0,
                     cnt += 1
                 if cnt < 1:
                     continue
-                if ref is not None:
-                    tref = rr[r] / cr
-                else:
-                    m0 = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / 1000.0)
-                    if m0 is None:
-                        continue
-                    tref = m0[0] * ucr
-                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, tref)
+                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / cr, noise)
                 if got is not None:
                     tg[k, r], tp[k, r] = got[0], got[1]
         order = np.argsort(rr, kind='stable')
         for k, fk in enumerate(fks):
-            if ref is not None:
-                sref = 1.0 / float(np.interp(fk, ref[:, 0], ref[:, 1]))
-            else:
-                v = np.sort(ucr * tg[k][np.isfinite(tg[k]) & (rr > 0)] /
-                            rr[np.isfinite(tg[k]) & (rr > 0)])
-                if len(v) < 3:
-                    continue
-                sref = v[len(v) // 2]
+            sref = 1.0 / float(np.interp(fk, ref[:, 0], ref[:, 1]))
             tmc = rr * sref
             for i in order:
                 if not np.isfinite(tp[k, i]):
@@ -6094,8 +6080,8 @@ def ek_run(build, work, tag, vp, rp, *args, threads=None, side=True):
 
 def test_eikonal(build, work):
     ## E1, the numpy evaluation: 49 stations, a noisy symmetric arrival at
-    ## r/1000, two bands; with ref= and the stack, and without either
-    ## (the cycle and the reduced time from ucr=): every map equals numpy's
+    ## r/1000, two bands; with the stack and without it: every map equals
+    ## numpy's
     xy  = ek_array(7, 200.0, 5)
     n   = len(xy)
     o1, dt, n1 = -5.0, 0.02, 501
@@ -6116,15 +6102,14 @@ def test_eikonal(build, work):
     gargs = ['nx=3', 'ny=3', 'dx=450', 'dy=450', 'ox=-100', 'oy=-100']
     base = ['fmin=3.5', 'fmax=4.5', 'nf=2', 'vmin=700', 'vmax=2500', 'radius=300', 'nfit=5',
             'nmin=3', 'nwl=1.5', *gargs]
-    for tag, args, kw in (('ref and stack', [f'ref={cp}', 'stackr=300'],
-                           dict(ref=curve, stackr=300.0)),
-                          ('neither', ['stackr=0'], dict(stackr=0.0))):
-        p, got = ek_run(build, work, 'e1', vp, rp, *base, *args)
+    for tag, args, kw in (('the stack', ['stackr=300'], dict(stackr=300.0)),
+                          ('no stack', ['stackr=0'], dict(stackr=0.0))):
+        p, got = ek_run(build, work, 'e1', vp, rp, *base, f'ref={cp}', *args)
         check(f'eikonal E1 {tag} runs', p.returncode == 0, p.stderr)
         if p.returncode != 0:
             continue
-        ref = ek_reference(vol, xy, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, radius=300.0,
-                           nfit=5, nmin=3, nwl=1.5, **kw)
+        ref = ek_reference(vol, xy, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, curve,
+                           radius=300.0, nfit=5, nmin=3, nwl=1.5, **kw)
         check(f'eikonal E1 {tag}: the cells mapped are numpy\'s, most of them',
               np.array_equal(got['phase'].reshape(ref['phase'].shape) > 0, ref['phase'] > 0)
               and (ref['phase'] > 0).sum() >= 12, f'{(ref["phase"] > 0).sum()}')
@@ -6231,13 +6216,42 @@ def test_eikonal(build, work):
           got3 is not None and np.abs(got3['phase'] / 1000.0 - 1.0).max() > 0.03,
           f'{got3["phase"].ravel() if got3 is not None else p3.stderr}')
 
+    ## sect. 9 D6 in a source-aware mode, where the two-sided trace leaves
+    ## room before the window: the same source without noise, and a burst
+    ## 5.6 s before zero lag on the trace of station 75, 400 m nearer the
+    ## source than station 55, in 55's gather, more than 2 s before the
+    ## window. noise=both takes it into the ratio and rejects that pick;
+    ## noise=after does not see it
+    vol5 = np.zeros((n, n, n1), dtype='=f4')
+    for r in range(n):
+        if r != 55:
+            vol5[55, r] = ek_wavelet(lag, (ds[55] - ds[r]) / 1000.0, 4.0, 0.25)
+    vol5[55, 75] += 20.0 * ek_wavelet(lag, -5.6, 4.0, 0.1)
+    vp5 = sl_volume(work, 'ek5', vol5, o1, dt)
+    tms = {}
+    for nz in ('both', 'after'):
+        tf5 = work / f'ek_n{nz}_times.rsf'
+        p = run(build, 'eikonal', f'recs={rp}', *run2, f'ref={cp}', *pt, 'stackr=0',
+                'master=55', f'timesout={tf5}', f'noise={nz}', vp5, out=work / 'ek_n.rsf')
+        if p.returncode == 0:
+            tms[nz] = read_output(tf5).reshape(4, n)
+    check('eikonal E4 a burst before the window rejects that station\'s pick under '
+          'noise=both and not under noise=after, the other picks the same',
+          len(tms) == 2 and tms['both'][1, 75] == 0 and tms['after'][1, 75] != 0
+          and int(np.sum(tms['after'][1] != 0)) >= 40
+          and np.array_equal(np.delete(tms['both'][:2], 75, 1), np.delete(tms['after'][:2], 75, 1)),
+          f'{[(k, v[1, 75], int(np.sum(v[1] != 0))) for k, v in tms.items()]}')
+
     ## E5, the refusals
+    rc2 = run2 + [f'ref={cp}']
     for args, msg in ((['fmin=4', 'fmax=4', 'nf=1', 'vmin=700', 'vmax=2500', 'ny=4'],
                        'nx= must be given'),
-                      (run2 + ['vwin=0.2'], 'vwin= needs srcmode=virtual and ref='),
-                      (run2 + ['srcmode=plane', 'az=90', 'cone=10'], 'cone= has no axis'),
-                      (run2 + ['srcmode=point'], 'srcmode=point needs xsrc='),
-                      (run2 + [f'timesout={tf}'], 'timesout= needs master=')):
+                      (run2, 'ref= must be given'),
+                      (rc2 + pt + ['vwin=0.2'], 'vwin= needs srcmode=virtual'),
+                      (rc2 + ['srcmode=plane', 'az=90', 'cone=10'], 'cone= has no axis'),
+                      (rc2 + ['srcmode=point'], 'srcmode=point needs xsrc='),
+                      (rc2 + [f'timesout={tf}'], 'timesout= needs master='),
+                      (rc2 + ['noise=before'], 'noise=')):
         p = run(build, 'eikonal', f'recs={rp}', *args, vp, out=work / 'ek_r.rsf')
         check(f'eikonal E5 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
 

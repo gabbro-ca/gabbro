@@ -1295,10 +1295,11 @@ static const gb_param params_eikonal[] = {
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
       "receivers; must be given", NULL },
     { "ref",             "string", NULL,
-      "a reference phase-velocity curve: float, n1 = 2 (frequency "
-      "Hz, velocity m/s), n2 >= 2 points in increasing frequency; "
-      "it chooses the phase cycle, the near field, the stack's "
-      "moveout and the continuity's reduced time", NULL },
+      "the reference phase-velocity curve, pickdisp's: float, n1 = "
+      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
+      "frequency; it chooses the phase cycle, the near field, the "
+      "stack's moveout, the continuity's reduced time and the "
+      "source-aware model; must be given", NULL },
     { "block",           "string", NULL,
       "the block measured, by name from xcorr_blocks= (default ZZ) "
       "or by index (default 0)", NULL },
@@ -1351,21 +1352,21 @@ static const gb_param params_eikonal[] = {
       "replaces the fold", NULL },
     { "smin",            "float",  "3",
       "the smallest signal-to-noise ratio of a station's pick", NULL },
+    { "noise",           "enum",   "both",
+      "where the ratio's noise is taken: beyond the window by 2 s "
+      "on both sides (both, the program's), or from 2 s after it to "
+      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
+      "least 10 samples or the pick is rejected", "both,after" },
     { "nwl",             "float",  "1",
-      "the near field, in wavelengths of the reference (of 1000 m/s "
-      "without ref=); the stack's neighbours keep half as many from "
-      "the source", NULL },
+      "the near field, in wavelengths of the reference; the stack's "
+      "neighbours keep half as many from the source", NULL },
     { "phi0",            "float",  "0.125",
       "the phase offset of the arrival in cycles; 1/8 is the "
       "far-field pi/4", NULL },
-    { "ucr",             "float",  "0.7",
-      "without ref=: the phase cycle is taken nearest ucr= times "
-      "the group time, and the reference slowness is the median of "
-      "ucr= times the group slowness", NULL },
     { "vwin",            "float",  "0",
-      "with ref= in virtual mode: the window is the lags of the "
-      "reference velocity times 1 plus and minus vwin=, at least a "
-      "period wide; 0 keeps vmin= to vmax=", NULL },
+      "in virtual mode: the window is the lags of the reference "
+      "velocity times 1 plus and minus vwin=, at least a period "
+      "wide; 0 keeps vmin= to vmax=", NULL },
     { "pad",             "int",    "4 n1",
       "the transform length, rounded up to a power of two", NULL },
     { "t0mute",          "int",    "2",
@@ -1384,7 +1385,7 @@ static const gb_param params_eikonal[] = {
       "station alone", NULL },
     { "stackwl",         "float",  "1",
       "the stack radius's cap in wavelengths at the reference "
-      "velocity (1000 m/s without ref=)", NULL },
+      "velocity", NULL },
     { "srcmode",         "string", "virtual",
       "virtual, point or plane: the arrival at r/c of a virtual "
       "source, or one real source's moveout from a point (xsrc=, "
@@ -1451,22 +1452,20 @@ static const char desc_eikonal[] =
     "what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
     "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
     "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
-    "index; recs= is the station coordinates (n1 = 2, x and y in metres).\n"
-    "Per source and centre frequency the arrival times at every other\n"
-    "station are measured as ftan measures a pair, on the receiver-side\n"
-    "stack about the station (its manual and the spec's sect. 3): the\n"
-    "group time at the envelope peak inside the window from r/vmax= to\n"
-    "r/vmin=, the phase time on the cycle nearest r/c(f), c(f) from ref=,\n"
-    "or without ref= nearest ucr= times the group time. Stations within\n"
-    "nwl= wavelengths of the source are skipped. With vwin= and ref= the\n"
-    "window is the lags of the reference widened by that fraction, at\n"
+    "index; recs= is the station coordinates (n1 = 2, x and y in metres);\n"
+    "ref= is the reference phase velocity c(f), pickdisp's curve, and\n"
+    "must be given. Per source and centre frequency the arrival times at\n"
+    "every other station are measured as ftan measures a pair, on the\n"
+    "receiver-side stack about the station (its manual and the spec's\n"
+    "sect. 3): the group time at the envelope peak inside the window from\n"
+    "r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time\n"
+    "on the cycle nearest r/c(f). Stations within nwl= wavelengths of the\n"
+    "source are skipped. With vwin= the window is the lags of the reference widened by that fraction, at\n"
     "least a period wide, so a second mode at another velocity falls\n"
     "outside it. The phase times are then made continuous: in order of\n"
     "distance from the source, each station's cycle is moved to the one\n"
-    "nearest the mean reduced time (the phase time less r over the\n"
-    "reference velocity, or without ref= less r times the median of ucr=\n"
-    "times the group slowness) of at least two nearer stations within\n"
-    "radius=. At every station with a time, a plane is fitted to the\n"
+    "nearest the mean reduced time (the phase time less r/c(f)) of at\n"
+    "least two nearer stations within radius=. At every station with a time, a plane is fitted to the\n"
     "times of it and its neighbours within radius= (at least nfit=\n"
     "stations), and kept when its rms residual is at most tres= (twice\n"
     "that for group times) and its slowness within 1/vmax= and 1/vmin=;\n"
@@ -1504,7 +1503,7 @@ static const char desc_eikonal[] =
     "sequence, a master's slab at a time, and their stations in parallel\n"
     "(OpenMP) with the same bytes at any thread count. Float data only.\n";
 static const char *const usage_eikonal[] = {
-    "" GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [ref=ref.rsf] [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [groupout=...] [hitsout=...] c.rsf phase.rsf",
+    "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf",
     "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf",
 };
 static const gb_input inputs_eikonal[] = {
@@ -1513,8 +1512,11 @@ static const gb_input inputs_eikonal[] = {
 };
 static const gb_example examples_eikonal[] = {
     { "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for",
-      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | " GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
       "0:             0            0            0            0", 0 },
+    { "The reference must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf",
+      "eikonal: ref= must be given", 1 },
     { "The grid must be said",
       "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf",
       "eikonal: nx= must be given", 1 },
