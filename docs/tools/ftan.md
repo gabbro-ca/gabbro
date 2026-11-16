@@ -6,7 +6,7 @@
 Group and phase velocity of every station pair by frequency-time analysis.
 
 ```sh
-gbftan recs=recs.rsf fmin=... fmax=... vmin=... vmax=... [ref=ref.rsf] [nf=30] [block=ZZ] [side=auto] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf
+gbftan recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [nf=30] [block=ZZ] [side=auto] [noise=both] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf
 gbftan recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 phaseout=phase.rsf pairout=pairs.rsf out=group.rsf < c.rsf
 ```
 
@@ -19,55 +19,59 @@ block, phi0= carrying the block's phase offset. The input is what
 xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis
 2, masters on axis 3, blocks on axis 4, every station a master
 (n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
-index; recs= is the station coordinates as xcorr takes them (n1 =
-2, x and y in metres). Per master the two sides of every receiver's
+index; recs= is the station coordinates (n1 = 2, x and y in
+metres); ref= is the reference phase velocity c(f), pickdisp's
+curve (linear between its points, its end values beyond them), and
+must be given. Per master the two sides of every receiver's
 correlation, the positive lags and the negative lags reversed, are
 muted at zero lag (t0mute= samples zeroed and ramped back over as
 many or, with mutev= above zero, a gaussian notch of width
-(d - muter0=)/mutev= seconds, at most mutesmax=, d the pair
-distance), padded to pad= and transformed. Per centre frequency f
-each side is filtered by a gaussian of half-width bw= times f and
-made analytic; E+ and E- are the band's energies on the two sides
-inside the window from d/vmax= to d/vmin=, and the side measured is
-the fold (the mean of the two) unless side=auto finds |E+ - E-|/(E+
-+ E-) at least amin=, when it is the more energetic one; side=sym,
-pos and neg force one. A pair, master m and receiver r above it
-with d between dmin= and dmax=, is measured on the stack of r's band
-signal with those of r's neighbours in m's gather within
-min(stackr=, stackwl= wavelengths) of r and at least half nwl=
-wavelengths from m, each moved to r by the moveout at the reference
-velocity, in whole samples and a carrier rotation, and weighted to
-unit band energy; stackr=0 measures r alone. Neighbours nearer and
-farther than r carry opposite phase errors when the reference is
-wrong, so the stack does not pull the pick toward it. The group
-time is the envelope maximum inside the window, refined by a
-parabola, kept when the peak is at least smin= times the rms of the
-band beyond the window widened by 2 s on each side; the phase time
-is the group time less (the phase at the peak - 2 pi phi0=)/(2 pi
-f), on the cycle nearest d/c(f), c(f) read from ref= (linear between
-its points, its end values beyond them), or without ref= on the
-cycle nearest ucr= times the group time. The default phi0= of 1/8
-cycle is the far-field pi/4 (Lin and others 2008). With ref= a pair
-shorter than nwl= wavelengths is not measured. A trace of zeros (a
-dead station, a pair the volume does not hold) or one with a sample
-that is not finite is no trace: its pair is not measured and it
-enters no stack, and stderr counts the second kind. Output: frequency on
-axis 1, one column per pair on axis 2 in (master, receiver) order,
-receiver above master, as pickdisp orders them; the group velocity
-in m/s, zero exactly where no measurement was made, as raytomo reads
-a curve file. phaseout= writes the phase velocity, snrout= the
-ratio, margout= |tp - d/c(f)| f in cycles (0 to 0.5; near 0.5 the
-cycle was ambiguous) and nstkout= the traces stacked, each zero
-where the group velocity is; asymout= writes (E+ - E-)/(E+ + E-)
-and energyout= E+ + E- for every pair and band. xcorr puts energy
-that reaches the master later at positive lag, so a source nearer
-the receiver makes the asymmetry positive, as pairasym says.
-pairout= writes n1 = 6 (master, receiver, master x, y, receiver x,
-y), raytomo's pairs=. The tool holds one master's spectra at a time,
-about 32 n2 (pad + n1) bytes, and reads the volume once, a master at
-a time; the receivers run in parallel (OpenMP) with the same bytes
-at any thread count. stderr says the fraction measured and the mean
-stack, with a progress line on a terminal. Float data only.
+(d - muter0=)/mutev= seconds, at most mutesmax=, d the distance),
+padded to pad= and transformed. Per centre frequency f each side is
+filtered by a gaussian of half-width bw= times f and made analytic;
+E+ and E- are the band's energies on the two sides inside the
+window from d/vmax= to d/vmin=, and the side measured is the fold
+(their mean) unless side=auto finds |E+ - E-|/(E+ + E-) at least
+amin=, when it is the more energetic one; side=sym, pos and neg
+force one, pos and neg naming the lags of the pair's trace in its
+master's gather. A pair, master m and receiver r above it, d between
+dmin= and dmax= and at least nwl= wavelengths of c(f), is measured
+in both gathers: in m's on the stack of r's band signal with those
+of r's neighbours within min(stackr=, stackwl= wavelengths) of r and
+at least half nwl= wavelengths from m, each moved to r by the
+moveout at c(f), in whole samples and a carrier rotation, and
+weighted to unit band energy; in r's on the same stack about m,
+where pos and neg read the reversed lags that hold the same arrival.
+stackr=0 measures the pair's trace alone. The group time is the
+envelope maximum inside the window, refined by a parabola, kept
+when the peak is at least smin= times the rms of the band beyond
+the window by 2 s, on both sides (noise=both) or after it
+(noise=after); the phase time is the group time less (the phase at
+the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The
+default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others
+2008). The two gathers' group times are averaged, and their phase
+times as phases, then put on the cycle nearest d/c(f); a gather
+that measures nothing leaves the other's. A trace of zeros or with
+a sample that is not finite is no trace: it is not measured and
+enters no stack, and stderr counts the second kind. Output:
+frequency on axis 1, one column per pair on axis 2 in (master,
+receiver) order, receiver above master, as pickdisp orders them;
+the group velocity in m/s, zero exactly where no measurement was
+made, as raytomo reads a curve file. phaseout= writes the phase
+velocity, snrout= the gathers' mean ratio, margout= |tp - d/c(f)| f
+in cycles (0 to 0.5; near 0.5 the cycle was ambiguous) and nstkout=
+the traces stacked in both, each zero where the group velocity is;
+asymout= writes (E+ - E-)/(E+ + E-) and energyout= E+ + E- of the
+pair's trace in m's gather, for every pair and band. xcorr puts
+energy that reaches the master later at positive lag, so a source
+nearer the receiver makes the asymmetry positive. pairout= writes
+n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's
+pairs=. The volume is read once, a master at a time, with one
+master's spectra in memory, about 32 n2 (pad + n1) bytes, and the
+outputs, 44 bytes a pair and band; the receivers run in parallel
+(OpenMP) with the same bytes at any thread count. stderr says the
+fraction measured, how much in both gathers, and the mean stack.
+Float data only.
 
 ## Inputs
 
@@ -80,7 +84,7 @@ stack, with a progress line on a terminal. Float data only.
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | a reference phase-velocity curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, drops pairs shorter than nwl= wavelengths and sets the stack's moveout and radius; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -88,27 +92,27 @@ stack, with a progress line on a terminal. Float data only.
 | `vmin=` | float | none | the slow edge of the window, m/s: the window ends at d/vmin; must be given |
 | `vmax=` | float | none | the fast edge of the window, m/s: the window starts at d/vmax; must be given |
 | `bw=` | float | 0.2 | the gaussian band's half-width as a fraction of its centre frequency |
-| `side=` | string | auto | auto, sym, pos or neg: the fold unless one side holds amin= of the asymmetry (auto), the fold, the positive lags, or the negative lags |
+| `side=` | string | auto | auto, sym, pos or neg: the fold unless one side holds amin= of the asymmetry (auto), the fold, the positive lags, or the negative lags, of the pair's trace in its master's gather; the receiver's gather reads the same arrival on its reversed lags |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio measured |
-| `nwl=` | float | 1 | with ref=: the shortest pair measured, in wavelengths; the stack's neighbours keep half as many wavelengths from the master |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `nwl=` | float | 1 | the shortest pair measured, in wavelengths of the reference; the stack's neighbours keep half as many wavelengths from the master |
 | `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
-| `ucr=` | float | 0.7 | without ref=: the phase time is taken on the cycle nearest ucr= times the group time |
 | `pad=` | int | 4 n1 | the transform length, rounded up to a power of two; at least the lags from zero |
 | `t0mute=` | int | 2 | samples zeroed at zero lag against a deconvolution spike, ramped back over as many |
 | `mutev=` | float | 0 | m/s; above zero, a gaussian notch at zero lag replaces the fixed mute, of width (d - muter0)/mutev seconds |
 | `muter0=` | float | 300 | metres; the pair distance at which the gaussian notch has no width |
 | `mutesmax=` | float | 0.5 | seconds; the gaussian notch's largest width |
-| `stackr=` | float | 800 | the receiver-side stack's radius, metres; 0 measures each receiver alone |
-| `stackwl=` | float | 1 | the stack radius's cap in wavelengths at the reference velocity (1000 m/s without ref=, said on stderr) |
+| `stackr=` | float | 800 | the receiver-side stack's radius, metres; 0 measures the pair's trace alone in each gather |
+| `stackwl=` | float | 1 | the stack radius's cap in wavelengths at the reference velocity |
 | `dmin=` | float | 0 | the shortest pair kept, metres |
 | `dmax=` | float | no limit | the longest pair kept, metres |
 | `phaseout=` | string | `-` | where to write the phase velocity, m/s: frequency by pair, zero where not measured |
-| `snrout=` | string | `-` | where to write the signal-to-noise ratio of each measurement: frequency by pair |
-| `asymout=` | string | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band |
+| `snrout=` | string | `-` | where to write the signal-to-noise ratio of each measurement, the mean of the two gathers' where both measured: frequency by pair |
+| `asymout=` | string | `-` | where to write the energy asymmetry (E+ - E-)/(E+ + E-) of every pair and band, of the pair's trace in its master's gather |
 | `energyout=` | string | `-` | where to write the window energy E+ + E- of every pair and band |
 | `margout=` | string | `-` | where to write the phase time's distance from the reference in cycles, 0 to 0.5: frequency by pair |
-| `nstkout=` | string | `-` | where to write the traces stacked in each measurement: frequency by pair, zero where not measured |
+| `nstkout=` | string | `-` | where to write the traces stacked in each measurement, summed over the two gathers: frequency by pair, zero where not measured |
 | `pairout=` | string | `-` | where to write the pair geometry: float, n1 = 6 (master, receiver, master x, y, receiver x, y), n2 = pairs |
 
 ## Examples
@@ -125,6 +129,18 @@ prints:
 
 ```
 0:          1000         1000         1000         1000
+```
+
+**The reference must be given**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf
+```
+
+refuses with:
+
+```
+ftan: ref= must be given
 ```
 
 **The band must be said**

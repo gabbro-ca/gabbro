@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-15 13:20 MST
+Updated 2026-11-15 21:41 MST
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -11,6 +11,13 @@ landing in its own draft pull request with this spec, as
 `source-location-v1.md` did, so the approval ADR 0068 asks for
 before code is given in the maintainer's review of those requests;
 sect. 9 lists what the review rules on.
+
+**The maintainer's rulings of 2026-11-15 on sect. 9**, applied the
+same day: D3, every pair measured in both of its stations' gathers
+and the two picks combined (sect. 4 items 4 and 5); D6, both noise
+windows of the ratio, as `noise=both|after` (sect. 3 item 5); D7,
+`ref=` required (sect. 2), so that the reference and not a fixed
+velocity sets the cycle, the stack and the near-field gate.
 
 ## 1. Two tools, and where they land
 
@@ -36,8 +43,9 @@ kernel the same measurement serves every block of a nine-component
 volume, a per-block phase offset aside.
 
 - `ftan`: per pair and centre frequency, the group and phase
-  velocity from the receiver-side stack about the pair's receiver,
-  with the signal-to-noise ratio, the cycle margin, the stack count,
+  velocity from the receiver-side stacks about each of its two
+  stations, one in each station's gather, combined; with the
+  signal-to-noise ratio, the cycle margin, the stack count,
   and the asymmetry and energy of the pair's two sides; the
   velocities in the layout `raytomo` reads.
 - `eikonal` (next change): per virtual source the arrival-time
@@ -61,17 +69,18 @@ axis 1 ($o_1 < 0$, $d_1 > 0$), receivers on axis 2, masters on
 axis 3, blocks on axis 4, every station a master ($n_3 = n_2$),
 `block=` by the name in `xcorr_blocks=` (default `ZZ`) or by index:
 `pickdisp`'s reading, unchanged. `recs=`: float, $n_1 = 2$ ($x$,
-$y$ in metres), $n_2$ = stations. `ref=`, optional: `pickdisp`'s
-curve, float, $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
+$y$ in metres), $n_2$ = stations. `ref=`, which must be given
+(sect. 9 D7): `pickdisp`'s curve, float, $n_1 = 2$ (frequency in Hz, phase velocity in m/s),
 $n_2 \ge 2$ points in increasing frequency, positive velocities.
 
 **Parameters**: `fmin=`, `fmax=` (Hz) and `vmin=`, `vmax=` (m/s)
 must be given, as in `pickdisp`; the rest default to the values of
 `METHODS.md` sect. 10: `nf=30`, `bw=0.2`, `side=auto`, `amin=0.3`,
-`smin=3`, `nwl=1`, `phi0=0.125`, `ucr=0.7`, `pad=` $4 n_1$ rounded
+`smin=3`, `nwl=1`, `phi0=0.125`, `pad=` $4 n_1$ rounded
 up to a power of two, `t0mute=2`, `mutev=0` (the fixed mute),
 `muter0=300`, `mutesmax=0.5`, `stackr=800`, `stackwl=1`, `dmin=0`,
-`dmax=` no limit. Sect. 9 D8 maps them to the program's names.
+`dmax=` no limit; and `noise=both` (sect. 9 D6). Sect. 9 D8 maps
+them to the program's names.
 
 **Outputs**: float, frequency on axis 1 ($n_1$ = `nf`, $o_1$ =
 `fmin`, $d_1 = (f_{max} - f_{min})/(n_f - 1)$, `Frequency`, `Hz`),
@@ -131,8 +140,10 @@ zero, band centre $f_k$, transform length $N$.
    window clamped to $[1, n - 2]$: $t_b$ the first sample of
    largest $|a|$ in the window; the ratio $|a(t_b)|$ over the rms
    of $\mathrm{Re}\,a$ at samples below the window's start less
-   $\lfloor 2/\Delta t \rfloor$ and from its end plus that many,
-   zero when fewer than 10 such samples exist; rejected below
+   $\lfloor 2/\Delta t \rfloor$ and from its end plus that many
+   (`noise=both`), or at the second alone (`noise=after`,
+   `METHODS.md` sect. 5 item 2), zero when fewer than 10 such
+   samples exist; rejected below
    `smin`; $t_g = (t_b + \epsilon)\Delta t$ with $\epsilon$ the
    vertex of the parabola through the three envelope samples about
    $t_b$, clipped to $\pm\tfrac12$ (zero when they are not concave);
@@ -158,30 +169,47 @@ This section pins what `ftan` does with sect. 3, after
 2. **Per master**, the slab of its receivers is read and the
    spectra of both sides of every receiver formed once.
 3. **Per band** $f_k = f_{min} + k\Delta f$: $c_r$ = `ref=` at
-   $f_k$ (linear between points, the end values beyond), or none;
-   $c_{stk} = c_r$, or 1000 m/s without `ref=`;
-   $\lambda = c_{stk}/f_k$; $R = \min(\texttt{stackr},
+   $f_k$ (linear between points, the end values beyond);
+   $\lambda = c_r/f_k$; $R = \min(\texttt{stackr},
    \texttt{stackwl}\,\lambda)$, or 0 when `stackr=0`;
-   $r_{nb} = \tfrac12 n_{wl}\lambda$ with `ref=`, 0 without; then
-   the band signals, energies, weights and sides of every receiver.
-4. **Per pair**: the asymmetry and $E_+ + E_-$ are written; with
-   `ref=`, a pair with $r f_k / c_r < n_{wl}$ is not measured; the
-   stack about $r$ is formed (sect. 3 item 4); $t_{ref} = r/c_r$, or
-   without `ref=` the group time of a first pick (whose phase is not
-   used) times `ucr`; the pick; group velocity $r/t_g$, phase
-   velocity $r/t_p$, the ratio, the margin, and the count.
-5. **Reading and threads.** The volume is read once, a master's
+   $r_{nb} = \tfrac12 n_{wl}\lambda$; then the band signals,
+   energies, weights and sides of every receiver, `pos` and `neg`
+   exchanged for the receivers below the master (item 4).
+4. **Per pair, in both gathers.** In $m$'s gather, where $r$ is a
+   receiver above the master, the asymmetry and $E_+ + E_-$ are
+   written; a pair with $r f_k / c_r < n_{wl}$ is not measured; the
+   stack about $r$ is formed (sect. 3 item 4) and picked with
+   $t_{ref} = r/c_r$. In $r$'s gather, where $m$ is a receiver below
+   the master, the stack about $m$ is formed and picked in the same
+   way. The pair's trace there is its trace in $m$'s gather reversed
+   in time, so `pos` and `neg` read the opposite lags there and both
+   gathers read one arrival; `auto` does so by itself, the asymmetry
+   changing sign with the trace.
+5. **The combination.** Where both gathers measured: $t_g$ the mean
+   of the two group times; the phase times combined as phases,
+   $\delta = t_p^{(r)} - t_p^{(m)}$ less its whole cycles
+   $\lfloor \delta f_k + \tfrac12 \rfloor / f_k$ and
+   $t_p = t_p^{(m)} + \delta/2$ moved by whole cycles to the value
+   nearest $t_{ref}$, rejected when $t_p \le 0$; the ratio the mean
+   of the two; the count their sum. Where one gather measured, its
+   pick. Then the group velocity $r/t_g$, the phase velocity
+   $r/t_p$, the ratio, the margin $|t_p - t_{ref}| f_k$ and the count
+   are written.
+6. **Reading and threads.** The volume is read once, a master's
    slab at a time; blocks before the chosen one are passed by a seek
    on a file and by reads on a pipe. Memory is one master's spectra
-   and band signals, about $32\,n_2 (N + n_+)$ bytes. The receivers
-   run in parallel (OpenMP); every output sample is written by one
-   thread from one receiver's arithmetic, so the bytes do not depend
-   on the thread count.
-6. **stderr** says the pairs, bands, the fraction measured and the
-   mean stack count; without `ref=`, how the cycle and the stack's
-   moveout are chosen; the count of traces that were not finite;
-   a progress line on a terminal, a line per master under
-   `verbose=`.
+   and band signals, about $32\,n_2 (N + n_+)$ bytes, and the
+   outputs, held to the end, 28 bytes a pair and band with 16 more
+   for the first gather's times. The receivers run in parallel
+   (OpenMP): at master $m$ those above it hold their pair's first
+   pick and those below it finish theirs, so every output sample is
+   written by one thread from one pair's arithmetic, and the bytes
+   do not depend on the thread count.
+7. **stderr** says the pairs, bands, the fraction measured, how many
+   were measured in both gathers and how many of those had phase
+   times a quarter cycle or more apart, and the mean stack count;
+   the count of traces that were not finite; a progress line on a
+   terminal, a line per master under `verbose=`.
 
 ## 5. The eikonal tool, pinned
 
@@ -292,16 +320,23 @@ Numpy constructions and synthetics with known velocities
   group velocity 500, 700 and 1000 m/s, 2 km from the source,
   $\phi_0 = 0$, a reference of 1100 m/s (0.18 cycle off at 1 Hz):
   $U$ and $c$ within 0.5 percent. Observed: within $4 \times
-  10^{-4}$ percent and $2 \times 10^{-5}$ percent.
+  10^{-4}$ percent and $2 \times 10^{-5}$ percent. Each pair is
+  measured in both gathers, the trace in the second the first's
+  reverse, one trace in each: the count is 2.
 - **F2, the side rule** (item 2): the same traces on the negative
   lags give $\alpha = -1$ and the same velocities, to the bit; the
   symmetric trace gives $\alpha = 0$, the fold, and again the same
   velocities to the bit (the fold of two equal sides is the side).
+  `side=pos` reads the positive-lag packets in both gathers, as
+  `auto` does to the bit, and `side=neg` finds nothing in either
+  (D3).
 - **F3, the numpy evaluation**: six stations, every pair a
   one-sided packet plus a weaker mirror and noise, three bands;
-  with `ref=` and a stack of 1500 m, and with neither: the pairs
-  and bands measured are numpy's, and every output equals numpy's
-  to `rtol=2e-5`. The same bytes at one and three threads.
+  with a stack of 1500 m, whose two gathers differ, and without
+  one, whose two gathers read one trace: the pairs and bands
+  measured are numpy's, as is the count stderr gives of those
+  measured in both gathers, and every output equals numpy's to
+  `rtol=2e-5`. The same bytes at one and three threads.
 - **F4, the stack** (item 6): $c = 1000$, $U = 700$ m/s, 273
   receivers on a 100 m grid 1 to 3 km from the source (21 by 13;
   `METHODS.md` does not give the layout), a 1 Hz band, a reference
@@ -322,8 +357,12 @@ Numpy constructions and synthetics with known velocities
 - **F5, the gates**: `nwl=` drops a short pair and keeps its
   asymmetry; `block=` by name and by index, and a pipe that cannot
   seek past the first block, read the same velocities; a trace with
-  a NaN is left out and counted; $n_3 \ne n_2$, `fmax=` at Nyquist
-  and an unknown `side=` refuse.
+  a NaN is left out and counted, and its pair measured in the other
+  gather alone; a burst 0.25 s from zero lag, before the window of a
+  3 km pair, rejects the pick under `noise=both` and not under
+  `noise=after`, each as numpy has it (D6); a missing `ref=`,
+  $n_3 \ne n_2$, `fmax=` at Nyquist and an unknown `side=` or
+  `noise=` refuse.
 - **F6, real data**: the Kilauea `owills` ZZ cube, black-box on
   Wendian, against the program's outputs at `f868090` and against
   `METHODS.md` sect. 11 item 5 (phase velocities of pairs shorter
@@ -452,20 +491,42 @@ replaces those calls with libgb's. `METHODS.md`, `Mftan_disp.c`,
   stack a pair is stacked in the other station's gather, so its
   numbers differ by that neighbourhood. Flagged: whether to measure
   in both gathers and combine them, which the program did not do.
+  *Ruled 2026-11-15*: measure in both gathers. Each pair is measured
+  in its master's gather and in its receiver's, and the two picks
+  are combined (sect. 4 items 4 and 5). We weight the two equally,
+  as the two sides of a correlation are weighted in its symmetric
+  component (Bensen and others 2007), so the result does not depend
+  on which station is the master; without the stack, where the two
+  read one trace, it is that trace's pick to the bit when the volume
+  holds each trace's reverse. The phase times are combined as
+  phases, so two picks either side of a half cycle do not average to
+  a time between cycles, and stderr counts the pairs whose two phase
+  times lie a quarter cycle or more apart. `pos` and `neg` name the
+  lags of the pair's trace in its master's gather.
 - **D4, a master at a time.** The program read the whole volume
   ($n_2^2 n_1$ floats, 4 bytes each) and ran the masters in
   parallel; the tool reads one master's slab and runs its receivers
-  in parallel, so memory follows one master.
+  in parallel, so the memory the volume takes follows one master.
+  The outputs are held to the end, since a pair is finished in its
+  second gather (D3): 44 bytes a pair and band.
 - **D5, no trace.** The program weighted a trace of zeros by
   $1/\sqrt{10^{-300}}$ and counted it in the stack, and a NaN spread
   through every stack it entered; both are now no trace (sect. 3
   item 6).
 - **D6, the noise of the ratio.** The tool takes it on both sides of
   the window, as the program computes it; `METHODS.md` sect. 5 item 2
-  says after the window only. Flagged: which is meant.
+  says after the window only. Flagged: which is meant. *Ruled
+  2026-11-15*: both, as `noise=both|after` (sect. 3 item 5). `both`
+  stays the default: it is the program's arithmetic, which F6
+  compares against, and `METHODS.md` sect. 7.3 takes the noise on
+  both sides in the source-aware modes.
 - **D7, the stack without `ref=`.** The program's 1000 m/s moveout
   and radius, kept and said on stderr. Flagged: a parameter for that
   velocity, or a refusal of `stackr=` above zero without `ref=`.
+  *Ruled 2026-11-15*: `ref=` is a required parameter. `ucr=` and the
+  1000 m/s moveout and radius are gone; the reference sets the
+  cycle, the stack's moveout and radius, and the near-field gate and
+  its exclusion in every run.
 - **D8, names and units.** gabbro's spellings: `nf=` (`nfrq=`),
   `smin=` (`snrmin=`), `pad=` (`nfft=`), `dmin=`, `dmax=`
   (`rmin=`, `rmax=`), `mutev=`, `muter0=`, `mutesmax=`, `stackr=`,

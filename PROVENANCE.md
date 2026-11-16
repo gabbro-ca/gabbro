@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-15 13:30 MST
+Updated 2026-11-15 21:41 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -800,7 +800,11 @@ have their line here too.
              pickdisp's reference curve, zero where not measured,
              pickdisp's pair order, one master read at a time, no
              trace for zeros and for samples that are not finite, and
-             gabbro's parameter names.
+             gabbro's parameter names; and, on the maintainer's
+             rulings of 2026-11-15 (the spec's D3, D6 and D7), every
+             pair measured in both of its stations' gathers and the
+             two picks combined, the ratio's noise on both sides of
+             the window or after it alone (noise=), and ref= required.
 
 ## 2026-11-15: the Kilauea eikonal tool
 

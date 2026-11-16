@@ -764,7 +764,7 @@ int gb_tool_eikonal(int argc, char **argv)
                     if (hi >  tmax) hi =  tmax;
                     mm = ftan_measure_win(stk[th], nt, ax1.d, it0 + (int)floor(lo / ax1.d),
                                           it0 + (int)ceil(hi / ax1.d), fk, smin, phi0,
-                                          tm[r] + it0 * ax1.d);
+                                          tm[r] + it0 * ax1.d, 0);
                     if (mm.tg < 0.0) continue;
                     mm.tg -= it0 * ax1.d;
                     mm.tp -= it0 * ax1.d;
@@ -775,7 +775,7 @@ int gb_tool_eikonal(int argc, char **argv)
                         tref = rv / cr;
                     } else {
                         ftan_meas m0 = ftan_measure(stk[th], npos, ax1.d, rv, fk, vmin, vmax,
-                                                    smin, phi0, rv / 1000.0);
+                                                    smin, phi0, rv / 1000.0, 0);
 
                         if (m0.tg < 0.0) continue;
                         tref = m0.tg * ucr;
@@ -797,11 +797,11 @@ int gb_tool_eikonal(int argc, char **argv)
                         if (thi > npos - 2) thi = npos - 2;
                         if (thi <= tlo + 1) continue;
                         mm = ftan_measure_win(stk[th], npos, ax1.d, tlo, thi, fk, smin, phi0,
-                                              tref);
+                                              tref, 0);
                         if (mm.tg < 0.0 || mm.tp <= 0.0) continue;
                     } else {
                         mm = ftan_measure(stk[th], npos, ax1.d, rv, fk, vmin, vmax, smin, phi0,
-                                          tref);
+                                          tref, 0);
                         if (mm.tg < 0.0) continue;
                     }
                 }

@@ -46,7 +46,7 @@ _gb_params() {
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     filter) echo "f= a= pad=" ;;
-    ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= nwl= phi0= ucr= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
+    ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= noise= nwl= phi0= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
     gain) echo "tpow= epow= gpow=" ;;
     graph) echo "out= title= width= height= dpi=" ;;
     grey) echo "out= clip= cmap= title= width= height= dpi=" ;;
@@ -112,6 +112,7 @@ _gb_choices() {
     dispersion:offsets) echo "offsets=fold offsets=causal offsets=acausal" ;;
     fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
+    ftan:noise) echo "noise=both noise=after" ;;
     noise:type) echo "type=normal type=uniform" ;;
     pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
     psd:taper) echo "taper=hann taper=none" ;;
