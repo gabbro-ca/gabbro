@@ -6,7 +6,7 @@
 Phase and group velocity maps by eikonal tomography of a correlation volume.
 
 ```sh
-gbeikonal recs=recs.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [ref=ref.rsf] [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [groupout=...] [hitsout=...] c.rsf phase.rsf
+gbeikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf
 gbeikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf
 ```
 
@@ -19,22 +19,20 @@ cycle is fixed by continuity outward from the source. The input is
 what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
 axis 2, masters on axis 3, blocks on axis 4, every station a master
 (n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
-index; recs= is the station coordinates (n1 = 2, x and y in metres).
-Per source and centre frequency the arrival times at every other
-station are measured as ftan measures a pair, on the receiver-side
-stack about the station (its manual and the spec's sect. 3): the
-group time at the envelope peak inside the window from r/vmax= to
-r/vmin=, the phase time on the cycle nearest r/c(f), c(f) from ref=,
-or without ref= nearest ucr= times the group time. Stations within
-nwl= wavelengths of the source are skipped. With vwin= and ref= the
-window is the lags of the reference widened by that fraction, at
+index; recs= is the station coordinates (n1 = 2, x and y in metres);
+ref= is the reference phase velocity c(f), pickdisp's curve, and
+must be given. Per source and centre frequency the arrival times at
+every other station are measured as ftan measures a pair, on the
+receiver-side stack about the station (its manual and the spec's
+sect. 3): the group time at the envelope peak inside the window from
+r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time
+on the cycle nearest r/c(f). Stations within nwl= wavelengths of the
+source are skipped. With vwin= the window is the lags of the reference widened by that fraction, at
 least a period wide, so a second mode at another velocity falls
 outside it. The phase times are then made continuous: in order of
 distance from the source, each station's cycle is moved to the one
-nearest the mean reduced time (the phase time less r over the
-reference velocity, or without ref= less r times the median of ucr=
-times the group slowness) of at least two nearer stations within
-radius=. At every station with a time, a plane is fitted to the
+nearest the mean reduced time (the phase time less r/c(f)) of at
+least two nearer stations within radius=. At every station with a time, a plane is fitted to the
 times of it and its neighbours within radius= (at least nfit=
 stations), and kept when its rms residual is at most tres= (twice
 that for group times) and its slowness within 1/vmax= and 1/vmin=;
@@ -83,7 +81,7 @@ sequence, a master's slab at a time, and their stations in parallel
 | parameter | type | default | meaning |
 |---|---|---|---|
 | `recs=` | string | `-` | station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given |
-| `ref=` | string | `-` | a reference phase-velocity curve: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout and the continuity's reduced time |
+| `ref=` | string | `-` | the reference phase-velocity curve, pickdisp's: float, n1 = 2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing frequency; it chooses the phase cycle, the near field, the stack's moveout, the continuity's reduced time and the source-aware model; must be given |
 | `block=` | string | `-` | the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0) |
 | `fmin=` | float | none | the lowest centre frequency, Hz; must be given |
 | `fmax=` | float | none | the highest centre frequency, Hz, below the Nyquist frequency; must be given |
@@ -105,17 +103,17 @@ sequence, a master's slab at a time, and their stations in parallel
 | `side=` | string | auto | auto, sym, pos or neg, as ftan takes it; srcmode=point and plane use the whole trace |
 | `amin=` | float | 0.3 | side=auto: the &#124;asymmetry&#124; at which the more energetic side replaces the fold |
 | `smin=` | float | 3 | the smallest signal-to-noise ratio of a station's pick |
-| `nwl=` | float | 1 | the near field, in wavelengths of the reference (of 1000 m/s without ref=); the stack's neighbours keep half as many from the source |
+| `noise=` | enum | both | where the ratio's noise is taken: beyond the window by 2 s on both sides (both, the program's), or from 2 s after it to the end of the trace (after, METHODS.md sect. 5 item 2); at least 10 samples or the pick is rejected |
+| `nwl=` | float | 1 | the near field, in wavelengths of the reference; the stack's neighbours keep half as many from the source |
 | `phi0=` | float | 0.125 | the phase offset of the arrival in cycles; 1/8 is the far-field pi/4 |
-| `ucr=` | float | 0.7 | without ref=: the phase cycle is taken nearest ucr= times the group time, and the reference slowness is the median of ucr= times the group slowness |
-| `vwin=` | float | 0 | with ref= in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax= |
+| `vwin=` | float | 0 | in virtual mode: the window is the lags of the reference velocity times 1 plus and minus vwin=, at least a period wide; 0 keeps vmin= to vmax= |
 | `pad=` | int | 4 n1 | the transform length, rounded up to a power of two |
 | `t0mute=` | int | 2 | samples zeroed at zero lag against a deconvolution spike, ramped back over as many |
 | `mutev=` | float | 0 | m/s; above zero, a gaussian notch at zero lag replaces the fixed mute, of width (d - muter0)/mutev seconds |
 | `muter0=` | float | 300 | metres; the distance at which the gaussian notch has no width |
 | `mutesmax=` | float | 0.5 | seconds; the gaussian notch's largest width |
 | `stackr=` | float | 800 | the receiver-side stack's radius, metres; 0 measures each station alone |
-| `stackwl=` | float | 1 | the stack radius's cap in wavelengths at the reference velocity (1000 m/s without ref=) |
+| `stackwl=` | float | 1 | the stack radius's cap in wavelengths at the reference velocity |
 | `srcmode=` | string | virtual | virtual, point or plane: the arrival at r/c of a virtual source, or one real source's moveout from a point (xsrc=, ysrc=) or a plane wave (az=) |
 | `xsrc=` | float | none | the point source's x, metres; srcmode=point, or the axis of cone= in virtual mode |
 | `ysrc=` | float | none | the point source's y, metres; srcmode=point, or the axis of cone= in virtual mode |
@@ -142,13 +140,25 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for**
 
 ```sh
-gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | gbeikonal recs=recs.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && gbdisfil map.rsf
+gbspike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; gbspike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; gbspike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | gbeikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && gbdisfil map.rsf
 ```
 
 prints:
 
 ```
 0:             0            0            0            0
+```
+
+**The reference must be given**
+
+```sh
+gbspike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; gbspike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | gbeikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf
+```
+
+refuses with:
+
+```
+eikonal: ref= must be given
 ```
 
 **The grid must be said**

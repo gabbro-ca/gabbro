@@ -40,13 +40,13 @@ _gb_params() {
     disfil) echo "number= count=" ;;
     dispersion) echo "vmin= vmax= nv= fmin= fmax= x= offsets= side= norm= fnorm= pad=" ;;
     dix) echo "inv=" ;;
-    eikonal) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= nx= ny= dx= dy= ox= oy= radius= nfit= tres= nmin= cov= bw= side= amin= smin= nwl= phi0= ucr= vwin= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= srcmode= xsrc= ysrc= az= sign= cone= msub= moff= master= groupout= scatterout= groupscatterout= hitsout= anisout= fastout= groupanisout= groupfastout= timesout=" ;;
+    eikonal) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= nx= ny= dx= dy= ox= oy= radius= nfit= tres= nmin= cov= bw= side= amin= smin= noise= nwl= phi0= vwin= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= srcmode= xsrc= ysrc= az= sign= cone= msub= moff= master= groupout= scatterout= groupscatterout= hitsout= anisout= fastout= groupanisout= groupfastout= timesout=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     filter) echo "f= a= pad=" ;;
-    ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= nwl= phi0= ucr= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
+    ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= noise= nwl= phi0= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
     gain) echo "tpow= epow= gpow=" ;;
     graph) echo "out= title= width= height= dpi=" ;;
     grey) echo "out= clip= cmap= title= width= height= dpi=" ;;
@@ -111,8 +111,10 @@ _gb_choices() {
     deburst:back) echo "back=global back=local" ;;
     detrend:type) echo "type=spline type=gauss" ;;
     dispersion:offsets) echo "offsets=fold offsets=causal offsets=acausal" ;;
+    eikonal:noise) echo "noise=both noise=after" ;;
     fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
+    ftan:noise) echo "noise=both noise=after" ;;
     noise:type) echo "type=normal type=uniform" ;;
     pickdisp:kernel) echo "kernel=j0 kernel=dj1" ;;
     pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
