@@ -2618,6 +2618,11 @@ check "ftan reads a pulse on the negative lags with an asymmetry of -1" \
     "$("$GB"spike n1=2001 n2=2 n3=2 nsp=1 k1=901 k2=2 k3=1 d1=0.01 o1=-10 | "$GB"bandpass fhi=8 | "$GB"ftan recs="$WORK/ft_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 asymout="$WORK/ft_asym.rsf" out="$WORK/ft_group.rsf" 2>/dev/null && printf '%s %s\n' "$("$GB"disfil "$WORK/ft_group.rsf")" "$("$GB"window n1=1 < "$WORK/ft_asym.rsf" | "$GB"disfil | awk '{print $2}')")"
 check "ftan refuses a missing band" "1" \
     "$("$GB"spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | "$GB"ftan recs="$WORK/ft_recs.rsf" vmin=500 vmax=2000 out="$WORK/ft_group.rsf" > /dev/null 2>&1; echo $?)"
+check "ftan refuses a missing reference" "ftan: ref= must be given" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | "$GB"ftan recs="$WORK/ft_recs.rsf" fmin=1 fmax=4 vmin=500 vmax=2000 out="$WORK/ft_group.rsf" 2>&1 > /dev/null)"
+check "ftan takes the ratio's noise after the window alone under noise=after" \
+    "   0:          1000         1000         1000         1000" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | "$GB"bandpass fhi=8 | "$GB"ftan recs="$WORK/ft_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 noise=after phaseout="$WORK/ft_phase.rsf" out="$WORK/ft_group.rsf" 2>/dev/null && "$GB"disfil "$WORK/ft_phase.rsf")"
 
 # ---- eikonal --------------------------------------------------------
 # a volume of zeros holds no trace: no pick, and a map of zeros on the
@@ -2625,9 +2630,11 @@ check "ftan refuses a missing band" "1" \
 "$GB"spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > "$WORK/ek_recs.rsf"
 check "eikonal maps nothing from a volume of zeros" \
     "   0:             0            0            0            0" \
-    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | "$GB"eikonal recs="$WORK/ek_recs.rsf" fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out="$WORK/ek_map.rsf" 2>/dev/null && "$GB"disfil "$WORK/ek_map.rsf")"
+    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | "$GB"eikonal recs="$WORK/ek_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out="$WORK/ek_map.rsf" 2>/dev/null && "$GB"disfil "$WORK/ek_map.rsf")"
 check "eikonal refuses a missing grid" "1" \
-    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 | "$GB"eikonal recs="$WORK/ek_recs.rsf" fmin=2 fmax=2 vmin=500 vmax=2000 out="$WORK/ek_map.rsf" > /dev/null 2>&1; echo $?)"
+    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 | "$GB"eikonal recs="$WORK/ek_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=2 fmax=2 vmin=500 vmax=2000 out="$WORK/ek_map.rsf" > /dev/null 2>&1; echo $?)"
+check "eikonal refuses a missing reference" "eikonal: ref= must be given" \
+    "$("$GB"spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 | "$GB"eikonal recs="$WORK/ek_recs.rsf" fmin=2 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out="$WORK/ek_map.rsf" 2>&1 > /dev/null)"
 
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers

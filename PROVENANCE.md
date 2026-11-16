@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-15 13:32 MST
+Updated 2026-11-15 21:48 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -800,7 +800,11 @@ have their line here too.
              pickdisp's reference curve, zero where not measured,
              pickdisp's pair order, one master read at a time, no
              trace for zeros and for samples that are not finite, and
-             gabbro's parameter names.
+             gabbro's parameter names; and, on the maintainer's
+             rulings of 2026-11-15 (the spec's D3, D6 and D7), every
+             pair measured in both of its stations' gathers and the
+             two picks combined, the ratio's noise on both sides of
+             the window or after it alone (noise=), and ref= required.
 
 ## 2026-11-15: the Kilauea eikonal tool
 
@@ -829,7 +833,10 @@ have their line here too.
              order. The departures are the spec's sect. 9, D9 to D15:
              srclocate's lag sign, the sums in station order,
              raytomo's grid, no azimuth without a fit, refusals for
-             what the program ignored, and gabbro's names.
+             what the program ignored, and gabbro's names; and, on the
+             maintainer's rulings of 2026-11-15 (the spec's D6, and D7
+             with D15), the ratio's noise on both sides of the window
+             or after it alone (noise=), and ref= required.
 
 ## 2026-11-15: pickdisp's horizontal kernel
 
