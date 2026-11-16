@@ -5598,9 +5598,10 @@ def test_backproject(build, work):
 ## ---- ftan ----------------------------------------------------------
 ## docs/specs/ftan-eikonal-v1.md sect. 3 and 4 in numpy, from the text:
 ## the sides muted at zero lag, the gaussian band made analytic, the
-## side rule, the receiver-side stack and the pick; then the
-## maintainer's tests of the method (METHODS.md sect. 11, items 1, 2
-## and 6) on synthetics whose velocities are known.
+## side rule, the receiver-side stack and the pick, in both of a pair's
+## gathers, and the two picks combined; then the maintainer's tests of
+## the method (METHODS.md sect. 11, items 1, 2 and 6) on synthetics
+## whose velocities are known.
 
 FT_KEYS = ('group', 'phase', 'snr', 'asym', 'energy', 'marg', 'nstk')
 
@@ -5625,7 +5626,7 @@ def ft_band(x, nfft, dt, fk, bw):
     return np.fft.ifft(np.fft.fft(x, nfft) * g)
 
 
-def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref):
+def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref, noise='both'):
     '''the pick of sect. 3 item 5 on one band signal: (tg, tp, snr, marg) or None.'''
     n   = len(a)
     tlo = max(int(r / vmax / dt), 1)
@@ -5635,7 +5636,8 @@ def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref):
     env = np.abs(a)
     tb  = tlo + int(np.argmax(env[tlo:thi + 1]))
     gap = int(2.0 / dt)
-    far = np.concatenate([a.real[:max(tlo - gap, 0)], a.real[thi + gap:]])
+    far = np.concatenate([a.real[:max(tlo - gap, 0)] if noise == 'both' else a.real[:0],
+                          a.real[thi + gap:]])
     snr = env[tb] / np.sqrt(np.mean(far ** 2) + 1e-300) if len(far) >= 10 else 0.0
     if snr < smin:
         return None
@@ -5654,10 +5656,11 @@ def ft_pick(a, dt, r, fk, vmin, vmax, smin, phi0, tref):
     return tg, tp, snr, abs((tp - tref) * fk)
 
 
-def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, bw=0.2, side='auto', amin=0.3, smin=3.0,
-                 nwl=1.0, phi0=0.125, ucr=0.7, t0mute=2, stackr=800.0, stackwl=1.0,
-                 ref=None):
-    '''every output of sect. 4 for vol [master, receiver, lag]: a dict of [pair, band].'''
+def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, ref, bw=0.2, side='auto', amin=0.3,
+                 smin=3.0, nwl=1.0, phi0=0.125, t0mute=2, stackr=800.0, stackwl=1.0,
+                 noise='both'):
+    '''every output of sect. 4 for vol [master, receiver, lag]: the pairs, a dict of
+    [pair, band], and the cells measured in both gathers.'''
     n, n1 = len(xy), vol.shape[-1]
     it0   = int(round(-o1 / dt))
     npos  = n1 - it0
@@ -5666,9 +5669,12 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, bw=0.2, side='auto', amin=0.3
         nfft *= 2
     pairs = [(m, r) for m in range(n) for r in range(m + 1, n)
              if np.hypot(*(xy[r] - xy[m])) > 0]
+    qof   = {pr: q for q, pr in enumerate(pairs)}
     res   = {k: np.zeros((len(pairs), len(fks))) for k in FT_KEYS}
+    picks = {}
     w     = ft_mute(npos, t0mute)
     dist  = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    crs   = [float(np.interp(fk, ref[:, 0], ref[:, 1])) for fk in fks]
     for m in range(n):
         rr  = dist[m]
         x   = vol[m].astype('=f4').astype('=f8')
@@ -5677,12 +5683,11 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, bw=0.2, side='auto', amin=0.3
         xn  = np.zeros_like(xp)
         xn[:, :it0 + 1] = x[:, it0::-1][:, :npos] * w[:it0 + 1]
         for k, fk in enumerate(fks):
-            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1])) if ref is not None else -1.0
-            cstk = cr if cr > 0 else 1000.0
-            lam  = cstk / fk
+            cr   = crs[k]
+            lam  = cr / fk
             rad  = min(stackr, stackwl * lam) if stackr > 0 else 0.0
-            rnb  = 0.5 * nwl * lam if cr > 0 else 0.0
-            tm   = rr / cstk
+            rnb  = 0.5 * nwl * lam
+            tm   = rr / cr
             bp   = np.array([ft_band(xp[j], nfft, dt, fk, bw)[:npos] for j in range(n)])
             bn   = np.array([ft_band(xn[j], nfft, dt, fk, bw)[:npos] for j in range(n)])
             tlo  = (rr / vmax / dt).astype(int)
@@ -5698,47 +5703,68 @@ def ft_reference(vol, xy, o1, dt, fks, vmin, vmax, bw=0.2, side='auto', amin=0.3
                     0: 1.0 / np.sqrt(np.sum(np.abs(0.5 * (bp + bn)) ** 2, 1) + 1e-300)}
             sig  = {1: bp, 2: bn, 0: 0.5 * (bp + bn)}
             asym = (ep - en) / (ep + en + 1e-300)
-            for q, (pm_, r) in enumerate(pairs):
-                if pm_ != m:
+            for j in range(n):
+                q = qof.get((m, j) if j > m else (j, m))
+                if j == m or q is None:
                     continue
-                res['asym'][q, k]   = asym[r]
-                res['energy'][q, k] = ep[r] + en[r]
-                if not live[r] or (cr > 0 and rr[r] * fk / cr < nwl):
+                g = 0 if j > m else 1       # the pair's first gather, or its second
+                if g == 0:
+                    res['asym'][q, k]   = asym[j]
+                    res['energy'][q, k] = ep[j] + en[j]
+                if not live[j] or rr[j] * fk / cr < nwl:
                     continue
                 u = {'pos': 1, 'neg': 2, 'sym': 0}.get(side)
                 if u is None:
-                    u = (1 if asym[r] > 0 else 2) if abs(asym[r]) >= amin else 0
+                    u = (1 if asym[j] > 0 else 2) if abs(asym[j]) >= amin else 0
+                elif g == 1 and u > 0:
+                    u = 3 - u               # the reversed lags hold the same arrival
                 stk, cnt = np.zeros(npos, dtype=complex), 0
-                nbrs = [r] + [j for j in range(n) if j != r and rad > 0 and dist[r, j] <= rad]
-                for j in nbrs:
-                    if not live[j] or rr[j] < (rnb if rad > 0 else 0.0):
+                nbrs = [j] + [i for i in range(n) if i != j and rad > 0 and dist[j, i] <= rad]
+                for i in nbrs:
+                    if not live[i] or rr[i] < (rnb if rad > 0 else 0.0):
                         continue
-                    dl = tm[j] - tm[r]
+                    dl = tm[i] - tm[j]
                     ns = int(np.floor(dl / dt + 0.5))
                     t  = np.arange(npos)
                     ok = (t + ns >= 0) & (t + ns < npos)
-                    stk[ok] += wgt[u][j] * sig[u][j, t[ok] + ns] * \
+                    stk[ok] += wgt[u][i] * sig[u][i, t[ok] + ns] * \
                         np.exp(1j * 2.0 * np.pi * fk * (dl - ns * dt))
                     cnt += 1
                 if cnt < 1:
                     continue
-                if cr > 0:
-                    tref = rr[r] / cr
-                else:
-                    m0 = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / 1000.0)
-                    if m0 is None:
-                        continue
-                    tref = m0[0] * ucr
-                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, tref)
-                if got is None:
+                got = ft_pick(stk, dt, rr[j], fk, vmin, vmax, smin, phi0, rr[j] / cr, noise)
+                if got is not None:
+                    picks[q, k, g] = (got[0], got[1], got[2], cnt)
+    nboth = 0
+    for q, (m, r) in enumerate(pairs):
+        d = dist[m, r]
+        for k, fk in enumerate(fks):
+            tref = d / crs[k]
+            a, b = picks.get((q, k, 0)), picks.get((q, k, 1))
+            if a is not None and b is not None:
+                ## the group times averaged; the phase times as phases, the
+                ## second within half a cycle of the first, then on the cycle
+                ## nearest the reference; the first ratio held as a float
+                dd  = b[1] - a[1]
+                dd -= np.floor(dd * fk + 0.5) / fk
+                tg  = 0.5 * (a[0] + b[0])
+                tp  = a[1] + 0.5 * dd
+                tp += np.floor((tref - tp) * fk + 0.5) / fk
+                if tp <= 0:
                     continue
-                tg, tp, snr, marg = got
-                res['group'][q, k] = rr[r] / tg
-                res['phase'][q, k] = rr[r] / tp
-                res['snr'][q, k]   = snr
-                res['marg'][q, k]  = marg
-                res['nstk'][q, k]  = cnt
-    return pairs, res
+                snr = 0.5 * (float(np.float32(a[2])) + b[2])
+                cnt = a[3] + b[3]
+                nboth += 1
+            elif a is not None or b is not None:
+                tg, tp, snr, cnt = a if a is not None else b
+            else:
+                continue
+            res['group'][q, k] = d / tg
+            res['phase'][q, k] = d / tp
+            res['snr'][q, k]   = snr
+            res['marg'][q, k]  = abs((tp - tref) * fk)
+            res['nstk'][q, k]  = cnt
+    return pairs, res, nboth
 
 
 def ft_packet(n1, o1, dt, r, c, u, f0=1.0, width=0.5):
@@ -5813,6 +5839,10 @@ def test_ftan(build, work):
           f'{got["group"][3:]}')
     check('ftan F1 one-sided arrivals give an asymmetry of 1',
           bool(np.all(got['asym'][:3] == 1.0)), f'{got["asym"][:3]}')
+    ## each pair's trace is in both gathers, the second its reverse, and no
+    ## neighbour lies within the stack's radius: one trace from each
+    check('ftan F1 every pair is measured in both gathers, one trace in each',
+          bool(np.all(got['nstk'][:3] == 2)), f'{got["nstk"][:3]}')
 
     ## F2, METHODS item 2: the same traces on the negative lags give an
     ## asymmetry of -1 and the same velocities under side=auto, to the bit;
@@ -5837,9 +5867,25 @@ def test_ftan(build, work):
               and np.array_equal(got2['phase'], got['phase']),
               f'{got2["group"][:3, 0]} {got2["phase"][:3, 0]}')
 
+    ## pos and neg name the lags of the pair's trace in its master's gather,
+    ## and the receiver's gather reads the same arrival on its reversed lags
+    ## (sect. 9 D3): pos measures the positive-lag packets in both gathers as
+    ## auto does, to the bit, and neg finds nothing in either
+    for sd, want in (('pos', True), ('neg', False)):
+        p2, got2 = ft_run(build, work, f'f2{sd}', vp, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
+                          'phi0=0', f'side={sd}', *win)
+        if want:
+            check('ftan F2 side=pos reads the packets in both gathers as auto does, to the bit',
+                  got2 is not None and np.array_equal(got2['group'], got['group'])
+                  and np.array_equal(got2['phase'], got['phase'])
+                  and bool(np.all(got2['nstk'][:3] == 2)), p2.stderr)
+        else:
+            check('ftan F2 side=neg finds nothing in either gather',
+                  got2 is not None and bool(np.all(got2['group'] == 0)), p2.stderr)
+
     ## F3, the tool against the numpy evaluation of sect. 4, every output,
-    ## on six stations with noise: with ref= and the stack, and without
-    ## either (the cycle from ucr=)
+    ## on six stations with noise: with the stack, whose two gathers differ,
+    ## and without it, whose two gathers read one trace
     rng = np.random.default_rng(31)
     xy6 = rng.uniform(-1500.0, 1500.0, (6, 2))
     vol6 = np.zeros((6, 6, n1))
@@ -5857,18 +5903,19 @@ def test_ftan(build, work):
     band = ['fmin=0.8', 'fmax=1.2', 'nf=3', 'vmin=300', 'vmax=3000']
     curve = np.array([[0.5, 1150.0], [1.0, 1050.0], [2.0, 980.0]], dtype='=f4')
     for tag, args, kw in (
-            ('ref and stack', [f'ref={cp6}', 'stackr=1500', 'nwl=0.5'],
-             dict(ref=curve, stackr=1500.0, nwl=0.5)),
-            ('neither', ['stackr=0'], dict(stackr=0.0))):
-        p6, g6 = ft_run(build, work, 'f6', vp6, rp6, *band, *args)
+            ('the stack', ['stackr=1500', 'nwl=0.5'], dict(stackr=1500.0, nwl=0.5)),
+            ('no stack', ['stackr=0', 'nwl=0.5'], dict(stackr=0.0, nwl=0.5))):
+        p6, g6 = ft_run(build, work, 'f6', vp6, rp6, *band, f'ref={cp6}', *args)
         check(f'ftan F3 {tag} runs', p6.returncode == 0, p6.stderr)
         if p6.returncode != 0:
             continue
-        _, ref = ft_reference(vol6, xy6, o1, dt, fks, 300.0, 3000.0, **kw)
+        _, ref, nboth = ft_reference(vol6, xy6, o1, dt, fks, 300.0, 3000.0, curve, **kw)
         meas = ref['nstk'] > 0
         check(f'ftan F3 {tag}: the pairs and bands measured are numpy\'s',
               np.array_equal(g6['nstk'] > 0, meas) and meas.sum() >= 30,
               f'{(g6["nstk"] > 0).sum()} against {meas.sum()}')
+        check(f'ftan F3 {tag}: stderr counts numpy\'s {nboth} measured in both gathers',
+              nboth >= 20 and f' {nboth} in both gathers' in p6.stderr, p6.stderr)
         for k in FT_KEYS:
             check(f'ftan F3 {tag}: {k} equals the numpy evaluation of sect. 4',
                   g6[k].shape == ref[k].shape and np.allclose(g6[k], ref[k], rtol=2e-5,
@@ -5979,20 +6026,56 @@ def test_ftan(build, work):
     vpx = sl_volume(work, 'ftx', volx, o1, dt)
     p, g = ft_run(build, work, 'f5x', vpx, rp, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
                   'phi0=0', *win)
-    check('ftan F5 a trace with a sample that is not finite is left out and counted',
-          g is not None and g['group'][1, 0] == 0 and g['group'][0, 0] == ref1[0, 0]
+    ## the pair's trace in its other gather is whole, so the pair is
+    ## measured there alone, its reverse giving the same pick
+    check('ftan F5 a trace with a sample that is not finite is left out and counted, its '
+          'pair measured in the other gather alone',
+          g is not None and g['nstk'][1, 0] == 1 and g['group'][1, 0] == ref1[1, 0]
+          and g['nstk'][0, 0] == 2 and g['group'][0, 0] == ref1[0, 0]
           and '1 trace(s) held a sample that is not finite' in p.stderr, p.stderr)
+    ## sect. 9 D6: a burst 0.25 s from zero lag, before the window of a pair
+    ## 3 km apart, enters the ratio's noise under noise=both and rejects the
+    ## pick; noise=after takes the noise from 2 s after the window alone
+    xyn  = np.array([[0.0, 0.0], [3000.0, 0.0]])
+    tt   = o1 + dt * np.arange(n1)
+    brst = 5.0 * np.exp(-0.5 * ((tt - 0.25) / 0.1) ** 2) * np.cos(2.0 * np.pi * (tt - 0.25))
+    trn  = ft_packet(n1, o1, dt, 3000.0, 1000.0, 750.0) + np.where(tt > 0, brst, 0.0)
+    voln = np.zeros((2, 2, n1))
+    voln[0, 1], voln[1, 0] = trn, trn[::-1]
+    rpn  = sl_recs(work, 'ftn', xyn)
+    vpn  = sl_volume(work, 'ftn', voln, o1, dt)
+    flat = np.array([[0.5, 1100.0], [2.0, 1100.0]], dtype='=f4')
+    for nz, kept in (('both', False), ('after', True)):
+        p, g = ft_run(build, work, f'fn{nz}', vpn, rpn, f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1',
+                      'vmin=300', 'vmax=1200', f'noise={nz}')
+        _, rn, _ = ft_reference(voln, xyn, o1, dt, [1.0], 300.0, 1200.0, flat, noise=nz)
+        same = g is not None and all(np.allclose(g[k], rn[k], rtol=2e-5, atol=1e-6)
+                                     for k in FT_KEYS)
+        check(f'ftan F5 noise={nz}: a burst before the window '
+              f'{"is not in the ratio, the pick kept" if kept else "rejects the pick"}, '
+              'as numpy has it',
+              same and bool(g['group'][0, 0] > 0) == kept, p.stderr if g is None else
+              f'{g["group"][0, 0]} {g["snr"][0, 0]} numpy {rn["group"][0, 0]} {rn["snr"][0, 0]}')
+    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vp,
+            out=work / 'ft_m.rsf')
+    check('ftan F5 refuses a missing ref=',
+          p.returncode != 0 and 'ref= must be given' in p.stderr, p.stderr)
     vpm = sl_volume(work, 'ftm', vol[:3], o1, dt)
-    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vpm,
+    p = run(build, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1', 'fmax=1', 'nf=1', *win, vpm,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses a volume whose masters are not every station',
           p.returncode != 0 and 'every station must be a master' in p.stderr, p.stderr)
-    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=60', *win, vp, out=work / 'ft_m.rsf')
+    p = run(build, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1', 'fmax=60', *win, vp,
+            out=work / 'ft_m.rsf')
     check('ftan F5 refuses fmax= at the Nyquist frequency or above',
           p.returncode != 0 and 'Nyquist' in p.stderr, p.stderr)
-    p = run(build, 'ftan', f'recs={rp}', 'fmin=1', 'fmax=2', 'side=left', *win, vp,
+    p = run(build, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1', 'fmax=2', 'side=left', *win, vp,
             out=work / 'ft_m.rsf')
     check('ftan F5 refuses an unknown side=', p.returncode != 0 and 'side=left' in p.stderr,
+          p.stderr)
+    p = run(build, 'ftan', f'recs={rp}', f'ref={cp}', 'fmin=1', 'fmax=2', 'noise=before', *win,
+            vp, out=work / 'ft_m.rsf')
+    check('ftan F5 refuses an unknown noise=', p.returncode != 0 and 'noise' in p.stderr,
           p.stderr)
 
 
@@ -6007,9 +6090,9 @@ EK_KEYS = ('phase', 'group', 'scatter', 'groupscatter', 'hits', 'anis', 'fast', 
            'groupfast')
 
 
-def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref=None, stackr=800.0, stackwl=1.0,
+def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stackwl=1.0,
                  radius=800.0, nfit=6, tres=0.25, nmin=10, cov=0.5, nwl=1.0, bw=0.2,
-                 amin=0.3, smin=3.0, phi0=0.125, ucr=0.7, t0mute=2):
+                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both'):
     '''every map of sect. 5, virtual mode, for vol [master, receiver, lag]:
     a dict of [band, y, x].'''
     nx, ny, dx, dy, ox, oy = grid
@@ -6033,7 +6116,7 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref=None, stackr=800.0,
         tg   = np.full((len(fks), n), np.nan)
         tp   = np.full((len(fks), n), np.nan)
         for k, fk in enumerate(fks):
-            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1])) if ref is not None else 1000.0
+            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1]))
             lam  = cr / fk
             rad  = min(stackr, stackwl * lam) if stackr > 0 else 0.0
             rnb  = 0.5 * nwl * lam
@@ -6069,26 +6152,12 @@ def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref=None, stackr=800.0,
                     cnt += 1
                 if cnt < 1:
                     continue
-                if ref is not None:
-                    tref = rr[r] / cr
-                else:
-                    m0 = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / 1000.0)
-                    if m0 is None:
-                        continue
-                    tref = m0[0] * ucr
-                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, tref)
+                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / cr, noise)
                 if got is not None:
                     tg[k, r], tp[k, r] = got[0], got[1]
         order = np.argsort(rr, kind='stable')
         for k, fk in enumerate(fks):
-            if ref is not None:
-                sref = 1.0 / float(np.interp(fk, ref[:, 0], ref[:, 1]))
-            else:
-                v = np.sort(ucr * tg[k][np.isfinite(tg[k]) & (rr > 0)] /
-                            rr[np.isfinite(tg[k]) & (rr > 0)])
-                if len(v) < 3:
-                    continue
-                sref = v[len(v) // 2]
+            sref = 1.0 / float(np.interp(fk, ref[:, 0], ref[:, 1]))
             tmc = rr * sref
             for i in order:
                 if not np.isfinite(tp[k, i]):
@@ -6182,8 +6251,8 @@ def ek_run(build, work, tag, vp, rp, *args, threads=None, side=True):
 
 def test_eikonal(build, work):
     ## E1, the numpy evaluation: 49 stations, a noisy symmetric arrival at
-    ## r/1000, two bands; with ref= and the stack, and without either
-    ## (the cycle and the reduced time from ucr=): every map equals numpy's
+    ## r/1000, two bands; with the stack and without it: every map equals
+    ## numpy's
     xy  = ek_array(7, 200.0, 5)
     n   = len(xy)
     o1, dt, n1 = -5.0, 0.02, 501
@@ -6204,15 +6273,14 @@ def test_eikonal(build, work):
     gargs = ['nx=3', 'ny=3', 'dx=450', 'dy=450', 'ox=-100', 'oy=-100']
     base = ['fmin=3.5', 'fmax=4.5', 'nf=2', 'vmin=700', 'vmax=2500', 'radius=300', 'nfit=5',
             'nmin=3', 'nwl=1.5', *gargs]
-    for tag, args, kw in (('ref and stack', [f'ref={cp}', 'stackr=300'],
-                           dict(ref=curve, stackr=300.0)),
-                          ('neither', ['stackr=0'], dict(stackr=0.0))):
-        p, got = ek_run(build, work, 'e1', vp, rp, *base, *args)
+    for tag, args, kw in (('the stack', ['stackr=300'], dict(stackr=300.0)),
+                          ('no stack', ['stackr=0'], dict(stackr=0.0))):
+        p, got = ek_run(build, work, 'e1', vp, rp, *base, f'ref={cp}', *args)
         check(f'eikonal E1 {tag} runs', p.returncode == 0, p.stderr)
         if p.returncode != 0:
             continue
-        ref = ek_reference(vol, xy, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, radius=300.0,
-                           nfit=5, nmin=3, nwl=1.5, **kw)
+        ref = ek_reference(vol, xy, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, curve,
+                           radius=300.0, nfit=5, nmin=3, nwl=1.5, **kw)
         check(f'eikonal E1 {tag}: the cells mapped are numpy\'s, most of them',
               np.array_equal(got['phase'].reshape(ref['phase'].shape) > 0, ref['phase'] > 0)
               and (ref['phase'] > 0).sum() >= 12, f'{(ref["phase"] > 0).sum()}')
@@ -6319,13 +6387,42 @@ def test_eikonal(build, work):
           got3 is not None and np.abs(got3['phase'] / 1000.0 - 1.0).max() > 0.03,
           f'{got3["phase"].ravel() if got3 is not None else p3.stderr}')
 
+    ## sect. 9 D6 in a source-aware mode, where the two-sided trace leaves
+    ## room before the window: the same source without noise, and a burst
+    ## 5.6 s before zero lag on the trace of station 75, 400 m nearer the
+    ## source than station 55, in 55's gather, more than 2 s before the
+    ## window. noise=both takes it into the ratio and rejects that pick;
+    ## noise=after does not see it
+    vol5 = np.zeros((n, n, n1), dtype='=f4')
+    for r in range(n):
+        if r != 55:
+            vol5[55, r] = ek_wavelet(lag, (ds[55] - ds[r]) / 1000.0, 4.0, 0.25)
+    vol5[55, 75] += 20.0 * ek_wavelet(lag, -5.6, 4.0, 0.1)
+    vp5 = sl_volume(work, 'ek5', vol5, o1, dt)
+    tms = {}
+    for nz in ('both', 'after'):
+        tf5 = work / f'ek_n{nz}_times.rsf'
+        p = run(build, 'eikonal', f'recs={rp}', *run2, f'ref={cp}', *pt, 'stackr=0',
+                'master=55', f'timesout={tf5}', f'noise={nz}', vp5, out=work / 'ek_n.rsf')
+        if p.returncode == 0:
+            tms[nz] = read_output(tf5).reshape(4, n)
+    check('eikonal E4 a burst before the window rejects that station\'s pick under '
+          'noise=both and not under noise=after, the other picks the same',
+          len(tms) == 2 and tms['both'][1, 75] == 0 and tms['after'][1, 75] != 0
+          and int(np.sum(tms['after'][1] != 0)) >= 40
+          and np.array_equal(np.delete(tms['both'][:2], 75, 1), np.delete(tms['after'][:2], 75, 1)),
+          f'{[(k, v[1, 75], int(np.sum(v[1] != 0))) for k, v in tms.items()]}')
+
     ## E5, the refusals
+    rc2 = run2 + [f'ref={cp}']
     for args, msg in ((['fmin=4', 'fmax=4', 'nf=1', 'vmin=700', 'vmax=2500', 'ny=4'],
                        'nx= must be given'),
-                      (run2 + ['vwin=0.2'], 'vwin= needs srcmode=virtual and ref='),
-                      (run2 + ['srcmode=plane', 'az=90', 'cone=10'], 'cone= has no axis'),
-                      (run2 + ['srcmode=point'], 'srcmode=point needs xsrc='),
-                      (run2 + [f'timesout={tf}'], 'timesout= needs master=')):
+                      (run2, 'ref= must be given'),
+                      (rc2 + pt + ['vwin=0.2'], 'vwin= needs srcmode=virtual'),
+                      (rc2 + ['srcmode=plane', 'az=90', 'cone=10'], 'cone= has no axis'),
+                      (rc2 + ['srcmode=point'], 'srcmode=point needs xsrc='),
+                      (rc2 + [f'timesout={tf}'], 'timesout= needs master='),
+                      (rc2 + ['noise=before'], 'noise=')):
         p = run(build, 'eikonal', f'recs={rp}', *args, vp, out=work / 'ek_r.rsf')
         check(f'eikonal E5 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
 

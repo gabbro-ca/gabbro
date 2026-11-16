@@ -265,7 +265,7 @@ int gb_tool_eikonal(int argc, char **argv)
     gb_args      a;
     gb_error     e;
     gb_file     *in = NULL, *rf = NULL, *cf = NULL, *out = NULL, *side_f[NSIDE];
-    const char  *names = NULL, *blk, *sides, *modes, *opath[NSIDE];
+    const char  *names = NULL, *blk, *sides, *modes, *noises, *opath[NSIDE];
     float       *xy = NULL, *crv = NULL, *slab = NULL, *map[NMAP + 1], *times = NULL;
     double      *sx = NULL, *sy = NULL, *rr = NULL, *msig = NULL, *tm = NULL, *dsrc = NULL;
     double      *tg = NULL, *tp = NULL, *accp = NULL, *accg = NULL, *fs = NULL, *fpsi = NULL;
@@ -278,11 +278,11 @@ int gb_tool_eikonal(int argc, char **argv)
     double     **sc = NULL;
     ftan_cpx   **stk = NULL;
     gb_axis      ax1, axx, axy, axf;
-    double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0, ucr;
+    double       f_lo, f_hi, df, vmin, vmax, bw, amin, smin, nwl, phi0;
     double       mutev, muter0, mutesmax, stackr, stackwl, radius, tres, cov, vwin, cone;
     double       ox, oy, dx, dy, xsrc = 0.0, ysrc = 0.0, az = 0.0, sgn, cone_cos, t0;
     double       xmin, xmax, ymin, ymax;
-    int          nf, side, srcmode, t0mute, pad, nfit, nmin, msub, moff, one, nx, ny;
+    int          nf, side, after, srcmode, t0mute, pad, nfit, nmin, msub, moff, one, nx, ny;
     int          nd, nt, nrec = 0, nblk = 1, ib, it0, npos, nwork, nfft, nsrc = 0, nout = 0;
     int          nrp = 0, m, q, nthr = 1, mode, done = 0;
     size_t       ncell, nmap, slabn, c;
@@ -315,9 +315,10 @@ int gb_tool_eikonal(int argc, char **argv)
 
     /* ---- parameters, every one checked before an output opens ---- */
     {
-        static const char *const need[] = { "recs", "fmin", "fmax", "vmin", "vmax", "nx", "ny" };
+        static const char *const need[] = { "recs", "fmin", "fmax", "vmin", "vmax", "nx", "ny",
+                                            "ref" };
 
-        for (q = 0; q < 7; q++) {
+        for (q = 0; q < 8; q++) {
             if (!gbcli_has(&a, need[q])) {
                 fprintf(stderr, PROG ": %s= must be given\n", need[q]);
                 rc = 1;
@@ -335,7 +336,6 @@ int gb_tool_eikonal(int argc, char **argv)
     smin     = gbcli_float(&a, "smin", 3.0);
     nwl      = gbcli_float(&a, "nwl", 1.0);
     phi0     = gbcli_float(&a, "phi0", 0.125);
-    ucr      = gbcli_float(&a, "ucr", 0.7);
     pad      = gbcli_int  (&a, "pad", 0);
     t0mute   = gbcli_int  (&a, "t0mute", 2);
     mutev    = gbcli_float(&a, "mutev", 0.0);
@@ -367,6 +367,14 @@ int gb_tool_eikonal(int argc, char **argv)
         rc = 1;
         goto done;
     }
+    noises   = gbcli_str  (&a, "noise", "both");
+    if      (strcmp(noises, "both")  == 0) after = 0;
+    else if (strcmp(noises, "after") == 0) after = 1;
+    else {
+        fprintf(stderr, PROG ": noise=%s is not both or after\n", noises);
+        rc = 1;
+        goto done;
+    }
     if      (strcmp(modes, "virtual") == 0) srcmode = 0;
     else if (strcmp(modes, "point")   == 0) srcmode = 1;
     else if (strcmp(modes, "plane")   == 0) srcmode = 2;
@@ -384,10 +392,9 @@ int gb_tool_eikonal(int argc, char **argv)
         rc = fail_msg("need 0 < vmin < vmax: vmin= is the slow edge of the window");
         goto done;
     }
-    if (!(bw > 0.0) || !(ucr > 0.0) || !(stackwl > 0.0) || !(radius > 0.0) || !(tres > 0.0) ||
-        !isfinite(bw) || !isfinite(ucr) || !isfinite(stackwl) || !isfinite(radius) ||
-        !isfinite(tres)) {
-        rc = fail_msg("bw=, ucr=, stackwl=, radius= and tres= must be positive");
+    if (!(bw > 0.0) || !(stackwl > 0.0) || !(radius > 0.0) || !(tres > 0.0) ||
+        !isfinite(bw) || !isfinite(stackwl) || !isfinite(radius) || !isfinite(tres)) {
+        rc = fail_msg("bw=, stackwl=, radius= and tres= must be positive");
         goto done;
     }
     if (!(amin >= 0.0) || !(smin >= 0.0) || !(nwl >= 0.0) || !(mutev >= 0.0) ||
@@ -414,9 +421,8 @@ int gb_tool_eikonal(int argc, char **argv)
         rc = fail_msg("cone= is a half-angle from 0 (off) to below 90 degrees");
         goto done;
     }
-    if (vwin > 0.0 && (srcmode != 0 || !gbcli_has(&a, "ref"))) {
-        rc = fail_msg("vwin= needs srcmode=virtual and ref=: the window is about the "
-                      "reference's lags");
+    if (vwin > 0.0 && srcmode != 0) {
+        rc = fail_msg("vwin= needs srcmode=virtual: the window is about the reference's lags");
         goto done;
     }
     if (srcmode == 2 && cone > 0.0) {
@@ -517,24 +523,22 @@ int gb_tool_eikonal(int argc, char **argv)
             goto done;
         }
     }
-    if (gbcli_has(&a, "ref")) {
-        cf = gb_open_read(gbcli_str(&a, "ref", NULL), &e);
-        if (cf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
-        nrp = (int)(gb_size(cf) / 2);
-        if (gb_axis_get(cf, 1).n != 2 || nrp < 2) {
-            rc = fail_msg("ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), "
-                          "n2 >= 2 points");
+    cf = gb_open_read(gbcli_str(&a, "ref", NULL), &e);
+    if (cf == NULL) { rc = gbcli_fail(PROG, &e); goto done; }
+    nrp = (int)(gb_size(cf) / 2);
+    if (gb_axis_get(cf, 1).n != 2 || nrp < 2) {
+        rc = fail_msg("ref= is a curve: n1 = 2 (frequency in Hz, phase velocity in m/s), "
+                      "n2 >= 2 points");
+        goto done;
+    }
+    crv = malloc(2 * (size_t)nrp * sizeof *crv);
+    if (crv == NULL) { rc = fail_msg("out of memory"); goto done; }
+    if (read_all(cf, crv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
+    for (q = 0; q < nrp; q++) {
+        if (!(crv[2 * q + 1] > 0.0f) || !isfinite(crv[2 * q + 1]) || !isfinite(crv[2 * q]) ||
+            (q > 0 && !(crv[2 * q] > crv[2 * q - 2]))) {
+            rc = fail_msg("ref= needs increasing frequencies and positive velocities");
             goto done;
-        }
-        crv = malloc(2 * (size_t)nrp * sizeof *crv);
-        if (crv == NULL) { rc = fail_msg("out of memory"); goto done; }
-        if (read_all(cf, crv, 2 * (size_t)nrp, &e) != 0) { rc = gbcli_fail(PROG, &e); goto done; }
-        for (q = 0; q < nrp; q++) {
-            if (!(crv[2 * q + 1] > 0.0f) || !isfinite(crv[2 * q + 1]) || !isfinite(crv[2 * q]) ||
-                (q > 0 && !(crv[2 * q] > crv[2 * q - 2]))) {
-                rc = fail_msg("ref= needs increasing frequencies and positive velocities");
-                goto done;
-            }
         }
     }
     xmin = xmax = sx[0];
@@ -657,13 +661,8 @@ int gb_tool_eikonal(int argc, char **argv)
     }
     if (a.verbose)
         fprintf(stderr, PROG ": %d sources of %d stations, %d bands from %g to %g Hz, grid %d "
-                "by %d of %g by %g m, srcmode=%s, nfft %d, %d thread(s)\n", nsrc, nrec, nf,
-                f_lo, f_hi, nx, ny, dx, dy, modes, nfft, nthr);
-    if (crv == NULL)
-        fprintf(stderr, PROG ": no ref=: the phase cycle is taken at ucr=%g times the group "
-                "time and the reference slowness is the median of ucr times the group "
-                "slowness; the near field, %sthe moveout use 1000 m/s\n", ucr,
-                stackr > 0.0 ? "the stack radius and " : "");
+                "by %d of %g by %g m, srcmode=%s, noise=%s, nfft %d, %d thread(s)\n", nsrc,
+                nrec, nf, f_lo, f_hi, nx, ny, dx, dy, modes, noises, nfft, nthr);
     if (nout > 0)
         fprintf(stderr, PROG ": %d station(s) lie outside the grid and add to no cell\n", nout);
 
@@ -714,7 +713,7 @@ int gb_tool_eikonal(int argc, char **argv)
         /* the arrival times at every station, on the receiver-side stack */
         for (k = 0; k < nf; k++) {
             double    fk  = f_lo + k * df;
-            double    cr  = crv ? ref_at(crv, nrp, fk) : 1000.0, lam = cr / fk;
+            double    cr  = ref_at(crv, nrp, fk), lam = cr / fk;
             double    rad = stackr > 0.0 ? min_d(stackr, stackwl * lam) : 0.0;
             double    rnb = srcmode ? 0.0 : 0.5 * nwl * lam;
             double   *tgk = tg + (size_t)k * (size_t)nrec, *tpk = tp + (size_t)k * (size_t)nrec;
@@ -764,22 +763,13 @@ int gb_tool_eikonal(int argc, char **argv)
                     if (hi >  tmax) hi =  tmax;
                     mm = ftan_measure_win(stk[th], nt, ax1.d, it0 + (int)floor(lo / ax1.d),
                                           it0 + (int)ceil(hi / ax1.d), fk, smin, phi0,
-                                          tm[r] + it0 * ax1.d);
+                                          tm[r] + it0 * ax1.d, after);
                     if (mm.tg < 0.0) continue;
                     mm.tg -= it0 * ax1.d;
                     mm.tp -= it0 * ax1.d;
                 } else {
-                    double tref;
+                    double tref = rv / cr;
 
-                    if (crv != NULL) {
-                        tref = rv / cr;
-                    } else {
-                        ftan_meas m0 = ftan_measure(stk[th], npos, ax1.d, rv, fk, vmin, vmax,
-                                                    smin, phi0, rv / 1000.0);
-
-                        if (m0.tg < 0.0) continue;
-                        tref = m0.tg * ucr;
-                    }
                     if (vwin > 0.0) {
                         /* the lags of the reference widened by vwin, at least a period */
                         double wlo = rv / (cr * (1.0 + vwin)), whi = rv / (cr * (1.0 - vwin));
@@ -797,11 +787,11 @@ int gb_tool_eikonal(int argc, char **argv)
                         if (thi > npos - 2) thi = npos - 2;
                         if (thi <= tlo + 1) continue;
                         mm = ftan_measure_win(stk[th], npos, ax1.d, tlo, thi, fk, smin, phi0,
-                                              tref);
+                                              tref, after);
                         if (mm.tg < 0.0 || mm.tp <= 0.0) continue;
                     } else {
                         mm = ftan_measure(stk[th], npos, ax1.d, rv, fk, vmin, vmax, smin, phi0,
-                                          tref);
+                                          tref, after);
                         if (mm.tg < 0.0) continue;
                     }
                 }
@@ -831,29 +821,10 @@ int gb_tool_eikonal(int argc, char **argv)
         /* per band: continuity, gradients, sums */
         for (k = 0; k < nf; k++) {
             double  fk  = f_lo + k * df;
-            double  cr  = crv ? ref_at(crv, nrp, fk) : 1000.0, sref;
+            double  cr  = ref_at(crv, nrp, fk), sref = 1.0 / cr;
             double *tgk = tg + (size_t)k * (size_t)nrec, *tpk = tp + (size_t)k * (size_t)nrec;
             int     which, io;
 
-            if (crv != NULL) {
-                sref = 1.0 / cr;
-            } else {
-                /* the median of ucr tg / r over the source's picks, the upper one of two */
-                double *tmp = fs;
-                int     cnt = 0, i1;
-
-                for (r = 0; r < nrec; r++)
-                    if (tgk[r] > NONE && rr[r] > 0.0) tmp[cnt++] = ucr * tgk[r] / rr[r];
-                if (cnt < 3) continue;
-                for (i1 = 1; i1 < cnt; i1++) {
-                    double v  = tmp[i1];
-                    int    j1 = i1 - 1;
-
-                    while (j1 >= 0 && tmp[j1] > v) { tmp[j1 + 1] = tmp[j1]; j1--; }
-                    tmp[j1 + 1] = v;
-                }
-                sref = tmp[cnt / 2];
-            }
             /* continuity outward from the source on the reduced time tp - model */
             for (r = 0; r < nrec; r++)
                 tm[r] = srcmode ? sgn * (dsrc[m] - dsrc[r]) / cr : rr[r] * sref;

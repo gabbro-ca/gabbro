@@ -168,12 +168,13 @@ static inline double ftan_energy(const ftan_cpx *band, int tlo, int thi)
 /* the group and phase measurement of a band signal of n samples inside
  * samples [tlo, thi]: the envelope maximum, refined by a parabola; the
  * snr against the rms of the real part outside the window widened by
- * 2 s on both sides (at least 10 samples); the phase at the peak by
- * linear interpolation after unwrapping; the phase time on the cycle
- * nearest tref. tg < 0 when rejected. */
+ * 2 s on both sides, or with after set from 2 s after it to the end
+ * (at least 10 samples); the phase at the peak by linear interpolation
+ * after unwrapping; the phase time on the cycle nearest tref. tg < 0
+ * when rejected. */
 static inline ftan_meas ftan_measure_win(const ftan_cpx *band, int n, double dt,
                                          int tlo, int thi, double fk, double snrmin,
-                                         double phi0, double tref)
+                                         double phi0, double tref, int after)
 {
     ftan_meas m = { -1.0, -1.0, 0.0, 0.0, -1.0 };
     int       t, tb = -1, gap, nn = 0, tn;
@@ -192,7 +193,8 @@ static inline ftan_meas ftan_measure_win(const ftan_cpx *band, int n, double dt,
     if (tb < 0) return m;
 
     gap = (int)(2.0 / dt);
-    for (t = 0; t < tlo - gap; t++) { rms += band[t].r * band[t].r; nn++; }
+    if (!after)
+        for (t = 0; t < tlo - gap; t++) { rms += band[t].r * band[t].r; nn++; }
     for (t = thi + gap; t < n; t++)  { rms += band[t].r * band[t].r; nn++; }
     m.snr = (nn >= 10) ? eb / sqrt(rms / nn + 1e-300) : 0.0;
     if (m.snr < snrmin) return m;
@@ -223,10 +225,10 @@ static inline ftan_meas ftan_measure_win(const ftan_cpx *band, int n, double dt,
 /* the window [r/vmax, r/vmin] from lag 0, a positive phase time required */
 static inline ftan_meas ftan_measure(const ftan_cpx *band, int n, double dt, double r,
                                      double fk, double vmin, double vmax, double snrmin,
-                                     double phi0, double tref)
+                                     double phi0, double tref, int after)
 {
     ftan_meas m = ftan_measure_win(band, n, dt, (int)(r / vmax / dt), (int)(r / vmin / dt),
-                                   fk, snrmin, phi0, tref);
+                                   fk, snrmin, phi0, tref, after);
 
     if (m.tg >= 0.0 && m.tp <= 0.0) m.tg = m.tp = -1.0;
     return m;
