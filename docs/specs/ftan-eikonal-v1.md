@@ -1,6 +1,6 @@
 # Frequency-time analysis and eikonal tomography: spec, v1
 
-Updated 2026-11-15 21:45 MST
+Updated 2026-11-15 21:47 MST
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -365,7 +365,12 @@ Numpy constructions and synthetics with known velocities
   Wendian, against the program's outputs at `f868090` and against
   `METHODS.md` sect. 11 item 5 (phase velocities of pairs shorter
   than a wavelength within 3 percent of the near-field anchor once
-  $\phi_0$ is calibrated). Not yet run; real data holds the veto.
+  $\phi_0$ is calibrated). The program measured each pair in the
+  larger index's gather alone, so with the stack on the tool's
+  combination of both gathers differs from it by the other gather's
+  neighbourhood (D3), by design; the comparison is exact with both
+  run at `stackr=0`, and otherwise statistical. Not yet run; real
+  data holds the veto.
 
 `test_eikonal` holds sect. 5:
 
