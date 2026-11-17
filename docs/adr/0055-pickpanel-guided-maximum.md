@@ -1,6 +1,6 @@
 # ADR 0055: `pickpanel` is the guided maximum, the one picker with a published anchor, and no quality judgment is implied
 
-**Status:** accepted
+**Status:** superseded by ADR 0073 for the maintainer's pickers (2026-11-17); its Note 1 stands
 **Date:** 2026-09-24
 **Deciders:** aaronjgirard
 **Related:** `docs/specs/surface-wave-v1.md` sect. 3, sect. 6 and
@@ -8,7 +8,7 @@ sect. 9 D3 (and D7), `tools/pickpanel/tool.toml`,
 `docs/design/cwp-cteam-audit.md` ("Dispersion, ledger item 10"),
 `PLAN.md` sect. 9 rule 1
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-11-17 09:43 MST
 
 Backfilled on 2026-09-26 from `docs/specs/surface-wave-v1.md` sect. 9
 D3, "RULED 2026-09-24, the maintainer: stays pinned, with both notes

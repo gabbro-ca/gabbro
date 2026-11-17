@@ -416,7 +416,7 @@ maintainers are the authors of the usage papers.
 
   **Note 3, 2026-11-15.** Audit rule 4, ruled the day after this
   item, admits the maintainer's own programs, and on 2026-11-15 he
-  asked for the pickers of the Kilauea work. ADR 0073 (proposed)
+  asked for the pickers of the Kilauea work. ADR 0073
   brings in his heatmap picker as `pickheatmap` and his
   continuity-tracked ridge as `pickpanel method=ridge`; on its
   acceptance this item points there, and Note 1 stands.

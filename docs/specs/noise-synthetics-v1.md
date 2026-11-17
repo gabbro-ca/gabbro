@@ -1,8 +1,8 @@
 # Synthetic noise wavefields and recovery tests: spec, v1
 
-Updated 2026-11-16 20:29 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed.** Written by the agent on the maintainer's
+**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 to bring the end-to-end synthetic noise
 tests of the 2023 Kilauea work (the "D1" tests) into gabbro, so that
 every tool the Kilauea papers use is a gabbro tool. The spec lands in
@@ -248,7 +248,7 @@ sources' cross terms, $n_{src}^2$ per station pair block.
 - **D2, scipy.** ADR 0046 makes a seam tool numpy-only. `membrane`
   needs a sparse direct solver, which numpy does not have, and J0;
   SciPy is on the approved list (`docs/design/dependency-policy.md`).
-  Proposed in ADR 0074: scipy as an optional extra, `gabbro[sim]`,
+  Accepted in ADR 0074: scipy as an optional extra, `gabbro[sim]`,
   imported only by `membrane`, which refuses without it, as the zarr
   extra is imported only by the chunk store. The other five tools are
   numpy only.

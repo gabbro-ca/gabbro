@@ -1,16 +1,16 @@
 # ADR 0073: The maintainer's own pickers come in under rule 4: `pickheatmap`, and `pickpanel method=ridge`
 
-**Status:** proposed
-**Date:** 2026-11-15
+**Status:** accepted, as proposed
+**Date:** 2026-11-15 (proposed), 2026-11-17 09:43 MST (accepted)
 **Deciders:** aaronjgirard
-**Supersedes:** ADR 0055 (`pickpanel` is the guided maximum), on
-acceptance, for its exclusion of the maintainer's pickers; its Note 1
+**Supersedes:** ADR 0055 (`pickpanel` is the guided maximum),
+for its exclusion of the maintainer's pickers; its Note 1
 stands
 **Related:** `docs/specs/surface-wave-v1.md` sect. 9 D3,
 `docs/specs/crossing-heatmap-v1.md`, `docs/design/cwp-cteam-audit.md`
 (rule 4, and the Kilauea_ambient section), `tools/pickpanel/tool.toml`
 
-Updated 2026-11-15 14:24 MST
+Updated 2026-11-17 09:43 MST
 
 ## Context
 
@@ -70,10 +70,10 @@ left out:
   tree is not part of this ADR, and it stays out until the
   maintainer asks for it.
 - The dots producer, `Mbessel_disp.c`, comes in as `zerocross`. It
-  carries a GPL v2 line, so its port does not merge before the
-  maintainer's relicensing statement (the audit's Kilauea_ambient
-  section); until it does, `pickheatmap` reads the dots the program
-  already made.
+  carries a GPL v2 line, so its port waited for the maintainer's
+  relicensing statement, given 2026-11-17 (the audit's Kilauea_ambient
+  section); `pickheatmap` also reads the dots the program already
+  made.
 - `zerocross` reads ZR and RZ with $J_1$, which `pickdisp` defers:
   every crossing is matched to every zero, so the sign of $J_1$ never
   enters, the route ADR 0072 (decision 6) left to its own tool.

@@ -1,14 +1,14 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-16 22:53 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed.** Written in an agentic session on the
+**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
 SPECFEM and bring the results in. Just have the python call it"), so
 that the moment tensors of the Kilauea onset paper are computed
 through gabbro. It lands in the draft pull request with the code it
 specifies (`python/gabbro/bridge/`, `python/gabbro/io/sac.py`), and
-ADR 0074 (proposed) records the placement; sect. 9 lists what the
+ADR 0075 records the placement; sect. 9 lists what the
 maintainer's review rules on.
 
 ## 1. What the bridges are
@@ -266,7 +266,7 @@ every trace within $10^{-6}$ of its peak, every time axis equal
 
 ## 9. For the maintainer's review
 
-1. The placement (ADR 0074): the core, as python, beside `gabbro.io`.
+1. The placement (ADR 0075): the core, as python, beside `gabbro.io`.
 2. The check limits of sect. 4 and their defaults.
 3. Whether the driver contract of sect. 7 should be the r3_mt
    chain's, or a smaller driver of gabbro's own that imports MTUQ

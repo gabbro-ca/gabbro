@@ -1,8 +1,8 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-11-15 14:20 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed.** Written by the agent on the maintainer's
+**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
 that now"), after it listed the pickers of the 2023 Kilauea work.
 It specifies the heatmap picker `pickheatmap` (sect. 3 and 4) and
@@ -10,7 +10,7 @@ the producer of the dots it reads, `zerocross` (sect. 9), each
 landing in its own draft pull request with this spec, as
 `ftan-eikonal-v1.md` did, so that the approval ADR 0068 asks for
 before code is given in the maintainer's review of those requests.
-ADR 0073 (proposed) is the decision that lets the maintainer's own
+ADR 0073 is the decision that lets the maintainer's own
 pickers in, where surface-wave D3 and ADR 0055 had left this one out
 as unpublished. Sect. 8 lists what the review rules on.
 
@@ -37,8 +37,8 @@ clears both under rule 4 of the audit
   quality.
 - `zerocross` (the next change): `Mbessel_disp.c`'s crossings, dots,
   curves and group velocities. Its header carries a GPL v2 line, so
-  that change does not merge before the maintainer's relicensing
-  statement (audit, the Kilauea_ambient section).
+  that change waited for the maintainer's relicensing statement,
+  given 2026-11-17 (audit, the Kilauea_ambient section).
 
 `pickheatmap` lands in the core registry as a C tool, for the
 reason `ftan` does: a single-purpose CPU program, OpenMP over
@@ -500,7 +500,7 @@ for Madagascar project", credits the `kernel=` and `fold=`
 generalisation to the maintainer, and carries "License: GNU GPL v2
 (Madagascar standard)". The maintainer stated on 2026-11-15 that it
 is his; as its author he may license it again under Apache-2.0 (ADR
-0067), and the change that ports it does not merge until he has said
-so in so many words. It uses the Madagascar API for its files and
+0067), and on 2026-11-17 he said so in so many words: "Yes,
+relicense" (audit, the Kilauea_ambient section). It uses the Madagascar API for its files and
 nothing else (its transform, filter, envelope and zeros are its own),
 and the tool replaces those calls with libgb's.

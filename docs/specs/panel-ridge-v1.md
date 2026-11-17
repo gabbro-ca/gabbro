@@ -1,12 +1,12 @@
 # The continuity-tracked ridge of a panel: spec, v1
 
-Updated 2026-11-15 14:05 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed.** Written by the agent on the maintainer's
+**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
 that now"), after it listed the pickers of the 2023 Kilauea work.
 It specifies `pickpanel method=ridge` (sect. 3), which lands in its
-own draft pull request with this spec, under ADR 0073 (proposed).
+own draft pull request with this spec, under ADR 0073.
 Sect. 7 lists what the review rules on.
 
 ## 1. What is ported, and where it lands

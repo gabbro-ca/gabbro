@@ -1,16 +1,16 @@
 # ADR 0072: Two-station picking reads RR and TT with the $J_0 - J_2$ kernel; ZR and RZ wait for their sign
 
-**Status:** proposed
-**Date:** 2026-11-15
+**Status:** accepted, as proposed
+**Date:** 2026-11-15 (proposed), 2026-11-17 09:43 MST (accepted)
 **Deciders:** aaronjgirard
-**Supersedes:** ADR 0060 (two-station picking uses the vertical-component branches only), on acceptance
+**Supersedes:** ADR 0060 (two-station picking uses the vertical-component branches only)
 **Related:** `docs/specs/two-station-v1.md` sect. 3 item 7, sect. 3b
 and D5, `docs/specs/surface-wave-v1.md` D6,
 `gabbro-passive/docs/specs/xcorr-v1.md` sect. 3 (rotation) and
 sect. 8 (the mixed components), `third_party/seislib/MANIFEST.toml`,
 `docs/specs/ftan-eikonal-v1.md`
 
-Updated 2026-11-15 13:25 MST
+Updated 2026-11-17 09:43 MST
 
 ## Context
 

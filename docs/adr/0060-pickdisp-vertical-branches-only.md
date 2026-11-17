@@ -1,6 +1,6 @@
 # ADR 0060: Two-station picking uses the vertical-component ($J_0$) branches only, until each horizontal form has its own anchor
 
-**Status:** accepted
+**Status:** superseded by ADR 0072 (2026-11-17)
 **Date:** 2026-09-24
 **Deciders:** aaronjgirard
 **Related:** `docs/specs/two-station-v1.md` sect. 3b, sect. 5 and
@@ -8,7 +8,7 @@ sect. 8 D5, `docs/specs/surface-wave-v1.md` sect. 9 D6,
 `gabbro-passive/docs/specs/xcorr-v1.md` sect. 3 (rotation),
 `PLAN.md` sect. 9 rule 1, ADR 0043
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-11-17 09:43 MST
 
 Backfilled on 2026-09-26 from `docs/specs/two-station-v1.md` sect. 8
 D5, "RULED 2026-09-24, the maintainer: stays pinned, with the two

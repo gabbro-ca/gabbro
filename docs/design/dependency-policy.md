@@ -27,7 +27,7 @@ format, is what forced GPL. See `PLAN.md` sect. 1.4.
 | `RJ_MCMC` (Boyce) | GPL-3.0        | copyleft-viral                  | BayesBay (below)                         |
 | `MCDisp` (Zhang) | GPL-3.0         | copyleft-viral                  | BayesBay (below)                         |
 | SPECFEM2D/3D/3D_GLOBE | GPL-3.0    | copyleft-viral; may not be linked, vendored, bundled, or made a dependency. A user's own installation may be run as a separate program at arm's length, and gabbro may write files it reads. | no substitute; the bridge is arm's length by construction |
-| MTUQ            | BSD-2-Clause, but it imports ObsPy (LGPL-3.0) | not a dependency, because ObsPy would come with it: no gabbro module imports MTUQ or ObsPy. A user's own MTUQ environment and moment-tensor driver may be run as a separate program at arm's length (`MTUQ_PYTHON`, `MTUQ_HOME`), with gabbro writing the SAC Green's functions and run par it reads and reading its posterior back (ADR 0074, proposed). | `gabbro.bridge.mtuq`; a native inversion later |
+| MTUQ            | BSD-2-Clause, but it imports ObsPy (LGPL-3.0) | not a dependency, because ObsPy would come with it: no gabbro module imports MTUQ or ObsPy. A user's own MTUQ environment and moment-tensor driver may be run as a separate program at arm's length (`MTUQ_PYTHON`, `MTUQ_HOME`), with gabbro writing the SAC Green's functions and run par it reads and reading its posterior back (ADR 0075). | `gabbro.bridge.mtuq`; a native inversion later |
 
 `*` audit SuiteSparse per-module before use.
 

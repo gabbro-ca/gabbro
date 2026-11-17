@@ -35,7 +35,7 @@ why = """
 docs/design/cwp-cteam-audit.md, the m8r_specfem2d/ section: every
 python file of the package is verdict A, its author's Apache-2.0
 grant of 2026-09-24 now stands in the files themselves (LICENSE and
-NOTICE, carried here), and ADR 0074 names the bridge package's
+NOTICE, carried here), and ADR 0075 names the bridge package's
 specfem2d module as its place. The port keeps the package's behaviour (the input
 conventions, the resolution, Courant, aspect and sub-step checks,
 the anisotropy rules, the Thomsen taper in the absorbing pad, the

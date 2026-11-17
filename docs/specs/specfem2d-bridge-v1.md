@@ -1,11 +1,11 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-11-16 21:40 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed.** Written in an agentic session at Ahmed M. Ahmed's
+**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
 Apache-2.0) into gabbro as `gabbro.bridge.specfem2d`, beside the
-SPECFEM3D bridge of ADR 0074 (proposed), whose conventions it follows.
+SPECFEM3D bridge of ADR 0075, whose conventions it follows.
 It lands in the draft pull request with the code it specifies
 (`python/gabbro/bridge/specfem2d.py`); sect. 9 lists what the
 maintainer's review rules on.
@@ -273,7 +273,7 @@ the same example.
 ## 9. For the maintainer's review
 
 1. The placement: `gabbro.bridge.specfem2d`, a python API beside
-   `specfem3d`, not registry tools, as ADR 0074 decides for the 3-D
+   `specfem3d`, not registry tools, as ADR 0075 decides for the 3-D
    bridge; sect. 9 item 4 of `specfem3d-bridge-v1.md` asks the same
    question of both.
 2. `SPECFEM2D_BIN`, not `SPECFEM_BIN`: one environment can hold both

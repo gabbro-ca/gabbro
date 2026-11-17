@@ -1,14 +1,14 @@
-# ADR 0074: SPECFEM3D and MTUQ are run at arm's length through python bridges in the core
+# ADR 0075: SPECFEM3D and MTUQ are run at arm's length through python bridges in the core
 
-**Status:** proposed
-**Date:** 2026-11-16
+**Status:** accepted, as proposed
+**Date:** 2026-11-16 (proposed), 2026-11-17 09:43 MST (accepted)
 **Deciders:** aaronjgirard
 **Related:** `docs/specs/specfem3d-bridge-v1.md`, `docs/specs/sac-v1.md`,
 `docs/design/dependency-policy.md` (the SPECFEM and MTUQ rows),
 ADR 0014 to ADR 0016 (placement), ADR 0070 (phase 11),
 `docs/design/cwp-cteam-audit.md` (the `m8r_specfem2d/` section)
 
-Updated 2026-11-16 20:48 MST
+Updated 2026-11-17 09:43 MST
 
 ## Context
 
@@ -35,7 +35,7 @@ nothing. The core holds the CPU python tools and the format readers,
 and the bridges are mostly format work: decks and seismograms in, RSF
 out, SAC for MTUQ.
 
-## Decision (proposed)
+## Decision
 
 1. **Both programs run at arm's length.** gabbro writes their input
    files, runs them as separate processes from the user's own

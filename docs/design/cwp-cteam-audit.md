@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-16 20:31 MST.**
+**Updated 2026-11-17 09:43 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -2312,7 +2312,7 @@ row below had a verdict.
 | `SRCTEST/src_asym.py`, `src_locate.py`, `backproject.py` | python, no licence text, no Madagascar API; the README and `RESULTS.md` name the maintainer | in full, 2026-11-15 | **A, port** (rule 4) | `pairasym`, `srclocate`, `backproject` (docs/specs/source-location-v1.md) | maintainer's own |
 | `NEW_CODES/Mftan_disp.c`, `Meikonal_ant.c`, `ftan_core.h`, `METHODS.md` | "AUTHOR: Aaron J. Girard (Colorado School of Mines), September 2026"; `METHODS.md` is written as the implementation-independent description for gabbro | headers; `METHODS.md`; `Mftan_disp.c`, `Meikonal_ant.c` and `ftan_core.h` in full, 2026-11-15 | **A, port** (rule 4) | `ftan` and `eikonal` (docs/specs/ftan-eikonal-v1.md) | maintainer's own |
 | `DELIVERABLES/src/Mheatmap_dispersion.c` | no author and no licence line | header only, until the statement below; then in full, 2026-11-15 | **A, port** (rule 4, on the statement) | `pickheatmap` (docs/specs/crossing-heatmap-v1.md) | maintainer's own, by his statement |
-| `DELIVERABLES/src/Mbessel_disp.c` | "Author: generated for Madagascar project"; "kernel= / fold= generalisation: Aaron J. Girard, September 2026"; "License: GNU GPL v2 (Madagascar standard)" | header only until the statement below; then its kernel section and fold rule; then in full, 2026-11-15 | **A, port** (rule 4, on the statement), the GPL line flagged | its kernel names and its 1.5-wavelength advice in `pickdisp kernel=` (ADR 0072, proposed), no code carried; then `zerocross` (docs/specs/crossing-heatmap-v1.md sect. 9), a port that waits on the relicensing statement before it merges | maintainer's own, by his statement |
+| `DELIVERABLES/src/Mbessel_disp.c` | "Author: generated for Madagascar project"; "kernel= / fold= generalisation: Aaron J. Girard, September 2026"; "License: GNU GPL v2 (Madagascar standard)" | header only until the statement below; then its kernel section and fold rule; then in full, 2026-11-15 | **A, port** (rule 4, on the statement), the GPL line flagged | its kernel names and its 1.5-wavelength advice in `pickdisp kernel=` (ADR 0072), no code carried; then `zerocross` (docs/specs/crossing-heatmap-v1.md sect. 9), a port, on the relicensing statement below | maintainer's own, by his statement |
 | `REV1/c4_disp/c4_ridge.py` | python, no licence text, no Madagascar API; the code of the review of 2026-09-28 in the maintainer's repository, written to his brief (`REV1/BRIEF.md`) | in full, 2026-11-15 | **A, port** (rule 4) | `pickpanel method=ridge` (docs/specs/panel-ridge-v1.md) | maintainer's own |
 | `REV3/r3_e2e/code/memsim.py`, `d1_xcorr.py`, `d1_models.py`, `d1_common.py`, `d1_metrics.py`, `d1_analytic_sim.py`, `d1_ideal_cube.py` (at `054f2ff`) | python with numpy and scipy, no licence text, no Madagascar API; written in the maintainer's analysis sessions of 2026-10-10 to 2026-10-12, logged in `REV3/r3_e2e/LOG.md` | in full, 2026-11-16 | **A, port** (rule 4) | `membrane`, `noisesrc`, `noisecorr`, `velbody`, `elevslice`, `recovery` (docs/specs/noise-synthetics-v1.md) | maintainer's own |
 
@@ -2321,10 +2321,17 @@ Mheatmap_dispersion.c are mine." Rule 4 then clears both for reading.
 `Mbessel_disp.c` still carries a GPL v2 line its own header adds as
 "Madagascar standard"; as the author he may license his own program
 again under Apache-2.0 (ADR 0067), and the pull request that ports
-it asks him to say so in so many words before it merges. The audit
+it asked him to say so in so many words before it merged. The audit
 rows of `agirard/Mbessel_disp.c` and `agirard/Mbesselpick.c` above
 (B, reimplement, deferred) describe the CWP_CTEAM copies and stand
 as written; the Kilauea copy is the one the statement names.
+
+The maintainer's relicensing statement, 2026-11-17, in the session
+that landed the Kilauea pull requests: asked "Do you relicense
+it under Apache-2.0?" of `DELIVERABLES/src/Mbessel_disp.c`, he
+answered "Yes, relicense." From that statement the program is his
+and licensed under Apache-2.0, its GPL v2 line notwithstanding, and
+`zerocross` (#39) merged on it.
 
 Added 2026-11-16 20:31 MST. The `REV3/r3_e2e/code/` row: the maintainer's
 instruction of 2026-11-16 named the D1 scripts as his own code,

@@ -16,7 +16,7 @@ A bridge writes the files an outside program reads, runs that program
 as a separate process from the user's own installation, and reads its
 output back as RSF. Nothing of the outside program is linked,
 vendored, bundled or imported (docs/design/dependency-policy.md, the
-SPECFEM and MTUQ rows; ADR 0074, proposed).
+SPECFEM and MTUQ rows; ADR 0075).
 
 - gabbro.bridge.specfem3d: SPECFEM3D Cartesian decks from RSF models,
   the mesher and solver runs, and the seismograms back as RSF Green's

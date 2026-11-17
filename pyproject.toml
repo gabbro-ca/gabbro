@@ -59,7 +59,7 @@ test = ["hypothesis>=6.100"]
 zarr = ["zarr>=3.0"]
 ## the plot package (PLAN sect. 5.7); only plot/ imports it.
 plot = ["matplotlib>=3.5"]
-## the membrane simulator's sparse LU (ADR 0074, proposed); only
+## the membrane simulator's sparse LU (ADR 0074); only
 ## passive/membrane.py imports it, so the core works without it.
 sim = ["scipy>=1.10"]
 ## the website build (PLAN sect. 7.6, `make site`); never a runtime

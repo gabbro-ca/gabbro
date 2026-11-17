@@ -316,7 +316,7 @@ Per pair with distance $r$ and the pair's trace $u(\tau)$:
    $n - k$ for the $k$-th crossing of its kind. $J_0$'s zeros come
    from McMahon's expansion refined by four Newton steps on a series
    evaluation of $J_0$ (numpy only; within $10^{-8}$ of scipy's).
-   **Added 2026-11-15, ADR 0072 (proposed):** under `kernel=dj1`
+   **Added 2026-11-15, ADR 0072:** under `kernel=dj1`
    the crossings are matched to the zeros of $J_0 - J_2$ instead,
    found by bisection to $2 \times 10^{-8}$; $J_0 - J_2$ starts
    positive and falls through its first zero as $J_0$ does, so the
@@ -380,7 +380,7 @@ Two layers, with two provenances:
   obspy's `cosine_taper` is replaced by a plain Tukey taper of our
   own (obspy is LGPL and barred); the plotting and the manual
   picking are dropped. The horizontal-polarization branch, dropped
-  with D5, is carried since 2026-11-15 (ADR 0072, proposed) as
+  with D5, is carried since 2026-11-15 (ADR 0072) as
   `kernel=dj1`, with the zeros of $J_0 - J_2$ found to
   $2 \times 10^{-8}$ where seislib interpolates them linearly on a
   grid of five points a zero (good there to $2 \times 10^{-3}$). The
@@ -717,7 +717,7 @@ sweeps are the maintainer's own.
 - **D5, vertical-component branches only** ($J_0$); the
   horizontal-polarization form waits for a use. **RULED
   2026-09-24, the maintainer: stays pinned, with the two notes
-  below.** **2026-11-15: superseded by ADR 0072, proposed**: RR and
+  below.** **2026-11-15: superseded by ADR 0072**: RR and
   TT read with $J_0 - J_2$ (`kernel=dj1`) in both tiers, the forms
   derived from plane waves by quadrature and held to seislib's
   `horizontal_polarization`; note 2 does not reach RR or TT, whose

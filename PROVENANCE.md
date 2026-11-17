@@ -1168,7 +1168,7 @@ have their line here too.
              left in the program (the spec's sect. 5).
 ## The Kilauea moment-tensor bridges (2026-11-16)
 
-### python/gabbro/bridge/specfem3d.py, python/gabbro/bridge/mtuq.py, python/gabbro/bridge/__init__.py, docs/specs/specfem3d-bridge-v1.md, docs/adr/0074-specfem3d-and-mtuq-bridges.md
+### python/gabbro/bridge/specfem3d.py, python/gabbro/bridge/mtuq.py, python/gabbro/bridge/__init__.py, docs/specs/specfem3d-bridge-v1.md, docs/adr/0075-specfem3d-and-mtuq-bridges.md
 - source:    the maintainer's Kilauea moment-tensor scripts, his own
              code (python and numpy, no licence text, unpublished):
              `mt_sf3d_build.py`, `make_runs_sf3d.py`,

@@ -1,6 +1,6 @@
 # ADR 0046: A registry tool may hand its work to the python package through the seam, numpy-only, with every gate a C tool carries
 
-**Status:** accepted
+**Status:** accepted, amended by ADR 0074 (2026-11-17)
 **Date:** 2026-09-17
 **Deciders:** aaronjgirard
 **Related:** `docs/phase-7-plan-review.md` sect. 2 item 2 and sect. 4,
@@ -8,7 +8,7 @@
 `docs/specs/two-station-v1.md` sect. 1, `docs/specs/tomography-v1.md`
 sect. 1, ADR 0009, ADR 0043
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-11-17 09:43 MST
 
 Backfilled on 2026-09-26 from `docs/phase-7-plan-review.md` sect. 2
 item 2 and the sect. 5.1 amendment the maintainer accepted on

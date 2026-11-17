@@ -1,14 +1,14 @@
 # ADR 0074: A seam tool that needs a sparse direct solver may import SciPy, as an optional extra it names
 
-**Status:** proposed
-**Date:** 2026-11-16
+**Status:** accepted, as proposed
+**Date:** 2026-11-16 (proposed), 2026-11-17 09:43 MST (accepted)
 **Deciders:** aaronjgirard
-**Amends:** ADR 0046 (the python seam, numpy-only at runtime), on acceptance
+**Amends:** ADR 0046 (the python seam, numpy-only at runtime)
 **Related:** `docs/specs/noise-synthetics-v1.md` sect. 3 and D2,
 `docs/design/dependency-policy.md` (NumPy and SciPy, BSD-3, approved),
 `pyproject.toml` (the zarr and plot extras), ADR 0032
 
-Updated 2026-11-16 20:29 MST
+Updated 2026-11-17 09:43 MST
 
 ## Context
 

@@ -1,8 +1,8 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-11-16 20:48 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed**, with the bridges of
+**Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
 functions to an MTUQ client without ObsPy. Written from the published
 description of the SAC binary file format (the data file format

@@ -1,8 +1,8 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-11-15 11:58 MST
+Updated 2026-11-17 09:43 MST
 
-**Status: proposed.** Written by the agent on the maintainer's
+**Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
 that now"), after it listed the noise-source locators of the 2023
 Kilauea work. The spec lands in the same draft pull requests as the

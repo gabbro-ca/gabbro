@@ -1,8 +1,8 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-16 20:50 MST
+Updated 2026-11-17 09:43 MST
 
-Status: proposed, on the maintainer's instruction of 2026-11-16 to put
+Status: accepted 2026-11-17, every default and flagged item as proposed; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
