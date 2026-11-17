@@ -1,0 +1,192 @@
+# the backproject tool: Correlation envelopes stacked on a source grid at the lags a point source would produce.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient SRCTEST script
+#             backproject.py, a maintainer's program; the source grid
+#             search after Shapiro, Ritzwoller and Bensen (2006),
+#             Geophysical Research Letters 33:L18310,
+#             doi:10.1029/2006GL027010, and Ballmer, Wolfe, Okubo,
+#             Haney and Thurber (2013), Geophysical Journal
+#             International 194(1):512-523, doi:10.1093/gji/ggt112.
+
+name    = "backproject"
+summary = "Correlation envelopes stacked on a source grid at the lags a point source would produce."
+
+usage = [
+    "{gb}backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
+    "{gb}backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",
+]
+
+description = """
+Locating a noise source by stacking the correlations themselves
+(docs/specs/source-location-v1.md). The input is what xcorr
+domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,
+masters on axis 3, blocks on axis 4, every station a master (n3 =
+n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
+recs= is the station coordinates (n1 = 2, x and y in metres). Per
+pair, master m and receiver r above it at distance d between dmin=
+and dmax=, the correlation is band passed and its envelope formed as
+pairasym forms them (flo=, fhi=, taper=), and the pair is kept when
+the envelope's peak at lags within d/vlo= of zero stands at least
+smin= times above the rms of the band-passed trace beyond d/vlo= +
+guard= seconds (a ratio of zero when fewer than nnoise= samples lie
+there). A kept envelope is divided by its rms within d/vlo= of zero;
+when more than nsub= pairs are kept, that many are drawn without
+replacement by numpy's generator seeded with seed=. The grid runs
+from the stations' extent less margin= to their extent plus margin=,
+a node every dx= in x and dy= in y. At each node s, each velocity v
+of vels= and each sign, every kept envelope is read at the sample
+nearest the lag (|s - x_m| - |s - x_r|)/v times the sign, a lag
+outside the volume reading zero, and the map is their mean. xcorr
+puts energy that reaches the master later at positive lag (sign=1,
+the default); sign=-1 takes the opposite convention and sign=both
+scans the two. Output: x on axis 1 and y on axis 2 at the nodes,
+the velocities on axis 3 as an index (their values in the header
+key backproject_vels=), the signs on axis 4 (+1 first), the mean
+normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,
+peak, peak over the map's median) per map, and stderr says each and
+which is sharpest. Runs in the python package (numpy only); the
+kept envelopes are held whole, pairs times lags in float32, and the
+stack visits every node once per map, with a progress line on a
+terminal; the outputs are named files. Float data only.
+"""
+
+references = [
+    "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
+    "Ballmer, S., Wolfe, C. J., Okubo, P. G., Haney, M. M., and Thurber, C. H., 2013, Ambient seismic noise interferometry in Hawai'i reveals long-range observability of volcanic tremor: Geophysical Journal International, 194, 512-523, doi:10.1093/gji/ggt112.",
+]
+
+[[input]]
+name   = "c.rsf"
+count  = "one"
+format = "float"
+doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
+
+[[example]]
+title   = "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there"
+cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | {gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && {gb}window n1=4 < peaks.rsf | {gb}disfil"
+expect  = "0:          1000            1            0            0"
+
+[[example]]
+title   = "The velocities must be said"
+cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | {gb}backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf"
+expect  = "backproject: vels= must be given"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+
+[[param]]
+name = "block"
+type = "string"
+doc  = "the block stacked, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+
+[[param]]
+name = "flo"
+type = "float"
+default = "none"
+doc  = "the band's low corner, Hz; must be given"
+
+[[param]]
+name = "fhi"
+type = "float"
+default = "none"
+doc  = "the band's high corner, Hz, below the Nyquist frequency; must be given"
+
+[[param]]
+name = "vlo"
+type = "float"
+default = "none"
+doc  = "the slowest velocity of interest, m/s: the gate and the normalisation look within d/vlo of zero lag; must be given"
+
+[[param]]
+name = "vels"
+type = "string"
+doc  = "the velocities stacked, a comma list in m/s; must be given"
+
+[[param]]
+name = "dx"
+type = "float"
+default = "none"
+doc  = "the grid step in x, metres; must be given"
+
+[[param]]
+name = "dy"
+type = "float"
+default = "dx"
+doc  = "the grid step in y, metres"
+
+[[param]]
+name = "margin"
+type = "float"
+default = "0"
+doc  = "metres the grid reaches beyond the stations' extent on every side"
+
+[[param]]
+name = "taper"
+type = "float"
+default = "0.1"
+doc  = "each corner's raised-cosine flank as a fraction of the corner frequency, between 0 and 1"
+
+[[param]]
+name = "dmin"
+type = "float"
+default = "0"
+doc  = "the shortest pair kept, metres"
+
+[[param]]
+name = "dmax"
+type = "float"
+default = "no limit"
+doc  = "the longest pair kept, metres"
+
+[[param]]
+name = "guard"
+type = "float"
+default = "2"
+doc  = "seconds beyond d/vlo before the noise of the ratio begins"
+
+[[param]]
+name = "nnoise"
+type = "int"
+default = "10"
+doc  = "the fewest noise samples for a ratio; fewer give a ratio of zero"
+
+[[param]]
+name = "smin"
+type = "float"
+default = "3"
+doc  = "the smallest signal-to-noise ratio of a pair kept"
+
+[[param]]
+name = "nsub"
+type = "int"
+default = "400000"
+doc  = "the most pairs stacked; more are subsampled without replacement"
+
+[[param]]
+name = "seed"
+type = "int"
+default = "2"
+doc  = "the seed of the subsample's generator"
+
+[[param]]
+name = "sign"
+type = "enum"
+choices = ["1", "-1", "both"]
+default = "1"
+doc  = "1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two"
+
+[[param]]
+name = "peakout"
+type = "string"
+doc  = "where to write each map's peak: float, n1 = 6 (velocity, sign, x, y, peak, peak over the map's median), n2 = maps"

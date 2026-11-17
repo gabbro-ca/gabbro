@@ -1,0 +1,142 @@
+# the pairasym tool: Causal against acausal energy, peak lag and apparent velocity of every station pair.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient SRCTEST script
+#             src_asym.py, a maintainer's program; the causal and
+#             acausal energy after Stehly, Campillo and Shapiro (2006),
+#             Journal of Geophysical Research 111:B10306,
+#             doi:10.1029/2005JB004237.
+
+name    = "pairasym"
+summary = "Causal against acausal energy, peak lag and apparent velocity of every station pair."
+
+usage = [
+    "{gb}pairasym recs=recs.rsf flo=... fhi=... vlo=... vhi=... [block=ZZ] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] c.rsf table.rsf",
+    "{gb}pairasym recs=recs.rsf flo=1.2 fhi=2 vlo=250 vhi=3000 out=table.rsf < c.rsf",
+]
+
+description = """
+The first step of locating a noise source from the correlations
+themselves (docs/specs/source-location-v1.md). The input is what
+xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on
+axis 2, masters on axis 3, blocks on axis 4, every station a master
+(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by
+index; recs= is the station coordinates as xcorr takes them (n1 = 2,
+x and y in metres). Per pair, master m and receiver r above it at
+distance d between dmin= and dmax=, the correlation is band passed
+by a window on its transform, one from flo= to fhi= with raised
+cosine flanks taper= of each corner wide, over the smallest power of
+two at least twice its length, and its envelope formed from the
+analytic signal. The causal window holds the lags from d/vhi= to
+d/vlo=, the acausal window their mirror; the envelope's energy in
+each, E+ and E-, gives the asymmetry (E+ - E-)/(E+ + E-). The
+largest envelope sample in either window is the peak: its lag, and
+d over that lag (at least one sample) the apparent velocity. The
+signal-to-noise ratio is the peak over the rms of the band-passed
+trace at lags beyond d/vlo= + guard= seconds on either side, zero
+when fewer than nnoise= samples lie there. xcorr puts energy that
+reaches the master later at positive lag, so a source nearer the
+receiver makes a pair's asymmetry positive; a diffuse field scatters
+the asymmetries about zero. A pair whose windows hold no lag of the
+volume, or whose stations sit at one point, is dropped and counted.
+Output: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag
+in s, apparent velocity in m/s, signal-to-noise ratio, causal energy,
+acausal energy), one column per pair in (master, receiver) order with
+receiver above master, as pickdisp orders them. stderr says the
+median asymmetry and apparent velocity. Runs in the python package
+(numpy only), a master at a time, with a progress line on a
+terminal; the output is a named file. Float data only.
+"""
+
+references = [
+    "Stehly, L., Campillo, M., and Shapiro, N. M., 2006, A study of the seismic noise from its long-range correlation properties: Journal of Geophysical Research, 111, B10306, doi:10.1029/2005JB004237.",
+    "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x (the signal-to-noise ratio).",
+]
+
+[[input]]
+name   = "c.rsf"
+count  = "one"
+format = "float"
+doc    = "the time-domain correlation volume from xcorr domain=time; stdin when no file is named"
+
+[[example]]
+title   = "Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | {gb}pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf 2>/dev/null && {gb}window f1=4 n1=2 < table.rsf | {gb}disfil"
+expect  = "0:             1         1000"
+
+[[example]]
+title   = "The band must be said"
+cmd     = "{gb}spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; {gb}spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | {gb}pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf"
+expect  = "pairasym: flo= must be given"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = receivers; must be given"
+
+[[param]]
+name = "block"
+type = "string"
+doc  = "the block measured, by name from xcorr_blocks= (default ZZ) or by index (default 0)"
+
+[[param]]
+name = "flo"
+type = "float"
+default = "none"
+doc  = "the band's low corner, Hz; must be given"
+
+[[param]]
+name = "fhi"
+type = "float"
+default = "none"
+doc  = "the band's high corner, Hz, below the Nyquist frequency; must be given"
+
+[[param]]
+name = "vlo"
+type = "float"
+default = "none"
+doc  = "the slow edge of the window, m/s: the window ends at d/vlo; must be given"
+
+[[param]]
+name = "vhi"
+type = "float"
+default = "none"
+doc  = "the fast edge of the window, m/s: the window starts at d/vhi; must be given"
+
+[[param]]
+name = "taper"
+type = "float"
+default = "0.1"
+doc  = "each corner's raised-cosine flank as a fraction of the corner frequency, between 0 and 1"
+
+[[param]]
+name = "dmin"
+type = "float"
+default = "0"
+doc  = "the shortest pair kept, metres"
+
+[[param]]
+name = "dmax"
+type = "float"
+default = "no limit"
+doc  = "the longest pair kept, metres"
+
+[[param]]
+name = "guard"
+type = "float"
+default = "2"
+doc  = "seconds beyond the window's slow edge before the noise of the ratio begins"
+
+[[param]]
+name = "nnoise"
+type = "int"
+default = "10"
+doc  = "the fewest noise samples for a ratio; fewer write a ratio of zero"

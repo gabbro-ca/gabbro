@@ -1,6 +1,6 @@
 # What to read, and what to skip
 
-Updated 2026-11-16 20:49 MST
+Updated 2026-11-15 12:20 MST
 
 The tree holds 269 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,

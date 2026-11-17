@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-16 20:47 MST.**
+**Updated 2026-11-15 12:24 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -2297,6 +2297,32 @@ this package (see the ruling above), and phase 12 has not opened.
    in the tree at this pin. It gets its own rows when it lands,
    under the re-pin rule at the top of this document.
 
+## The Kilauea_ambient programs, 2026-11-15
+
+Added 2026-11-15 12:24 MST. The maintainer asked on 2026-11-15 for
+the pickers and locators of the 2023 Kilauea chain to be in gabbro.
+They live in a tree outside CWP_CTEAM,
+`github.com/aaronjgirard/Kilauea_ambient`, read at `f868090`
+(2026-10-06). The headers were read first, by grep for author and
+licence lines only, and nothing was opened past a header until its
+row below had a verdict.
+
+| file | header | read | verdict | crossing as | owner |
+|---|---|---|---|---|---|
+| `SRCTEST/src_asym.py`, `src_locate.py`, `backproject.py` | python, no licence text, no Madagascar API; the README and `RESULTS.md` name the maintainer | in full, 2026-11-15 | **A, port** (rule 4) | `pairasym`, `srclocate`, `backproject` (docs/specs/source-location-v1.md) | maintainer's own |
+| `NEW_CODES/Mftan_disp.c`, `Meikonal_ant.c`, `ftan_core.h`, `METHODS.md` | "AUTHOR: Aaron J. Girard (Colorado School of Mines), September 2026"; `METHODS.md` is written as the implementation-independent description for gabbro | headers; `METHODS.md` | **A, port** (rule 4) | `ftan`, `eikonal` | maintainer's own |
+| `DELIVERABLES/src/Mheatmap_dispersion.c` | no author and no licence line | header only, until the statement below | **A, port** (rule 4, on the statement) | a heatmap picker | maintainer's own, by his statement |
+| `DELIVERABLES/src/Mbessel_disp.c` | "Author: generated for Madagascar project"; "kernel= / fold= generalisation: Aaron J. Girard, September 2026"; "License: GNU GPL v2 (Madagascar standard)" | header only, until the statement below | **A, port** (rule 4, on the statement), the GPL line flagged | the horizontal kernels of `pickdisp` | maintainer's own, by his statement |
+
+The maintainer's statement, 2026-11-15 11:53 MST: "Mbessel_disp.c and
+Mheatmap_dispersion.c are mine." Rule 4 then clears both for reading.
+`Mbessel_disp.c` still carries a GPL v2 line its own header adds as
+"Madagascar standard"; as the author he may license his own program
+again under Apache-2.0 (ADR 0067), and the pull request that ports
+it asks him to say so in so many words before it merges. The audit
+rows of `agirard/Mbessel_disp.c` and `agirard/Mbesselpick.c` above
+(B, reimplement, deferred) describe the CWP_CTEAM copies and stand
+as written; the Kilauea copy is the one the statement names.
 ## The r3_reloc programs, 2026-11-16
 
 Added 2026-11-16 20:47 MST. The maintainer asked on 2026-11-16 for the body-wave

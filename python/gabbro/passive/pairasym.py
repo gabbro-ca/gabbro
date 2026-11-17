@@ -1,0 +1,201 @@
+# the pairasym tool: causal against acausal energy, peak lag and apparent velocity of every station pair.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient SRCTEST script
+#             src_asym.py, a maintainer's program; the causal and
+#             acausal energy after Stehly, Campillo and Shapiro (2006),
+#             Journal of Geophysical Research 111:B10306,
+#             doi:10.1029/2005JB004237.
+'''
+the pairasym tool: docs/specs/source-location-v1.md sect. 3 items 1
+to 4.
+
+The C shim (tools/pairasym) validates the call against the registry
+and execs this module. Per station pair the correlation is band
+passed, its envelope formed, and the envelope energy on each side of
+zero lag inside a velocity window compared; the largest envelope peak
+inside either window gives the peak lag and the apparent velocity,
+and its ratio to the rms of the band-passed trace beyond the window
+the signal-to-noise ratio. A diffuse field scatters the asymmetries
+about zero; a dominant source makes pairs one-sided, the sign
+following its direction. numpy only.
+'''
+import sys
+import tempfile
+
+import numpy as np
+
+from .. import cliargs
+from ..io import rsf
+from . import corrpairs as cp
+
+PROG   = 'pairasym'
+FIELDS = ('master', 'receiver', 'distance', 'asymmetry', 'peak lag',
+          'apparent velocity', 'snr', 'causal energy', 'acausal energy')
+
+
+def fail(msg):
+    raise rsf.RsfError(msg)
+
+
+def getf(opt, name, default=None):
+    if name not in opt:
+        if default is None:
+            fail(f'{name}= must be given')
+        return default
+    try:
+        return float(opt[name])
+    except ValueError:
+        fail(f'{name}= takes a number, not {opt[name]!r}')
+
+
+def geti(opt, name, default):
+    if name not in opt:
+        return default
+    try:
+        return int(opt[name])
+    except ValueError:
+        fail(f'{name}= takes an integer, not {opt[name]!r}')
+
+
+## ---- the numerics, a pure function the reference test repeats ----------
+
+def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
+    '''
+    The measurements of sect. 3 items 3 and 4 for the pairs of one master.
+
+    Args:
+        x      (array): correlations [npair, n1], float64
+        r      (array): pair distances [npair], metres
+        lag    (array): lags [n1], seconds
+        dt     (float): lag interval [s]
+        win    (array): band window, cp.band_window
+        nfft   (int):   transform length, cp.nfft_of
+        vlo    (float): slow edge of the window [m/s]
+        vhi    (float): fast edge of the window [m/s]
+        guard  (float): gap beyond the window's slow edge before the noise [s]
+        nnoise (int):   fewest noise samples for a ratio
+
+    Returns:
+        tuple: valid (bool), asym, tpk [s], vapp [m/s], snr, epos, eneg
+    '''
+    xb, env = cp.band_envelope(x, nfft, win)
+    e2      = env ** 2
+    tlo     = (r / vhi)[:, None]
+    thi     = (r / vlo)[:, None]
+    wp      = (lag[None, :] >= tlo) & (lag[None, :] <= thi)
+    wn      = (-lag[None, :] >= tlo) & (-lag[None, :] <= thi)
+    epos    = (e2 * wp).sum(1)
+    eneg    = (e2 * wn).sum(1)
+    both    = wp | wn
+    valid   = both.any(1)
+    ipk     = np.where(both, env, -1.0).argmax(1)
+    tpk     = lag[ipk]
+    pk      = env[np.arange(len(r)), ipk]
+    far     = np.abs(lag[None, :]) > thi + guard
+    nfar    = far.sum(1)
+    noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
+    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
+    asym    = (epos - eneg) / np.maximum(epos + eneg, 1e-30)
+    vapp    = r / np.maximum(np.abs(tpk), dt)
+    return valid, asym, tpk, vapp, snr, epos, eneg
+
+
+def main(argv):
+    try:
+        opt, pos = cliargs.parse_args(argv, fail=fail, doc=__doc__)
+        pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
+        verb  = opt.get('verbose', 'n').lower() in ('y', '1', 'true')
+        files = [opt['input']] if opt.get('input') else []
+        files += pos
+        out   = opt.get('out', opt.get('output'))
+        if out is None and len(files) > 1:
+            out = files.pop()
+        if len(files) > 1:
+            fail(f'one correlation volume; got {len(files)}')
+        if 'recs' not in opt:
+            fail('recs= must be given')
+        if out in (None, '-', ''):
+            fail('the table is written to a named file: out=table.rsf or a '
+                 'second positional')
+        flo    = getf(opt, 'flo')
+        fhi    = getf(opt, 'fhi')
+        vlo    = getf(opt, 'vlo')
+        vhi    = getf(opt, 'vhi')
+        taper  = getf(opt, 'taper', 0.1)
+        dmin   = getf(opt, 'dmin', 0.0)
+        dmax   = getf(opt, 'dmax', np.inf)
+        guard  = getf(opt, 'guard', 2.0)
+        nnoise = geti(opt, 'nnoise', 10)
+        if not (0 < flo < fhi):
+            fail('need 0 < flo < fhi')
+        if not (0 < vlo < vhi):
+            fail('need 0 < vlo < vhi: vlo= is the slow edge of the window')
+        if not (0 < taper < 1):
+            fail('need 0 < taper < 1')
+        if dmin < 0 or dmax < dmin or guard < 0 or nnoise < 1:
+            fail('need 0 <= dmin <= dmax, guard >= 0 and nnoise >= 1')
+
+        with tempfile.TemporaryDirectory(prefix='gb-pairasym-') as scratch:
+            vol           = cp.open_input(files[0] if files else None, scratch, fail)
+            data, o1, dt  = cp.read_block(vol, opt, fail)
+            nrec, n1      = data.shape[1], data.shape[2]
+            xy            = cp.read_recs(opt['recs'], nrec, fail)
+            im, ir, d     = cp.pair_list(xy, dmin, dmax)
+            same          = d <= 0
+            if same.any():
+                print(f'{PROG}: {int(same.sum())} pair(s) of stations at one point dropped',
+                      file=sys.stderr)
+                im, ir, d = im[~same], ir[~same], d[~same]
+            if fhi >= 0.5 / dt:
+                fail(f'fhi={fhi:g} is not below the Nyquist frequency {0.5 / dt:g} Hz')
+            lag  = o1 + dt * np.arange(n1)
+            nfft = cp.nfft_of(n1)
+            win  = cp.band_window(nfft, dt, flo, fhi, taper)
+            rows = []
+            masters = np.unique(im)
+            prog = cp.Progress(PROG, 'masters', len(masters), verb)
+            prog.step(0)
+            nempty = 0
+            for k, m in enumerate(masters):
+                sel = np.nonzero(im == m)[0]
+                x   = np.array(data[m, ir[sel], :], dtype='=f8')
+                valid, asym, tpk, vapp, snr, epos, eneg = measure(
+                    x, d[sel], lag, dt, win, nfft, vlo, vhi, guard, nnoise)
+                nempty += int((~valid).sum())
+                v = np.nonzero(valid)[0]
+                rows.append(np.column_stack([
+                    np.full(len(v), m, dtype='=f8'), ir[sel][v].astype('=f8'), d[sel][v],
+                    asym[v], tpk[v], vapp[v], snr[v], epos[v], eneg[v]]))
+                prog.step(k + 1)
+            tab = np.vstack(rows) if rows else np.zeros((0, 9))
+            if nempty:
+                print(f'{PROG}: {nempty} pair(s) whose window holds no lag of the '
+                      f'volume dropped', file=sys.stderr)
+            if len(tab) == 0:
+                fail('no pair to measure: check dmin=, dmax= and the window')
+            line = cliargs.stamp(PROG, opt, files)
+            axes = [rsf.Axis(9, 1.0, 0.0, None, None),
+                    rsf.Axis(len(tab), 1.0, 0.0, 'Pair', None)]
+            with rsf.create(out, axes, dtype='float32', history=line, pack=pack) as g:
+                g.array[:] = tab.astype('=f4')
+            a = tab[:, 3]
+            print(f'{PROG}: {len(tab)} pairs, {flo:g} to {fhi:g} Hz: median |asymmetry| '
+                  f'{np.median(np.abs(a)):.3f}, {100 * (np.abs(a) >= 0.5).mean():.1f} percent '
+                  f'with |asymmetry| >= 0.5, median apparent velocity '
+                  f'{np.median(tab[:, 5]):.0f} m/s', file=sys.stderr)
+        return 0
+    except rsf.RsfError as e:
+        print(f'{PROG}: {e}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -163,6 +163,107 @@ static const char *const refs_attr[] = {
     "Welford, B. P., 1962, Note on a method for calculating corrected sums of squares and products: Technometrics, 4, 419-420, doi:10.1080/00401706.1962.10490022 (the variance, accumulated in one pass).",
 };
 
+static const gb_param params_backproject[] = {
+    { "recs",    "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given", NULL },
+    { "block",   "string", NULL,
+      "the block stacked, by name from xcorr_blocks= (default ZZ) "
+      "or by index (default 0)", NULL },
+    { "flo",     "float",  "none",
+      "the band's low corner, Hz; must be given", NULL },
+    { "fhi",     "float",  "none",
+      "the band's high corner, Hz, below the Nyquist frequency; "
+      "must be given", NULL },
+    { "vlo",     "float",  "none",
+      "the slowest velocity of interest, m/s: the gate and the "
+      "normalisation look within d/vlo of zero lag; must be given", NULL },
+    { "vels",    "string", NULL,
+      "the velocities stacked, a comma list in m/s; must be given", NULL },
+    { "dx",      "float",  "none",
+      "the grid step in x, metres; must be given", NULL },
+    { "dy",      "float",  "dx",       "the grid step in y, metres", NULL },
+    { "margin",  "float",  "0",
+      "metres the grid reaches beyond the stations' extent on every "
+      "side", NULL },
+    { "taper",   "float",  "0.1",
+      "each corner's raised-cosine flank as a fraction of the "
+      "corner frequency, between 0 and 1", NULL },
+    { "dmin",    "float",  "0",
+      "the shortest pair kept, metres", NULL },
+    { "dmax",    "float",  "no limit", "the longest pair kept, metres", NULL },
+    { "guard",   "float",  "2",
+      "seconds beyond d/vlo before the noise of the ratio begins", NULL },
+    { "nnoise",  "int",    "10",
+      "the fewest noise samples for a ratio; fewer give a ratio of "
+      "zero", NULL },
+    { "smin",    "float",  "3",
+      "the smallest signal-to-noise ratio of a pair kept", NULL },
+    { "nsub",    "int",    "400000",
+      "the most pairs stacked; more are subsampled without "
+      "replacement", NULL },
+    { "seed",    "int",    "2",
+      "the seed of the subsample's generator", NULL },
+    { "sign",    "enum",   "1",
+      "1 is xcorr's lag convention, energy reaching the master "
+      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
+    { "peakout", "string", NULL,
+      "where to write each map's peak: float, n1 = 6 (velocity, "
+      "sign, x, y, peak, peak over the map's median), n2 = maps", NULL },
+};
+static const char desc_backproject[] =
+    "Locating a noise source by stacking the correlations themselves\n"
+    "(docs/specs/source-location-v1.md). The input is what xcorr\n"
+    "domain=time writes: lag on axis 1 (o1 < 0), receivers on axis 2,\n"
+    "masters on axis 3, blocks on axis 4, every station a master (n3 =\n"
+    "n2), block= by the name in xcorr_blocks= (default ZZ) or by index;\n"
+    "recs= is the station coordinates (n1 = 2, x and y in metres). Per\n"
+    "pair, master m and receiver r above it at distance d between dmin=\n"
+    "and dmax=, the correlation is band passed and its envelope formed as\n"
+    "pairasym forms them (flo=, fhi=, taper=), and the pair is kept when\n"
+    "the envelope's peak at lags within d/vlo= of zero stands at least\n"
+    "smin= times above the rms of the band-passed trace beyond d/vlo= +\n"
+    "guard= seconds (a ratio of zero when fewer than nnoise= samples lie\n"
+    "there). A kept envelope is divided by its rms within d/vlo= of zero;\n"
+    "when more than nsub= pairs are kept, that many are drawn without\n"
+    "replacement by numpy's generator seeded with seed=. The grid runs\n"
+    "from the stations' extent less margin= to their extent plus margin=,\n"
+    "a node every dx= in x and dy= in y. At each node s, each velocity v\n"
+    "of vels= and each sign, every kept envelope is read at the sample\n"
+    "nearest the lag (|s - x_m| - |s - x_r|)/v times the sign, a lag\n"
+    "outside the volume reading zero, and the map is their mean. xcorr\n"
+    "puts energy that reaches the master later at positive lag (sign=1,\n"
+    "the default); sign=-1 takes the opposite convention and sign=both\n"
+    "scans the two. Output: x on axis 1 and y on axis 2 at the nodes,\n"
+    "the velocities on axis 3 as an index (their values in the header\n"
+    "key backproject_vels=), the signs on axis 4 (+1 first), the mean\n"
+    "normalised envelope. peakout= writes n1 = 6 (velocity, sign, x, y,\n"
+    "peak, peak over the map's median) per map, and stderr says each and\n"
+    "which is sharpest. Runs in the python package (numpy only); the\n"
+    "kept envelopes are held whole, pairs times lags in float32, and the\n"
+    "stack visits every node once per map, with a progress line on a\n"
+    "terminal; the outputs are named files. Float data only.\n";
+static const char *const usage_backproject[] = {
+    "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=... fhi=... vlo=... vels=... dx=... [block=ZZ] [dy=dx] [margin=0] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] [smin=3] [nsub=400000] [seed=2] [sign=1] [peakout=peaks.rsf] c.rsf maps.rsf",
+    "" GB_CLI_PREFIX "backproject recs=recs.rsf flo=1.2 fhi=2 vlo=250 vels=600,800,1000,1200,1500 dx=250 margin=1000 out=maps.rsf < c.rsf",
+};
+static const gb_input inputs_backproject[] = {
+    { "c.rsf", "one", "float",
+      "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+};
+static const gb_example examples_backproject[] = {
+    { "Arrivals at the lags of a source at station 0, 1000 m/s: the map peaks there",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 nsp=2 k1=401,401 k2=2,3 k3=1,1 d1=0.01 o1=-5 | " GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 guard=1 vels=1000 dx=500 margin=500 peakout=peaks.rsf out=maps.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=4 < peaks.rsf | " GB_CLI_PREFIX "disfil",
+      "0:          1000            1            0            0", 0 },
+    { "The velocities must be said",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=3 n3=3 d1=0.01 o1=-5 | " GB_CLI_PREFIX "backproject recs=recs.rsf flo=0.5 fhi=4 vlo=500 dx=500 out=maps.rsf",
+      "backproject: vels= must be given", 1 },
+};
+static const char *const refs_backproject[] = {
+    "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
+    "Ballmer, S., Wolfe, C. J., Okubo, P. G., Haney, M. M., and Thurber, C. H., 2013, Ambient seismic noise interferometry in Hawai'i reveals long-range observability of volcanic tremor: Geophysical Journal International, 194, 512-523, doi:10.1093/gji/ggt112.",
+};
+
 static const gb_param params_bandpass[] = {
     { "flo", "float", "none",
       "low corner, in cycles per axis-1 unit (Hz when d1 is in "
@@ -2438,6 +2539,88 @@ static const gb_example examples_pad[] = {
       "0:             0            1            1            1            0", 0 },
 };
 
+static const gb_param params_pairasym[] = {
+    { "recs",   "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given", NULL },
+    { "block",  "string", NULL,
+      "the block measured, by name from xcorr_blocks= (default ZZ) "
+      "or by index (default 0)", NULL },
+    { "flo",    "float",  "none",
+      "the band's low corner, Hz; must be given", NULL },
+    { "fhi",    "float",  "none",
+      "the band's high corner, Hz, below the Nyquist frequency; "
+      "must be given", NULL },
+    { "vlo",    "float",  "none",
+      "the slow edge of the window, m/s: the window ends at d/vlo; "
+      "must be given", NULL },
+    { "vhi",    "float",  "none",
+      "the fast edge of the window, m/s: the window starts at "
+      "d/vhi; must be given", NULL },
+    { "taper",  "float",  "0.1",
+      "each corner's raised-cosine flank as a fraction of the "
+      "corner frequency, between 0 and 1", NULL },
+    { "dmin",   "float",  "0",        "the shortest pair kept, metres", NULL },
+    { "dmax",   "float",  "no limit", "the longest pair kept, metres", NULL },
+    { "guard",  "float",  "2",
+      "seconds beyond the window's slow edge before the noise of "
+      "the ratio begins", NULL },
+    { "nnoise", "int",    "10",
+      "the fewest noise samples for a ratio; fewer write a ratio of "
+      "zero", NULL },
+};
+static const char desc_pairasym[] =
+    "The first step of locating a noise source from the correlations\n"
+    "themselves (docs/specs/source-location-v1.md). The input is what\n"
+    "xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
+    "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
+    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "index; recs= is the station coordinates as xcorr takes them (n1 = 2,\n"
+    "x and y in metres). Per pair, master m and receiver r above it at\n"
+    "distance d between dmin= and dmax=, the correlation is band passed\n"
+    "by a window on its transform, one from flo= to fhi= with raised\n"
+    "cosine flanks taper= of each corner wide, over the smallest power of\n"
+    "two at least twice its length, and its envelope formed from the\n"
+    "analytic signal. The causal window holds the lags from d/vhi= to\n"
+    "d/vlo=, the acausal window their mirror; the envelope's energy in\n"
+    "each, E+ and E-, gives the asymmetry (E+ - E-)/(E+ + E-). The\n"
+    "largest envelope sample in either window is the peak: its lag, and\n"
+    "d over that lag (at least one sample) the apparent velocity. The\n"
+    "signal-to-noise ratio is the peak over the rms of the band-passed\n"
+    "trace at lags beyond d/vlo= + guard= seconds on either side, zero\n"
+    "when fewer than nnoise= samples lie there. xcorr puts energy that\n"
+    "reaches the master later at positive lag, so a source nearer the\n"
+    "receiver makes a pair's asymmetry positive; a diffuse field scatters\n"
+    "the asymmetries about zero. A pair whose windows hold no lag of the\n"
+    "volume, or whose stations sit at one point, is dropped and counted.\n"
+    "Output: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag\n"
+    "in s, apparent velocity in m/s, signal-to-noise ratio, causal energy,\n"
+    "acausal energy), one column per pair in (master, receiver) order with\n"
+    "receiver above master, as pickdisp orders them. stderr says the\n"
+    "median asymmetry and apparent velocity. Runs in the python package\n"
+    "(numpy only), a master at a time, with a progress line on a\n"
+    "terminal; the output is a named file. Float data only.\n";
+static const char *const usage_pairasym[] = {
+    "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=... fhi=... vlo=... vhi=... [block=ZZ] [taper=0.1] [dmin=0] [dmax=...] [guard=2] [nnoise=10] c.rsf table.rsf",
+    "" GB_CLI_PREFIX "pairasym recs=recs.rsf flo=1.2 fhi=2 vlo=250 vhi=3000 out=table.rsf < c.rsf",
+};
+static const gb_input inputs_pairasym[] = {
+    { "c.rsf", "one", "float",
+      "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+};
+static const gb_example examples_pairasym[] = {
+    { "Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 nsp=1 k1=601 k2=2 k3=1 d1=0.01 o1=-5 | " GB_CLI_PREFIX "pairasym recs=recs.rsf flo=0.5 fhi=4 vlo=500 vhi=2000 guard=1 out=table.rsf 2>/dev/null && " GB_CLI_PREFIX "window f1=4 n1=2 < table.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             1         1000", 0 },
+    { "The band must be said",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=1001 n2=2 n3=2 d1=0.01 o1=-5 | " GB_CLI_PREFIX "pairasym recs=recs.rsf vlo=500 vhi=2000 out=table.rsf",
+      "pairasym: flo= must be given", 1 },
+};
+static const char *const refs_pairasym[] = {
+    "Stehly, L., Campillo, M., and Shapiro, N. M., 2006, A study of the seismic noise from its long-range correlation properties: Journal of Geophysical Research, 111, B10306, doi:10.1029/2005JB004237.",
+    "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x (the signal-to-noise ratio).",
+};
+
 static const gb_param params_pickdisp[] = {
     { "recs",     "string", NULL,
       "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
@@ -3536,6 +3719,98 @@ static const gb_example examples_spray[] = {
       "n2=3           d2=1           o2=0", 0 },
 };
 
+static const gb_param params_srclocate[] = {
+    { "recs",    "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "stations, those of the table; must be given", NULL },
+    { "dx",      "float",  "none",
+      "the grid step in x, metres; must be given", NULL },
+    { "dy",      "float",  "dx",    "the grid step in y, metres", NULL },
+    { "margin",  "float",  "0",
+      "metres the grid reaches beyond the stations' extent on every "
+      "side", NULL },
+    { "vmin",    "float",  "none",
+      "the slowest velocity scanned, m/s; must be given", NULL },
+    { "vmax",    "float",  "none",
+      "the fastest velocity scanned, m/s; must be given", NULL },
+    { "nv",      "int",    "17",
+      "velocities scanned, evenly from vmin= to vmax=", NULL },
+    { "amin",    "float",  "0.5",
+      "a pair is one-sided when its asymmetry is at least this in "
+      "size", NULL },
+    { "smin",    "float",  "3",
+      "the smallest signal-to-noise ratio of a pair fitted", NULL },
+    { "nsub",    "int",    "40000",
+      "the most pairs fitted; more are subsampled without "
+      "replacement", NULL },
+    { "seed",    "int",    "1",
+      "the seed of the subsample's generator", NULL },
+    { "sign",    "enum",   "1",
+      "1 is xcorr's lag convention, energy reaching the master "
+      "later at positive lag; -1 the opposite; both scans the two", "1,-1,both" },
+    { "refx",    "float",  "off",
+      "x of a reference point, metres, with refy=: its cost and the "
+      "sign test", NULL },
+    { "refy",    "float",  "off",
+      "y of the reference point, metres, with refx=", NULL },
+    { "vout",    "string", NULL,
+      "where to write each node's best velocity times its sign, the "
+      "map's axes", NULL },
+    { "bestout", "string", NULL,
+      "where to write the best fit: float, n1 = 8 (x, y, velocity, "
+      "sign, cost, diffuse cost, reference cost, pairs fitted)", NULL },
+};
+static const char desc_srclocate[] =
+    "The second step of locating a noise source from the correlations\n"
+    "(docs/specs/source-location-v1.md). The input is a pairasym table,\n"
+    "n1 = 9, named; recs= is the same station coordinates. The pairs it\n"
+    "fits are the one-sided ones, with a signal-to-noise ratio of at\n"
+    "least smin= and an asymmetry of at least amin= in size; when there\n"
+    "are more than nsub=, that many are drawn without replacement by\n"
+    "numpy's generator seeded with seed=. The grid runs from the\n"
+    "stations' extent less margin= to their extent plus margin=, a node\n"
+    "every dx= in x and dy= in y. At each node s and each of nv=\n"
+    "velocities v evenly from vmin= to vmax=, a pair (m, r) is predicted\n"
+    "at the lag (|s - x_m| - |s - x_r|)/v: xcorr puts energy that reaches\n"
+    "the master later at positive lag (sign=1, the default); sign=-1\n"
+    "takes the opposite convention, for a volume made elsewhere, and\n"
+    "sign=both scans the two. The node's cost is the smallest, over the\n"
+    "velocities and signs, median absolute difference between the\n"
+    "predicted and the measured peak lags, in seconds. The best source is\n"
+    "the first smallest cost, rows of y outer, then x, then the sign (+1\n"
+    "first), then the velocity, ascending. Beside it the diffuse model,\n"
+    "lag size equal to distance over velocity, is fitted at its best\n"
+    "velocity, and with refx= and refy= the cost at the node nearest that\n"
+    "point is reported, and stderr says the share of one-sided pairs\n"
+    "whose asymmetry has the sign a source there would give (0.5 is no\n"
+    "directionality). Output: the cost map, x on axis 1 and y on axis 2\n"
+    "at the nodes, seconds. vout= writes the signed velocity of each\n"
+    "node's best fit on the same axes; bestout= writes n1 = 8 (x, y,\n"
+    "velocity, sign, cost, diffuse cost, reference cost or zero, pairs\n"
+    "fitted). Runs in the python package (numpy only), a row of nodes at\n"
+    "a time, with a progress line on a terminal; the outputs are named\n"
+    "files. Float data only.\n";
+static const char *const usage_srclocate[] = {
+    "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
+    "" GB_CLI_PREFIX "srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",
+};
+static const gb_input inputs_srclocate[] = {
+    { "table.rsf", "one", "float",
+      "the pairasym table, n1 = 9, n2 = pairs; named, never stdin" },
+};
+static const gb_example examples_srclocate[] = {
+    { "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; " GB_CLI_PREFIX "srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=5 < best.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             0            0         1000            1            0", 0 },
+    { "The grid step must be said",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=9 n2=1 > table.rsf; " GB_CLI_PREFIX "srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf",
+      "srclocate: dx= must be given", 1 },
+};
+static const char *const refs_srclocate[] = {
+    "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
+    "Stehly, L., Campillo, M., and Shapiro, N. M., 2006, A study of the seismic noise from its long-range correlation properties: Journal of Geophysical Research, 111, B10306, doi:10.1029/2005JB004237 (the asymmetry that selects the pairs).",
+};
+
 static const gb_param params_stack[] = {
     { "axis",  "int",  "2",    "axis to collapse", NULL },
     { "op",    "enum", "mean",
@@ -4267,427 +4542,445 @@ static const char *const refs_winselect[] = {
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
-    { "add",       "Combine files element by element.",
+    { "add",        "Combine files element by element.",
       desc_add, usage_add, NP(usage_add),
       params_add, NP(params_add),
       inputs_add, NP(inputs_add),
       examples_add, NP(examples_add),
       NULL, 0, 0, gb_tool_add, NULL },
-    { "agc",       "Automatic gain control: divide by the rms in a sliding window.",
+    { "agc",        "Automatic gain control: divide by the rms in a sliding window.",
       desc_agc, usage_agc, NP(usage_agc),
       params_agc, NP(params_agc),
       inputs_agc, NP(inputs_agc),
       examples_agc, NP(examples_agc),
       refs_agc, NP(refs_agc), 0, gb_tool_agc, NULL },
-    { "attr",      "Report statistics over the values in a file.",
+    { "attr",       "Report statistics over the values in a file.",
       desc_attr, usage_attr, NP(usage_attr),
       params_attr, NP(params_attr),
       inputs_attr, NP(inputs_attr),
       examples_attr, NP(examples_attr),
       refs_attr, NP(refs_attr), 0, gb_tool_attr, NULL },
-    { "bandpass",  "Zero-phase Butterworth bandpass along axis 1.",
+    { "backproject","Correlation envelopes stacked on a source grid at the lags a point source would produce.",
+      desc_backproject, usage_backproject, NP(usage_backproject),
+      params_backproject, NP(params_backproject),
+      inputs_backproject, NP(inputs_backproject),
+      examples_backproject, NP(examples_backproject),
+      refs_backproject, NP(refs_backproject), 0, gb_tool_backproject, NULL },
+    { "bandpass",   "Zero-phase Butterworth bandpass along axis 1.",
       desc_bandpass, usage_bandpass, NP(usage_bandpass),
       params_bandpass, NP(params_bandpass),
       inputs_bandpass, NP(inputs_bandpass),
       examples_bandpass, NP(examples_bandpass),
       refs_bandpass, NP(refs_bandpass), 0, gb_tool_bandpass, NULL },
-    { "beamsteer", "The plane-wave dip spectrum of each window: semblance over a slowness grid.",
+    { "beamsteer",  "The plane-wave dip spectrum of each window: semblance over a slowness grid.",
       desc_beamsteer, usage_beamsteer, NP(usage_beamsteer),
       params_beamsteer, NP(params_beamsteer),
       inputs_beamsteer, NP(inputs_beamsteer),
       examples_beamsteer, NP(examples_beamsteer),
       refs_beamsteer, NP(refs_beamsteer), 0, gb_tool_beamsteer, NULL },
-    { "cat",       "Concatenate files along an axis.",
+    { "cat",        "Concatenate files along an axis.",
       desc_cat, usage_cat, NP(usage_cat),
       params_cat, NP(params_cat),
       inputs_cat, NP(inputs_cat),
       examples_cat, NP(examples_cat),
       NULL, 0, 0, gb_tool_cat, NULL },
-    { "clip",      "Clip amplitudes to a symmetric or one-sided range.",
+    { "clip",       "Clip amplitudes to a symmetric or one-sided range.",
       desc_clip, usage_clip, NP(usage_clip),
       params_clip, NP(params_clip),
       inputs_clip, NP(inputs_clip),
       examples_clip, NP(examples_clip),
       NULL, 0, 0, gb_tool_clip, NULL },
-    { "convert",   "Convert between storage formats, the pair named explicitly.",
+    { "convert",    "Convert between storage formats, the pair named explicitly.",
       desc_convert, usage_convert, NP(usage_convert),
       params_convert, NP(params_convert),
       inputs_convert, NP(inputs_convert),
       examples_convert, NP(examples_convert),
       refs_convert, NP(refs_convert), 0, gb_tool_convert, NULL },
-    { "convolve",  "Convolve each trace with a filter along axis 1.",
+    { "convolve",   "Convolve each trace with a filter along axis 1.",
       desc_convolve, usage_convolve, NP(usage_convolve),
       params_convolve, 0,
       inputs_convolve, NP(inputs_convolve),
       examples_convolve, NP(examples_convolve),
       refs_convolve, NP(refs_convolve), 0, gb_tool_convolve, NULL },
-    { "correlate", "Cross-correlate traces along axis 1 onto a lag axis.",
+    { "correlate",  "Cross-correlate traces along axis 1 onto a lag axis.",
       desc_correlate, usage_correlate, NP(usage_correlate),
       params_correlate, NP(params_correlate),
       inputs_correlate, NP(inputs_correlate),
       examples_correlate, NP(examples_correlate),
       refs_correlate, NP(refs_correlate), 0, gb_tool_correlate, NULL },
-    { "cp",        "Copy a file, header and binary.",
+    { "cp",         "Copy a file, header and binary.",
       desc_cp, usage_cp, NP(usage_cp),
       params_cp, 0,
       inputs_cp, NP(inputs_cp),
       examples_cp, NP(examples_cp),
       NULL, 0, 0, gb_tool_cp, NULL },
-    { "cut",       "Zero a portion of a hypercube.",
+    { "cut",        "Zero a portion of a hypercube.",
       desc_cut, usage_cut, NP(usage_cut),
       params_cut, NP(params_cut),
       inputs_cut, NP(inputs_cut),
       examples_cut, NP(examples_cut),
       NULL, 0, 0, gb_tool_cut, NULL },
-    { "dd",        "Convert between element types and forms.",
+    { "dd",         "Convert between element types and forms.",
       desc_dd, usage_dd, NP(usage_dd),
       params_dd, NP(params_dd),
       inputs_dd, NP(inputs_dd),
       examples_dd, NP(examples_dd),
       NULL, 0, 0, gb_tool_dd, NULL },
-    { "ddreloc",   "Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one.",
+    { "ddreloc",    "Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one.",
       desc_ddreloc, usage_ddreloc, NP(usage_ddreloc),
       params_ddreloc, NP(params_ddreloc),
       inputs_ddreloc, NP(inputs_ddreloc),
       examples_ddreloc, NP(examples_ddreloc),
       refs_ddreloc, NP(refs_ddreloc), 0, gb_tool_ddreloc, NULL },
-    { "deburst",   "Bring each trace's envelope, or its spectral magnitude, down to a threshold.",
+    { "deburst",    "Bring each trace's envelope, or its spectral magnitude, down to a threshold.",
       desc_deburst, usage_deburst, NP(usage_deburst),
       params_deburst, NP(params_deburst),
       inputs_deburst, NP(inputs_deburst),
       examples_deburst, NP(examples_deburst),
       refs_deburst, NP(refs_deburst), 0, gb_tool_deburst, NULL },
-    { "deco",      "Predictive deconvolution along axis 1.",
+    { "deco",       "Predictive deconvolution along axis 1.",
       desc_deco, usage_deco, NP(usage_deco),
       params_deco, NP(params_deco),
       inputs_deco, NP(inputs_deco),
       examples_deco, NP(examples_deco),
       refs_deco, NP(refs_deco), 0, gb_tool_deco, NULL },
-    { "detrend",   "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
+    { "detrend",    "Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes.",
       desc_detrend, usage_detrend, NP(usage_detrend),
       params_detrend, NP(params_detrend),
       inputs_detrend, NP(inputs_detrend),
       examples_detrend, NP(examples_detrend),
       refs_detrend, NP(refs_detrend), 0, gb_tool_detrend, NULL },
-    { "dip",       "Estimate the local slope field by plane-wave destruction.",
+    { "dip",        "Estimate the local slope field by plane-wave destruction.",
       desc_dip, usage_dip, NP(usage_dip),
       params_dip, NP(params_dip),
       inputs_dip, NP(inputs_dip),
       examples_dip, NP(examples_dip),
       refs_dip, NP(refs_dip), 0, gb_tool_dip, NULL },
-    { "disfil",    "Print element values with their indices.",
+    { "disfil",     "Print element values with their indices.",
       desc_disfil, usage_disfil, NP(usage_disfil),
       params_disfil, NP(params_disfil),
       inputs_disfil, NP(inputs_disfil),
       examples_disfil, NP(examples_disfil),
       NULL, 0, 0, gb_tool_disfil, NULL },
-    { "dispersion","A gather to a frequency by phase-velocity panel, the phase-shift transform.",
+    { "dispersion", "A gather to a frequency by phase-velocity panel, the phase-shift transform.",
       desc_dispersion, usage_dispersion, NP(usage_dispersion),
       params_dispersion, NP(params_dispersion),
       inputs_dispersion, NP(inputs_dispersion),
       examples_dispersion, NP(examples_dispersion),
       refs_dispersion, NP(refs_dispersion), 0, gb_tool_dispersion, NULL },
-    { "dix",       "Interval velocity from rms velocity, and back.",
+    { "dix",        "Interval velocity from rms velocity, and back.",
       desc_dix, usage_dix, NP(usage_dix),
       params_dix, NP(params_dix),
       inputs_dix, NP(inputs_dix),
       examples_dix, NP(examples_dix),
       refs_dix, NP(refs_dix), 0, gb_tool_dix, NULL },
-    { "envelope",  "The envelope of each trace, or its Hilbert quadrature.",
+    { "envelope",   "The envelope of each trace, or its Hilbert quadrature.",
       desc_envelope, usage_envelope, NP(usage_envelope),
       params_envelope, NP(params_envelope),
       inputs_envelope, NP(inputs_envelope),
       examples_envelope, NP(examples_envelope),
       refs_envelope, NP(refs_envelope), 0, gb_tool_envelope, NULL },
-    { "eventmask", "Zero the loudest fraction of each window, judged by the stacked envelope.",
+    { "eventmask",  "Zero the loudest fraction of each window, judged by the stacked envelope.",
       desc_eventmask, usage_eventmask, NP(usage_eventmask),
       params_eventmask, NP(params_eventmask),
       inputs_eventmask, NP(inputs_eventmask),
       examples_eventmask, NP(examples_eventmask),
       refs_eventmask, NP(refs_eventmask), 0, gb_tool_eventmask, NULL },
-    { "fft1",      "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
+    { "fft1",       "Fourier transform along axis 1: real in, complex half spectrum out, and back.",
       desc_fft1, usage_fft1, NP(usage_fft1),
       params_fft1, NP(params_fft1),
       inputs_fft1, NP(inputs_fft1),
       examples_fft1, NP(examples_fft1),
       refs_fft1, NP(refs_fft1), 0, gb_tool_fft1, NULL },
-    { "fft3",      "Fourier transform along one axis of complex data, zero frequency in the middle, and back.",
+    { "fft3",       "Fourier transform along one axis of complex data, zero frequency in the middle, and back.",
       desc_fft3, usage_fft3, NP(usage_fft3),
       params_fft3, NP(params_fft3),
       inputs_fft3, NP(inputs_fft3),
       examples_fft3, NP(examples_fft3),
       refs_fft3, NP(refs_fft3), 0, gb_tool_fft3, NULL },
-    { "filter",    "Shape the spectrum with a piecewise-linear amplitude response.",
+    { "filter",     "Shape the spectrum with a piecewise-linear amplitude response.",
       desc_filter, usage_filter, NP(usage_filter),
       params_filter, NP(params_filter),
       inputs_filter, NP(inputs_filter),
       examples_filter, NP(examples_filter),
       refs_filter, NP(refs_filter), 0, gb_tool_filter, NULL },
-    { "gain",      "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
+    { "gain",       "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
       desc_gain, usage_gain, NP(usage_gain),
       params_gain, NP(params_gain),
       inputs_gain, NP(inputs_gain),
       examples_gain, NP(examples_gain),
       refs_gain, NP(refs_gain), 0, gb_tool_gain, NULL },
-    { "graph",     "Draw values against the axis-1 coordinate.",
+    { "graph",      "Draw values against the axis-1 coordinate.",
       desc_graph, usage_graph, NP(usage_graph),
       params_graph, NP(params_graph),
       inputs_graph, NP(inputs_graph),
       examples_graph, NP(examples_graph),
       NULL, 0, 0, gb_tool_graph, NULL },
-    { "grey",      "Draw a hypercube as a grey-scale image.",
+    { "grey",       "Draw a hypercube as a grey-scale image.",
       desc_grey, usage_grey, NP(usage_grey),
       params_grey, NP(params_grey),
       inputs_grey, NP(inputs_grey),
       examples_grey, NP(examples_grey),
       NULL, 0, 0, gb_tool_grey, NULL },
-    { "headermath","Evaluate an expression over a table of trace headers.",
+    { "headermath", "Evaluate an expression over a table of trace headers.",
       desc_headermath, usage_headermath, NP(usage_headermath),
       params_headermath, NP(params_headermath),
       inputs_headermath, NP(inputs_headermath),
       examples_headermath, NP(examples_headermath),
       NULL, 0, 0, gb_tool_headermath, NULL },
-    { "histogram", "Count every value of the input into bins.",
+    { "histogram",  "Count every value of the input into bins.",
       desc_histogram, usage_histogram, NP(usage_histogram),
       params_histogram, NP(params_histogram),
       inputs_histogram, NP(inputs_histogram),
       examples_histogram, NP(examples_histogram),
       NULL, 0, 0, gb_tool_histogram, NULL },
-    { "hypoloc",   "Absolute earthquake locations in 3D travel-time fields, from one start or several.",
+    { "hypoloc",    "Absolute earthquake locations in 3D travel-time fields, from one start or several.",
       desc_hypoloc, usage_hypoloc, NP(usage_hypoloc),
       params_hypoloc, NP(params_hypoloc),
       inputs_hypoloc, NP(inputs_hypoloc),
       examples_hypoloc, NP(examples_hypoloc),
       refs_hypoloc, NP(refs_hypoloc), 0, gb_tool_hypoloc, NULL },
-    { "in",        "Report the shape, format, and size of a file.",
+    { "in",         "Report the shape, format, and size of a file.",
       desc_in, usage_in, NP(usage_in),
       params_in, NP(params_in),
       inputs_in, NP(inputs_in),
       examples_in, NP(examples_in),
       NULL, 0, 0, gb_tool_in, NULL },
-    { "inmo",      "Inverse normal moveout: put the hyperbolas back.",
+    { "inmo",       "Inverse normal moveout: put the hyperbolas back.",
       desc_inmo, usage_inmo, NP(usage_inmo),
       params_inmo, NP(params_inmo),
       inputs_inmo, NP(inputs_inmo),
       examples_inmo, NP(examples_inmo),
       refs_inmo, NP(refs_inmo), 0, gb_tool_inmo, NULL },
-    { "interleave","Merge files plane by plane along an axis.",
+    { "interleave", "Merge files plane by plane along an axis.",
       desc_interleave, usage_interleave, NP(usage_interleave),
       params_interleave, NP(params_interleave),
       inputs_interleave, NP(inputs_interleave),
       examples_interleave, NP(examples_interleave),
       NULL, 0, 0, gb_tool_interleave, NULL },
-    { "mask",      "One where a value is inside the bounds, zero outside.",
+    { "mask",       "One where a value is inside the bounds, zero outside.",
       desc_mask, usage_mask, NP(usage_mask),
       params_mask, NP(params_mask),
       inputs_mask, NP(inputs_mask),
       examples_mask, NP(examples_mask),
       NULL, 0, 0, gb_tool_mask, NULL },
-    { "math",      "Evaluate an expression over data and coordinates.",
+    { "math",       "Evaluate an expression over data and coordinates.",
       desc_math, usage_math, NP(usage_math),
       params_math, NP(params_math),
       inputs_math, NP(inputs_math),
       examples_math, NP(examples_math),
       NULL, 0, 1, gb_tool_math, NULL },
-    { "mutter",    "Mute above or below a linear time-offset line.",
+    { "mutter",     "Mute above or below a linear time-offset line.",
       desc_mutter, usage_mutter, NP(usage_mutter),
       params_mutter, NP(params_mutter),
       inputs_mutter, NP(inputs_mutter),
       examples_mutter, NP(examples_mutter),
       refs_mutter, NP(refs_mutter), 0, gb_tool_mutter, NULL },
-    { "nmo",       "Normal moveout correction of a CMP gather.",
+    { "nmo",        "Normal moveout correction of a CMP gather.",
       desc_nmo, usage_nmo, NP(usage_nmo),
       params_nmo, NP(params_nmo),
       inputs_nmo, NP(inputs_nmo),
       examples_nmo, NP(examples_nmo),
       refs_nmo, NP(refs_nmo), 0, gb_tool_nmo, NULL },
-    { "noise",     "Add random noise, or replace the data with it.",
+    { "noise",      "Add random noise, or replace the data with it.",
       desc_noise, usage_noise, NP(usage_noise),
       params_noise, NP(params_noise),
       inputs_noise, NP(inputs_noise),
       examples_noise, NP(examples_noise),
       refs_noise, NP(refs_noise), 0, gb_tool_noise, NULL },
-    { "offgather", "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.",
+    { "offgather",  "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.",
       desc_offgather, usage_offgather, NP(usage_offgather),
       params_offgather, NP(params_offgather),
       inputs_offgather, NP(inputs_offgather),
       examples_offgather, NP(examples_offgather),
       refs_offgather, NP(refs_offgather), 0, gb_tool_offgather, NULL },
-    { "pad",       "Pad a hypercube with zeros.",
+    { "pad",        "Pad a hypercube with zeros.",
       desc_pad, usage_pad, NP(usage_pad),
       params_pad, NP(params_pad),
       inputs_pad, NP(inputs_pad),
       examples_pad, NP(examples_pad),
       NULL, 0, 0, gb_tool_pad, NULL },
-    { "pickdisp",  "Two-station phase-velocity curves from a correlation volume.",
+    { "pairasym",   "Causal against acausal energy, peak lag and apparent velocity of every station pair.",
+      desc_pairasym, usage_pairasym, NP(usage_pairasym),
+      params_pairasym, NP(params_pairasym),
+      inputs_pairasym, NP(inputs_pairasym),
+      examples_pairasym, NP(examples_pairasym),
+      refs_pairasym, NP(refs_pairasym), 0, gb_tool_pairasym, NULL },
+    { "pickdisp",   "Two-station phase-velocity curves from a correlation volume.",
       desc_pickdisp, usage_pickdisp, NP(usage_pickdisp),
       params_pickdisp, NP(params_pickdisp),
       inputs_pickdisp, NP(inputs_pickdisp),
       examples_pickdisp, NP(examples_pickdisp),
       refs_pickdisp, NP(refs_pickdisp), 0, gb_tool_pickdisp, NULL },
-    { "pickpanel", "A dispersion curve from a panel: the guided maximum per frequency.",
+    { "pickpanel",  "A dispersion curve from a panel: the guided maximum per frequency.",
       desc_pickpanel, usage_pickpanel, NP(usage_pickpanel),
       params_pickpanel, NP(params_pickpanel),
       inputs_pickpanel, NP(inputs_pickpanel),
       examples_pickpanel, NP(examples_pickpanel),
       refs_pickpanel, NP(refs_pickpanel), 0, gb_tool_pickpanel, NULL },
-    { "psd",       "The one-sided power spectral density of every trace.",
+    { "psd",        "The one-sided power spectral density of every trace.",
       desc_psd, usage_psd, NP(usage_psd),
       params_psd, NP(params_psd),
       inputs_psd, NP(inputs_psd),
       examples_psd, NP(examples_psd),
       refs_psd, NP(refs_psd), 0, gb_tool_psd, NULL },
-    { "put",       "Set header keys, leaving the binary alone.",
+    { "put",        "Set header keys, leaving the binary alone.",
       desc_put, usage_put, NP(usage_put),
       params_put, 0,
       inputs_put, NP(inputs_put),
       examples_put, NP(examples_put),
       NULL, 0, 1, gb_tool_put, NULL },
-    { "pwd",       "Plane-wave destruction: the residual a local plane wave cannot leave.",
+    { "pwd",        "Plane-wave destruction: the residual a local plane wave cannot leave.",
       desc_pwd, usage_pwd, NP(usage_pwd),
       params_pwd, NP(params_pwd),
       inputs_pwd, NP(inputs_pwd),
       examples_pwd, NP(examples_pwd),
       refs_pwd, NP(refs_pwd), 0, gb_tool_pwd, NULL },
-    { "pwsmooth",  "Triangle smoothing along the local dip.",
+    { "pwsmooth",   "Triangle smoothing along the local dip.",
       desc_pwsmooth, usage_pwsmooth, NP(usage_pwsmooth),
       params_pwsmooth, NP(params_pwsmooth),
       inputs_pwsmooth, NP(inputs_pwsmooth),
       examples_pwsmooth, NP(examples_pwsmooth),
       refs_pwsmooth, NP(refs_pwsmooth), 0, gb_tool_pwsmooth, NULL },
-    { "quantile",  "Percentiles of the whole input, one value per request.",
+    { "quantile",   "Percentiles of the whole input, one value per request.",
       desc_quantile, usage_quantile, NP(usage_quantile),
       params_quantile, NP(params_quantile),
       inputs_quantile, NP(inputs_quantile),
       examples_quantile, NP(examples_quantile),
       refs_quantile, NP(refs_quantile), 0, gb_tool_quantile, NULL },
-    { "raytomo",   "Straight-ray phase-velocity tomography on a grid, one inversion per frequency.",
+    { "raytomo",    "Straight-ray phase-velocity tomography on a grid, one inversion per frequency.",
       desc_raytomo, usage_raytomo, NP(usage_raytomo),
       params_raytomo, NP(params_raytomo),
       inputs_raytomo, NP(inputs_raytomo),
       examples_raytomo, NP(examples_raytomo),
       refs_raytomo, NP(refs_raytomo), 0, gb_tool_raytomo, NULL },
-    { "resamp",    "Resample axis 1 onto a new grid by linear interpolation.",
+    { "resamp",     "Resample axis 1 onto a new grid by linear interpolation.",
       desc_resamp, usage_resamp, NP(usage_resamp),
       params_resamp, NP(params_resamp),
       inputs_resamp, NP(inputs_resamp),
       examples_resamp, NP(examples_resamp),
       refs_resamp, NP(refs_resamp), 0, gb_tool_resamp, NULL },
-    { "reverse",   "Reverse one or more axes.",
+    { "reverse",    "Reverse one or more axes.",
       desc_reverse, usage_reverse, NP(usage_reverse),
       params_reverse, NP(params_reverse),
       inputs_reverse, NP(inputs_reverse),
       examples_reverse, NP(examples_reverse),
       NULL, 0, 0, gb_tool_reverse, NULL },
-    { "rotate",    "Rotate axes cyclically.",
+    { "rotate",     "Rotate axes cyclically.",
       desc_rotate, usage_rotate, NP(usage_rotate),
       params_rotate, NP(params_rotate),
       inputs_rotate, NP(inputs_rotate),
       examples_rotate, NP(examples_rotate),
       NULL, 0, 0, gb_tool_rotate, NULL },
-    { "scale",     "Multiply by a constant, or normalize blockwise.",
+    { "scale",      "Multiply by a constant, or normalize blockwise.",
       desc_scale, usage_scale, NP(usage_scale),
       params_scale, NP(params_scale),
       inputs_scale, NP(inputs_scale),
       examples_scale, NP(examples_scale),
       NULL, 0, 0, gb_tool_scale, NULL },
-    { "segment",   "Cut axis 1 into overlapping segments on a new axis 2.",
+    { "segment",    "Cut axis 1 into overlapping segments on a new axis 2.",
       desc_segment, usage_segment, NP(usage_segment),
       params_segment, NP(params_segment),
       inputs_segment, NP(inputs_segment),
       examples_segment, NP(examples_segment),
       NULL, 0, 0, gb_tool_segment, NULL },
-    { "slant",     "Slant stack to the tau-p domain, and its adjoint back.",
+    { "slant",      "Slant stack to the tau-p domain, and its adjoint back.",
       desc_slant, usage_slant, NP(usage_slant),
       params_slant, NP(params_slant),
       inputs_slant, NP(inputs_slant),
       examples_slant, NP(examples_slant),
       refs_slant, NP(refs_slant), 0, gb_tool_slant, NULL },
-    { "smooth",    "Triangle smoothing along any set of axes.",
+    { "smooth",     "Triangle smoothing along any set of axes.",
       desc_smooth, usage_smooth, NP(usage_smooth),
       params_smooth, NP(params_smooth),
       inputs_smooth, NP(inputs_smooth),
       examples_smooth, NP(examples_smooth),
       refs_smooth, NP(refs_smooth), 0, gb_tool_smooth, NULL },
-    { "sort",      "Sort the values of a file.",
+    { "sort",       "Sort the values of a file.",
       desc_sort, usage_sort, NP(usage_sort),
       params_sort, NP(params_sort),
       inputs_sort, NP(inputs_sort),
       examples_sort, NP(examples_sort),
       NULL, 0, 0, gb_tool_sort, NULL },
-    { "spike",     "Generate a hypercube of spikes on a zero background.",
+    { "spike",      "Generate a hypercube of spikes on a zero background.",
       desc_spike, usage_spike, NP(usage_spike),
       params_spike, NP(params_spike),
       inputs_spike, NP(inputs_spike),
       examples_spike, NP(examples_spike),
       NULL, 0, 0, gb_tool_spike, NULL },
-    { "spray",     "Replicate data along a new axis.",
+    { "spray",      "Replicate data along a new axis.",
       desc_spray, usage_spray, NP(usage_spray),
       params_spray, NP(params_spray),
       inputs_spray, NP(inputs_spray),
       examples_spray, NP(examples_spray),
       NULL, 0, 0, gb_tool_spray, NULL },
-    { "stack",     "Collapse an axis to one sample.",
+    { "srclocate",  "A point source and velocity fitted by grid search to the peak lags of one-sided pairs.",
+      desc_srclocate, usage_srclocate, NP(usage_srclocate),
+      params_srclocate, NP(params_srclocate),
+      inputs_srclocate, NP(inputs_srclocate),
+      examples_srclocate, NP(examples_srclocate),
+      refs_srclocate, NP(refs_srclocate), 0, gb_tool_srclocate, NULL },
+    { "stack",      "Collapse an axis to one sample.",
       desc_stack, usage_stack, NP(usage_stack),
       params_stack, NP(params_stack),
       inputs_stack, NP(inputs_stack),
       examples_stack, NP(examples_stack),
       refs_stack, NP(refs_stack), 0, gb_tool_stack, NULL },
-    { "stretch",   "Resample axis 1 onto a stretched coordinate, t^p or log t, and back.",
+    { "stretch",    "Resample axis 1 onto a stretched coordinate, t^p or log t, and back.",
       desc_stretch, usage_stretch, NP(usage_stretch),
       params_stretch, NP(params_stretch),
       inputs_stretch, NP(inputs_stretch),
       examples_stretch, NP(examples_stretch),
       refs_stretch, NP(refs_stretch), 0, gb_tool_stretch, NULL },
-    { "taper",     "Taper the ends of chosen axes with a raised cosine or a ramp.",
+    { "taper",      "Taper the ends of chosen axes with a raised cosine or a ramp.",
       desc_taper, usage_taper, NP(usage_taper),
       params_taper, NP(params_taper),
       inputs_taper, NP(inputs_taper),
       examples_taper, NP(examples_taper),
       refs_taper, NP(refs_taper), 0, gb_tool_taper, NULL },
-    { "threshold", "Zero the small values, hard or soft.",
+    { "threshold",  "Zero the small values, hard or soft.",
       desc_threshold, usage_threshold, NP(usage_threshold),
       params_threshold, NP(params_threshold),
       inputs_threshold, NP(inputs_threshold),
       examples_threshold, NP(examples_threshold),
       refs_threshold, NP(refs_threshold), 0, gb_tool_threshold, NULL },
-    { "transp",    "Swap two axes of a hypercube.",
+    { "transp",     "Swap two axes of a hypercube.",
       desc_transp, usage_transp, NP(usage_transp),
       params_transp, NP(params_transp),
       inputs_transp, NP(inputs_transp),
       examples_transp, NP(examples_transp),
       NULL, 0, 0, gb_tool_transp, NULL },
-    { "ttfield",   "First-arrival travel-time fields from each station through a 3D velocity cube with topography.",
+    { "ttfield",    "First-arrival travel-time fields from each station through a 3D velocity cube with topography.",
       desc_ttfield, usage_ttfield, NP(usage_ttfield),
       params_ttfield, NP(params_ttfield),
       inputs_ttfield, NP(inputs_ttfield),
       examples_ttfield, NP(examples_ttfield),
       refs_ttfield, NP(refs_ttfield), 0, gb_tool_ttfield, NULL },
-    { "velan",     "Semblance velocity analysis of a CMP gather.",
+    { "velan",      "Semblance velocity analysis of a CMP gather.",
       desc_velan, usage_velan, NP(usage_velan),
       params_velan, NP(params_velan),
       inputs_velan, NP(inputs_velan),
       examples_velan, NP(examples_velan),
       refs_velan, NP(refs_velan), 0, gb_tool_velan, NULL },
-    { "wavelet",   "Generate a Ricker or Ormsby wavelet trace.",
+    { "wavelet",    "Generate a Ricker or Ormsby wavelet trace.",
       desc_wavelet, usage_wavelet, NP(usage_wavelet),
       params_wavelet, NP(params_wavelet),
       inputs_wavelet, NP(inputs_wavelet),
       examples_wavelet, NP(examples_wavelet),
       refs_wavelet, NP(refs_wavelet), 0, gb_tool_wavelet, NULL },
-    { "wiggle",    "Draw a hypercube as wiggle traces.",
+    { "wiggle",     "Draw a hypercube as wiggle traces.",
       desc_wiggle, usage_wiggle, NP(usage_wiggle),
       params_wiggle, NP(params_wiggle),
       inputs_wiggle, NP(inputs_wiggle),
       examples_wiggle, NP(examples_wiggle),
       NULL, 0, 0, gb_tool_wiggle, NULL },
-    { "window",    "Keep a portion of a hypercube.",
+    { "window",     "Keep a portion of a hypercube.",
       desc_window, usage_window, NP(usage_window),
       params_window, NP(params_window),
       inputs_window, NP(inputs_window),
       examples_window, NP(examples_window),
       NULL, 0, 0, gb_tool_window, NULL },
-    { "winselect", "Keep the windows whose rms sits below a global threshold.",
+    { "winselect",  "Keep the windows whose rms sits below a global threshold.",
       desc_winselect, usage_winselect, NP(usage_winselect),
       params_winselect, NP(params_winselect),
       inputs_winselect, NP(inputs_winselect),

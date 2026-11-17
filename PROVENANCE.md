@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-16 20:47 MST
+Updated 2026-11-15 12:18 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -583,6 +583,7 @@ have their line here too.
 - `tools/add/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/agc/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/attr/`: its header reads `Provenance: original work`; its tool.toml cites Bendat and Piersol (2010); Welford (1962).
+- `tools/backproject/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script backproject.py, a maintainer's program; the source grid search after Shapiro, Ritzwoller and Bensen (2006), Geophysical Research Letters 33:L18310, doi:10.1029/2006GL027010, and Ballmer, Wolfe, Okubo, Haney and Thurber (2013), Geophysical Journal International 194(1):512-523, doi:10.1093/gji/ggt112.`; its tool.toml cites Shapiro et al. (2006); Ballmer et al. (2013).
 - `tools/bandpass/`: its header reads `Provenance: original work`; its tool.toml cites Butterworth (1930).
 - `tools/beamsteer/`: its header reads `Provenance: original work` and `Algorithm: Cole (1995), PhD thesis, Stanford University (SEP-86); Cole, Claerbout, Nichols and Zhang (1989), "Ambient seismic field in three dimensions", SEG Expanded Abstracts 395-397, doi:10.1190/1.1889709; semblance after Neidell and Taner (1971), Geophysics 36:482-497; as used in Girard (2019), UWA PhD thesis, sect. 3.4.2, doi:10.26182/5d1ad35f77f01.`; its tool.toml cites Cole (1995); Cole et al. (1989); Lacoss et al. (1969); Neidell and Taner (1971); Girard (2019).
 - `tools/cat/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -622,6 +623,7 @@ have their line here too.
 - `tools/noise/`: its header reads `Provenance: original work` and `Algorithm: splitmix64 after Steele, Lea and Flood (2014), OOPSLA 2014, 453-472, doi:10.1145/2660193.2660195; the normal variates by the polar method of Marsaglia and Bray (1964), SIAM Review 6:260-264, doi:10.1137/1006063.`; its tool.toml cites Marsaglia and Bray (1964); Steele, Lea and Flood (2014).
 - `tools/offgather/`: its header reads `Provenance: original work` and `Algorithm: common-offset gathers from correlations as in Girard, Shragge, Danilouchkine, Udengaard and Gerritsen (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249; the binning, gap filling and fold floor after Shragge and Girard (2026), Mxcorr_offset_gather, the maintainers' own unpublished program (see PROVENANCE.md).`; its tool.toml cites Girard et al. (2024).
 - `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/pairasym/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script src_asym.py, a maintainer's program; the causal and acausal energy after Stehly, Campillo and Shapiro (2006), Journal of Geophysical Research 111:B10306, doi:10.1029/2005JB004237.`; its tool.toml cites Stehly et al. (2006); Bensen et al. (2007).
 - `tools/pickdisp/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Kastle, Soomro, Weemstra, Boschi and Meier (2016), Geophysical Journal International 207(3):1493-1512, doi:10.1093/gji/ggw341; the per-pair image after Girard (2026), unpublished design, and Aki (1957), Bull. Earthq. Res. Inst. 35:415-456; its far-field phase after Lin, Moschetti and Ritzwoller (2008), Geophysical Journal International 173(1):281-298, doi:10.1111/j.1365-246X.2008.03720.x.`; its tool.toml cites Magrini et al. (2022); Kastle et al. (2016); Aki (1957); Yao et al. (2006); Lin et al. (2008); Boschi et al. (2013); Bensen et al. (2007).
 - `tools/pickpanel/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
 - `tools/psd/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Draganov, Campman, Thorbecke and Verdel (2013), JGR Solid Earth 118:4345-4360.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Draganov et al. (2013); Welch (1967).
@@ -640,6 +642,7 @@ have their line here too.
 - `tools/sort/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/spike/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/spray/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/srclocate/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script src_locate.py, a maintainer's program; the source grid search after Shapiro, Ritzwoller and Bensen (2006), Geophysical Research Letters 33:L18310, doi:10.1029/2006GL027010.`; its tool.toml cites Shapiro et al. (2006); Stehly et al. (2006).
 - `tools/stack/`: its header reads `Provenance: original work`; its tool.toml cites Mayne (1962).
 - `tools/stretch/`: its header reads `Provenance: original work`; its tool.toml cites Stolt (1978); Cohen (1993).
 - `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
@@ -728,49 +731,35 @@ have their line here too.
 - copied?:   no. original work; the update is the paper's two lines
              written out.
 
-## 2026-11-16: the Kilauea location tools
+## 2026-11-15: the Kilauea source-location tools
 
-### tools/ttfield/, tools/hypoloc/, tools/ddreloc/, python/gabbro/passive/hypocore.py, hypoloc.py, ddreloc.py, tests/tools/parity_location.py, examples/earthquake_location/
-- source:    the maintainer's REV3 r3_reloc programs `tt_lib.py`,
-             `make_tt.py`, `loc_lib.py`, `r3_reloc_par.json`,
-             `test_eikonal.py`, `test_reloc.py` and `test_eikonal_pk.py`
-             of github.com/aaronjgirard/Kilauea_ambient (the working
-             copy of 2026-11-16, read in full), and his MTUQ scripts
-             `reloc_multistart.py` with its par files and
-             `make_tt_d.py` (a project folder, not under git): python,
-             numpy, scipy and scikit-fmm, no licence text, no
-             Madagascar API, his own (`docs/design/cwp-cteam-audit.md`,
-             the r3_reloc section); scikit-fmm 2025.6.23 (BSD-3), run as
-             a black box on small level sets to learn how its marcher
-             orders and updates nodes, its source not read; Sethian
-             (1996, 1999), Geiger (1912), Beaton and Tukey (1974),
-             Waldhauser and Ellsworth (2000) and Rawlinson and Sambridge
-             (2004), the full citations in the tools' tool.toml;
-             docs/specs/earthquake-location-v1.md
-- consulted: 2026-11-16
+### tools/pairasym/, tools/srclocate/, tools/backproject/, python/gabbro/passive/corrpairs.py, pairasym.py, srclocate.py, backproject.py
+- source:    the maintainer's scripts `src_asym.py`, `src_locate.py`
+             and `backproject.py` of `SRCTEST/` in
+             github.com/aaronjgirard/Kilauea_ambient at `f868090`
+             (2026-10-06), with `SRCTEST/RESULTS.md` and
+             `SRCTEST/SConstruct`: python and numpy, no licence text,
+             no Madagascar API, his own (audit rule 4; the
+             repository's README names him); Stehly, Campillo and
+             Shapiro (2006), Shapiro, Ritzwoller and Bensen (2006),
+             Ballmer, Wolfe, Okubo, Haney and Thurber (2013) and
+             Bensen et al. (2007), the full citations in the tools'
+             tool.toml, the first two and the third checked on
+             2026-11-15 against the papers' first pages and the USGS
+             record; docs/specs/source-location-v1.md
+- consulted: 2026-11-15
 - by:        aaronjgirard, through an agentic session
-- what:      the station fields by reciprocity through the ground
-             alone, the straight-ray start and its isochron, the
-             two-level near field, the air filled above the ground; the
-             trilinear interpolant and its central-difference gradient;
-             the absolute location by weighted Gauss-Newton with the
-             biweight, the step cap, the step halving and the ground
-             rule; the several starts and the choice among them; the
-             pairs, the differential times, the damped normal equations
-             with the four rows tying the mean, and the reweighting
-             schedule; the constants of `r3_reloc_par.json` as the
-             defaults. From the black-box runs of scikit-fmm: the inside
-             of the start level is marched with the outside, unsigned;
-             a node two steps from one just frozen is updated again; a
-             second-order value found on one side is kept when the
-             other side's first neighbour is earlier
-- copied?:   no verbatim code. The arithmetic follows the programs
-             operation for operation so that a run can be held to their
-             numbers (the spec's sect. 6, L7: every stored node of the
-             fields equal after rounding to float32, the locations
-             within 6.5e-5 m), with the departures its sect. 8 records:
-             depth down on axis 1 and in the tables, scipy's sparse
-             factorisation replaced by conjugate gradients above
-             densemax=, a node without a time given the field's largest,
-             and the update that meets a negative discriminant falling
-             back to first order.
+- what:      the band window and the envelope; the causal and
+             acausal envelope energy, the peak lag, the apparent
+             velocity and the signal-to-noise ratio of each pair; the
+             point source and velocity fitted by grid search to the
+             one-sided pairs' peak lags, with the diffuse model beside
+             it and the sign test against a point; the normalised
+             envelopes stacked on the source grid; the scripts'
+             constants as the defaults
+- copied?:   no verbatim code. The arithmetic follows the scripts so
+             that a run can be held to their numbers (the spec's
+             sect. 1 and S7), with the departures its sect. 8 records:
+             xcorr's lag convention pinned, the pairs in pickdisp's
+             order, a lag outside the volume reading zero, and an
+             unmeasurable ratio written as zero.

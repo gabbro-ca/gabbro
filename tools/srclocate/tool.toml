@@ -1,0 +1,171 @@
+# the srclocate tool: A point source and velocity fitted by grid search to the peak lags of one-sided pairs.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient SRCTEST script
+#             src_locate.py, a maintainer's program; the source grid
+#             search after Shapiro, Ritzwoller and Bensen (2006),
+#             Geophysical Research Letters 33:L18310,
+#             doi:10.1029/2006GL027010.
+
+name    = "srclocate"
+summary = "A point source and velocity fitted by grid search to the peak lags of one-sided pairs."
+
+usage = [
+    "{gb}srclocate recs=recs.rsf dx=... vmin=... vmax=... [nv=17] [dy=dx] [margin=0] [amin=0.5] [smin=3] [nsub=40000] [seed=1] [sign=1] [refx=...] [refy=...] [vout=v.rsf] [bestout=best.rsf] table.rsf cost.rsf",
+    "{gb}srclocate recs=recs.rsf dx=250 margin=1000 vmin=400 vmax=2000 bestout=best.rsf table.rsf cost.rsf",
+]
+
+description = """
+The second step of locating a noise source from the correlations
+(docs/specs/source-location-v1.md). The input is a pairasym table,
+n1 = 9, named; recs= is the same station coordinates. The pairs it
+fits are the one-sided ones, with a signal-to-noise ratio of at
+least smin= and an asymmetry of at least amin= in size; when there
+are more than nsub=, that many are drawn without replacement by
+numpy's generator seeded with seed=. The grid runs from the
+stations' extent less margin= to their extent plus margin=, a node
+every dx= in x and dy= in y. At each node s and each of nv=
+velocities v evenly from vmin= to vmax=, a pair (m, r) is predicted
+at the lag (|s - x_m| - |s - x_r|)/v: xcorr puts energy that reaches
+the master later at positive lag (sign=1, the default); sign=-1
+takes the opposite convention, for a volume made elsewhere, and
+sign=both scans the two. The node's cost is the smallest, over the
+velocities and signs, median absolute difference between the
+predicted and the measured peak lags, in seconds. The best source is
+the first smallest cost, rows of y outer, then x, then the sign (+1
+first), then the velocity, ascending. Beside it the diffuse model,
+lag size equal to distance over velocity, is fitted at its best
+velocity, and with refx= and refy= the cost at the node nearest that
+point is reported, and stderr says the share of one-sided pairs
+whose asymmetry has the sign a source there would give (0.5 is no
+directionality). Output: the cost map, x on axis 1 and y on axis 2
+at the nodes, seconds. vout= writes the signed velocity of each
+node's best fit on the same axes; bestout= writes n1 = 8 (x, y,
+velocity, sign, cost, diffuse cost, reference cost or zero, pairs
+fitted). Runs in the python package (numpy only), a row of nodes at
+a time, with a progress line on a terminal; the outputs are named
+files. Float data only.
+"""
+
+references = [
+    "Shapiro, N. M., Ritzwoller, M. H., and Bensen, G. D., 2006, Source location of the 26 sec microseism from cross-correlations of ambient seismic noise: Geophysical Research Letters, 33, L18310, doi:10.1029/2006GL027010.",
+    "Stehly, L., Campillo, M., and Shapiro, N. M., 2006, A study of the seismic noise from its long-range correlation properties: Journal of Geophysical Research, 111, B10306, doi:10.1029/2005JB004237 (the asymmetry that selects the pairs).",
+]
+
+[[input]]
+name   = "table.rsf"
+count  = "one"
+format = "float"
+doc    = "the pairasym table, n1 = 9, n2 = pairs; named, never stdin"
+
+[[example]]
+title   = "Two one-sided pairs heard from station 0 at 1000 m/s: the source at station 0"
+cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=9 n2=2 nsp=14 k1=2,3,4,5,6,7,9,2,3,4,5,6,7,9 k2=1,1,1,1,1,1,1,2,2,2,2,2,2,2 mag=1,1000,-1,-1,1000,10,1,2,1000,-1,-1,1000,10,1 > table.rsf; {gb}srclocate recs=recs.rsf dx=500 margin=500 vmin=500 vmax=1500 nv=3 bestout=best.rsf table.rsf cost.rsf 2>/dev/null && {gb}window n1=5 < best.rsf | {gb}disfil"
+expect  = "0:             0            0         1000            1            0"
+
+[[example]]
+title   = "The grid step must be said"
+cmd     = "{gb}spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; {gb}spike n1=9 n2=1 > table.rsf; {gb}srclocate recs=recs.rsf vmin=500 vmax=1500 table.rsf cost.rsf"
+expect  = "srclocate: dx= must be given"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = stations, those of the table; must be given"
+
+[[param]]
+name = "dx"
+type = "float"
+default = "none"
+doc  = "the grid step in x, metres; must be given"
+
+[[param]]
+name = "dy"
+type = "float"
+default = "dx"
+doc  = "the grid step in y, metres"
+
+[[param]]
+name = "margin"
+type = "float"
+default = "0"
+doc  = "metres the grid reaches beyond the stations' extent on every side"
+
+[[param]]
+name = "vmin"
+type = "float"
+default = "none"
+doc  = "the slowest velocity scanned, m/s; must be given"
+
+[[param]]
+name = "vmax"
+type = "float"
+default = "none"
+doc  = "the fastest velocity scanned, m/s; must be given"
+
+[[param]]
+name = "nv"
+type = "int"
+default = "17"
+doc  = "velocities scanned, evenly from vmin= to vmax="
+
+[[param]]
+name = "amin"
+type = "float"
+default = "0.5"
+doc  = "a pair is one-sided when its asymmetry is at least this in size"
+
+[[param]]
+name = "smin"
+type = "float"
+default = "3"
+doc  = "the smallest signal-to-noise ratio of a pair fitted"
+
+[[param]]
+name = "nsub"
+type = "int"
+default = "40000"
+doc  = "the most pairs fitted; more are subsampled without replacement"
+
+[[param]]
+name = "seed"
+type = "int"
+default = "1"
+doc  = "the seed of the subsample's generator"
+
+[[param]]
+name = "sign"
+type = "enum"
+choices = ["1", "-1", "both"]
+default = "1"
+doc  = "1 is xcorr's lag convention, energy reaching the master later at positive lag; -1 the opposite; both scans the two"
+
+[[param]]
+name = "refx"
+type = "float"
+default = "off"
+doc  = "x of a reference point, metres, with refy=: its cost and the sign test"
+
+[[param]]
+name = "refy"
+type = "float"
+default = "off"
+doc  = "y of the reference point, metres, with refx="
+
+[[param]]
+name = "vout"
+type = "string"
+doc  = "where to write each node's best velocity times its sign, the map's axes"
+
+[[param]]
+name = "bestout"
+type = "string"
+doc  = "where to write the best fit: float, n1 = 8 (x, y, velocity, sign, cost, diffuse cost, reference cost, pairs fitted)"

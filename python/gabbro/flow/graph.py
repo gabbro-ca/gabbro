@@ -177,6 +177,16 @@ _ENV_PARTS = frozenset(('site-packages', 'dist-packages'))
 ## module rebuilds what it wrote. tests/flow/test_real_tool.py holds
 ## this table to the calls in tools/*/main.c.
 PYTHON_SEAM = {
+    'backproject': 'passive.backproject',
+    'convert':     'io.convert',
+    'graph':       'plot.cli',
+    'grey':        'plot.cli',
+    'in':          'io.info',
+    'pairasym':    'passive.pairasym',
+    'pickdisp':    'passive.pickdisp',
+    'raytomo':     'passive.raytomo',
+    'srclocate':   'passive.srclocate',
+    'wiggle':      'plot.cli',
     'convert':  'io.convert',
     'ddreloc':  'passive.ddreloc',
     'graph':    'plot.cli',
