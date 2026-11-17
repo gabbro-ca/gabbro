@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-16 20:50 MST
+Updated 2026-11-16 21:20 MST
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 (his rulings of 15:49 MST: build the
@@ -222,9 +222,21 @@ this spec, and `tests/tools/parity_location.py` for the source:
   for all forty, the depth range within $3 \times 10^{-5}$ m; the
   double difference within $6.5 \times 10^{-5}$ m, the same forty
   relocated.
-- **L8, real data**: the 7 June 2023 swarm relocated on Wendian or
-  gpu2 by the Kilauea flow, against `catalogue_reloc_C.csv` of the
-  production run: not yet run at full size.
+- **L8, real data.** The fields: eight of the 207 stations (rows 0,
+  1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
+  2026-11-16, two levels, stored every fourth node, against the
+  production fields of `make_tt_c.py` and `make_tt_d.py` (scikit-fmm
+  through `tt_lib`), 901120 stored nodes each. P in Vp 135
+  (`c135_p`): every node within 0.24 ms, 18 to 95 per cent of them
+  equal, 59 updates fell back. S in the phase-only Vs (`p5c_s`, the Vs
+  built by the Kilauea flow's own rule): every node within 3.0 ms, at
+  most 37 nodes of a station over 1 ms, 4118 updates fell back (D3).
+  The positions differ from the production run's by the frame (local
+  here, UTM there), which moves the last bits of the near-field box.
+  Eight fields of $220 \times 512 \times 512$ nodes took 253 s on 8
+  threads, about 250 s a field, as scikit-fmm's 185 s. The
+  relocation of the swarm by the Kilauea flow at full size, against
+  the production catalogue: not yet run.
 
 ## 7. Out of scope, on purpose
 
@@ -253,7 +265,9 @@ Kilauea reports. Each can follow as an option of these tools.
   then to the earliest one-axis time, and stderr counts them. Where
   that happens the fields differ from the source's by milliseconds
   (L7 meets none that changes a stored node; a 25 m cube at `r0=6`
-  had five, 1.2 ms at most).
+  had five, 1.2 ms at most; the Kilauea S fields of L8, 3 ms at most).
+  **Flagged**: worth learning, if the fields are to be the published
+  ones to the bit.
 - **D4, a node without a time.** The source left air below the ground
   and unreached ground at NaN; the tool gives them the field's
   largest time, so no NaN reaches a location.
