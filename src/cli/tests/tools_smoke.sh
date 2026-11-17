@@ -2571,6 +2571,37 @@ else
     printf 'tools_smoke: skipping 3 raytomo checks (python3 with numpy not found)\n' >&2
     skips=$((skips + 3))
 fi
+# ---- ttfield, hypoloc, ddreloc -------------------------------------
+# a station at the surface of 1000 m/s is one second from the node a
+# kilometre below it; five stations put an event planted 500 m down
+# back on its node from a start 170 m off, and two events started 30 m
+# off in opposite directions come back to their depths
+# (docs/specs/earthquake-location-v1.md).
+"$GB"math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > "$WORK/eq_vel.rsf"
+"$GB"spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > "$WORK/eq_sta.rsf"
+check "ttfield gives one second to the node a kilometre below the station" \
+    "   0:             1" \
+    "$("$GB"ttfield stations="$WORK/eq_sta.rsf" "$WORK/eq_vel.rsf" "$WORK/eq_tt.rsf" 2>/dev/null && "$GB"window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 f4=4 n4=1 < "$WORK/eq_tt.rsf" | "$GB"disfil)"
+check "ttfield refuses a missing stations=" "1" \
+    "$("$GB"ttfield "$WORK/eq_vel.rsf" "$WORK/eq_x.rsf" > /dev/null 2>&1; echo $?)"
+if [ -n "$PYNP" ]; then
+"$GB"spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > "$WORK/eq_picks.rsf"
+"$GB"spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > "$WORK/eq_start.rsf"
+check "hypoloc puts the planted event back on its node" \
+    "   0:           500          500          500" \
+    "$("$GB"hypoloc ttp="$WORK/eq_tt.rsf" ground="$WORK/eq_vel.rsf" hypo="$WORK/eq_start.rsf" "$WORK/eq_picks.rsf" "$WORK/eq_abs.rsf" 2>/dev/null && "$GB"window n1=3 < "$WORK/eq_abs.rsf" | "$GB"math result="floor(input+0.5)" | "$GB"disfil)"
+check "hypoloc refuses a missing ttp=" "1" \
+    "$("$GB"hypoloc ground="$WORK/eq_vel.rsf" hypo="$WORK/eq_start.rsf" "$WORK/eq_picks.rsf" "$WORK/eq_x.rsf" > /dev/null 2>&1; echo $?)"
+"$GB"spike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > "$WORK/eq_ddpicks.rsf"
+"$GB"spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > "$WORK/eq_ddstart.rsf"
+check "ddreloc brings two events back to their depths" \
+    "   0:           500          400" \
+    "$("$GB"ddreloc ttp="$WORK/eq_tt.rsf" ground="$WORK/eq_vel.rsf" hypo="$WORK/eq_ddstart.rsf" minlnk=5 mindt=1 "$WORK/eq_ddpicks.rsf" "$WORK/eq_dd.rsf" 2>/dev/null && "$GB"window n1=1 f1=2 < "$WORK/eq_dd.rsf" | "$GB"math result="floor(input+0.5)" | "$GB"disfil)"
+else
+    printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 3))
+fi
+
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
 # without python.

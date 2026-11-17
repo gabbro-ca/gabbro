@@ -477,6 +477,107 @@
    "page": "dd.md"
   },
   {
+   "name": "ddreloc",
+   "binary": "gbddreloc",
+   "summary": "Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one.",
+   "description": "The third step of locating earthquakes in a 3D model\n(docs/specs/earthquake-location-v1.md). The input is hypoloc's picks\ntable, named; ttp=, tts= or vpvs=, ground= and air= are hypoloc's.\nhypo= holds one column per event, n1 at least 4 (x, y, depth in\nmetres, origin shift in seconds): hypoloc's output, from which the\nrelocation starts. Each event is paired with up to maxngh= of its\nnearest neighbours within maxsep= metres that share at least minlnk=\nstation-phase picks, and every shared pick gives a differential time,\nthe difference of the two picks, weighed by one over the root sum of\nsquares of their uncertainties. Each of niter= iterations solves for\nevery event's change of position and origin shift by damped least\nsquares (damp= times the median weight) through the normal\nequations, with four rows of wcon= times the median weight tying the\nmean change of the events in the system to zero, so the cluster stays\nnear where the absolute locations put it: the tie is a weighted row,\nnot an exact constraint, and a larger wcon= holds it harder. The first iterations, below\niterc6=, keep the rows whose residual is at most cut= seconds; then\nTukey's biweight about the median weighted residual, with a cutoff of\nc6= normalised median absolute deviations (floored at madfloor=) until\niterc4= and c4= from there. An event with fewer than mindt= rows of\nweight leaves the system and keeps its absolute position. Steps are\ncapped at maxstep= metres and kept below= metres under the ground, as\nin hypoloc. The equations are solved dense up to densemax= unknowns\n(four an event) and by conjugate gradients above that. Output: float,\nn1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\nweight), one column per event; the header's ddreloc_rms= is the\nweighted rms of the differential times at the last iteration and\nddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.\nRuns in the python package (numpy only), the fields read as a memory\nmap; the output is a named file. Float data only.\n",
+   "params": [
+    {
+     "name": "ttp",
+     "type": "string"
+    },
+    {
+     "name": "tts",
+     "type": "string"
+    },
+    {
+     "name": "vpvs",
+     "type": "float"
+    },
+    {
+     "name": "ground",
+     "type": "string"
+    },
+    {
+     "name": "hypo",
+     "type": "string"
+    },
+    {
+     "name": "maxsep",
+     "type": "float"
+    },
+    {
+     "name": "maxngh",
+     "type": "int"
+    },
+    {
+     "name": "minlnk",
+     "type": "int"
+    },
+    {
+     "name": "niter",
+     "type": "int"
+    },
+    {
+     "name": "cut",
+     "type": "float"
+    },
+    {
+     "name": "iterc6",
+     "type": "int"
+    },
+    {
+     "name": "iterc4",
+     "type": "int"
+    },
+    {
+     "name": "c6",
+     "type": "float"
+    },
+    {
+     "name": "c4",
+     "type": "float"
+    },
+    {
+     "name": "wcon",
+     "type": "float"
+    },
+    {
+     "name": "damp",
+     "type": "float"
+    },
+    {
+     "name": "mindt",
+     "type": "int"
+    },
+    {
+     "name": "densemax",
+     "type": "int"
+    },
+    {
+     "name": "madfloor",
+     "type": "float"
+    },
+    {
+     "name": "below",
+     "type": "float"
+    },
+    {
+     "name": "maxstep",
+     "type": "float"
+    },
+    {
+     "name": "h",
+     "type": "float"
+    },
+    {
+     "name": "air",
+     "type": "float"
+    }
+   ],
+   "page": "ddreloc.md"
+  },
+  {
    "name": "deburst",
    "binary": "gbdeburst",
    "summary": "Bring each trace's envelope, or its spectral magnitude, down to a threshold.",
@@ -944,6 +1045,87 @@
     }
    ],
    "page": "histogram.md"
+  },
+  {
+   "name": "hypoloc",
+   "binary": "gbhypoloc",
+   "summary": "Absolute earthquake locations in 3D travel-time fields, from one start or several.",
+   "description": "The second step of locating earthquakes in a 3D model\n(docs/specs/earthquake-location-v1.md). The input is the picks, named,\nfloat, n1 = 5: the event (its column in hypo=), the station (its index\non axis 4 of the fields), the phase (0 P, 1 S), the travel time in\nseconds from the event's catalogue origin time, and the pick's\nuncertainty in seconds; n2 = picks. ttp= is ttfield's P fields; the S\ntimes come from tts=, the S fields, or are vpvs= times the P times.\nground= is the velocity cube the fields were made from, read for its\nground surface (a node is air when its velocity is not finite or at\nmost air=). hypo= holds one column per event, n1 at least 3 (x, y,\ndepth in metres, the cube's frame), the start of each. Every event is\nlocated at once by weighted Gauss-Newton: the unknowns are the\nposition and an origin-time shift, the times and their gradients are\nread from the fields trilinearly, the gradient by central differences\nof h= metres, and each pick weighs one over its uncertainty. From\niteration rwfrom= on, the weights are Tukey's biweight of each pick's\nweighted residual about its event's median, with a cutoff of biweight=\ntimes the event's normalised median absolute deviation, floored at\nmadfloor=. A step longer than maxstep= metres is shortened to it, a\nstep that would raise the weighted misfit is halved up to five times,\nand no event rises above the ground less below= metres. An event has\nconverged when its full step is shorter than steptol= metres after the\nreweighting has begun; the run stops at maxiter= iterations. With\nzstarts=, a comma list of depths in metres, the whole location is run\nfrom each of those depths at the table's x and y, and from the\ntable's own depths unless catalog=n; each event keeps the start whose\nsolution converged with the lowest median absolute residual of its\npicks (an unconverged one only when none converged), and the depths of\nthe starts within tol= seconds of that residual bound a systematic\ndepth error. Output: float, n1 = 13 (x, y, depth, origin shift in s,\nweighted rms residual in s, median absolute residual in s, picks with\nweight, iterations, converged 1 or 0, held at the ground 1 or 0, the\nstart kept counted from 0 in the order of zstarts= with the table's\ndepths last, the shallowest and the deepest depth of the near-best\nstarts), one column per event; the header's hypoloc_columns= names\nthem. residout= writes each pick's residual at its event's kept\nsolution. Runs in the python package (numpy only), the fields read as\na memory map; the outputs are named files. Float data only.\n",
+   "params": [
+    {
+     "name": "ttp",
+     "type": "string"
+    },
+    {
+     "name": "tts",
+     "type": "string"
+    },
+    {
+     "name": "vpvs",
+     "type": "float"
+    },
+    {
+     "name": "ground",
+     "type": "string"
+    },
+    {
+     "name": "hypo",
+     "type": "string"
+    },
+    {
+     "name": "zstarts",
+     "type": "string"
+    },
+    {
+     "name": "catalog",
+     "type": "bool"
+    },
+    {
+     "name": "tol",
+     "type": "float"
+    },
+    {
+     "name": "maxiter",
+     "type": "int"
+    },
+    {
+     "name": "steptol",
+     "type": "float"
+    },
+    {
+     "name": "rwfrom",
+     "type": "int"
+    },
+    {
+     "name": "biweight",
+     "type": "float"
+    },
+    {
+     "name": "madfloor",
+     "type": "float"
+    },
+    {
+     "name": "below",
+     "type": "float"
+    },
+    {
+     "name": "maxstep",
+     "type": "float"
+    },
+    {
+     "name": "h",
+     "type": "float"
+    },
+    {
+     "name": "air",
+     "type": "float"
+    },
+    {
+     "name": "residout",
+     "type": "string"
+    }
+   ],
+   "page": "hypoloc.md"
   },
   {
    "name": "in",
@@ -2432,6 +2614,63 @@
     }
    ],
    "page": "transp.md"
+  },
+  {
+   "name": "ttfield",
+   "binary": "gbttfield",
+   "summary": "First-arrival travel-time fields from each station through a 3D velocity cube with topography.",
+   "description": "The first step of locating earthquakes in a 3D model\n(docs/specs/earthquake-location-v1.md). The input is a velocity cube\nin m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,\nin metres, every spacing positive. A node is air when its velocity is\nnot finite or at most air= (default 0), and the rest is ground: the\ntopography is the shallowest ground node of each column. stations= is\nfloat, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\nstations. By reciprocity each station is a source: its field is the\nfirst-arrival time from the station to every node, which is the time\nfrom an event at that node to the station. The times are solved by\nfast marching (order=2, the second-order upwind stencil; order=1 the\nfirst) through the ground alone, the air masked. The march starts\nfrom a level of straight-ray times: every ground node within r0 + 2 d\nof the station (d the largest spacing) gets the station-to-node\nlength times the mean slowness of 24 midpoints on that segment, read\ntrilinearly from the slowness with each air node given that of the\nshallowest ground below it, and the level is the earliest such time\non the shell r0 to r0 + d. r0 is r0= node spacings, or the station's\nheight above the ground of its column plus a vertical spacing if that\nis larger. With fine= a spacing in metres, the start is made on two\nlevels, as the Kilauea fields were: a box of that spacing about the\nstation, boxh= fine spacings to each side, boxup= above and boxdown=\nbelow, samples the cube's slowness and ground trilinearly (ground\nwhere the interpolated indicator is at least one half) and is solved\nfrom a start of r0f= fine spacings; the coarse march then starts from\nthe box's isochron at frac= of the earliest time on its sides and\nbottom, the coarse nodes inside it keeping the box's times. Air nodes\nabove the ground take the time of the ground node below plus their\nheight at its slowness, so that the field interpolates smoothly up to\nthe surface; a node without a time otherwise (a column with no ground,\nair below the ground, ground the march cannot reach) takes the field's\nlargest time, and stderr counts them. Output: float, the cube's axes\n1 to 3 sampled every step= nodes, the station on axis 4, seconds.\nThe cube, its slowness, and one set of marcher arrays per thread\n(about 25 bytes a node, more with fine=) are held in memory, with the\noutput; the stations run in parallel, as many at once as mem= allows,\nthe same bytes at any thread count. A station whose column has no\nground, or whose start finds none, refuses the run and is named.\nFloat data only.\n",
+   "params": [
+    {
+     "name": "stations",
+     "type": "string"
+    },
+    {
+     "name": "air",
+     "type": "float"
+    },
+    {
+     "name": "r0",
+     "type": "float"
+    },
+    {
+     "name": "fine",
+     "type": "float"
+    },
+    {
+     "name": "boxh",
+     "type": "int"
+    },
+    {
+     "name": "boxup",
+     "type": "int"
+    },
+    {
+     "name": "boxdown",
+     "type": "int"
+    },
+    {
+     "name": "r0f",
+     "type": "float"
+    },
+    {
+     "name": "frac",
+     "type": "float"
+    },
+    {
+     "name": "order",
+     "type": "int"
+    },
+    {
+     "name": "step",
+     "type": "int"
+    },
+    {
+     "name": "mem",
+     "type": "float"
+    }
+   ],
+   "page": "ttfield.md"
   },
   {
    "name": "velan",
