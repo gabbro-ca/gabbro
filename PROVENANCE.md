@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-16 20:48 MST
+Updated 2026-11-16 21:40 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -836,4 +836,73 @@ have their line here too.
 - consulted: 2026-11-16
 - by:        aaronjgirard, through an agentic session
 - what:      nothing external beyond the entries above.
+- copied?:   no.
+
+## The SPECFEM2D bridge (2026-11-16)
+
+### python/gabbro/bridge/specfem2d.py, tests/bridge/test_specfem2d.py, tests/bridge/example_specfem2d.py, third_party/m8r_specfem2d/, docs/specs/specfem2d-bridge-v1.md
+- source:    Ahmed M. Ahmed's `m8r_specfem2d` (CWP_CTEAM `826b28a`,
+             Apache-2.0, Copyright 2026 Ahmed Ahmed: the licence at
+             `173af88`, pull request 6, commit `9774ab6`, and the
+             NOTICE at `826b28a`, pull request 7), its author's own
+             code, verdict A in `docs/design/cwp-cteam-audit.md`:
+             `m8r/sem_deck.py`, `sem_io.py`, `rsf_model.py`,
+             `mfd_inputs.py`, `Mspecfem2d.py`, `Msem2rsf.py`, `rsf_io.py`
+             (for its interface only), `selftest.py`,
+             `example/make_example.py`, `README.md`, and one grep of
+             `example/SConstruct` for the example's parameters; the
+             record is `third_party/m8r_specfem2d/MANIFEST.toml`. Not
+             opened: `oracle/fs_flat/Par_file` and `SOURCE`
+             (SPECFEM2D's text, verdict C). SPECFEM2D 8.1.0
+             (`github.com/SPECFEM/specfem2d`, `abf3196`, GPL-3.0),
+             cloned and built serially with gfortran in a folder
+             outside this repository and run as a black box: the key
+             names and values of its stock `DATA/Par_file` and
+             `DATA/SOURCE` (by a grep of the key lines, to check that
+             every key the bridge sets is there, and that `nrec` is
+             held once per receiver set), those two files passed as
+             the templates at run time, and the solver's binary
+             seismograms and logs, program output (CLEANROOM.md
+             sect. 2). Komatitsch and Tromp (1999), Thomsen (1986) and
+             Bond (1943), as `docs/specs/specfem2d-bridge-v1.md` cites
+             them, from training knowledge of the papers.
+- consulted: 2026-11-16
+- by:        Ahmed M. Ahmed, through an agentic session at his
+             instruction
+- what:      the deck builder (the box, the pad and its anisotropy
+             taper, the C-PML slab, the mesher's curves, the material
+             and region rows, the tomography file and its fill, the
+             Courant step and the output sampling, `USER_T0`), the
+             resolution and cost guard and its limits, the model,
+             point and wavelet readers (the axis rule, the units, the
+             plausibility check), the stiffness helpers, the output
+             reader (the binary and ASCII seismograms, the solver's
+             `t0`, `vz` flipped) and the gather layouts, and the
+             selftest's checks; ported onto `gabbro.io.rsf` and the
+             SPECFEM3D bridge's template patching. Changed: the
+             user's templates replace the `oracle/` decks, so the keys
+             the decks fixed are set (`NPROC`, `MODEL`, `NSOURCES`,
+             `P_SV`, `SIMULATION_TYPE`, `initialfield`,
+             `read_external_mesh`), `nrec` is not, the three
+             electromagnetic keys are not added, and `run.sh` gives
+             way to `run_deck`; `SPECFEM2D_BIN` names the
+             installation.
+- copied?:   yes, under Apache-2.0: the package's logic and its
+             messages, re-expressed on gabbro's I/O; its LICENSE and
+             NOTICE verbatim in `third_party/m8r_specfem2d/`, its
+             NOTICE also in `NOTICE`. No SPECFEM2D text: the
+             headers read
+             `Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml`.
+
+### tests/bridge/data/sf2d_templates/, tests/bridge/data/sf2d_run/, tests/bridge/data/make_sf2d_run.py
+- source:    `sf2d_templates/` written for the suite from the key
+             names the bridge sets (no installation's template text);
+             `sf2d_run/` written by `make_sf2d_run.py` from a run of
+             SPECFEM2D 8.1.0 (above) on the suite's own geometry: the
+             solver's binary seismograms (program output), `STATIONS`
+             as the bridge wrote it, and the `Par_file` and `SOURCE`
+             reduced to the key and value lines the import reads.
+- consulted: 2026-11-16
+- by:        Ahmed M. Ahmed, through an agentic session
+- what:      nothing external beyond the entry above.
 - copied?:   no.
