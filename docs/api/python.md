@@ -19,11 +19,31 @@ files needs only NumPy; the plotting functions need matplotlib.
     options:
       members: [open, write, SuFile]
 
+## SAC files
+
+::: gabbro.io.sac
+    options:
+      members: [read, write, SacTrace, SacError]
+
 ## The chunked store
 
 ::: gabbro.io.zarr_store
     options:
       members: [open, create, ChunkStore, ChunkWriter]
+
+## Bridges to SPECFEM3D and MTUQ
+
+::: gabbro.bridge.specfem3d
+    options:
+      members: [Install, Frame, Mesh, Settings, write_deck, check_deck, write_source, run_mesher, run_solver, import_position, Specfem3dError]
+
+::: gabbro.bridge.mtuq
+    options:
+      members: [export_greens, Driver, import_posterior, MtuqError]
+
+::: gabbro.bridge.geodesy
+    options:
+      members: [inverse, utm]
 
 ## Flows
 

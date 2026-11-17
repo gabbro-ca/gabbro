@@ -52,8 +52,9 @@ SPDX-License-Identifier = "Apache-2.0"
 
 ## project files with no room for a header: the legal notice, the
 ## citation metadata, the ci workflows, the ignore list, the module
-## template, a spike's log, and the golden baselines gbin recorded
-## from the synthetic corpus.
+## template, a spike's log, the golden baselines gbin recorded
+## from the synthetic corpus, and the bridge suite's stored tiny run
+## and stand-in templates (tests/bridge/data, written for the suite).
 [[annotations]]
 path = [
     "AUTHORS",
@@ -75,6 +76,8 @@ path = [
     "tests/io/dascore/*.rsf",
     "tests/io/dascore/*.rsf@",
     "tests/io/dascore/MANIFEST.json",
+    "tests/bridge/data/tiny_run/**",
+    "tests/bridge/data/templates/*",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"

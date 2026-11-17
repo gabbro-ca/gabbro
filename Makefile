@@ -193,7 +193,7 @@ CLI_OBJ  = $(CLI_SRC:%.c=$(BUILD)/%.o)
 CLI_BIN  = $(BUILD)/$(CLI_PREFIX)
 CLI_LINK = $(TOOL_NAMES:%=$(BUILD)/$(CLI_PREFIX)%)
 
-.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy interchange plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
+.PHONY: all test check asan coverage ompcheck corpus tools install crosscheck properties segy bridge interchange plot golden realtool reference fixtures reviews wrappers device examples exampleflows checkdocs checkcite manual headers checkheaders checklink checkvendor benchfft scenarios adversarial flowcli flowpipe flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials site checksite clean
 
 all: $(LIB) $(TEST_BIN) $(CLI_TEST_BIN) $(CORPUS_BIN) $(BENCH_BIN) tools
 
@@ -249,7 +249,7 @@ test: all
 ## suites needing numpy (reference, golden, segy, plot, properties)
 ## say so and skip out loud when it is absent.
 check: test reference fixtures wrappers device examples properties crosscheck \
-       golden plot segy interchange reviews scenarios realtool adversarial flowcli flowpipe \
+       golden plot segy bridge interchange reviews scenarios realtool adversarial flowcli flowpipe \
        flowres flowslurm flowmap flowrecover flowrepro flowbench tutorials \
        exampleflows checkcite
 	@echo "check: every suite passed"
@@ -325,6 +325,14 @@ segy:
 	@$(PYTHON) -B tests/io/test_su.py
 	@$(PYTHON) -B tests/io/test_convert.py
 	@$(PYTHON) -B tests/io/test_zarr.py
+
+## the SPECFEM3D and MTUQ bridges and the SAC format of
+## docs/specs/specfem3d-bridge-v1.md and sac-v1.md, against closed
+## forms and hand-built fixtures, neither program installed. needs
+## numpy. SPECFEM_BIN adds a real run and GB_SF3D_PARITY the parity
+## case; without them those legs say they are skipped.
+bridge:
+	@$(PYTHON) -B tests/bridge/test_bridge.py
 
 ## the interchange conventions of docs/specs/rsf-v1.md (epoch<i>,
 ## coord<i>) and the rsf files DASCore wrote (tests/io/dascore), read
