@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `173c746` (2026-11-17) data-vector spec: D1 to D7 ruled; the tool is general, the Kilauea choices are parameters and inputs
 - `b3404f6` (2026-11-17) spec: the data vector of the joint inversion (datavec), proposed
 - `55bf94b` (2026-11-17) ci on pull requests into any branch; maintaining: no Update branch button
 - `0b9cd20` (2026-11-17) bridge tests: the stand-ins get the runner's environment, less SPECFEM
