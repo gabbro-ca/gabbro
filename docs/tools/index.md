@@ -29,6 +29,7 @@
 | [gbdispersion](dispersion.md) | A gather to a frequency by phase-velocity panel, the phase-shift transform. |
 | [gbdix](dix.md) | Interval velocity from rms velocity, and back. |
 | [gbeikonal](eikonal.md) | Phase and group velocity maps by eikonal tomography of a correlation volume. |
+| [gbelevslice](elevslice.md) | A column model hung from its surface, read at elevations. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
@@ -45,9 +46,12 @@
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
+| [gbmembrane](membrane.md) | Green's functions of the 2D membrane wave equation on local phase-velocity maps. |
 | [gbmutter](mutter.md) | Mute above or below a linear time-offset line. |
 | [gbnmo](nmo.md) | Normal moveout correction of a CMP gather. |
 | [gbnoise](noise.md) | Add random noise, or replace the data with it. |
+| [gbnoisecorr](noisecorr.md) | The correlation volume of a synthetic noise field from membrane Green's functions. |
+| [gbnoisesrc](noisesrc.md) | The sources of a synthetic noise field: an annulus per seed and a local source. |
 | [gboffgather](offgather.md) | Correlations from master-indexed to receiver-indexed common-offset gathers, with fold. |
 | [gbpad](pad.md) | Pad a hypercube with zeros. |
 | [gbpairasym](pairasym.md) | Causal against acausal energy, peak lag and apparent velocity of every station pair. |
@@ -59,6 +63,7 @@
 | [gbpwsmooth](pwsmooth.md) | Triangle smoothing along the local dip. |
 | [gbquantile](quantile.md) | Percentiles of the whole input, one value per request. |
 | [gbraytomo](raytomo.md) | Straight-ray phase-velocity tomography on a grid, one inversion per frequency. |
+| [gbrecovery](recovery.md) | The anomaly of a recovered field in disks against a ring, and the share of the true anomaly it holds. |
 | [gbresamp](resamp.md) | Resample axis 1 onto a new grid by linear interpolation. |
 | [gbreverse](reverse.md) | Reverse one or more axes. |
 | [gbrotate](rotate.md) | Rotate axes cyclically. |
@@ -76,6 +81,7 @@
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
 | [gbvelan](velan.md) | Semblance velocity analysis of a CMP gather. |
+| [gbvelbody](velbody.md) | A gridded velocity field edited inside a disk: the true models of a recovery test. |
 | [gbwavelet](wavelet.md) | Generate a Ricker or Ormsby wavelet trace. |
 | [gbwiggle](wiggle.md) | Draw a hypercube as wiggle traces. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |

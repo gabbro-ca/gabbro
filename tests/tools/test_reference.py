@@ -6256,6 +6256,407 @@ def test_eikonal(build, work):
         check(f'eikonal E5 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
 
 
+
+## ---- noisesrc, membrane, noisecorr, velbody, elevslice, recovery ---
+## docs/specs/noise-synthetics-v1.md sect. 8: known answers (the free
+## field, a diffuse field's J0, a planted source located) and numpy
+## evaluations of sect. 3 to 7.
+
+def ns_write(path, arr, axes, dtype='float32'):
+    '''an rsf file from a numpy array, axes as rsf.Axis arguments.'''
+    with rsf.create(path, [rsf.Axis(*a) for a in axes], dtype=dtype, pack=True) as w:
+        w.array[:] = np.asarray(arr).astype(dtype).reshape(w.array.shape)
+
+
+def ns_table(path, xy, group=None):
+    '''a station or source table, n1 = 2 or 3.'''
+    xy = np.asarray(xy, float)
+    if group is not None:
+        xy = np.column_stack([xy, group])
+    ns_write(path, xy, [(xy.shape[1], 1.0, 0.0), (xy.shape[0], 1.0, 0.0)])
+
+
+def ns_uniform(path, c, freqs, n=3, d=1000.0, o=-1000.0):
+    '''a uniform phase-velocity volume [x, y, f].'''
+    f = np.asarray(freqs, float)
+    ns_write(path, np.full((len(f), n, n), c),
+             [(n, d, o, 'x', 'm'), (n, d, o, 'y', 'm'),
+              (len(f), f[1] - f[0] if len(f) > 1 else 1.0, f[0], 'Frequency', 'Hz')])
+
+
+def ns_hankel_far(k, r):
+    '''(i/4) H0(1)(k r) in the far field, numpy only.'''
+    return 0.25j * np.sqrt(2.0 / (np.pi * k * r)) * np.exp(1j * (k * r - np.pi / 4.0))
+
+
+def ns_coherency_ref(G, pw, E=None):
+    '''sect. 5 by einsum: S_mr = sum_ss' sqrt(p_s p_s') conj(G_ms) M_ss' G_rs'.'''
+    sq = np.sqrt(pw)
+    M  = np.eye(len(pw)) if E is None else np.eye(len(pw)) + E
+    S  = np.einsum('ms,s,st,t,rt->mr', np.conj(G), sq, M, sq, G)
+    d  = np.real(np.diag(S))
+    return S / np.sqrt(np.outer(d, d) + 1e-12)
+
+
+def test_noisesrc(build, work):
+    out = work / 'ns_src.rsf'
+    p = run(build, 'noisesrc', 'x0=-410', 'y0=1658', 'r1=8000', 'r2=15000', 'nsrc=300',
+            'seeds=2,5', 'xloc=10', 'yloc=20', out=out)
+    check('noisesrc runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    tab = read_output(out).reshape(-1, 3)
+    ref = []
+    for s in (2, 5):
+        g = np.random.default_rng(1000 + s)
+        r = np.sqrt(g.uniform(8000.0 ** 2, 15000.0 ** 2, 300))
+        a = g.uniform(0.0, 2.0 * np.pi, 300)
+        ref.append(np.column_stack([-410 + r * np.cos(a), 1658 + r * np.sin(a), np.full(300, s)]))
+    ref = np.vstack(ref + [[[10.0, 20.0, 0.0]]])
+    check('noisesrc equals numpy\'s draw, radius then azimuth per seed, the local source last',
+          np.allclose(tab, ref.astype('=f4'), rtol=1e-6, atol=1e-3), f'{np.abs(tab - ref).max()}')
+    rr = np.hypot(tab[:-1, 0] + 410, tab[:-1, 1] - 1658)
+    check('noisesrc keeps every source on the annulus', rr.min() >= 8000 - 0.01 and rr.max() <= 15000 + 0.01,
+          f'{rr.min()} {rr.max()}')
+    p = run(build, 'noisesrc', 'x0=-410', 'y0=1658', 'r1=8000', 'r2=15000', 'nsrc=300', 'seeds=5',
+            out=work / 'ns_src5.rsf')
+    t5 = read_output(work / 'ns_src5.rsf').reshape(-1, 3) if p.returncode == 0 else None
+    check('noisesrc draws a seed\'s sources alike whatever other seeds are asked',
+          t5 is not None and np.array_equal(t5, tab[300:600]), p.stderr)
+    p = run(build, 'noisesrc', 'x0=0', 'y0=0', 'r1=5', 'r2=5', out=work / 'ns_bad.rsf')
+    check('noisesrc refuses r1 >= r2', p.returncode != 0 and 'r1 < r2' in p.stderr, p.stderr)
+    p = run(build, 'noisesrc', 'x0=0', 'y0=0', 'r1=0', 'r2=5', 'seeds=0', out=work / 'ns_bad.rsf')
+    check('noisesrc refuses seed 0, the local source\'s group', p.returncode != 0, p.stderr)
+
+
+def test_membrane(build, work):
+    try:
+        from scipy.special import hankel1
+    except ImportError:
+        skip('membrane', 'scipy not importable; the tool needs it and refuses without it')
+        return
+    ## M1, the free field: a uniform map, (i/4) H0(1)(k r) along four
+    ## azimuths of two stations, 2 to 7 km, at 0.4 and 0.5 Hz
+    c, fr = 1000.0, [0.4, 0.5]
+    sta   = np.array([[0.0, 0.0], [3000.0, 1000.0]])
+    rr    = np.arange(2000.0, 7000.1, 250.0)
+    tg, lab = [], []
+    for i, (x, y) in enumerate(sta):
+        for a in np.arange(4) * np.pi / 2.0 + 0.3:
+            for r in rr:
+                tg.append([x + r * np.cos(a), y + r * np.sin(a)])
+                lab.append((i, a, r))
+    ns_uniform(work / 'mb_c.rsf', c, fr)
+    ns_table(work / 'mb_recs.rsf', sta)
+    ns_table(work / 'mb_tg.rsf', tg, np.zeros(len(tg)))
+    out = work / 'mb_g.rsf'
+    p = run(build, 'membrane', f'recs={work / "mb_recs.rsf"}', f'srcs={work / "mb_tg.rsf"}',
+            work / 'mb_c.rsf', out)
+    check('membrane M1 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    G   = read_output(out).reshape(len(fr), len(tg), len(sta))
+    lab = np.array(lab)
+    dv_worst, amp = 0.0, []
+    for k, f in enumerate(fr):
+        kk = 2.0 * np.pi * f / c
+        for i in range(len(sta)):
+            for a in np.unique(lab[:, 1]):
+                sel = (lab[:, 0] == i) & (lab[:, 1] == a)
+                gs  = G[k, sel, i]
+                gt  = 0.25j * hankel1(0, kk * lab[sel, 2])
+                ph  = np.unwrap(np.angle(gs / gt))
+                dv_worst = max(dv_worst, abs(np.polyfit(lab[sel, 2], ph, 1)[0] / kk))
+                amp.extend(np.abs(gs / gt))
+    check('membrane M1 the apparent phase velocity is within 0.5 per cent of c over 2 to 7 km',
+          dv_worst <= 0.005, f'{dv_worst}')
+    check('membrane M1 the amplitude is within 5 per cent of (i/4) H0(1)(kr)',
+          0.95 <= min(amp) and max(amp) <= 1.05, f'{min(amp)} {max(amp)}')
+    ## M2, reciprocity: stations as targets, G is symmetric
+    pts = np.array([[0.0, 0.0], [2500.0, 400.0], [-1200.0, 3100.0], [4000.0, -2600.0]])
+    ns_table(work / 'mb_pts.rsf', pts)
+    ns_table(work / 'mb_ptg.rsf', pts, np.zeros(len(pts)))
+    vol = np.full((1, 4, 4), 1000.0)
+    vol[0, 1:3, 1:3] = 700.0
+    ns_write(work / 'mb_c2.rsf', vol, [(4, 2000.0, -3000.0), (4, 2000.0, -3000.0), (1, 1.0, 0.5)])
+    p = run(build, 'membrane', f'recs={work / "mb_pts.rsf"}', f'srcs={work / "mb_ptg.rsf"}',
+            work / 'mb_c2.rsf', work / 'mb_g2.rsf')
+    G2 = read_output(work / 'mb_g2.rsf').reshape(len(pts), len(pts)) if p.returncode == 0 else None
+    check('membrane M2 G(a, b) = G(b, a) in a medium with a slow block',
+          G2 is not None and np.abs(G2 - G2.T).max() <= 1e-4 * np.abs(G2).max(), p.stderr)
+    ## gates
+    p = run(build, 'membrane', f'recs={work / "mb_recs.rsf"}', f'srcs={work / "mb_tg.rsf"}', 'half=10',
+            work / 'mb_c.rsf', work / 'mb_bad.rsf')
+    check('membrane refuses a grid that leaves a target out',
+          p.returncode != 0 and 'outside the grid' in p.stderr, p.stderr)
+    ns_write(work / 'mb_zero.rsf', np.zeros((1, 3, 3)), [(3, 1000.0, -1000.0), (3, 1000.0, -1000.0), (1, 1.0, 0.5)])
+    p = run(build, 'membrane', f'recs={work / "mb_recs.rsf"}', f'srcs={work / "mb_tg.rsf"}',
+            work / 'mb_zero.rsf', work / 'mb_bad.rsf')
+    check('membrane refuses a map of zeros', p.returncode != 0 and 'no modelled cell' in p.stderr, p.stderr)
+
+
+def test_noisecorr(build, work):
+    c, df = 1000.0, 0.025
+    f     = 0.2 + df * np.arange(33)
+    k     = 2.0 * np.pi * f / c
+    sta   = np.array([[0.0, 0.0], [2000.0, 0.0], [0.0, 5000.0], [7000.0, 7000.0]])
+    ns    = 720
+    th    = 2.0 * np.pi * np.arange(ns) / ns
+    src   = np.column_stack([3500 + 60000 * np.cos(th), 3500 + 60000 * np.sin(th)])
+    dist  = np.hypot(src[:, None, 0] - sta[None, :, 0], src[:, None, 1] - sta[None, :, 1])
+    G     = np.stack([ns_hankel_far(kk, dist) for kk in k])           # [f, src, sta]
+    ns_write(work / 'nc_g.rsf', G, [(len(sta), 1.0, 0.0), (ns, 1.0, 0.0), (len(f), df, f[0])],
+             dtype='complex64')
+    ns_table(work / 'nc_src.rsf', src, np.ones(ns))
+    out = work / 'nc_c.rsf'
+    p = run(build, 'noisecorr', f'srcs={work / "nc_src.rsf"}', 'ntaper=2', 'maxlag=20', 'dt=0.1',
+            work / 'nc_g.rsf', out)
+    check('noisecorr N1 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    vol = read_output(out).reshape(len(sta), len(sta), -1)
+    lag = -20.0 + 0.1 * np.arange(vol.shape[-1])
+    w   = np.ones(len(f))
+    w[:2] = 0.5 * (1.0 - np.cos(np.pi * (np.arange(2) + 0.5) / 2))
+    w[-2:] = w[:2][::-1]
+    ## N1, a diffuse field: the coherency of a ring of sources about the
+    ## array is J0(k d), so the lags are those of J0 summed the same way
+    worst = 1.0
+    for m in range(len(sta)):
+        for r in range(len(sta)):
+            d   = np.hypot(*(sta[m] - sta[r]))
+            ref = (2.0 * df * w[:, None] * j0_ref(k * d)[:, None]
+                   * np.cos(2.0 * np.pi * f[:, None] * lag[None, :])).sum(0)
+            cc  = np.dot(vol[m, r], ref) / np.sqrt(np.dot(ref, ref) * np.dot(vol[m, r], vol[m, r]))
+            worst = min(worst, cc)
+    check('noisecorr N1 a ring of sources gives the J0 correlation of a diffuse field, '
+          'every pair correlating above 0.99', worst > 0.99, f'{worst}')
+    ## N2, the formula: an independent einsum of sect. 5 with the stack's
+    ## cross terms and a local source, summed to lags
+    rng  = np.random.default_rng(3)
+    Gr   = (rng.standard_normal((6, 9, 4)) + 1j * rng.standard_normal((6, 9, 4))).astype(np.complex64)
+    fr   = 0.4 + 0.1 * np.arange(6)
+    grp  = np.array([1, 1, 2, 1, 2, 1, 1, 2, 0])
+    ns_write(work / 'nc_gr.rsf', Gr, [(4, 1.0, 0.0), (9, 1.0, 0.0), (6, 0.1, 0.4)], dtype='complex64')
+    ns_table(work / 'nc_srcr.rsf', np.zeros((9, 2)), grp)
+    p = run(build, 'noisecorr', f'srcs={work / "nc_srcr.rsf"}', 'seed=1', 'pow1=0.2', 'pow2=0.6', 'f1=0.5',
+            'f2=0.8', 'nstack=50', 'ntaper=1', 'maxlag=4', 'dt=0.5', work / 'nc_gr.rsf', work / 'nc_cr.rsf')
+    check('noisecorr N2 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got  = read_output(work / 'nc_cr.rsf').reshape(4, 4, -1)
+    lag  = -4.0 + 0.5 * np.arange(got.shape[-1])
+    use  = np.array([0, 1, 3, 5, 6, 8])
+    wt   = np.ones(6)
+    wt[0] = wt[-1] = 0.5
+    ref  = np.zeros_like(got, dtype=float)
+    for kf in range(6):
+        ploc = np.interp(fr[kf], [0.5, 0.8], [0.2, 0.6])
+        pw   = np.array([0.2] * 5 + [ploc])
+        g    = np.random.default_rng((2001, kf))
+        E    = (g.standard_normal((6, 6)) + 1j * g.standard_normal((6, 6))) / np.sqrt(100.0)
+        E    = np.triu(E, 1)
+        E    = E + E.conj().T
+        coh  = ns_coherency_ref(Gr[kf][use].astype(complex).T, pw, E)
+        ref += 2.0 * 0.1 * wt[kf] * np.real(coh[:, :, None] * np.exp(2j * np.pi * fr[kf] * lag))
+    check('noisecorr N2 equals an einsum of sect. 5 summed to lags', np.allclose(got, ref, rtol=1e-5, atol=1e-6),
+          f'{np.abs(got - ref).max()}')
+    ## N3, a planted source: the annulus silenced, every pair's peak at
+    ## (|s - m| - |s - r|) / c, and a grid search on the peaks finds it
+    st  = np.array([[x, y] for x in (-3000.0, 0.0, 3000.0) for y in (-3000.0, 0.0, 3000.0)])
+    s0  = np.array([1200.0, -700.0])
+    ds  = np.hypot(*(st - s0).T)
+    da  = np.hypot(*(st - [0.0, 40000.0]).T)
+    G3  = np.stack([np.column_stack([ns_hankel_far(kk, da), ns_hankel_far(kk, ds)]).T for kk in k])
+    ns_write(work / 'nc_g3.rsf', G3, [(len(st), 1.0, 0.0), (2, 1.0, 0.0), (len(f), df, f[0])], dtype='complex64')
+    ns_table(work / 'nc_src3.rsf', [[0.0, 40000.0], s0], [1, 0])
+    p = run(build, 'noisecorr', f'srcs={work / "nc_src3.rsf"}', 'pow1=1e6', 'maxlag=20', 'dt=0.05',
+            work / 'nc_g3.rsf', work / 'nc_c3.rsf')
+    check('noisecorr N3 runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    v3  = read_output(work / 'nc_c3.rsf').reshape(len(st), len(st), -1)
+    lag = -20.0 + 0.05 * np.arange(v3.shape[-1])
+    im, ir = np.triu_indices(len(st), 1)
+    tpk = lag[np.argmax(v3[im, ir], axis=1)]
+    tru = (ds[im] - ds[ir]) / c
+    check('noisecorr N3 every pair peaks at (|s - m| - |s - r|) / c within a lag step',
+          np.abs(tpk - tru).max() <= 0.05 + 1e-9, f'{np.abs(tpk - tru).max()}')
+    gx = np.arange(-4000.0, 4001.0, 100.0)
+    best, bxy = np.inf, None
+    for x0 in gx:
+        for y0 in gx:
+            dd = np.hypot(x0 - st[:, 0], y0 - st[:, 1])
+            cost = np.median(np.abs(tpk - (dd[im] - dd[ir]) / c))
+            if cost < best:
+                best, bxy = cost, (x0, y0)
+    check('noisecorr N3 the planted source is located from the peaks within 100 m',
+          np.hypot(bxy[0] - s0[0], bxy[1] - s0[1]) <= 100.0, f'{bxy}')
+    ## gates
+    p = run(build, 'noisecorr', f'srcs={work / "nc_src3.rsf"}', 'seed=4', work / 'nc_g3.rsf', work / 'nc_bad.rsf')
+    check('noisecorr refuses a seed srcs= does not hold', p.returncode != 0 and 'no source of seed 4' in p.stderr,
+          p.stderr)
+    p = run(build, 'noisecorr', f'srcs={work / "nc_src.rsf"}', 'pow1=0.1', work / 'nc_g.rsf', work / 'nc_bad.rsf')
+    check('noisecorr refuses a local power without the local source',
+          p.returncode != 0 and 'needs the local source' in p.stderr, p.stderr)
+
+
+def ns_field(seed, shape=(4, 6, 7), holes=True):
+    '''a positive random field with unmodelled cells.'''
+    g = np.random.default_rng(seed)
+    v = 1000.0 + 500.0 * g.uniform(size=shape)
+    if holes:
+        v[:, 0, 0] = 0.0
+        v[1, 2, 3] = 0.0
+    return v
+
+
+def ns_axes(shape, d3=1.0, o3=0.0):
+    return [(shape[2], 100.0, -300.0, 'x', 'm'), (shape[1], 100.0, -250.0, 'y', 'm'), (shape[0], d3, o3)]
+
+
+def test_velbody(build, work):
+    v  = ns_field(11)
+    ax = ns_axes(v.shape)
+    ns_write(work / 'vb_v.rsf', v, ax)
+    x  = -300.0 + 100.0 * np.arange(v.shape[2])
+    y  = -250.0 + 100.0 * np.arange(v.shape[1])
+    r  = np.hypot(x[None, :] - 20.0, y[:, None] + 30.0)
+    ## null
+    p = run(build, 'velbody', 'op=null', 'x0=20', 'y0=-30', 'rad=150', 'r1=200', 'r2=320', work / 'vb_v.rsf',
+            work / 'vb_n.rsf')
+    check('velbody null runs', p.returncode == 0, p.stderr)
+    ref = v.copy()
+    for k in range(v.shape[0]):
+        ok   = v[k] > 0
+        ring = ok & (r > 200) & (r <= 320)
+        disk = ok & (r <= 150)
+        ref[k][disk] = np.exp(np.log(v[k][ring]).mean())
+    got = read_output(work / 'vb_n.rsf').reshape(v.shape) if p.returncode == 0 else None
+    check('velbody null sets the disk to the ring\'s geometric mean, slice by slice, holes kept',
+          got is not None and np.allclose(got, ref.astype('=f4'), rtol=1e-6), p.stderr)
+    ## scale on axis 3, then on a coordinate volume
+    p = run(build, 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=250', 'fac=0.8', 'amin=1', 'amax=2',
+            work / 'vb_v.rsf', work / 'vb_s.rsf')
+    ref = v.copy()
+    ref[1:3][:, r <= 250] *= 0.8
+    ref[v <= 0] = v[v <= 0]
+    got = read_output(work / 'vb_s.rsf').reshape(v.shape) if p.returncode == 0 else None
+    check('velbody scale multiplies the disk over slices 1 to 2', got is not None
+          and np.allclose(got, ref.astype('=f4'), rtol=1e-6), p.stderr)
+    cz = np.random.default_rng(4).uniform(-1000, 1000, v.shape)
+    ns_write(work / 'vb_cz.rsf', cz, ax)
+    p = run(build, 'velbody', 'op=scale', 'x0=20', 'y0=-30', 'rad=250', 'fac=1.2', 'amin=-500', 'amax=0',
+            f'coord={work / "vb_cz.rsf"}', work / 'vb_v.rsf', work / 'vb_c.rsf')
+    sel = (v > 0) & (r <= 250)[None] & (cz.astype('=f4') >= -500) & (cz.astype('=f4') <= 0)
+    ref = np.where(sel, v * 1.2, v)
+    got = read_output(work / 'vb_c.rsf').reshape(v.shape) if p.returncode == 0 else None
+    check('velbody scale tests the coordinate of coord= when given', got is not None
+          and np.allclose(got, ref.astype('=f4'), rtol=1e-6), p.stderr)
+    ## column
+    ns_write(work / 'vb_col.rsf', [1.0, 2.0, 3.0, 4.0], [(4, 1.0, 0.0)])
+    p = run(build, 'velbody', 'op=column', f'col={work / "vb_col.rsf"}', work / 'vb_v.rsf', work / 'vb_k.rsf')
+    ref = np.where(v > 0, np.arange(1.0, 5.0)[:, None, None], v)
+    got = read_output(work / 'vb_k.rsf').reshape(v.shape) if p.returncode == 0 else None
+    check('velbody column sets every held cell of slice k to col[k]', got is not None
+          and np.array_equal(got, ref.astype('=f4')), p.stderr)
+    p = run(build, 'velbody', 'op=null', 'x0=20', 'y0=-30', 'rad=150', 'r1=5000', 'r2=6000', work / 'vb_v.rsf',
+            work / 'vb_bad.rsf')
+    check('velbody refuses an empty ring', p.returncode != 0 and 'no cell holds a value' in p.stderr, p.stderr)
+
+
+def test_elevslice(build, work):
+    g  = np.random.default_rng(21)
+    sh = (5, 4, 3)
+    v  = ns_field(22, sh, holes=False)
+    th = g.uniform(50.0, 300.0, sh)
+    zs = g.uniform(-100.0, 400.0, sh[1:])
+    ax = ns_axes(sh)
+    ns_write(work / 'es_v.rsf', v, ax)
+    ns_write(work / 'es_th.rsf', th, ax)
+    ns_write(work / 'es_zs.rsf', zs[None], ns_axes((1,) + sh[1:]))
+    at = [300.0, 0.0, -300.0, -800.0, -2000.0]
+    p = run(build, 'elevslice', f'th={work / "es_th.rsf"}', f'zs={work / "es_zs.rsf"}',
+            'at=' + ','.join(f'{z:g}' for z in at), work / 'es_v.rsf', work / 'es_s.rsf')
+    check('elevslice runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(work / 'es_s.rsf').reshape(len(at), sh[1], sh[2])
+    th32, zs32 = th.astype('=f4').astype(float), zs.astype('=f4').astype(float)
+    ref = np.zeros_like(got)
+    for j, z in enumerate(at):
+        for iy in range(sh[1]):
+            for ix in range(sh[2]):
+                d = zs32[iy, ix] - z
+                if d < 0:
+                    continue
+                top = 0.0
+                for kk in range(sh[0]):
+                    if kk == sh[0] - 1 or d < top + th32[kk, iy, ix]:
+                        ref[j, iy, ix] = v[kk, iy, ix]
+                        break
+                    top += th32[kk, iy, ix]
+    check('elevslice reads each column\'s layer at zs - z, zero above the surface',
+          np.allclose(got, ref.astype('=f4'), rtol=1e-6), f'{np.abs(got - ref).max()}')
+
+
+def test_recovery(build, work):
+    sh  = (6, 9, 10)
+    rec = ns_field(31, sh)
+    r0  = ns_field(33, sh)
+    ax  = ns_axes(sh, 0.1, 0.4)
+    ns_write(work / 'rc_rec.rsf', rec, ax)
+    ns_write(work / 'rc_r0.rsf', r0, ax)
+    ## the reference on a finer axis 3, read at the input's by linear ln v
+    f3  = 0.35 + 0.05 * np.arange(13)
+    reff = ns_field(34, (13,) + sh[1:])
+    ns_write(work / 'rc_ref.rsf', reff, ns_axes(reff.shape, 0.05, 0.35))
+    zones = dict(xz=[0.0, 250.0], yz=[0.0, 100.0], rz=[160.0, 120.0])
+    args = [f'{k}=' + ','.join(f'{v:g}' for v in vals) for k, vals in zones.items()]
+    args += ['xr=0', 'yr=0', 'r1=200', 'r2=400', 'amin=0.01']
+    p = run(build, 'recovery', f'ref={work / "rc_ref.rsf"}', f'rec0={work / "rc_r0.rsf"}', *args,
+            work / 'rc_rec.rsf', work / 'rc_t.rsf')
+    check('recovery runs', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    got = read_output(work / 'rc_t.rsf').reshape(sh[0], 2, 5)
+    x   = -300.0 + 100.0 * np.arange(sh[2])
+    y   = -250.0 + 100.0 * np.arange(sh[1])
+    f   = 0.4 + 0.1 * np.arange(sh[0])
+    lr  = np.log(np.where(reff > 0, reff.astype('=f4').astype(float), np.nan))
+    lri = np.empty((sh[0],) + sh[1:])
+    for iy in range(sh[1]):
+        for ix in range(sh[2]):
+            lri[:, iy, ix] = np.interp(f, f3, lr[:, iy, ix])
+
+    def anom(l, k, xz, yz, rz):
+        rr  = np.hypot(x[None, :] - xz, y[:, None] - yz)
+        rg  = np.hypot(x[None, :], y[:, None])
+        ok  = np.isfinite(l[k])
+        return np.mean(l[k][ok & (rr <= rz)]) - np.mean(l[k][ok & (rg >= 200) & (rg <= 400)])
+    lrec = np.log(np.where(rec > 0, rec.astype('=f4').astype(float), np.nan))
+    lr0  = np.log(np.where(r0 > 0, r0.astype('=f4').astype(float), np.nan))
+    worst = 0.0
+    for k in range(sh[0]):
+        for i in range(2):
+            z   = (zones['xz'][i], zones['yz'][i], zones['rz'][i])
+            num = anom(lrec, k, *z) - anom(lr0, k, *z)
+            den = anom(lri, k, *z)
+            use = abs(den) >= 0.01
+            want = [num, den, num / den if use else 0.0, 1.0 if use else 0.0]
+            worst = max(worst, np.abs(got[k, i, :4] - want).max() / max(1.0, abs(want[2])))
+    check('recovery equals a numpy evaluation of sect. 7, the reference read along axis 3',
+          worst < 1e-5, f'{worst}')
+    p = run(build, 'recovery', f'ref={work / "rc_ref.rsf"}', 'xz=0', 'yz=0', 'rz=100,200', 'xr=0', 'yr=0',
+            'r1=200', 'r2=400', work / 'rc_rec.rsf', work / 'rc_bad.rsf')
+    check('recovery refuses zone lists of unequal length', p.returncode != 0 and 'same number of zones' in p.stderr,
+          p.stderr)
+    ns_write(work / 'rc_short.rsf', reff[:3], ns_axes((3,) + sh[1:], 0.05, 0.35))
+    p = run(build, 'recovery', f'ref={work / "rc_short.rsf"}', *args, work / 'rc_rec.rsf', work / 'rc_bad.rsf')
+    check('recovery refuses a reference that does not cover the input\'s axis 3',
+          p.returncode != 0 and 'covers axis 3' in p.stderr, p.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -6328,6 +6729,12 @@ def main():
         test_backproject(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
+        test_noisesrc(build, work)
+        test_membrane(build, work)
+        test_noisecorr(build, work)
+        test_velbody(build, work)
+        test_elevslice(build, work)
+        test_recovery(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

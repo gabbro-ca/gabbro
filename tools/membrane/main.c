@@ -1,0 +1,21 @@
+/* the membrane tool: Green's functions of the 2D membrane wave equation on local phase-velocity maps.
+ *
+ * Written by Aaron Girard, Center for Wave Phenomena,
+ * Colorado School of Mines, November 2026.
+ *
+ * Copyright 2026 The gabbro authors
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ * SPDX-FileCopyrightText: 2026 The gabbro authors
+ * Provenance: original work.
+ */
+#include "gbcli.h"
+#include "tools.h"
+
+/* the solver lives in the python package
+ * (docs/specs/noise-synthetics-v1.md); this shim validates the call
+ * against the registry and execs it. */
+int gb_tool_membrane(int argc, char **argv)
+{
+    return gbcli_python_tool("membrane", "passive.membrane", 0, argc, argv);
+}

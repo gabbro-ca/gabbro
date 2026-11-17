@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-15 21:45 MST
+Updated 2026-11-16 20:31 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -602,6 +602,7 @@ have their line here too.
 - `tools/dispersion/`: its header reads `Provenance: original work` and `Algorithm: Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; after Olafsdottir, Erlingsson and Bessason (2018), Canadian Geotechnical Journal 55:217-233, doi:10.1139/cgj-2016-0302; as used in Girard, Shragge and Olofsson (2023), Geophysics 88(1):B21-B32, doi:10.1190/geo2021-0732.1 and Girard and others (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249.`; its tool.toml cites Park et al. (1998); Olafsdottir et al. (2018); Girard et al. (2023); Girard et al. (2024).
 - `tools/dix/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955).
 - `tools/eikonal/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient NEW_CODES Meikonal_ant.c, a maintainer's program; eikonal tomography after Lin, Ritzwoller and Snieder (2009), Geophysical Journal International 177(3):1091-1110, doi:10.1111/j.1365-246X.2009.04105.x; the arrival times by frequency-time analysis after Dziewonski, Bloch and Landisman (1969), Bulletin of the Seismological Society of America 59(1):427-444, doi:10.1785/BSSA0590010427.`; its tool.toml cites Lin et al. (2009); Dziewonski et al. (1969).
+- `tools/elevslice/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script d1_common.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/envelope/`: its header reads `Provenance: original work`; its tool.toml cites Taner et al. (1979).
 - `tools/eventmask/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/fft1/`: its header reads `Provenance: original work`; its tool.toml cites Cooley and Tukey (1965); Swarztrauber (1982).
@@ -618,9 +619,12 @@ have their line here too.
 - `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/mask/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/math/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/membrane/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script memsim.py, a maintainer's program; membrane surface waves after Tanimoto (1990), Geophysical Journal International 102(1):89-100, doi:10.1111/j.1365-246X.1990.tb00532.x; the perfectly matched layer by coordinate stretching after Chew and Weedon (1994), Microwave and Optical Technology Letters 7(13):599-604, doi:10.1002/mop.4650071304; the ordering after George (1973), SIAM Journal on Numerical Analysis 10(2):345-363, doi:10.1137/0710032; the interpolation after Keys (1981), IEEE Transactions on Acoustics, Speech, and Signal Processing 29(6):1153-1160, doi:10.1109/TASSP.1981.1163711.`; its tool.toml cites Tanimoto (1990); Chew and Weedon (1994); George (1973); Keys (1981).
 - `tools/mutter/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/nmo/`: its header reads `Provenance: original work`; its tool.toml cites Dix (1955); Yilmaz (2001); Taner and Koehler (1969).
 - `tools/noise/`: its header reads `Provenance: original work` and `Algorithm: splitmix64 after Steele, Lea and Flood (2014), OOPSLA 2014, 453-472, doi:10.1145/2660193.2660195; the normal variates by the polar method of Marsaglia and Bray (1964), SIAM Review 6:260-264, doi:10.1137/1006063.`; its tool.toml cites Marsaglia and Bray (1964); Steele, Lea and Flood (2014).
+- `tools/noisecorr/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script d1_xcorr.py, a maintainer's program; the correlation of a diffuse field after Snieder (2004), Physical Review E 69:046610, doi:10.1103/PhysRevE.69.046610.`; its tool.toml cites Snieder (2004); Aki (1957).
+- `tools/noisesrc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script memsim.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/offgather/`: its header reads `Provenance: original work` and `Algorithm: common-offset gathers from correlations as in Girard, Shragge, Danilouchkine, Udengaard and Gerritsen (2024), Geophysical Journal International 239(1):17-36, doi:10.1093/gji/ggae249; the binning, gap filling and fold floor after Shragge and Girard (2026), Mxcorr_offset_gather, the maintainers' own unpublished program (see PROVENANCE.md).`; its tool.toml cites Girard et al. (2024).
 - `tools/pad/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/pairasym/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient SRCTEST script src_asym.py, a maintainer's program; the causal and acausal energy after Stehly, Campillo and Shapiro (2006), Journal of Geophysical Research 111:B10306, doi:10.1029/2005JB004237.`; its tool.toml cites Stehly et al. (2006); Bensen et al. (2007).
@@ -632,6 +636,7 @@ have their line here too.
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
 - `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
+- `tools/recovery/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e scripts d1_common.py and d1_metrics.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/resamp/`: its header reads `Provenance: original work`; its tool.toml cites Shannon (1949).
 - `tools/reverse/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/rotate/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -649,6 +654,7 @@ have their line here too.
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
 - `tools/transp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
+- `tools/velbody/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script d1_models.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -837,3 +843,48 @@ have their line here too.
              maintainer's rulings of 2026-11-15 (the spec's D6, and D7
              with D15), the ratio's noise on both sides of the window
              or after it alone (noise=), and ref= required.
+
+## 2026-11-16: the Kilauea synthetic noise tests
+
+### tools/membrane/, tools/noisesrc/, tools/noisecorr/, tools/velbody/, tools/elevslice/, tools/recovery/, python/gabbro/passive/simgrid.py, membrane.py, noisesrc.py, noisecorr.py, velbody.py, elevslice.py, recovery.py
+- source:    the maintainer's scripts `memsim.py`, `d1_xcorr.py`,
+             `d1_models.py`, `d1_common.py`, `d1_metrics.py`,
+             `d1_analytic_sim.py` and `d1_ideal_cube.py` of
+             `REV3/r3_e2e/code/` in github.com/aaronjgirard/Kilauea_ambient
+             at `054f2ff` (2026-11-02), with `REV3/r3_e2e/LOG.md` and
+             `par/d1_par.json`: python with numpy and scipy, no
+             licence text, no Madagascar API, his own (audit rule 4;
+             the Kilauea_ambient section of
+             docs/design/cwp-cteam-audit.md); Tanimoto (1990), Chew
+             and Weedon (1994), George (1973), Keys (1981), Snieder
+             (2004) and Aki (1957), the full citations in the tools'
+             tool.toml, the first five checked on 2026-11-16 against
+             Crossref's records of their DOIs (title, journal,
+             volume, pages, year, authors), Aki (1957) as pickdisp's
+             tool.toml already cites it;
+             docs/specs/noise-synthetics-v1.md
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the membrane operator with its averaged dispersion
+             correction, the stretched-coordinate absorbing layer, the
+             grid, the harmonic fill of unmodelled cells, the nested
+             dissection order, the cubic-convolution source and
+             receiver, the station-to-target reciprocity; the annulus
+             draw per seed; the cross-spectrum with the finite
+             stack's cross terms, the coherency, the taper and the
+             lag sum, and their lag convention; the true models as
+             region edits of a base model; a column's value at an
+             elevation; the anomaly of a zone against a ring and the
+             ratios of Rule N and Rule B; the scripts' general
+             constants as defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code:
+             the numerical routines of membrane.py and noisecorr.py
+             keep the scripts' statements under gabbro's names, in
+             metres where the scripts worked in kilometres, so that a
+             run is held to the scripts' numbers (the spec's sect. 8,
+             within float32 on every tool); the command lines, the
+             tables and the edits are written new. The departures are
+             the spec's sect. 10: metres, the grid's default centre,
+             the Kilauea constants out of the defaults, no finite
+             stack unless asked, a ratio left out written as zero
+             with its flag, and the elevation reading its own tool.

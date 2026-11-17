@@ -1,0 +1,124 @@
+# the velbody tool: A gridded velocity field edited inside a disk: the true models of a recovery test.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_e2e script
+#             d1_models.py, a maintainer's program.
+
+name    = "velbody"
+summary = "A gridded velocity field edited inside a disk: the true models of a recovery test."
+
+usage = [
+    "{gb}velbody op=null x0=... y0=... rad=... r2=... [r1=rad] v.rsf out.rsf",
+    "{gb}velbody op=scale x0=... y0=... rad=... fac=... [amin=...] [amax=...] [coord=coord.rsf] v.rsf out.rsf",
+    "{gb}velbody op=column col=col.rsf v.rsf out.rsf",
+]
+
+description = """
+The true models of a synthetic recovery test
+(docs/specs/noise-synthetics-v1.md sect. 6), each an edit of a base
+model, so a model is written as the calls that make it. The input is
+a field on x and y (axes 1 and 2, the cell centres, metres) and a
+third axis: the layers of a column model, elevation, or frequency for
+a phase-velocity volume. A cell holds a value when it is finite and
+above zero; no operation touches the others. op=null replaces each
+cell within rad= of (x0=, y0=), slice by slice along axis 3, by the
+geometric mean of the cells more than r1= and at most r2= from the
+same point: a model with no anomaly there. op=scale multiplies by
+fac= every cell within rad= whose coordinate lies from amin= to amax=,
+both included; the coordinate is axis 3's, or with coord= the same
+sample of a second volume of the field's shape, the mid-elevation or
+mid-depth of each layer of a column model hung from its surface.
+op=column sets every cell of slice k to the k-th value of col= (n1 =
+the field's slices): one column everywhere. Calls chain: a body in a
+null model is op=null then op=scale. Output: the field's axes,
+float; a named file. stderr counts the cells touched. numpy only.
+"""
+
+[[input]]
+name   = "v.rsf"
+count  = "one"
+format = "float"
+doc    = "the base field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin"
+
+[[example]]
+title   = "A 15 per cent slow cell at the centre of a uniform 1000 m/s field"
+cmd     = "{gb}math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; {gb}velbody op=scale x0=0 y0=0 rad=50 fac=0.85 v.rsf w.rsf 2>/dev/null && {gb}disfil < w.rsf"
+expect  = "0:          1000         1000         1000         1000          850"
+
+[[example]]
+title   = "A null needs the ring's outer radius"
+cmd     = "{gb}math n1=3 n2=3 result=1000 > v.rsf; {gb}velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf"
+expect  = "velbody: r2= must be given"
+refuses = true
+
+[[param]]
+name = "op"
+type = "enum"
+choices = ["null", "scale", "column"]
+default = "null"
+doc  = "null: the disk set to the ring's geometric mean; scale: the disk times fac= over a range; column: one column everywhere"
+
+[[param]]
+name = "x0"
+type = "float"
+default = "none"
+doc  = "x of the disk's centre, metres; must be given for null and scale"
+
+[[param]]
+name = "y0"
+type = "float"
+default = "none"
+doc  = "y of the disk's centre, metres; must be given for null and scale"
+
+[[param]]
+name = "rad"
+type = "float"
+default = "none"
+doc  = "the disk's radius, metres, cells at most this far from the centre; must be given for null and scale"
+
+[[param]]
+name = "r1"
+type = "float"
+default = "rad"
+doc  = "op=null: the ring takes cells farther than this, metres"
+
+[[param]]
+name = "r2"
+type = "float"
+default = "none"
+doc  = "op=null: the ring takes cells at most this far, metres; must be given"
+
+[[param]]
+name = "fac"
+type = "float"
+default = "none"
+doc  = "op=scale: the factor, above 0; must be given"
+
+[[param]]
+name = "amin"
+type = "float"
+default = "no limit"
+doc  = "op=scale: the least coordinate scaled"
+
+[[param]]
+name = "amax"
+type = "float"
+default = "no limit"
+doc  = "op=scale: the greatest coordinate scaled"
+
+[[param]]
+name = "coord"
+type = "string"
+doc  = "op=scale: a volume of the field's shape whose samples are the coordinates amin= and amax= test, instead of axis 3's"
+
+[[param]]
+name = "col"
+type = "string"
+doc  = "op=column: the column, float, n1 = the field's slices"

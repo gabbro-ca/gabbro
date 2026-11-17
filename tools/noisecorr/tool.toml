@@ -1,0 +1,152 @@
+# the noisecorr tool: The correlation volume of a synthetic noise field from membrane Green's functions.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_e2e script
+#             d1_xcorr.py, a maintainer's program; the correlation of a
+#             diffuse field after Snieder (2004), Physical Review E
+#             69:046610, doi:10.1103/PhysRevE.69.046610.
+
+name    = "noisecorr"
+summary = "The correlation volume of a synthetic noise field from membrane Green's functions."
+
+usage = [
+    "{gb}noisecorr srcs=srcs.rsf [seed=1] [pow1=0] [pow2=pow1] [f1=...] [f2=...] [nstack=0] [seedph=2000] [ntaper=2] [maxlag=...] [dt=...] [chunk=64] g.rsf c.rsf",
+    "{gb}noisecorr srcs=srcs.rsf seed=2 nstack=45227 maxlag=20 dt=0.1 g.rsf c.rsf",
+]
+
+description = """
+The second step of a synthetic noise test
+(docs/specs/noise-synthetics-v1.md sect. 5): the correlations the
+stations would record in a field of uncorrelated sources, written as
+xcorr domain=time writes them, so ftan, eikonal, pairasym and the
+rest read them unchanged. The input is what membrane writes,
+stations on axis 1, targets on axis 2, frequencies evenly spaced on
+axis 3; srcs= is the target table it was made with (noisesrc's, the
+group in column 3). The sources summed are those of group seed=,
+power 1/n each, and the local source (group 0) at power p(f)
+relative to their total: pow1= at and below f1=, pow2= at and above
+f2=, linear between. Per frequency the cross-spectrum is
+S = conj(G) D^(1/2) M D^(1/2) G^T, D the powers; with nstack= K above
+zero M = I + E, E hermitian with zero diagonal and entries complex
+normal of variance 1/K, the cross terms a finite stack of K spectral
+estimates leaves, drawn by numpy's generator seeded with (seedph= plus
+the seed, the frequency's index on axis 3); with K = 0 the sources
+are exactly uncorrelated. The coherency S_mr/sqrt(S_mm S_rr) is
+tapered by a cosine over the first and last ntaper= frequencies and
+summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df
+times the real part of the sum of coherency times exp(2 pi i f t).
+Energy that reaches the master later lands at positive lag, as xcorr
+puts it, so a wave from the master to the receiver is at negative
+lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,
+masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;
+a named file. Holds the coherency of every pair at every frequency
+in memory, 8 n_sta^2 n_f bytes, and the sources' cross terms, 16
+n_src^2 bytes. numpy only.
+"""
+
+references = [
+    "Snieder, R., 2004, Extracting the Green's function from the correlation of coda waves: A derivation based on stationary phase: Physical Review E, 69, 046610, doi:10.1103/PhysRevE.69.046610.",
+    "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456 (the J0 coherency of a diffuse field).",
+]
+
+[[input]]
+name   = "g.rsf"
+count  = "one"
+format = "complex: what membrane writes"
+doc    = "Green's functions: stations on axis 1, targets on axis 2, frequency on axis 3; named, never stdin"
+
+[[example]]
+title   = "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6"
+cmd     = "{gb}spike n1=2 n2=1 > recs.rsf; {gb}noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf 2>/dev/null; {gb}math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; {gb}membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null; {gb}noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf 2>/dev/null && {gb}window n1=1 f1=10 < cc.rsf | {gb}math result='floor(1000*input+0.5)' | {gb}disfil"
+expect  = "0:          1600"
+needs   = ["scipy"]
+
+[[example]]
+title   = "The source table must be given"
+cmd     = "{gb}spike n1=2 n2=2 n3=4 > g.rsf; {gb}noisecorr g.rsf c.rsf"
+expect  = "noisecorr: srcs= must be given"
+refuses = true
+
+[[example]]
+title   = "A real volume is not a membrane output"
+cmd     = "{gb}spike n1=2 n2=2 n3=4 > g.rsf; {gb}noisecorr srcs=g.rsf g.rsf c.rsf"
+expect  = "noisecorr: the input must be what membrane writes: complex, stations on axis 1, targets on axis 2, frequency on axis 3"
+refuses = true
+
+[[param]]
+name = "srcs"
+type = "string"
+doc  = "the target table membrane was given: float, n1 >= 3 (x, y, group), n2 = the input's targets; must be given"
+
+[[param]]
+name = "seed"
+type = "int"
+default = "1"
+doc  = "the group of annulus sources summed; also seeds the cross terms"
+
+[[param]]
+name = "pow1"
+type = "float"
+default = "0"
+doc  = "the local source's power at and below f1=, relative to the annulus total"
+
+[[param]]
+name = "pow2"
+type = "float"
+default = "pow1"
+doc  = "the local source's power at and above f2="
+
+[[param]]
+name = "f1"
+type = "float"
+default = "the first frequency"
+doc  = "Hz; below it the local power is pow1="
+
+[[param]]
+name = "f2"
+type = "float"
+default = "the last frequency"
+doc  = "Hz; above it the local power is pow2="
+
+[[param]]
+name = "nstack"
+type = "int"
+default = "0"
+doc  = "K, the spectral estimates the stack holds; 0 makes the sources exactly uncorrelated"
+
+[[param]]
+name = "seedph"
+type = "int"
+default = "2000"
+doc  = "added to the seed to seed the cross terms' generator"
+
+[[param]]
+name = "ntaper"
+type = "int"
+default = "2"
+doc  = "frequencies tapered by a cosine at each end"
+
+[[param]]
+name = "maxlag"
+type = "float"
+default = "half the period of the frequency step"
+doc  = "the largest lag written, seconds"
+
+[[param]]
+name = "dt"
+type = "float"
+default = "a quarter period of the highest frequency"
+doc  = "the lag step, seconds"
+
+[[param]]
+name = "chunk"
+type = "int"
+default = "64"
+doc  = "masters summed to lags at once"

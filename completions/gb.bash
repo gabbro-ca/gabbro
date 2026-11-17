@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix eikonal envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pairasym pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram in inmo interleave mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickpanel psd put pwd pwsmooth quantile raytomo recovery resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp velan velbody wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -41,6 +41,7 @@ _gb_params() {
     dispersion) echo "vmin= vmax= nv= fmin= fmax= x= offsets= side= norm= fnorm= pad=" ;;
     dix) echo "inv=" ;;
     eikonal) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= nx= ny= dx= dy= ox= oy= radius= nfit= tres= nmin= cov= bw= side= amin= smin= noise= nwl= phi0= vwin= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= srcmode= xsrc= ysrc= az= sign= cone= msub= moff= master= groupout= scatterout= groupscatterout= hitsout= anisout= fastout= groupanisout= groupfastout= timesout=" ;;
+    elevslice) echo "th= zs= at=" ;;
     envelope) echo "hilbert=" ;;
     eventmask) echo "pct= ramp= len= rect= maskout=" ;;
     fft1) echo "inv= norm= n1= opt=" ;;
@@ -57,9 +58,12 @@ _gb_params() {
     interleave) echo "axis=" ;;
     mask) echo "min= max=" ;;
     math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
+    membrane) echo "recs= srcs= ppw= hmax= margin= xc= yc= half= pmlwl= pmlmin= rpml= leaf= chunk= nproc=" ;;
     mutter) echo "t0= slope= v0= x0= tlen= inner=" ;;
     nmo) echo "v= vel= str=" ;;
     noise) echo "seed= type= var= range= mean= rep=" ;;
+    noisecorr) echo "srcs= seed= pow1= pow2= f1= f2= nstack= seedph= ntaper= maxlag= dt= chunk=" ;;
+    noisesrc) echo "x0= y0= r1= r2= nsrc= seeds= seedpos= xloc= yloc=" ;;
     offgather) echo "recs= doff= maxoff= maxgap= minfold= norm= foldout= stackout=" ;;
     pad) echo "beg1= beg2= beg3= beg4= beg5= beg6= beg7= beg8= beg9= end1= end2= end3= end4= end5= end6= end7= end8= end9= n1out= n2out= n3out= n4out= n5out= n6out= n7out= n8out= n9out=" ;;
     pairasym) echo "recs= block= flo= fhi= vlo= vhi= taper= dmin= dmax= guard= nnoise=" ;;
@@ -71,6 +75,7 @@ _gb_params() {
     pwsmooth) echo "rect= p= dip=" ;;
     quantile) echo "pct= abs=" ;;
     raytomo) echo "pairs= nx= ny= dx= dy= ox= oy= vref= reg= rdamp= epsmode= corner= epsmin= epsmax= neps= ndamp= niter= tol= minrays= vmin= vmax= slowout= hitsout= resout= epsout= lcurveout=" ;;
+    recovery) echo "ref= rec0= ref0= xz= yz= rz= xr= yr= r1= r2= amin=" ;;
     resamp) echo "d1= o1= n1=" ;;
     reverse) echo "which= opt=" ;;
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
@@ -88,6 +93,7 @@ _gb_params() {
     threshold) echo "value= mode=" ;;
     transp) echo "plane= mem=" ;;
     velan) echo "v0= dv= nv= rect=" ;;
+    velbody) echo "op= x0= y0= rad= r1= r2= fac= amin= amax= coord= col=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
     window) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9= rows= squeeze=" ;;
@@ -127,6 +133,7 @@ _gb_choices() {
     stretch:rule) echo "rule=pow rule=log" ;;
     taper:type) echo "type=hann type=linear" ;;
     threshold:mode) echo "mode=hard mode=soft" ;;
+    velbody:op) echo "op=null op=scale op=column" ;;
     wavelet:type) echo "type=ricker type=ormsby" ;;
     winselect:stat) echo "stat=rms stat=stalta" ;;
     esac
@@ -178,6 +185,7 @@ complete -o nospace -o filenames -F _gb_complete gbdisfil
 complete -o nospace -o filenames -F _gb_complete gbdispersion
 complete -o nospace -o filenames -F _gb_complete gbdix
 complete -o nospace -o filenames -F _gb_complete gbeikonal
+complete -o nospace -o filenames -F _gb_complete gbelevslice
 complete -o nospace -o filenames -F _gb_complete gbenvelope
 complete -o nospace -o filenames -F _gb_complete gbeventmask
 complete -o nospace -o filenames -F _gb_complete gbfft1
@@ -194,9 +202,12 @@ complete -o nospace -o filenames -F _gb_complete gbinmo
 complete -o nospace -o filenames -F _gb_complete gbinterleave
 complete -o nospace -o filenames -F _gb_complete gbmask
 complete -o nospace -o filenames -F _gb_complete gbmath
+complete -o nospace -o filenames -F _gb_complete gbmembrane
 complete -o nospace -o filenames -F _gb_complete gbmutter
 complete -o nospace -o filenames -F _gb_complete gbnmo
 complete -o nospace -o filenames -F _gb_complete gbnoise
+complete -o nospace -o filenames -F _gb_complete gbnoisecorr
+complete -o nospace -o filenames -F _gb_complete gbnoisesrc
 complete -o nospace -o filenames -F _gb_complete gboffgather
 complete -o nospace -o filenames -F _gb_complete gbpad
 complete -o nospace -o filenames -F _gb_complete gbpairasym
@@ -208,6 +219,7 @@ complete -o nospace -o filenames -F _gb_complete gbpwd
 complete -o nospace -o filenames -F _gb_complete gbpwsmooth
 complete -o nospace -o filenames -F _gb_complete gbquantile
 complete -o nospace -o filenames -F _gb_complete gbraytomo
+complete -o nospace -o filenames -F _gb_complete gbrecovery
 complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse
 complete -o nospace -o filenames -F _gb_complete gbrotate
@@ -225,6 +237,7 @@ complete -o nospace -o filenames -F _gb_complete gbtaper
 complete -o nospace -o filenames -F _gb_complete gbthreshold
 complete -o nospace -o filenames -F _gb_complete gbtransp
 complete -o nospace -o filenames -F _gb_complete gbvelan
+complete -o nospace -o filenames -F _gb_complete gbvelbody
 complete -o nospace -o filenames -F _gb_complete gbwavelet
 complete -o nospace -o filenames -F _gb_complete gbwiggle
 complete -o nospace -o filenames -F _gb_complete gbwindow
