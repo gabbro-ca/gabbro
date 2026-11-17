@@ -48,6 +48,7 @@ exclude_docs: |
   specs/panel-ridge-v1.md
   specs/noise-synthetics-v1.md
   specs/joint-vs-v1.md
+  specs/data-vector-v1.md
   specs/specfem3d-bridge-v1.md
   specs/sac-v1.md
   specs/specfem2d-bridge-v1.md
