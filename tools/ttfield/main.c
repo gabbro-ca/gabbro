@@ -434,6 +434,30 @@ int gb_tool_ttfield(int argc, char **argv)
         if (p.fine > 0 && fine_alloc(&fs[k], &p) != 0) { rc = fail_msg("out of memory"); goto done; }
     }
 
+    /* the output opens before the work, so a refusal there costs nothing */
+    out = gbcli_open_output(&a, 1, &e);
+    if (out == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
+    if (gbcli_stamp(out, gb_tool_find("ttfield"), &a, 1, &e) != 0 || gb_copy_meta(in, out, &e) != 0) {
+        rc = gbcli_fail("ttfield", &e);
+        goto done;
+    }
+    {
+        gb_axis oa;
+        int     mm[3] = { m1, m2, m3 };
+
+        for (k = 0; k < 3; k++) {
+            oa   = ax[k];
+            oa.n = mm[k];
+            oa.d = gb_snap(ax[k].d * step);
+            if (gb_axis_set(out, k + 1, oa, &e) != 0) { rc = gbcli_fail("ttfield", &e); goto done; }
+        }
+        oa.n = nsta; oa.d = 1.0; oa.o = 0.0; oa.label = "Station"; oa.unit = NULL;
+        if (gb_axis_set(out, 4, oa, &e) != 0 ||
+            gb_put_string(out, "ttfield_unit", "s", &e) != 0) {
+            rc = gbcli_fail("ttfield", &e);
+            goto done;
+        }
+    }
     /* the fields, a station per thread at a time; the bytes of each are
      * the same at any thread count */
     tty = isatty(STDERR_FILENO);
@@ -479,29 +503,9 @@ int gb_tool_ttfield(int argc, char **argv)
         }
     if (rc != 0) goto done;
 
-    out = gbcli_open_output(&a, 1, &e);
-    if (out == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
-    if (gbcli_stamp(out, gb_tool_find("ttfield"), &a, 1, &e) != 0 || gb_copy_meta(in, out, &e) != 0) {
+    if (gb_write_floats(out, res, (size_t)nout * (size_t)nsta, &e) < 0) {
         rc = gbcli_fail("ttfield", &e);
         goto done;
-    }
-    {
-        gb_axis oa;
-        int     mm[3] = { m1, m2, m3 };
-
-        for (k = 0; k < 3; k++) {
-            oa   = ax[k];
-            oa.n = mm[k];
-            oa.d = gb_snap(ax[k].d * step);
-            if (gb_axis_set(out, k + 1, oa, &e) != 0) { rc = gbcli_fail("ttfield", &e); goto done; }
-        }
-        oa.n = nsta; oa.d = 1.0; oa.o = 0.0; oa.label = "Station"; oa.unit = NULL;
-        if (gb_axis_set(out, 4, oa, &e) != 0 ||
-            gb_put_string(out, "ttfield_unit", "s", &e) != 0 ||
-            gb_write_floats(out, res, (size_t)nout * (size_t)nsta, &e) < 0) {
-            rc = gbcli_fail("ttfield", &e);
-            goto done;
-        }
     }
     fprintf(stderr, "ttfield: %d fields of %d by %d by %d nodes in %.0f s on %d thread%s",
             nsta, g.n1, g.n2, g.n3, (double)time(NULL) - t0, nthr, nthr == 1 ? "" : "s");
