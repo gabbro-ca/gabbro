@@ -66,8 +66,10 @@ on:
       - 'docs/guide/**'
       - 'docs/migrating/**'
       - '!*.md'
+  ## a pull request into any branch, not only main: a stacked pull
+  ## request's failures must show on it, not first when the stack
+  ## lands (#32 to #45, 2026-11-17).
   pull_request:
-    branches: [main]
   ## the release workflow runs this whole file again on the tagged
   ## commit, as its gate (.github/workflows/release.yml).
   workflow_call:

@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-12 20:30 MST
+Updated 2026-11-17 12:55 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -39,6 +39,23 @@ ready (The reminders, below).
      check on main turns red.
 
    The branch deletes itself.
+
+A branch behind main is brought up to date on a clone, never with
+GitHub's **Update branch** button. That button makes a merge commit
+with no `Signed-off-by`, which turns the DCO check red on the pull
+request and again on main, and it merges text without running
+`scripts/codegen.py`: on #33 it left the generated files stale and
+dropped a block of tests and a line of `tools_smoke.sh`. On a clone:
+
+```sh
+git fetch origin
+git merge --signoff origin/main
+python3 scripts/codegen.py
+git add -u && git commit --amend --no-edit
+git push
+```
+
+Run `make check` before the push when the merge had conflicts.
 
 A Dependabot pull request (label `dependencies`) is the same, quicker:
 green checks, then squash and merge. Its commits need no sign-off;
