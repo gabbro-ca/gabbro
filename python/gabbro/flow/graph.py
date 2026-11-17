@@ -199,6 +199,7 @@ PYTHON_SEAM = {
     'grey':     'plot.cli',
     'hypoloc':  'passive.hypoloc',
     'in':       'io.info',
+    'jointvs':  'passive.jointvs',
     'pickdisp': 'passive.pickdisp',
     'rayleigh': 'passive.rayleigh',
     'raytomo':  'passive.raytomo',

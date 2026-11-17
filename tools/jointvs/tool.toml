@@ -1,0 +1,525 @@
+# the jointvs tool: A shear-velocity volume from phase velocities, array dispersion, H/V peaks and refractions.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV2
+#             c17_joint/invert_volume.py and c9_invert/invert_joint.py,
+#             a maintainer's programs; Gauss-Newton with the step
+#             halving and the Levenberg-Marquardt retry after Marquardt
+#             (1963), Journal of the Society for Industrial and Applied
+#             Mathematics 11(2):431-441, doi:10.1137/0111030; the
+#             preconditioned conjugate gradients after Hestenes and
+#             Stiefel (1952), Journal of Research of the National Bureau
+#             of Standards 49(6):409-436, doi:10.6028/jres.049.044; the
+#             posterior diagonal by the estimator of Hutchinson (1990),
+#             Communications in Statistics, Simulation and Computation
+#             19(2):433-450, doi:10.1080/03610919008812866; the L-curve
+#             corner after Hansen (1992), SIAM Review 34(4):561-580,
+#             doi:10.1137/1034115; density after Gardner, Gardner and
+#             Gregory (1974), Geophysics 39(6):770-780,
+#             doi:10.1190/1.1440465.
+
+name    = "jointvs"
+summary = "A shear-velocity volume from phase velocities, array dispersion, H/V peaks and refractions."
+
+usage = [
+    "{gb}jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] table.rsf vs.rsf",
+    "{gb}jointvs start=start.rsf zsurf=1090 table.rsf column.rsf",
+]
+
+description = """
+The joint shear-velocity inversion of the 2023 Kilauea summit array
+(docs/specs/joint-vs-v1.md sect. 4), every cell at once. The table
+holds n1 = 7 (frequency Hz, value, relative sigma, type, mode, cell,
+depth m), n2 = rows: type 0 a Rayleigh phase velocity, 1 a group
+velocity, 2 an H/V peak, 3 an S and 4 a P refraction; value in m/s,
+or Hz for an H/V peak; cell the row's index in cells= or -1 for an
+array row; depth a refraction's refractor depth. A non-positive value
+or sigma, or a refraction without a depth, is refused with the row
+named. cells= holds n1 = 5 (ix, iy, x m, y m, surface elevation m) on
+a regular grid; without it the array rows are one column with its
+surface at zsurf=. start= is the start column, Vs in m/s per layer.
+
+Unknowns: ln Vs and ln(Vp/Vs) per layer per cell, the layers th= and
+ndeep= of thdeep= (m) over a half space, hung from each cell's surface
+with the last finite layer stretched to zbottom= (hang=abs); Gardner
+density. The objective: the squared residuals (ln data - ln
+prediction) over sigma, betalat times the squared lateral Laplacian
+over cells within rnb= cells, betaver times the squared vertical
+second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln
+Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P
+datum). The forward is rayleigh's kernel; the H/V peak is searched
+within the measured peak over and times fewin=; a refraction is the
+thickness-weighted mean Vs or Vp over the layer holding the depth and
+refrpm= layers either side; an array row is the mean of the cells'
+predictions. A cell with fewer than mindisp= dispersion rows is
+dropped and named.
+
+Gauss-Newton: the Jacobian per cell by differences of fdvs= and fdk=,
+the normal equations by block-Jacobi preconditioned conjugate
+gradients to cgtol=, the step projected off the bounds (vmin=, vmax=,
+kmin=, kmax=), capped at stepcap=, halved nhalf= times and retried
+nlm= times with Levenberg-Marquardt damping; a datum whose forward
+fails is out of play for the iteration; a rung stops at niter=,
+tolstep= or tolcost=. Without betalat= and betaver= the weights are
+picked on the ladder betas= (ladder=alt: the diagonal, then the
+lateral, then the vertical scan; grid: every pair), each scan from the
+smoothest rung down (desc=y), each rung from the last (warm=y): the
+smoothest rung within disctol= of the best rms, a pick at an end of
+the ladder keeping the incoming weight (flat=keep) or taking the
+L-curve corner. companion=y also inverts at the pick over compdiv=.
+
+Output: Vs in m/s on (layer, x, y), zero where no cell carries data;
+topout= the layer tops' elevation; kappaout= Vp/Vs; sdout= and sdkout=
+the posterior standard deviation of ln Vs and ln Vp/Vs (nprobe=
+Hutchinson probes, written last, else block-Jacobi); sdbjout= the
+block-Jacobi one, biased low; sensout= and senskout= the column norm
+of the weighted Jacobian (floor 1/sensanom=); predout= the prediction
+and residual of every row; ladderout= the rungs; ckpt= a directory of
+rung models. The header carries the weights, the rms and whether the
+pick was selected; stderr the counts, every iteration, rung and pick,
+and the H/V gate. Runs in the python package (numpy only), the cells
+spread over the task's cpus with the same result at any count. Float
+data only.
+"""
+
+references = [
+    "Marquardt, D. W., 1963, An algorithm for least-squares estimation of nonlinear parameters: Journal of the Society for Industrial and Applied Mathematics, 11, 431-441, doi:10.1137/0111030.",
+    "Hestenes, M. R., and Stiefel, E., 1952, Methods of conjugate gradients for solving linear systems: Journal of Research of the National Bureau of Standards, 49, 409-436, doi:10.6028/jres.049.044.",
+    "Hutchinson, M. F., 1990, A stochastic estimator of the trace of the influence matrix for Laplacian smoothing splines: Communications in Statistics, Simulation and Computation, 19, 433-450, doi:10.1080/03610919008812866.",
+    "Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means of the L-curve: SIAM Review, 34, 561-580, doi:10.1137/1034115.",
+    "Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974, Formation velocity and density: the diagnostic basics for stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.",
+]
+
+[[input]]
+name   = "table.rsf"
+count  = "one"
+format = "float"
+doc    = "the data table: n1 = 7 (frequency Hz, value m/s or Hz, relative sigma, type 0 to 4, mode, cell index or -1, depth m), n2 = rows"
+
+[[example]]
+title   = "Two array phase velocities, one column of three layers, a ladder of one rung: the header names the weight used"
+cmd     = "{gb}spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > t.rsf; {gb}spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > s.rsf; {gb}jointvs start=s.rsf hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y t.rsf vs.rsf 2>/dev/null && grep jointvs_beta_ver vs.rsf"
+expect  = "jointvs_beta_ver=\"1\""
+
+[[example]]
+title   = "The start column must be said"
+cmd     = "{gb}spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; {gb}jointvs t.rsf vs.rsf"
+expect  = "jointvs: start= must be given: the start column, Vs in m/s per layer"
+refuses = true
+
+[[param]]
+name = "start"
+type = "string"
+doc  = "the start column: Vs in m/s per layer, the half space last; every cell starts there with Vp/Vs kappa0=; must be given"
+
+[[param]]
+name = "cells"
+type = "string"
+doc  = "the cells: n1 = 5 (ix, iy, x m, y m, surface elevation m), n2 = cells; without it the array rows are one column"
+
+[[param]]
+name    = "th"
+type    = "string"
+default = "30,40,50,60,80,100,120,150,180,220,250,270,300,350,400,400"
+doc     = "the upper layers' thicknesses, metres, separated by commas"
+
+[[param]]
+name    = "thdeep"
+type    = "float"
+default = "400"
+doc     = "the thickness of the layers below them, metres"
+
+[[param]]
+name    = "ndeep"
+type    = "int"
+default = "5"
+doc     = "how many such layers"
+
+[[param]]
+name    = "hang"
+type    = "enum"
+choices = ["abs", "fixed"]
+default = "abs"
+doc     = "abs stretches each cell's last finite layer so the half space tops at zbottom=; fixed keeps the thicknesses"
+
+[[param]]
+name    = "zbottom"
+type    = "float"
+default = "-4000"
+doc     = "hang=abs: the elevation of the half space's top, metres"
+
+[[param]]
+name    = "zsurf"
+type    = "float"
+default = "none"
+doc     = "without cells=: the surface elevation of the single column, metres; must be given under hang=abs"
+
+[[param]]
+name    = "kappa0"
+type    = "float"
+default = "1.8"
+doc     = "the Vp/Vs the field is pulled toward and starts at"
+
+[[param]]
+name    = "alphak"
+type    = "float"
+default = "3"
+doc     = "the weight of (ln Vp/Vs - ln kappa0)^2 per layer in a cell with a P datum"
+
+[[param]]
+name    = "alphaknop"
+type    = "float"
+default = "alphak"
+doc     = "the same in a cell without one"
+
+[[param]]
+name    = "arraypall"
+type    = "bool"
+default = "y"
+doc     = "an array-scale P refraction counts as a P datum in every cell"
+
+[[param]]
+name    = "ksmooth"
+type    = "float"
+default = "1"
+doc     = "the Vp/Vs field's smoothing weight relative to the Vs field"
+
+[[param]]
+name    = "rnb"
+type    = "float"
+default = "2.5"
+doc     = "the lateral neighbourhood radius, in cells"
+
+[[param]]
+name    = "lapnorm"
+type    = "bool"
+default = "y"
+doc     = "the lateral term is the deviation from the neighbour mean; n is the sum of the differences"
+
+[[param]]
+name    = "betas"
+type    = "string"
+default = "0.3,1,3,10,30,100,300"
+doc     = "the ladder of smoothing weights, separated by commas"
+
+[[param]]
+name    = "betalat"
+type    = "float"
+default = "the ladder"
+doc     = "a fixed lateral weight in place of the ladder (with betaver=)"
+
+[[param]]
+name    = "betaver"
+type    = "float"
+default = "the ladder"
+doc     = "a fixed vertical weight in place of the ladder (with betalat=)"
+
+[[param]]
+name    = "ladder"
+type    = "enum"
+choices = ["alt", "grid"]
+default = "alt"
+doc     = "alt scans the diagonal, then the lateral, then the vertical weight; grid runs every pair"
+
+[[param]]
+name    = "disctol"
+type    = "float"
+default = "1.1"
+doc     = "the pick is the smoothest rung within this factor of the best rms"
+
+[[param]]
+name    = "flat"
+type    = "enum"
+choices = ["keep", "corner"]
+default = "keep"
+doc     = "a pick at an end of the ladder keeps the incoming weight, or takes the L-curve corner"
+
+[[param]]
+name    = "warm"
+type    = "bool"
+default = "y"
+doc     = "each rung starts from the previous rung's model"
+
+[[param]]
+name    = "desc"
+type    = "bool"
+default = "y"
+doc     = "each scan runs from the smoothest rung down"
+
+[[param]]
+name    = "budget"
+type    = "float"
+default = "0"
+doc     = "seconds for the ladder: the vertical scan is skipped when it would not fit; 0 is no budget"
+
+[[param]]
+name    = "companion"
+type    = "bool"
+default = "n"
+doc     = "also invert at the picked weights over compdiv=, from the pick"
+
+[[param]]
+name    = "compdiv"
+type    = "float"
+default = "10"
+doc     = "the companion's weights are the pick's over this"
+
+[[param]]
+name    = "fewin"
+type    = "float"
+default = "2"
+doc     = "the H/V peak is searched from the measured peak over this to the peak times this; 0 uses felo= to fehi="
+
+[[param]]
+name    = "felo"
+type    = "float"
+default = "0.2"
+doc     = "fewin=0: the lowest frequency of the H/V search, Hz"
+
+[[param]]
+name    = "fehi"
+type    = "float"
+default = "3"
+doc     = "fewin=0: the highest, Hz"
+
+[[param]]
+name    = "ne"
+type    = "int"
+default = "24"
+doc     = "the H/V search's log-spaced frequencies, at least 3"
+
+[[param]]
+name    = "refrpm"
+type    = "int"
+default = "1"
+doc     = "the layers either side of a refractor depth averaged into a refraction datum"
+
+[[param]]
+name    = "misssig"
+type    = "float"
+default = "3"
+doc     = "a datum in play that the model cannot predict counts this many sigma"
+
+[[param]]
+name    = "maskfail"
+type    = "bool"
+default = "y"
+doc     = "a datum whose forward fails at the start of an iteration is out of play for that iteration"
+
+[[param]]
+name    = "mindisp"
+type    = "int"
+default = "2"
+doc     = "the dispersion rows a cell needs; one with fewer is dropped"
+
+[[param]]
+name    = "fdvs"
+type    = "float"
+default = "0.02"
+doc     = "the finite-difference step in ln Vs"
+
+[[param]]
+name    = "fdk"
+type    = "float"
+default = "0.02"
+doc     = "the finite-difference step in ln(Vp/Vs)"
+
+[[param]]
+name    = "vmin"
+type    = "float"
+default = "150"
+doc     = "the least Vs, m/s"
+
+[[param]]
+name    = "vmax"
+type    = "float"
+default = "5000"
+doc     = "the greatest Vs, m/s"
+
+[[param]]
+name    = "kmin"
+type    = "float"
+default = "1.5"
+doc     = "the least Vp/Vs, above 2/sqrt(3)"
+
+[[param]]
+name    = "kmax"
+type    = "float"
+default = "2.6"
+doc     = "the greatest Vp/Vs"
+
+[[param]]
+name    = "stepcap"
+type    = "float"
+default = "0.3"
+doc     = "the largest step of any unknown, ln units"
+
+[[param]]
+name    = "nhalf"
+type    = "int"
+default = "6"
+doc     = "halvings of the step before a damped retry"
+
+[[param]]
+name    = "nlm"
+type    = "int"
+default = "3"
+doc     = "Levenberg-Marquardt retries, the damping 0.01 times the diagonal then ten times more each"
+
+[[param]]
+name    = "niter"
+type    = "int"
+default = "12"
+doc     = "Gauss-Newton iterations per rung"
+
+[[param]]
+name    = "tolstep"
+type    = "float"
+default = "0.001"
+doc     = "stop when the largest step is below this, ln units"
+
+[[param]]
+name    = "tolcost"
+type    = "float"
+default = "0.002"
+doc     = "stop when the objective falls by less than this fraction with an uncapped step; 0 is off"
+
+[[param]]
+name    = "tolrms"
+type    = "float"
+default = "0"
+doc     = "stop when the rms moves by less than this fraction; 0 is off"
+
+[[param]]
+name    = "finaljac"
+type    = "bool"
+default = "n"
+doc     = "a fresh Jacobian at the solution for the posterior and the sensitivity; n keeps the last iteration's"
+
+[[param]]
+name    = "cgtol"
+type    = "float"
+default = "1e-6"
+doc     = "the conjugate gradients stop at this residual relative to the right-hand side"
+
+[[param]]
+name    = "cgmaxit"
+type    = "int"
+default = "10000"
+doc     = "their iteration limit"
+
+[[param]]
+name    = "pcfloor"
+type    = "float"
+default = "1e-6"
+doc     = "the floor on each preconditioner block, relative to its largest diagonal"
+
+[[param]]
+name    = "nprobe"
+type    = "int"
+default = "256"
+doc     = "Hutchinson probes for sdout= and sdkout=; 0 writes the block-Jacobi estimate there"
+
+[[param]]
+name    = "hutmaxit"
+type    = "int"
+default = "2000"
+doc     = "conjugate-gradient iterations per probe"
+
+[[param]]
+name    = "seed"
+type    = "int"
+default = "11"
+doc     = "the probes' generator seed"
+
+[[param]]
+name    = "sensanom"
+type    = "float"
+default = "0.2"
+doc     = "the sensitivity floor is its inverse, written to the header"
+
+[[param]]
+name    = "garda"
+type    = "float"
+default = "0.31"
+doc     = "Gardner's factor: density in g/cm^3 is garda (Vp in m/s)^gardb"
+
+[[param]]
+name    = "gardb"
+type    = "float"
+default = "0.25"
+doc     = "Gardner's exponent"
+
+[[param]]
+name    = "dc"
+type    = "float"
+default = "0.005"
+doc     = "the relative step of the kernel's root scan, as rayleigh's"
+
+[[param]]
+name    = "quiet"
+type    = "bool"
+default = "n"
+doc     = "leave out the lines per iteration, per rung and per pick"
+
+[[param]]
+name = "kappaout"
+type = "string"
+doc  = "where to write Vp/Vs, the volume's axes"
+
+[[param]]
+name = "sdout"
+type = "string"
+doc  = "where to write the posterior standard deviation of ln Vs, the volume's axes"
+
+[[param]]
+name = "sdkout"
+type = "string"
+doc  = "where to write the posterior standard deviation of ln Vp/Vs, the volume's axes"
+
+[[param]]
+name = "sdbjout"
+type = "string"
+doc  = "where to write the block-Jacobi standard deviation of ln Vs, the volume's axes"
+
+[[param]]
+name = "sensout"
+type = "string"
+doc  = "where to write the sensitivity of Vs, the volume's axes"
+
+[[param]]
+name = "senskout"
+type = "string"
+doc  = "where to write the sensitivity of Vp/Vs, the volume's axes"
+
+[[param]]
+name = "topout"
+type = "string"
+doc  = "where to write each layer top's elevation, metres, the volume's axes"
+
+[[param]]
+name = "predout"
+type = "string"
+doc  = "where to write the prediction and the residual of every input row: n1 = 2, n2 = rows"
+
+[[param]]
+name = "compout"
+type = "string"
+doc  = "companion=y: where to write the companion's Vs, the volume's axes"
+
+[[param]]
+name = "ladderout"
+type = "string"
+doc  = "where to write the ladder: n1 = 6 (betalat, betaver, rms, lateral and vertical roughness, iterations), n2 = rungs"
+
+[[param]]
+name = "ckpt"
+type = "string"
+doc  = "a directory for every rung's model (ln Vs and ln Vp/Vs per cell), written as each rung ends"

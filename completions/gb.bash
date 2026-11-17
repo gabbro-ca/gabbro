@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave jointvs mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -58,6 +58,7 @@ _gb_params() {
     in) echo "json=" ;;
     inmo) echo "v= vel=" ;;
     interleave) echo "axis=" ;;
+    jointvs) echo "start= cells= th= thdeep= ndeep= hang= zbottom= zsurf= kappa0= alphak= alphaknop= arraypall= ksmooth= rnb= lapnorm= betas= betalat= betaver= ladder= disctol= flat= warm= desc= budget= companion= compdiv= fewin= felo= fehi= ne= refrpm= misssig= maskfail= mindisp= fdvs= fdk= vmin= vmax= kmin= kmax= stepcap= nhalf= nlm= niter= tolstep= tolcost= tolrms= finaljac= cgtol= cgmaxit= pcfloor= nprobe= hutmaxit= seed= sensanom= garda= gardb= dc= quiet= kappaout= sdout= sdkout= sdbjout= sensout= senskout= topout= predout= compout= ladderout= ckpt=" ;;
     mask) echo "min= max=" ;;
     math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
     membrane) echo "recs= srcs= ppw= hmax= margin= xc= yc= half= pmlwl= pmlmin= rpml= leaf= chunk= nproc=" ;;
@@ -126,6 +127,9 @@ _gb_choices() {
     fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
     ftan:noise) echo "noise=both noise=after" ;;
+    jointvs:hang) echo "hang=abs hang=fixed" ;;
+    jointvs:ladder) echo "ladder=alt ladder=grid" ;;
+    jointvs:flat) echo "flat=keep flat=corner" ;;
     noise:type) echo "type=normal type=uniform" ;;
     pickdisp:kernel) echo "kernel=j0 kernel=dj1" ;;
     pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
@@ -216,6 +220,7 @@ complete -o nospace -o filenames -F _gb_complete gbhypoloc
 complete -o nospace -o filenames -F _gb_complete gbin
 complete -o nospace -o filenames -F _gb_complete gbinmo
 complete -o nospace -o filenames -F _gb_complete gbinterleave
+complete -o nospace -o filenames -F _gb_complete gbjointvs
 complete -o nospace -o filenames -F _gb_complete gbmask
 complete -o nospace -o filenames -F _gb_complete gbmath
 complete -o nospace -o filenames -F _gb_complete gbmembrane

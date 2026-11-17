@@ -46,6 +46,7 @@
 | [gbin](in.md) | Report the shape, format, and size of a file. |
 | [gbinmo](inmo.md) | Inverse normal moveout: put the hyperbolas back. |
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |
+| [gbjointvs](jointvs.md) | A shear-velocity volume from phase velocities, array dispersion, H/V peaks and refractions. |
 | [gbmask](mask.md) | One where a value is inside the bounds, zero outside. |
 | [gbmath](math.md) | Evaluate an expression over data and coordinates. |
 | [gbmembrane](membrane.md) | Green's functions of the 2D membrane wave equation on local phase-velocity maps. |

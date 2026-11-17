@@ -54,6 +54,7 @@ int gb_tool_hypoloc    (int argc, char **argv);
 int gb_tool_in         (int argc, char **argv);
 int gb_tool_inmo       (int argc, char **argv);
 int gb_tool_interleave (int argc, char **argv);
+int gb_tool_jointvs    (int argc, char **argv);
 int gb_tool_mask       (int argc, char **argv);
 int gb_tool_math       (int argc, char **argv);
 int gb_tool_membrane   (int argc, char **argv);

@@ -7882,6 +7882,155 @@ def test_rayleigh(build, work):
     check('rayleigh K6 ellipticity within 1e-4 of disba', worst['e'] < 1e-4, f'{worst}')
 
 
+## ---- jointvs: the joint inversion (docs/specs/joint-vs-v1.md sect. 6) ----
+
+def jointvs_module():
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import jointvs as jv                     # noqa: E402
+    return jv
+
+
+def jv_planted(jv, vs, kap, th, freqs, hv=True, prefr=True):
+    '''the noise-free data of a planted column: phase velocity of the
+    fundamental at freqs, its H/V peak and a P refraction at 0.5 km'''
+    rows = [(f, 0.0, 0.02, 0, 0, 0, 0.0) for f in freqs]
+    if hv:
+        rows.append((np.nan, 1.0, 0.05, 2, 0, 0, 0.0))
+    if prefr:
+        rows.append((np.nan, 1.0, 0.03, 4, 0, 0, 500.0))
+    a = np.array(rows, float)
+    d = jv.make_data(a[:, 0], a[:, 1], a[:, 2], a[:, 3].astype(int), None, None,
+                     np.where(a[:, 3] == 4, a[:, 6] * 1e-3, np.nan))
+    par = dict(jv.PAR, fe_win=0.0, fe_lo=0.2, fe_hi=6.0, ne=48)
+    d['val'] = jv.forward_batch(np.asarray(th), np.asarray(vs)[None], np.asarray(kap)[None], d, par)[0]
+    if hv:
+        ## the measured H/V peak sets its own window: search within 2x of it
+        a[a[:, 3] == 2, 1] = d['val'][d['typ'] == 2]
+    a[:, 1] = d['val']
+    return a
+
+
+def test_jointvs(build, work):
+    jv = jointvs_module()
+    ## J1: the normal operator, never formed, against the dense matrix
+    rng = np.random.default_rng(20261116)
+    cells = [dict(id=i, ix=i % 3, iy=i // 3, th=np.ones(5), has_p=bool(i % 2)) for i in range(6)]
+    par = dict(jv.PAR, th_top=[1.0] * 4, n_deep=0, r_nb=1.5)
+    ops = jv.operators(cells, par)
+    nc, nu = 6, 10
+    Jb  = [rng.standard_normal((4, nu)) for _ in range(nc)]
+    U   = rng.standard_normal((2, nc * nu))
+    B   = np.array([J.T @ J for J in Jb])
+    A   = jv.Normal(B, ops, 3.0, 2.0, U)
+    lap = np.zeros((nc, nc))
+    np.add.at(lap, (ops['lap'][0], ops['lap'][1]), ops['lap'][2])
+    Llat = np.kron(lap, np.eye(nu)) @ np.diag(np.tile(ops['s'], nc))
+    Lver = np.kron(np.eye(nc), ops['Kv'])
+    D = np.zeros((nc * nu, nc * nu))
+    for c in range(nc):
+        D[c * nu:(c + 1) * nu, c * nu:(c + 1) * nu] = B[c]
+    D += 3.0 * Llat.T @ Llat + 2.0 * Lver.T @ Lver + np.diag(ops['alpha'].ravel()) + U.T @ U
+    x = rng.standard_normal(nc * nu)
+    check('jointvs J1 the normal operator equals the dense J^T J + smoothing + pull + U^T U',
+          np.allclose(A.mv(x), D @ x, rtol=1e-12, atol=1e-12), f'{np.abs(A.mv(x) - D @ x).max()}')
+    check('jointvs J1 its diagonal and its cell blocks',
+          np.allclose(A.diag() + (U * U).sum(0).reshape(nc, nu), np.diag(D).reshape(nc, nu))
+          and all(np.allclose(A.blocks()[c], D[c * nu:(c + 1) * nu, c * nu:(c + 1) * nu]) for c in range(nc)))
+    check('jointvs J1 the lateral term is each cell less its neighbours\' mean',
+          np.allclose(lap.sum(1), 0.0) and np.allclose(np.diag(lap), -1.0))
+    b = D @ x
+    y, it, info = jv.pcg(A, b, dict(par, cg_tol=1e-12))
+    check('jointvs J1 the preconditioned conjugate gradients solve it', info == 0 and np.allclose(y, x, rtol=1e-8),
+          f'{it} iterations, {np.abs(y - x).max()}')
+    rn = dict(Jb=Jb, U=U, beta_lat=3.0, beta_ver=2.0)
+    post = jv.posterior(rn, ops, par, 0)
+    Bi = np.array([np.diag(np.linalg.inv(D[c * nu:(c + 1) * nu, c * nu:(c + 1) * nu])) for c in range(nc)])
+    check('jointvs J1 the block-Jacobi posterior is the diagonal of each block\'s inverse',
+          np.allclose(post['sd_bj'] ** 2, Bi, rtol=1e-10))
+    post = jv.posterior(rn, ops, dict(par, cg_tol=1e-12), 4000)
+    ex = np.diag(np.linalg.inv(D))
+    check('jointvs J1 Hutchinson with 4000 probes within 10 per cent of the exact diagonal',
+          np.median(np.abs(post['sd_hut'].ravel() ** 2 / ex - 1)) < 0.1, f'{np.median(np.abs(post["sd_hut"].ravel() ** 2 / ex - 1))}')
+    ## J2: the pick on a ladder: the smoothest rung within the bar; an end
+    ## pick keeps the incoming weight or takes the corner
+    p = dict(jv.PAR, disc_tol=1.1, flat_fallback='keep')
+    i, note, sel, sat = jv.pick_rung([1, 10, 100, 1000], [1.0, 1.05, 1.3, 2.0], [4, 2, 1, 0.5], p)
+    check('jointvs J2 the discrepancy pick', i == 1 and sel and not sat, note)
+    i, note, sel, sat = jv.pick_rung([1, 10, 100], [1.0, 1.0, 1.0], [3, 2, 1], p, keep=1)
+    check('jointvs J2 a flat scan keeps the incoming weight', i == 1 and sat and 'kept' in note, note)
+    ## J3: a planted column recovered: noise-free phase velocities, an H/V
+    ## peak and a P refraction, three layers over a half space, by the tool
+    th  = np.array([0.15, 0.3, 0.5, 1.0])
+    vs  = np.array([0.6, 1.1, 1.8, 2.6])
+    kap = np.full(4, 1.8)
+    tab = jv_planted(jv, vs, kap, th, np.exp(np.linspace(np.log(0.4), np.log(4.0), 12)))
+    tab[:, 5] = -1
+    tp, sp, op, pp = (work / f'jv_{q}.rsf' for q in ('table', 'start', 'vs', 'pred'))
+    write_input(tp, tab.astype('=f8'), [rsf.Axis(7, 1, 0, 'field', None), rsf.Axis(len(tab), 1, 0, 'row', None)])
+    write_input(sp, np.full(4, 1300.0).astype('=f4'), [rsf.Axis(4, 1, 0, 'layer', None)])
+    pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betalat=0',
+             'betaver=0.001', 'alphak=100', 'niter=20', 'fewin=2', 'ne=48', 'nprobe=0', 'quiet=y', 'tolcost=0',
+             f'predout={pp}', tp, out=op)
+    check('jointvs J3 runs', pr.returncode == 0, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(op).ravel()
+        h   = rsf.RsfFile(op).header
+        res = read_output(pp).reshape(-1, 2)
+        check('jointvs J3 the planted Vs recovered within 2 per cent in the upper three layers',
+              np.allclose(got[:3], 1e3 * vs[:3], rtol=0.02), f'{got} against {1e3 * vs}')
+        check('jointvs J3 the noise-free data fitted below 0.1 sigma', float(h['jointvs_rms']) < 0.1
+              and np.abs(res[:, 1]).max() < 0.3, f'{h["jointvs_rms"]} {res[:, 1]}')
+    ## J4: the cells: every cell the same planted column, a lateral term at
+    ## zero on the truth; the same result on 1 and 2 worker processes
+    ntab = []
+    for c in range(4):
+        t = tab.copy()
+        t[:, 5] = c
+        ntab.append(t)
+    ntab = np.vstack(ntab)
+    cp  = work / 'jv_cells.rsf'
+    write_input(cp, np.array([[c % 2, c // 2, 100.0 * (c % 2), 100.0 * (c // 2), 0.0] for c in range(4)]).astype('=f4'),
+                [rsf.Axis(5, 1, 0, 'field', None), rsf.Axis(4, 1, 0, 'cell', None)])
+    tp4 = work / 'jv_table4.rsf'
+    write_input(tp4, ntab.astype('=f8'), [rsf.Axis(7, 1, 0, 'field', None), rsf.Axis(len(ntab), 1, 0, 'row', None)])
+    outs = {}
+    keep = os.environ.get('OMP_NUM_THREADS')
+    try:
+        for n in ('1', '2'):
+            os.environ['OMP_NUM_THREADS'] = n
+            o = work / f'jv_vol{n}.rsf'
+            pr = run(build, 'jointvs', f'start={sp}', f'cells={cp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0',
+                     'betalat=1', 'betaver=0.001', 'alphak=100', 'niter=20', 'fewin=2', 'ne=48', 'nprobe=0',
+                     'quiet=y', 'tolcost=0', 'mindisp=2', tp4, out=o)
+            check(f'jointvs J4 runs on {n} cpus', pr.returncode == 0, pr.stderr)
+            outs[n] = o
+    finally:
+        if keep is None:
+            os.environ.pop('OMP_NUM_THREADS', None)
+        else:
+            os.environ['OMP_NUM_THREADS'] = keep
+    if all(o.exists() for o in outs.values()):
+        a1, a2 = read_output(outs['1']), read_output(outs['2'])
+        h = rsf.RsfFile(outs['1'])
+        check('jointvs J4 the same bytes on 1 and 2 worker processes', np.array_equal(a1, a2))
+        check('jointvs J4 four cells on the (layer, x, y) grid, each the planted column',
+              [ax.n for ax in h.axes] == [4, 2, 2] and np.isclose(h.axes[1].d, 100.0)
+              and np.allclose(a1.reshape(4, 4)[:, :3], 1e3 * vs[:3], rtol=0.02), f'{a1}')
+    ## J5: refusals with the reason
+    bad = tab.copy()
+    bad[2, 2] = 0.0
+    bp = work / 'jv_bad.rsf'
+    write_input(bp, bad.astype('=f8'), [rsf.Axis(7, 1, 0, None, None), rsf.Axis(len(bad), 1, 0, None, None)])
+    pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', bp, out=work / 'jv_b.rsf')
+    check('jointvs J5 refuses a non-positive sigma, naming the row', pr.returncode != 0 and 'row 2' in pr.stderr, pr.stderr)
+    pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300', 'ndeep=0', tp, out=work / 'jv_b.rsf')
+    check('jointvs J5 refuses a start column of another layer count', pr.returncode != 0 and 'start column' in pr.stderr,
+          pr.stderr)
+    pr = run(build, 'jointvs', f'start={sp}', 'th=150,300,500', 'ndeep=0', tp, out=work / 'jv_b.rsf')
+    check('jointvs J5 a single column under hang=abs needs zsurf=', pr.returncode != 0 and 'zsurf=' in pr.stderr,
+          pr.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -7965,6 +8114,7 @@ def main():
         test_elevslice(build, work)
         test_recovery(build, work)
         test_rayleigh(build, work)
+        test_jointvs(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

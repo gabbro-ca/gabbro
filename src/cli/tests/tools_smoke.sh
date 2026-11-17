@@ -2739,6 +2739,21 @@ else
     skips=$((skips + 2))
 fi
 
+# ---- jointvs -------------------------------------------------------
+# two array phase velocities and one column of three layers, one rung:
+# the header names the weight used, and a start column is required.
+if [ -n "$PYNP" ]; then
+"$GB"spike n1=7 n2=2 nsp=8 k1=1,2,3,6,1,2,3,6 k2=1,1,1,1,2,2,2,2 mag=0.5,2600,0.05,-1,1,2100,0.05,-1 > "$WORK/jv_t.rsf"
+"$GB"spike n1=3 nsp=3 k1=1,2,3 mag=1500,2200,2800 > "$WORK/jv_s.rsf"
+check "jointvs inverts one column and names its weights" 'jointvs_beta_ver="1"' \
+    "$("$GB"jointvs start="$WORK/jv_s.rsf" hang=fixed th=600,600 ndeep=0 betas=1 niter=2 nprobe=0 quiet=y "$WORK/jv_t.rsf" "$WORK/jv_vs.rsf" 2>/dev/null && grep jointvs_beta_ver "$WORK/jv_vs.rsf")"
+check "jointvs refuses a table without a start column" "1" \
+    "$("$GB"jointvs "$WORK/jv_t.rsf" "$WORK/jv_vs.rsf" > /dev/null 2>&1; echo $?)"
+else
+    printf 'tools_smoke: skipping 2 jointvs checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 2))
+fi
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
         "$checks" "$fail" "$skips" >&2

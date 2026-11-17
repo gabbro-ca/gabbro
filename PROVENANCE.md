@@ -3,6 +3,7 @@
 Updated 2026-11-15 21:48 MST
 Updated 2026-11-16 20:31 MST
 Updated 2026-11-16 20:55 MST
+Updated 2026-11-16 21:04 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -621,6 +622,7 @@ have their line here too.
 - `tools/in/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/inmo/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/jointvs/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py and c9_invert/invert_joint.py, a maintainer's programs; Gauss-Newton with the step halving and the Levenberg-Marquardt retry after Marquardt (1963), Journal of the Society for Industrial and Applied Mathematics 11(2):431-441, doi:10.1137/0111030; the preconditioned conjugate gradients after Hestenes and Stiefel (1952), Journal of Research of the National Bureau of Standards 49(6):409-436, doi:10.6028/jres.049.044; the posterior diagonal by the estimator of Hutchinson (1990), Communications in Statistics, Simulation and Computation 19(2):433-450, doi:10.1080/03610919008812866; the L-curve corner after Hansen (1992), SIAM Review 34(4):561-580, doi:10.1137/1034115; density after Gardner, Gardner and Gregory (1974), Geophysics 39(6):770-780, doi:10.1190/1.1440465.`; its tool.toml cites Marquardt (1963); Hestenes and Stiefel (1952); Hutchinson (1990); Hansen (1992); Gardner et al. (1974).
 - `tools/mask/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/math/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/membrane/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script memsim.py, a maintainer's program; membrane surface waves after Tanimoto (1990), Geophysical Journal International 102(1):89-100, doi:10.1111/j.1365-246X.1990.tb00532.x; the perfectly matched layer by coordinate stretching after Chew and Weedon (1994), Microwave and Optical Technology Letters 7(13):599-604, doi:10.1002/mop.4650071304; the ordering after George (1973), SIAM Journal on Numerical Analysis 10(2):345-363, doi:10.1137/0710032; the interpolation after Keys (1981), IEEE Transactions on Acoustics, Speech, and Signal Processing 29(6):1153-1160, doi:10.1109/TASSP.1981.1163711.`; its tool.toml cites Tanimoto (1990); Chew and Weedon (1994); George (1973); Keys (1981).
@@ -1078,3 +1080,47 @@ have their line here too.
              no disba source was opened, and disba is not imported by
              anything under python/ (ADR 0001 of gabbro-inversion,
              decision 3).
+
+## 2026-11-16: the Kilauea joint shear-velocity inversion
+
+### tools/jointvs/, python/gabbro/passive/jointvs.py, tests/tools/parity_joint_vs.py
+- source:    the maintainer's programs `REV2/c17_joint/invert_volume.py`
+             (md5 06426198d4f066df7d195746c2ab0f87, the file every
+             run5 job checked) and the `lcurve_corner` of
+             `REV2/c9_invert/invert_joint.py` it calls, with `REV2/c17_joint/run3/c17_run3_par.json`,
+             `REV3/run5/LOG.md` and `REV3/LOG.md` (the frozen vector of
+             2026-10-12 00:13 MDT), all in
+             github.com/aaronjgirard/Kilauea_ambient at `054f2ff`:
+             python, numpy and scipy, no licence text, his own (audit
+             rule 4), read in full; the case study
+             gabbro-inversion/docs/case-studies/kilauea-2023-joint-inversion.md;
+             Marquardt (1963), Hestenes and Stiefel (1952), Hutchinson
+             (1990), Hansen (1992) and Gardner et al. (1974), the full
+             citations in the tool's tool.toml; the stopping rule of
+             SciPy's `scipy.sparse.linalg.cg` (BSD-3-Clause), as its
+             documentation states it; docs/specs/joint-vs-v1.md
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the layers hung from each cell's surface, the data types
+             and their forwards, the array rows as the cells' mean and
+             a dense low-rank term, the objective with its lateral
+             Laplacian, vertical second difference and Vp/Vs pull,
+             Gauss-Newton with the projected, capped and halved step
+             and the damped retries, the masks of failed forwards, the
+             stopping rules, the ladder of the two weights with its
+             scan order, warm start, discrepancy pick, refusals and
+             companion, the block-Jacobi and Hutchinson posteriors
+             (the generator and its draws), the sensitivity, the H/V
+             gate; the program's defaults and run3's parameter file as
+             the tool's defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code: the
+             numerics follow the program statement for statement so that
+             a run can be held to its numbers (the spec's P2: 3.3e-12
+             with the program's forward inside), with the sparse
+             matrices of SciPy replaced by the cell blocks and index
+             arrays of numpy, and the departures the spec's sect. 4
+             records: the kernel of surfwave.py for disba, conjugate
+             gradients only, the start column an input, no dense exact
+             posterior, rsf outputs, a table with a depth column. The
+             parity script runs the program and disba where they are
+             installed, outside make check.
