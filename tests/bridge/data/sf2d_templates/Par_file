@@ -1,0 +1,47 @@
+# a stand-in solver parameter file for the 2-D bridge suite: only the
+# key names the bridge sets, with values it must replace, and one
+# material and one region row for it to replace, written for this
+# suite (no installation's text).
+
+title                           = stand-in
+SIMULATION_TYPE                 = 0
+NPROC                           = 0
+P_SV                            = .false.
+NSTEP                           = 0
+DT                              = 0.d0
+time_stepping_scheme            = 0
+MODEL                           = none
+NSOURCES                        = 0
+initialfield                    = .true.
+seismotype                      = 0
+NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 0
+NTSTEP_BETWEEN_OUTPUT_SAMPLE    = 0
+USER_T0                         = 0.d0
+save_ASCII_seismograms          = .true.
+save_binary_seismograms_single  = .false.
+save_binary_seismograms_double  = .true.
+use_existing_STATIONS           = .false.
+PML_BOUNDARY_CONDITIONS         = .false.
+NELEM_PML_THICKNESS             = 0
+STACEY_ABSORBING_CONDITIONS     = .false.
+
+# the material rows the bridge replaces
+nbmodels                        = 1
+1 1 1.d0 1.d0 0.d0 0 0 1 1 0 0 0 0 0 0
+TOMOGRAPHY_FILE                 = none
+read_external_mesh              = .true.
+interfacesfile                  = none
+xmin                            = 0.d0
+xmax                            = 0.d0
+nx                              = 0
+absorbbottom                    = .false.
+absorbright                     = .false.
+absorbtop                       = .true.
+absorbleft                      = .false.
+
+# the region rows the bridge replaces
+nbregions                       = 1
+1 1 1 1 1
+NTSTEP_BETWEEN_OUTPUT_INFO      = 0
+output_color_image              = .true.
+NTSTEP_BETWEEN_OUTPUT_IMAGES    = 0

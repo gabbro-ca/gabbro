@@ -1,0 +1,8 @@
+DT                              = 1.00000000000000002e-03
+NSTEP                           = 480
+NTSTEP_BETWEEN_OUTPUT_SAMPLE    = 1
+USER_T0                         = 0.150000d0
+seismotype                      = 2,4
+save_binary_seismograms_single  = .false.
+save_binary_seismograms_double  = .false.
+save_ASCII_seismograms          = .true.
