@@ -1,19 +1,18 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-11-15 13:53 MST
+Updated 2026-11-15 14:20 MST
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
 that now"), after it listed the pickers of the 2023 Kilauea work.
-It specifies the heatmap picker `pickheatmap` (sect. 3 and 4), which
-lands in its own draft pull request with this spec, as
+It specifies the heatmap picker `pickheatmap` (sect. 3 and 4) and
+the producer of the dots it reads, `zerocross` (sect. 9), each
+landing in its own draft pull request with this spec, as
 `ftan-eikonal-v1.md` did, so that the approval ADR 0068 asks for
-before code is given in the maintainer's review of that request.
-The producer of the dots it reads follows in the next change and
-adds its section here. ADR 0073 (proposed) is the decision that lets
-the maintainer's own pickers in, where surface-wave D3 and ADR 0055
-had left this one out as unpublished. Sect. 8 lists what the review
-rules on.
+before code is given in the maintainer's review of those requests.
+ADR 0073 (proposed) is the decision that lets the maintainer's own
+pickers in, where surface-wave D3 and ADR 0055 had left this one out
+as unpublished. Sect. 8 lists what the review rules on.
 
 ## 1. What is ported, and where it lands
 
@@ -33,13 +32,13 @@ from it, guided by a reference curve. The maintainer's statement of
 clears both under rule 4 of the audit
 (`docs/design/cwp-cteam-audit.md`, the Kilauea_ambient section).
 
-- `pickheatmap` (this change): the heatmap and its pick, with both
-  of the program's reference modes, its random draws, and its
-  per-pick quality.
-- the dots producer (next change): `Mbessel_disp.c`'s crossings,
-  dots and curves. Its header carries a GPL v2 line, so that change
-  waits on the maintainer's relicensing statement (audit, the
-  Kilauea_ambient section).
+- `pickheatmap`: the heatmap and its pick, with both of the
+  program's reference modes, its random draws, and its per-pick
+  quality.
+- `zerocross` (the next change): `Mbessel_disp.c`'s crossings, dots,
+  curves and group velocities. Its header carries a GPL v2 line, so
+  that change does not merge before the maintainer's relicensing
+  statement (audit, the Kilauea_ambient section).
 
 `pickheatmap` lands in the core registry as a C tool, for the
 reason `ftan` does: a single-purpose CPU program, OpenMP over
@@ -326,3 +325,182 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
   $i_3$, the index on the correlation's master axis; the program's
   `geom_out=` listed $i_2$ first, which a straight ray does not
   notice.
+- **D11, the program's arithmetic in `zerocross`.** Its binary32
+  transform with twiddles by recurrence, its filter and its envelope
+  are kept, so that its dots are reproduced to the bit (sect. 9.4).
+  The recurrence loses accuracy as the transform grows, about the
+  length times the binary32 epsilon in the twiddles; libgb's
+  transform would be more accurate and would move crossings by about
+  that much. Flagged with D13.
+- **D12, the pair order and the trace.** The program's: master $i_3$
+  and the receivers $i_2$ below it, the trace read from $i_3$'s slab,
+  so that the dots line up with the delivered ones; `ftan` takes the
+  other order. The masters are read one slab at a time, where the
+  program read the volume whole ($n_2^2 n_1$ floats).
+- **D13, the ratio.** Flagged. The program's narrowband filter
+  multiplies by $\cos\phi k$ only, filters, and multiplies by $2\cos
+  \phi k$: an in-phase demodulation, which keeps $|\cos\theta|$ of a
+  wave of phase $\theta$ against the reference at zero lag and drops
+  the quadrature part. A tone burst at the centre frequency keeps its
+  full envelope at $\theta = 0$ and none at $90$ degrees. At a zero
+  crossing of the real part the in-phase content summed over the
+  trace is zero by definition (up to the halved zero-lag sample), so
+  the gate runs on what is left of it. On the comb of sect. 9.4 (128 crossings, two per cent noise),
+  the program's ratio against the same ratio with an in-phase and
+  quadrature demodulation has a median of 0.57, a tenth percentile of
+  0.16 and a ninetieth of 3.02, and 44 percent of the crossings fall
+  below half. The noise is the filtered trace's first samples, those
+  before $r/5000$ s less five and at least two: two for every pair
+  shorter than $40\,000\,\Delta t$ metres (4 km at the Kilauea 0.1 s),
+  at the zero lag, where the folded trace holds the spike that
+  `t0mute=` mutes and where the filter, about $1/(0.15 f)$ s long,
+  spreads what lies near it. The tool keeps both to reproduce the
+  dots; a quadrature demodulation and a noise window clear of zero
+  lag are the maintainer's call.
+- **D14, the kernel from a named block.** ZZ is read with `j0`, RR and
+  TT with `dj1`, ZR and RZ with `j1` (the delivered build's map), and
+  another `kernel=` for a named block is refused; RT, TR, ZT and TZ
+  are refused, as `pickdisp` refuses them (ADR 0072). ZR and RZ come
+  in here, where `pickdisp` defers them: every crossing is matched to
+  every zero, so the sign of $J_1$ never enters (ADR 0072 decision 6,
+  ADR 0073).
+- **D15, refusals and drops.** Pairs at zero separation are dropped
+  and counted (the program kept them, with zero velocities); `fmax=`
+  at or above the Nyquist frequency is refused (the program clipped
+  it); `ncross=` and `nbranch=` above 256 are refused (it capped them
+  silently). A fold that does not match the kernel is said on stderr,
+  as the program said it.
+- **D16, not ported.** The program's `automode=y`, a simulated
+  annealing over offsets drawn with the C library's `rand()`, whose
+  sequence differs between C libraries, so its curves would differ
+  between Linux and macOS; the delivered chain did not use it. Its
+  `verbose=` was reserved and did nothing.
+- **D17, names and units.** `recs=` in metres (the program's `geom=`
+  in km), `dmin=` and `dmax=` in metres (`rmin=`, `rmax=` in km),
+  `ncross=` (`nzeros=`), `nbranch=` (`nbranches=`), `smin=`
+  (`snr_min=`), `pad=` (`nfft=`), `slopemax=` (`slope_max=`), and the
+  outputs `curvesout=` (its `out=`), `maskout=`, `pairout=` (its
+  three-row `pairs=` becomes the six-row table) and `gvelout=`; the
+  dots are the primary output. The mask is written as float.
+  `slopemax=0`, the default, admits no rising step, as the program's
+  code does; its documentation called zero "disabled".
+
+## 9. The dots producer, `zerocross`, pinned
+
+This section pins `zerocross`, the port of `Mbessel_disp.c`.
+
+### 9.1 Interface
+
+The input is a correlation volume as `xcorr domain=time` writes it:
+lag on axis 1 (the zero lag at $-o_1/d_1$ when $o_1 < 0$, else the
+first sample), receivers on axis 2, masters on axis 3 with $n_3 =
+n_2$, blocks on axis 4, `block=` by name or index as `ftan` takes
+it. `recs=` is the stations in metres. Every pair with `dmin=` $\le
+r \le$ `dmax=` is taken in the program's order (D12). The output is
+the dots of sect. 2, with `kernel=` in the header for `pickheatmap
+spacing=zeros`; `curvesout=`, `maskout=`, `pairout=` and `gvelout=`
+are the program's other outputs in gabbro's layouts (D17). Every
+output opens before the work.
+
+### 9.2 One pair, pinned
+
+1. **The trace.** From the zero lag, the causal samples
+   $y_k = \tfrac12 (x_{t_0 + k} + s\,x_{t_0 - k})$ with $s = 1$
+   (`fold=even`), $-1$ (`odd`), or $y_k = x_{t_0 + k}$ (`none`),
+   zero padded to `pad=`, a power of 2 (default four times $n_1$'s).
+   `t0mute=` $m$ zeroes $y_0 \ldots y_{m-1}$ and multiplies $y_k$,
+   $m \le k < 2m$, by $\tfrac12 [1 - \cos(\pi (k - m + \tfrac12)/m)]$.
+   The ratio sees this trace; the transform sees it with $y_0$ halved
+   under `t0half=y`, which removes the $y_0/2$ offset from the real
+   part of a folded trace's one-sided transform.
+2. **The crossings.** Every sign change of the real part (the
+   imaginary part under `kernel=j1`) of the forward transform between
+   the bins of `fmin=` and `fmax=` (one more at the top), linear
+   between the two bins, kept inside `fmin=` to `fmax=`.
+3. **The ratio** at a crossing $f_c$: the trace filtered about $f_c$
+   with half-width $0.15 f_c$ (sect. 9.3), its envelope by the
+   analytic signal on the next power of 2, the envelope's peak between
+   $r/5000$ and $\min(r/200, 0.95\,t_{max})$ s over the rms of the
+   filtered samples before $r/5000$ s less five samples, at least two
+   (D13). A crossing below `smin=` is dropped; `smin=0` computes no
+   ratio. The peak's time $t_p$ gives `gvelout=` its $U = r/t_p$.
+4. **The dots.** A crossing kept at $f$ gives $c = 2\pi f r / z_g$ on
+   every branch $g$, $z_g$ the kernel's $g$-th positive zero
+   (`j0` $J_0$, `dj1` $J_0 - J_2$, `j1` $J_1$; sign changes on a grid
+   of 0.05 from 0.5, 80 bisections). A dot below `vmin=` (when
+   positive) is not kept; each branch keeps its first `ncross=`.
+5. **The curves.** For each offset $k$ from `kmin=` to `kmax=`, branch
+   $b$ takes its crossing $b + k$; walking the branches upward, a
+   point is kept when its frequency exceeds the last kept one's, its
+   velocity is at least `vmin=` (when positive), the first is at least
+   `v0min=` (when positive), and its slope $\Delta c/\Delta f$ from the
+   last kept one does not exceed `slopemax=`. The kept points are
+   packed from the first; `maskout=` marks the dropped ones.
+
+### 9.3 The filter
+
+The program's: the trace multiplied by $\cos\phi k$, $\phi = 2\pi
+f_c\,\Delta t$; an order-3 Butterworth low-pass at $2\pi\,0.15 f_c
+\Delta t$ rad per sample (a first-order and a second-order section by
+the pre-warped bilinear transform) run forward and then backward;
+multiplied by $2\cos\phi k$ (D13).
+
+### 9.4 Verification
+
+A numpy volume (`test_zerocross`): four stations on a 3 by 4 km
+rectangle, every pair's spectrum $A(f)\,K(2\pi f r / c(f))$ with
+$A$ a gaussian about 1 Hz, $c(f)$ the comb's curve of sect. 6 and
+$K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
+
+- **Z1**: the crossings are the zeros of $J_0(2\pi f r/c(f))$ in 0.1
+  to 2 Hz, every one and no other, to 2 mHz (observed: within
+  $8 \times 10^{-5}$ Hz).
+- **Z2**: every dot is $2\pi f r / z$ on its branch to $10^{-5}$.
+- **Z3**: for every pair, one offset from $-6$ to 6 is the curve to
+  0.5 percent.
+- **Z4**: `pairout=` is the program's order, master $i_3$.
+- **Z5, Z6**: `kernel=dj1` and `kernel=j1` (on the odd fold's
+  imaginary part) find the zeros of $J_0 - J_2$ and $J_1$ through the
+  curve.
+- **Z7**: `smin=2` drops crossings of a volume with 30 percent noise
+  and says so; the same bytes at one and three threads; `gvelout=`
+  inside 200 to 5000 m/s.
+- **Z8**: the chain: `pickheatmap spacing=zeros` about the true curve
+  picks it back from the dots, 80 percent of its picks within 5
+  percent.
+- **Z9**: the fold warning, and the refusals: no `recs=`; block RT;
+  `kernel=dj1` for a block named ZZ; `fmax=` past Nyquist; `ncross=`
+  above 256; `fmin=` above `fmax=`.
+
+By hand, the program itself: the maintainer's repository carries
+`DELIVERABLES/src/bessel_disp.c`, the same program moved onto libgb
+by his `gblib/gbpar.h` with its numerics untouched. Built against
+gabbro's libgb (with one fix for the check: its boolean parameters
+are passed as `bool *` to a parser that writes an `int`), it was run
+beside `zerocross` on the volume above with 2 to 30 percent noise,
+`kernel=j0`, `dj1` and `j1`, folds even, odd and none, `t0half=` and
+`t0mute=` 0 to 2, `smin=2`, offsets $-3$ to 3: the dots, curves, mask
+and group velocities agreed to the bit in all five runs.
+
+- **Z10, not run here**: the Kilauea ZZ cube with the delivered band
+  parameters against `owills/ANT_HVSR/*_bd_*`, which needs Wendian.
+
+### 9.5 Provenance
+
+    Provenance: original work.
+    Algorithm:  after Girard (2026), Kilauea_ambient DELIVERABLES/src
+                Mbessel_disp.c, a maintainer's program; the zero
+                crossings matched to the kernel's zeros after Ekstrom,
+                Abers and Webb (2009), Geophysical Research Letters
+                36(18):L18301, doi:10.1029/2009GL039131; the kernels
+                after Aki (1957), Bull. Earthq. Res. Inst. 35:415-456.
+
+`Mbessel_disp.c` was read in full. Its header says "Author: generated
+for Madagascar project", credits the `kernel=` and `fold=`
+generalisation to the maintainer, and carries "License: GNU GPL v2
+(Madagascar standard)". The maintainer stated on 2026-11-15 that it
+is his; as its author he may license it again under Apache-2.0 (ADR
+0067), and the change that ports it does not merge until he has said
+so in so many words. It uses the Madagascar API for its files and
+nothing else (its transform, filter, envelope and zeros are its own),
+and the tool replaces those calls with libgb's.

@@ -7129,6 +7129,224 @@ def test_pickpanel_ridge(build, work):
     check('pickpanel R6 a refusal leaves nothing behind', not (work / 'rg_refused.rsf').exists())
 
 
+## ---- zerocross ------------------------------------------------------
+## the zero-crossing candidates of the Kilauea chain (docs/specs/
+## crossing-heatmap-v1.md sect. 9). A correlation volume built in numpy
+## from the spectrum A(f) J(2 pi f r / c(f)) of every pair, even in lag
+## (odd for J1), so the crossings are the kernel's zeros mapped through
+## a known curve; the dots, the curves and the pairs are held to that.
+
+def zc_volume(work, tag, kernel='j0', noise=0.0, seed=0, nh=400, dt=0.05, nfft=8192):
+    '''four stations on a 3 by 4 km rectangle; returns paths, the station
+    coordinates and the pair separations in the tool's order'''
+    from gabbro.passive.seislib_pick import bessel_j0, bessel_j1, bessel_j02
+    xy = 1000.0 * np.array([[0, 0], [3, 0], [0, 4], [3, 4]], float)
+    nrec, nt = len(xy), 2 * nh + 1
+    f = np.fft.rfftfreq(nfft, dt)
+    amp = np.exp(-((f - 1.0) / 0.7) ** 2)
+    rng = np.random.default_rng(seed)
+    vol = np.zeros((nrec, nrec, nt), '=f4')
+    for m in range(nrec):
+        for r in range(m + 1, nrec):
+            d = np.hypot(*(xy[m] - xy[r]))
+            x = 2 * np.pi * f * d / hm_cfun(f)
+            if kernel == 'j1':
+                tr = np.fft.irfft(-1j * amp * bessel_j1(x), nfft)
+            else:
+                tr = np.fft.irfft(amp * (bessel_j0(x) if kernel == 'j0' else bessel_j02(x)), nfft)
+            tr = np.concatenate([tr[nfft - nh:], tr[:nh + 1]])
+            tr = tr + noise * np.abs(tr).max() * rng.standard_normal(nt)
+            vol[m, r] = tr
+            vol[r, m] = tr[::-1]
+    paths = {k: work / f'zc_{tag}_{k}.rsf' for k in ('vol', 'recs')}
+    ax = rsf.Axis
+    write_input(paths['vol'], vol, [ax(nt, dt, -nh * dt, None, None), ax(nrec, 1.0, 0.0, None, None),
+                                    ax(nrec, 1.0, 0.0, None, None)])
+    write_input(paths['recs'], xy.astype('=f4'), [ax(2, 1.0, 0.0, None, None), ax(nrec, 1.0, 0.0, None, None)])
+    pairs = [(i3, i2) for i3 in range(nrec) for i2 in range(i3)]
+    dist = np.array([np.hypot(*(xy[i3] - xy[i2])) for i3, i2 in pairs])
+    return paths, xy, pairs, dist
+
+
+def zc_run(build, work, tag, paths, *args, threads=None):
+    '''one run with every output; (process, dict of arrays)'''
+    outs = {k: work / f'zc_{tag}_{k}.rsf' for k in ('dots', 'curves', 'mask', 'pairs', 'gvel')}
+    env = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    if threads is not None:
+        env['OMP_NUM_THREADS'] = str(threads)
+    cmd = [str(build / 'gb'), 'zerocross', f'recs={paths["recs"]}', *[str(a) for a in args],
+           f'curvesout={outs["curves"]}', f'maskout={outs["mask"]}', f'pairout={outs["pairs"]}',
+           f'gvelout={outs["gvel"]}', str(paths['vol']), str(outs['dots'])]
+    p = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if p.returncode != 0:
+        return p, None
+    return p, {k: read_output(v) for k, v in outs.items()}
+
+
+def zc_true_crossings(d, zeros, fmin, fmax):
+    '''the frequencies where 2 pi f d / c(f) meets each zero, by bisection'''
+    out = []
+    for z in zeros:
+        def g(f):
+            return 2 * np.pi * f * d / hm_cfun(f) - z
+        if g(fmin) > 0:
+            continue
+        if g(fmax) < 0:
+            break
+        a, b = fmin, fmax
+        for _ in range(60):
+            m = 0.5 * (a + b)
+            a, b = (a, m) if g(m) > 0 else (m, b)
+        out.append(0.5 * (a + b))
+    return np.array(out)
+
+
+def test_zerocross(build, work):
+    from gabbro.passive.seislib_pick import j0_zeros, j02_zeros
+    fmin, fmax = 0.1, 2.0
+    base = [f'fmin={fmin}', f'fmax={fmax}', 'ncross=40', 'nbranch=40', 'pad=8192', 't0half=y']
+
+    ## Z1, Z2: the crossings are J0's zeros through the curve, and every
+    ## crossing is a dot on every branch at 2 pi f r / z
+    paths, xy, pairs, dist = zc_volume(work, 'z1')
+    p, got = zc_run(build, work, 'z1', paths, *base, 'smin=0')
+    check('zerocross Z1 runs', got is not None, p.stderr)
+    if got is None:
+        return
+    z = j0_zeros(40)
+    dots = got['dots'].reshape(len(pairs), 40, 40)
+    ferr, cerr, nmiss = 0.0, 0.0, 0
+    for ip, d in enumerate(dist):
+        want = zc_true_crossings(d, j0_zeros(200), fmin, fmax)
+        fx = dots[ip, 0].real[dots[ip, 0].real > 0]
+        if len(fx) != len(want):
+            nmiss += 1
+            continue
+        ferr = max(ferr, float(np.max(np.abs(fx - want))))
+        for g in range(40):
+            row = dots[ip, g][dots[ip, g].real > 0]
+            if len(row):
+                cerr = max(cerr, float(np.max(np.abs(row.imag - 2 * np.pi * row.real * d / z[g]) /
+                                              row.imag)))
+    check('zerocross Z1 the crossings are the zeros of J0(2 pi f r / c(f)) to 2 mHz',
+          nmiss == 0 and ferr < 2e-3, f'pairs with another count {nmiss}, max |df| {ferr}')
+    check('zerocross Z2 every dot is 2 pi f r / z on its branch, to 1e-5', cerr < 1e-5, str(cerr))
+
+    ## Z3: one diagonal offset of each pair is the curve itself
+    best = [1.0]
+    p, got3 = zc_run(build, work, 'z3', paths, *base, 'smin=0', 'kmin=-6', 'kmax=6')
+    if got3 is not None:
+        curves = got3['curves'].reshape(len(pairs), 13, 40)
+        best = []
+        for ip in range(len(pairs)):
+            errs = []
+            for ko in range(13):
+                pt = curves[ip, ko][curves[ip, ko].real > 0]
+                errs.append(np.max(np.abs(pt.imag / hm_cfun(pt.real) - 1)) if len(pt) > 3 else 1.0)
+            best.append(min(errs))
+    check('zerocross Z3 for every pair one offset from -6 to 6 is the curve within 0.5 per cent',
+          got3 is not None and max(best) < 5e-3, str(best))
+
+    ## Z4: the pair table, the program's order: master i3, receivers below it
+    tab = got['pairs'].reshape(-1, 6)
+    want = np.array([[i3, i2, *xy[i3], *xy[i2]] for i3, i2 in pairs], '=f4')
+    check('zerocross Z4 pairout= is the program\'s order, master i3', np.array_equal(tab, want),
+          f'{tab[:3]}')
+
+    ## Z5: the J0 - J2 kernel: its zeros, on the dj1 synthetic
+    paths2, _, _, _ = zc_volume(work, 'z5', kernel='dj1')
+    p, g5 = zc_run(build, work, 'z5', paths2, *base, 'smin=0', 'kernel=dj1')
+    ok5 = g5 is not None
+    if ok5:
+        d5 = g5['dots'].reshape(len(pairs), 40, 40)
+        z2 = j02_zeros(200)
+        for ip, d in enumerate(dist):
+            want = zc_true_crossings(d, z2, fmin, fmax)
+            fx = d5[ip, 0].real[d5[ip, 0].real > 0]
+            ok5 = ok5 and len(fx) == len(want) and np.max(np.abs(fx - want)) < 2e-3
+    check('zerocross Z5 kernel=dj1 crossings are the zeros of J0 - J2 through the curve', ok5,
+          p.stderr)
+
+    ## Z6: J1 on the imaginary part of the odd fold
+    paths3, _, _, _ = zc_volume(work, 'z6', kernel='j1')
+    p, g6 = zc_run(build, work, 'z6', paths3, *base, 'smin=0', 'kernel=j1')
+    ok6 = g6 is not None
+    if ok6:
+        from gabbro.passive.seislib_pick import bessel_j1
+        x = np.arange(0.5, 700.0, 0.01)
+        s = bessel_j1(x)
+        zj1 = x[:-1][s[:-1] * s[1:] < 0]
+        d6 = g6['dots'].reshape(len(pairs), 40, 40)
+        for ip, d in enumerate(dist):
+            want = zc_true_crossings(d, zj1, fmin, fmax)
+            fx = d6[ip, 0].real[d6[ip, 0].real > 0]
+            ok6 = ok6 and len(fx) == len(want) and np.max(np.abs(fx - want)) < 3e-3
+    check('zerocross Z6 kernel=j1 reads the odd fold\'s imaginary part at the zeros of J1', ok6,
+          p.stderr)
+
+    ## Z7: the ratio gate drops crossings of a noisy volume, and says so;
+    ## the same bytes at one and three threads
+    paths4, _, _, _ = zc_volume(work, 'z7', noise=0.3, seed=5)
+    p, g7 = zc_run(build, work, 'z7', paths4, *base, 'smin=2', threads=1)
+    p3, g73 = zc_run(build, work, 'z7t', paths4, *base, 'smin=2', threads=3)
+    import re
+    mm = re.search(r'(\d+) crossings, (\d+) kept', p.stderr)
+    check('zerocross Z7 smin= drops crossings of a noisy volume, and stderr says so',
+          g7 is not None and mm is not None and 0 < int(mm.group(2)) < int(mm.group(1)) and
+          'below smin=' in p.stderr, p.stderr)
+    check('zerocross Z7 the same bytes at one and three threads',
+          g7 is not None and g73 is not None and
+          all(g7[k].tobytes() == g73[k].tobytes() for k in g7))
+    if g7 is not None:
+        gv = g7['gvel'].reshape(len(pairs), 40)
+        u = gv.imag[gv.real > 0]
+        check('zerocross Z7 the group velocities lie in the window, 200 to 5000 m/s',
+              len(u) > 0 and np.all((u >= 200 * 0.99) & (u <= 5000 * 1.01)), str(u[:5]))
+
+    ## Z8: the chain: the dots of the comb picked by pickheatmap under
+    ## spacing=zeros about the true curve come back near it
+    rp = work / 'zc_ref.rsf'
+    fr = np.arange(0.2, 2.01, 0.1)
+    write_input(rp, hm_cfun(fr).astype('=f4'), [rsf.Axis(len(fr), 0.1, 0.2, None, None)])
+    pk = work / 'zc_picks.rsf'
+    p = run(build, 'pickheatmap', f'pairs={work / "zc_z1_pairs.rsf"}', f'ref={rp}', 'fmin=0.3',
+            'fmax=1.8', 'nf=16', 'nc=1000', 'cmin=200', 'cmax=3000', 'fwidth=0.6', 'cheight=0.3',
+            'priorup=0.15', 'priordn=0.15', 'spacing=zeros', work / 'zc_z1_dots.rsf', out=pk)
+    ok8 = p.returncode == 0
+    if ok8:
+        pick = read_output(pk).reshape(len(pairs), 16)
+        tru = hm_cfun(0.3 + 0.1 * np.arange(16))
+        m = pick > 0
+        frac = float(np.mean(np.abs(pick[m] - np.broadcast_to(tru, pick.shape)[m]) /
+                             np.broadcast_to(tru, pick.shape)[m] < 0.05)) if m.any() else 0.0
+        ok8 = m.mean() > 0.5 and frac > 0.8
+    check('zerocross Z8 pickheatmap picks the curve back from the dots', ok8,
+          p.stderr if not ok8 else '')
+
+    ## Z9: refusals, and the fold warning
+    p = run(build, 'zerocross', f'recs={paths["recs"]}', 'kernel=j1', 'fold=even', 'smin=0',
+            paths['vol'], out=work / 'zc_warn.rsf')
+    check('zerocross Z9 stderr says when the fold cancels the kernel',
+          p.returncode == 0 and 'cancels the signal' in p.stderr, p.stderr)
+    blk = work / 'zc_blocks.rsf'
+    v = read_output(paths['vol'])
+    write_input(blk, np.stack([v, v]), [rsf.Axis(801, 0.05, -20.0, None, None),
+                                        rsf.Axis(4, 1.0, 0.0, None, None), rsf.Axis(4, 1.0, 0.0, None, None),
+                                        rsf.Axis(2, 1.0, 0.0, None, None)])
+    pb = run(build, 'put', 'xcorr_blocks=ZZ,RT', blk, out=work / 'zc_named.rsf')
+    named = work / 'zc_named.rsf'
+    for args, msg in (([paths['vol']], 'recs= must be given'),
+                      ([f'recs={paths["recs"]}', 'block=RT', named], 'no diffuse-field kernel'),
+                      ([f'recs={paths["recs"]}', 'kernel=dj1', named], 'reads with kernel=j0'),
+                      ([f'recs={paths["recs"]}', 'fmax=12', paths['vol']], 'Nyquist'),
+                      ([f'recs={paths["recs"]}', 'ncross=300', paths['vol']], 'ncross= and nbranch='),
+                      ([f'recs={paths["recs"]}', 'fmin=2', 'fmax=1', paths['vol']], '0 < fmin < fmax')):
+        p = run(build, 'zerocross', *args, out=work / 'zc_refused.rsf')
+        check(f'zerocross Z9 refuses: {msg}', pb.returncode == 0 and p.returncode != 0 and
+              msg in p.stderr, p.stderr)
+    check('zerocross Z9 a refusal leaves nothing behind', not (work / 'zc_refused.rsf').exists())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -7204,6 +7422,7 @@ def main():
         test_eikonal(build, work)
         test_pickheatmap(build, work)
         test_pickpanel_ridge(build, work)
+        test_zerocross(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

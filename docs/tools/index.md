@@ -84,3 +84,4 @@
 | [gbwiggle](wiggle.md) | Draw a hypercube as wiggle traces. |
 | [gbwindow](window.md) | Keep a portion of a hypercube. |
 | [gbwinselect](winselect.md) | Keep the windows whose rms sits below a global threshold. |
+| [gbzerocross](zerocross.md) | Every zero crossing of every pair's cross-spectrum, matched to every zero of the kernel. |

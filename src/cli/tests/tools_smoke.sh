@@ -2682,6 +2682,16 @@ check "pickheatmap picks nothing from dots of zeros" \
 check "pickheatmap refuses a missing pair table" "1" \
     "$("$GB"spike n1=4 n2=3 n3=1 mag=0 | "$GB"dd type=complex | "$GB"pickheatmap ref="$WORK/hm_ref.rsf" fmin=1 fmax=2 out="$WORK/hm_picks.rsf" > /dev/null 2>&1; echo $?)"
 
+# ---- zerocross ------------------------------------------------------
+# a volume of zeros has no crossing, and the stations are required
+# (docs/specs/crossing-heatmap-v1.md sect. 9).
+"$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/zc_recs.rsf"
+check "zerocross finds no crossing in a volume of zeros" \
+    "zerocross: 1 pair(s), 0 crossings, 0 kept (no ratio gate)" \
+    "$("$GB"spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 mag=0 | "$GB"zerocross recs="$WORK/zc_recs.rsf" smin=0 out="$WORK/zc_dots.rsf" 2>&1 >/dev/null | grep -v note)"
+check "zerocross refuses a volume without its stations" "1" \
+    "$("$GB"spike n1=41 n2=2 n3=2 o1=-2 d1=0.1 | "$GB"zerocross out="$WORK/zc_dots.rsf" > /dev/null 2>&1; echo $?)"
+
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
 # without python.

@@ -3782,6 +3782,107 @@
     }
    ],
    "page": "winselect.md"
+  },
+  {
+   "name": "zerocross",
+   "binary": "gbzerocross",
+   "summary": "Every zero crossing of every pair's cross-spectrum, matched to every zero of the kernel.",
+   "description": "The zero-crossing candidates of the 2023 Kilauea chain\n(docs/specs/crossing-heatmap-v1.md sect. 9), ported from the\nmaintainer's Mbessel_disp.c, for pickheatmap. The input is what\nxcorr writes: lag on axis 1, receivers on axis 2, masters on axis 3\n(every station a master), blocks on axis 4, block= by the name in\nxcorr_blocks= (default ZZ) or by index; recs= is the station\ncoordinates (n1 = 2, x and y in metres). Every pair between dmin= and\ndmax= metres is taken in the program's order, master i3 and the\nreceivers i2 below it. Its trace is folded about zero lag (fold=even,\nor odd, or none), its causal part padded to pad= and transformed,\nand every sign change of the real part (the imaginary part for\nkernel=j1) between fmin= and fmax= is interpolated to a crossing. A\ncrossing whose narrowband ratio falls below smin= is dropped; the\nratio is the program's, the envelope's peak between r/5000 and r/200\ns over the rms of the earlier samples (spec D13). Each crossing kept\nat frequency f gives the velocity 2 pi f r / z on every branch, z\nthe branch's zero of the kernel: j0 for ZZ, dj1 (J0 - J2) for RR\nand TT, j1 for ZR and RZ, which a named block decides. Every crossing\nis matched to every zero, so the sign of the kernel never enters, and\nno branch is chosen here: pickheatmap chooses it. The output is the\ndots: complex, frequency in Hz as the real part and velocity in m/s\nas the imaginary part, the crossings of each branch on axis 1 (ncross=\nof them at most), the branches on axis 2 (nbranch=), the pairs on\naxis 3, zero where there is none, the kernel recorded as kernel=.\ncurvesout= writes the diagonal-offset curves, the crossing b + k on\nbranch b for each offset k from kmin= to kmax=, kept while the\nfrequency rises, no velocity is below vmin=, the first is at least\nv0min=, and no slope exceeds slopemax= (zero, the default, admits\nnone that rise); maskout= marks the dots those rules dropped;\npairout= is the pair table (master, receiver, their x and y), the\nlayout raytomo and pickheatmap read; gvelout= is each kept crossing's\ngroup velocity, r over the time of the ratio's envelope peak. t0mute=\nzeroes that many samples at zero lag and ramps the next as many back;\nt0half=y halves the zero-lag sample, which removes a constant offset\nfrom the one-sided spectrum of a folded trace. One master's\ncorrelations are held at a time.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "block",
+     "type": "string"
+    },
+    {
+     "name": "kernel",
+     "type": "enum"
+    },
+    {
+     "name": "fold",
+     "type": "enum"
+    },
+    {
+     "name": "fmin",
+     "type": "float"
+    },
+    {
+     "name": "fmax",
+     "type": "float"
+    },
+    {
+     "name": "dmin",
+     "type": "float"
+    },
+    {
+     "name": "dmax",
+     "type": "float"
+    },
+    {
+     "name": "pad",
+     "type": "int"
+    },
+    {
+     "name": "ncross",
+     "type": "int"
+    },
+    {
+     "name": "nbranch",
+     "type": "int"
+    },
+    {
+     "name": "smin",
+     "type": "float"
+    },
+    {
+     "name": "vmin",
+     "type": "float"
+    },
+    {
+     "name": "v0min",
+     "type": "float"
+    },
+    {
+     "name": "slopemax",
+     "type": "float"
+    },
+    {
+     "name": "kmin",
+     "type": "int"
+    },
+    {
+     "name": "kmax",
+     "type": "int"
+    },
+    {
+     "name": "t0mute",
+     "type": "int"
+    },
+    {
+     "name": "t0half",
+     "type": "bool"
+    },
+    {
+     "name": "curvesout",
+     "type": "string"
+    },
+    {
+     "name": "maskout",
+     "type": "string"
+    },
+    {
+     "name": "pairout",
+     "type": "string"
+    },
+    {
+     "name": "gvelout",
+     "type": "string"
+    }
+   ],
+   "page": "zerocross.md"
   }
  ]
 }

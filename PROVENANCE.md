@@ -657,6 +657,7 @@ have their line here too.
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/winselect/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794.`; its tool.toml cites Girard (2019); Girard and Shragge (2020).
+- `tools/zerocross/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient DELIVERABLES/src Mbessel_disp.c, a maintainer's program; the zero crossings matched to the kernel's zeros after Ekstrom, Abers and Webb (2009), Geophysical Research Letters 36(18):L18301, doi:10.1029/2009GL039131; the kernels after Aki (1957), Bull. Earthq. Res. Inst. 35:415-456.`; its tool.toml cites Ekstrom et al. (2009); Aki (1957).
 
 ### examples/velocity_analysis/README.md (why the scan's highest sample sits off $t_0$)
 - source:    Neidell and Taner (1971), Geophysics 36, 482-497, which
@@ -946,3 +947,45 @@ have their line here too.
              sect. 7: a method of pickpanel, a velocity axis, the
              other method's parameters refused, f0= naming the seed's
              bin, and the gap flag and half-width as outputs.
+
+## 2026-11-15: the Kilauea dots producer
+
+### tools/zerocross/ (main.c)
+- source:    the maintainer's program `Mbessel_disp.c` of
+             `DELIVERABLES/src/` in
+             github.com/aaronjgirard/Kilauea_ambient at `f868090`
+             (2026-10-06): C with the Madagascar API for file input
+             and output and nothing else, "Author: generated for
+             Madagascar project", "kernel= / fold= generalisation:
+             Aaron J. Girard, September 2026", "License: GNU GPL v2
+             (Madagascar standard)", his by his statement of
+             2026-11-15 (audit rule 4; the Kilauea_ambient section of
+             docs/design/cwp-cteam-audit.md), read in full; for the
+             delivered parameters, `DELIVERABLES/SConstruct` and
+             `par.txt`; for a check by hand, his libgb build of the same
+             program, `DELIVERABLES/src/bessel_disp.c` on his
+             `gblib/gbpar.h`; Ekstrom, Abers and Webb (2009) and Aki
+             (1957), as cited in pickheatmap's and pickdisp's tool.toml;
+             docs/specs/crossing-heatmap-v1.md sect. 9
+- consulted: 2026-11-15
+- by:        aaronjgirard, through an agentic session
+- what:      the fold, the zero-lag mute and the halved sample; the
+             binary32 transform with its twiddle recurrence; the
+             crossings of the real or imaginary part and their
+             interpolation; the narrowband filter, the envelope by the
+             analytic signal and the ratio with its windows; the
+             kernel zeros by scan and bisection; the dots per branch;
+             the diagonal-offset curves with their rules and mask; the
+             group velocity of the envelope peak; the program's
+             defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code:
+             the routines keep the original's statements in binary32
+             and double as it has them, under gabbro's names; main.c is
+             written new against libgb, one master read at a time. The
+             program's GPL v2 line is the maintainer's to lift: this
+             change does not merge until he states that he licenses
+             the program again under Apache-2.0 (ADR 0067). The
+             departures are the spec's D12 to D17: the masters read one
+             at a time, the kernel from a named block, refusals and
+             dropped co-located pairs, no `automode=`, gabbro's names
+             and units, and the mask as float.

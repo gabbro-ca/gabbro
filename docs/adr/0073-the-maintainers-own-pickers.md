@@ -10,7 +10,7 @@ stands
 `docs/specs/crossing-heatmap-v1.md`, `docs/design/cwp-cteam-audit.md`
 (rule 4, and the Kilauea_ambient section), `tools/pickpanel/tool.toml`
 
-Updated 2026-11-15 14:02 MST
+Updated 2026-11-15 14:24 MST
 
 ## Context
 
@@ -69,9 +69,13 @@ left out:
   `pickheatmap`'s seed. The Q-score Viterbi picker of the CWP_CTEAM
   tree is not part of this ADR, and it stays out until the
   maintainer asks for it.
-- The dots producer, `Mbessel_disp.c`, carries a GPL v2 line, so
-  its port waits on the maintainer's relicensing statement (the
-  audit's Kilauea_ambient section). Until then `pickheatmap` reads
-  the dots the program already made.
+- The dots producer, `Mbessel_disp.c`, comes in as `zerocross`. It
+  carries a GPL v2 line, so its port does not merge before the
+  maintainer's relicensing statement (the audit's Kilauea_ambient
+  section); until it does, `pickheatmap` reads the dots the program
+  already made.
+- `zerocross` reads ZR and RZ with $J_1$, which `pickdisp` defers:
+  every crossing is matched to every zero, so the sign of $J_1$ never
+  enters, the route ADR 0072 (decision 6) left to its own tool.
 - On acceptance, ADR 0055's status reads "superseded by ADR 0073 for
   the maintainer's pickers", and its Note 1 is quoted here.
