@@ -43,6 +43,13 @@
 #define PROG  "pickheatmap"
 #define HM_PI 3.14159265358979323846
 
+/* spec D1 keeps the program's binary32 order of operations, so no
+   multiply and add may fuse; clang on arm64 fuses them by default,
+   and gcc does not without an fma target */
+#if defined(__clang__)
+#pragma STDC FP_CONTRACT OFF
+#endif
+
 /* the side outputs */
 enum { O_PAIR, O_Q, O_REF, NSIDE };
 
