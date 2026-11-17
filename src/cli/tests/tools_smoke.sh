@@ -2606,6 +2606,8 @@ check "backproject refuses missing velocities" "1" \
 else
     printf 'tools_smoke: skipping 5 source-location checks (python3 with numpy not found)\n' >&2
     skips=$((skips + 5))
+fi
+
 # ---- ttfield, hypoloc, ddreloc -------------------------------------
 # a station at the surface of 1000 m/s is one second from the node a
 # kilometre below it; five stations put an event planted 500 m down
