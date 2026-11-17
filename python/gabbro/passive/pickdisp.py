@@ -31,7 +31,9 @@ by the image around each pick; the symmetric trace's
 zero crossings and their Bessel branches are written as a
 diagnostic, and tier 2, the maintainer's sweeps around seislib's
 picker (seislib_pick, translated), catches the pairs the ridge
-cannot follow. numpy only.
+cannot follow. kernel=dj1 reads a horizontal block (RR or TT) with the
+J0 - J2 kernel of Love and radial Rayleigh waves in both tiers (ADR
+0072). numpy only.
 '''
 import sys
 import tempfile
@@ -302,12 +304,14 @@ def near_cut(curve, far, minpicks):
     return out if np.count_nonzero(out) >= minpicks else None
 
 
-def zero_crossings(freqs, re_spec, r, fmin, fmax, vmin, vmax):
+def zero_crossings(freqs, re_spec, r, fmin, fmax, vmin, vmax, horizontal=False):
     '''Kastle's enumeration, seislib's translation, in metres: rows
-    (f, c, branch).'''
+    (f, c, branch), against the zeros of J0, or of J0 - J2 when
+    horizontal.'''
     km = 1e-3
     zc = sp.get_zero_crossings(freqs, re_spec, r * km, freqmin=fmin, freqmax=fmax,
-                               cmin=vmin * km, cmax=vmax * km, return_indexes=True)
+                               cmin=vmin * km, cmax=vmax * km,
+                               horizontal_polarization=horizontal, return_indexes=True)
     if len(zc) == 0:
         return np.zeros((0, 3))
     zc = zc.copy()
@@ -398,20 +402,21 @@ def blend_ref(new_f, new_v, old_f, old_v, alpha):
 
 
 def _extract(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax, fw, fh,
-             xstep, pt):
+             xstep, pt, horizontal=False):
     ref = np.column_stack([ref_f, ref_v])
     try:
         _, curve = sp.extract_dispcurve(freqs, spec, r_km, ref, freqmin=fmin,
                                         freqmax=fmax, cmin=vmin, cmax=vmax,
                                         filt_width=fw, filt_height=fh,
-                                        x_step=xstep, pick_threshold=max(pt, 0.01))
+                                        x_step=xstep, pick_threshold=max(pt, 0.01),
+                                        horizontal_polarization=horizontal)
     except (ValueError, IndexError, FloatingPointError):
         return np.zeros((0, 3))
     return curve
 
 
 def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
-              x_step_min, n_steps):
+              x_step_min, n_steps, horizontal=False):
     '''phase 1: the reference seed over presets and steps, exit early on a
     shape match; phase 2: flat-velocity seeds, best score kept.'''
     refs = [(np.asarray(ref_f, float), np.asarray(ref_v, float))]
@@ -432,7 +437,7 @@ def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
         for fw, fh, pt in FILTER_PRESETS[start:]:
             for xs in xstep_schedule(fw, x_step_min, n_steps):
                 curve = _extract(freqs, spec, r_km, rf, rv, fmin, fmax, vmin, vmax,
-                                 fw, fh, xs, pt / 100.0)
+                                 fw, fh, xs, pt / 100.0, horizontal)
                 if len(curve) < 4:
                     continue
                 rms = np.sqrt(np.mean((curve[:, 1] - np.interp(curve[:, 0], refs[0][0], refs[0][1])) ** 2))
@@ -454,14 +459,14 @@ def bootstrap(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
 
 
 def refine(freqs, spec, r_km, curve, ref_f, ref_v, fmin, fmax, vmin, vmax,
-           max_iter, x_step_min, n_steps):
+           max_iter, x_step_min, n_steps, horizontal=False):
     last = curve
     for _ in range(max_iter):
         got = None
         for fw, fh, pt in FILTER_PRESETS:
             for xs in xstep_schedule(fw, x_step_min, n_steps):
                 c = _extract(freqs, spec, r_km, ref_f, ref_v, fmin, fmax, vmin, vmax,
-                             fw, fh, xs, pt / 100.0)
+                             fw, fh, xs, pt / 100.0, horizontal)
                 if len(c) >= 4:
                     got = c
                     break
@@ -478,13 +483,16 @@ def refine(freqs, spec, r_km, curve, ref_f, ref_v, fmin, fmax, vmin, vmax,
 
 
 def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
-                fcols, x_step_min=0.05, n_steps=6, max_iter=4, repick=False):
+                fcols, x_step_min=0.05, n_steps=6, max_iter=4, repick=False,
+                horizontal=False):
     '''the fallback in metres in and out: returns the curve on the grid
     columns (zero outside the picked span), its quality, and the
-    branches nearest_branch moved it under repick, or None.'''
+    branches nearest_branch moved it under repick, or None; against the
+    zeros of J0 - J2 when horizontal.'''
     km = 1e-3
     curve, seed = bootstrap(freqs, spec_sym, r * km, np.asarray(ref_f), np.asarray(ref_v) * km,
-                            fmin, fmax, vmin * km, vmax * km, x_step_min, n_steps)
+                            fmin, fmax, vmin * km, vmax * km, x_step_min, n_steps,
+                            horizontal)
     if curve is None:
         return None
     rf, rv = seed
@@ -493,7 +501,7 @@ def tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax, vmin, vmax,
         rv = blend_ref(nf_, nv_, rf, rv, 0.5)
         rf = nf_
     curve = refine(freqs, spec_sym, r * km, curve, rf, rv, fmin, fmax, vmin * km, vmax * km,
-                   max_iter, x_step_min, n_steps)
+                   max_iter, x_step_min, n_steps, horizontal)
     if len(curve) < 4:
         return None
     moved = 0
@@ -563,6 +571,18 @@ def main(argv):
         tier = opt.get('tier', 'auto')
         if tier not in ('auto', '1', '2'):
             fail(f'tier={tier} is not auto, 1, or 2')
+        ## the block's kernel (ADR 0072): J0 for ZZ; J0 - J2 for RR and TT,
+        ## whose far-field phase is J0's, so tier 1 reads them unchanged
+        ## and tier 2 against the zeros of J0 - J2. ZR and RZ (J1) wait:
+        ## the sign of J1 follows the Rayleigh wave's ellipticity, which
+        ## turns prograde over a soft layer, and both tiers need it
+        kernel = opt.get('kernel', 'j0')
+        if kernel == 'j1':
+            fail('kernel=j1 (ZR, RZ) is not read yet: the sign of J1 follows the Rayleigh '
+                 "wave's ellipticity, and both tiers need it (ADR 0072)")
+        if kernel not in ('j0', 'dj1'):
+            fail(f'kernel={kernel} is not j0 (ZZ) or dj1 (RR, TT)')
+        horizontal = kernel == 'dj1'
         xstep = getf(opt, 'xstep', 0.05)
         nstep = geti(opt, 'nstep', 6)
         maxiter = geti(opt, 'maxiter', 4)
@@ -608,6 +628,25 @@ def main(argv):
                     fail(f'block={blk} is not among {names}')
             if not (0 <= ib < nblk):
                 fail(f'block index {ib} outside {nblk} blocks')
+            ## a rotated block named in the header has one kernel; a
+            ## block given by index, xcorr's single-component 'self',
+            ## or an unrotated one is the user's to match (ADR 0072)
+            if names and blk in names:
+                if horizontal and 'block' not in opt:
+                    fail('kernel=dj1 reads RR or TT: name the block with block=')
+                want = {'ZZ': 'j0', 'RR': 'dj1', 'TT': 'dj1'}.get(blk)
+                if blk in ('ZR', 'RZ'):
+                    fail(f'block {blk} reads with J1, which is not read yet: its sign '
+                         "follows the Rayleigh wave's ellipticity (ADR 0072)")
+                if blk in ('RT', 'TR', 'ZT', 'TZ'):
+                    fail(f'block {blk} vanishes in a diffuse field; no kernel reads it')
+                if want is not None and want != kernel:
+                    fail(f'block {blk} reads with kernel={want}, not kernel={kernel}')
+            if horizontal and minlam < 1.5:
+                print(f'{PROG}: kernel=dj1: the other wave type adds J0 + J2, which falls '
+                      'as (kr)^-3/2, a tenth of the signal at 1.5 wavelengths; '
+                      'minlam=1.5 keeps the pairs nearer than that from tier 1',
+                      file=sys.stderr)
             data = np.asarray(vol.array).reshape(nblk, n3, n2, n1)[ib]
 
             recs = rsf.open(opt['recs'])
@@ -698,7 +737,7 @@ def main(argv):
                     usf = velocity_filter(us, dt, r, vfmin, vfmax)
                     spec_sym = np.fft.rfft(usf)
                     zc = zero_crossings(freqs, np.real(spec_sym), r,
-                                        fmin, fmax, vmin, vmax)
+                                        fmin, fmax, vmin, vmax, horizontal)
                     curve = near_cut(curve_on_grid(picked, vel), far1, minpicks) \
                         if ok else None
                     ## tier 1's quality, sect. 3 item 8, on the columns the
@@ -722,7 +761,7 @@ def main(argv):
                     if curve is None and run2:
                         t2 = tier2_curve(freqs, spec_sym, r, ref_f, ref_v, fmin, fmax,
                                          vmin, vmax, fcols, xstep, nstep, maxiter,
-                                         repick)
+                                         repick, horizontal)
                         if t2 is not None:
                             curve, cq, moved = t2
                             curve = near_cut(curve, far2, minpicks)
@@ -763,7 +802,8 @@ def main(argv):
             line = stamp(opt, files)
             axes = [rsf.Axis(len(fcols), float(df), float(fcols[0]), 'Frequency', 'Hz'),
                     rsf.Axis(len(curves), 1.0, 0.0, 'Pair', None)]
-            with rsf.create(out, axes, dtype='float32', history=line, pack=pack) as g:
+            with rsf.create(out, axes, dtype='float32', history=line, pack=pack,
+                            keys={'pickdisp_kernel': kernel}) as g:
                 g.array[:] = curves
             if opt.get('qout'):
                 ## two-station D6: the quality of every pick, on the
