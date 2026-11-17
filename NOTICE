@@ -33,3 +33,9 @@ copyright (17 U.S.C. sect. 102(b)). See PLAN.md section 1.2.
     Copyright (c) 2022 Fabrizio Magrini, MIT License. Three routines
     of seislib.an are translated onto numpy in seislib_pick.py; only
     the licence text is carried.
+
+  m8r_specfem2d (third_party/m8r_specfem2d/, python/gabbro/bridge/specfem2d.py)
+    m8r_specfem2d, Copyright 2026 Ahmed Ahmed, Apache License 2.0.
+    Its SPECFEM2D deck builder, output reader and model readers are
+    ported onto gabbro's RSF I/O in specfem2d.py; its LICENSE and
+    NOTICE are carried in third_party/m8r_specfem2d/.

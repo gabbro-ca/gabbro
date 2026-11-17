@@ -1,0 +1,55 @@
+# the attribution record for the SPECFEM2D bridge: where it came from, under what licence, and the two files carried.
+#
+# Written by Ahmed M. Ahmed, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+## this manifest is ours. the only upstream files carried are the
+## Apache-2.0 licence text and the NOTICE of m8r_specfem2d, byte for
+## byte; the code that derives from it is a port, in the bridge
+## package (specfem2d.py), of its deck builder, its SPECFEM2D output
+## reader and its model readers onto this project's own RSF I/O, and
+## it carries the "derived from" Provenance form of
+## CLEANROOM.md sect. 3 pointing here. no m8r_specfem2d file is
+## vendored, so an adaptation edits nothing listed below.
+
+[upstream]
+name         = "m8r_specfem2d"
+description  = "Ahmed M. Ahmed's SPECFEM2D bridge: RSF models to a SPECFEM2D deck, the run, and the seismograms back as RSF"
+url          = "https://github.com/aaronjgirard/CWP_CTEAM/tree/826b28a/m8r_specfem2d"
+commit       = "826b28a (CWP_CTEAM main, 2026-11-16): the code as landed at dc49f6d and 6811150, the licence added at 173af88 (pull request 6, commit 9774ab6) and the NOTICE at 826b28a (pull request 7)"
+license      = "Apache-2.0"
+license_file = "LICENSE"
+copyright    = "2026 Ahmed Ahmed"
+author       = "Ahmed M. Ahmed"
+fetched      = "2026-11-16"
+by           = "Ahmed M. Ahmed"
+modified     = true
+
+why = """
+docs/design/cwp-cteam-audit.md, the m8r_specfem2d/ section: every
+python file of the package is verdict A, its author's Apache-2.0
+grant of 2026-09-24 now stands in the files themselves (LICENSE and
+NOTICE, carried here), and ADR 0074 names the bridge package's
+specfem2d module as its place. The port keeps the package's behaviour (the input
+conventions, the resolution, Courant, aspect and sub-step checks,
+the anisotropy rules, the Thomsen taper in the absorbing pad, the
+output layout and signs, the import of an existing run) and drops
+what this project replaces or forbids: its RSF reader and writer
+(the project's own instead), its build files, and the two oracle/ decks,
+which are SPECFEM2D's own text (verdict C): the user's own
+installation's Par_file and SOURCE are patched instead.
+"""
+
+[[file]]
+path   = "LICENSE"
+sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+
+[[file]]
+path   = "NOTICE"
+sha256 = "924bc232a934ffa138b5a423e0d9e35b387abb24242bffb590f4ede9036dd2db"
