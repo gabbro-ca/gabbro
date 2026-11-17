@@ -1,0 +1,311 @@
+# The SPECFEM2D bridge: spec, v1
+
+Updated 2026-11-16 21:40 MST
+
+**Status: proposed.** Written in an agentic session at Ahmed M. Ahmed's
+instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
+Apache-2.0) into gabbro as `gabbro.bridge.specfem2d`, beside the
+SPECFEM3D bridge of ADR 0074 (proposed), whose conventions it follows.
+It lands in the draft pull request with the code it specifies
+(`python/gabbro/bridge/specfem2d.py`); sect. 9 lists what the
+maintainer's review rules on.
+
+## 1. What the bridge is
+
+SPECFEM2D (GPL-3.0), the 2-D spectral-element solver, is run at arm's
+length from the user's own build, never linked, vendored, bundled or
+imported (`docs/design/dependency-policy.md`). gabbro writes the deck
+it reads, runs its two programs as separate processes, and reads its
+seismograms back as RSF. The bridge is numpy only.
+
+The method is Ahmed M. Ahmed's (`m8r_specfem2d`): the deck builder
+(`sem_deck.py`), the output reader (`sem_io.py`), the model readers
+(`rsf_model.py`) and the stiffness helpers (`mfd_inputs.py`), ported
+onto gabbro's RSF I/O, under his Apache-2.0 grant, whose LICENSE and
+NOTICE travel in `third_party/m8r_specfem2d/` (the "derived from"
+form of `CLEANROOM.md` sect. 3). Three things of the package do not
+come along: its own RSF reader and writer (`gabbro.io.rsf` replaces
+it), its SCons files (they import Madagascar's SCons layer), and its
+two `oracle/fs_flat/` decks, which are SPECFEM2D's own text (the
+audit's verdict C): the user's own templates are patched instead
+(sect. 3).
+
+## 2. The inputs
+
+| input | convention |
+|:--|:--|
+| `vp`, `vs`, `rho` | 2-D RSF, $n_1 = x$, $n_2 = z$, one field per file, every field on the same grid ($n$, $o$, $d$ equal). Depth is positive down, $o_2 = 0$ at the sea surface, and the model starts there. A file labelled $(z, x)$ is transposed on read; `axes='zx'` says so for an unlabelled file, and labels contradicting `axes` are refused. |
+| units | SI: m, m/s, kg/m$^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, g/cm$^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
+| water | $v_s = 0$ and homogeneous, above a single-valued sea floor: water below solid is refused. |
+| `interfaces` | $n_1 = x$ samples, $n_2$ = horizons top-down, values depth [m]; horizon 1 is the sea floor. These are the mesher's curves. Without them the sea floor is the first $v_s > 0$ sample of each column and the solid is one layer. Written in double: a four-byte horizon moves by about $10^{-6}$ m. |
+| `eps`, `delta`, `theta` | Thomsen's $\epsilon$ and $\delta$ (Thomsen, 1986) and the symmetry axis's tilt [deg], positive for a bed deepening with $x$; each constant within a layer, with `vp`, `vs` and `rho`. The solver takes anisotropy per material only, so gridded anisotropy is refused, not approximated. |
+| layer kinds | per layer: everything constant is a homogeneous material (isotropic, or anisotropic through the Voigt entries below); `vp`, `vs`, `rho` varying with zero anisotropy is tomographic (every such layer shares the one tomography file the solver allows); anything else is refused. |
+| `sou`, `rec` | $n_1 = 2$ ($x$, depth), $n_2$ = points. More than one source writes one sub-deck per shot, `shot0000/`, `shot0001/`, ... |
+| `wav` | $n_1 = n_t$, $d_1 = \Delta t$, $o_1 = 0$: injected verbatim (`time_function_type` 8, `factor` 1), resampled by FFT interpolation to the solver's step. Without it, `Settings.fpeak`, `nt` and `dt` select the solver's own Ricker (`time_function_type` 1, `factor` $10^9$). |
+
+Each path may also be an `(array, axes)` pair, the array in numpy
+order and the axes `(o, d, n[, label, unit])`, axis 1 first, as the
+SPECFEM3D bridge takes them.
+
+The anisotropic stiffnesses are the 2-D P-SV Voigt entries of a VTI
+medium,
+
+$$ c_{33} = \rho v_{p}^2, \quad c_{55} = \rho v_{s}^2, \quad
+   c_{11} = c_{33}(1 + 2\epsilon), \quad
+   c_{13} = \sqrt{2\delta\,c_{33}(c_{33} - c_{55}) + (c_{33} - c_{55})^2} - c_{55}, $$
+
+rotated by `theta` about the out-of-plane axis with the Bond (1943)
+matrix.
+
+## 3. The deck
+
+`write_deck(root, vp, vs, rho, sou, rec, settings, par_template,
+source_template, eps=, delta=, theta=, interfaces=, wav=, axes=)`
+writes `DATA/Par_file`, `SOURCE`, `STATIONS`, `interfaces.dat`,
+`tomo_file.xyz` (when a layer is tomographic), `stf.txt` (with `wav`)
+and `deck.json` in each deck folder. No CPU is spent: the deck is
+there to read before anything runs.
+
+**The box.** $x$ from $-p$ to $L + p$, with the solver's pad
+$p = 2\lceil \text{pad} / h_x\rceil h_x$ (`Settings.pad_sem` overrides
+it). The outer half of the pad is the C-PML; the inner half tapers
+every anisotropic layer's $\epsilon$ and $\delta$ to zero in eight
+column bands, because the solver's C-PML takes an anisotropic element
+as isotropic. The free surface is on top; the box's bottom is flat at
+`zbot` (default the model's last depth), and a slab of as many element
+rows of height $h_x$ as the C-PML is thick lies under it, so the
+bottom absorbing layer is flat and as thick as the sides. The solver's
+$z$ is up: $z_{\rm sem} = Z_{\rm top} - \text{depth}$, with
+$Z_{\rm top}$ the box bottom plus the slab.
+
+**The mesh.** The internal mesher's curves are the sea floor and the
+horizons, held constant into the pads at the curves' own $x$
+sampling, plus the flat bottom, the slab's top and the surface;
+`Settings.rows` gives the element rows per layer, water first, or
+rows are chosen for roughly square elements.
+
+**The materials.** The water, the tomography material when a layer is
+tomographic, the homogeneous layers top-down, then, for each
+anisotropic layer, its isotropic twin for the C-PML and the taper
+bands. The tomography file is the model grid, extended constant into
+the pads (and down to the box bottom when the bottom layer is
+tomographic), with every node outside the tomographic layers given
+the nearest tomographic sample of its column, so the solver's
+interpolation never mixes water or a homogeneous layer into a
+tomographic element.
+
+**The time step.** The Courant rule per layer,
+$\Delta t_C = 0.5\,g\,\min(h_x, h_z) / v_{\max}$ with
+$g = (1 - \sqrt{3/7})/2$, the smallest GLL spacing per element size
+for five GLL points (Komatitsch and Tromp, 1999); then the solver's
+step is $\Delta t / m$, $m = \lceil \Delta t / \Delta t_C \rceil$,
+with $m$ solver steps per output sample, so the seismograms land
+exactly on $\Delta t$. `USER_T0` is $1.5 / f_{\rm peak}$, so $t = 0$
+of the output is the source time function's first sample.
+
+**The templates.** `Par_file` and `SOURCE` are never written from
+nothing: the user's own, from their installation, are patched key by
+key, and the material and region rows that follow `nbmodels` and
+`nbregions` are replaced in place, by the SPECFEM3D bridge's
+`patch_keys` and `replace_block`: a key not found exactly once is
+refused, naming it, so a template of another version fails loudly.
+`SOURCE` gets `xs`, `zs`, `f0`, `factor`, `source_type`,
+`time_function_type` (and `name_of_source_file` with `wav`).
+`Par_file` gets `title`, `SIMULATION_TYPE`, `NPROC` (1), `P_SV`,
+`NSTEP`, `DT`, `time_stepping_scheme`, `MODEL`, `NSOURCES`,
+`initialfield`, `seismotype` (2,4: velocity and pressure),
+`NTSTEP_BETWEEN_OUTPUT_SEISMOS`, `NTSTEP_BETWEEN_OUTPUT_SAMPLE`,
+`USER_T0`, the three seismogram format keys (binary single only),
+`use_existing_STATIONS` (true, so the receiver sets of the template
+are not read), the absorbing keys, `TOMOGRAPHY_FILE`,
+`read_external_mesh`, `interfacesfile`, `xmin`, `xmax`, `nx`, the four
+`absorb*` keys, and the output keys; `Settings.par` adds or overrides
+any other.
+
+**`deck.json`** records the box, the layers and their materials, the
+time axis, the source, the receivers, the checks, the settings, every
+input path, and this spec's path.
+
+## 4. The checks
+
+Refusals: an input not SI or not in the axis order its labels say;
+grids that differ; a depth axis that does not start at 0 or
+decreases; water that is not homogeneous, or below solid; gridded
+anisotropy; interfaces that cross, or do not span the model; the
+gridded sea floor more than a depth step from the sea-floor curve; a
+flat bottom above the deepest interface; `hx` not dividing the model's
+length; a C-PML that does not fit the pad; `rows` of the wrong length;
+an anisotropic bottom layer with a C-PML; a source or receiver outside
+the box; a wavelet whose length disagrees with `nt`.
+
+**Resolution and cost, per layer.** With $N = 5$ GLL points per
+element edge, the coarser element dimension $h = \max(h_x, h_z)$,
+and $v_{\min}$ the layer's $v_p$ in the fluid and its smallest $v_s$
+in a solid:
+
+$$ n_\lambda = \frac{(N - 1)\,\lambda_{\min}}{h}, \qquad
+   \lambda_{\min} = \frac{v_{\min}}{2.5\,f_{\rm peak}}, $$
+
+the GLL points per minimum wavelength at the Ricker's shoulder, with
+the element aspect ratio $\max(h_x, h_z) / \min(h_x, h_z)$ and the
+solver steps per output sample $m$. Below `ppw_warn` (5) warns, below
+`ppw_refuse` (2.5) refuses, naming the layer; so does an aspect ratio
+past `aspect_warn` (8) and `aspect_refuse` (40), and $m$ past
+`msub_warn` (40) and `msub_refuse` (200). `Settings(resolution=False)`
+reports the refusals as warnings and builds the same deck byte for
+byte. The Courant rule guards stability; these guard a deck that runs
+cleanly and quietly disagrees with whatever it is compared against.
+The limits are the usual five-point rules of thumb, not measurements
+of the solver, and `deck.json` prints every number.
+
+## 5. The run
+
+`Install.resolve()` takes `SPECFEM2D_BIN` (the folder of `xmeshfem2D`
+and `xspecfem2D`) and `SPECFEM_LAUNCH` (the words before a program,
+such as `mpirun -np 1`; none runs a serial build directly), and
+refuses, before anything runs, a missing folder, a missing program,
+or a launcher that is neither an executable path nor on `PATH`.
+`run_deck(root, install)` runs the two programs in each deck folder
+(each shot's), logs to `OUTPUT_FILES/mesh.log` and `solver.log`, and
+writes `OUTPUT_FILES/done` when the solver exits 0 and its log holds
+its closing line; a deck with `done` is not run again.
+
+## 6. The import
+
+`import_run(root, out=, reccoord=, layout=, p=, vx=, vz=, ztop=, t0=)`
+reads every shot of a run and writes:
+
+| layout | file | axes |
+|:--|:--|:--|
+| `rct` (default) | `out` | $n_1$ receiver, $n_2$ component (`comps` names those recorded among `p`, `vx`, `vz`), $n_3$ `t` [s], $n_4$ shot |
+| `trs` | `p`, `vx`, `vz` | $n_1$ `t` [s], $n_2$ receiver, $n_3$ shot |
+
+- `vz` is positive down, the solver's sign flipped, to match the
+  depth axis.
+- $t = 0$ is the source time function's first sample: the solver's
+  $t_0$ is added back, so the time axis is exactly $k\,\Delta t$. A
+  solver sample $k$ is the field at step $1 + km$, file time
+  $k\,m\,\delta t - t_0$, with $t_0$ the `USER_T0` when positive, else
+  $1.2 / f_0$ of the source ($2 / f_0$ for types 5 and 11, 0 for type
+  10) plus `tshift`. `t0=` sets another origin.
+- `reccoord` is the receivers used, $n_1 = 2$ ($x$, depth),
+  $n_2$ = receivers, in the gather's order.
+- The header carries `comps`, `vz`, `depth`, `sem_t0`, `sem_DT`,
+  `sem_sample` and this spec's path.
+
+Seismograms are read from the binary files (double, then single),
+else the ASCII ones; a binary of the wrong size is refused. **An
+existing run**, one this bridge did not write, is imported the same
+way given `ztop`, the solver $z$ of the free surface, since it has no
+`deck.json`.
+
+## 7. Two traps
+
+1. **The Ricker's sign.** The solver's own Ricker (type 1) is minus
+   the textbook Ricker, at `factor` $10^9$; `wav` injects a wavelet
+   verbatim at `factor` 1, so a textbook Ricker through `wav` gives
+   the opposite polarity of the same `fpeak` run, and `factor` $-10^9$
+   reproduces it (measured in sect. 8). Check polarity before
+   comparing codes.
+2. **Anisotropy is per material.** A smoothly varying $\epsilon$ or
+   $\delta$ is refused rather than averaged into a material: split
+   the model with `interfaces`, or set the anisotropy to zero and let
+   the layer be tomographic.
+
+## 8. Tests, the stored run and the worked example
+
+`tests/bridge/test_specfem2d.py` (`make bridge`) needs no solver: the
+stiffness helpers against closed forms, with a perturbation the
+checks must catch; a three-layer marine deck from stand-in templates
+written for the suite (`tests/bridge/data/sf2d_templates`), file by
+file; the refusals of sect. 4, each a one-thing-wrong copy of that
+deck, and a template missing a key or holding one twice; the
+resolution guard's warning, refusal, override and its byte-identical
+good deck; a $(z, x)$ model building the same deck, with the control
+that the same bytes unlabelled do not; `wav`; two shots; the
+installation refused three ways; a run through stand-in programs and
+a failing one; synthetic seismograms imported sample for sample in
+both layouts, `vz` flipped and the receivers in order; a foreign run
+refused without `ztop` and equal with it; the stored run; and the
+worked example's deck. The suite is m8r_specfem2d's `selftest.py`,
+check for check, on gabbro's I/O; three mutations of the module (`vz`
+unflipped, another $t_0$ rule, anisotropy dropped) each fail it.
+
+**The stored run** (`tests/bridge/data/sf2d_run`, written by
+`tests/bridge/data/make_sf2d_run.py`) is a real SPECFEM2D run of a
+clean geometry: water at 1500 m/s, 600 m deep, the source and four
+receivers at 300 m depth, 480 samples of 1 ms, so the direct wave is
+isolated. Only the solver's ASCII pressure seismograms are kept (text,
+so no byte can spell what the no-m8r gate looks for; each line's
+trailing blanks stripped, every number as written), with `STATIONS`
+and the `Par_file` and `SOURCE` reduced to the key lines the import
+reads, 100 KB in all. Its import holds to the geometry: the
+cross-correlation moveout equals $\Delta r / c$ within
+$3.3 \times 10^{-4}$ s (0.33 samples), the fitted water speed is
+1499.25 m/s ($-0.05$ per cent), and the arrivals sit a constant
+$7.5$ ms after $t_0 + r/c$ (the 2-D Green's function), with the
+control that the same run read with $t_0 = 0$ fails.
+
+**The real-run leg** runs when `SPECFEM2D_BIN` and `SPECFEM2D_DATA`
+(the folder of the installation's `Par_file` and `SOURCE`) are set:
+a run whose import is the solver's pressure bitwise, the same
+kinematics, the polarity of sect. 7 (a textbook Ricker through `wav`
+with `factor` $-10^9$ against the `fpeak` run: relative $L_2$ under
+0.02, the opposite sign over 1), and two shots in one gather.
+
+**The worked example** (`tests/bridge/example_specfem2d.py`, the
+package's own example): 2.4 km by 1.0 km, water over a VTI sediment
+($\epsilon$ 0.10, $\delta$ 0.05) with 40 m of sea-floor relief over an
+isotropic basement, a 10 Hz source and 80 receivers. The suite writes
+its deck from the stand-in templates and holds its box and time axis.
+
+**Run here.** 2026-11-16, SPECFEM2D 8.1.0 (`abf3196`, built serially
+with gfortran in a folder outside the repository, its own `DATA/Par_file` and
+`DATA/SOURCE` the templates): the suite's real-run leg, 84 checks, 0
+failed; the worked example, 200 by 67 = 13,400 elements, 4,000
+solver steps of 0.5 ms (two per output sample), 6.00 GLL points per
+minimum wavelength in the sediment, the eight taper materials read by
+the mesher as anisotropic, 98 s on one core, and a gather of 80
+receivers, three components and 2,000 samples, every value finite.
+The element and step counts are those m8r_specfem2d's README gives for
+the same example.
+
+## 9. For the maintainer's review
+
+1. The placement: `gabbro.bridge.specfem2d`, a python API beside
+   `specfem3d`, not registry tools, as ADR 0074 decides for the 3-D
+   bridge; sect. 9 item 4 of `specfem3d-bridge-v1.md` asks the same
+   question of both.
+2. `SPECFEM2D_BIN`, not `SPECFEM_BIN`: one environment can hold both
+   installations, and the 3-D suite's `SPECFEM_BIN` would otherwise
+   run the 2-D leg against the wrong programs. `SPECFEM_LAUNCH` is
+   shared. m8r_specfem2d also ran the binaries from `PATH` when no
+   folder was set; the bridge, as the 3-D one, asks for the folder.
+3. What the port changed of the package's behaviour, each because the
+   templates are now the user's: `NPROC`, `MODEL`, `NSOURCES`,
+   `P_SV`, `SIMULATION_TYPE`, `initialfield` and `read_external_mesh`
+   are set rather than left to the template; `nrec` is no longer set
+   (the stock template holds one per receiver set, and
+   `use_existing_STATIONS` makes them unread); the three
+   electromagnetic-attenuation keys the package added for 2024 and
+   2025 versions are not added (a template of that version holds
+   them); the deck's `run.sh` is gone (`run_deck` runs the programs).
+4. The limits of sect. 4 and their defaults, which are the package's
+   and differ from the 3-D bridge's (2.5 against 3 points to refuse).
+5. The worked example's place: `tests/bridge/`, because
+   `examples/` holds flows that ci runs and reproduces bit for bit,
+   and this one needs a solver.
+6. The stored run is the solver's output on our own inputs, which
+   `CLEANROOM.md` sect. 2 admits (program output); none of the
+   installation's text is in it.
+
+## References
+
+- Bond, W. L., 1943, The mathematics of the physical properties of
+  crystals: Bell System Technical Journal, 22(1), 1-72.
+- Komatitsch, D., and Tromp, J., 1999, Introduction to the spectral
+  element method for three-dimensional seismic wave propagation:
+  Geophysical Journal International, 139(3), 806-822,
+  doi:10.1046/j.1365-246x.1999.00967.x.
+- Thomsen, L., 1986, Weak elastic anisotropy: Geophysics, 51(10),
+  1954-1966, doi:10.1190/1.1442051.
