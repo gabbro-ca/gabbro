@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave jointvs mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile rayleigh raytomo resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave jointvs mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile rayleigh raytomo refrhead resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -69,6 +69,7 @@ _gb_params() {
     quantile) echo "pct= abs=" ;;
     rayleigh) echo "kind= fmin= fmax= nf= ne= mode= dc= clo= garda= gardb=" ;;
     raytomo) echo "pairs= nx= ny= dx= dy= ox= oy= vref= reg= rdamp= epsmode= corner= epsmin= epsmax= neps= ndamp= niter= tol= minrays= vmin= vmax= slowout= hitsout= resout= epsout= lcurveout=" ;;
+    refrhead) echo "vwin= band= roff= tmin= tallow= side= fold= minfold= fktaper= cmin= cmax= nc= nboot= nbootc= seed= shift= column= vfac= split= splitfold= stackout= beamout=" ;;
     resamp) echo "d1= o1= n1=" ;;
     reverse) echo "which= opt=" ;;
     rotate) echo "rot1= rot2= rot3= rot4= rot5= rot6= rot7= rot8= rot9=" ;;
@@ -118,6 +119,7 @@ _gb_choices() {
     raytomo:reg) echo "reg=laplacian reg=diff" ;;
     raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;
     raytomo:corner) echo "corner=triangle corner=curvature" ;;
+    refrhead:side) echo "side=pos side=neg" ;;
     sort:order) echo "order=desc order=asc" ;;
     stack:op) echo "op=mean op=sum op=rms op=min op=max op=prod op=median" ;;
     stack:count) echo "count=all count=live" ;;
@@ -203,6 +205,7 @@ complete -o nospace -o filenames -F _gb_complete gbpwsmooth
 complete -o nospace -o filenames -F _gb_complete gbquantile
 complete -o nospace -o filenames -F _gb_complete gbrayleigh
 complete -o nospace -o filenames -F _gb_complete gbraytomo
+complete -o nospace -o filenames -F _gb_complete gbrefrhead
 complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse
 complete -o nospace -o filenames -F _gb_complete gbrotate

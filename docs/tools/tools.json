@@ -2145,6 +2145,103 @@
    "page": "raytomo.md"
   },
   {
+   "name": "refrhead",
+   "binary": "gbrefrhead",
+   "summary": "A refraction's velocity, intercept and depth from an in-line virtual-source gather.",
+   "description": "The refraction measurement of the Kilauea joint inversion\n(docs/specs/joint-vs-v1.md sect. 5), on one in-line virtual-source\ngather of a persistent source: lag in seconds on axis 1 (both sides,\nzero lag inside), offset in metres on axis 2, the virtual sources\nin line with the source as offgather's stackout= or the maintainer's\ncaldera gathers bin them. fold= holds the pairs per bin (default\nevery bin kept); a bin with fewer than minfold= is left out.\n\nThe gather is windowed in f-k to apparent velocities vwin= (m/s, with\nhalf-cosine edges of fktaper= of the slowness, after a cosine taper\nof five traces and 2 s of lag at the edges), cut to one lag side\n(side=pos the causal lags, neg the acausal reversed), and band-passed\nto band= (Hz; zero phase, the squared magnitude of an order-4\nButterworth band applied in frequency). The envelope of each bin\nbetween roff= (m) is scaled to unit peak between tmin= (s) and\nr/vlo + tallow=. The linear-moveout stack S(U, t0) is the mean over\nthe bins of each envelope at r/U + t0, for U from 0.7 vlo to 1.5 vhi\non 181 values and t0 from -1 to 3.5 s by 0.025 s; its maximum is the\nfree fit (U, t0). The phase velocity c is the maximum of the\nphase-only slant stack over the band from cmin= to cmax= on nc=\nvalues, with its half width at half height (the aperture's\nresolution, not an error), and t0_c the intercept at U = c, the\nstack over t0 alone, since a head wave travels at its phase velocity.\nErrors: the standard deviation of nboot= bootstrap draws over the\nbins for U, t0 and t0_c, and of nbootc= draws for c, from one\ngenerator seeded seed=. With column= (n1 = 2: thickness m, velocity\nm/s, n2 = layers, the velocities times vfac=, 1.8 for a P refractor\nunder a Vs column) the refractor depth is\nh = t0_c v1 c / (2 sqrt(c^2 - v1^2)), v1 the time-average velocity of\nthe column to h, iterated to 1 m from 1000 m with damping 0.5; its\nerror the bootstrap draws and c -+ its error in quadrature. In a\nvirtual-source gather the intercept is diluted by the masters'\ndistance from the source (zero for a master beyond the crossover),\nso the depth of a far group is a lower bound.\n\nGates: t0_c not negative within its error; the shift gate, the fit\nrepeated with the window and the band moved shift= up and down, c\nwithin its fraction and t0_c within half a period of the band centre\n(or within the combined error, whichever is larger); with split= (two\ngathers of independent halves of the virtual sources on axis 3,\nsplitfold= their folds, n2 = 2) the split gate in the same terms, and\nrefraction is 1 when all three hold (-1 without split=).\n\nOutput: one trace of n1 = 19 fields: c, sig_c, hw_c, t0_c, sig_t0_c,\ns_c (the stack at U = c), u, sig_u, t0, sig_t0, s_max (the free\nfit), depth, sig_depth, v1, bins, gate_t0, gate_shift, gate_split,\nrefraction; zero for a value that does not exist. stackout= writes\nS (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =\nfrequency). stderr says the measurement and why a depth is missing.\nRuns in the python package (numpy only). Float data only.\n",
+   "params": [
+    {
+     "name": "vwin",
+     "type": "string"
+    },
+    {
+     "name": "band",
+     "type": "string"
+    },
+    {
+     "name": "roff",
+     "type": "string"
+    },
+    {
+     "name": "tmin",
+     "type": "float"
+    },
+    {
+     "name": "tallow",
+     "type": "float"
+    },
+    {
+     "name": "side",
+     "type": "enum"
+    },
+    {
+     "name": "fold",
+     "type": "string"
+    },
+    {
+     "name": "minfold",
+     "type": "float"
+    },
+    {
+     "name": "fktaper",
+     "type": "float"
+    },
+    {
+     "name": "cmin",
+     "type": "float"
+    },
+    {
+     "name": "cmax",
+     "type": "float"
+    },
+    {
+     "name": "nc",
+     "type": "int"
+    },
+    {
+     "name": "nboot",
+     "type": "int"
+    },
+    {
+     "name": "nbootc",
+     "type": "int"
+    },
+    {
+     "name": "seed",
+     "type": "int"
+    },
+    {
+     "name": "shift",
+     "type": "float"
+    },
+    {
+     "name": "column",
+     "type": "string"
+    },
+    {
+     "name": "vfac",
+     "type": "float"
+    },
+    {
+     "name": "split",
+     "type": "string"
+    },
+    {
+     "name": "splitfold",
+     "type": "string"
+    },
+    {
+     "name": "stackout",
+     "type": "string"
+    },
+    {
+     "name": "beamout",
+     "type": "string"
+    }
+   ],
+   "page": "refrhead.md"
+  },
+  {
    "name": "resamp",
    "binary": "gbresamp",
    "summary": "Resample axis 1 onto a new grid by linear interpolation.",

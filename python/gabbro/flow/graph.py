@@ -185,6 +185,7 @@ PYTHON_SEAM = {
     'pickdisp': 'passive.pickdisp',
     'rayleigh': 'passive.rayleigh',
     'raytomo':  'passive.raytomo',
+    'refrhead': 'passive.refrhead',
     'wiggle':   'plot.cli',
 }
 

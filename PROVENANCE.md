@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-16 21:04 MST
+Updated 2026-11-16 21:06 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -630,6 +630,7 @@ have their line here too.
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
 - `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974).
 - `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
+- `tools/refrhead/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c15_refr/c15_headwave.py and c15_caldera.py, a maintainer's programs; the slant stack after Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; the intercept-time depth of a refractor after Telford, Geldart and Sheriff (1990), Applied Geophysics, 2nd edition, sect. 4.3; the bootstrap after Efron and Tibshirani (1993), An Introduction to the Bootstrap; the band after Butterworth (1930), Experimental Wireless and the Wireless Engineer 7:536-541.`; its tool.toml cites Park et al. (1998); Telford et al. (1990); Efron and Tibshirani (1993); Butterworth (1930).
 - `tools/resamp/`: its header reads `Provenance: original work`; its tool.toml cites Shannon (1949).
 - `tools/reverse/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/rotate/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -807,3 +808,42 @@ have their line here too.
              posterior, rsf outputs, a table with a depth column. The
              parity script runs the program and disba where they are
              installed, outside make check.
+
+## 2026-11-16: the Kilauea refraction measurement
+
+### tools/refrhead/, python/gabbro/passive/refrhead.py
+- source:    the maintainer's programs `REV2/c15_refr/c15_headwave.py`
+             (`analyse`, `slant_beam`, `lmo_stack`, `lmo_max`,
+             `refractor_depth`, `v_avg`, `within10` and the fixed-c
+             gates of `main`), `REV2/c15_refr/c15_caldera.py`
+             (`fk_window`, `one_side`) and the `cos_taper` it imports
+             from `REV1/c3_vsg/vsg_fourways.py`, with
+             `REV2/c15_refr/SUMMARY.md` (the graded gates adopted
+             2026-10-07 10:45 MDT), all in
+             github.com/aaronjgirard/Kilauea_ambient at `054f2ff`:
+             python, numpy and scipy, no licence text, his own (audit
+             rule 4), read in full; Park, Miller and Xia (1998),
+             Telford, Geldart and Sheriff (1990, sect. 4.3), Efron and
+             Tibshirani (1993) and Butterworth (1930), the full
+             citations in the tool's tool.toml; the digital
+             Butterworth band as the bilinear map of the analog
+             prototype, from Butterworth's paper and the standard
+             low-pass to band-pass transform; docs/specs/joint-vs-v1.md
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the f-k window on apparent velocity with its tapers, the
+             lag side, the envelope scaled per bin, the linear-moveout
+             stack and its grids, the slant stack and its half width,
+             the intercept at U = c, the bootstrap draws in the
+             program's order, the iterated intercept-time depth, the
+             shift and split gates in their graded form; the program's
+             constants as the defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code: the
+             fit follows the program statement for statement (the
+             spec's P4: c, its half width and both intercepts
+             identical on synthetic gathers), with SciPy's
+             `sosfiltfilt` and `hilbert` replaced by the band's squared
+             magnitude in frequency and the analytic signal by the
+             trace's own transform, and the gathers, the direct
+             Rayleigh line, the master-distance line and the figures
+             left in the program (the spec's sect. 5).
