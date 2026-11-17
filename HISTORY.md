@@ -103,6 +103,24 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `936a2c1` (2026-11-17) pickheatmap: no multiply and add fuses, as spec D1 asks
+- `93fe25b` (2026-11-17) tools_smoke: the source-location block closes before the location block
+- `9b28ac0` (2026-11-17) tests, flow: what the merges of main into the Kilauea branches lost
+- `43ad1aa` (2026-11-17) adr: 0072 to 0075 accepted as proposed; Mbessel_disp.c relicensed
+- `7fcf6b4` (2026-11-17) noisesrc, recovery, velbody: each example's first number changes its answer
+- `cff77ac` (2026-11-17) Merge kilauea-specfem3d: bridge: SPECFEM3D and MTUQ at arm's length, decks and Green's functions as RSF (#42)
+- `93d7792` (2026-11-17) Merge kilauea-refrhead: refrhead: the refraction of a persistent source measured on its in-line gather (#45)
+- `aa528ea` (2026-11-17) Merge kilauea-jointvs: jointvs: the joint shear-velocity inversion of the Kilauea summit array (#44)
+- `31e3a94` (2026-11-17) Merge kilauea-rayleigh: rayleigh: the Rayleigh kernel and the H/V forward model of the Kilauea joint inversion (#43)
+- `3b2d857` (2026-11-17) Merge kilauea-noise-synth: membrane, noisesrc, noisecorr, velbody, elevslice, recovery: synthetic noise tests (#41)
+- `11c44ae` (2026-11-17) Merge kilauea-zerocross: zerocross: every zero crossing of every pair, matched to every zero (#39)
+- `d801df8` (2026-11-17) Merge kilauea-ridge: pickpanel: method=ridge, the continuity-tracked ridge (#38)
+- `b39d89d` (2026-11-17) Merge kilauea-heatmap: pickheatmap: a phase-velocity curve per pair from its zero-crossing dots (#37)
+- `28f06c9` (2026-11-17) Merge kilauea-pickdisp-kernel: pickdisp: kernel=dj1 reads RR and TT with J0 - J2 (ADR 0072) (#36)
+- `041d404` (2026-11-17) Merge kilauea-eikonal: eikonal: phase and group velocity maps by eikonal tomography (#35)
+- `0736623` (2026-11-17) Merge kilauea-ftan: ftan: group and phase velocity of every pair by frequency-time analysis (#34)
+- `21665a7` (2026-11-17) Merge kilauea-source-location: pairasym, srclocate, backproject: source location from correlation lags (#33)
+- `bd26539` (2026-11-17) Merge release-meta: release metadata: the citation, the code of conduct, discussions, and the name is final (#32)
 - `ce8765a` (2026-11-12) docs: the readme no longer calls the name provisional
 - `20663e5` (2026-11-12) Merge main into release-meta
 - `9b7eebf` (2026-11-12) docs: the code of conduct, discussions' categories, the citation's release-day steps, and the name is final
