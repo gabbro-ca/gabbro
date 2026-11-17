@@ -181,6 +181,7 @@ PYTHON_SEAM = {
     'graph':    'plot.cli',
     'grey':     'plot.cli',
     'in':       'io.info',
+    'jointvs':  'passive.jointvs',
     'pickdisp': 'passive.pickdisp',
     'rayleigh': 'passive.rayleigh',
     'raytomo':  'passive.raytomo',
