@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-16 20:48 MST
+Updated 2026-11-16 20:55 MST
 
 **Status: proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -137,8 +137,9 @@ written.
   `cfl_warn` (0.45) warns, above `cfl_refuse` (0.6) refuses. The
   limits are this bridge's own conservative choices, not
   measurements of the solver; the Kilauea deck of the model D runs
-  passes them (sect. 8). `deck.json` prints every number, so a reader
-  can judge them.
+  passes them (sect. 10: 6.6 points and a Courant number of 0.37 in
+  its upper layer). `deck.json` prints every number, so a reader can
+  judge them.
 
 ## 5. The run
 
@@ -303,6 +304,30 @@ rotation itself matches ObsPy's to the bit on the same azimuth. The
 parity run found the one thing the first import got wrong: the force
 runs start 0.05 s after the moment runs, which sect. 6's per-source
 records now carry.
+
+**The deck, written again.** On 2026-11-16 (Wendian jobs 3799018 to
+3799022) the Kilauea flow wrote the model D deck from the Kilauea
+volumes through `write_deck`, with the installation's `Par_file` and
+the paper's mesher template, and compared it with the paper's deck:
+the tomography file (10,839,459 nodes), `STATIONS` and `Par_file` are
+identical to the byte (the same md5), `Par_file.force` and
+`Mesh_Par_file` identical key line for key line (the paper's mesher
+file adds a one-line comment naming the script that wrote it), the
+interfaces and the topography identical in number. Its checks:
+
+| layer | elevation [m] | element [m] | $v_{s,\min}$ [m/s] | $v_{p,\max}$ [m/s] | $n_\lambda$ at 0.8 Hz | $C$ |
+|:--|:--|:--|--:|--:|--:|--:|
+| 1 | $-12000$ to $-2400$ | 800 | 1905 | 6700 | 11.9 | 0.152 |
+| 2 | $-2400$ to the surface | 400 by 267 to 602 | 800 | 5484 | 6.6 | 0.372 |
+
+and one warning, true of the paper's deck too: the topography reaches
+3016.7 m at the block's north-west corner, above the model's top at
+2500 m.
+
+**The real-run leg** of the suite ran on a V100 (Wendian job 3799043,
+g001, the installation of the paper's runs): a deck, the mesher, the
+solver and the import on a small homogeneous block, the P onsets
+within 0.3 s of distance over $v_p$; 129 checks, 0 failed.
 
 ## References
 
