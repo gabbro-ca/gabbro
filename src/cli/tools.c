@@ -1402,6 +1402,242 @@ static const char *const refs_dix[] = {
     "Dix, C. H., 1955, Seismic velocities from surface measurements: Geophysics, 20, 68-86.",
 };
 
+static const gb_param params_eikonal[] = {
+    { "recs",            "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given", NULL },
+    { "ref",             "string", NULL,
+      "the reference phase-velocity curve, pickdisp's: float, n1 = "
+      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
+      "frequency; it chooses the phase cycle, the near field, the "
+      "stack's moveout, the continuity's reduced time and the "
+      "source-aware model; must be given", NULL },
+    { "block",           "string", NULL,
+      "the block measured, by name from xcorr_blocks= (default ZZ) "
+      "or by index (default 0)", NULL },
+    { "fmin",            "float",  "none",
+      "the lowest centre frequency, Hz; must be given", NULL },
+    { "fmax",            "float",  "none",
+      "the highest centre frequency, Hz, below the Nyquist "
+      "frequency; must be given", NULL },
+    { "nf",              "int",    "30",
+      "centre frequencies, evenly spaced from fmin= to fmax=", NULL },
+    { "vmin",            "float",  "none",
+      "the slow edge of the window and of the slownesses kept, m/s; "
+      "must be given", NULL },
+    { "vmax",            "float",  "none",
+      "the fast edge of the window and of the slownesses kept, m/s; "
+      "must be given", NULL },
+    { "nx",              "int",    "none",
+      "cells along x; must be given", NULL },
+    { "ny",              "int",    "none",
+      "cells along y; must be given", NULL },
+    { "dx",              "float",  "the box over nx-2",
+      "cell width, metres", NULL },
+    { "dy",              "float",  "the box over ny-2",
+      "cell height, metres", NULL },
+    { "ox",              "float",  "one cell below the box",
+      "the left edge of cell 0, metres", NULL },
+    { "oy",              "float",  "one cell below the box",
+      "the bottom edge of cell 0, metres", NULL },
+    { "radius",          "float",  "800",
+      "the neighbourhood of the continuity and of each gradient "
+      "fit, metres", NULL },
+    { "nfit",            "int",    "6",
+      "the fewest stations in a gradient fit, at least 3", NULL },
+    { "tres",            "float",  "0.25",
+      "the largest rms residual of a phase-time fit, seconds; "
+      "group-time fits allow twice it", NULL },
+    { "nmin",            "int",    "10",
+      "the fewest sources for a cell to be mapped", NULL },
+    { "cov",             "float",  "0.5",
+      "the fraction of eight 45 degree azimuth sectors the phase "
+      "azimuths must fill for the anisotropy fit", NULL },
+    { "bw",              "float",  "0.2",
+      "the gaussian band's half-width as a fraction of its centre "
+      "frequency", NULL },
+    { "side",            "string", "auto",
+      "auto, sym, pos or neg, as ftan takes it; srcmode=point and "
+      "plane use the whole trace", NULL },
+    { "amin",            "float",  "0.3",
+      "side=auto: the |asymmetry| at which the more energetic side "
+      "replaces the fold", NULL },
+    { "smin",            "float",  "3",
+      "the smallest signal-to-noise ratio of a station's pick", NULL },
+    { "noise",           "enum",   "both",
+      "where the ratio's noise is taken: beyond the window by 2 s "
+      "on both sides (both, the program's), or from 2 s after it to "
+      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
+      "least 10 samples or the pick is rejected", "both,after" },
+    { "nwl",             "float",  "1",
+      "the near field, in wavelengths of the reference; the stack's "
+      "neighbours keep half as many from the source", NULL },
+    { "phi0",            "float",  "0.125",
+      "the phase offset of the arrival in cycles; 1/8 is the "
+      "far-field pi/4", NULL },
+    { "vwin",            "float",  "0",
+      "in virtual mode: the window is the lags of the reference "
+      "velocity times 1 plus and minus vwin=, at least a period "
+      "wide; 0 keeps vmin= to vmax=", NULL },
+    { "pad",             "int",    "4 n1",
+      "the transform length, rounded up to a power of two", NULL },
+    { "t0mute",          "int",    "2",
+      "samples zeroed at zero lag against a deconvolution spike, "
+      "ramped back over as many", NULL },
+    { "mutev",           "float",  "0",
+      "m/s; above zero, a gaussian notch at zero lag replaces the "
+      "fixed mute, of width (d - muter0)/mutev seconds", NULL },
+    { "muter0",          "float",  "300",
+      "metres; the distance at which the gaussian notch has no "
+      "width", NULL },
+    { "mutesmax",        "float",  "0.5",
+      "seconds; the gaussian notch's largest width", NULL },
+    { "stackr",          "float",  "800",
+      "the receiver-side stack's radius, metres; 0 measures each "
+      "station alone", NULL },
+    { "stackwl",         "float",  "1",
+      "the stack radius's cap in wavelengths at the reference "
+      "velocity", NULL },
+    { "srcmode",         "string", "virtual",
+      "virtual, point or plane: the arrival at r/c of a virtual "
+      "source, or one real source's moveout from a point (xsrc=, "
+      "ysrc=) or a plane wave (az=)", NULL },
+    { "xsrc",            "float",  "none",
+      "the point source's x, metres; srcmode=point, or the axis of "
+      "cone= in virtual mode", NULL },
+    { "ysrc",            "float",  "none",
+      "the point source's y, metres; srcmode=point, or the axis of "
+      "cone= in virtual mode", NULL },
+    { "az",              "float",  "none",
+      "srcmode=plane: the plane wave's propagation azimuth, degrees "
+      "from x toward y", NULL },
+    { "sign",            "float",  "1",
+      "srcmode=point and plane: 1 for xcorr's lag convention, -1 "
+      "for the opposite one", NULL },
+    { "cone",            "float",  "0",
+      "a half-angle in degrees: only the stations within it of the "
+      "line from the source through xsrc=, ysrc= are measured, and "
+      "the slope is fitted along that line; 0 takes every station", NULL },
+    { "msub",            "int",    "1",
+      "take only the sources whose index is moff= modulo msub=", NULL },
+    { "moff",            "int",    "0",
+      "the offset of the sources taken, below msub=", NULL },
+    { "master",          "int",    "all",
+      "take this source alone, a 0-based station index; timesout= "
+      "then writes its times", NULL },
+    { "groupout",        "string", NULL,
+      "where to write the group velocity map, m/s", NULL },
+    { "scatterout",      "string", NULL,
+      "where to write the phase slowness's standard deviation over "
+      "the sources over its mean", NULL },
+    { "groupscatterout", "string", NULL,
+      "where to write the group slowness's standard deviation over "
+      "the sources over its mean", NULL },
+    { "hitsout",         "string", NULL,
+      "where to write the sources in each cell's phase sums, the "
+      "map's axes", NULL },
+    { "anisout",         "string", NULL,
+      "where to write the phase anisotropy amplitude over the "
+      "isotropic slowness, zero where no fit was made", NULL },
+    { "fastout",         "string", NULL,
+      "where to write the phase fast azimuth, degrees from x toward "
+      "y, zero where no fit was made", NULL },
+    { "groupanisout",    "string", NULL,
+      "where to write the group anisotropy amplitude over the "
+      "isotropic slowness, zero where no fit was made", NULL },
+    { "groupfastout",    "string", NULL,
+      "where to write the group fast azimuth, degrees from x toward "
+      "y, zero where no fit was made", NULL },
+    { "timesout",        "string", NULL,
+      "with master=: where to write its times, n1 = stations, n2 = "
+      "frequency, n3 = 4 (group time, phase time, phase time after "
+      "the continuity, the phase velocity of the station's fit), "
+      "zero where none", NULL },
+};
+static const char desc_eikonal[] =
+    "Eikonal tomography of a correlation volume\n"
+    "(docs/specs/ftan-eikonal-v1.md sect. 5): every station is a virtual\n"
+    "source, and the gradient of its arrival-time surface is the local\n"
+    "slowness in its propagation direction (Lin and others 2009). No ray\n"
+    "matrix, no regularisation weight and no branch integer: the phase\n"
+    "cycle is fixed by continuity outward from the source. The input is\n"
+    "what xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on\n"
+    "axis 2, masters on axis 3, blocks on axis 4, every station a master\n"
+    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "index; recs= is the station coordinates (n1 = 2, x and y in metres);\n"
+    "ref= is the reference phase velocity c(f), pickdisp's curve, and\n"
+    "must be given. Per source and centre frequency the arrival times at\n"
+    "every other station are measured as ftan measures a pair, on the\n"
+    "receiver-side stack about the station (its manual and the spec's\n"
+    "sect. 3): the group time at the envelope peak inside the window from\n"
+    "r/vmax= to r/vmin=, its ratio's noise as noise= says, the phase time\n"
+    "on the cycle nearest r/c(f). Stations within nwl= wavelengths of the\n"
+    "source are skipped. With vwin= the window is the lags of the reference widened by that fraction, at\n"
+    "least a period wide, so a second mode at another velocity falls\n"
+    "outside it. The phase times are then made continuous: in order of\n"
+    "distance from the source, each station's cycle is moved to the one\n"
+    "nearest the mean reduced time (the phase time less r/c(f)) of at\n"
+    "least two nearer stations within radius=. At every station with a time, a plane is fitted to the\n"
+    "times of it and its neighbours within radius= (at least nfit=\n"
+    "stations), and kept when its rms residual is at most tres= (twice\n"
+    "that for group times) and its slowness within 1/vmax= and 1/vmin=;\n"
+    "the slowness and its azimuth go to the station's cell. Per cell and\n"
+    "band with at least nmin= sources: the velocity, the inverse of the\n"
+    "mean slowness; the scatter, the standard deviation of the slowness\n"
+    "over the sources over its mean; and when the phase azimuths fill at\n"
+    "least cov= of eight 45 degree sectors, the fit s = s0 + a cos 2psi +\n"
+    "b sin 2psi, whose s0 gives the velocity instead, its amplitude\n"
+    "sqrt(a^2 + b^2)/s0 the anisotropy and 90 degrees plus half the angle\n"
+    "of (a, b) the fast azimuth. srcmode=point (xsrc=, ysrc=) and\n"
+    "srcmode=plane (az=, degrees from x toward y) replace the virtual\n"
+    "source's arrival at r/c by one real source's moveout sign= (d_m -\n"
+    "d_r)/c, d the distance from the point or along the azimuth, with\n"
+    "sign=1 for xcorr's convention (energy reaching the master later at\n"
+    "positive lag, as srclocate takes it): the whole two-sided trace is\n"
+    "used, the window is centred on the model lag, half as wide as it is\n"
+    "long plus two periods, and a station whose model lag is within half\n"
+    "a period of zero is skipped. cone= (point mode, or virtual mode\n"
+    "about the direction to xsrc=, ysrc=) keeps the stations within that\n"
+    "half-angle of the line from the source through the point, either\n"
+    "way, and fits the slope of the times along it. msub= and moff= take\n"
+    "the sources whose index is moff= modulo msub=, so two runs measure\n"
+    "the same maps from disjoint halves; master= takes one source, and\n"
+    "timesout= then writes its times. The map is nx= by ny= cells of dx=\n"
+    "by dy= metres from the edges ox=, oy=, raytomo's grid and defaults\n"
+    "(the stations' box with a one-cell margin); a station outside it\n"
+    "adds to no cell, and stderr counts them. Output: x on axis 1 and y\n"
+    "on axis 2 at the cell centres, frequency on axis 3, the phase\n"
+    "velocity in m/s, zero where a cell has fewer than nmin= sources;\n"
+    "groupout= the group velocity, scatterout= and groupscatterout= the\n"
+    "scatters, hitsout= the sources in each cell's phase sums, anisout=,\n"
+    "fastout=, groupanisout= and groupfastout= the anisotropy and fast\n"
+    "azimuth where the fit was made, zero elsewhere. The sources run in\n"
+    "sequence, a master's slab at a time, and their stations in parallel\n"
+    "(OpenMP) with the same bytes at any thread count. Float data only.\n";
+static const char *const usage_eikonal[] = {
+    "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... nx=... ny=... [dx=...] [dy=...] [ox=...] [oy=...] [radius=800] [srcmode=virtual] [noise=both] [groupout=...] [hitsout=...] c.rsf phase.rsf",
+    "" GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 nx=60 ny=60 groupout=group.rsf hitsout=hits.rsf out=phase.rsf < c.rsf",
+};
+static const gb_input inputs_eikonal[] = {
+    { "c.rsf", "one", "float",
+      "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+};
+static const gb_example examples_eikonal[] = {
+    { "A volume of zeros holds no trace: no pick, and a map of zeros on the grid asked for",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 nsp=2 k1=1,2 k2=2,3 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=401 n2=3 n3=3 d1=0.01 o1=-2 mag=0 | " GB_CLI_PREFIX "eikonal recs=recs.rsf ref=ref.rsf fmin=2 fmax=2 nf=1 vmin=500 vmax=2000 nx=2 ny=2 dx=1000 dy=1000 ox=-500 oy=-500 out=map.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil map.rsf",
+      "0:             0            0            0            0", 0 },
+    { "The reference must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 nx=2 ny=2 out=phase.rsf",
+      "eikonal: ref= must be given", 1 },
+    { "The grid must be said",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "eikonal recs=recs.rsf fmin=1 fmax=2 vmin=500 vmax=2000 out=phase.rsf",
+      "eikonal: nx= must be given", 1 },
+};
+static const char *const refs_eikonal[] = {
+    "Lin, F.-C., Ritzwoller, M. H., and Snieder, R., 2009, Eikonal tomography: surface wave tomography by phase front tracking across a regional broad-band seismic array: Geophysical Journal International, 177, 1091-1110, doi:10.1111/j.1365-246X.2009.04105.x.",
+    "Dziewonski, A., Bloch, S., and Landisman, M., 1969, A technique for the analysis of transient seismic signals: Bulletin of the Seismological Society of America, 59, 427-444, doi:10.1785/BSSA0590010427.",
+};
+
 static const gb_param params_envelope[] = {
     { "hilbert", "bool", "false",
       "write the quadrature trace H(x) instead of the envelope", NULL },
@@ -4863,6 +5099,12 @@ const gb_tool gb_tools[] = {
       inputs_dix, NP(inputs_dix),
       examples_dix, NP(examples_dix),
       refs_dix, NP(refs_dix), 0, gb_tool_dix, NULL },
+    { "eikonal",    "Phase and group velocity maps by eikonal tomography of a correlation volume.",
+      desc_eikonal, usage_eikonal, NP(usage_eikonal),
+      params_eikonal, NP(params_eikonal),
+      inputs_eikonal, NP(inputs_eikonal),
+      examples_eikonal, NP(examples_eikonal),
+      refs_eikonal, NP(refs_eikonal), 0, gb_tool_eikonal, NULL },
     { "envelope",   "The envelope of each trace, or its Hilbert quadrature.",
       desc_envelope, usage_envelope, NP(usage_envelope),
       params_envelope, NP(params_envelope),

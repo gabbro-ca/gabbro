@@ -5805,6 +5805,354 @@ def test_ftan(build, work):
           p.stderr)
 
 
+## ---- eikonal -------------------------------------------------------
+## docs/specs/ftan-eikonal-v1.md sect. 5 in numpy, from the text, on top
+## of the ftan helpers above: every station a virtual source, the picks
+## on the receiver-side stack, the continuity on the reduced time, the
+## plane fits and the sums per cell; then synthetics with known
+## velocities after METHODS.md sect. 11 items 3, 4 and 7.
+
+EK_KEYS = ('phase', 'group', 'scatter', 'groupscatter', 'hits', 'anis', 'fast', 'groupanis',
+           'groupfast')
+
+
+def ek_reference(vol, xy, o1, dt, fks, vmin, vmax, grid, ref, stackr=800.0, stackwl=1.0,
+                 radius=800.0, nfit=6, tres=0.25, nmin=10, cov=0.5, nwl=1.0, bw=0.2,
+                 amin=0.3, smin=3.0, phi0=0.125, t0mute=2, noise='both'):
+    '''every map of sect. 5, virtual mode, for vol [master, receiver, lag]:
+    a dict of [band, y, x].'''
+    nx, ny, dx, dy, ox, oy = grid
+    n, n1 = len(xy), vol.shape[-1]
+    it0   = int(round(-o1 / dt))
+    npos  = n1 - it0
+    nfft  = 1
+    while nfft < 4 * n1:
+        nfft *= 2
+    w     = ft_mute(npos, t0mute)
+    dist  = np.hypot(xy[:, None, 0] - xy[None, :, 0], xy[:, None, 1] - xy[None, :, 1])
+    acc   = np.zeros((2, len(fks), ny, nx, 10))
+    sec   = np.zeros((len(fks), ny, nx), dtype=int)
+    for m in range(n):
+        rr   = dist[m]
+        x    = vol[m].astype('=f4').astype('=f8')
+        live = np.array([j != m and np.any(x[j] != 0) for j in range(n)])
+        xp   = x[:, it0:] * w
+        xn   = np.zeros_like(xp)
+        xn[:, :it0 + 1] = x[:, it0::-1][:, :npos] * w[:it0 + 1]
+        tg   = np.full((len(fks), n), np.nan)
+        tp   = np.full((len(fks), n), np.nan)
+        for k, fk in enumerate(fks):
+            cr   = float(np.interp(fk, ref[:, 0], ref[:, 1]))
+            lam  = cr / fk
+            rad  = min(stackr, stackwl * lam) if stackr > 0 else 0.0
+            rnb  = 0.5 * nwl * lam
+            tm   = rr / cr
+            bp   = np.array([ft_band(xp[j], nfft, dt, fk, bw)[:npos] for j in range(n)])
+            bn   = np.array([ft_band(xn[j], nfft, dt, fk, bw)[:npos] for j in range(n)])
+            tlo  = (rr / vmax / dt).astype(int)
+            thi  = np.minimum((rr / vmin / dt).astype(int), npos - 1)
+            ep   = np.array([np.sum(np.abs(bp[j, tlo[j]:thi[j] + 1]) ** 2) if thi[j] > tlo[j]
+                             else 0.0 for j in range(n)])
+            en   = np.array([np.sum(np.abs(bn[j, tlo[j]:thi[j] + 1]) ** 2) if thi[j] > tlo[j]
+                             else 0.0 for j in range(n)])
+            asym = (ep - en) / (ep + en + 1e-300)
+            wgt  = {1: 1.0 / np.sqrt(np.sum(np.abs(bp) ** 2, 1) + 1e-300),
+                    2: 1.0 / np.sqrt(np.sum(np.abs(bn) ** 2, 1) + 1e-300),
+                    0: 1.0 / np.sqrt(np.sum(np.abs(0.5 * (bp + bn)) ** 2, 1) + 1e-300)}
+            sig  = {1: bp, 2: bn, 0: 0.5 * (bp + bn)}
+            for r in range(n):
+                if not live[r] or rr[r] < 1.0 or rr[r] * fk / cr < nwl:
+                    continue
+                u = (1 if asym[r] > 0 else 2) if abs(asym[r]) >= amin else 0
+                stk, cnt = np.zeros(npos, dtype=complex), 0
+                nbrs = [r] + [j for j in range(n) if j != r and rad > 0 and dist[r, j] <= rad]
+                for j in nbrs:
+                    if not live[j] or rr[j] < (rnb if rad > 0 else 0.0):
+                        continue
+                    dl = tm[j] - tm[r]
+                    ns = int(np.floor(dl / dt + 0.5))
+                    t  = np.arange(npos)
+                    ok = (t + ns >= 0) & (t + ns < npos)
+                    stk[ok] += wgt[u][j] * sig[u][j, t[ok] + ns] * \
+                        np.exp(1j * 2.0 * np.pi * fk * (dl - ns * dt))
+                    cnt += 1
+                if cnt < 1:
+                    continue
+                got = ft_pick(stk, dt, rr[r], fk, vmin, vmax, smin, phi0, rr[r] / cr, noise)
+                if got is not None:
+                    tg[k, r], tp[k, r] = got[0], got[1]
+        order = np.argsort(rr, kind='stable')
+        for k, fk in enumerate(fks):
+            sref = 1.0 / float(np.interp(fk, ref[:, 0], ref[:, 1]))
+            tmc = rr * sref
+            for i in order:
+                if not np.isfinite(tp[k, i]):
+                    continue
+                nb = [b for b in range(n) if b != i and dist[i, b] <= radius
+                      and np.isfinite(tp[k, b]) and rr[b] < rr[i]]
+                if len(nb) >= 2:
+                    target = np.mean(tp[k, nb] - tmc[nb]) + tmc[i]
+                    tp[k, i] += np.floor((target - tp[k, i]) * fk + 0.5) / fk
+            for which, tt in enumerate((tp[k], tg[k])):
+                for a in range(n):
+                    if a == m or not np.isfinite(tt[a]):
+                        continue
+                    pts = [a] + [b for b in range(n) if b != a and b != m
+                                 and dist[a, b] <= radius and np.isfinite(tt[b])]
+                    if len(pts) < nfit:
+                        continue
+                    A = np.column_stack([np.ones(len(pts)), xy[pts, 0], xy[pts, 1]])
+                    sol = np.linalg.lstsq(A, tt[pts], rcond=None)[0]
+                    res = np.sqrt(np.mean((tt[pts] - A @ sol) ** 2))
+                    if res > (2.0 * tres if which else tres):
+                        continue
+                    s = np.hypot(sol[1], sol[2])
+                    if s < 1.0 / vmax or s > 1.0 / vmin:
+                        continue
+                    ix = int(np.floor((xy[a, 0] - ox) / dx))
+                    iy = int(np.floor((xy[a, 1] - oy) / dy))
+                    if not (0 <= ix < nx and 0 <= iy < ny):
+                        continue
+                    psi = np.arctan2(sol[2], sol[1])
+                    c2, s2 = np.cos(2 * psi), np.sin(2 * psi)
+                    acc[which, k, iy, ix] += [1, c2, s2, s, s * c2, s * s2, c2 * c2, s2 * s2,
+                                              c2 * s2, s * s]
+                    if which == 0:
+                        sec[k, iy, ix] |= 1 << min(max(int(np.floor((psi + np.pi) /
+                                                                    (2 * np.pi) * 8)), 0), 7)
+    out = {key: np.zeros((len(fks), ny, nx)) for key in EK_KEYS}
+    out['hits'] = acc[0, ..., 0].copy()
+    need = int(cov * 8.0 + 0.999)
+    for which, (vk, sk, ak, fk_) in enumerate((('phase', 'scatter', 'anis', 'fast'),
+                                              ('group', 'groupscatter', 'groupanis',
+                                               'groupfast'))):
+        for idx in np.ndindex(len(fks), ny, nx):
+            A = acc[(which,) + idx]
+            if A[0] < nmin:
+                continue
+            s0  = A[3] / A[0]
+            var = A[9] / A[0] - s0 * s0
+            coef, fit = np.array([s0, 0.0, 0.0]), False
+            if bin(int(sec[idx])).count('1') >= need:
+                M = np.array([[A[0], A[1], A[2]], [A[1], A[6], A[8]], [A[2], A[8], A[7]]])
+                if abs(np.linalg.det(M)) > 1e-12 * A[0] ** 3:
+                    coef, fit = np.linalg.solve(M, A[3:6]), True
+            if coef[0] <= 0:
+                continue
+            out[vk][idx] = 1.0 / coef[0]
+            out[sk][idx] = np.sqrt(max(var, 0.0)) / s0
+            if fit:
+                out[ak][idx] = np.hypot(coef[1], coef[2]) / coef[0]
+                out[fk_][idx] = np.degrees(0.5 * np.arctan2(coef[2], coef[1]) + 0.5 * np.pi)
+    return out
+
+
+def ek_array(n, sp, seed):
+    '''an n by n grid of stations sp metres apart, each moved at random by up to 15 percent of sp.'''
+    gx, gy = np.meshgrid(np.arange(n) * sp, np.arange(n) * sp)
+    xy = np.column_stack([gx.ravel(), gy.ravel()])
+    return xy + np.random.default_rng(seed).uniform(-0.15 * sp, 0.15 * sp, xy.shape)
+
+
+def ek_wavelet(lag, tau, f0, width):
+    t = lag - tau
+    return np.exp(-0.5 * (t / width) ** 2) * np.cos(2.0 * np.pi * f0 * t)
+
+
+def ek_run(build, work, tag, vp, rp, *args, threads=None, side=True):
+    '''one run with every map named; (process, dict of arrays [band, y, x]).'''
+    outs = {k: work / f'ek_{tag}_{k}.rsf' for k in EK_KEYS}
+    env  = dict(os.environ, GB_DATAPATH=GB_DATAPATH_DIR)
+    if threads is not None:
+        env['OMP_NUM_THREADS'] = str(threads)
+    named = [f'{k}out={outs[k]}' for k in EK_KEYS[1:]] if side else []
+    cmd  = [str(build / 'gb'), 'eikonal', f'recs={rp}', *[str(a) for a in args], *named,
+            str(vp), str(outs['phase'])]
+    p    = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if p.returncode != 0:
+        return p, None
+    keys = EK_KEYS if side else ('phase',)
+    return p, {k: read_output(outs[k]) for k in keys}
+
+
+def test_eikonal(build, work):
+    ## E1, the numpy evaluation: 49 stations, a noisy symmetric arrival at
+    ## r/1000, two bands; with the stack and without it: every map equals
+    ## numpy's
+    xy  = ek_array(7, 200.0, 5)
+    n   = len(xy)
+    o1, dt, n1 = -5.0, 0.02, 501
+    lag = o1 + dt * np.arange(n1)
+    rng = np.random.default_rng(12)
+    vol = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            d  = float(np.hypot(*(xy[r] - xy[m])))
+            tr = ek_wavelet(lag, d / 1000.0, 4.0, 0.25) + ek_wavelet(lag, -d / 1000.0, 4.0, 0.25) + \
+                0.05 * rng.standard_normal(n1)
+            vol[m, r], vol[r, m] = tr, tr[::-1]
+    rp   = sl_recs(work, 'ek1', xy)
+    vp   = sl_volume(work, 'ek1', vol, o1, dt)
+    cp   = ft_curve(work, 'ek1', [1.0, 8.0], [1080.0, 1040.0])
+    curve = np.array([[1.0, 1080.0], [8.0, 1040.0]], dtype='=f4')
+    grid = (3, 3, 450.0, 450.0, -100.0, -100.0)
+    gargs = ['nx=3', 'ny=3', 'dx=450', 'dy=450', 'ox=-100', 'oy=-100']
+    base = ['fmin=3.5', 'fmax=4.5', 'nf=2', 'vmin=700', 'vmax=2500', 'radius=300', 'nfit=5',
+            'nmin=3', 'nwl=1.5', *gargs]
+    for tag, args, kw in (('the stack', ['stackr=300'], dict(stackr=300.0)),
+                          ('no stack', ['stackr=0'], dict(stackr=0.0))):
+        p, got = ek_run(build, work, 'e1', vp, rp, *base, f'ref={cp}', *args)
+        check(f'eikonal E1 {tag} runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = ek_reference(vol, xy, o1, dt, [3.5, 4.5], 700.0, 2500.0, grid, curve,
+                           radius=300.0, nfit=5, nmin=3, nwl=1.5, **kw)
+        check(f'eikonal E1 {tag}: the cells mapped are numpy\'s, most of them',
+              np.array_equal(got['phase'].reshape(ref['phase'].shape) > 0, ref['phase'] > 0)
+              and (ref['phase'] > 0).sum() >= 12, f'{(ref["phase"] > 0).sum()}')
+        for k in EK_KEYS:
+            g = got[k].reshape(ref[k].shape)
+            check(f'eikonal E1 {tag}: {k} equals the numpy evaluation of sect. 5',
+                  np.allclose(g, ref[k], rtol=1e-4, atol=1e-4 if 'fast' in k else 1e-6),
+                  f'{np.abs(g - ref[k]).max()}')
+    outs = []
+    for nthr in (1, 3):
+        p, got = ek_run(build, work, f'e1t{nthr}', vp, rp, *base, f'ref={cp}', 'stackr=300',
+                        threads=nthr)
+        outs.append(b''.join(got[k].astype('=f4').tobytes() for k in EK_KEYS)
+                    if got is not None else None)
+    check('eikonal E1 is the same bytes at one and three threads',
+          outs[0] is not None and outs[0] == outs[1])
+
+    ## E2, METHODS item 3 in virtual mode: a homogeneous 1000 m/s medium,
+    ## 100 stations 200 m apart, symmetric arrivals at r/c, 4 Hz. The
+    ## plane fit averages a curved front, so the map reads fast by about
+    ## R^2/8r^2 near each source: every cell within 3 percent of c and
+    ## above it, as the methods' cube A read 1017 to 1027 outside its disk
+    xy  = ek_array(10, 200.0, 3)
+    n   = len(xy)
+    o1, dt, n1 = -6.0, 0.02, 601
+    lag = o1 + dt * np.arange(n1)
+    vol = np.zeros((n, n, n1), dtype='=f4')
+    for m in range(n):
+        for r in range(m + 1, n):
+            d = float(np.hypot(*(xy[r] - xy[m])))
+            vol[m, r] = ek_wavelet(lag, d / 1000.0, 4.0, 0.25) + \
+                ek_wavelet(lag, -d / 1000.0, 4.0, 0.25)
+            vol[r, m] = vol[m, r][::-1]
+    rp  = sl_recs(work, 'ek2', xy)
+    vp  = sl_volume(work, 'ek2', vol, o1, dt)
+    cp  = ft_curve(work, 'ek2', [1.0, 8.0], [1050.0, 1050.0])
+    run2 = ['fmin=4', 'fmax=4', 'nf=1', 'vmin=700', 'vmax=2500', 'radius=300', 'nwl=2',
+            'nx=4', 'ny=4', 'dx=450', 'dy=450', 'ox=-100', 'oy=-100', 'nmin=5', 'phi0=0']
+    p, got = ek_run(build, work, 'e2', vp, rp, *run2, f'ref={cp}')
+    check('eikonal E2 runs', p.returncode == 0, p.stderr)
+    if got is not None:
+        ph, gr, an = got['phase'], got['group'], got['anis']
+        check('eikonal E2 every cell is mapped, within 3 percent of c and above it',
+              bool(np.all(ph > 1000.0) and np.all(ph < 1030.0)), f'{ph.ravel()}')
+        check('eikonal E2 the group map too', bool(np.all(gr > 1000.0) and np.all(gr < 1030.0)),
+              f'{gr.ravel()}')
+        check('eikonal E2 the anisotropy of a homogeneous medium stays small: median under '
+              '1 percent, none above 2.5', np.median(an) < 0.01 and an.max() < 0.025,
+              f'{an.ravel()}')
+
+    ## E3, METHODS item 4: a reference 20 percent fast (1200 m/s) puts the
+    ## phase times of the stations beyond 750 m a cycle off at 4 Hz; from a
+    ## source inside the array, with at least two nearer stations within
+    ## radius= of each, the continuity on the reduced time brings every one
+    ## back to r/c. A station with fewer keeps its cycle, so from a corner
+    ## of this jittered grid some along the edges stay off
+    cpw = ft_curve(work, 'ek3', [1.0, 8.0], [1200.0, 1200.0])
+    tf  = work / 'ek_e3_times.rsf'
+    run3 = [a for a in run2 if not a.startswith('radius=')] + ['radius=400']
+    p   = run(build, 'eikonal', f'recs={rp}', *run3, f'ref={cpw}', 'stackr=0', 'master=55',
+              f'timesout={tf}', vp, out=work / 'ek_e3.rsf')
+    check('eikonal E3 runs with master= and timesout=', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        T  = read_output(tf).reshape(4, n)
+        d  = np.hypot(*(xy - xy[55]).T)
+        ok = T[1] != 0
+        e0 = (T[1][ok] - d[ok] / 1000.0) * 4.0
+        e1 = (T[2][ok] - d[ok] / 1000.0) * 4.0
+        check('eikonal E3 before the continuity most stations sit a whole cycle off',
+              int(np.sum(np.abs(np.abs(e0) - 1.0) < 0.05)) >= 40, f'{np.round(e0, 2)}')
+        check('eikonal E3 after it every station is within 0.05 cycle of r/c',
+              ok.sum() >= 60 and bool(np.all(np.abs(e1) < 0.05)), f'{np.round(e1, 2)}')
+
+    ## E4, METHODS item 7 cube B in small: one real source 5 km north, every
+    ## pair's arrival at (d_m - d_r)/c (xcorr's sign), noise half its
+    ## amplitude. srcmode=point maps c; the opposite sign= keeps fewer picks
+    ## and scatters; the virtual model, the wrong one here, scatters too
+    src = np.array([900.0, 6000.0])
+    ds  = np.hypot(*(xy - src).T)
+    rng = np.random.default_rng(4)
+    vol = np.zeros((n, n, n1), dtype='=f4')
+    for m in range(n):
+        for r in range(n):
+            if r != m:
+                vol[m, r] = ek_wavelet(lag, (ds[m] - ds[r]) / 1000.0, 4.0, 0.25) + \
+                    0.5 * rng.standard_normal(n1)
+    vp4 = sl_volume(work, 'ek4', vol, o1, dt)
+    pt  = ['srcmode=point', 'xsrc=900', 'ysrc=6000']
+    p, got = ek_run(build, work, 'e4', vp4, rp, *run2, f'ref={cp}', *pt, side=False)
+    check('eikonal E4 srcmode=point runs', p.returncode == 0, p.stderr)
+    if got is not None:
+        ph = got['phase']
+        check('eikonal E4 srcmode=point maps c within 2 percent in every cell',
+              bool(np.all(np.abs(ph / 1000.0 - 1.0) < 0.02)), f'{ph.ravel()}')
+    p2, got2 = ek_run(build, work, 'e4n', vp4, rp, *run2, f'ref={cp}', *pt, 'sign=-1',
+                      side=False)
+    picks = [int(e.split(' station picks')[0].split()[-1]) if ' station picks' in e else -1
+             for e in (p.stderr, p2.stderr)]
+    check('eikonal E4 the opposite sign= keeps under three quarters of the picks and '
+          'scatters', picks[0] > 0 and 0 <= picks[1] < 0.75 * picks[0] and got2 is not None
+          and np.abs(got2['phase'] / 1000.0 - 1.0).max() > 0.05, f'{picks}')
+    p3, got3 = ek_run(build, work, 'e4v', vp4, rp, *run2, f'ref={cp}', side=False)
+    check('eikonal E4 the virtual model does not recover c from one source\'s field',
+          got3 is not None and np.abs(got3['phase'] / 1000.0 - 1.0).max() > 0.03,
+          f'{got3["phase"].ravel() if got3 is not None else p3.stderr}')
+
+    ## sect. 9 D6 in a source-aware mode, where the two-sided trace leaves
+    ## room before the window: the same source without noise, and a burst
+    ## 5.6 s before zero lag on the trace of station 75, 400 m nearer the
+    ## source than station 55, in 55's gather, more than 2 s before the
+    ## window. noise=both takes it into the ratio and rejects that pick;
+    ## noise=after does not see it
+    vol5 = np.zeros((n, n, n1), dtype='=f4')
+    for r in range(n):
+        if r != 55:
+            vol5[55, r] = ek_wavelet(lag, (ds[55] - ds[r]) / 1000.0, 4.0, 0.25)
+    vol5[55, 75] += 20.0 * ek_wavelet(lag, -5.6, 4.0, 0.1)
+    vp5 = sl_volume(work, 'ek5', vol5, o1, dt)
+    tms = {}
+    for nz in ('both', 'after'):
+        tf5 = work / f'ek_n{nz}_times.rsf'
+        p = run(build, 'eikonal', f'recs={rp}', *run2, f'ref={cp}', *pt, 'stackr=0',
+                'master=55', f'timesout={tf5}', f'noise={nz}', vp5, out=work / 'ek_n.rsf')
+        if p.returncode == 0:
+            tms[nz] = read_output(tf5).reshape(4, n)
+    check('eikonal E4 a burst before the window rejects that station\'s pick under '
+          'noise=both and not under noise=after, the other picks the same',
+          len(tms) == 2 and tms['both'][1, 75] == 0 and tms['after'][1, 75] != 0
+          and int(np.sum(tms['after'][1] != 0)) >= 40
+          and np.array_equal(np.delete(tms['both'][:2], 75, 1), np.delete(tms['after'][:2], 75, 1)),
+          f'{[(k, v[1, 75], int(np.sum(v[1] != 0))) for k, v in tms.items()]}')
+
+    ## E5, the refusals
+    rc2 = run2 + [f'ref={cp}']
+    for args, msg in ((['fmin=4', 'fmax=4', 'nf=1', 'vmin=700', 'vmax=2500', 'ny=4'],
+                       'nx= must be given'),
+                      (run2, 'ref= must be given'),
+                      (rc2 + pt + ['vwin=0.2'], 'vwin= needs srcmode=virtual'),
+                      (rc2 + ['srcmode=plane', 'az=90', 'cone=10'], 'cone= has no axis'),
+                      (rc2 + ['srcmode=point'], 'srcmode=point needs xsrc='),
+                      (rc2 + [f'timesout={tf}'], 'timesout= needs master='),
+                      (rc2 + ['noise=before'], 'noise=')):
+        p = run(build, 'eikonal', f'recs={rp}', *args, vp, out=work / 'ek_r.rsf')
+        check(f'eikonal E5 refuses: {msg}', p.returncode != 0 and msg in p.stderr, p.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -5876,6 +6224,7 @@ def main():
         test_srclocate(build, work)
         test_backproject(build, work)
         test_ftan(build, work)
+        test_eikonal(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

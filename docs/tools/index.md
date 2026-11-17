@@ -29,6 +29,7 @@
 | [gbdisfil](disfil.md) | Print element values with their indices. |
 | [gbdispersion](dispersion.md) | A gather to a frequency by phase-velocity panel, the phase-shift transform. |
 | [gbdix](dix.md) | Interval velocity from rms velocity, and back. |
+| [gbeikonal](eikonal.md) | Phase and group velocity maps by eikonal tomography of a correlation volume. |
 | [gbenvelope](envelope.md) | The envelope of each trace, or its Hilbert quadrature. |
 | [gbeventmask](eventmask.md) | Zero the loudest fraction of each window, judged by the stacked envelope. |
 | [gbfft1](fft1.md) | Fourier transform along axis 1: real in, complex half spectrum out, and back. |
