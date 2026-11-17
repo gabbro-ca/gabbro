@@ -436,7 +436,9 @@ def stand_in(tmp, fail=False):
 
 
 def test_install_and_run(tmp, base):
-    env = {'PATH': os.environ.get('PATH', '')}
+    ## the runner's environment without any SPECFEM setting: a stand-in
+    ## runs this python, which may need LD_LIBRARY_PATH to load
+    env = {k: v for k, v in os.environ.items() if not k.startswith('SPECFEM')}
     refuses(lambda: sf.Install.resolve(env=env), 'no SPECFEM2D_BIN', 'set SPECFEM2D_BIN')
     empty = tmp / 'empty_bin'
     empty.mkdir()

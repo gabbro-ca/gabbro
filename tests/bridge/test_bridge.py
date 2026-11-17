@@ -348,7 +348,9 @@ def fake_install(tmp, broken=False):
 
 def test_install_and_run(tmp):
     E = sf.Specfem3dError
-    env = {'PATH': os.environ.get('PATH', '')}
+    ## the runner's environment without any SPECFEM setting: a stand-in
+    ## runs this python, which may need LD_LIBRARY_PATH to load
+    env = {k: v for k, v in os.environ.items() if not k.startswith('SPECFEM')}
     refuses(lambda: sf.Install.resolve(env=env), 'no SPECFEM_BIN', 'set SPECFEM_BIN', E)
     empty = tmp / 'empty'
     empty.mkdir()
