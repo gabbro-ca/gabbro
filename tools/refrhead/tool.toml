@@ -1,0 +1,232 @@
+# the refrhead tool: A refraction's velocity, intercept and depth from an in-line virtual-source gather.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV2
+#             c15_refr/c15_headwave.py and c15_caldera.py, a
+#             maintainer's programs; the slant stack after Park, Miller
+#             and Xia (1998), SEG Technical Program Expanded Abstracts,
+#             1377-1380, doi:10.1190/1.1820161; the intercept-time
+#             depth of a refractor after Telford, Geldart and Sheriff
+#             (1990), Applied Geophysics, 2nd edition, sect. 4.3; the
+#             bootstrap after Efron and Tibshirani (1993), An
+#             Introduction to the Bootstrap; the band after Butterworth
+#             (1930), Experimental Wireless and the Wireless Engineer
+#             7:536-541.
+
+name    = "refrhead"
+summary = "A refraction's velocity, intercept and depth from an in-line virtual-source gather."
+
+usage = [
+    "{gb}refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,10000 [tmin=0.5] [side=pos] [fold=fold.rsf] [column=col.rsf] [vfac=1] [split=halves.rsf] [splitfold=hf.rsf] [nboot=200] [nbootc=50] [stackout=s.rsf] [beamout=b.rsf] gather.rsf refr.rsf",
+]
+
+description = """
+The refraction measurement of the Kilauea joint inversion
+(docs/specs/joint-vs-v1.md sect. 5), on one in-line virtual-source
+gather of a persistent source: lag in seconds on axis 1 (both sides,
+zero lag inside), offset in metres on axis 2, the virtual sources
+in line with the source as offgather's stackout= or the maintainer's
+caldera gathers bin them. fold= holds the pairs per bin (default
+every bin kept); a bin with fewer than minfold= is left out.
+
+The gather is windowed in f-k to apparent velocities vwin= (m/s, with
+half-cosine edges of fktaper= of the slowness, after a cosine taper
+of five traces and 2 s of lag at the edges), cut to one lag side
+(side=pos the causal lags, neg the acausal reversed), and band-passed
+to band= (Hz; zero phase, the squared magnitude of an order-4
+Butterworth band applied in frequency). The envelope of each bin
+between roff= (m) is scaled to unit peak between tmin= (s) and
+r/vlo + tallow=. The linear-moveout stack S(U, t0) is the mean over
+the bins of each envelope at r/U + t0, for U from 0.7 vlo to 1.5 vhi
+on 181 values and t0 from -1 to 3.5 s by 0.025 s; its maximum is the
+free fit (U, t0). The phase velocity c is the maximum of the
+phase-only slant stack over the band from cmin= to cmax= on nc=
+values, with its half width at half height (the aperture's
+resolution, not an error), and t0_c the intercept at U = c, the
+stack over t0 alone, since a head wave travels at its phase velocity.
+Errors: the standard deviation of nboot= bootstrap draws over the
+bins for U, t0 and t0_c, and of nbootc= draws for c, from one
+generator seeded seed=. With column= (n1 = 2: thickness m, velocity
+m/s, n2 = layers, the velocities times vfac=, 1.8 for a P refractor
+under a Vs column) the refractor depth is
+h = t0_c v1 c / (2 sqrt(c^2 - v1^2)), v1 the time-average velocity of
+the column to h, iterated to 1 m from 1000 m with damping 0.5; its
+error the bootstrap draws and c -+ its error in quadrature. In a
+virtual-source gather the intercept is diluted by the masters'
+distance from the source (zero for a master beyond the crossover),
+so the depth of a far group is a lower bound.
+
+Gates: t0_c not negative within its error; the shift gate, the fit
+repeated with the window and the band moved shift= up and down, c
+within its fraction and t0_c within half a period of the band centre
+(or within the combined error, whichever is larger); with split= (two
+gathers of independent halves of the virtual sources on axis 3,
+splitfold= their folds, n2 = 2) the split gate in the same terms, and
+refraction is 1 when all three hold (-1 without split=).
+
+Output: one trace of n1 = 19 fields: c, sig_c, hw_c, t0_c, sig_t0_c,
+s_c (the stack at U = c), u, sig_u, t0, sig_t0, s_max (the free
+fit), depth, sig_depth, v1, bins, gate_t0, gate_shift, gate_split,
+refraction; zero for a value that does not exist. stackout= writes
+S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =
+frequency). stderr says the measurement and why a depth is missing.
+Runs in the python package (numpy only). Float data only.
+"""
+
+references = [
+    "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
+    "Telford, W. M., Geldart, L. P., and Sheriff, R. E., 1990, Applied Geophysics, 2nd edition: Cambridge University Press.",
+    "Efron, B., and Tibshirani, R. J., 1993, An Introduction to the Bootstrap: Chapman and Hall.",
+    "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
+]
+
+[[input]]
+name   = "gather.rsf"
+count  = "one"
+format = "float"
+doc    = "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named"
+
+[[example]]
+title   = "A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid"
+cmd     = "{gb}math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | {gb}refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf 2>/dev/null && {gb}window n1=1 < r.rsf | {gb}disfil"
+expect  = "0:          4440"
+
+[[example]]
+title   = "The velocity window must be said"
+cmd     = "{gb}math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | {gb}refrhead band=1.2,1.9 roff=3000,8000 out=r.rsf"
+expect  = "refrhead: vwin= must be given, two numbers separated by a comma"
+refuses = true
+
+[[param]]
+name    = "vwin"
+type    = "string"
+default = "none"
+doc     = "the apparent velocities kept, m/s, low and high separated by a comma; must be given"
+
+[[param]]
+name    = "band"
+type    = "string"
+default = "none"
+doc     = "the band, Hz, low and high separated by a comma; must be given"
+
+[[param]]
+name    = "roff"
+type    = "string"
+default = "none"
+doc     = "the offsets fitted, m, near and far separated by a comma; must be given"
+
+[[param]]
+name    = "tmin"
+type    = "float"
+default = "0.5"
+doc     = "the earliest lag an envelope is searched at, s"
+
+[[param]]
+name    = "tallow"
+type    = "float"
+default = "1.5"
+doc     = "the envelope is searched to r/vlo plus this, s"
+
+[[param]]
+name    = "side"
+type    = "enum"
+choices = ["pos", "neg"]
+default = "pos"
+doc     = "pos the causal lags, neg the acausal lags reversed"
+
+[[param]]
+name = "fold"
+type = "string"
+doc  = "pairs per offset bin: n1 = offsets; without it every bin is kept"
+
+[[param]]
+name    = "minfold"
+type    = "float"
+default = "3"
+doc     = "the pairs a bin needs"
+
+[[param]]
+name    = "fktaper"
+type    = "float"
+default = "0.15"
+doc     = "the f-k window's edge width, a fraction of the slowness"
+
+[[param]]
+name    = "cmin"
+type    = "float"
+default = "500"
+doc     = "the slowest slant-stack velocity, m/s"
+
+[[param]]
+name    = "cmax"
+type    = "float"
+default = "8000"
+doc     = "the fastest, m/s"
+
+[[param]]
+name    = "nc"
+type    = "int"
+default = "751"
+doc     = "the slant-stack velocities"
+
+[[param]]
+name    = "nboot"
+type    = "int"
+default = "200"
+doc     = "bootstrap draws of the moveout stack"
+
+[[param]]
+name    = "nbootc"
+type    = "int"
+default = "50"
+doc     = "bootstrap draws of the slant stack, on 301 velocities"
+
+[[param]]
+name    = "seed"
+type    = "int"
+default = "0"
+doc     = "the bootstrap generator's seed"
+
+[[param]]
+name    = "shift"
+type    = "float"
+default = "0.1"
+doc     = "the shift gate's fraction"
+
+[[param]]
+name = "column"
+type = "string"
+doc  = "the overburden for the depth: n1 = 2 (thickness m, velocity m/s), n2 = layers, the last continued"
+
+[[param]]
+name    = "vfac"
+type    = "float"
+default = "1"
+doc     = "the column's velocities are multiplied by this (1.8 for a P refractor under a Vs column)"
+
+[[param]]
+name = "split"
+type = "string"
+doc  = "two gathers of independent halves of the virtual sources on axis 3, the gather's axes below"
+
+[[param]]
+name = "splitfold"
+type = "string"
+doc  = "their folds: n1 = offsets, n2 = 2"
+
+[[param]]
+name = "stackout"
+type = "string"
+doc  = "where to write the moveout stack: n1 = intercept s, n2 = moveout velocity m/s"
+
+[[param]]
+name = "beamout"
+type = "string"
+doc  = "where to write the slant stack: n1 = phase velocity m/s, n2 = frequency Hz"

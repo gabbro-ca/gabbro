@@ -8031,6 +8031,105 @@ def test_jointvs(build, work):
           pr.stderr)
 
 
+## ---- refrhead: the refraction measurement (docs/specs/joint-vs-v1.md sect. 6)
+
+def refrhead_module():
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import refrhead as rh                    # noqa: E402
+    return rh
+
+
+def rh_gather(c, t0, dt=0.02, nlag=501, dx=50.0, nx=161, f0=1.55, slow=0.0, noise=0.0, seed=1):
+    '''a head wave at c with intercept t0 on the causal side, optionally
+    a slow surface wave and noise; lag on axis 1'''
+    lag = (np.arange(nlag) - nlag // 2) * dt
+    off = np.arange(nx) * dx
+    rng = np.random.default_rng(seed)
+    g   = np.zeros((nx, nlag))
+    for i, r in enumerate(off):
+        ta = r / c + t0
+        g[i] += np.exp(-((lag - ta) * f0 * 1.2) ** 2) * np.cos(2 * np.pi * f0 * (lag - ta))
+        if slow:
+            g[i] += slow * np.exp(-(lag - r / 900.0) ** 2) * np.cos(2 * np.pi * 1.4 * (lag - r / 900.0))
+        g[i] += noise * rng.standard_normal(nlag)
+    return g, lag, off
+
+
+def test_refrhead(build, work):
+    rh = refrhead_module()
+    ## H1: the band: unit gain at the centre, half power at each edge
+    dt = 0.01
+    t  = np.arange(4096) * dt
+    for fq, want in ((np.sqrt(1.2 * 1.9), 1.0), (1.2, 0.5), (1.9, 0.5), (0.3, 0.0)):
+        x = np.cos(2 * np.pi * fq * t)[None]
+        y = rh.bandpass(x, dt, (1.2, 1.9), 4)[0, 1000:3000]
+        g = np.sqrt(2.0) * y.std()
+        check(f'refrhead H1 the band passes {fq:.3f} Hz with gain {want}', abs(g - want) < 0.02, f'{g}')
+    ## H2: the envelope of a steady cosine is one
+    e = rh.envelope(np.cos(2 * np.pi * (60.0 / (len(t) * dt)) * t)[None])[0]
+    check('refrhead H2 the envelope of a cosine of whole cycles is one', np.allclose(e, 1.0, atol=1e-9),
+          f'{e.min()} {e.max()}')
+    ## H3: the f-k window keeps a wave inside its velocities and removes one outside
+    g1, lag, off = rh_gather(4430.0, 1.0)
+    g2, _, _     = rh_gather(900.0, 0.0)
+    k1 = rh.fk_window(g1, 0.02, 50.0, 3000.0, 8000.0, 0.15)
+    k2 = rh.fk_window(g2, 0.02, 50.0, 3000.0, 8000.0, 0.15)
+    mid = slice(20, 140)
+    check('refrhead H3 the f-k window keeps 4430 m/s and removes 900 m/s',
+          (k1[mid] ** 2).sum() / (g1[mid] ** 2).sum() > 0.8 and (k2[mid] ** 2).sum() / (g2[mid] ** 2).sum() < 0.01,
+          f'{(k1[mid] ** 2).sum() / (g1[mid] ** 2).sum()} {(k2[mid] ** 2).sum() / (g2[mid] ** 2).sum()}')
+    ## H4: the depth: a uniform overburden gives the intercept-time formula
+    ## at once; a two-layer column its time average
+    par = dict(rh.PAR)
+    h, v1, why = rh.refractor_depth(1.0, 4400.0, np.array([10000.0]), np.array([3000.0]), par)
+    ana = 1.0 * 3000.0 * 4400.0 / (2.0 * np.sqrt(4400.0 ** 2 - 3000.0 ** 2))
+    check('refrhead H4 the depth under a uniform overburden', abs(h - ana) < 1.0 and why == '', f'{h} against {ana}')
+    va = rh.v_avg(1500.0, np.array([500.0, 2000.0]), np.array([1000.0, 2000.0]))
+    check('refrhead H4 the time-average velocity of two layers', np.isclose(va, 1500.0 / (0.5 + 0.5)), f'{va}')
+    h, v1, why = rh.refractor_depth(1.0, 2000.0, np.array([10000.0]), np.array([3000.0]), par)
+    check('refrhead H4 no depth when the overburden is as fast as the refractor', np.isnan(h) and 'at or above' in why, why)
+    ## H5: the tool on a head wave under a slow surface wave and noise:
+    ## c within the grid step and the slant stack's reach, t0_c on its grid
+    for c0, t00 in ((4430.0, 1.0), (3600.0, 0.6)):
+        g, lag, off = rh_gather(c0, t00, slow=1.5, noise=0.2, seed=int(c0))
+        gp = work / 'rh_g.rsf'
+        write_input(gp, g.astype('=f4'), [rsf.Axis(len(lag), 0.02, lag[0], 'lag', 's'),
+                                          rsf.Axis(len(off), 50.0, 0.0, 'offset', 'm')])
+        op = work / 'rh_out.rsf'
+        sp = work / 'rh_stack.rsf'
+        cp = work / 'rh_col.rsf'
+        write_input(cp, np.array([[300.0, 2000.0], [9000.0, 3000.0]]).astype('=f4'),
+                    [rsf.Axis(2, 1, 0, 'field', None), rsf.Axis(2, 1, 0, 'layer', None)])
+        p = run(build, 'refrhead', 'vwin=3000,8000', 'band=1.2,1.9', 'roff=3000,8000', 'tmin=0.3', 'nboot=40',
+                'nbootc=10', f'column={cp}', f'stackout={sp}', gp, out=op)
+        check(f'refrhead H5 runs ({c0:.0f} m/s)', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        v = dict(zip(rh.FIELDS, read_output(op).ravel()))
+        hd = rsf.RsfFile(op).header
+        tm = 5500.0 / c0 + t00
+        check(f'refrhead H5 c within a tenth of the slant stack\'s half width of {c0:.0f} m/s, and the line '
+              'r/c + t0_c within 0.03 s of the arrival at 5.5 km',
+              abs(v['c'] - c0) <= max(20.0, 0.1 * v['hw_c']) and abs(5500.0 / v['c'] + v['t0_c'] - tm) <= 0.03, f'{v}')
+        check(f'refrhead H5 a positive intercept passes its gate, the shift gate holds, no split given ({c0:.0f})',
+              v['gate_t0'] == 1 and v['gate_shift'] == 1 and v['gate_split'] == -1 and v['refraction'] == -1, f'{v}')
+        h, _, _ = rh.refractor_depth(v['t0_c'], v['c'], np.array([300.0, 9000.0]), np.array([2000.0, 3000.0]), par)
+        check(f'refrhead H5 the depth is the column\'s formula at the measured pair ({c0:.0f})',
+              abs(v['depth'] - h) < 1.0 and v['depth'] > 0, f'{v["depth"]} {h}')
+        check('refrhead H5 the fields named in the header, the stack on (t0, U)',
+              hd.get('refrhead_fields', '').split(',') == list(rh.FIELDS)
+              and [a.n for a in rsf.RsfFile(sp).axes] == [181, 181], f'{hd.get("refrhead_fields")}')
+    ## H6: the split gate on two halves of the same wave holds
+    g, lag, off = rh_gather(4430.0, 1.0, noise=0.1, seed=3)
+    ga, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=4)
+    gb, _, _ = rh_gather(4430.0, 1.0, noise=0.1, seed=5)
+    vals, _, _ = rh.measure(g, lag, off, np.full(len(off), 5.0), 'pos', par, (1.2, 1.9), (3000.0, 8000.0),
+                            (3000.0, 8000.0), 0.3, None,
+                            [(ga, np.full(len(off), 5.0)), (gb, np.full(len(off), 5.0))])
+    check('refrhead H6 two halves of one head wave pass the split gate, and the whole is a refraction',
+          vals['gate_split'] == 1 and vals['refraction'] == 1, f'{vals}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -8115,6 +8214,7 @@ def main():
         test_recovery(build, work)
         test_rayleigh(build, work)
         test_jointvs(build, work)
+        test_refrhead(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

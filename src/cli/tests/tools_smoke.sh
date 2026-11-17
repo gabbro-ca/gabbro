@@ -2754,6 +2754,19 @@ else
     skips=$((skips + 2))
 fi
 
+# ---- refrhead ------------------------------------------------------
+# a head wave at 4430 m/s with an intercept of 1 s: the slant stack's
+# phase velocity lands one 10 m/s step from it, and a window is required.
+if [ -n "$PYNP" ]; then
+check "refrhead measures a head wave's phase velocity" "   0:          4440" \
+    "$("$GB"math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | "$GB"refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out="$WORK/rh.rsf" 2>/dev/null && "$GB"window n1=1 < "$WORK/rh.rsf" | "$GB"disfil)"
+check "refrhead refuses a gather without a velocity window" "1" \
+    "$("$GB"math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | "$GB"refrhead band=1.2,1.9 roff=3000,8000 out="$WORK/rh.rsf" > /dev/null 2>&1; echo $?)"
+else
+    printf 'tools_smoke: skipping 2 refrhead checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 2))
+fi
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
         "$checks" "$fail" "$skips" >&2

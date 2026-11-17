@@ -77,6 +77,7 @@ int gb_tool_quantile   (int argc, char **argv);
 int gb_tool_rayleigh   (int argc, char **argv);
 int gb_tool_raytomo    (int argc, char **argv);
 int gb_tool_recovery   (int argc, char **argv);
+int gb_tool_refrhead   (int argc, char **argv);
 int gb_tool_resamp     (int argc, char **argv);
 int gb_tool_reverse    (int argc, char **argv);
 int gb_tool_rotate     (int argc, char **argv);

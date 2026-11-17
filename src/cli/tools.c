@@ -4638,6 +4638,129 @@ static const gb_example examples_recovery[] = {
       "recovery: ref= must be given", 1 },
 };
 
+static const gb_param params_refrhead[] = {
+    { "vwin",      "string", "none",
+      "the apparent velocities kept, m/s, low and high separated by "
+      "a comma; must be given", NULL },
+    { "band",      "string", "none",
+      "the band, Hz, low and high separated by a comma; must be "
+      "given", NULL },
+    { "roff",      "string", "none",
+      "the offsets fitted, m, near and far separated by a comma; "
+      "must be given", NULL },
+    { "tmin",      "float",  "0.5",
+      "the earliest lag an envelope is searched at, s", NULL },
+    { "tallow",    "float",  "1.5",
+      "the envelope is searched to r/vlo plus this, s", NULL },
+    { "side",      "enum",   "pos",
+      "pos the causal lags, neg the acausal lags reversed", "pos,neg" },
+    { "fold",      "string", NULL,
+      "pairs per offset bin: n1 = offsets; without it every bin is "
+      "kept", NULL },
+    { "minfold",   "float",  "3",    "the pairs a bin needs", NULL },
+    { "fktaper",   "float",  "0.15",
+      "the f-k window's edge width, a fraction of the slowness", NULL },
+    { "cmin",      "float",  "500",
+      "the slowest slant-stack velocity, m/s", NULL },
+    { "cmax",      "float",  "8000", "the fastest, m/s", NULL },
+    { "nc",        "int",    "751",  "the slant-stack velocities", NULL },
+    { "nboot",     "int",    "200",
+      "bootstrap draws of the moveout stack", NULL },
+    { "nbootc",    "int",    "50",
+      "bootstrap draws of the slant stack, on 301 velocities", NULL },
+    { "seed",      "int",    "0",    "the bootstrap generator's seed", NULL },
+    { "shift",     "float",  "0.1",  "the shift gate's fraction", NULL },
+    { "column",    "string", NULL,
+      "the overburden for the depth: n1 = 2 (thickness m, velocity "
+      "m/s), n2 = layers, the last continued", NULL },
+    { "vfac",      "float",  "1",
+      "the column's velocities are multiplied by this (1.8 for a P "
+      "refractor under a Vs column)", NULL },
+    { "split",     "string", NULL,
+      "two gathers of independent halves of the virtual sources on "
+      "axis 3, the gather's axes below", NULL },
+    { "splitfold", "string", NULL,
+      "their folds: n1 = offsets, n2 = 2", NULL },
+    { "stackout",  "string", NULL,
+      "where to write the moveout stack: n1 = intercept s, n2 = "
+      "moveout velocity m/s", NULL },
+    { "beamout",   "string", NULL,
+      "where to write the slant stack: n1 = phase velocity m/s, n2 "
+      "= frequency Hz", NULL },
+};
+static const char desc_refrhead[] =
+    "The refraction measurement of the Kilauea joint inversion\n"
+    "(docs/specs/joint-vs-v1.md sect. 5), on one in-line virtual-source\n"
+    "gather of a persistent source: lag in seconds on axis 1 (both sides,\n"
+    "zero lag inside), offset in metres on axis 2, the virtual sources\n"
+    "in line with the source as offgather's stackout= or the maintainer's\n"
+    "caldera gathers bin them. fold= holds the pairs per bin (default\n"
+    "every bin kept); a bin with fewer than minfold= is left out.\n"
+    "\n"
+    "The gather is windowed in f-k to apparent velocities vwin= (m/s, with\n"
+    "half-cosine edges of fktaper= of the slowness, after a cosine taper\n"
+    "of five traces and 2 s of lag at the edges), cut to one lag side\n"
+    "(side=pos the causal lags, neg the acausal reversed), and band-passed\n"
+    "to band= (Hz; zero phase, the squared magnitude of an order-4\n"
+    "Butterworth band applied in frequency). The envelope of each bin\n"
+    "between roff= (m) is scaled to unit peak between tmin= (s) and\n"
+    "r/vlo + tallow=. The linear-moveout stack S(U, t0) is the mean over\n"
+    "the bins of each envelope at r/U + t0, for U from 0.7 vlo to 1.5 vhi\n"
+    "on 181 values and t0 from -1 to 3.5 s by 0.025 s; its maximum is the\n"
+    "free fit (U, t0). The phase velocity c is the maximum of the\n"
+    "phase-only slant stack over the band from cmin= to cmax= on nc=\n"
+    "values, with its half width at half height (the aperture's\n"
+    "resolution, not an error), and t0_c the intercept at U = c, the\n"
+    "stack over t0 alone, since a head wave travels at its phase velocity.\n"
+    "Errors: the standard deviation of nboot= bootstrap draws over the\n"
+    "bins for U, t0 and t0_c, and of nbootc= draws for c, from one\n"
+    "generator seeded seed=. With column= (n1 = 2: thickness m, velocity\n"
+    "m/s, n2 = layers, the velocities times vfac=, 1.8 for a P refractor\n"
+    "under a Vs column) the refractor depth is\n"
+    "h = t0_c v1 c / (2 sqrt(c^2 - v1^2)), v1 the time-average velocity of\n"
+    "the column to h, iterated to 1 m from 1000 m with damping 0.5; its\n"
+    "error the bootstrap draws and c -+ its error in quadrature. In a\n"
+    "virtual-source gather the intercept is diluted by the masters'\n"
+    "distance from the source (zero for a master beyond the crossover),\n"
+    "so the depth of a far group is a lower bound.\n"
+    "\n"
+    "Gates: t0_c not negative within its error; the shift gate, the fit\n"
+    "repeated with the window and the band moved shift= up and down, c\n"
+    "within its fraction and t0_c within half a period of the band centre\n"
+    "(or within the combined error, whichever is larger); with split= (two\n"
+    "gathers of independent halves of the virtual sources on axis 3,\n"
+    "splitfold= their folds, n2 = 2) the split gate in the same terms, and\n"
+    "refraction is 1 when all three hold (-1 without split=).\n"
+    "\n"
+    "Output: one trace of n1 = 19 fields: c, sig_c, hw_c, t0_c, sig_t0_c,\n"
+    "s_c (the stack at U = c), u, sig_u, t0, sig_t0, s_max (the free\n"
+    "fit), depth, sig_depth, v1, bins, gate_t0, gate_shift, gate_split,\n"
+    "refraction; zero for a value that does not exist. stackout= writes\n"
+    "S (n1 = t0, n2 = U) and beamout= the slant stack (n1 = c, n2 =\n"
+    "frequency). stderr says the measurement and why a depth is missing.\n"
+    "Runs in the python package (numpy only). Float data only.\n";
+static const char *const usage_refrhead[] = {
+    "" GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,10000 [tmin=0.5] [side=pos] [fold=fold.rsf] [column=col.rsf] [vfac=1] [split=halves.rsf] [splitfold=hf.rsf] [nboot=200] [nbootc=50] [stackout=s.rsf] [beamout=b.rsf] gather.rsf refr.rsf",
+};
+static const gb_input inputs_refrhead[] = {
+    { "gather.rsf", "one", "float",
+      "the in-line gather: lag in s on axis 1 with zero inside, offset in m on axis 2; stdin when no file is named" },
+};
+static const gb_example examples_refrhead[] = {
+    { "A head wave at 4430 m/s with an intercept of 1 s: c within one step of it on the 10 m/s grid",
+      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='exp(-((x1-x2/4430-1)*1.86)^2)*cos(2*pi*1.55*(x1-x2/4430-1))' | " GB_CLI_PREFIX "refrhead vwin=3000,8000 band=1.2,1.9 roff=3000,8000 tmin=1 nboot=20 nbootc=5 out=r.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 < r.rsf | " GB_CLI_PREFIX "disfil",
+      "0:          4440", 0 },
+    { "The velocity window must be said",
+      "" GB_CLI_PREFIX "math n1=501 n2=161 d1=0.02 o1=-5 d2=50 result='x1' | " GB_CLI_PREFIX "refrhead band=1.2,1.9 roff=3000,8000 out=r.rsf",
+      "refrhead: vwin= must be given, two numbers separated by a comma", 1 },
+};
+static const char *const refs_refrhead[] = {
+    "Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion curves of surface waves on multi-channel record: SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161.",
+    "Telford, W. M., Geldart, L. P., and Sheriff, R. E., 1990, Applied Geophysics, 2nd edition: Cambridge University Press.",
+    "Efron, B., and Tibshirani, R. J., 1993, An Introduction to the Bootstrap: Chapman and Hall.",
+    "Butterworth, S., 1930, On the theory of filter amplifiers: Experimental Wireless and the Wireless Engineer, 7, 536-541.",
+};
+
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
       "the output sampling interval, in axis-1 units; must be given "
@@ -6481,6 +6604,12 @@ const gb_tool gb_tools[] = {
       inputs_recovery, NP(inputs_recovery),
       examples_recovery, NP(examples_recovery),
       NULL, 0, 0, gb_tool_recovery, NULL },
+    { "refrhead",   "A refraction's velocity, intercept and depth from an in-line virtual-source gather.",
+      desc_refrhead, usage_refrhead, NP(usage_refrhead),
+      params_refrhead, NP(params_refrhead),
+      inputs_refrhead, NP(inputs_refrhead),
+      examples_refrhead, NP(examples_refrhead),
+      refs_refrhead, NP(refs_refrhead), 0, gb_tool_refrhead, NULL },
     { "resamp",     "Resample axis 1 onto a new grid by linear interpolation.",
       desc_resamp, usage_resamp, NP(usage_resamp),
       params_resamp, NP(params_resamp),
