@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0b9cd20` (2026-11-17) bridge tests: the stand-ins get the runner's environment, less SPECFEM
 - `936a2c1` (2026-11-17) pickheatmap: no multiply and add fuses, as spec D1 asks
 - `93fe25b` (2026-11-17) tools_smoke: the source-location block closes before the location block
 - `9b28ac0` (2026-11-17) tests, flow: what the merges of main into the Kilauea branches lost
