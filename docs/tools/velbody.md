@@ -59,7 +59,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A 15 per cent slow cell at the centre of a uniform 1000 m/s field**
 
 ```sh
-gbmath n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; gbvelbody op=scale x0=0 y0=0 rad=50 fac=0.85 v.rsf w.rsf 2>/dev/null && gbdisfil < w.rsf
+gbmath n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; gbvelbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf 2>/dev/null && gbdisfil < w.rsf
 ```
 
 prints:

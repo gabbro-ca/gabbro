@@ -65,7 +65,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9**
 
 ```sh
-gbmath n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; gbvelbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; gbrecovery ref=w.rsf xz=0 yz=0 rz=50 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && gbdisfil < t.rsf
+gbmath n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; gbvelbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; gbrecovery ref=w.rsf rz=50 xz=0 yz=0 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && gbdisfil < t.rsf
 ```
 
 prints:

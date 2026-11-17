@@ -3347,7 +3347,7 @@ static const gb_input inputs_noisesrc[] = {
 };
 static const gb_example examples_noisesrc[] = {
     { "Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0",
-      "" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=0 r2=1000 nsrc=2 xloc=100 yloc=500 out=srcs.rsf 2>/dev/null && " GB_CLI_PREFIX "window f2=2 < srcs.rsf | " GB_CLI_PREFIX "disfil",
+      "" GB_CLI_PREFIX "noisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf 2>/dev/null && " GB_CLI_PREFIX "window f2=2 < srcs.rsf | " GB_CLI_PREFIX "disfil",
       "0:           100          500            0", 0 },
     { "The annulus must be said",
       "" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r2=1000 out=srcs.rsf",
@@ -4631,7 +4631,7 @@ static const gb_input inputs_recovery[] = {
 };
 static const gb_example examples_recovery[] = {
     { "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9",
-      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; " GB_CLI_PREFIX "recovery ref=w.rsf xz=0 yz=0 rz=50 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < t.rsf",
+      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; " GB_CLI_PREFIX "recovery ref=w.rsf rz=50 xz=0 yz=0 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < t.rsf",
       "0:  -0.105360515 -0.105360515            1            1            1", 0 },
     { "The reference must be given",
       "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf",
@@ -5757,7 +5757,7 @@ static const gb_input inputs_velbody[] = {
 };
 static const gb_example examples_velbody[] = {
     { "A 15 per cent slow cell at the centre of a uniform 1000 m/s field",
-      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.85 v.rsf w.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < w.rsf",
+      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale fac=0.85 x0=0 y0=0 rad=50 v.rsf w.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < w.rsf",
       "0:          1000         1000         1000         1000          850", 0 },
     { "A null needs the ring's outer radius",
       "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf",

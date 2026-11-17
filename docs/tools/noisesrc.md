@@ -51,7 +51,7 @@ Every example below runs in ci and prints what it says it prints (`scripts/test_
 **Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0**
 
 ```sh
-gbnoisesrc x0=0 y0=0 r1=0 r2=1000 nsrc=2 xloc=100 yloc=500 out=srcs.rsf 2>/dev/null && gbwindow f2=2 < srcs.rsf | gbdisfil
+gbnoisesrc xloc=100 yloc=500 x0=0 y0=0 r1=0 r2=1000 nsrc=2 out=srcs.rsf 2>/dev/null && gbwindow f2=2 < srcs.rsf | gbdisfil
 ```
 
 prints:
