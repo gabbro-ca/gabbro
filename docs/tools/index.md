@@ -55,7 +55,7 @@
 | [gbpairasym](pairasym.md) | Causal against acausal energy, peak lag and apparent velocity of every station pair. |
 | [gbpickdisp](pickdisp.md) | Two-station phase-velocity curves from a correlation volume. |
 | [gbpickheatmap](pickheatmap.md) | A phase-velocity curve per pair from its zero-crossing dots, by a heatmap. |
-| [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum per frequency. |
+| [gbpickpanel](pickpanel.md) | A dispersion curve from a panel: the guided maximum, or a tracked ridge. |
 | [gbpsd](psd.md) | The one-sided power spectral density of every trace. |
 | [gbput](put.md) | Set header keys, leaving the binary alone. |
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |

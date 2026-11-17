@@ -2515,6 +2515,11 @@ printf 'n1=0\nn2=3\nd1=1\nd2=1\no2=1\nesize=4\ndata_format="native_float"\nin="s
     > "$WORK/pp_empty.rsf"
 refuses "pickpanel refuses an empty panel" "pickpanel: the input holds nothing" \
     "$WORK/pp_empty.rsf" pickpanel
+check "pickpanel method=ridge tracks a ridge at 2 on every frequency" \
+    "   0:             2            2            2" \
+    "$("$GB"math n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" | "$GB"pickpanel method=ridge | "$GB"disfil)"
+check "pickpanel refuses a method=ridge parameter under method=guided" "1" \
+    "$("$GB"math n1=3 n2=41 d1=1 d2=0.1 o2=0 result="exp(-((x2-2)/0.3)^2)" | "$GB"pickpanel lam=3 > /dev/null 2>&1; echo $?)"
 
 # ---- beamsteer -----------------------------------------------------
 # two receivers on the x axis firing together: one along px = 0, half
