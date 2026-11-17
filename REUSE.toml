@@ -52,8 +52,9 @@ SPDX-License-Identifier = "Apache-2.0"
 
 ## project files with no room for a header: the legal notice, the
 ## citation metadata, the ci workflows, the ignore list, the module
-## template, a spike's log, and the golden baselines gbin recorded
-## from the synthetic corpus.
+## template, a spike's log, the golden baselines gbin recorded
+## from the synthetic corpus, and the bridge suites' stored runs and
+## stand-in templates (tests/bridge/data, written for the suites).
 [[annotations]]
 path = [
     "AUTHORS",
@@ -75,6 +76,10 @@ path = [
     "tests/io/dascore/*.rsf",
     "tests/io/dascore/*.rsf@",
     "tests/io/dascore/MANIFEST.json",
+    "tests/bridge/data/tiny_run/**",
+    "tests/bridge/data/templates/*",
+    "tests/bridge/data/sf2d_templates/*",
+    "tests/bridge/data/sf2d_run/**",
 ]
 SPDX-FileCopyrightText = "2026 The gabbro authors"
 SPDX-License-Identifier = "Apache-2.0"
@@ -88,6 +93,24 @@ path = [
 ]
 SPDX-FileCopyrightText = "2010-2019 Max-Planck-Society"
 SPDX-License-Identifier = "BSD-3-Clause"
+
+## the SPECFEM2D bridge is derived from m8r_specfem2d, whose author's
+## Apache-2.0 notice travels beside our own; its NOTICE is carried
+## byte for byte (third_party/m8r_specfem2d/MANIFEST.toml, NOTICE).
+[[annotations]]
+path = [
+    "python/gabbro/bridge/specfem2d.py",
+    "tests/bridge/test_specfem2d.py",
+    "tests/bridge/example_specfem2d.py",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "third_party/m8r_specfem2d/NOTICE"
+SPDX-FileCopyrightText = "2026 Ahmed Ahmed"
+SPDX-License-Identifier = "Apache-2.0"
 
 ## the translation of seislib's picker carries seislib's MIT notice
 ## beside our own (third_party/seislib/MANIFEST.toml, NOTICE).

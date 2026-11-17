@@ -1,0 +1,321 @@
+# MTUQ at arm's length: Green's functions out as SAC, a driver run in its own environment, the posterior back as RSF.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea MTUQ scripts mt_sf3d_client.py
+#             and the r3_mt drivers m1_run.py, m1_refine.py and
+#             m1_batch.py, a maintainer's program; the lune coordinates
+#             after Tape and Tape (2012), Geophysical Journal
+#             International 190(1):476-498,
+#             doi:10.1111/j.1365-246X.2012.05491.x.
+'''
+MTUQ at arm's length: Green's functions out as SAC, a driver run in
+its own environment, the posterior back as RSF.
+
+MTUQ (BSD-2-Clause) needs ObsPy, which is LGPL-3.0 and barred as a
+gabbro dependency (docs/design/dependency-policy.md), so this module
+never imports either. It does three things around a moment-tensor
+driver the user installs and runs in an environment of their own:
+
+1. export_greens: the Green's function cubes of
+   gabbro.bridge.specfem3d.import_position, written in the layout an
+   MTUQ client of SPECFEM3D seismograms reads,
+   <dir>/<position>/<net.sta.loc>.<C>.<source>.sac, with an index
+   positions.json of every position's latitude, longitude and depth.
+2. Driver.run: the driver's stages as separate processes, with a run
+   par written from a template and the bridge's overrides, a thread
+   cap and a nice level, in the driver's own folder.
+3. import_posterior: the posterior on the lune (Tape and Tape, 2012)
+   as an RSF histogram over gamma and delta, and its summary as
+   header keys.
+
+The driver contract (docs/specs/specfem3d-bridge-v1.md, sect. 6): a
+stage is `<python> <script> --par <run par> [--stage <stage>]`, run
+in the driver's folder; the refine stage writes, in the par's
+out_dir, refine_<run_name>.json (best_depth_km, delta_95, ess,
+best_full, dbic_at_zbest) and refine_lune_<run_name>.npz (gamma,
+delta, logw, the importance-weighted samples). The maintainer's r3_mt
+chain (m1_run.py scan and post, m1_refine.py) is such a driver.
+
+    from gabbro.bridge import mtuq
+
+    mtuq.export_greens(['gf/a.rsf', 'gf/b.rsf'], 'sac_gf')
+    drv = mtuq.Driver.resolve(python='~/env/bin/python', home='~/r3_mt')
+    par = drv.write_par('template.json', 'run.json', run_name='x', greens_dir='sac_gf', ...)
+    drv.run('run.json', 'scan'); drv.run('run.json', 'post'); drv.run('run.json', 'refine')
+    mtuq.import_posterior(par['out_dir'], 'x', 'lune.rsf')
+'''
+import json
+import os
+import shlex
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from ..io import sac
+
+STAGES = {'scan': ('scan_script', ['--stage', 'scan']),
+          'post': ('scan_script', ['--stage', 'post']),
+          'refine': ('refine_script', [])}
+
+
+class MtuqError(ValueError):
+    '''an environment, a run par or an output this bridge refuses.'''
+
+
+def _keys(f):
+    '''the free header keys of an RSF file, quotes stripped.'''
+    return {k: str(v).strip('"') for k, v in f.header.items()}
+
+
+## ---------------------------------------------------------------- greens
+
+def export_greens(gf_paths, out_dir, little=True):
+    '''
+    Write Green's function cubes in the SAC layout of an MTUQ client
+    of SPECFEM3D seismograms, and update the index positions.json.
+
+    Args:
+        gf_paths (list): RSF cubes of gabbro.bridge.specfem3d.import_position
+        out_dir  (str) : the folder of position folders
+        little   (bool): little-endian SAC
+
+    Returns:
+        dict: the index, position name to lat, lon, depth_km, n_sta.
+    '''
+    from ..io import rsf
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    idx_path = out / 'positions.json'
+    idx = json.loads(idx_path.read_text()) if idx_path.exists() else {}
+    for p in gf_paths:
+        f = rsf.open(p)
+        with f:
+            k     = _keys(f)
+            need  = ('position', 'src_lat', 'src_lon', 'src_depth_km', 'components',
+                     'sources', 'stations', 'station_lat', 'station_lon', 'station_az')
+            miss  = [n for n in need if n not in k]
+            if miss or f.ndim != 4:
+                raise MtuqError(f'{p} is not a Green\'s function cube of '
+                                f'specfem3d.import_position (missing '
+                                f'{", ".join(miss) or "the four axes"})')
+            t     = f.axes[0]
+            comps = k['components'].split(',')
+            srcs  = k['sources'].split(',')
+            ids   = k['stations'].split(',')
+            lat   = [float(x) for x in k['station_lat'].split(',')]
+            lon   = [float(x) for x in k['station_lon'].split(',')]
+            az    = [float(x) for x in k['station_az'].split(',')]
+            gf    = np.asarray(f.array)
+            if gf.shape != (len(ids), len(srcs), len(comps), t.n):
+                raise MtuqError(f'{p}: shape {gf.shape} does not match its '
+                                f'stations, sources and components')
+            pos   = k['position']
+            d     = out / pos
+            ## each source's own record: its first time, interval, count
+            ## and offset in the cube, or the cube's axis
+            rec   = [(float(a), float(b_), int(n), int(o)) for a, b_, n, o in zip(
+                     *(k[x].split(',') for x in ('source_t0', 'source_dt', 'source_n', 'source_k0')))] \
+                    if 'source_t0' in k else [(t.o, t.d, t.n, 0)] * len(srcs)
+            for i, sid in enumerate(ids):
+                net, sta, loc = (sid.split('.') + ['', ''])[:3]
+                for j, s in enumerate(srcs):
+                    b0, dt, n, k0 = rec[j]
+                    for c, comp in enumerate(comps):
+                        sac.write(d / f'{sid}.{comp}.{s}.sac', gf[i, j, c, k0:k0 + n], delta=dt,
+                                  b=b0, little=little, knetwk=net, kstnm=sta,
+                                  khole=loc, kcmpnm=f'{comp}.{s}',
+                                  evla=float(k['src_lat']), evlo=float(k['src_lon']),
+                                  evdp=float(k['src_depth_km']), stla=lat[i],
+                                  stlo=lon[i], baz=az[i])
+            idx[pos] = {'lat': float(k['src_lat']), 'lon': float(k['src_lon']),
+                        'depth_km': float(k['src_depth_km']), 'n_sta': len(ids)}
+        idx_path.write_text(json.dumps(idx, indent=1) + '\n')
+    return idx
+
+
+## ---------------------------------------------------------------- driver
+
+@dataclass
+class Driver:
+    '''
+    A moment-tensor driver in its own environment.
+
+    Args:
+        python        (str) : the interpreter of the driver's
+                              environment (one that imports mtuq)
+        home          (Path): the driver's folder; stages run there
+        scan_script   (str) : the script of the scan and post stages
+        refine_script (str) : the script of the refine stage
+        env           (dict): the environment the stages get
+    '''
+    python:        str
+    home:          Path
+    scan_script:   str  = 'm1_run.py'
+    refine_script: str  = 'm1_refine.py'
+    env:           dict = field(default_factory=dict, repr=False)
+
+    @classmethod
+    def resolve(cls, python=None, home=None, scan_script='m1_run.py',
+                refine_script='m1_refine.py', env=None, probe=True,
+                keep_pythonpath=False):
+        '''
+        The driver of python (default MTUQ_PYTHON) and home (default
+        MTUQ_HOME), checked: the interpreter runs, imports mtuq's
+        Origin, and the two scripts exist. The driver runs in its own
+        environment: PYTHONPATH and PYTHONHOME are dropped (a folder
+        of gabbro's on the path can shadow the driver's packages)
+        unless keep_pythonpath is set.
+
+        Returns:
+            Driver: the resolved driver.
+        '''
+        env  = dict(os.environ if env is None else env)
+        if not keep_pythonpath:
+            for k in ('PYTHONPATH', 'PYTHONHOME'):
+                env.pop(k, None)
+        py   = python or env.get('MTUQ_PYTHON')
+        hd   = home or env.get('MTUQ_HOME')
+        if not py or not hd:
+            raise MtuqError('no MTUQ driver: set MTUQ_PYTHON to the '
+                            'interpreter of an environment with mtuq and '
+                            'MTUQ_HOME to the driver\'s folder, or pass '
+                            'python= and home=')
+        py, hd = os.path.expanduser(py), Path(os.path.expanduser(str(hd)))
+        miss = [s for s in (scan_script, refine_script) if not (hd / s).is_file()]
+        if miss:
+            raise MtuqError(f'{hd} holds no {", ".join(miss)}')
+        if probe:
+            try:
+                r = subprocess.run([py, '-c', 'from mtuq import Origin'], env=env,
+                                   capture_output=True, text=True, timeout=120)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise MtuqError(f'{py} does not run: {exc}') from None
+            if r.returncode:
+                raise MtuqError(f'{py} cannot import mtuq: '
+                                f'{r.stderr.strip().splitlines()[-1:]}')
+        return cls(python=py, home=hd, scan_script=scan_script,
+                   refine_script=refine_script, env=env)
+
+    def write_par(self, template, path, **overrides):
+        '''
+        A run par: the template's keys with the overrides set; a path
+        the driver resolves against its own folder is made absolute.
+
+        Args:
+            template  (str): the template par (json)
+            path      (str): the run par to write
+            **overrides    : keys to set (run_name, greens_dir, out_dir,
+                             scratch_dir, and any other)
+
+        Returns:
+            dict: the run par written.
+        '''
+        par = json.loads(Path(os.path.expanduser(str(template))).read_text())
+        for k in ('run_name', 'out_dir', 'scratch_dir'):
+            if k not in par and k not in overrides:
+                raise MtuqError(f'{template} has no {k} and none is given')
+        par.update(overrides)
+        par['_gabbro'] = ('written by gabbro.bridge.mtuq on %s from %s; set: %s'
+                          % (time.strftime('%Y-%m-%d %H:%M %Z'), template,
+                             ', '.join(sorted(overrides))))
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_text(json.dumps(par, indent=1) + '\n')
+        return par
+
+    def command(self, par, stage):
+        '''the argument list of one stage.'''
+        if stage not in STAGES:
+            raise MtuqError(f'stage {stage!r} is not one of {", ".join(STAGES)}')
+        script, extra = STAGES[stage]
+        return [self.python, str(self.home / getattr(self, script)),
+                '--par', str(Path(par).resolve())] + extra
+
+    def run(self, par, stage, log, threads=1, nice=10):
+        '''
+        One stage in the driver's folder, its output to log.
+
+        Args:
+            par     (str): the run par
+            stage   (str): scan, post or refine
+            log     (str): the log file
+            threads (int): numba, OpenMP and BLAS threads
+            nice    (int): the nice level
+
+        Returns:
+            float: the wall time [s].
+        '''
+        env = dict(self.env, NUMBA_NUM_THREADS=str(threads), OMP_NUM_THREADS=str(threads),
+                   MKL_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
+        cmd = ['nice', '-n', str(int(nice))] + self.command(par, stage)
+        Path(log).parent.mkdir(parents=True, exist_ok=True)
+        t0  = time.time()
+        with open(log, 'w') as f:
+            f.write('# %s: %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S %Z'), shlex.join(cmd)))
+            f.flush()
+            rc = subprocess.call(cmd, cwd=self.home, env=env, stdout=f, stderr=subprocess.STDOUT)
+        if rc:
+            tail = Path(log).read_text(errors='replace').splitlines()[-10:]
+            raise MtuqError(f'stage {stage} failed (exit {rc}); the last lines '
+                            f'of {log}:\n' + '\n'.join(tail))
+        return time.time() - t0
+
+
+## ---------------------------------------------------------------- posterior
+
+def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
+    '''
+    The refine stage's posterior on the lune as an RSF histogram:
+    n1 = gamma (-30 to 30 deg), n2 = delta (-90 to 90 deg), the
+    normalized importance weights summed per cell; the summary of
+    refine_<run_name>.json in the header.
+
+    Args:
+        out_dir  (str): the run's out_dir
+        run_name (str): the run name
+        out      (str): the RSF file to write (packed)
+        ngamma   (int): cells across gamma
+        ndelta   (int): cells across delta
+
+    Returns:
+        dict: the header keys written.
+    '''
+    from ..io import rsf
+    d   = Path(out_dir)
+    js  = d / f'refine_{run_name}.json'
+    nz  = d / f'refine_lune_{run_name}.npz'
+    for p in (js, nz):
+        if not p.is_file():
+            raise MtuqError(f'{p} is missing; the refine stage writes it')
+    res = json.loads(js.read_text())
+    with np.load(nz, allow_pickle=False) as z:
+        miss = [k for k in ('gamma', 'delta', 'logw') if k not in z.files]
+        if miss:
+            raise MtuqError(f'{nz} lacks {", ".join(miss)}')
+        g, dl, lw = (np.asarray(z[k], dtype=np.float64) for k in ('gamma', 'delta', 'logw'))
+    w   = np.exp(lw - lw.max())
+    w  /= w.sum()
+    h, _, _ = np.histogram2d(dl, g, bins=[ndelta, ngamma], range=[[-90, 90], [-30, 30]], weights=w)
+    bf  = res.get('best_full', {})
+    keys = {'run_name': run_name, 'best_depth_km': res.get('best_depth_km'),
+            'delta_lo': res['delta_95'][0], 'delta_hi': res['delta_95'][1],
+            'ess': res.get('ess'), 'gamma_best': bf.get('gamma'), 'delta_best': bf.get('delta'),
+            'mw_best': bf.get('mw'), 'fit_ok': int(bool(res.get('fit_ok'))),
+            'nsamples': int(len(w)), 'source': js.name}
+    for fam, v in (res.get('dbic_at_zbest') or {}).items():
+        keys['dbic_' + fam.replace('.', 'p')] = v
+    keys = {k: v for k, v in keys.items() if v is not None}
+    axes = [rsf.Axis(ngamma, 60.0 / ngamma, -30.0 + 30.0 / ngamma, 'gamma', 'deg'),
+            rsf.Axis(ndelta, 180.0 / ndelta, -90.0 + 90.0 / ndelta, 'delta', 'deg')]
+    with rsf.create(out, axes=axes, keys=keys, pack=True) as wr:
+        wr.array[:] = h.astype(np.float32)
+    return keys

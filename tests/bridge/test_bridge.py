@@ -1,0 +1,589 @@
+#!/usr/bin/env python3
+# the bridge suite: SAC, geodesy, the SPECFEM3D deck and import, the MTUQ bridge.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+'''
+the bridge suite: SAC, geodesy, the SPECFEM3D deck and import, the
+MTUQ bridge.
+
+Each piece against closed forms or hand-built fixtures; none needs
+SPECFEM3D or MTUQ installed.
+
+- SAC files built by struct.pack alone are read, and written files
+  read back, in both byte orders; bad files are refused.
+- geodesy against Vincenty's (1975) worked example and the symmetries
+  of the transverse Mercator projection.
+- a deck from a small model and stand-in templates (data/templates,
+  written for this suite): every file holds what the inputs say, and
+  bad decks are refused naming the reason (units, physics, cover,
+  resolution, Courant, the absorbing layer, a template's missing key).
+- the installation is resolved before a run, and refused without
+  SPECFEM_BIN, without a program, or with a launcher not found.
+- the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
+  from closed forms) imports to the Green's functions the closed
+  forms and the rotation give, sample for sample.
+- a run through stand-in programs, the full plumbing.
+- the MTUQ bridge: the SAC layout read back, a stand-in driver run
+  through its stages, its posterior imported.
+
+Two optional legs run when their environment is set and say so when
+it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
+GB_SF3D_PARITY (a json naming an existing run and the Green's
+functions another program made of it; tests/bridge/parity.py).
+
+    python3 -B tests/bridge/test_bridge.py
+'''
+import json
+import math
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+from gabbro.bridge import geodesy, mtuq, specfem3d as sf    # noqa: E402
+from gabbro.io import rsf, sac                               # noqa: E402
+
+CHECKS = 0
+FAILED = 0
+
+
+def check(cond, what):
+    global CHECKS, FAILED
+    CHECKS += 1
+    if not cond:
+        FAILED += 1
+        print(f'FAIL: {what}')
+
+
+def refuses(fn, what, needle, kind=Exception):
+    try:
+        fn()
+    except kind as exc:
+        check(needle in str(exc), f'{what}: message {str(exc)!r} lacks {needle!r}')
+    else:
+        check(False, f'{what}: no refusal')
+
+
+## ---------------------------------------------------------------- sac
+
+def test_sac(tmp):
+    ## a file from struct.pack alone: delta 0.5, b -1, npts 3, kstnm
+    for bo, little in (('<', True), ('>', False)):
+        flt = [-12345.0] * 70
+        its = [-12345] * 40
+        flt[0], flt[5], flt[52] = 0.5, -1.0, 42.0
+        its[6], its[9], its[15], its[35] = 6, 3, 1, 1
+        txt = bytearray(b'-12345  ' * 24)
+        txt[0:8] = b'STA1    '
+        raw = struct.pack(bo + '70f', *flt) + struct.pack(bo + '40i', *its) + bytes(txt)
+        raw += struct.pack(bo + '3f', 1.0, 2.0, 3.0)
+        p = tmp / f'packed_{int(little)}.sac'
+        p.write_bytes(raw)
+        tr = sac.read(p)
+        check(tr.little == little, f'byte order {little} read as {tr.little}')
+        check(list(tr.data) == [1.0, 2.0, 3.0], f'samples {tr.data}')
+        check(tr.header['delta'] == 0.5 and tr.header['b'] == -1.0
+              and tr.header['baz'] == 42.0 and tr.header['kstnm'] == 'STA1',
+              f'header {tr.header}')
+        check('evla' not in tr.header and 'kcmpnm' not in tr.header,
+              'unset values read as set')
+    ## written and read back, both orders; e and npts computed
+    x = np.linspace(-1, 1, 11).astype(np.float32)
+    for little in (True, False):
+        p = tmp / f'w{int(little)}.sac'
+        sac.write(p, x, delta=0.025, b=-0.2, little=little, kstnm='S1',
+                  kcmpnm='Z.Mrr', knetwk='XX', evdp=1.0, baz=123.5)
+        tr = sac.read(p)
+        check(np.array_equal(tr.data, x), 'written samples differ')
+        check(tr.header['npts'] == 11 and abs(tr.header['e'] - (-0.2 + 0.25)) < 1e-6,
+              f'npts and e {tr.header}')
+        check(tr.header['kcmpnm'] == 'Z.Mrr' and tr.header['knetwk'] == 'XX',
+              'text fields')
+        check(p.stat().st_size == 632 + 4 * 11, 'file size')
+    ## refusals
+    bad = tmp / 'cut.sac'
+    bad.write_bytes((tmp / 'w1.sac').read_bytes()[:-4])
+    refuses(lambda: sac.read(bad), 'truncated', 'does not match', sac.SacError)
+    refuses(lambda: sac.read(tmp / 'w1.sac' if False else bad.with_name('none.sac')),
+            'missing file', 'No such file', OSError)
+    junk = tmp / 'junk.sac'
+    junk.write_bytes(b'\x00' * 700)
+    refuses(lambda: sac.read(junk), 'no version', 'nvhdr', sac.SacError)
+    refuses(lambda: sac.write(tmp / 'x.sac', x, delta=0.0), 'zero delta', 'positive', sac.SacError)
+    refuses(lambda: sac.write(tmp / 'x.sac', x, delta=1.0, kstnm='TOOLONGNAME'),
+            'long text', 'longer than', sac.SacError)
+
+
+## ---------------------------------------------------------------- geodesy
+
+def dms(d, m, s):
+    return math.copysign(abs(d) + m / 60.0 + s / 3600.0, d)
+
+
+def test_geodesy():
+    ## Vincenty's worked example on WGS84 (Flinders Peak to Buninyong)
+    la1, lo1 = dms(-37, 57, 3.72030), dms(144, 25, 29.52440)
+    la2, lo2 = dms(-37, 39, 10.15610), dms(143, 55, 35.38390)
+    s, a12, a21 = geodesy.inverse(la1, lo1, la2, lo2)
+    check(abs(s - 54972.271) < 1e-3, f'distance {s:.4f} m')
+    check(abs(a12 - dms(306, 52, 5.37)) < 1e-5, f'forward azimuth {a12}')
+    check(abs(a21 - dms(127, 10, 25.07)) < 1e-5, f'reverse azimuth {a21}')
+    ## one degree of longitude on the equator is a / 180 * pi
+    s, a12, _ = geodesy.inverse(0.0, 0.0, 0.0, 1.0)
+    check(abs(s - geodesy.A_WGS84 * math.pi / 180.0) < 1e-6 and abs(a12 - 90.0) < 1e-9,
+          f'equator: {s} m, az {a12}')
+    check(geodesy.inverse(10.0, 20.0, 10.0, 20.0) == (0.0, 0.0, 0.0), 'coincident points')
+    ## utm: the central meridian on the equator is (500 km, 0); the
+    ## zone is symmetric about its meridian; scale k0 at the meridian
+    e, n = geodesy.utm(0.0, -153.0, 5)
+    check(abs(e - 500000.0) < 1e-9 and abs(n) < 1e-9, f'origin {e}, {n}')
+    e1, n1 = geodesy.utm(19.4, -153.0 - 2.3, 5)
+    e2, n2 = geodesy.utm(19.4, -153.0 + 2.3, 5)
+    check(abs((e1 - 500000.0) + (e2 - 500000.0)) < 1e-6 and abs(n1 - n2) < 1e-6,
+          'utm not symmetric about the central meridian')
+    _, na = geodesy.utm(19.4, -153.0, 5)
+    _, nb = geodesy.utm(19.4 + 1e-4, -153.0, 5)
+    sm, _, _ = geodesy.inverse(19.4, -153.0, 19.4 + 1e-4, -153.0)
+    check(abs((nb - na) / sm - geodesy.K0_UTM) < 1e-7, 'scale on the meridian not k0')
+    ## a value of PROJ 9 (pyproj 3.7.1, MIT), run as a black box on
+    ## 2026-11-16: EPSG:32605 of (19.421458, -155.271470)
+    e, n = geodesy.utm(19.421458, -155.271470, 5)
+    check(abs(e - 261487.36748) < 1e-3 and abs(n - 2149034.58297) < 1e-3,
+          f'utm of a Kilauea station {e:.5f} {n:.5f}')
+    refuses(lambda: geodesy.utm(0, 0, 61), 'zone 61', 'not a UTM zone', ValueError)
+
+
+## ---------------------------------------------------------------- deck
+
+FRAME = sf.Frame(zone=5, e0=261385.0, n0=2146170.0)
+
+
+def small_model(vs=1000.0, vp=1800.0, rho=2000.0):
+    '''a uniform model over x, y in [-4000, 4000] m, z in [-4000, 1200] m.'''
+    nx, ny, nz = 9, 9, 14
+    axes = [(-4000.0, 1000.0, nx), (-4000.0, 1000.0, ny), (-4000.0, 400.0, nz)]
+    shape = (nz, ny, nx)
+    return {'vp': (np.full(shape, vp), axes), 'vs': (np.full(shape, vs), axes),
+            'rho': (np.full(shape, rho), axes)}
+
+
+def small_top():
+    '''a 5 by 5 surface over the block, 0 to 400 m.'''
+    z = np.add.outer(np.arange(5) * 50.0, np.arange(5) * 50.0)
+    return z, [(-4000.0, 2000.0, 5), (-4000.0, 2000.0, 5)]
+
+
+MESH = sf.Mesh(x0=-4000.0, y0=-4000.0, lx=8000.0, ly=8000.0, nex_x=16, nex_y=16,
+               z_bottom=-4000.0, interfaces=[-1000.0], layers=[4, 4], doublings=[4])
+SET  = sf.Settings(dt=0.005, t_rec=2.0, dt_sample=0.025, hdur=0.1, m0_unit=1e13,
+                   f_unit=1e10, network='GB', absorbing='pml', pml_m=1000.0,
+                   pml_f0=0.5, fmax=0.5)
+
+
+def stations_near():
+    return [{'id': 'XX.A01.', 'lat': 19.405, 'lon': -155.265},
+            {'id': 'XX.B02.00', 'lat': 19.390, 'lon': -155.290}]
+
+
+def position():
+    return {'name': 'p1', 'lat': 19.400, 'lon': -155.280, 'depth_km': 1.0}
+
+
+def test_deck(tmp):
+    tpl  = HERE / 'data' / 'templates'
+    m    = small_model()
+    top  = small_top()
+    d    = tmp / 'deck'
+    man  = sf.write_deck(d, m['vp'], m['vs'], m['rho'], top, MESH, FRAME, SET,
+                         stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file',
+                         positions=[position()])
+    ## the tomography file: header, count, x fastest
+    rows = (d / 'DATA/tomo_files/tomography_model.xyz').read_text().splitlines()
+    check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.0', '4000.0', '4000.0', '1200.0'],
+          f'tomography line 1 {rows[0]}')
+    check(rows[1].split() == ['1000.0', '1000.0', '400.0'] and rows[2].split() == ['9', '9', '14'],
+          f'tomography lines 2, 3 {rows[1]} {rows[2]}')
+    check(rows[3].split() == ['1800.0', '1800.0', '1000.0', '1000.0', '2000.0', '2000.0'],
+          f'tomography extremes {rows[3]}')
+    check(len(rows) == 4 + 9 * 9 * 14, f'{len(rows)} tomography rows')
+    check(rows[5].split()[:3] == ['-3000.0', '-4000.0', '-4000.0'], 'x is not fastest')
+    check(rows[4 + 9].split()[:3] == ['-4000.0', '-3000.0', '-4000.0'], 'y is not next')
+    ## the mesher files
+    mp = (d / 'DATA/meshfem3D_files/Mesh_Par_file').read_text()
+    for k, v in (('LATITUDE_MIN', '-4000.0d0'), ('LONGITUDE_MAX', '4000.0d0'),
+                 ('DEPTH_BLOCK_KM', '4.0d0'), ('NEX_XI', '16'), ('NPROC_XI', '1'),
+                 ('NDOUBLINGS', '1'), ('NZ_DOUBLING_1', '4'), ('NZ_DOUBLING_2', '0'),
+                 ('THICKNESS_OF_Z_PML', '1000.0d0'), ('UTM_PROJECTION_ZONE', '5'),
+                 ('SUPPRESS_UTM_PROJECTION', '.true.'), ('NMATERIALS', '1'),
+                 ('NREGIONS', '1'), ('TRAILING_KEY', '7')):
+        line = [l for l in mp.splitlines() if l.split('=')[0].strip() == k]
+        check(len(line) == 1 and line[0].split('=')[1].split()[0] == v,
+              f'Mesh_Par_file {k}: {line}')
+    body = [l for l in mp.splitlines() if l.strip() and not l.startswith('#') and '=' not in l]
+    check(body == ['-1 tomography elastic tomography_model.xyz 0 2', '1  16  1  16  1  8  -1'],
+          f'material and region rows {body}')
+    itf = [l.strip() for l in (d / 'DATA/meshfem3D_files/interfaces.dat').read_text().splitlines()
+           if not l.startswith('#')]
+    check(itf == ['2', '.true. 2 2 -4000.0 -4000.0 8000.0 8000.0', 'interface_1.dat',
+                  '.true. 5 5 -4000.0 -4000.0 2000.0 2000.0', 'interface_top.dat', '4', '4'],
+          f'interfaces.dat {itf}')
+    tz = np.loadtxt(d / 'DATA/meshfem3D_files/interface_top.dat')
+    check(np.array_equal(tz, top[0].ravel()), 'interface_top is not x fastest')
+    ## the Par_files
+    for fn, force in (('Par_file', '.false.'), ('Par_file.force', '.true.')):
+        pf = (d / 'DATA' / fn).read_text()
+        def val(k):
+            return [l.split('=')[1].split()[0] for l in pf.splitlines() if l.split('=')[0].strip() == k]
+        check(val('NSTEP') == ['400'] and val('DT') == ['0.005000'], f'{fn} NSTEP, DT')
+        check(val('NTSTEP_BETWEEN_OUTPUT_SAMPLE') == ['5'], f'{fn} decimation')
+        check(val('USE_FORCE_POINT_SOURCE') == [force], f'{fn} force flag')
+        check(val('PML_CONDITIONS') == ['.true.'] and val('STACEY_ABSORBING_CONDITIONS') == ['.false.'],
+              f'{fn} absorbing')
+        check(val('UNTOUCHED_KEY') == ['42'] and '# a trailing note that stays' in pf,
+              f'{fn} touched what it should not')
+    ## STATIONS in the frame, y then x, and the map
+    st = (d / 'DATA/STATIONS').read_text().splitlines()
+    x, y = FRAME.xy(19.405, -155.265)
+    check(st[0].split()[:2] == ['S0001', 'GB'] and abs(float(st[0].split()[2]) - y) < 1e-3
+          and abs(float(st[0].split()[3]) - x) < 1e-3, f'STATIONS {st[0]}')
+    smap = sf.read_station_map(d / 'DATA/station_map.csv')
+    check([s['id'] for s in smap] == ['XX.A01.', 'XX.B02.00'], 'station map ids')
+    check(man['checks']['layers'] and not man['checks']['warnings'], f'checks {man["checks"]}')
+    ## a source run
+    run = sf.write_source(d, position(), 'Mrr')
+    cmt = (run / 'DATA/CMTSOLUTION').read_text()
+    check('Mrr:          1.000000e+20' in cmt and 'Mtt:          0.000000e+00' in cmt,
+          'unit moment in dyne cm')
+    run = sf.write_source(d, position(), 'Fs')
+    frc = (run / 'DATA/FORCESOLUTION').read_text()
+    check('component dir vect source N:     -1.0' in frc and 'factor force source:             1.000e+10' in frc,
+          'force direction and size')
+    check(os.path.islink(run / 'OUTPUT_FILES/DATABASES_MPI'), 'databases not linked')
+    refuses(lambda: sf.write_source(d, position(), 'Mxx'), 'unknown source', 'not one of')
+
+
+def test_refusals(tmp):
+    tpl = HERE / 'data' / 'templates'
+    top = small_top()
+
+    def deck(model=None, mesh=MESH, settings=SET, stations=None, positions=(),
+             par=tpl / 'Par_file'):
+        m = model or small_model()
+        return sf.write_deck(tmp / 'bad', m['vp'], m['vs'], m['rho'], top, mesh, FRAME,
+                             settings, stations if stations is not None else stations_near(),
+                             par, tpl / 'Mesh_Par_file', positions=positions)
+
+    E = sf.Specfem3dError
+    refuses(lambda: deck(small_model(vs=1.0, vp=1.8, rho=2.0)), 'km/s model', 'km/s', E)
+    refuses(lambda: deck(small_model(vs=1000.0, vp=1100.0)), 'vp/vs', 'sqrt(4/3)', E)
+    m = small_model()
+    m['vs'][0][3, 4, 4] = np.nan
+    refuses(lambda: deck(m), 'NaN', 'not finite', E)
+    refuses(lambda: deck(small_model(vs=0.0 + 1e-9 * 0)), 'fluid', 'fluid', E)
+    import dataclasses as dc
+    refuses(lambda: deck(settings=dc.replace(SET, dt=0.025)), 'Courant', 'Courant number', E)
+    refuses(lambda: deck(settings=dc.replace(SET, fmax=2.0)), 'resolution', 'GLL points', E)
+    refuses(lambda: deck(settings=dc.replace(SET, dt_sample=0.0123)), 'decimation', 'not a multiple', E)
+    refuses(lambda: deck(mesh=dc.replace(MESH, nex_x=15)), 'nex', 'not a multiple', E)
+    refuses(lambda: deck(mesh=dc.replace(MESH, layers=[8])), 'layers', 'one layer more', E)
+    refuses(lambda: deck(mesh=dc.replace(MESH, interfaces=[300.0])), 'interface above ground',
+            'reaches the lowest topography', E)
+    refuses(lambda: deck(mesh=dc.replace(MESH, lx=10000.0, nex_x=20)), 'model short', 'short of the block', E)
+    far = [{'id': 'XX.FAR.', 'lat': 19.60, 'lon': -155.27}]
+    refuses(lambda: deck(stations=far), 'station outside', 'outside the block', E)
+    edge = [{'id': 'XX.EDGE.', 'lat': 19.4, 'lon': -155.31}]
+    x, _ = FRAME.xy(19.4, -155.31)
+    check(-4000.0 < x < -3000.0, f'the edge station is not in the PML band ({x:.0f} m)')
+    refuses(lambda: deck(stations=edge), 'station in the PML', 'absorbing layer', E)
+    refuses(lambda: deck(positions=[dict(position(), depth_km=3.5)]), 'deep source',
+            'bottom absorbing layer', E)
+    bad = tmp / 'Par_file_old'
+    bad.write_text((tpl / 'Par_file').read_text().replace('GPU_MODE', 'CUDA_MODE'))
+    refuses(lambda: deck(par=bad), 'template key', 'GPU_MODE (0 times)', E)
+    ## a warning, not a refusal: ppw between the limits
+    m = deck(settings=dc.replace(SET, fmax=1.0))
+    check(any('GLL points' in w for w in m['checks']['warnings']),
+          f'no resolution warning: {m["checks"]["warnings"]}')
+
+
+## ---------------------------------------------------------------- runs
+
+FAKE_SOLVER = '''#!{py}
+import pathlib, math
+out = pathlib.Path('OUTPUT_FILES')
+for l in pathlib.Path('DATA/STATIONS').read_text().splitlines():
+    code, net = l.split()[:2]
+    for c in 'XYZ':
+        rows = ['%14.6f %16.8e' % (-0.2 + 0.025 * k, math.sin(k + 'XYZ'.index(c))) for k in range(6)]
+        (out / ('%s.%s.CX%s.semd' % (net, code, c))).write_text('\\n'.join(rows) + '\\n')
+(out / 'output_solver.txt').write_text('{solved}\\n')
+'''
+
+
+def fake_install(tmp, broken=False):
+    b = tmp / 'bin'
+    b.mkdir(exist_ok=True)
+    (b / 'xmeshfem3D').write_text('#!/bin/sh\ntouch OUTPUT_FILES/values_from_mesher.h\n'
+                                  'echo db > OUTPUT_FILES/DATABASES_MPI/proc000000.bin\n')
+    (b / 'xgenerate_databases').write_text('#!/bin/sh\nexit %d\n' % (3 if broken else 0))
+    (b / 'xspecfem3D').write_text(FAKE_SOLVER.format(py=sys.executable, solved=sf.SOLVED))
+    for p in b.iterdir():
+        p.chmod(0o755)
+    return b
+
+
+def test_install_and_run(tmp):
+    E = sf.Specfem3dError
+    env = {'PATH': os.environ.get('PATH', '')}
+    refuses(lambda: sf.Install.resolve(env=env), 'no SPECFEM_BIN', 'set SPECFEM_BIN', E)
+    empty = tmp / 'empty'
+    empty.mkdir()
+    refuses(lambda: sf.Install.resolve(bin_dir=empty, env=env), 'no programs', 'xspecfem3D', E)
+    b = fake_install(tmp)
+    refuses(lambda: sf.Install.resolve(bin_dir=b, launcher='no_such_launcher -np 1', env=env),
+            'launcher', 'neither an executable path nor on PATH', E)
+    inst = sf.Install.resolve(env=dict(env, SPECFEM_BIN=str(b), SPECFEM_LAUNCH='env'))
+    check(inst.command('xspecfem3D')[0] == 'env', 'SPECFEM_LAUNCH not taken')
+    ## the whole plumbing through the stand-ins
+    tpl = HERE / 'data' / 'templates'
+    m   = small_model()
+    d   = tmp / 'rundeck'
+    sf.write_deck(d, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, SET,
+                  stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file')
+    rec = sf.run_mesher(d, inst)
+    check((d / 'OUTPUT_FILES/mesh_done.json').exists() and 'xmeshfem3D' in rec, 'mesher record')
+    for s in sf.SOURCES:
+        sf.run_solver(sf.write_source(d, position(), s), inst, pause=0.0)
+    check(sf.run_solver(d / 'runs' / 'p1_Mrr', inst) == 0.0, 'a done run ran again')
+    keys = sf.import_position(d / 'runs', position(), d / 'DATA/station_map.csv',
+                              tmp / 'gf_fake.rsf', settings=SET)
+    f = rsf.open(tmp / 'gf_fake.rsf')
+    with f:
+        check(f.rsf_shape == (6, 3, 9, 2), f'cube shape {f.rsf_shape}')
+        z = np.asarray(f.array)[1, 0, 0]
+        check(np.allclose(z, np.sin(np.arange(6) + 2) / 1e13), 'Z of the stand-in run')
+        check(abs(f.axes[0].o + 0.2) < 1e-9 and abs(f.axes[0].d - 0.025) < 1e-9, 'time axis')
+    check(keys['stations'] == 'XX.A01.,XX.B02.00', 'station order')
+    broken = tmp / 'broken'
+    broken.mkdir()
+    bb = fake_install(broken, broken=True)
+    d2 = tmp / 'rundeck2'
+    sf.write_deck(d2, m['vp'], m['vs'], m['rho'], small_top(), MESH, FRAME, SET,
+                  stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file')
+    refuses(lambda: sf.run_mesher(d2, sf.Install.resolve(bin_dir=bb, env=env)),
+            'failing database step', 'xgenerate_databases failed (exit 3)', E)
+
+
+## ---------------------------------------------------------------- import
+
+def test_import_tiny(tmp):
+    sys.path.insert(0, str(HERE / 'data'))
+    import make_tiny_run as tiny
+    runs = HERE / 'data' / 'tiny_run'
+    pos  = {'name': 'p1', 'lat': 19.418, 'lon': -155.283, 'depth_km': 1.2}
+    out  = tmp / 'gf_tiny.rsf'
+    sf.import_position(runs, pos, runs / 'station_map.csv', out, network='GB',
+                       m0_unit=1e13, f_unit=1e10)
+    f = rsf.open(out)
+    with f:
+        gf, ax = np.asarray(f.array, dtype=np.float64), f.axes
+        hdr = {k: str(v).strip('"') for k, v in f.header.items()}
+    ## the cube spans both records: moments from -0.2 s, forces one
+    ## sample later, nine samples in all
+    check(gf.shape == (2, 9, 3, 9), f'shape {gf.shape}')
+    check(abs(ax[0].o + 0.2) < 1e-12 and abs(ax[0].d - 0.05) < 1e-12, 'time axis of the tiny run')
+    check(hdr['sources'] == ','.join(sf.SOURCES) and hdr['components'] == 'Z,R,T', 'axis names')
+    check(hdr['source_k0'] == '0,0,0,0,0,0,1,1,1' and hdr['source_n'] == ','.join(['8'] * 9),
+          f'source records {hdr["source_k0"]} {hdr["source_n"]}')
+    check(np.array_equal(gf[:, :6, :, 8], gf[:, :6, :, 7]) and np.array_equal(gf[:, 6:, :, 0], gf[:, 6:, :, 1]),
+          'outside its record a trace does not hold its edge sample')
+    k = np.arange(8)
+    worst = 0.0
+    for i, (_, _, la, lo) in enumerate(tiny.STATS):
+        ## the radial points from the source to the station: azimuth at
+        ## the station toward the source, plus 180 deg
+        az = geodesy.inverse(la, lo, pos['lat'], pos['lon'])[1]
+        ur = (math.sin(math.radians(az + 180)), math.cos(math.radians(az + 180)))
+        ut = (math.sin(math.radians(az + 270)), math.cos(math.radians(az + 270)))
+        for j, s in enumerate(sf.SOURCES):
+            e = tiny.sample(i, j, 'X', k)
+            n = tiny.sample(i, j, 'Y', k)
+            z = tiny.sample(i, j, 'Z', k)
+            scale = 1e10 if s.startswith('F') else 1e13
+            want = np.array([z, e * ur[0] + n * ur[1], e * ut[0] + n * ut[1]]) / scale
+            k0   = 1 if s.startswith('F') else 0
+            worst = max(worst, float(np.abs(gf[i, j, :, k0:k0 + 8] - want).max() / np.abs(want).max()))
+    check(worst < 1e-6, f'tiny run: worst relative error {worst:.2e}')
+    refuses(lambda: sf.import_position(runs, dict(pos, name='p2'), runs / 'station_map.csv',
+                                       tmp / 'x.rsf', network='GB', m0_unit=1e13, f_unit=1e10),
+            'missing runs', 'missing or not done', sf.Specfem3dError)
+    refuses(lambda: sf.import_position(runs, pos, runs / 'station_map.csv', tmp / 'x.rsf',
+                                       network='KI', m0_unit=1e13, f_unit=1e10),
+            'wrong network', 'seismograms of', sf.Specfem3dError)
+    refuses(lambda: sf.import_position(runs, pos, runs / 'station_map.csv', tmp / 'x.rsf'),
+            'no units', 'unit moment', sf.Specfem3dError)
+    return out
+
+
+## ---------------------------------------------------------------- mtuq
+
+FAKE_RUN = '''import argparse, json, os
+ap = argparse.ArgumentParser(); ap.add_argument('--par'); ap.add_argument('--stage')
+a = ap.parse_args(); p = json.load(open(a.par))
+os.makedirs(p['out_dir'], exist_ok=True)
+open(os.path.join(p['out_dir'], a.stage + '.txt'), 'w').write(os.environ['NUMBA_NUM_THREADS'] + ' ' + os.getcwd() + ' ' + os.environ.get('PYTHONPATH', 'none'))
+'''
+FAKE_REFINE = '''import argparse, json, os
+import numpy as np
+ap = argparse.ArgumentParser(); ap.add_argument('--par'); a = ap.parse_args(); p = json.load(open(a.par))
+n = len(os.listdir(p['greens_dir']))
+rng = np.random.default_rng(1); g = rng.uniform(-30, 30, 1000); d = rng.uniform(-90, 90, 1000)
+lw = -0.5 * ((d - 35.0) / 5.0) ** 2
+np.savez(os.path.join(p['out_dir'], 'refine_lune_%s.npz' % p['run_name']), gamma=g, delta=d, logw=lw)
+json.dump({'best_depth_km': 1.0, 'delta_95': [28.1, 45.5], 'ess': 1000.0, 'fit_ok': False,
+           'best_full': {'gamma': -11.8, 'delta': 35.5, 'mw': 3.43},
+           'dbic_at_zbest': {'full': 0.0, 'crack_1.5': 9.4}, 'n_greens': n},
+          open(os.path.join(p['out_dir'], 'refine_%s.json' % p['run_name']), 'w'))
+'''
+
+
+def test_mtuq(tmp, gf):
+    ## the SAC layout, read back
+    out = tmp / 'sac_gf'
+    idx = mtuq.export_greens([gf], out)
+    check(idx == {'p1': {'lat': 19.418, 'lon': -155.283, 'depth_km': 1.2, 'n_sta': 2}},
+          f'index {idx}')
+    f = rsf.open(gf)
+    with f:
+        cube = np.asarray(f.array)
+    tr = sac.read(out / 'p1' / 'XX.B02.00.R.Mtp.sac')
+    check(np.array_equal(tr.data, cube[1, 5, 1, :8]), 'SAC samples are not the cube\'s')
+    check(abs(tr.header['b'] + 0.2) < 1e-6 and abs(tr.header['delta'] - 0.05) < 1e-7,
+          'SAC time axis')
+    tf = sac.read(out / 'p1' / 'XX.A01..T.Fs.sac')
+    check(np.array_equal(tf.data, cube[0, 7, 2, 1:9]) and abs(tf.header['b'] + 0.15) < 1e-6,
+          'a force is not cut back to its own record')
+    check(tr.header['knetwk'] == 'XX' and tr.header['kstnm'] == 'B02' and tr.header['khole'] == '00',
+          f'SAC names {tr.header}')
+    check(len(list((out / 'p1').glob('*.sac'))) == 2 * 9 * 3, 'SAC count')
+    ## a stand-in driver, its stages, its posterior
+    home = tmp / 'driver'
+    home.mkdir()
+    (home / 'm1_run.py').write_text(FAKE_RUN)
+    (home / 'm1_refine.py').write_text(FAKE_REFINE)
+    E = mtuq.MtuqError
+    refuses(lambda: mtuq.Driver.resolve(env={}), 'no driver', 'MTUQ_PYTHON', E)
+    refuses(lambda: mtuq.Driver.resolve(python=sys.executable, home=tmp, env={}),
+            'no scripts', 'm1_run.py', E)
+    has_mtuq = subprocess.run([sys.executable, '-c', 'import mtuq'], capture_output=True).returncode == 0
+    if not has_mtuq:
+        refuses(lambda: mtuq.Driver.resolve(python=sys.executable, home=home, env=dict(os.environ)),
+                'no mtuq', 'cannot import mtuq', E)
+    drv = mtuq.Driver.resolve(python=sys.executable, home=home, probe=False,
+                              env=dict(os.environ, PYTHONPATH=str(tmp)))
+    tpl = tmp / 'template.json'
+    tpl.write_text(json.dumps({'run_name': 'orig', 'out_dir': 'out/orig', 'scratch_dir': 'data/runs',
+                               'greens_dir': '~/old', 'windows': {'body': {'band': [0.5, 0.8]}}}))
+    od  = tmp / 'mt_out'
+    par = drv.write_par(tpl, tmp / 'run.json', run_name='gb', greens_dir=str(out),
+                        out_dir=str(od), scratch_dir=str(tmp / 'scratch'))
+    check(par['windows'] == {'body': {'band': [0.5, 0.8]}} and par['run_name'] == 'gb',
+          'run par lost the template or the overrides')
+    for st in ('scan', 'post', 'refine'):
+        drv.run(tmp / 'run.json', st, tmp / 'logs' / f'{st}.txt', threads=2, nice=0)
+    check((od / 'scan.txt').read_text().split()[0] == '2', 'thread cap not passed')
+    check(Path((od / 'scan.txt').read_text().split()[1]).resolve() == home.resolve(),
+          'stage did not run in the driver folder')
+    check((od / 'scan.txt').read_text().split()[2] == 'none',
+          'the driver got gabbro\'s PYTHONPATH')
+    keys = mtuq.import_posterior(od, 'gb', tmp / 'lune.rsf')
+    f = rsf.open(tmp / 'lune.rsf')
+    with f:
+        h = np.asarray(f.array, dtype=np.float64)
+        check(f.rsf_shape == (60, 180), f'lune shape {f.rsf_shape}')
+    check(abs(h.sum() - 1.0) < 1e-5, f'posterior sums to {h.sum()}')
+    dmode = -90.0 + 1.0 * (np.argmax(h.sum(axis=1)) + 0.5)
+    check(abs(dmode - 35.0) < 6.0, f'delta mode {dmode}')
+    check(keys['delta_lo'] == 28.1 and keys['dbic_crack_1p5'] == 9.4, f'keys {keys}')
+    refuses(lambda: mtuq.import_posterior(od, 'none', tmp / 'x.rsf'), 'no outputs', 'is missing', E)
+    (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
+    refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
+            'failing stage', 'stage refine failed (exit 4)', E)
+
+
+## ---------------------------------------------------------------- optional legs
+
+def test_specfem(tmp):
+    '''a real run on a small homogeneous block, when SPECFEM_BIN is set.'''
+    if not os.environ.get('SPECFEM_BIN'):
+        print('test_bridge: SPECFEM_BIN not set; the real-run leg is skipped')
+        return
+    inst = sf.Install.resolve()
+    root = inst.bin_dir.parent
+    par  = Path(os.environ.get('SPECFEM_PAR_TEMPLATE', root / 'DATA' / 'Par_file'))
+    mpar = Path(os.environ.get('SPECFEM_MESH_PAR_TEMPLATE', root / 'DATA' / 'meshfem3D_files' / 'Mesh_Par_file'))
+    import dataclasses as dc
+    flat = (np.zeros((5, 5)), [(-4000.0, 2000.0, 5), (-4000.0, 2000.0, 5)])
+    m    = small_model(vs=1500.0, vp=2600.0, rho=2200.0)
+    st   = dc.replace(SET, gpu=os.environ.get('SPECFEM_GPU', '0') == '1', t_rec=3.0)
+    d    = tmp / 'real'
+    sf.write_deck(d, m['vp'], m['vs'], m['rho'], flat, MESH, FRAME, st, stations_near(),
+                  par, mpar, positions=[position()])
+    sf.run_mesher(d, inst)
+    sf.run_solver(sf.write_source(d, position(), 'Mrr'), inst)
+    sf.import_position(d / 'runs', position(), d / 'DATA/station_map.csv', tmp / 'real.rsf',
+                       settings=st, sources=('Mrr',))
+    f = rsf.open(tmp / 'real.rsf')
+    with f:
+        z, t = np.asarray(f.array)[:, 0, 0], f.axes[0]
+    for i, s in enumerate(stations_near()):
+        r = geodesy.inverse(s['lat'], s['lon'], position()['lat'], position()['lon'])[0]
+        tp = math.hypot(r, 1000.0) / 2600.0
+        v  = np.abs(np.gradient(z[i], t.d))
+        k  = int(np.argmax(v >= 0.05 * v.max()))
+        tk = t.o + k * t.d
+        check(abs(tk - tp) < 0.3, f'real run: P onset {tk:.3f} s against {tp:.3f} s at {s["id"]}')
+    print('test_bridge: the real-run leg ran')
+
+
+def test_parity():
+    cfg = os.environ.get('GB_SF3D_PARITY')
+    if not cfg:
+        print('test_bridge: GB_SF3D_PARITY not set; the parity leg is skipped')
+        return
+    r = subprocess.run([sys.executable, '-B', str(HERE / 'parity.py'), '--config', cfg])
+    check(r.returncode == 0, 'the parity leg failed')
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix='gb-bridge-') as td:
+        tmp = Path(td)
+        test_sac(tmp)
+        test_geodesy()
+        test_deck(tmp)
+        test_refusals(tmp)
+        test_install_and_run(tmp)
+        gf = test_import_tiny(tmp)
+        test_mtuq(tmp, gf)
+        test_specfem(tmp)
+        test_parity()
+    print(f'test_bridge: {CHECKS} checks, {FAILED} failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

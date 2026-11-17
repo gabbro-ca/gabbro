@@ -5,6 +5,7 @@ Updated 2026-11-16 20:31 MST
 Updated 2026-11-16 20:55 MST
 Updated 2026-11-16 21:04 MST
 Updated 2026-11-16 21:06 MST
+Updated 2026-11-16 21:40 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -1165,3 +1166,184 @@ have their line here too.
              trace's own transform, and the gathers, the direct
              Rayleigh line, the master-distance line and the figures
              left in the program (the spec's sect. 5).
+## The Kilauea moment-tensor bridges (2026-11-16)
+
+### python/gabbro/bridge/specfem3d.py, python/gabbro/bridge/mtuq.py, python/gabbro/bridge/__init__.py, docs/specs/specfem3d-bridge-v1.md, docs/adr/0074-specfem3d-and-mtuq-bridges.md
+- source:    the maintainer's Kilauea moment-tensor scripts, his own
+             code (python and numpy, no licence text, unpublished):
+             `mt_sf3d_build.py`, `make_runs_sf3d.py`,
+             `mt_sf3d_collect.py`, `mt_sf3d_client.py` and
+             `summarize_sf3d.py` of `Kilauea/MTUQ/code/` (Dropbox), the
+             same files' copies in Wendian
+             `rev3/mtuq_agu26/code/` with the par `mt_sf3d_pml.json`
+             and the batch scripts `mt_mesh.sbatch` and
+             `mt_solve.sbatch`; his r3_mt drivers `m1_run.py`,
+             `m1_refine.py` and `m1_batch.py` (gpu2
+             `~/rev3/r3_mt/mac/`, read over ssh; they import MTUQ,
+             BSD-2-Clause, whose code was not opened); the run par
+             `runs/vp135/par/run_sf3dD_992_ep0np1_b.json`; the method
+             in `Kilauea/MTUQ/REPORT.md` (the model C paragraph) and
+             `WORKFLOW.md`; the model D deck of Wendian
+             `rev3/mtuq_agu26/sf3d_pml/` as data: the key lines of
+             its `Par_file` and `Mesh_Par_file` (key names and values
+             only, by `grep -v '^#'`; no comment of SPECFEM's
+             templates was read or copied), its `interfaces.dat`,
+             `STATIONS`, `CMTSOLUTION`, `FORCESOLUTION` and tomography
+             header, and the solver's ASCII seismograms and closing
+             line, program output (CLEANROOM.md sect. 2); Ahmed
+             Ahmed's `CWP_CTEAM/m8r_specfem2d/README.md` at `3678185`,
+             read for the bridge's behaviour only (resolve the
+             binaries and the launcher first, write the deck before
+             spending CPU, check resolution and stability, state the
+             output's conventions, import an existing run), none of
+             its code opened; Komatitsch and Tromp (1999), Geophysical
+             Journal International 139(3):806-822,
+             doi:10.1046/j.1365-246x.1999.00967.x, for the GLL points
+             and spacing, from training knowledge of the paper; Tape
+             and Tape (2012), Geophysical Journal International
+             190(1):476-498, doi:10.1111/j.1365-246X.2012.05491.x, for
+             the lune coordinates.
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session (the
+             maintainer's instruction of 2026-11-16)
+- what:      the deck (the tomography file's layout, the frame, the
+             floors and units, the flat and topographic interfaces,
+             the key-by-key patching of the user's templates and its
+             refusal of a missing key, the unit sources and their
+             files, the layout of runs sharing one database), the run
+             order of the three programs and the solver's success
+             test, the import (the X, Y, Z channels, the rotation to Z,
+             R, T at the azimuth from the station toward the source,
+             the division by the unit moment and force), the SAC
+             layout and index of `Client3D`, and the driver's stages,
+             thread caps and outputs. New here: the RSF cube and its
+             keys, the union time axis with each source's record
+             (found by the parity run: the force runs start 0.05 s
+             after the moment runs), the checks of
+             `docs/specs/specfem3d-bridge-v1.md` sect. 4 and their
+             limits, the installation's resolution, the driver
+             contract, the posterior histogram.
+- copied?:   no. The maintainer's logic is re-expressed in the
+             bridge's own structure; no SPECFEM, MTUQ, ObsPy or
+             SPECFEM2D-bridge code was read. The headers read
+             `Provenance: original work.` and, for `specfem3d.py`,
+             `Algorithm:  after Girard (2026), Kilauea MTUQ scripts mt_sf3d_build.py and mt_sf3d_collect.py, a maintainer's program; the resolution and Courant estimates after Komatitsch and Tromp (1999), Geophysical Journal International 139(3):806-822, doi:10.1046/j.1365-246x.1999.00967.x.`,
+             for `mtuq.py`,
+             `Algorithm:  after Girard (2026), Kilauea MTUQ scripts mt_sf3d_client.py and the r3_mt drivers m1_run.py, m1_refine.py and m1_batch.py, a maintainer's program; the lune coordinates after Tape and Tape (2012), Geophysical Journal International 190(1):476-498, doi:10.1111/j.1365-246X.2012.05491.x.`
+
+### python/gabbro/bridge/geodesy.py
+- source:    Vincenty (1975), Survey Review 23(176):88-93,
+             doi:10.1179/sre.1975.23.176.88, the inverse problem on the
+             ellipsoid, and its worked example (Flinders Peak to
+             Buninyong) for the test; Karney (2011), Journal of
+             Geodesy 85(8):475-485, doi:10.1007/s00190-011-0445-3,
+             Kruger's series for the transverse Mercator projection;
+             both from training knowledge of the papers. PROJ 9
+             (pyproj 3.7.1, MIT) and ObsPy 1.4.2 (LGPL-3.0) run as
+             black boxes on the Mac to check the results: UTM within
+             $10^{-8}$ m of PROJ at four points of zone 5, distance
+             and azimuths within $4 \times 10^{-6}$ m and
+             $2 \times 10^{-9}$ deg of ObsPy's; one PROJ value is a
+             test fixture.
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the iteration and series as the papers state them.
+- copied?:   no; the header reads `Provenance: original work.` and
+             `Algorithm:  Vincenty (1975), Survey Review 23(176):88-93, the inverse problem on the ellipsoid; Karney (2011), Journal of Geodesy 85(8):475-485, Kruger's series for the transverse Mercator projection to fourth order in n.`
+
+### python/gabbro/io/sac.py, docs/specs/sac-v1.md
+- source:    the published SAC binary file format (the data file
+             format chapter of the SAC user manual, IRIS), from the
+             session's knowledge of it; two Green's function files
+             `mt_sf3d_collect.py` wrote (model D, gpu2), read as data;
+             ObsPy 1.4.2 run as a black box on them and on a file this
+             module wrote.
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the header's word layout, the unset values, the
+             evenly-sampled time series form; checked by reading the
+             same samples, `b`, `delta` and component as ObsPy both
+             ways.
+- copied?:   no; the header reads
+             `Provenance: implements the SAC binary file format, see docs/specs/sac-v1.md`.
+
+### tests/bridge/
+- source:    the suite's own closed forms; `data/templates/` written
+             for the suite from the key names the bridge sets (no
+             installation's template text); `data/tiny_run/` written
+             by `data/make_tiny_run.py`; `parity.py` compares the
+             import with the files `mt_sf3d_collect.py` made of the
+             same runs, read as data.
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      nothing external beyond the entries above.
+- copied?:   no.
+
+## The SPECFEM2D bridge (2026-11-16)
+
+### python/gabbro/bridge/specfem2d.py, tests/bridge/test_specfem2d.py, tests/bridge/example_specfem2d.py, third_party/m8r_specfem2d/, docs/specs/specfem2d-bridge-v1.md
+- source:    Ahmed M. Ahmed's `m8r_specfem2d` (CWP_CTEAM `826b28a`,
+             Apache-2.0, Copyright 2026 Ahmed Ahmed: the licence at
+             `173af88`, pull request 6, commit `9774ab6`, and the
+             NOTICE at `826b28a`, pull request 7), its author's own
+             code, verdict A in `docs/design/cwp-cteam-audit.md`:
+             `m8r/sem_deck.py`, `sem_io.py`, `rsf_model.py`,
+             `mfd_inputs.py`, `Mspecfem2d.py`, `Msem2rsf.py`, `rsf_io.py`
+             (for its interface only), `selftest.py`,
+             `example/make_example.py`, `README.md`, and one grep of
+             `example/SConstruct` for the example's parameters; the
+             record is `third_party/m8r_specfem2d/MANIFEST.toml`. Not
+             opened: `oracle/fs_flat/Par_file` and `SOURCE`
+             (SPECFEM2D's text, verdict C). SPECFEM2D 8.1.0
+             (`github.com/SPECFEM/specfem2d`, `abf3196`, GPL-3.0),
+             cloned and built serially with gfortran in a folder
+             outside this repository and run as a black box: the key
+             names and values of its stock `DATA/Par_file` and
+             `DATA/SOURCE` (by a grep of the key lines, to check that
+             every key the bridge sets is there, and that `nrec` is
+             held once per receiver set), those two files passed as
+             the templates at run time, and the solver's binary
+             seismograms and logs, program output (CLEANROOM.md
+             sect. 2). Komatitsch and Tromp (1999), Thomsen (1986) and
+             Bond (1943), as `docs/specs/specfem2d-bridge-v1.md` cites
+             them, from training knowledge of the papers.
+- consulted: 2026-11-16
+- by:        Ahmed M. Ahmed, through an agentic session at his
+             instruction
+- what:      the deck builder (the box, the pad and its anisotropy
+             taper, the C-PML slab, the mesher's curves, the material
+             and region rows, the tomography file and its fill, the
+             Courant step and the output sampling, `USER_T0`), the
+             resolution and cost guard and its limits, the model,
+             point and wavelet readers (the axis rule, the units, the
+             plausibility check), the stiffness helpers, the output
+             reader (the binary and ASCII seismograms, the solver's
+             `t0`, `vz` flipped) and the gather layouts, and the
+             selftest's checks; ported onto `gabbro.io.rsf` and the
+             SPECFEM3D bridge's template patching. Changed: the
+             user's templates replace the `oracle/` decks, so the keys
+             the decks fixed are set (`NPROC`, `MODEL`, `NSOURCES`,
+             `P_SV`, `SIMULATION_TYPE`, `initialfield`,
+             `read_external_mesh`), `nrec` is not, the three
+             electromagnetic keys are not added, and `run.sh` gives
+             way to `run_deck`; `SPECFEM2D_BIN` names the
+             installation.
+- copied?:   yes, under Apache-2.0: the package's logic and its
+             messages, re-expressed on gabbro's I/O; its LICENSE and
+             NOTICE verbatim in `third_party/m8r_specfem2d/`, its
+             NOTICE also in `NOTICE`. No SPECFEM2D text: the
+             headers read
+             `Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml`.
+
+### tests/bridge/data/sf2d_templates/, tests/bridge/data/sf2d_run/, tests/bridge/data/make_sf2d_run.py
+- source:    `sf2d_templates/` written for the suite from the key
+             names the bridge sets (no installation's template text);
+             `sf2d_run/` written by `make_sf2d_run.py` from a run of
+             SPECFEM2D 8.1.0 (above) on the suite's own geometry: the
+             solver's binary seismograms (program output), `STATIONS`
+             as the bridge wrote it, and the `Par_file` and `SOURCE`
+             reduced to the key and value lines the import reads.
+- consulted: 2026-11-16
+- by:        Ahmed M. Ahmed, through an agentic session
+- what:      nothing external beyond the entry above.
+- copied?:   no.

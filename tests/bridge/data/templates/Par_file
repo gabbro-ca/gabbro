@@ -1,0 +1,42 @@
+# a stand-in solver parameter file for the bridge suite: only the
+# key names the bridge sets, with values it must replace, written
+# for this suite (no installation's text).
+
+SIMULATION_TYPE                 = 1
+UTM_PROJECTION_ZONE             = 11
+SUPPRESS_UTM_PROJECTION         = .false.
+NPROC                           = 4
+NSTEP                           = 100
+DT                              = 0.01
+NGNOD                           = 27
+MODEL                           = default
+TOMOGRAPHY_PATH                 = ./x/
+TOPOGRAPHY                      = .true.
+ATTENUATION                     = .true.
+PML_CONDITIONS                  = .false.
+f0_FOR_PML                      = 1.0
+STACEY_ABSORBING_CONDITIONS     = .true.
+STACEY_INSTEAD_OF_FREE_SURFACE  = .false.
+USE_SOURCES_RECEIVERS_Z         = .true.
+USE_FORCE_POINT_SOURCE          = .true.
+USE_RICKER_TIME_FUNCTION        = .true.
+USE_EXTERNAL_SOURCE_FILE        = .true.
+PRINT_SOURCE_TIME_FUNCTION      = .false.
+NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 1
+NTSTEP_BETWEEN_OUTPUT_SAMPLE    = 1
+NTSTEP_BETWEEN_OUTPUT_INFO      = 1
+SAVE_SEISMOGRAMS_DISPLACEMENT   = .false.
+SAVE_SEISMOGRAMS_VELOCITY       = .true.
+SAVE_SEISMOGRAMS_ACCELERATION   = .true.
+SAVE_SEISMOGRAMS_PRESSURE       = .true.   # a trailing note that stays
+USE_BINARY_FOR_SEISMOGRAMS      = .true.
+SAVE_ALL_SEISMOS_IN_ONE_FILE    = .true.
+WRITE_SEISMOGRAMS_BY_MAIN       = .true.
+SU_FORMAT                       = .true.
+SAVE_MESH_FILES                 = .true.
+LOCAL_PATH                      = ./y
+GPU_MODE                        = .false.
+MOVIE_SURFACE                   = .true.
+MOVIE_VOLUME                    = .true.
+CREATE_SHAKEMAP                 = .true.
+UNTOUCHED_KEY                   = 42
