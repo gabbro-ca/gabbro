@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-16 20:55 MST
+Updated 2026-11-16 22:53 MST
 
 **Status: proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -328,6 +328,23 @@ and one warning, true of the paper's deck too: the topography reaches
 g001, the installation of the paper's runs): a deck, the mesher, the
 solver and the import on a small homogeneous block, the P onsets
 within 0.3 s of distance over $v_p$; 129 checks, 0 failed.
+
+**The MTUQ leg.** On 2026-11-16 the Kilauea flow ran the paper's
+MTUQ chain on gpu2 through `gabbro.bridge.mtuq` with the imported
+Green's functions of model D (the scan, post and refine stages of
+`sf3dD_992_ep0np1_b`): the 95 per cent interval of $\delta$ is
+$+28.13^\circ$ to $+45.51^\circ$ at a best depth of 1.0 km, the
+paper's interval to $2.4 \times 10^{-10}$ deg, with the same
+$\gamma$, $\delta$ and $M_w$ at the best fit.
+
+**A fresh solver run.** The same day the flow ran the mesher and one
+solver run (`c992_ep0np1_z100_Mrr`, Wendian jobs 3799023 and 3799024
+on a V100) from its own deck and compared the 546 seismograms with the
+paper's run of 2026-11-09: the time axes are identical, and the
+largest difference is $6.7 \times 10^{-3}$ of a trace's peak (median
+$1.0 \times 10^{-4}$, 99th percentile $3.7 \times 10^{-3}$; root mean
+square median $7.0 \times 10^{-6}$ of the peak), the size expected of
+two GPU runs whose floating-point sums run in a different order.
 
 ## References
 
