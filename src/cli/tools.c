@@ -1638,6 +1638,50 @@ static const char *const refs_eikonal[] = {
     "Dziewonski, A., Bloch, S., and Landisman, M., 1969, A technique for the analysis of transient seismic signals: Bulletin of the Seismological Society of America, 59, 427-444, doi:10.1785/BSSA0590010427.",
 };
 
+static const gb_param params_elevslice[] = {
+    { "th", "string", NULL,
+      "layer thicknesses, metres, the input's axes, the last layer "
+      "a half space; must be given", NULL },
+    { "zs", "string", NULL,
+      "each cell's surface elevation, metres, one slice on the "
+      "input's x and y; must be given", NULL },
+    { "at", "string", "none",
+      "the elevations read, metres, separated by commas; must be "
+      "given", NULL },
+};
+static const char desc_elevslice[] =
+    "A layered model of the shallow crust, one column per cell hung from\n"
+    "the cell's surface, read on planes of constant elevation\n"
+    "(docs/specs/noise-synthetics-v1.md sect. 7), as recovery and a map\n"
+    "want it. The input is a field on x and y (axes 1 and 2, the cell\n"
+    "centres, metres) and layers (axis 3, from the top); th= is the\n"
+    "layers' thicknesses in metres on the same axes, the last layer a half\n"
+    "space whose thickness is not read; zs= is each cell's surface\n"
+    "elevation in metres, one slice on the same x and y. At each elevation\n"
+    "z of at= (metres, separated by commas) a cell takes the value of the\n"
+    "layer holding the depth zs - z below its surface, a layer from its\n"
+    "top included to its bottom excluded; a cell whose surface lies below\n"
+    "z, or whose value there is zero or not finite, takes zero. Output:\n"
+    "x and y as the input's, the elevations on axis 3 (evenly spaced, or\n"
+    "numbered in the order given when they are not, which stderr says);\n"
+    "float; a named file. numpy only.\n";
+static const char *const usage_elevslice[] = {
+    "" GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=... v.rsf slices.rsf",
+    "" GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=0,-500,-1000 vs.rsf vsz.rsf",
+};
+static const gb_input inputs_elevslice[] = {
+    { "v.rsf", "one", "float",
+      "the column model: x and y on axes 1 and 2 in metres, layers from the top on axis 3; named, never stdin" },
+};
+static const gb_example examples_elevslice[] = {
+    { "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s",
+      "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; " GB_CLI_PREFIX "spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; " GB_CLI_PREFIX "elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < s.rsf",
+      "0:          1000         2000         3000", 0 },
+    { "The thicknesses must be given",
+      "" GB_CLI_PREFIX "spike n1=1 n2=1 n3=3 > v.rsf; " GB_CLI_PREFIX "elevslice zs=v.rsf at=0 v.rsf s.rsf",
+      "elevslice: th= must be given", 1 },
+};
+
 static const gb_param params_envelope[] = {
     { "hilbert", "bool", "false",
       "write the quadrature trace H(x) instead of the envelope", NULL },
@@ -2683,6 +2727,98 @@ static const gb_example examples_math[] = {
       "math: 'z' in the expression is not the input, a coordinate, or pi; bind it with z=file.rsf", 1 },
 };
 
+static const gb_param params_membrane[] = {
+    { "recs",   "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "stations; must be given", NULL },
+    { "srcs",   "string", NULL,
+      "the targets: float, n1 >= 2 (x, y in metres, as noisesrc "
+      "writes them), n2 = targets; must be given", NULL },
+    { "ppw",    "float",  "12",
+      "grid steps per slowest wavelength, at least 4", NULL },
+    { "hmax",   "float",  "200",
+      "the coarsest grid step, metres", NULL },
+    { "margin", "float",  "500",
+      "metres of interior beyond the farthest station or target, "
+      "when half= is not given", NULL },
+    { "xc",     "float",  "the middle of the stations' and targets' box",
+      "x of the grid's centre, metres", NULL },
+    { "yc",     "float",  "the middle of the stations' and targets' box",
+      "y of the grid's centre, metres", NULL },
+    { "half",   "float",  "the farthest station or target from the centre plus margin=",
+      "the interior's half width, metres; it must reach every "
+      "station and target", NULL },
+    { "pmlwl",  "float",  "1",
+      "the absorbing layer's thickness in background wavelengths", NULL },
+    { "pmlmin", "int",    "12",
+      "the absorbing layer's least thickness in grid steps", NULL },
+    { "rpml",   "float",  "1e-6",
+      "the absorbing layer's nominal reflection, between 0 and 1", NULL },
+    { "leaf",   "int",    "64",
+      "nodes in a leaf of the nested-dissection order", NULL },
+    { "chunk",  "int",    "64",
+      "stations solved together", NULL },
+    { "nproc",  "int",    "1",
+      "frequencies solved at once, each in its own process with its "
+      "own factor", NULL },
+};
+static const char desc_membrane[] =
+    "The first step of a synthetic noise test\n"
+    "(docs/specs/noise-synthetics-v1.md): the surface wave of each\n"
+    "frequency as a membrane wave on its local phase-velocity map, so a\n"
+    "known model can be carried through correlation, measurement and\n"
+    "inversion. The input is a phase-velocity volume as eikonal writes\n"
+    "one: x on axis 1 and y on axis 2 at the cell centres, metres,\n"
+    "frequency on axis 3, Hz, the velocity in m/s; a cell of zero or not\n"
+    "finite is unmodelled and is filled by harmonic interpolation with\n"
+    "the map's edge held at the background, the median slowness of the\n"
+    "modelled cells, which also fills the plane beyond the map. recs= is\n"
+    "the station coordinates (n1 = 2, x and y in metres) and srcs= the\n"
+    "targets, n1 at least 2 (x, y in metres; what noisesrc writes). Per\n"
+    "frequency f the scalar Helmholtz equation div(grad u) + k_h^2 u =\n"
+    "-delta, k = 2 pi f/c and k_h^2 = 4 (1 - J0(k h))/h^2 (the five-point\n"
+    "stencil with its dispersion corrected on average over direction), is\n"
+    "solved in the e^{-i w t} convention, so the free-space solution is\n"
+    "(i/4) H0(1)(k r). The grid is square about (xc=, yc=), half=\n"
+    "metres of interior each way plus a perfectly matched layer of\n"
+    "pmlwl= background wavelengths (at least pmlmin= steps) with nominal\n"
+    "reflection rpml=, the step the smaller of hmax= and the slowest\n"
+    "wavelength over ppw=; by default the centre is the middle of the\n"
+    "stations' and targets' box and half= reaches the farthest of them\n"
+    "plus margin=. The operator is factored once per frequency by a\n"
+    "sparse LU in a nested-dissection order (leaves of leaf= nodes) and\n"
+    "solved for a point source at each station, chunk= at a time, each\n"
+    "spread onto its 4 by 4 nodes by cubic convolution; by reciprocity\n"
+    "its field read at a target the same way is G(station, target).\n"
+    "Output: complex, stations on axis 1, targets on axis 2, the input's\n"
+    "frequencies on axis 3; a named file. The frequencies run highest\n"
+    "first, nproc= at a time in forked processes, each holding its own\n"
+    "factor (about 100 entries per node); stderr reports each and the\n"
+    "largest relative residual of a solve. Needs scipy; the tool says so\n"
+    "and stops without it.\n";
+static const char *const usage_membrane[] = {
+    "" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf [ppw=12] [hmax=200] [margin=500] [xc=...] [yc=...] [half=...] [pmlwl=1] [pmlmin=12] [rpml=1e-6] [leaf=64] [chunk=64] [nproc=1] c.rsf g.rsf",
+    "" GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf nproc=4 c.rsf g.rsf",
+};
+static const gb_input inputs_membrane[] = {
+    { "c.rsf", "one", "float",
+      "phase velocity in m/s: x and y on axes 1 and 2 in metres, frequency on axis 3 in Hz; named, never stdin" },
+};
+static const gb_example examples_membrane[] = {
+    { "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; " GB_CLI_PREFIX "math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | " GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf; " GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null && " GB_CLI_PREFIX "dd type=float < g.rsf | " GB_CLI_PREFIX "math result='floor(1000*input+0.5)' | " GB_CLI_PREFIX "disfil",
+      "0:            40", 0 },
+    { "The stations must be said",
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 | " GB_CLI_PREFIX "put n3=1 o3=1 > c.rsf; " GB_CLI_PREFIX "membrane srcs=c.rsf c.rsf g.rsf",
+      "membrane: recs= must be given", 1 },
+};
+static const char *const refs_membrane[] = {
+    "Tanimoto, T., 1990, Modelling curved surface wave paths: membrane surface wave synthetics: Geophysical Journal International, 102, 89-100, doi:10.1111/j.1365-246X.1990.tb00532.x.",
+    "Chew, W. C., and Weedon, W. H., 1994, A 3D perfectly matched medium from modified Maxwell's equations with stretched coordinates: Microwave and Optical Technology Letters, 7, 599-604, doi:10.1002/mop.4650071304.",
+    "George, A., 1973, Nested dissection of a regular finite element mesh: SIAM Journal on Numerical Analysis, 10, 345-363, doi:10.1137/0710032.",
+    "Keys, R., 1981, Cubic convolution interpolation for digital image processing: IEEE Transactions on Acoustics, Speech, and Signal Processing, 29, 1153-1160, doi:10.1109/TASSP.1981.1163711.",
+};
+
 static const gb_param params_mutter[] = {
     { "t0",    "float", "0",
       "the mute time at x = x0, in axis-1 units", NULL },
@@ -2829,6 +2965,140 @@ static const gb_example examples_noise[] = {
 static const char *const refs_noise[] = {
     "Marsaglia, G., and Bray, T. A., 1964, A convenient method for generating normal variables: SIAM Review, 6, 260-264, doi:10.1137/1006063.",
     "Steele, G. L., Lea, D., and Flood, C. H., 2014, Fast splittable pseudorandom number generators: Proceedings of the 2014 ACM International Conference on Object Oriented Programming Systems Languages and Applications (OOPSLA 2014), 453-472, doi:10.1145/2660193.2660195.",
+};
+
+static const gb_param params_noisecorr[] = {
+    { "srcs",   "string", NULL,
+      "the target table membrane was given: float, n1 >= 3 (x, y, "
+      "group), n2 = the input's targets; must be given", NULL },
+    { "seed",   "int",    "1",
+      "the group of annulus sources summed; also seeds the cross "
+      "terms", NULL },
+    { "pow1",   "float",  "0",
+      "the local source's power at and below f1=, relative to the "
+      "annulus total", NULL },
+    { "pow2",   "float",  "pow1",
+      "the local source's power at and above f2=", NULL },
+    { "f1",     "float",  "the first frequency",
+      "Hz; below it the local power is pow1=", NULL },
+    { "f2",     "float",  "the last frequency",
+      "Hz; above it the local power is pow2=", NULL },
+    { "nstack", "int",    "0",
+      "K, the spectral estimates the stack holds; 0 makes the "
+      "sources exactly uncorrelated", NULL },
+    { "seedph", "int",    "2000",
+      "added to the seed to seed the cross terms' generator", NULL },
+    { "ntaper", "int",    "2",
+      "frequencies tapered by a cosine at each end", NULL },
+    { "maxlag", "float",  "half the period of the frequency step",
+      "the largest lag written, seconds", NULL },
+    { "dt",     "float",  "a quarter period of the highest frequency",
+      "the lag step, seconds", NULL },
+    { "chunk",  "int",    "64",
+      "masters summed to lags at once", NULL },
+};
+static const char desc_noisecorr[] =
+    "The second step of a synthetic noise test\n"
+    "(docs/specs/noise-synthetics-v1.md sect. 5): the correlations the\n"
+    "stations would record in a field of uncorrelated sources, written as\n"
+    "xcorr domain=time writes them, so ftan, eikonal, pairasym and the\n"
+    "rest read them unchanged. The input is what membrane writes,\n"
+    "stations on axis 1, targets on axis 2, frequencies evenly spaced on\n"
+    "axis 3; srcs= is the target table it was made with (noisesrc's, the\n"
+    "group in column 3). The sources summed are those of group seed=,\n"
+    "power 1/n each, and the local source (group 0) at power p(f)\n"
+    "relative to their total: pow1= at and below f1=, pow2= at and above\n"
+    "f2=, linear between. Per frequency the cross-spectrum is\n"
+    "S = conj(G) D^(1/2) M D^(1/2) G^T, D the powers; with nstack= K above\n"
+    "zero M = I + E, E hermitian with zero diagonal and entries complex\n"
+    "normal of variance 1/K, the cross terms a finite stack of K spectral\n"
+    "estimates leaves, drawn by numpy's generator seeded with (seedph= plus\n"
+    "the seed, the frequency's index on axis 3); with K = 0 the sources\n"
+    "are exactly uncorrelated. The coherency S_mr/sqrt(S_mm S_rr) is\n"
+    "tapered by a cosine over the first and last ntaper= frequencies and\n"
+    "summed to lags from -maxlag= to maxlag= seconds every dt=, 2 df\n"
+    "times the real part of the sum of coherency times exp(2 pi i f t).\n"
+    "Energy that reaches the master later lands at positive lag, as xcorr\n"
+    "puts it, so a wave from the master to the receiver is at negative\n"
+    "lag. Output: float, lag on axis 1 (seconds), receivers on axis 2,\n"
+    "masters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;\n"
+    "a named file. Holds the coherency of every pair at every frequency\n"
+    "in memory, 8 n_sta^2 n_f bytes, and the sources' cross terms, 16\n"
+    "n_src^2 bytes. numpy only.\n";
+static const char *const usage_noisecorr[] = {
+    "" GB_CLI_PREFIX "noisecorr srcs=srcs.rsf [seed=1] [pow1=0] [pow2=pow1] [f1=...] [f2=...] [nstack=0] [seedph=2000] [ntaper=2] [maxlag=...] [dt=...] [chunk=64] g.rsf c.rsf",
+    "" GB_CLI_PREFIX "noisecorr srcs=srcs.rsf seed=2 nstack=45227 maxlag=20 dt=0.1 g.rsf c.rsf",
+};
+static const gb_input inputs_noisecorr[] = {
+    { "g.rsf", "one", "complex: what membrane writes",
+      "Green's functions: stations on axis 1, targets on axis 2, frequency on axis 3; named, never stdin" },
+};
+static const gb_example examples_noisecorr[] = {
+    { "A station's correlation with itself at zero lag is 2 df times the frequencies summed: 8 of 0.1 Hz give 1.6",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 > recs.rsf; " GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=3000 r2=5000 nsrc=20 out=srcs.rsf 2>/dev/null; " GB_CLI_PREFIX "math n1=3 n2=3 n3=8 d1=4000 d2=4000 o1=-4000 o2=-4000 d3=0.1 o3=0.5 result=1000 > c.rsf; " GB_CLI_PREFIX "membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null; " GB_CLI_PREFIX "noisecorr srcs=srcs.rsf ntaper=0 maxlag=5 dt=0.5 g.rsf cc.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 f1=10 < cc.rsf | " GB_CLI_PREFIX "math result='floor(1000*input+0.5)' | " GB_CLI_PREFIX "disfil",
+      "0:          1600", 0 },
+    { "The source table must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr g.rsf c.rsf",
+      "noisecorr: srcs= must be given", 1 },
+    { "A real volume is not a membrane output",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 n3=4 > g.rsf; " GB_CLI_PREFIX "noisecorr srcs=g.rsf g.rsf c.rsf",
+      "noisecorr: the input must be what membrane writes: complex, stations on axis 1, targets on axis 2, frequency on axis 3", 1 },
+};
+static const char *const refs_noisecorr[] = {
+    "Snieder, R., 2004, Extracting the Green's function from the correlation of coda waves: A derivation based on stationary phase: Physical Review E, 69, 046610, doi:10.1103/PhysRevE.69.046610.",
+    "Aki, K., 1957, Space and time spectra of stationary stochastic waves, with special reference to microtremors: Bulletin of the Earthquake Research Institute, 35, 415-456 (the J0 coherency of a diffuse field).",
+};
+
+static const gb_param params_noisesrc[] = {
+    { "x0",      "float",  "none",
+      "x of the annulus's centre, metres; must be given", NULL },
+    { "y0",      "float",  "none",
+      "y of the annulus's centre, metres; must be given", NULL },
+    { "r1",      "float",  "none",
+      "the annulus's inner radius, metres, at least 0; must be "
+      "given", NULL },
+    { "r2",      "float",  "none",
+      "the annulus's outer radius, metres, above r1=; must be given", NULL },
+    { "nsrc",    "int",    "1000", "sources per seed", NULL },
+    { "seeds",   "string", "1",
+      "the seeds, integers of at least 1 separated by commas; each "
+      "is its sources' group", NULL },
+    { "seedpos", "int",    "1000",
+      "added to each seed to seed its generator", NULL },
+    { "xloc",    "float",  "off",
+      "x of the local source, metres, with yloc=", NULL },
+    { "yloc",    "float",  "off",
+      "y of the local source, metres, with xloc=", NULL },
+};
+static const char desc_noisesrc[] =
+    "The sources of a synthetic noise field\n"
+    "(docs/specs/noise-synthetics-v1.md sect. 4), the targets membrane\n"
+    "solves for and the sources noisecorr sums. Per seed in seeds=, nsrc=\n"
+    "positions uniform in area on the annulus from r1= to r2= metres\n"
+    "about (x0=, y0=): the radius the square root of a uniform draw\n"
+    "between r1^2 and r2^2, then the azimuth uniform on a circle, each\n"
+    "seed's draws from numpy's generator seeded with seedpos= plus the\n"
+    "seed, so a seed's sources are the same whatever other seeds are\n"
+    "asked for. With xloc= and yloc= a local source follows, group 0,\n"
+    "whose power noisecorr sets apart from the annulus. Output: float,\n"
+    "n1 = 3 (x and y in metres, the group: the seed, or 0 for the local\n"
+    "source), one source per row on axis 2, the seeds in the order given\n"
+    "and the local source last; a named file. Takes no input.\n";
+static const char *const usage_noisesrc[] = {
+    "" GB_CLI_PREFIX "noisesrc x0=... y0=... r1=... r2=... [nsrc=1000] [seeds=1] [seedpos=1000] [xloc=...] [yloc=...] srcs.rsf",
+    "" GB_CLI_PREFIX "noisesrc x0=-410 y0=1658 r1=8000 r2=15000 seeds=1,2,3,4,5 xloc=-410 yloc=1658 out=srcs.rsf",
+};
+static const gb_input inputs_noisesrc[] = {
+    { "none", "none", "float",
+      "a generator: the table is made from the parameters" },
+};
+static const gb_example examples_noisesrc[] = {
+    { "Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0",
+      "" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r1=0 r2=1000 nsrc=2 xloc=100 yloc=500 out=srcs.rsf 2>/dev/null && " GB_CLI_PREFIX "window f2=2 < srcs.rsf | " GB_CLI_PREFIX "disfil",
+      "0:           100          500            0", 0 },
+    { "The annulus must be said",
+      "" GB_CLI_PREFIX "noisesrc x0=0 y0=0 r2=1000 out=srcs.rsf",
+      "noisesrc: r1= must be given", 1 },
 };
 
 static const gb_param params_offgather[] = {
@@ -3949,6 +4219,78 @@ static const char *const refs_raytomo[] = {
     "Castellanos, J. L., Gomez, S., and Guerra, V., 2002, The triangle method for finding the corner of the L-curve: Applied Numerical Mathematics, 43, 359-373, doi:10.1016/S0168-9274(01)00179-9.",
 };
 
+static const gb_param params_recovery[] = {
+    { "ref",  "string", NULL,
+      "the reference field, a true or an observed model, the "
+      "input's x and y; must be given", NULL },
+    { "rec0", "string", NULL,
+      "a recovered field whose anomaly is taken from the input's: "
+      "the inverted null model", NULL },
+    { "ref0", "string", NULL,
+      "a reference field whose anomaly is taken from ref='s: the "
+      "true null model", NULL },
+    { "xz",   "string", "none",
+      "x of each zone's centre, metres, separated by commas; must "
+      "be given", NULL },
+    { "yz",   "string", "none",
+      "y of each zone's centre, metres; must be given", NULL },
+    { "rz",   "string", "none",
+      "each zone's radius, metres; must be given", NULL },
+    { "xr",   "float",  "none",
+      "x of the reference ring's centre, metres; must be given", NULL },
+    { "yr",   "float",  "none",
+      "y of the reference ring's centre, metres; must be given", NULL },
+    { "r1",   "float",  "none",
+      "the ring's inner radius, metres; must be given", NULL },
+    { "r2",   "float",  "none",
+      "the ring's outer radius, metres; must be given", NULL },
+    { "amin", "float",  "0",
+      "the least size of the reference anomaly a ratio is taken "
+      "over", NULL },
+};
+static const char desc_recovery[] =
+    "The last step of a synthetic recovery test\n"
+    "(docs/specs/noise-synthetics-v1.md sect. 7): how much of a known\n"
+    "anomaly a chain gives back, and what it adds where there is none. The\n"
+    "input is the recovered field and ref= the reference, a true model or\n"
+    "an observed one, each on x and y (axes 1 and 2, the cell centres,\n"
+    "metres) and a third axis; a cell holds a value when it is finite and\n"
+    "above zero. For a field v the anomaly of zone C at a slice is the\n"
+    "mean of ln v over C less its mean over R, C the cells at most rz=\n"
+    "from (xz=, yz=), one zone per entry of the three lists, and R the\n"
+    "cells from r1= to r2= of (xr=, yr=), both included. Per zone and\n"
+    "slice the recovered anomaly is a(input) - a(rec0=) and the reference\n"
+    "anomaly a(ref=) - a(ref0=), each second term zero when its file is\n"
+    "not given, so a body's recovery in a null model is input = the\n"
+    "inverted body model, rec0 = the inverted null, ref = the true body,\n"
+    "ref0 = the true null; their ratio is written where the reference\n"
+    "anomaly is at least amin= in size. The fields share x and y; a field\n"
+    "whose axis 3 differs from the input's is read along it by linear\n"
+    "interpolation of ln v at the input's coordinates, and one that does\n"
+    "not cover them is refused, so an eikonal map at its own frequencies\n"
+    "is held to a true model at the simulated ones. A column model is read\n"
+    "at elevations by elevslice first. Output: float, n1 = 5 (the\n"
+    "recovered anomaly, the reference anomaly, the ratio, 1 where the\n"
+    "ratio was taken and 0 where not, the zone's cells holding a value),\n"
+    "the zones on axis 2, the input's axis 3 on axis 3; an anomaly with no\n"
+    "cell is 0. stderr counts the ratios left out. numpy only.\n";
+static const char *const usage_recovery[] = {
+    "" GB_CLI_PREFIX "recovery ref=true.rsf xz=... yz=... rz=... xr=... yr=... r1=... r2=... [rec0=...] [ref0=...] [amin=0] rec.rsf table.rsf",
+    "" GB_CLI_PREFIX "recovery ref=true.rsf xz=-410,-1085 yz=1658,1658 rz=1000,600 xr=-410 yr=1658 r1=2000 r2=4000 amin=0.03 phase.rsf table.rsf",
+};
+static const gb_input inputs_recovery[] = {
+    { "rec.rsf", "one", "float",
+      "the recovered field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin" },
+};
+static const gb_example examples_recovery[] = {
+    { "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9",
+      "" GB_CLI_PREFIX "math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; " GB_CLI_PREFIX "recovery ref=w.rsf xz=0 yz=0 rz=50 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < t.rsf",
+      "0:  -0.105360515 -0.105360515            1            1            1", 0 },
+    { "The reference must be given",
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf",
+      "recovery: ref= must be given", 1 },
+};
+
 static const gb_param params_resamp[] = {
     { "d1", "float", "none",
       "the output sampling interval, in axis-1 units; must be given "
@@ -4885,6 +5227,73 @@ static const char *const refs_velan[] = {
     "Taner, M. T., and Koehler, F., 1969, Velocity spectra: digital computer derivation and applications of velocity functions: Geophysics, 34, 859-881.",
 };
 
+static const gb_param params_velbody[] = {
+    { "op",    "enum",   "null",
+      "null: the disk set to the ring's geometric mean; scale: the "
+      "disk times fac= over a range; column: one column everywhere", "null,scale,column" },
+    { "x0",    "float",  "none",
+      "x of the disk's centre, metres; must be given for null and "
+      "scale", NULL },
+    { "y0",    "float",  "none",
+      "y of the disk's centre, metres; must be given for null and "
+      "scale", NULL },
+    { "rad",   "float",  "none",
+      "the disk's radius, metres, cells at most this far from the "
+      "centre; must be given for null and scale", NULL },
+    { "r1",    "float",  "rad",
+      "op=null: the ring takes cells farther than this, metres", NULL },
+    { "r2",    "float",  "none",
+      "op=null: the ring takes cells at most this far, metres; must "
+      "be given", NULL },
+    { "fac",   "float",  "none",
+      "op=scale: the factor, above 0; must be given", NULL },
+    { "amin",  "float",  "no limit",
+      "op=scale: the least coordinate scaled", NULL },
+    { "amax",  "float",  "no limit",
+      "op=scale: the greatest coordinate scaled", NULL },
+    { "coord", "string", NULL,
+      "op=scale: a volume of the field's shape whose samples are "
+      "the coordinates amin= and amax= test, instead of axis 3's", NULL },
+    { "col",   "string", NULL,
+      "op=column: the column, float, n1 = the field's slices", NULL },
+};
+static const char desc_velbody[] =
+    "The true models of a synthetic recovery test\n"
+    "(docs/specs/noise-synthetics-v1.md sect. 6), each an edit of a base\n"
+    "model, so a model is written as the calls that make it. The input is\n"
+    "a field on x and y (axes 1 and 2, the cell centres, metres) and a\n"
+    "third axis: the layers of a column model, elevation, or frequency for\n"
+    "a phase-velocity volume. A cell holds a value when it is finite and\n"
+    "above zero; no operation touches the others. op=null replaces each\n"
+    "cell within rad= of (x0=, y0=), slice by slice along axis 3, by the\n"
+    "geometric mean of the cells more than r1= and at most r2= from the\n"
+    "same point: a model with no anomaly there. op=scale multiplies by\n"
+    "fac= every cell within rad= whose coordinate lies from amin= to amax=,\n"
+    "both included; the coordinate is axis 3's, or with coord= the same\n"
+    "sample of a second volume of the field's shape, the mid-elevation or\n"
+    "mid-depth of each layer of a column model hung from its surface.\n"
+    "op=column sets every cell of slice k to the k-th value of col= (n1 =\n"
+    "the field's slices): one column everywhere. Calls chain: a body in a\n"
+    "null model is op=null then op=scale. Output: the field's axes,\n"
+    "float; a named file. stderr counts the cells touched. numpy only.\n";
+static const char *const usage_velbody[] = {
+    "" GB_CLI_PREFIX "velbody op=null x0=... y0=... rad=... r2=... [r1=rad] v.rsf out.rsf",
+    "" GB_CLI_PREFIX "velbody op=scale x0=... y0=... rad=... fac=... [amin=...] [amax=...] [coord=coord.rsf] v.rsf out.rsf",
+    "" GB_CLI_PREFIX "velbody op=column col=col.rsf v.rsf out.rsf",
+};
+static const gb_input inputs_velbody[] = {
+    { "v.rsf", "one", "float",
+      "the base field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin" },
+};
+static const gb_example examples_velbody[] = {
+    { "A 15 per cent slow cell at the centre of a uniform 1000 m/s field",
+      "" GB_CLI_PREFIX "math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=scale x0=0 y0=0 rad=50 fac=0.85 v.rsf w.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil < w.rsf",
+      "0:          1000         1000         1000         1000          850", 0 },
+    { "A null needs the ring's outer radius",
+      "" GB_CLI_PREFIX "math n1=3 n2=3 result=1000 > v.rsf; " GB_CLI_PREFIX "velbody op=null x0=0 y0=0 rad=50 v.rsf w.rsf",
+      "velbody: r2= must be given", 1 },
+};
+
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
       "samples in the trace; must be given", NULL },
@@ -5491,6 +5900,12 @@ const gb_tool gb_tools[] = {
       inputs_eikonal, NP(inputs_eikonal),
       examples_eikonal, NP(examples_eikonal),
       refs_eikonal, NP(refs_eikonal), 0, gb_tool_eikonal, NULL },
+    { "elevslice",  "A column model hung from its surface, read at elevations.",
+      desc_elevslice, usage_elevslice, NP(usage_elevslice),
+      params_elevslice, NP(params_elevslice),
+      inputs_elevslice, NP(inputs_elevslice),
+      examples_elevslice, NP(examples_elevslice),
+      NULL, 0, 0, gb_tool_elevslice, NULL },
     { "envelope",   "The envelope of each trace, or its Hilbert quadrature.",
       desc_envelope, usage_envelope, NP(usage_envelope),
       params_envelope, NP(params_envelope),
@@ -5593,6 +6008,12 @@ const gb_tool gb_tools[] = {
       inputs_math, NP(inputs_math),
       examples_math, NP(examples_math),
       NULL, 0, 1, gb_tool_math, NULL },
+    { "membrane",   "Green's functions of the 2D membrane wave equation on local phase-velocity maps.",
+      desc_membrane, usage_membrane, NP(usage_membrane),
+      params_membrane, NP(params_membrane),
+      inputs_membrane, NP(inputs_membrane),
+      examples_membrane, NP(examples_membrane),
+      refs_membrane, NP(refs_membrane), 0, gb_tool_membrane, NULL },
     { "mutter",     "Mute above or below a linear time-offset line.",
       desc_mutter, usage_mutter, NP(usage_mutter),
       params_mutter, NP(params_mutter),
@@ -5611,6 +6032,18 @@ const gb_tool gb_tools[] = {
       inputs_noise, NP(inputs_noise),
       examples_noise, NP(examples_noise),
       refs_noise, NP(refs_noise), 0, gb_tool_noise, NULL },
+    { "noisecorr",  "The correlation volume of a synthetic noise field from membrane Green's functions.",
+      desc_noisecorr, usage_noisecorr, NP(usage_noisecorr),
+      params_noisecorr, NP(params_noisecorr),
+      inputs_noisecorr, NP(inputs_noisecorr),
+      examples_noisecorr, NP(examples_noisecorr),
+      refs_noisecorr, NP(refs_noisecorr), 0, gb_tool_noisecorr, NULL },
+    { "noisesrc",   "The sources of a synthetic noise field: an annulus per seed and a local source.",
+      desc_noisesrc, usage_noisesrc, NP(usage_noisesrc),
+      params_noisesrc, NP(params_noisesrc),
+      inputs_noisesrc, NP(inputs_noisesrc),
+      examples_noisesrc, NP(examples_noisesrc),
+      NULL, 0, 0, gb_tool_noisesrc, NULL },
     { "offgather",  "Correlations from master-indexed to receiver-indexed common-offset gathers, with fold.",
       desc_offgather, usage_offgather, NP(usage_offgather),
       params_offgather, NP(params_offgather),
@@ -5683,6 +6116,12 @@ const gb_tool gb_tools[] = {
       inputs_raytomo, NP(inputs_raytomo),
       examples_raytomo, NP(examples_raytomo),
       refs_raytomo, NP(refs_raytomo), 0, gb_tool_raytomo, NULL },
+    { "recovery",   "The anomaly of a recovered field in disks against a ring, and the share of the true anomaly it holds.",
+      desc_recovery, usage_recovery, NP(usage_recovery),
+      params_recovery, NP(params_recovery),
+      inputs_recovery, NP(inputs_recovery),
+      examples_recovery, NP(examples_recovery),
+      NULL, 0, 0, gb_tool_recovery, NULL },
     { "resamp",     "Resample axis 1 onto a new grid by linear interpolation.",
       desc_resamp, usage_resamp, NP(usage_resamp),
       params_resamp, NP(params_resamp),
@@ -5791,6 +6230,12 @@ const gb_tool gb_tools[] = {
       inputs_velan, NP(inputs_velan),
       examples_velan, NP(examples_velan),
       refs_velan, NP(refs_velan), 0, gb_tool_velan, NULL },
+    { "velbody",    "A gridded velocity field edited inside a disk: the true models of a recovery test.",
+      desc_velbody, usage_velbody, NP(usage_velbody),
+      params_velbody, NP(params_velbody),
+      inputs_velbody, NP(inputs_velbody),
+      examples_velbody, NP(examples_velbody),
+      NULL, 0, 0, gb_tool_velbody, NULL },
     { "wavelet",    "Generate a Ricker or Ormsby wavelet trace.",
       desc_wavelet, usage_wavelet, NP(usage_wavelet),
       params_wavelet, NP(params_wavelet),

@@ -1,0 +1,71 @@
+# the elevslice tool: A column model hung from its surface, read at elevations.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_e2e script
+#             d1_common.py, a maintainer's program.
+
+name    = "elevslice"
+summary = "A column model hung from its surface, read at elevations."
+
+usage = [
+    "{gb}elevslice th=th.rsf zs=zs.rsf at=... v.rsf slices.rsf",
+    "{gb}elevslice th=th.rsf zs=zs.rsf at=0,-500,-1000 vs.rsf vsz.rsf",
+]
+
+description = """
+A layered model of the shallow crust, one column per cell hung from
+the cell's surface, read on planes of constant elevation
+(docs/specs/noise-synthetics-v1.md sect. 7), as recovery and a map
+want it. The input is a field on x and y (axes 1 and 2, the cell
+centres, metres) and layers (axis 3, from the top); th= is the
+layers' thicknesses in metres on the same axes, the last layer a half
+space whose thickness is not read; zs= is each cell's surface
+elevation in metres, one slice on the same x and y. At each elevation
+z of at= (metres, separated by commas) a cell takes the value of the
+layer holding the depth zs - z below its surface, a layer from its
+top included to its bottom excluded; a cell whose surface lies below
+z, or whose value there is zero or not finite, takes zero. Output:
+x and y as the input's, the elevations on axis 3 (evenly spaced, or
+numbered in the order given when they are not, which stderr says);
+float; a named file. numpy only.
+"""
+
+[[input]]
+name   = "v.rsf"
+count  = "one"
+format = "float"
+doc    = "the column model: x and y on axes 1 and 2 in metres, layers from the top on axis 3; named, never stdin"
+
+[[example]]
+title   = "Two layers of 100 m and a half space under a surface at 50 m: at -100 m the second layer's 2000 m/s"
+cmd     = "{gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > v.rsf; {gb}spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > th.rsf; {gb}spike n1=1 n2=1 nsp=1 k1=1 mag=50 > zs.rsf; {gb}elevslice th=th.rsf zs=zs.rsf at=0,-100,-200 v.rsf s.rsf 2>/dev/null && {gb}disfil < s.rsf"
+expect  = "0:          1000         2000         3000"
+
+[[example]]
+title   = "The thicknesses must be given"
+cmd     = "{gb}spike n1=1 n2=1 n3=3 > v.rsf; {gb}elevslice zs=v.rsf at=0 v.rsf s.rsf"
+expect  = "elevslice: th= must be given"
+refuses = true
+
+[[param]]
+name = "th"
+type = "string"
+doc  = "layer thicknesses, metres, the input's axes, the last layer a half space; must be given"
+
+[[param]]
+name = "zs"
+type = "string"
+doc  = "each cell's surface elevation, metres, one slice on the input's x and y; must be given"
+
+[[param]]
+name = "at"
+type = "string"
+default = "none"
+doc  = "the elevations read, metres, separated by commas; must be given"

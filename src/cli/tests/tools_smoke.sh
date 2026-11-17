@@ -2636,6 +2636,32 @@ else
     printf 'tools_smoke: skipping 3 location checks (python3 with numpy not found)\n' >&2
     skips=$((skips + 3))
 fi
+# ---- noisesrc, velbody, elevslice, recovery --------------------------
+# the local source is the last row, group 0; a cell at the centre of a
+# uniform 1000 m/s field scaled by 0.85 reads 850; two 100 m layers
+# under a surface at 50 m put -100 m in the second; a field against
+# itself recovers its own anomaly, ratio 1
+# (docs/specs/noise-synthetics-v1.md).
+if [ -n "$PYNP" ]; then
+check "noisesrc writes the local source last, group 0" \
+    "   0:           100          500            0" \
+    "$("$GB"noisesrc x0=0 y0=0 r1=0 r2=1000 nsrc=2 xloc=100 yloc=500 out="$WORK/ns_src.rsf" 2>/dev/null && "$GB"window f2=2 < "$WORK/ns_src.rsf" | "$GB"disfil)"
+"$GB"math n1=3 n2=3 d1=100 d2=100 o1=-100 o2=-100 result=1000 > "$WORK/vb_v.rsf"
+check "velbody scales the centre cell to 850" \
+    "   0:          1000         1000         1000         1000          850" \
+    "$("$GB"velbody op=scale x0=0 y0=0 rad=50 fac=0.85 "$WORK/vb_v.rsf" "$WORK/vb_w.rsf" 2>/dev/null && "$GB"disfil < "$WORK/vb_w.rsf" | head -1)"
+"$GB"spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=1000,2000,3000 > "$WORK/es_v.rsf"
+"$GB"spike n1=1 n2=1 n3=3 nsp=3 k3=1,2,3 mag=100 > "$WORK/es_th.rsf"
+"$GB"spike n1=1 n2=1 nsp=1 k1=1 mag=50 > "$WORK/es_zs.rsf"
+check "elevslice reads the layer at each elevation" \
+    "   0:          1000         2000         3000" \
+    "$("$GB"elevslice th="$WORK/es_th.rsf" zs="$WORK/es_zs.rsf" at=0,-100,-200 "$WORK/es_v.rsf" "$WORK/es_s.rsf" 2>/dev/null && "$GB"disfil < "$WORK/es_s.rsf")"
+check "recovery refuses a missing reference" "1" \
+    "$("$GB"recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 "$WORK/vb_v.rsf" "$WORK/rc_t.rsf" > /dev/null 2>&1; echo $?)"
+else
+    printf 'tools_smoke: skipping 4 noise-synthetics checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 4))
+fi
 
 # ---- ftan -----------------------------------------------------------
 # a zero-phase pulse one second out on the one pair of two stations a

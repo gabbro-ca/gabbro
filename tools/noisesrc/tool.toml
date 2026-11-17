@@ -1,0 +1,107 @@
+# the noisesrc tool: The sources of a synthetic noise field: an annulus per seed and a local source.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_e2e script
+#             memsim.py, a maintainer's program.
+
+name    = "noisesrc"
+summary = "The sources of a synthetic noise field: an annulus per seed and a local source."
+
+usage = [
+    "{gb}noisesrc x0=... y0=... r1=... r2=... [nsrc=1000] [seeds=1] [seedpos=1000] [xloc=...] [yloc=...] srcs.rsf",
+    "{gb}noisesrc x0=-410 y0=1658 r1=8000 r2=15000 seeds=1,2,3,4,5 xloc=-410 yloc=1658 out=srcs.rsf",
+]
+
+description = """
+The sources of a synthetic noise field
+(docs/specs/noise-synthetics-v1.md sect. 4), the targets membrane
+solves for and the sources noisecorr sums. Per seed in seeds=, nsrc=
+positions uniform in area on the annulus from r1= to r2= metres
+about (x0=, y0=): the radius the square root of a uniform draw
+between r1^2 and r2^2, then the azimuth uniform on a circle, each
+seed's draws from numpy's generator seeded with seedpos= plus the
+seed, so a seed's sources are the same whatever other seeds are
+asked for. With xloc= and yloc= a local source follows, group 0,
+whose power noisecorr sets apart from the annulus. Output: float,
+n1 = 3 (x and y in metres, the group: the seed, or 0 for the local
+source), one source per row on axis 2, the seeds in the order given
+and the local source last; a named file. Takes no input.
+"""
+
+[[input]]
+name   = "none"
+count  = "none"
+format = "float"
+doc    = "a generator: the table is made from the parameters"
+
+[[example]]
+title   = "Two sources of seed 1 on a disk and the local source last: its row reads x, y, group 0"
+cmd     = "{gb}noisesrc x0=0 y0=0 r1=0 r2=1000 nsrc=2 xloc=100 yloc=500 out=srcs.rsf 2>/dev/null && {gb}window f2=2 < srcs.rsf | {gb}disfil"
+expect  = "0:           100          500            0"
+
+[[example]]
+title   = "The annulus must be said"
+cmd     = "{gb}noisesrc x0=0 y0=0 r2=1000 out=srcs.rsf"
+expect  = "noisesrc: r1= must be given"
+refuses = true
+
+[[param]]
+name = "x0"
+type = "float"
+default = "none"
+doc  = "x of the annulus's centre, metres; must be given"
+
+[[param]]
+name = "y0"
+type = "float"
+default = "none"
+doc  = "y of the annulus's centre, metres; must be given"
+
+[[param]]
+name = "r1"
+type = "float"
+default = "none"
+doc  = "the annulus's inner radius, metres, at least 0; must be given"
+
+[[param]]
+name = "r2"
+type = "float"
+default = "none"
+doc  = "the annulus's outer radius, metres, above r1=; must be given"
+
+[[param]]
+name = "nsrc"
+type = "int"
+default = "1000"
+doc  = "sources per seed"
+
+[[param]]
+name = "seeds"
+type = "string"
+default = "1"
+doc  = "the seeds, integers of at least 1 separated by commas; each is its sources' group"
+
+[[param]]
+name = "seedpos"
+type = "int"
+default = "1000"
+doc  = "added to each seed to seed its generator"
+
+[[param]]
+name = "xloc"
+type = "float"
+default = "off"
+doc  = "x of the local source, metres, with yloc="
+
+[[param]]
+name = "yloc"
+type = "float"
+default = "off"
+doc  = "y of the local source, metres, with xloc="

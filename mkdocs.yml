@@ -46,6 +46,7 @@ exclude_docs: |
   specs/ftan-eikonal-v1.md
   specs/crossing-heatmap-v1.md
   specs/panel-ridge-v1.md
+  specs/noise-synthetics-v1.md
   theme/overrides/
 
 hooks:

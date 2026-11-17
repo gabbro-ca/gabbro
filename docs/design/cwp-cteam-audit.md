@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-15 14:24 MST.**
+**Updated 2026-11-16 20:31 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -2314,6 +2314,7 @@ row below had a verdict.
 | `DELIVERABLES/src/Mheatmap_dispersion.c` | no author and no licence line | header only, until the statement below; then in full, 2026-11-15 | **A, port** (rule 4, on the statement) | `pickheatmap` (docs/specs/crossing-heatmap-v1.md) | maintainer's own, by his statement |
 | `DELIVERABLES/src/Mbessel_disp.c` | "Author: generated for Madagascar project"; "kernel= / fold= generalisation: Aaron J. Girard, September 2026"; "License: GNU GPL v2 (Madagascar standard)" | header only until the statement below; then its kernel section and fold rule; then in full, 2026-11-15 | **A, port** (rule 4, on the statement), the GPL line flagged | its kernel names and its 1.5-wavelength advice in `pickdisp kernel=` (ADR 0072, proposed), no code carried; then `zerocross` (docs/specs/crossing-heatmap-v1.md sect. 9), a port that waits on the relicensing statement before it merges | maintainer's own, by his statement |
 | `REV1/c4_disp/c4_ridge.py` | python, no licence text, no Madagascar API; the code of the review of 2026-09-28 in the maintainer's repository, written to his brief (`REV1/BRIEF.md`) | in full, 2026-11-15 | **A, port** (rule 4) | `pickpanel method=ridge` (docs/specs/panel-ridge-v1.md) | maintainer's own |
+| `REV3/r3_e2e/code/memsim.py`, `d1_xcorr.py`, `d1_models.py`, `d1_common.py`, `d1_metrics.py`, `d1_analytic_sim.py`, `d1_ideal_cube.py` (at `054f2ff`) | python with numpy and scipy, no licence text, no Madagascar API; written in the maintainer's analysis sessions of 2026-10-10 to 2026-10-12, logged in `REV3/r3_e2e/LOG.md` | in full, 2026-11-16 | **A, port** (rule 4) | `membrane`, `noisesrc`, `noisecorr`, `velbody`, `elevslice`, `recovery` (docs/specs/noise-synthetics-v1.md) | maintainer's own |
 
 The maintainer's statement, 2026-11-15 11:53 MST: "Mbessel_disp.c and
 Mheatmap_dispersion.c are mine." Rule 4 then clears both for reading.
@@ -2324,6 +2325,15 @@ it asks him to say so in so many words before it merges. The audit
 rows of `agirard/Mbessel_disp.c` and `agirard/Mbesselpick.c` above
 (B, reimplement, deferred) describe the CWP_CTEAM copies and stand
 as written; the Kilauea copy is the one the statement names.
+
+Added 2026-11-16 20:31 MST. The `REV3/r3_e2e/code/` row: the maintainer's
+instruction of 2026-11-16 named the D1 scripts as his own code,
+allowed in gabbro with a provenance header, so they were read in
+full on that instruction rather than header first; a grep then found
+no licence, author or copyright line in their first twelve lines and
+no Madagascar API call. They read and write RSF headers as text,
+which is the format (docs/specs/rsf-v1.md), not Madagascar code.
+
 ## The r3_reloc programs, 2026-11-16
 
 Added 2026-11-16 20:47 MST. The maintainer asked on 2026-11-16 for the body-wave

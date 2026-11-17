@@ -3,6 +3,9 @@
 Updated 2026-11-15 14:07 MST
 
 The tree holds 269 Markdown files, this map included, in three piles: the pages a user
+Updated 2026-11-16 20:32 MST
+
+The tree holds 272 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
 which nobody needs to open to use or to change the software. The
 counts are of tracked files on the date above; the website
@@ -21,6 +24,8 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | migrating from another package | [migrating/](migrating/README.md) | 2 |
 | the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 72 |
 | the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 12 |
+| the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 75 |
+| the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 11 |
 | the website's own pages: home, install, the two API pages, the licence page | [index.md](index.md), [install.md](install.md), [api/](api/), [license.md](license.md) | 5 |
 
 ## For contributors (100 files)
@@ -39,6 +44,8 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the contributor licence agreement drafts, not adopted | [CLA/](../CLA/README.md) | 3 |
 | the specifications: the contract each format and interface is held to | [specs/](specs/) | 14 |
 | the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 74 |
+| the specifications: the contract each format and interface is held to | [specs/](specs/) | 13 |
+| the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 73 |
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
 | the vendored fft's own README and licence | [third_party/pocketfft/](../third_party/pocketfft/README.md) | 2 |
 

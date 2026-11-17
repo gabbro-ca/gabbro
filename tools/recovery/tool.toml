@@ -1,0 +1,128 @@
+# the recovery tool: The anomaly of a recovered field in disks against a ring, and the share of the true anomaly it holds.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_e2e scripts
+#             d1_common.py and d1_metrics.py, a maintainer's program.
+
+name    = "recovery"
+summary = "The anomaly of a recovered field in disks against a ring, and the share of the true anomaly it holds."
+
+usage = [
+    "{gb}recovery ref=true.rsf xz=... yz=... rz=... xr=... yr=... r1=... r2=... [rec0=...] [ref0=...] [amin=0] rec.rsf table.rsf",
+    "{gb}recovery ref=true.rsf xz=-410,-1085 yz=1658,1658 rz=1000,600 xr=-410 yr=1658 r1=2000 r2=4000 amin=0.03 phase.rsf table.rsf",
+]
+
+description = """
+The last step of a synthetic recovery test
+(docs/specs/noise-synthetics-v1.md sect. 7): how much of a known
+anomaly a chain gives back, and what it adds where there is none. The
+input is the recovered field and ref= the reference, a true model or
+an observed one, each on x and y (axes 1 and 2, the cell centres,
+metres) and a third axis; a cell holds a value when it is finite and
+above zero. For a field v the anomaly of zone C at a slice is the
+mean of ln v over C less its mean over R, C the cells at most rz=
+from (xz=, yz=), one zone per entry of the three lists, and R the
+cells from r1= to r2= of (xr=, yr=), both included. Per zone and
+slice the recovered anomaly is a(input) - a(rec0=) and the reference
+anomaly a(ref=) - a(ref0=), each second term zero when its file is
+not given, so a body's recovery in a null model is input = the
+inverted body model, rec0 = the inverted null, ref = the true body,
+ref0 = the true null; their ratio is written where the reference
+anomaly is at least amin= in size. The fields share x and y; a field
+whose axis 3 differs from the input's is read along it by linear
+interpolation of ln v at the input's coordinates, and one that does
+not cover them is refused, so an eikonal map at its own frequencies
+is held to a true model at the simulated ones. A column model is read
+at elevations by elevslice first. Output: float, n1 = 5 (the
+recovered anomaly, the reference anomaly, the ratio, 1 where the
+ratio was taken and 0 where not, the zone's cells holding a value),
+the zones on axis 2, the input's axis 3 on axis 3; an anomaly with no
+cell is 0. stderr counts the ratios left out. numpy only.
+"""
+
+[[input]]
+name   = "rec.rsf"
+count  = "one"
+format = "float"
+doc    = "the recovered field: x and y on axes 1 and 2 in metres, any third axis; named, never stdin"
+
+[[example]]
+title   = "A field read against itself: the ratio is 1 and the slow centre's anomaly ln 0.9"
+cmd     = "{gb}math n1=5 n2=5 d1=100 d2=100 o1=-200 o2=-200 result=1000 > v.rsf; {gb}velbody op=scale x0=0 y0=0 rad=50 fac=0.9 v.rsf w.rsf 2>/dev/null; {gb}recovery ref=w.rsf xz=0 yz=0 rz=50 xr=0 yr=0 r1=150 r2=300 w.rsf t.rsf 2>/dev/null && {gb}disfil < t.rsf"
+expect  = "0:  -0.105360515 -0.105360515            1            1            1"
+
+[[example]]
+title   = "The reference must be given"
+cmd     = "{gb}math n1=3 n2=3 result=1000 > v.rsf; {gb}recovery xz=0 yz=0 rz=50 xr=0 yr=0 r1=100 r2=300 v.rsf t.rsf"
+expect  = "recovery: ref= must be given"
+refuses = true
+
+[[param]]
+name = "ref"
+type = "string"
+doc  = "the reference field, a true or an observed model, the input's x and y; must be given"
+
+[[param]]
+name = "rec0"
+type = "string"
+doc  = "a recovered field whose anomaly is taken from the input's: the inverted null model"
+
+[[param]]
+name = "ref0"
+type = "string"
+doc  = "a reference field whose anomaly is taken from ref='s: the true null model"
+
+[[param]]
+name = "xz"
+type = "string"
+default = "none"
+doc  = "x of each zone's centre, metres, separated by commas; must be given"
+
+[[param]]
+name = "yz"
+type = "string"
+default = "none"
+doc  = "y of each zone's centre, metres; must be given"
+
+[[param]]
+name = "rz"
+type = "string"
+default = "none"
+doc  = "each zone's radius, metres; must be given"
+
+[[param]]
+name = "xr"
+type = "float"
+default = "none"
+doc  = "x of the reference ring's centre, metres; must be given"
+
+[[param]]
+name = "yr"
+type = "float"
+default = "none"
+doc  = "y of the reference ring's centre, metres; must be given"
+
+[[param]]
+name = "r1"
+type = "float"
+default = "none"
+doc  = "the ring's inner radius, metres; must be given"
+
+[[param]]
+name = "r2"
+type = "float"
+default = "none"
+doc  = "the ring's outer radius, metres; must be given"
+
+[[param]]
+name = "amin"
+type = "float"
+default = "0"
+doc  = "the least size of the reference anomaly a ratio is taken over"

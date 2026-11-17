@@ -1107,6 +1107,27 @@
    "page": "eikonal.md"
   },
   {
+   "name": "elevslice",
+   "binary": "gbelevslice",
+   "summary": "A column model hung from its surface, read at elevations.",
+   "description": "A layered model of the shallow crust, one column per cell hung from\nthe cell's surface, read on planes of constant elevation\n(docs/specs/noise-synthetics-v1.md sect. 7), as recovery and a map\nwant it. The input is a field on x and y (axes 1 and 2, the cell\ncentres, metres) and layers (axis 3, from the top); th= is the\nlayers' thicknesses in metres on the same axes, the last layer a half\nspace whose thickness is not read; zs= is each cell's surface\nelevation in metres, one slice on the same x and y. At each elevation\nz of at= (metres, separated by commas) a cell takes the value of the\nlayer holding the depth zs - z below its surface, a layer from its\ntop included to its bottom excluded; a cell whose surface lies below\nz, or whose value there is zero or not finite, takes zero. Output:\nx and y as the input's, the elevations on axis 3 (evenly spaced, or\nnumbered in the order given when they are not, which stderr says);\nfloat; a named file. numpy only.\n",
+   "params": [
+    {
+     "name": "th",
+     "type": "string"
+    },
+    {
+     "name": "zs",
+     "type": "string"
+    },
+    {
+     "name": "at",
+     "type": "string"
+    }
+   ],
+   "page": "elevslice.md"
+  },
+  {
    "name": "envelope",
    "binary": "gbenvelope",
    "summary": "The envelope of each trace, or its Hilbert quadrature.",
@@ -1820,6 +1841,71 @@
    "page": "math.md"
   },
   {
+   "name": "membrane",
+   "binary": "gbmembrane",
+   "summary": "Green's functions of the 2D membrane wave equation on local phase-velocity maps.",
+   "description": "The first step of a synthetic noise test\n(docs/specs/noise-synthetics-v1.md): the surface wave of each\nfrequency as a membrane wave on its local phase-velocity map, so a\nknown model can be carried through correlation, measurement and\ninversion. The input is a phase-velocity volume as eikonal writes\none: x on axis 1 and y on axis 2 at the cell centres, metres,\nfrequency on axis 3, Hz, the velocity in m/s; a cell of zero or not\nfinite is unmodelled and is filled by harmonic interpolation with\nthe map's edge held at the background, the median slowness of the\nmodelled cells, which also fills the plane beyond the map. recs= is\nthe station coordinates (n1 = 2, x and y in metres) and srcs= the\ntargets, n1 at least 2 (x, y in metres; what noisesrc writes). Per\nfrequency f the scalar Helmholtz equation div(grad u) + k_h^2 u =\n-delta, k = 2 pi f/c and k_h^2 = 4 (1 - J0(k h))/h^2 (the five-point\nstencil with its dispersion corrected on average over direction), is\nsolved in the e^{-i w t} convention, so the free-space solution is\n(i/4) H0(1)(k r). The grid is square about (xc=, yc=), half=\nmetres of interior each way plus a perfectly matched layer of\npmlwl= background wavelengths (at least pmlmin= steps) with nominal\nreflection rpml=, the step the smaller of hmax= and the slowest\nwavelength over ppw=; by default the centre is the middle of the\nstations' and targets' box and half= reaches the farthest of them\nplus margin=. The operator is factored once per frequency by a\nsparse LU in a nested-dissection order (leaves of leaf= nodes) and\nsolved for a point source at each station, chunk= at a time, each\nspread onto its 4 by 4 nodes by cubic convolution; by reciprocity\nits field read at a target the same way is G(station, target).\nOutput: complex, stations on axis 1, targets on axis 2, the input's\nfrequencies on axis 3; a named file. The frequencies run highest\nfirst, nproc= at a time in forked processes, each holding its own\nfactor (about 100 entries per node); stderr reports each and the\nlargest relative residual of a solve. Needs scipy; the tool says so\nand stops without it.\n",
+   "params": [
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "srcs",
+     "type": "string"
+    },
+    {
+     "name": "ppw",
+     "type": "float"
+    },
+    {
+     "name": "hmax",
+     "type": "float"
+    },
+    {
+     "name": "margin",
+     "type": "float"
+    },
+    {
+     "name": "xc",
+     "type": "float"
+    },
+    {
+     "name": "yc",
+     "type": "float"
+    },
+    {
+     "name": "half",
+     "type": "float"
+    },
+    {
+     "name": "pmlwl",
+     "type": "float"
+    },
+    {
+     "name": "pmlmin",
+     "type": "int"
+    },
+    {
+     "name": "rpml",
+     "type": "float"
+    },
+    {
+     "name": "leaf",
+     "type": "int"
+    },
+    {
+     "name": "chunk",
+     "type": "int"
+    },
+    {
+     "name": "nproc",
+     "type": "int"
+    }
+   ],
+   "page": "membrane.md"
+  },
+  {
    "name": "mutter",
    "binary": "gbmutter",
    "summary": "Mute above or below a linear time-offset line.",
@@ -1905,6 +1991,108 @@
     }
    ],
    "page": "noise.md"
+  },
+  {
+   "name": "noisecorr",
+   "binary": "gbnoisecorr",
+   "summary": "The correlation volume of a synthetic noise field from membrane Green's functions.",
+   "description": "The second step of a synthetic noise test\n(docs/specs/noise-synthetics-v1.md sect. 5): the correlations the\nstations would record in a field of uncorrelated sources, written as\nxcorr domain=time writes them, so ftan, eikonal, pairasym and the\nrest read them unchanged. The input is what membrane writes,\nstations on axis 1, targets on axis 2, frequencies evenly spaced on\naxis 3; srcs= is the target table it was made with (noisesrc's, the\ngroup in column 3). The sources summed are those of group seed=,\npower 1/n each, and the local source (group 0) at power p(f)\nrelative to their total: pow1= at and below f1=, pow2= at and above\nf2=, linear between. Per frequency the cross-spectrum is\nS = conj(G) D^(1/2) M D^(1/2) G^T, D the powers; with nstack= K above\nzero M = I + E, E hermitian with zero diagonal and entries complex\nnormal of variance 1/K, the cross terms a finite stack of K spectral\nestimates leaves, drawn by numpy's generator seeded with (seedph= plus\nthe seed, the frequency's index on axis 3); with K = 0 the sources\nare exactly uncorrelated. The coherency S_mr/sqrt(S_mm S_rr) is\ntapered by a cosine over the first and last ntaper= frequencies and\nsummed to lags from -maxlag= to maxlag= seconds every dt=, 2 df\ntimes the real part of the sum of coherency times exp(2 pi i f t).\nEnergy that reaches the master later lands at positive lag, as xcorr\nputs it, so a wave from the master to the receiver is at negative\nlag. Output: float, lag on axis 1 (seconds), receivers on axis 2,\nmasters on axis 3, one block on axis 4 named ZZ in xcorr_blocks=;\na named file. Holds the coherency of every pair at every frequency\nin memory, 8 n_sta^2 n_f bytes, and the sources' cross terms, 16\nn_src^2 bytes. numpy only.\n",
+   "params": [
+    {
+     "name": "srcs",
+     "type": "string"
+    },
+    {
+     "name": "seed",
+     "type": "int"
+    },
+    {
+     "name": "pow1",
+     "type": "float"
+    },
+    {
+     "name": "pow2",
+     "type": "float"
+    },
+    {
+     "name": "f1",
+     "type": "float"
+    },
+    {
+     "name": "f2",
+     "type": "float"
+    },
+    {
+     "name": "nstack",
+     "type": "int"
+    },
+    {
+     "name": "seedph",
+     "type": "int"
+    },
+    {
+     "name": "ntaper",
+     "type": "int"
+    },
+    {
+     "name": "maxlag",
+     "type": "float"
+    },
+    {
+     "name": "dt",
+     "type": "float"
+    },
+    {
+     "name": "chunk",
+     "type": "int"
+    }
+   ],
+   "page": "noisecorr.md"
+  },
+  {
+   "name": "noisesrc",
+   "binary": "gbnoisesrc",
+   "summary": "The sources of a synthetic noise field: an annulus per seed and a local source.",
+   "description": "The sources of a synthetic noise field\n(docs/specs/noise-synthetics-v1.md sect. 4), the targets membrane\nsolves for and the sources noisecorr sums. Per seed in seeds=, nsrc=\npositions uniform in area on the annulus from r1= to r2= metres\nabout (x0=, y0=): the radius the square root of a uniform draw\nbetween r1^2 and r2^2, then the azimuth uniform on a circle, each\nseed's draws from numpy's generator seeded with seedpos= plus the\nseed, so a seed's sources are the same whatever other seeds are\nasked for. With xloc= and yloc= a local source follows, group 0,\nwhose power noisecorr sets apart from the annulus. Output: float,\nn1 = 3 (x and y in metres, the group: the seed, or 0 for the local\nsource), one source per row on axis 2, the seeds in the order given\nand the local source last; a named file. Takes no input.\n",
+   "params": [
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "y0",
+     "type": "float"
+    },
+    {
+     "name": "r1",
+     "type": "float"
+    },
+    {
+     "name": "r2",
+     "type": "float"
+    },
+    {
+     "name": "nsrc",
+     "type": "int"
+    },
+    {
+     "name": "seeds",
+     "type": "string"
+    },
+    {
+     "name": "seedpos",
+     "type": "int"
+    },
+    {
+     "name": "xloc",
+     "type": "float"
+    },
+    {
+     "name": "yloc",
+     "type": "float"
+    }
+   ],
+   "page": "noisesrc.md"
   },
   {
    "name": "offgather",
@@ -2676,6 +2864,59 @@
     }
    ],
    "page": "raytomo.md"
+  },
+  {
+   "name": "recovery",
+   "binary": "gbrecovery",
+   "summary": "The anomaly of a recovered field in disks against a ring, and the share of the true anomaly it holds.",
+   "description": "The last step of a synthetic recovery test\n(docs/specs/noise-synthetics-v1.md sect. 7): how much of a known\nanomaly a chain gives back, and what it adds where there is none. The\ninput is the recovered field and ref= the reference, a true model or\nan observed one, each on x and y (axes 1 and 2, the cell centres,\nmetres) and a third axis; a cell holds a value when it is finite and\nabove zero. For a field v the anomaly of zone C at a slice is the\nmean of ln v over C less its mean over R, C the cells at most rz=\nfrom (xz=, yz=), one zone per entry of the three lists, and R the\ncells from r1= to r2= of (xr=, yr=), both included. Per zone and\nslice the recovered anomaly is a(input) - a(rec0=) and the reference\nanomaly a(ref=) - a(ref0=), each second term zero when its file is\nnot given, so a body's recovery in a null model is input = the\ninverted body model, rec0 = the inverted null, ref = the true body,\nref0 = the true null; their ratio is written where the reference\nanomaly is at least amin= in size. The fields share x and y; a field\nwhose axis 3 differs from the input's is read along it by linear\ninterpolation of ln v at the input's coordinates, and one that does\nnot cover them is refused, so an eikonal map at its own frequencies\nis held to a true model at the simulated ones. A column model is read\nat elevations by elevslice first. Output: float, n1 = 5 (the\nrecovered anomaly, the reference anomaly, the ratio, 1 where the\nratio was taken and 0 where not, the zone's cells holding a value),\nthe zones on axis 2, the input's axis 3 on axis 3; an anomaly with no\ncell is 0. stderr counts the ratios left out. numpy only.\n",
+   "params": [
+    {
+     "name": "ref",
+     "type": "string"
+    },
+    {
+     "name": "rec0",
+     "type": "string"
+    },
+    {
+     "name": "ref0",
+     "type": "string"
+    },
+    {
+     "name": "xz",
+     "type": "string"
+    },
+    {
+     "name": "yz",
+     "type": "string"
+    },
+    {
+     "name": "rz",
+     "type": "string"
+    },
+    {
+     "name": "xr",
+     "type": "float"
+    },
+    {
+     "name": "yr",
+     "type": "float"
+    },
+    {
+     "name": "r1",
+     "type": "float"
+    },
+    {
+     "name": "r2",
+     "type": "float"
+    },
+    {
+     "name": "amin",
+     "type": "float"
+    }
+   ],
+   "page": "recovery.md"
   },
   {
    "name": "resamp",
@@ -3458,6 +3699,59 @@
     }
    ],
    "page": "velan.md"
+  },
+  {
+   "name": "velbody",
+   "binary": "gbvelbody",
+   "summary": "A gridded velocity field edited inside a disk: the true models of a recovery test.",
+   "description": "The true models of a synthetic recovery test\n(docs/specs/noise-synthetics-v1.md sect. 6), each an edit of a base\nmodel, so a model is written as the calls that make it. The input is\na field on x and y (axes 1 and 2, the cell centres, metres) and a\nthird axis: the layers of a column model, elevation, or frequency for\na phase-velocity volume. A cell holds a value when it is finite and\nabove zero; no operation touches the others. op=null replaces each\ncell within rad= of (x0=, y0=), slice by slice along axis 3, by the\ngeometric mean of the cells more than r1= and at most r2= from the\nsame point: a model with no anomaly there. op=scale multiplies by\nfac= every cell within rad= whose coordinate lies from amin= to amax=,\nboth included; the coordinate is axis 3's, or with coord= the same\nsample of a second volume of the field's shape, the mid-elevation or\nmid-depth of each layer of a column model hung from its surface.\nop=column sets every cell of slice k to the k-th value of col= (n1 =\nthe field's slices): one column everywhere. Calls chain: a body in a\nnull model is op=null then op=scale. Output: the field's axes,\nfloat; a named file. stderr counts the cells touched. numpy only.\n",
+   "params": [
+    {
+     "name": "op",
+     "type": "enum"
+    },
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "y0",
+     "type": "float"
+    },
+    {
+     "name": "rad",
+     "type": "float"
+    },
+    {
+     "name": "r1",
+     "type": "float"
+    },
+    {
+     "name": "r2",
+     "type": "float"
+    },
+    {
+     "name": "fac",
+     "type": "float"
+    },
+    {
+     "name": "amin",
+     "type": "float"
+    },
+    {
+     "name": "amax",
+     "type": "float"
+    },
+    {
+     "name": "coord",
+     "type": "string"
+    },
+    {
+     "name": "col",
+     "type": "string"
+    }
+   ],
+   "page": "velbody.md"
   },
   {
    "name": "wavelet",

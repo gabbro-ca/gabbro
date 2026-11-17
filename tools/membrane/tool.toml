@@ -1,0 +1,173 @@
+# the membrane tool: Green's functions of the 2D membrane wave equation on local phase-velocity maps.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_e2e script
+#             memsim.py, a maintainer's program; membrane surface waves
+#             after Tanimoto (1990), Geophysical Journal International
+#             102(1):89-100, doi:10.1111/j.1365-246X.1990.tb00532.x; the
+#             perfectly matched layer by coordinate stretching after
+#             Chew and Weedon (1994), Microwave and Optical Technology
+#             Letters 7(13):599-604, doi:10.1002/mop.4650071304; the
+#             ordering after George (1973), SIAM Journal on Numerical
+#             Analysis 10(2):345-363, doi:10.1137/0710032; the
+#             interpolation after Keys (1981), IEEE Transactions on
+#             Acoustics, Speech, and Signal Processing 29(6):1153-1160,
+#             doi:10.1109/TASSP.1981.1163711.
+
+name    = "membrane"
+summary = "Green's functions of the 2D membrane wave equation on local phase-velocity maps."
+
+usage = [
+    "{gb}membrane recs=recs.rsf srcs=srcs.rsf [ppw=12] [hmax=200] [margin=500] [xc=...] [yc=...] [half=...] [pmlwl=1] [pmlmin=12] [rpml=1e-6] [leaf=64] [chunk=64] [nproc=1] c.rsf g.rsf",
+    "{gb}membrane recs=recs.rsf srcs=srcs.rsf nproc=4 c.rsf g.rsf",
+]
+
+description = """
+The first step of a synthetic noise test
+(docs/specs/noise-synthetics-v1.md): the surface wave of each
+frequency as a membrane wave on its local phase-velocity map, so a
+known model can be carried through correlation, measurement and
+inversion. The input is a phase-velocity volume as eikonal writes
+one: x on axis 1 and y on axis 2 at the cell centres, metres,
+frequency on axis 3, Hz, the velocity in m/s; a cell of zero or not
+finite is unmodelled and is filled by harmonic interpolation with
+the map's edge held at the background, the median slowness of the
+modelled cells, which also fills the plane beyond the map. recs= is
+the station coordinates (n1 = 2, x and y in metres) and srcs= the
+targets, n1 at least 2 (x, y in metres; what noisesrc writes). Per
+frequency f the scalar Helmholtz equation div(grad u) + k_h^2 u =
+-delta, k = 2 pi f/c and k_h^2 = 4 (1 - J0(k h))/h^2 (the five-point
+stencil with its dispersion corrected on average over direction), is
+solved in the e^{-i w t} convention, so the free-space solution is
+(i/4) H0(1)(k r). The grid is square about (xc=, yc=), half=
+metres of interior each way plus a perfectly matched layer of
+pmlwl= background wavelengths (at least pmlmin= steps) with nominal
+reflection rpml=, the step the smaller of hmax= and the slowest
+wavelength over ppw=; by default the centre is the middle of the
+stations' and targets' box and half= reaches the farthest of them
+plus margin=. The operator is factored once per frequency by a
+sparse LU in a nested-dissection order (leaves of leaf= nodes) and
+solved for a point source at each station, chunk= at a time, each
+spread onto its 4 by 4 nodes by cubic convolution; by reciprocity
+its field read at a target the same way is G(station, target).
+Output: complex, stations on axis 1, targets on axis 2, the input's
+frequencies on axis 3; a named file. The frequencies run highest
+first, nproc= at a time in forked processes, each holding its own
+factor (about 100 entries per node); stderr reports each and the
+largest relative residual of a solve. Needs scipy; the tool says so
+and stops without it.
+"""
+
+references = [
+    "Tanimoto, T., 1990, Modelling curved surface wave paths: membrane surface wave synthetics: Geophysical Journal International, 102, 89-100, doi:10.1111/j.1365-246X.1990.tb00532.x.",
+    "Chew, W. C., and Weedon, W. H., 1994, A 3D perfectly matched medium from modified Maxwell's equations with stretched coordinates: Microwave and Optical Technology Letters, 7, 599-604, doi:10.1002/mop.4650071304.",
+    "George, A., 1973, Nested dissection of a regular finite element mesh: SIAM Journal on Numerical Analysis, 10, 345-363, doi:10.1137/0710032.",
+    "Keys, R., 1981, Cubic convolution interpolation for digital image processing: IEEE Transactions on Acoustics, Speech, and Signal Processing, 29, 1153-1160, doi:10.1109/TASSP.1981.1163711.",
+]
+
+[[input]]
+name   = "c.rsf"
+count  = "one"
+format = "float"
+doc    = "phase velocity in m/s: x and y on axes 1 and 2 in metres, frequency on axis 3 in Hz; named, never stdin"
+
+[[example]]
+title   = "A uniform 1000 m/s map at 1 Hz: 2 km from the station the real part of G is 0.040, that of (i/4) H0(1)(4 pi)"
+cmd     = "{gb}spike n1=2 n2=1 > recs.rsf; {gb}spike n1=2 n2=1 nsp=1 k1=1 mag=2000 > srcs.rsf; {gb}math n1=3 n2=3 d1=1000 d2=1000 o1=-1000 o2=-1000 result=1000 | {gb}put n3=1 o3=1 > c.rsf; {gb}membrane recs=recs.rsf srcs=srcs.rsf c.rsf g.rsf 2>/dev/null && {gb}dd type=float < g.rsf | {gb}math result='floor(1000*input+0.5)' | {gb}disfil"
+expect  = "0:            40"
+needs   = ["scipy"]
+
+[[example]]
+title   = "The stations must be said"
+cmd     = "{gb}math n1=3 n2=3 result=1000 | {gb}put n3=1 o3=1 > c.rsf; {gb}membrane srcs=c.rsf c.rsf g.rsf"
+expect  = "membrane: recs= must be given"
+refuses = true
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "station coordinates: float, n1 = 2 (x, y in metres), n2 = stations; must be given"
+
+[[param]]
+name = "srcs"
+type = "string"
+doc  = "the targets: float, n1 >= 2 (x, y in metres, as noisesrc writes them), n2 = targets; must be given"
+
+[[param]]
+name = "ppw"
+type = "float"
+default = "12"
+doc  = "grid steps per slowest wavelength, at least 4"
+
+[[param]]
+name = "hmax"
+type = "float"
+default = "200"
+doc  = "the coarsest grid step, metres"
+
+[[param]]
+name = "margin"
+type = "float"
+default = "500"
+doc  = "metres of interior beyond the farthest station or target, when half= is not given"
+
+[[param]]
+name = "xc"
+type = "float"
+default = "the middle of the stations' and targets' box"
+doc  = "x of the grid's centre, metres"
+
+[[param]]
+name = "yc"
+type = "float"
+default = "the middle of the stations' and targets' box"
+doc  = "y of the grid's centre, metres"
+
+[[param]]
+name = "half"
+type = "float"
+default = "the farthest station or target from the centre plus margin="
+doc  = "the interior's half width, metres; it must reach every station and target"
+
+[[param]]
+name = "pmlwl"
+type = "float"
+default = "1"
+doc  = "the absorbing layer's thickness in background wavelengths"
+
+[[param]]
+name = "pmlmin"
+type = "int"
+default = "12"
+doc  = "the absorbing layer's least thickness in grid steps"
+
+[[param]]
+name = "rpml"
+type = "float"
+default = "1e-6"
+doc  = "the absorbing layer's nominal reflection, between 0 and 1"
+
+[[param]]
+name = "leaf"
+type = "int"
+default = "64"
+doc  = "nodes in a leaf of the nested-dissection order"
+
+[[param]]
+name = "chunk"
+type = "int"
+default = "64"
+doc  = "stations solved together"
+
+[[param]]
+name = "nproc"
+type = "int"
+default = "1"
+doc  = "frequencies solved at once, each in its own process with its own factor"
