@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b3404f6` (2026-11-17) spec: the data vector of the joint inversion (datavec), proposed
 - `55bf94b` (2026-11-17) ci on pull requests into any branch; maintaining: no Update branch button
 - `0b9cd20` (2026-11-17) bridge tests: the stand-ins get the runner's environment, less SPECFEM
 - `936a2c1` (2026-11-17) pickheatmap: no multiply and add fuses, as spec D1 asks
