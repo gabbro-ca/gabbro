@@ -1,0 +1,162 @@
+# the ttfield tool: First-arrival travel-time fields from each station through a 3D velocity cube with topography.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_reloc tt_lib.py
+#             and make_tt.py, a maintainer's program; fast marching after
+#             Sethian (1996), Proceedings of the National Academy of
+#             Sciences 93(4):1591-1595, doi:10.1073/pnas.93.4.1591, with
+#             the second-order stencil of Sethian (1999), Level Set
+#             Methods and Fast Marching Methods, Cambridge University
+#             Press, as scikit-fmm (BSD-3) computes it, observed as a
+#             black box.
+
+name    = "ttfield"
+summary = "First-arrival travel-time fields from each station through a 3D velocity cube with topography."
+
+usage = [
+    "{gb}ttfield stations=sta.rsf [air=0] [r0=10] [fine=0] [boxh=50] [boxup=10] [boxdown=60] [r0f=3] [frac=0.8] [order=2] [step=1] [mem=...] vel.rsf tt.rsf",
+    "{gb}ttfield stations=sta.rsf fine=10 step=4 < vp.rsf > ttp.rsf",
+]
+
+description = """
+The first step of locating earthquakes in a 3D model
+(docs/specs/earthquake-location-v1.md). The input is a velocity cube
+in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,
+in metres, every spacing positive. A node is air when its velocity is
+not finite or at most air= (default 0), and the rest is ground: the
+topography is the shallowest ground node of each column. stations= is
+float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =
+stations. By reciprocity each station is a source: its field is the
+first-arrival time from the station to every node, which is the time
+from an event at that node to the station. The times are solved by
+fast marching (order=2, the second-order upwind stencil; order=1 the
+first) through the ground alone, the air masked. The march starts
+from a level of straight-ray times: every ground node within r0 + 2 d
+of the station (d the largest spacing) gets the station-to-node
+length times the mean slowness of 24 midpoints on that segment, read
+trilinearly from the slowness with each air node given that of the
+shallowest ground below it, and the level is the earliest such time
+on the shell r0 to r0 + d. r0 is r0= node spacings, or the station's
+height above the ground of its column plus a vertical spacing if that
+is larger. With fine= a spacing in metres, the start is made on two
+levels, as the Kilauea fields were: a box of that spacing about the
+station, boxh= fine spacings to each side, boxup= above and boxdown=
+below, samples the cube's slowness and ground trilinearly (ground
+where the interpolated indicator is at least one half) and is solved
+from a start of r0f= fine spacings; the coarse march then starts from
+the box's isochron at frac= of the earliest time on its sides and
+bottom, the coarse nodes inside it keeping the box's times. Air nodes
+above the ground take the time of the ground node below plus their
+height at its slowness, so that the field interpolates smoothly up to
+the surface; a node without a time otherwise (a column with no ground,
+air below the ground, ground the march cannot reach) takes the field's
+largest time, and stderr counts them. Output: float, the cube's axes
+1 to 3 sampled every step= nodes, the station on axis 4, seconds.
+The cube, its slowness, and one set of marcher arrays per thread
+(about 25 bytes a node, more with fine=) are held in memory, with the
+output; the stations run in parallel, as many at once as mem= allows,
+the same bytes at any thread count. A station whose column has no
+ground, or whose start finds none, refuses the run and is named.
+Float data only.
+"""
+
+references = [
+    "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, 1591-1595, doi:10.1073/pnas.93.4.1591.",
+    "Sethian, J. A., 1999, Level Set Methods and Fast Marching Methods, second edition: Cambridge University Press (the second-order upwind stencil).",
+    "Rawlinson, N., and Sambridge, M., 2004, Wave front evolution in strongly heterogeneous layered media using the fast marching method: Geophysical Journal International, 156, 631-647, doi:10.1111/j.1365-246X.2004.02153.x (the refined source neighbourhood).",
+]
+
+[[input]]
+name   = "vel.rsf"
+count  = "one"
+format = "float"
+doc    = "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named"
+
+[[example]]
+title   = "A station at the surface of 1000 m/s: one second to the node a kilometre below"
+cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && {gb}window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | {gb}disfil"
+expect  = "0:             1"
+
+[[example]]
+title   = "The stations must be given"
+cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 | {gb}ttfield > tt.rsf"
+expect  = "ttfield: stations= must be given, the station coordinates"
+refuses = true
+
+[[param]]
+name = "stations"
+type = "string"
+doc  = "the station coordinates: float, n1 = 3 (x, y, depth in metres), n2 = stations; must be given"
+
+[[param]]
+name    = "air"
+type    = "float"
+default = "0"
+doc     = "a node whose velocity is at most this, or not finite, is air, m/s"
+
+[[param]]
+name    = "r0"
+type    = "float"
+default = "10"
+doc     = "the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only"
+
+[[param]]
+name    = "fine"
+type    = "float"
+default = "0"
+doc     = "the near-field box's spacing in metres; 0 starts on the cube alone"
+
+[[param]]
+name    = "boxh"
+type    = "int"
+default = "50"
+doc     = "with fine=, the box's half width in fine spacings"
+
+[[param]]
+name    = "boxup"
+type    = "int"
+default = "10"
+doc     = "with fine=, the box's extent above the station in fine spacings"
+
+[[param]]
+name    = "boxdown"
+type    = "int"
+default = "60"
+doc     = "with fine=, the box's extent below the station in fine spacings"
+
+[[param]]
+name    = "r0f"
+type    = "float"
+default = "3"
+doc     = "with fine=, the box's straight-ray start in fine spacings, raised as r0= is"
+
+[[param]]
+name    = "frac"
+type    = "float"
+default = "0.8"
+doc     = "with fine=, the isochron the coarse march starts from, as a fraction of the earliest time on the box's sides and bottom"
+
+[[param]]
+name    = "order"
+type    = "int"
+default = "2"
+doc     = "the marcher's upwind stencil: 2, second order where the nodes allow it, or 1"
+
+[[param]]
+name    = "step"
+type    = "int"
+default = "1"
+doc     = "keep every step-th node along each of axes 1 to 3 in the output, as window j1= j2= j3= would, without holding the full fields"
+
+[[param]]
+name    = "mem"
+type    = "float"
+default = "70 percent of the memory limit"
+doc     = "gigabytes the tool may hold at once, which sets how many stations it solves in parallel (each thread holds about 25 bytes a node of the cube, and 50 a node of the box with fine=); the default is 70 percent of the tightest of the cgroup, SLURM, and node limits"

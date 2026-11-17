@@ -1,0 +1,607 @@
+# the travel-time model, the absolute locations and the double difference shared by hypoloc and ddreloc.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py
+#             and tt_lib.py and the MTUQ script reloc_multistart.py, a
+#             maintainer's program; Gauss-Newton location after Geiger
+#             (1912), Bulletin of Saint Louis University 8:60-71; the
+#             biweight after Beaton and Tukey (1974), Technometrics
+#             16(2):147-185, doi:10.1080/00401706.1974.10489171; the
+#             double difference after Waldhauser and Ellsworth (2000),
+#             Bulletin of the Seismological Society of America
+#             90(6):1353-1368, doi:10.1785/0120000006.
+'''
+the arithmetic of hypoloc and ddreloc: docs/specs/earthquake-location-v1.md
+sect. 4 and 5.
+
+Positions are held as (x, y, elevation) in metres inside this module,
+elevation up, as the source library held them, so that its arithmetic
+carries over operation for operation; the tools read and write depth,
+positive down, the frame of the velocity cube, and negate at the edge.
+Times are seconds. numpy only.
+'''
+import numpy as np
+
+from ..io import rsf
+
+MAD_K = 1.4826
+
+
+def fail(msg):
+    raise rsf.RsfError(msg)
+
+
+## ---- the travel-time fields --------------------------------------------
+
+class Field:
+    '''
+    Trilinear interpolation of stored fields on a regular grid: what
+    ttfield writes, depth on axis 1, x on axis 2, y on axis 3, the
+    station on axis 4, read as a memory map.
+    '''
+
+    def __init__(self, path, what):
+        f = rsf.open(path)
+        if f.ndim < 3 or f.ndim > 4:
+            fail(f'{what}= must be a ttfield output: depth, x, y and station on axes 1 to 4')
+        a1, a2, a3 = f.axes[:3]
+        if not (a1.d > 0 and a2.d > 0 and a3.d > 0):
+            fail(f'{what}= needs positive d1, d2 and d3')
+        self.data = np.asarray(f.array).reshape(-1, a3.n, a2.n, a1.n)     # (sta, y, x, depth)
+        self.x0, self.y0, self.z0 = a2.o, a3.o, -a1.o
+        self.dx, self.dy, self.dz = a2.d, a3.d, a1.d
+        self.nx, self.ny, self.nz = a2.n, a3.n, a1.n
+        self.nsta = self.data.shape[0]
+        self.axes = (a1, a2, a3)
+
+    def index(self, x, y, z):
+        fx = np.clip((x - self.x0) / self.dx, 0, self.nx - 1.000001)
+        fy = np.clip((y - self.y0) / self.dy, 0, self.ny - 1.000001)
+        fz = np.clip((self.z0 - z) / self.dz, 0, self.nz - 1.000001)
+        ix = np.floor(fx).astype(int)
+        iy = np.floor(fy).astype(int)
+        iz = np.floor(fz).astype(int)
+        return ix, iy, iz, fx - ix, fy - iy, fz - iz
+
+    def time(self, ista, x, y, z):
+        '''
+        Times at points for the stations ista.
+
+        Args:
+            ista    (array): station index of each point
+            x, y, z (array): positions [m], z elevation
+
+        Returns:
+            array: times [s]
+        '''
+        ix, iy, iz, ax, ay, az = self.index(x, y, z)
+        D   = self.data
+        out = 0.0
+        for dz_, wz in ((0, 1 - az), (1, az)):
+            for dy_, wy in ((0, 1 - ay), (1, ay)):
+                for dx_, wx in ((0, 1 - ax), (1, ax)):
+                    out = out + wz * wy * wx * D[ista, iy + dy_, ix + dx_, iz + dz_]
+        return out
+
+    def time_grad(self, ista, x, y, z, h):
+        '''times and their gradient [s/m] by central differences of step h on the interpolant'''
+        t  = self.time(ista, x, y, z)
+        gx = (self.time(ista, x + h, y, z) - self.time(ista, x - h, y, z)) / (2 * h)
+        gy = (self.time(ista, x, y + h, z) - self.time(ista, x, y - h, z)) / (2 * h)
+        gz = (self.time(ista, x, y, z + h) - self.time(ista, x, y, z - h)) / (2 * h)
+        return t, gx, gy, gz
+
+
+def ground_top(path, air):
+    '''
+    The ground surface of a velocity cube: the elevation of each
+    column's shallowest node whose velocity is finite and above air,
+    -inf for a column with none.
+
+    Returns:
+        tuple: (x0, y0, dx, dy, top (ny, nx) elevation [m])
+    '''
+    f = rsf.open(path)
+    if f.ndim != 3:
+        fail('ground= must be the velocity cube: depth, x and y on axes 1 to 3')
+    a1, a2, a3 = f.axes
+    v   = np.asarray(f.array, dtype='=f4')                # (y, x, depth)
+    gnd = np.isfinite(v) & (v > air)
+    k   = np.argmax(gnd, axis=2)
+    z   = -(a1.o + a1.d * np.arange(a1.n))
+    zt  = z[k].astype(float)
+    zt[~gnd.any(axis=2)] = -np.inf
+    return (a2.o, a3.o, a2.d, a3.d, zt)
+
+
+class Model:
+    '''
+    Travel times of one velocity model: P from its field, S from its own
+    field or vpvs times the P field.
+    '''
+
+    def __init__(self, fp, fs=None, ratio=None, top=None, h=50.0):
+        self.fp, self.fs, self.ratio, self.top, self.h = fp, fs, ratio, top, h
+
+    def time_grad(self, ista, iph, x, y, z):
+        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h)
+        s = iph == 1
+        if self.fs is not None and s.any():
+            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h)
+            t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
+        elif self.ratio is not None and s.any():
+            t[s] *= self.ratio
+            gx[s] *= self.ratio
+            gy[s] *= self.ratio
+            gz[s] *= self.ratio
+        return t, gx, gy, gz
+
+    def z_top(self, x, y):
+        '''ground-top elevation [m] at positions, the nearest column'''
+        x0, y0, dx, dy, zt = self.top
+        ix = np.clip(np.rint((x - x0) / dx).astype(int), 0, zt.shape[1] - 1)
+        iy = np.clip(np.rint((y - y0) / dy).astype(int), 0, zt.shape[0] - 1)
+        return zt[iy, ix]
+
+
+def open_model(opt, getf, air):
+    '''the model of ttp=, tts= or vpvs=, and ground=, from the options'''
+    if 'ttp' not in opt:
+        fail('ttp= must be given, the P travel-time fields of ttfield')
+    if 'ground' not in opt:
+        fail('ground= must be given, the velocity cube the fields were made from')
+    if 'tts' in opt and 'vpvs' in opt:
+        fail('tts= and vpvs= are two ways to the S times: give one')
+    fp = Field(opt['ttp'], 'ttp')
+    fs = Field(opt['tts'], 'tts') if 'tts' in opt else None
+    if fs is not None and (fs.nsta != fp.nsta or fs.axes != fp.axes):
+        fail('tts= must have the stations and the grid of ttp=')
+    ratio = getf(opt, 'vpvs', 0.0) or None
+    if ratio is not None and not ratio > 0:
+        fail('vpvs= must be positive')
+    top = ground_top(opt['ground'], air)
+    h   = getf(opt, 'h', 50.0)
+    if not h > 0:
+        fail('h= must be positive')
+    return Model(fp, fs, ratio, top, h)
+
+
+def read_picks(path, model):
+    '''
+    The picks table: float, n1 = 5 (event, station, phase 0 P or 1 S,
+    travel time [s] after the event's origin, uncertainty [s]).
+
+    Returns:
+        dict: iev, ista, iph (int), tt, unc (float)
+    '''
+    f = rsf.open(path)
+    if f.axes[0].n != 5:
+        fail('the picks must be n1 = 5 (event, station, phase, time, uncertainty)')
+    a = np.asarray(f.array, dtype='=f8').reshape(-1, 5)
+    if not np.isfinite(a).all():
+        fail('the picks hold a value that is nan or inf')
+    pk = dict(iev=a[:, 0].astype(np.int64), ista=a[:, 1].astype(np.int64),
+              iph=a[:, 2].astype(np.int64), tt=a[:, 3], unc=a[:, 4])
+    if (pk['iev'] < 0).any() or (pk['ista'] < 0).any():
+        fail('the picks hold a negative event or station index')
+    if pk['ista'].max() >= model.fp.nsta:
+        fail(f'the picks name station {pk["ista"].max()}, beyond the {model.fp.nsta} of ttp=')
+    if not np.isin(pk['iph'], (0, 1)).all():
+        fail('a phase is 0 (P) or 1 (S)')
+    if (pk['iph'] == 1).any() and model.fs is None and model.ratio is None:
+        fail('the picks hold S: give tts= or vpvs=')
+    if not (pk['unc'] > 0).all():
+        fail('every uncertainty must be positive')
+    return pk
+
+
+def read_table(path, ncol, what):
+    '''an event table, float, n1 >= ncol, one column per event'''
+    f = rsf.open(path)
+    n1 = f.axes[0].n
+    if n1 < ncol:
+        fail(f'{what} must be n1 >= {ncol}, one column per event')
+    a = np.asarray(f.array, dtype='=f8').reshape(-1, n1)
+    if not np.isfinite(a[:, :ncol]).all():
+        fail(f'{what} holds a coordinate that is nan or inf')
+    return a
+
+
+## ---- robust helpers ----------------------------------------------------
+
+def biweight(r, c):
+    '''Tukey biweight weights of residuals r with cutoff c'''
+    u = r / c
+    return np.where(np.abs(u) < 1.0, (1.0 - u * u) ** 2, 0.0)
+
+
+def group_mad(vals, grp, n_grp):
+    '''per-group median and normalized MAD (1.4826 times the median absolute deviation)'''
+    order  = np.argsort(grp, kind='stable')
+    g      = grp[order]
+    v      = vals[order]
+    bounds = np.searchsorted(g, np.arange(n_grp + 1))
+    out    = np.full(n_grp, np.nan)
+    med    = np.full(n_grp, np.nan)
+    for e in range(n_grp):
+        s = v[bounds[e]:bounds[e + 1]]
+        if len(s) == 0:
+            continue
+        m = np.median(s)
+        med[e] = m
+        out[e] = MAD_K * np.median(np.abs(s - m))
+    return med, out
+
+
+def misfit(resid, iev, n_ev):
+    '''median absolute residual of each event's picks [s]'''
+    out = np.full(n_ev, np.nan)
+    for k in range(n_ev):
+        r = resid[iev == k]
+        if len(r):
+            out[k] = np.median(np.abs(r))
+    return out
+
+
+## ---- absolute locations, sect. 4 ----------------------------------------
+
+def locate_abs(model, picks, x0, par, n_ev):
+    '''
+    Absolute locations of all events at once: weighted Gauss-Newton on
+    P and S times, the origin-time shift free, biweight reweighting
+    from iteration rw_from, a step cap, step halving where the misfit
+    grows, and the ground rule.
+
+    Args:
+        model (Model): travel times
+        picks (dict):  iev, ista, iph, tt [s], unc [s]
+        x0    (array): (n_ev, 3) start positions [m], z elevation
+        par   (dict):  max_iter, step_tol_m, rw_from, biweight_c, below_m, max_step_m, mad_floor
+        n_ev  (int):   number of events
+
+    Returns:
+        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, resid, w
+    '''
+    iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
+    m       = np.ones(len(iev))
+    use     = m > 0
+    w0      = np.where(use, np.sqrt(m) / unc, 0.0)
+    pos     = np.array(x0, float).copy()
+    tau     = np.zeros(n_ev)
+    active  = np.ones(n_ev, bool)
+    clamped = np.zeros(n_ev, bool)
+    conv    = np.zeros(n_ev, bool)
+    ## a start above the ground limit is put on it
+    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    hi0 = pos[:, 2] > zt0
+    pos[hi0, 2] = zt0[hi0]
+    clamped |= hi0
+    rw   = np.ones(len(iev))
+    n_it = np.zeros(n_ev, int)
+    mad_floor = par['mad_floor']
+
+    def wmisfit(p_, t_, w_):
+        tq, _, _, _ = model.time_grad(ista, iph, p_[iev, 0], p_[iev, 1], p_[iev, 2])
+        rq = tt - tq - t_[iev]
+        return np.bincount(iev, w_ * rq * rq, n_ev)
+
+    for it in range(1, par['max_iter'] + 1):
+        t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        r = tt - t - tau[iev]
+        if it >= par['rw_from']:
+            med, mad = group_mad(np.where(use, w0 * r, np.nan), iev, n_ev)
+            mad = np.where(np.isfinite(mad), np.maximum(mad, mad_floor), np.inf)
+            rw  = biweight(w0 * r - np.nan_to_num(med[iev]), par['biweight_c'] * mad[iev])
+        w = (w0 * rw) ** 2
+        ## position columns in s/km so that all four columns have comparable scale
+        J = np.stack([1e3 * gx, 1e3 * gy, 1e3 * gz, np.ones_like(gx)], -1)
+        A = np.zeros((n_ev, 4, 4))
+        b = np.zeros((n_ev, 4))
+        np.add.at(A, iev, w[:, None, None] * J[:, :, None] * J[:, None, :])
+        np.add.at(b, iev, (w * r)[:, None] * J)
+        ## a negligible damping keeps singular systems finite
+        A += 1e-12 * np.trace(A, axis1=1, axis2=2)[:, None, None] * np.eye(4)[None] + 1e-30 * np.eye(4)[None]
+        dm = np.linalg.solve(A, b[..., None])[..., 0]
+        dm[:, :3] *= 1e3
+        step      = np.linalg.norm(dm[:, :3], axis=1)
+        step_full = step.copy()
+        cap = np.where(step > par['max_step_m'], par['max_step_m'] / np.maximum(step, 1e-12), 1.0)
+        dm *= cap[:, None]
+        dm[~active] = 0.0
+        ## the step is shortened along its direction where it would cross the ground limit
+        zl = model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]) - par['below_m']
+        up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)
+        fr = np.where(up, np.clip((zl - pos[:, 2]) / np.where(dm[:, 2] > 0, dm[:, 2], 1.0), 0.0, 1.0), 1.0)
+        ## an event already on the limit keeps its horizontal and time step, the vertical part removed
+        on = up & (fr < 1e-6)
+        dm[on, 2] = 0.0
+        fr[on] = 1.0
+        dm *= fr[:, None]
+        clamped |= up
+        ## halve the step (at most 5 times) where the weighted misfit would grow
+        f0 = np.bincount(iev, w * r * r, n_ev)
+        sc = np.ones(n_ev)
+        for _ in range(5):
+            f1 = wmisfit(pos + sc[:, None] * dm[:, :3], tau + sc * dm[:, 3], w)
+            worse = active & (f1 > f0 * (1 + 1e-9)) & (sc > 0.04)
+            if not worse.any():
+                break
+            sc[worse] *= 0.5
+        dm *= sc[:, None]
+        step = np.linalg.norm(dm[:, :3], axis=1)
+        pos += dm[:, :3]
+        tau += dm[:, 3]
+        zt = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+        hi = pos[:, 2] > zt
+        pos[hi, 2] = zt[hi]
+        clamped |= hi
+        n_it[active] = it
+        done = active & (step_full < par['step_tol_m']) & (it > par['rw_from'])
+        conv   |= done
+        active &= ~done
+        if not active.any():
+            break
+    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    r   = tt - t - tau[iev]
+    wf  = (w0 * rw) ** 2
+    num = np.bincount(iev, wf * r * r, n_ev)
+    den = np.bincount(iev, wf, n_ev)
+    n_used = np.bincount(iev, (wf > 0).astype(float), n_ev).astype(int)
+    rms = np.sqrt(num / np.maximum(den, 1e-30))
+    return dict(pos=pos, tau=tau, n_used=n_used, rms_s=rms, n_iter=n_it, clamped=clamped,
+                conv=conv, resid=r, w=wf)
+
+
+def locate_multi(model, picks, xy, starts, par, n_ev, tol):
+    '''
+    Absolute locations from several starts, sect. 4 item 6: per event the
+    converged start of lowest misfit (median absolute residual), the
+    others after it; the elevations of the starts whose misfit lies
+    within tol of the best bound a systematic depth error.
+
+    Args:
+        starts (list): (n_ev,) start elevations [m], one array per start
+
+    Returns:
+        dict: the chosen start's locate_abs fields, plus start (index),
+              misfit_s, z_lo and z_hi (elevations [m])
+    '''
+    P, R, C, U, runs = [], [], [], [], []
+    for z in starts:
+        ab = locate_abs(model, picks, np.c_[xy, z], par, n_ev)
+        P.append(ab['pos'])
+        U.append(ab['tau'])
+        C.append(ab['conv'])
+        R.append(misfit(ab['resid'], picks['iev'], n_ev))
+        runs.append(ab)
+    P, R, C, U = np.array(P), np.array(R), np.array(C), np.array(U)
+    key  = np.where(C, R, R + 1e3)
+    ib   = np.nanargmin(key, axis=0)
+    e    = np.arange(n_ev)
+    near = (R <= R[ib, e][None, :] + tol) & (C | ~C[ib, e][None, :])
+    out  = {k: np.array([runs[ib[i]][k][i] for i in range(n_ev)])
+            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv')}
+    out['pos']      = P[ib, e]
+    out['tau']      = U[ib, e]
+    out['start']    = ib
+    out['misfit_s'] = R[ib, e]
+    out['z_lo']     = np.where(near, P[:, :, 2], np.inf).min(0)
+    out['z_hi']     = np.where(near, P[:, :, 2], -np.inf).max(0)
+    out['resid']    = _resid_of(runs, ib, picks['iev'])
+    return out
+
+
+def _resid_of(runs, ib, iev):
+    '''each pick's residual at its event's chosen start'''
+    r = np.empty(len(iev))
+    for k, ab in enumerate(runs):
+        sel = ib[iev] == k
+        r[sel] = ab['resid'][sel]
+    return r
+
+
+## ---- the double difference, sect. 5 ------------------------------------
+
+def make_pairs(pos, picks, n_ev, par):
+    '''
+    Event pairs: each event with up to max_ngh nearest neighbours within
+    max_sep that share at least min_lnk station-phase arrivals; every
+    shared arrival a differential-time row.
+
+    Returns:
+        dict: pi, pj (pair events), ka, kb (pick indices of each row), rp (row to pair), n_pairs
+    '''
+    iev, ista, iph = picks['iev'], picks['ista'], picks['iph']
+    key   = ista.astype(np.int64) * 2 + iph
+    by_ev = [dict() for _ in range(n_ev)]
+    for k in range(len(iev)):
+        by_ev[iev[k]][int(key[k])] = k
+    sep   = par['max_sep_km'] * 1e3
+    D     = np.sqrt(((pos[:, None, :] - pos[None, :, :]) ** 2).sum(-1))
+    pairs = set()
+    for i in range(n_ev):
+        order = np.argsort(D[i])
+        n_ok  = 0
+        for j in order:
+            if j == i:
+                continue
+            if D[i, j] > sep or n_ok >= par['max_ngh']:
+                break
+            com = by_ev[i].keys() & by_ev[j].keys()
+            if len(com) < par['min_lnk']:
+                continue
+            pairs.add((min(i, j), max(i, j)))
+            n_ok += 1
+    pairs = sorted(pairs)
+    pi, pj, ka, kb, rp = [], [], [], [], []
+    for p, (i, j) in enumerate(pairs):
+        com = sorted(by_ev[i].keys() & by_ev[j].keys())
+        ka.extend(by_ev[i][c] for c in com)
+        kb.extend(by_ev[j][c] for c in com)
+        rp.extend([p] * len(com))
+        pi.append(i)
+        pj.append(j)
+    return dict(pi=np.array(pi, int), pj=np.array(pj, int), ka=np.array(ka, int),
+                kb=np.array(kb, int), rp=np.array(rp, int), n_pairs=len(pairs))
+
+
+def _normal(gc, gv, d, na, wc, lam):
+    '''
+    the damped normal equations of the double difference, dense: G'G from
+    the eight entries of each row, the four constraint rows' C'C, and
+    lam^2 on the diagonal; with G'd.
+    '''
+    nu  = 4 * na
+    N   = np.zeros(nu * nu)
+    ii  = gc[:, :, None] * nu + gc[:, None, :]
+    N  += np.bincount(ii.ravel(), (gv[:, :, None] * gv[:, None, :]).ravel(), nu * nu)
+    N   = N.reshape(nu, nu)
+    k   = np.arange(nu)
+    N  += (wc * wc) * (k[:, None] % 4 == k[None, :] % 4)
+    N[k, k] += lam * lam
+    rhs = np.bincount(gc.ravel(), (gv * d[:, None]).ravel(), nu)
+    return N, rhs
+
+
+def _solve_cg(gc, gv, d, na, wc, lam, tol=1e-12, maxit=20000):
+    '''
+    the same normal equations by conjugate gradients, matrix free, for a
+    system too large to hold dense (sect. 5 D5)
+    '''
+    nu  = 4 * na
+    rhs = np.bincount(gc.ravel(), (gv * d[:, None]).ravel(), nu)
+
+    def apply(v):
+        gvv = (gv * v[gc]).sum(1)
+        out = np.bincount(gc.ravel(), (gv * gvv[:, None]).ravel(), nu)
+        cs  = v.reshape(na, 4).sum(0)
+        out += (wc * wc) * np.tile(cs, na)
+        return out + lam * lam * v
+
+    diag = np.bincount(gc.ravel(), (gv * gv).ravel(), nu) + wc * wc + lam * lam
+    x    = np.zeros(nu)
+    r    = rhs.copy()
+    z    = r / diag
+    p    = z.copy()
+    rz   = r @ z
+    nr0  = np.sqrt(rhs @ rhs)
+    for _ in range(maxit):
+        if np.sqrt(r @ r) <= tol * nr0:
+            break
+        q  = apply(p)
+        al = rz / (p @ q)
+        x += al * p
+        r -= al * q
+        z  = r / diag
+        rn = r @ z
+        p  = z + (rn / rz) * p
+        rz = rn
+    return x
+
+
+def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
+    '''
+    Double-difference relocation: damped least squares on catalogue
+    differential times through the normal equations, four rows holding
+    the mean change of the active events at zero, the reweighting
+    schedule, and the step cap and ground rule of the absolute locations.
+
+    Returns:
+        dict: pos, tau, active, n_dt, rms_dt, history, resid, w
+    '''
+    iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
+    n_ev = len(pos0)
+    ka, kb = pairs['ka'], pairs['kb']
+    ei, ej = iev[ka], iev[kb]
+    dt_obs = tt[ka] - tt[kb]
+    m   = np.ones(len(iev))
+    w0  = np.where((m[ka] > 0) & (m[kb] > 0), np.sqrt(m[ka] * m[kb]) / np.sqrt(unc[ka] ** 2 + unc[kb] ** 2), 0.0)
+    pos = np.array(pos0, float).copy()
+    tau = np.array(tau0, float).copy()
+    zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
+    hi0 = pos[:, 2] > zt0
+    pos[hi0, 2] = zt0[hi0]
+    hist = []
+    rw   = np.ones(len(ka))
+    act  = np.ones(n_ev, bool)
+    n_dt = np.zeros(n_ev)
+    for it in range(1, par['n_iter'] + 1):
+        t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        r   = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
+        rw_ = w0 * r
+        if it < par['iter_c6']:
+            rw = (np.abs(r) <= par['cut_abs_s']).astype(float)
+        else:
+            c   = par['c6'] if it < par['iter_c4'] else par['c4']
+            sel = (w0 > 0) & (rw > 0)
+            if not sel.any():
+                fail('every differential time was cut: raise cut= or check the picks')
+            med = np.median(rw_[sel])
+            mad = max(MAD_K * np.median(np.abs(rw_[sel] - med)), par['mad_floor'])
+            rw  = biweight(rw_ - med, c * mad)
+        w = w0 * rw
+        ## events with too few rows leave the system
+        n_dt = np.bincount(ei, (w > 0).astype(float), n_ev) + np.bincount(ej, (w > 0).astype(float), n_ev)
+        act  = n_dt >= par['min_dt']
+        use  = (w > 0) & act[ei] & act[ej]
+        idx  = np.flatnonzero(use)
+        if len(idx) == 0:
+            fail(f'no differential time survives iteration {it}: lower mindt= or raise cut=')
+        col = -np.ones(n_ev, int)
+        col[act] = np.arange(act.sum())
+        na  = int(act.sum())
+        ci  = col[ei[idx]]
+        cj  = col[ej[idx]]
+        gc  = np.stack([4 * ci, 4 * ci + 1, 4 * ci + 2, 4 * ci + 3, 4 * cj, 4 * cj + 1, 4 * cj + 2, 4 * cj + 3], -1)
+        a, b = ka[idx], kb[idx]
+        gv  = np.stack([1e3 * gx[a], 1e3 * gy[a], 1e3 * gz[a], np.ones(len(idx)),
+                        -1e3 * gx[b], -1e3 * gy[b], -1e3 * gz[b], -np.ones(len(idx))], -1) * w[idx][:, None]
+        d   = r[idx] * w[idx]
+        wc  = par['w_con'] * np.median(w[idx])
+        lam = par['damp'] * np.median(w[idx])
+        if 4 * na <= par['dense_max']:
+            N, rhs = _normal(gc, gv, d, na, wc, lam)
+            sol = np.linalg.solve(N, rhs)
+        else:
+            sol = _solve_cg(gc, gv, d, na, wc, lam)
+        dm   = sol.reshape(na, 4)
+        dx   = np.zeros((n_ev, 3))
+        dtau = np.zeros(n_ev)
+        dx[act]   = 1e3 * dm[:, :3]
+        dtau[act] = dm[:, 3]
+        step = np.linalg.norm(dx, axis=1)
+        cap  = np.where(step > par_loc['max_step_m'], par_loc['max_step_m'] / np.maximum(step, 1e-12), 1.0)
+        dx   *= cap[:, None]
+        dtau *= cap
+        ## the step is shortened along its direction where it would cross the ground limit
+        zl = model.z_top(pos[:, 0] + dx[:, 0], pos[:, 1] + dx[:, 1]) - par_loc['below_m']
+        hi = (pos[:, 2] + dx[:, 2] > zl) & (dx[:, 2] > 0)
+        fr = np.where(hi, np.clip((zl - pos[:, 2]) / np.where(dx[:, 2] > 0, dx[:, 2], 1.0), 0.0, 1.0), 1.0)
+        on = hi & (fr < 1e-6)
+        dx[on, 2] = 0.0
+        fr[on] = 1.0
+        dx   *= fr[:, None]
+        dtau *= fr
+        pos += dx
+        tau += dtau
+        zt  = model.z_top(pos[:, 0], pos[:, 1]) - par_loc['below_m']
+        hi2 = pos[:, 2] > zt
+        pos[hi2, 2] = zt[hi2]
+        hi |= hi2
+        rms = float(np.sqrt(np.sum((w[idx] * r[idx]) ** 2) / np.sum(w[idx] ** 2)))
+        hist.append(dict(it=it, n_rows=int(len(idx)), n_act=na, rms_s=rms,
+                         step_med_m=float(np.median(step[act])), step_max_m=float(step[act].max()),
+                         n_clamped=int(hi.sum())))
+        if verbose is not None:
+            verbose(hist[-1])
+    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
+    return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
+                history=hist, resid=r, w=w)

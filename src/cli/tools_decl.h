@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated November 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -28,6 +28,7 @@ int gb_tool_correlate (int argc, char **argv);
 int gb_tool_cp        (int argc, char **argv);
 int gb_tool_cut       (int argc, char **argv);
 int gb_tool_dd        (int argc, char **argv);
+int gb_tool_ddreloc   (int argc, char **argv);
 int gb_tool_deburst   (int argc, char **argv);
 int gb_tool_deco      (int argc, char **argv);
 int gb_tool_detrend   (int argc, char **argv);
@@ -45,6 +46,7 @@ int gb_tool_graph     (int argc, char **argv);
 int gb_tool_grey      (int argc, char **argv);
 int gb_tool_headermath(int argc, char **argv);
 int gb_tool_histogram (int argc, char **argv);
+int gb_tool_hypoloc   (int argc, char **argv);
 int gb_tool_in        (int argc, char **argv);
 int gb_tool_inmo      (int argc, char **argv);
 int gb_tool_interleave(int argc, char **argv);
@@ -78,6 +80,7 @@ int gb_tool_stretch   (int argc, char **argv);
 int gb_tool_taper     (int argc, char **argv);
 int gb_tool_threshold (int argc, char **argv);
 int gb_tool_transp    (int argc, char **argv);
+int gb_tool_ttfield   (int argc, char **argv);
 int gb_tool_velan     (int argc, char **argv);
 int gb_tool_wavelet   (int argc, char **argv);
 int gb_tool_wiggle    (int argc, char **argv);

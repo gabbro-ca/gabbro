@@ -1,0 +1,308 @@
+# Earthquake location in a 3D model: spec, v1
+
+Updated 2026-11-16 20:50 MST
+
+**Status: proposed.** Written by the agent on the maintainer's
+instruction of 2026-11-16 (his rulings of 15:49 MST: build the
+body-wave location code, 3D eikonal travel times, multi-start
+absolute and double-difference location, in gabbro). The spec lands
+in the same draft pull request as the three tools it specifies, so
+the approval ADR 0068 asks for before any code is given in the
+maintainer's review of that request; sect. 8 lists what it rules on.
+
+## 1. Three tools, and where they land
+
+The 2023 Kilauea work located the earthquakes of the 7 June swarm in
+O'Connell's 3D P model and a phase-only S model with the
+maintainer's REV3 `r3_reloc` programs (`tt_lib.py`, `make_tt.py`,
+`loc_lib.py`, read in full on 2026-11-16) and the multi-start rule of
+his MTUQ script `reloc_multistart.py`. This spec makes them three
+tools:
+
+- `ttfield` (C): the first-arrival time from each station to every
+  node of a velocity cube with topography, by fast marching through
+  the ground with the air masked.
+- `hypoloc` (python seam): absolute locations of every event at once
+  by weighted Gauss-Newton in those fields, from one start or several.
+- `ddreloc` (python seam): double-difference relocation from the
+  absolute locations, on the differences of the catalogue's picks.
+
+All three land in the core, CPU only (ADR 0014, 0015). `ttfield` is
+C because the march is a loop over tens of millions of nodes per
+station. `hypoloc` and `ddreloc` take the seam (ADR 0046): they are a
+translation whose value is in staying close to its source, numpy
+only; the source's scipy calls (a sparse product and a sparse LU) are
+replaced (D5).
+
+## 2. Interface
+
+**The frame.** Every position is in the velocity cube's frame: x and
+y in metres on its axes 2 and 3, depth in metres, positive down, on
+its axis 1. The tables are float32, so coordinates are kept local:
+a UTM northing of $2.1 \times 10^6$ m holds only to 0.25 m (D1).
+
+**`ttfield`**: the input is the velocity in m/s, n1 = depth, n2 = x,
+n3 = y, every spacing positive. `stations=` must be given: float,
+n1 = 3 (x, y, depth), n2 = stations. `air=` (0), `order=` (2),
+`r0=` (10), `fine=` (0, off), `boxh=` (50), `boxup=` (10),
+`boxdown=` (60), `r0f=` (3), `frac=` (0.8), `step=` (1), `mem=`.
+Output: float, axes 1 to 3 of the cube sampled every `step=` nodes,
+the station on axis 4, seconds.
+
+**`hypoloc`**: the input is the picks, named: float, n1 = 5 (event,
+station, phase 0 P or 1 S, travel time in s after the event's
+catalogue origin time, uncertainty in s). `ttp=`, `ground=` (the
+cube, for its surface) and `hypo=` (n1 at least 3: x, y, depth of
+each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
+(none), `catalog=` (y), `tol=` (0.002 s), `maxiter=` (20),
+`steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
+(0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`
+(0), `residout=`. Output: float, n1 = 13 (x, y, depth, origin shift,
+weighted rms, median absolute residual, picks with weight,
+iterations, converged, held at the ground, start kept, shallowest and
+deepest near-best depth), n2 = events.
+
+**`ddreloc`**: the picks as `hypoloc`; `hypo=` (n1 at least 4: x, y,
+depth, origin shift) must be given, with `ttp=` and `ground=`;
+`tts=` or `vpvs=`; `maxsep=` (2000 m), `maxngh=` (10), `minlnk=`
+(8), `niter=` (10), `cut=` (0.5 s), `iterc6=` (4), `iterc4=` (7),
+`c6=` (6), `c4=` (4), `wcon=` (100), `damp=` (0.01), `mindt=`
+(8), `densemax=` (6000), and `madfloor=`, `below=`, `maxstep=`,
+`h=`, `air=` as `hypoloc`. Output: float, n1 = 6 (x, y, depth,
+origin shift, relocated, rows of weight), n2 = events; the header
+keys `ddreloc_rms=` and `ddreloc_pairs=`.
+
+## 3. The travel times, pinned (`ttfield`)
+
+1. **Ground and air.** A node is air when its velocity $v$ is not
+   finite or $v \le$ `air=`. The march runs on the ground alone,
+   speed $v$; the air is masked.
+2. **The slowness for the start.** $s = 1/v$ on the ground; every air
+   node of a column takes the slowness of the column's shallowest
+   ground node; a column with no ground takes the median slowness of
+   the ground. Read trilinearly, each index clipped to
+   $[0, n - 1.000001]$.
+3. **One level.** For a station at $p$, the radius $r_0$ is `r0=`
+   times the largest spacing $d$, or the depth of the shallowest
+   ground node of the station's column (the nearest) less the
+   station's depth plus $d_1$, whichever is larger. Every ground node
+   at $r < r_0 + 2d$ gets the straight-ray time
+   $t_\mathrm{in} = \lvert x - p\rvert \cdot \frac{1}{24}\sum_{q=0}^{23} s(p + u_q (x - p))$,
+   $u_q = (q + \tfrac12)/24$; the level is
+   $t_c = \min t_\mathrm{in}$ over the ground nodes with
+   $r_0 \le r < r_0 + d$, and $\phi = t_\mathrm{in} - t_c$ there,
+   $\phi = 1$ elsewhere. The march gives the time $T$ from the zero
+   level of $\phi$; the field is $T + t_c$, and $t_\mathrm{in}$ where
+   $t_\mathrm{in} < t_c$.
+4. **Two levels** (`fine=` $h_f > 0$). A box about the station,
+   $x_i = p_x + (-b h_f + i\,h_f)$ for $i \le 2b$ with $b$ = `boxh=`,
+   the same in y, and depths from $p_z$ less `boxup=` fine spacings
+   down by $h_f$ to $p_z$ plus `boxdown=` of them, samples item 2's
+   slowness and the ground indicator trilinearly, ground where the
+   indicator is at least one half, and is solved by item 3 with $r_0$
+   from `r0f=` and the box's own column. The coarse level is
+   $\phi = \tilde t - t_c$ at the coarse ground nodes inside the box
+   less $h_f$ on every side, $\tilde t$ the box's time read
+   trilinearly (an unreached node of the box read as its latest time),
+   $t_c$ = `frac=` times the earliest box time on its sides and
+   bottom; the field is the coarse march plus $t_c$, and
+   $\phi + t_c$ where $\phi < 0$.
+5. **The march.** Fast marching (Sethian 1996) with `order=2`'s
+   second-order upwind stencil (Sethian 1999), the axes visited
+   depth, y, x. The start freezes every node next to a sign change of
+   $\phi$ at the distance $1/\sqrt{\sum_k \delta_k^{-2}}$, with
+   $\delta_k = h_k \phi_i/(\phi_i - \phi_n)$ the nearest crossing on
+   axis $k$, divided by the node's speed, and a node where $\phi = 0$
+   at zero. Both sides of the level are marched in one heap with
+   unsigned times. Along an axis, the earlier frozen neighbour $n$
+   gives the first-order term; the node two steps beyond it gives the
+   second-order one when it is frozen and no later than $n$ (its time
+   negated when it lies across the level from $n$ or from the node);
+   a second-order value found on one side is kept when the other
+   side's neighbour is earlier (D2). When a node freezes, its six
+   neighbours are updated, and so are the nodes two steps from it
+   that are on the front. An update whose discriminant is not
+   positive falls back to first order (D3).
+6. **The air filled.** Every air node above a column's shallowest
+   ground node takes that node's time plus the height between them at
+   its slowness. Any other node without a time takes the field's
+   largest time, and stderr counts them (D4).
+
+## 4. The absolute locations, pinned (`hypoloc`)
+
+1. **The interpolant.** Times are read trilinearly from the fields
+   as in sect. 3 item 2; the gradient by central differences of `h=`
+   metres on the interpolant. S times are `tts=`'s, or `vpvs=` times
+   P.
+2. **The unknowns** are each event's position and origin shift; the
+   residual of pick $k$ is $r_k = t_k - T_k(x) - \tau$, its weight
+   $w_k = 1/\sigma_k$.
+3. **The step.** Weighted Gauss-Newton on all events at once: the
+   $4 \times 4$ normal equations of each event, the position columns
+   in s/km, damped by $10^{-12}$ of their trace (and $10^{-30}$). A step
+   longer than `maxstep=` is shortened to it; a step that would cross
+   the ground surface less `below=` is shortened along itself, and an
+   event already on that limit keeps its horizontal and time step; a
+   step that raises the event's weighted misfit is halved, at most
+   five times. After the step, an event above the limit is put on it.
+4. **The reweighting.** From iteration `rwfrom=`, the weights are
+   $w_k\,B(w_k r_k - m_e;\ c\,\max(\mathrm{MAD}_e, \mu))$, $B$ Tukey's
+   biweight, $m_e$ and $\mathrm{MAD}_e$ the median and the normalised
+   median absolute deviation (1.4826) of the event's weighted
+   residuals, $c$ = `biweight=`, $\mu$ = `madfloor=`.
+5. **Convergence.** An event has converged when its full step, before
+   any cap or halving, is shorter than `steptol=` after iteration
+   `rwfrom=`; it then stops moving. The run ends at `maxiter=`.
+6. **Several starts.** With `zstarts=`, items 3 to 5 run from each
+   depth at the table's x and y, and from the table's own depths
+   unless `catalog=n`, last. Each event keeps the start whose
+   solution converged with the lowest median absolute residual of
+   all its picks (an unconverged one only when none converged), the
+   first such in the starts' order; the starts within `tol=` of that
+   residual, converged ones only when the kept one converged, bound
+   the systematic depth range.
+
+## 5. The double difference, pinned (`ddreloc`)
+
+1. **The pairs.** In the order of the events, each event takes its
+   neighbours by distance up to `maxngh=` within `maxsep=`, skipping
+   those that share fewer than `minlnk=` station-phase picks; each
+   shared pick is a row, the difference of the two picks, weighed
+   $1/\sqrt{\sigma_a^2 + \sigma_b^2}$.
+2. **The iterations.** Before `iterc6=`, rows with a residual over
+   `cut=` are left out; then the biweight of the weighted residual
+   about its median with a cutoff of `c6=` (until `iterc4=`) or
+   `c4=` normalised median absolute deviations, floored at
+   `madfloor=`. An event with fewer than `mindt=` rows of weight
+   leaves the system for that iteration.
+3. **The system.** The rows' derivatives in s/km, four rows of weight
+   `wcon=` times the median row weight tying the sum of the changes of
+   the events in the system to zero, a damping of `damp=` times the
+   median row weight; solved through its normal equations, dense up to
+   `densemax=` unknowns, by conjugate gradients to a relative residual
+   of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
+   constraint (D6).
+4. **The steps** are capped and kept below the ground as in sect. 4
+   item 3, the origin shift scaled with the position. An event out of
+   the system at the end keeps its absolute position and shift.
+
+## 6. Verification, the plan this spec is
+
+`tests/tools/test_reference.py`, numpy constructions written from
+this spec, and `tests/tools/parity_location.py` for the source:
+
+- **L1, exact times**: a station on a flat ground under masked air,
+  a constant 3000 m/s and $v = 2000 + 0.6 h$ m/s, against $R/v$ and
+  $\cosh^{-1}(1 + g^2 R^2/(2 v_s v_r))/g$ at 200 points 0.8 to 1.6 km
+  away and 0.4 to 1.5 km deep on a 50 m grid, one level and two:
+  every time within 5 ms and 2 per cent. (The source's gate held 5 ms
+  and 0.3 per cent at 1.5 to 10 km on its grid; the error of the
+  march from a station on a masked free surface is largest near it.)
+  The air above the station holds the ground's time plus the height
+  at its slowness.
+- **L2, storage**: `step=4` is every fourth node of the full field.
+- **L3, exact recovery**: picks read from the fields at nodes, so a
+  node is an exact solution; three events found within 0.5 m and
+  0.1 ms from starts 150 m off on each axis, every pick weighed.
+- **L4, several starts**: the same with two start depths added; the
+  near-best depth range holds the depth within 1 m.
+- **L5, the double difference**: five events from starts 40 m off
+  with zero mean: every one within 1 m.
+- **L6, refusals**: a station over air, a station whose start reaches
+  no ground, a missing `stations=`; S picks without `tts=` or
+  `vpvs=`; a station beyond the fields; no pair sharing `minlnk=`.
+- **L7, parity with the source** (`parity_location.py`, by hand: it
+  needs the source tree and scikit-fmm). On a 48 by 44 by 40 cube of
+  25 m with a hill, a ridge and noise, three stations off node, one
+  level and two: every one of the 253440 stored nodes equal after
+  rounding to float32, 2026-11-16. Forty events, 24 stations, 1624
+  picks with noise and 4 per cent outliers, six starts: the absolute
+  positions within $6.1 \times 10^{-5}$ m (float32 output) and the
+  shifts within $1.8 \times 10^{-9}$ s, the same start and convergence
+  for all forty, the depth range within $3 \times 10^{-5}$ m; the
+  double difference within $6.5 \times 10^{-5}$ m, the same forty
+  relocated.
+- **L8, real data**: the 7 June 2023 swarm relocated on Wendian or
+  gpu2 by the Kilauea flow, against `catalogue_reloc_C.csv` of the
+  production run: not yet run at full size.
+
+## 7. Out of scope, on purpose
+
+The source's `sphere` start, its pykonal solver (GPL-3, never
+crossing), the polynomial station corrections of its L14r model, the
+bootstrap of the arrivals, the cross-correlation differential times
+of the matched-filter detections, and every figure and table of the
+Kilauea reports. Each can follow as an option of these tools.
+
+## 8. Decisions taken here, and what is flagged
+
+- **D1, the frame.** Depth down on axis 1 and in the tables, where
+  the source held elevation up; the tools negate at their edge, so
+  the arithmetic is the source's. Coordinates in a local frame,
+  because the tables are float32.
+- **D2, scikit-fmm's stencil, kept.** Run as a black box, scikit-fmm
+  keeps a second-order value found on one side of an axis when the
+  other side's neighbour turns out earlier, pairing a first neighbour
+  from one side with a second neighbour from the other. That is not
+  the textbook stencil; it is what made the Kilauea fields, and the
+  tool reproduces it to the bit. **Flagged**: keep it, or take the
+  textbook stencil and let the fields differ from the published ones
+  by a few milliseconds.
+- **D3, a negative discriminant.** scikit-fmm's update there was not
+  learned from the black box; the tool falls back to first order, and
+  then to the earliest one-axis time, and stderr counts them. Where
+  that happens the fields differ from the source's by milliseconds
+  (L7 meets none that changes a stored node; a 25 m cube at `r0=6`
+  had five, 1.2 ms at most).
+- **D4, a node without a time.** The source left air below the ground
+  and unreached ground at NaN; the tool gives them the field's
+  largest time, so no NaN reaches a location.
+- **D5, no scipy.** The double difference's normal equations are
+  formed with numpy (the source used a sparse product: the same
+  equations, rounded in another order) and, above `densemax=`,
+  solved by conjugate gradients where the source factorised them
+  (sparse LU with a Woodbury update for the four rows).
+- **D6, the tie of the mean is soft**, as in the source: on the
+  example of `examples/earthquake_location` the centroid moves 34 m.
+  **Flagged**: whether `wcon=`'s default should be larger.
+- **D7, the source's constants are defaults**, the scale-dependent
+  ones included (`below=`, `maxstep=`, `maxsep=`, `h=`, `steptol=`,
+  `r0=` in node spacings): they are the published workflow's.
+  **Flagged**: `docs/specs/source-location-v1.md` D6 gave no default
+  to scale-dependent values; these keep theirs.
+- **D8, an event without a pick** is refused by `hypoloc`; the
+  source let it through with a NaN misfit.
+- **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
+  the surface-wave tool of #35, and `dd` is taken.
+
+## 9. Provenance
+
+    Provenance: original work.
+    Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_reloc
+                tt_lib.py, make_tt.py and loc_lib.py and the MTUQ
+                script reloc_multistart.py, a maintainer's program;
+                with the papers below
+
+each tool's files naming the parts they carry. The programs are the
+maintainer's own (`docs/design/cwp-cteam-audit.md`, the r3_reloc
+section), python, no Madagascar API, no licence text; they were read
+in full.
+
+## 10. Papers
+
+- Beaton, A. E. and Tukey, J. W. (1974). The fitting of power series,
+  meaning polynomials, illustrated on band-spectroscopic data.
+  Technometrics 16(2), 147-185.
+- Geiger, L. (1912). Probability method for the determination of
+  earthquake epicenters from the arrival time only. Bulletin of Saint
+  Louis University 8, 60-71.
+- Rawlinson, N. and Sambridge, M. (2004). Wave front evolution in
+  strongly heterogeneous layered media using the fast marching
+  method. GJI 156, 631-647.
+- Sethian, J. A. (1996). A fast marching level set method for
+  monotonically advancing fronts. PNAS 93(4), 1591-1595.
+- Sethian, J. A. (1999). Level Set Methods and Fast Marching Methods,
+  second edition. Cambridge University Press.
+- Waldhauser, F. and Ellsworth, W. L. (2000). A double-difference
+  earthquake location algorithm: method and application to the
+  northern Hayward fault, California. BSSA 90(6), 1353-1368.

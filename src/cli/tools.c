@@ -724,6 +724,118 @@ static const gb_example examples_dd[] = {
       "2.5 2.5 2.5", 0 },
 };
 
+static const gb_param params_ddreloc[] = {
+    { "ttp",      "string", NULL,
+      "the P travel-time fields ttfield wrote; must be given", NULL },
+    { "tts",      "string", NULL,
+      "the S travel-time fields, the grid and stations of ttp=", NULL },
+    { "vpvs",     "float",  "off",
+      "S times as this times the P times, when there is no tts=", NULL },
+    { "ground",   "string", NULL,
+      "the velocity cube the fields were made from, for its ground "
+      "surface; must be given", NULL },
+    { "hypo",     "string", NULL,
+      "the absolute locations: float, n1 at least 4 (x, y, depth in "
+      "m, origin shift in s), one column per event, as hypoloc "
+      "writes; must be given", NULL },
+    { "maxsep",   "float",  "2000",
+      "a neighbour farther than this is not paired, m", NULL },
+    { "maxngh",   "int",    "10",
+      "the nearest neighbours paired with each event at most", NULL },
+    { "minlnk",   "int",    "8",
+      "the station-phase picks two events must share to be paired", NULL },
+    { "niter",    "int",    "10",   "the iterations of the relocation", NULL },
+    { "cut",      "float",  "0.5",
+      "before iterc6=, a differential time whose residual is larger "
+      "than this is left out, s", NULL },
+    { "iterc6",   "int",    "4",
+      "the first iteration reweighted by the biweight with cutoff "
+      "c6=", NULL },
+    { "iterc4",   "int",    "7",
+      "the first iteration reweighted with cutoff c4=", NULL },
+    { "c6",       "float",  "6",
+      "the biweight's first cutoff in normalised median absolute "
+      "deviations", NULL },
+    { "c4",       "float",  "4",
+      "the biweight's later cutoff in normalised median absolute "
+      "deviations", NULL },
+    { "wcon",     "float",  "100",
+      "the weight of the four rows that hold the mean change at "
+      "zero, in median row weights", NULL },
+    { "damp",     "float",  "0.01",
+      "the damping, in median row weights", NULL },
+    { "mindt",    "int",    "8",
+      "an event with fewer weighted rows leaves the system and "
+      "keeps its absolute position", NULL },
+    { "densemax", "int",    "6000",
+      "unknowns (four an event) up to which the normal equations "
+      "are solved dense; conjugate gradients above", NULL },
+    { "madfloor", "float",  "0.1",
+      "the floor on the normalised median absolute deviation of the "
+      "weighted residuals", NULL },
+    { "below",    "float",  "25",
+      "the least depth below the ground surface an event may take, "
+      "m", NULL },
+    { "maxstep",  "float",  "500",
+      "a longer step is shortened to this, m", NULL },
+    { "h",        "float",  "50",
+      "the central-difference step of the travel-time gradient, m", NULL },
+    { "air",      "float",  "0",
+      "a node of ground= whose velocity is at most this, or not "
+      "finite, is air, m/s", NULL },
+};
+static const char desc_ddreloc[] =
+    "The third step of locating earthquakes in a 3D model\n"
+    "(docs/specs/earthquake-location-v1.md). The input is hypoloc's picks\n"
+    "table, named; ttp=, tts= or vpvs=, ground= and air= are hypoloc's.\n"
+    "hypo= holds one column per event, n1 at least 4 (x, y, depth in\n"
+    "metres, origin shift in seconds): hypoloc's output, from which the\n"
+    "relocation starts. Each event is paired with up to maxngh= of its\n"
+    "nearest neighbours within maxsep= metres that share at least minlnk=\n"
+    "station-phase picks, and every shared pick gives a differential time,\n"
+    "the difference of the two picks, weighed by one over the root sum of\n"
+    "squares of their uncertainties. Each of niter= iterations solves for\n"
+    "every event's change of position and origin shift by damped least\n"
+    "squares (damp= times the median weight) through the normal\n"
+    "equations, with four rows of wcon= times the median weight tying the\n"
+    "mean change of the events in the system to zero, so the cluster stays\n"
+    "near where the absolute locations put it: the tie is a weighted row,\n"
+    "not an exact constraint, and a larger wcon= holds it harder. The first iterations, below\n"
+    "iterc6=, keep the rows whose residual is at most cut= seconds; then\n"
+    "Tukey's biweight about the median weighted residual, with a cutoff of\n"
+    "c6= normalised median absolute deviations (floored at madfloor=) until\n"
+    "iterc4= and c4= from there. An event with fewer than mindt= rows of\n"
+    "weight leaves the system and keeps its absolute position. Steps are\n"
+    "capped at maxstep= metres and kept below= metres under the ground, as\n"
+    "in hypoloc. The equations are solved dense up to densemax= unknowns\n"
+    "(four an event) and by conjugate gradients above that. Output: float,\n"
+    "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
+    "weight), one column per event; the header's ddreloc_rms= is the\n"
+    "weighted rms of the differential times at the last iteration and\n"
+    "ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.\n"
+    "Runs in the python package (numpy only), the fields read as a memory\n"
+    "map; the output is a named file. Float data only.\n";
+static const char *const usage_ddreloc[] = {
+    "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
+    "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
+};
+static const gb_input inputs_ddreloc[] = {
+    { "picks.rsf", "one", "float",
+      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+};
+static const gb_example examples_ddreloc[] = {
+    { "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre",
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; " GB_CLI_PREFIX "spike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; " GB_CLI_PREFIX "spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; " GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=1 f1=2 < dd.rsf | " GB_CLI_PREFIX "math result=\"floor(input+0.5)\" | " GB_CLI_PREFIX "disfil",
+      "0:           500          400", 0 },
+    { "The start must be given",
+      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf; " GB_CLI_PREFIX "ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf",
+      "ddreloc: hypo= must be given, the absolute locations of hypoloc", 1 },
+};
+static const char *const refs_ddreloc[] = {
+    "Waldhauser, F., and Ellsworth, W. L., 2000, A double-difference earthquake location algorithm: method and application to the northern Hayward fault, California: Bulletin of the Seismological Society of America, 90, 1353-1368, doi:10.1785/0120000006.",
+    "Beaton, A. E., and Tukey, J. W., 1974, The fitting of power series, meaning polynomials, illustrated on band-spectroscopic data: Technometrics, 16, 147-185, doi:10.1080/00401706.1974.10489171.",
+};
+
 static const gb_param params_deburst[] = {
     { "domain", "enum",  "none",
       "time gains the envelope, freq the spectral magnitude; must "
@@ -1684,6 +1796,116 @@ static const gb_example examples_histogram[] = {
     { "An empty range is refused",
       "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "histogram n1=2 min=3 max=1",
       "histogram: min=3 is not below max=1", 1 },
+};
+
+static const gb_param params_hypoloc[] = {
+    { "ttp",      "string", NULL,
+      "the P travel-time fields ttfield wrote: depth, x, y, station "
+      "on axes 1 to 4; must be given", NULL },
+    { "tts",      "string", NULL,
+      "the S travel-time fields, the grid and stations of ttp=", NULL },
+    { "vpvs",     "float",  "off",
+      "S times as this times the P times, when there is no tts=", NULL },
+    { "ground",   "string", NULL,
+      "the velocity cube the fields were made from, for its ground "
+      "surface; must be given", NULL },
+    { "hypo",     "string", NULL,
+      "the start positions: float, n1 at least 3 (x, y, depth in "
+      "metres), one column per event; must be given", NULL },
+    { "zstarts",  "string", "none",
+      "a comma list of start depths in metres; each event keeps the "
+      "converged start of lowest median absolute residual", NULL },
+    { "catalog",  "bool",   "true",
+      "with zstarts=, also start from hypo='s own depths, the last "
+      "start", NULL },
+    { "tol",      "float",  "0.002",
+      "with zstarts=, the starts whose median absolute residual is "
+      "within this of the best bound the systematic depth range, s", NULL },
+    { "maxiter",  "int",    "20",    "Gauss-Newton iterations at most", NULL },
+    { "steptol",  "float",  "5",
+      "an event has converged when its full step is shorter than "
+      "this after the reweighting began, m", NULL },
+    { "rwfrom",   "int",    "3",
+      "the iteration from which the biweight reweights the picks", NULL },
+    { "biweight", "float",  "4.685",
+      "the biweight's cutoff in normalised median absolute "
+      "deviations", NULL },
+    { "madfloor", "float",  "0.1",
+      "the floor on the normalised median absolute deviation of the "
+      "weighted residuals, so that noise-free picks keep their "
+      "weight", NULL },
+    { "below",    "float",  "25",
+      "the least depth below the ground surface an event may take, "
+      "m", NULL },
+    { "maxstep",  "float",  "500",
+      "a longer step is shortened to this, m", NULL },
+    { "h",        "float",  "50",
+      "the central-difference step of the travel-time gradient, m", NULL },
+    { "air",      "float",  "0",
+      "a node of ground= whose velocity is at most this, or not "
+      "finite, is air, m/s", NULL },
+    { "residout", "string", NULL,
+      "where to write each pick's residual at its event's kept "
+      "solution, s: n1 = picks", NULL },
+};
+static const char desc_hypoloc[] =
+    "The second step of locating earthquakes in a 3D model\n"
+    "(docs/specs/earthquake-location-v1.md). The input is the picks, named,\n"
+    "float, n1 = 5: the event (its column in hypo=), the station (its index\n"
+    "on axis 4 of the fields), the phase (0 P, 1 S), the travel time in\n"
+    "seconds from the event's catalogue origin time, and the pick's\n"
+    "uncertainty in seconds; n2 = picks. ttp= is ttfield's P fields; the S\n"
+    "times come from tts=, the S fields, or are vpvs= times the P times.\n"
+    "ground= is the velocity cube the fields were made from, read for its\n"
+    "ground surface (a node is air when its velocity is not finite or at\n"
+    "most air=). hypo= holds one column per event, n1 at least 3 (x, y,\n"
+    "depth in metres, the cube's frame), the start of each. Every event is\n"
+    "located at once by weighted Gauss-Newton: the unknowns are the\n"
+    "position and an origin-time shift, the times and their gradients are\n"
+    "read from the fields trilinearly, the gradient by central differences\n"
+    "of h= metres, and each pick weighs one over its uncertainty. From\n"
+    "iteration rwfrom= on, the weights are Tukey's biweight of each pick's\n"
+    "weighted residual about its event's median, with a cutoff of biweight=\n"
+    "times the event's normalised median absolute deviation, floored at\n"
+    "madfloor=. A step longer than maxstep= metres is shortened to it, a\n"
+    "step that would raise the weighted misfit is halved up to five times,\n"
+    "and no event rises above the ground less below= metres. An event has\n"
+    "converged when its full step is shorter than steptol= metres after the\n"
+    "reweighting has begun; the run stops at maxiter= iterations. With\n"
+    "zstarts=, a comma list of depths in metres, the whole location is run\n"
+    "from each of those depths at the table's x and y, and from the\n"
+    "table's own depths unless catalog=n; each event keeps the start whose\n"
+    "solution converged with the lowest median absolute residual of its\n"
+    "picks (an unconverged one only when none converged), and the depths of\n"
+    "the starts within tol= seconds of that residual bound a systematic\n"
+    "depth error. Output: float, n1 = 13 (x, y, depth, origin shift in s,\n"
+    "weighted rms residual in s, median absolute residual in s, picks with\n"
+    "weight, iterations, converged 1 or 0, held at the ground 1 or 0, the\n"
+    "start kept counted from 0 in the order of zstarts= with the table's\n"
+    "depths last, the shallowest and the deepest depth of the near-best\n"
+    "starts), one column per event; the header's hypoloc_columns= names\n"
+    "them. residout= writes each pick's residual at its event's kept\n"
+    "solution. Runs in the python package (numpy only), the fields read as\n"
+    "a memory map; the outputs are named files. Float data only.\n";
+static const char *const usage_hypoloc[] = {
+    "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
+    "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
+};
+static const gb_input inputs_hypoloc[] = {
+    { "picks.rsf", "one", "float",
+      "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin" },
+};
+static const gb_example examples_hypoloc[] = {
+    { "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre",
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; " GB_CLI_PREFIX "spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; " GB_CLI_PREFIX "hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && " GB_CLI_PREFIX "window n1=3 < hypo.rsf | " GB_CLI_PREFIX "math result=\"floor(input+0.5)\" | " GB_CLI_PREFIX "disfil",
+      "0:           500          500          500", 0 },
+    { "The P fields must be given",
+      "" GB_CLI_PREFIX "spike n1=5 n2=1 > picks.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 > start.rsf; " GB_CLI_PREFIX "hypoloc hypo=start.rsf picks.rsf hypo.rsf",
+      "hypoloc: ttp= must be given, the P travel-time fields of ttfield", 1 },
+};
+static const char *const refs_hypoloc[] = {
+    "Geiger, L., 1912, Probability method for the determination of earthquake epicenters from the arrival time only: Bulletin of Saint Louis University, 8, 60-71.",
+    "Beaton, A. E., and Tukey, J. W., 1974, The fitting of power series, meaning polynomials, illustrated on band-spectroscopic data: Technometrics, 16, 147-185, doi:10.1080/00401706.1974.10489171.",
 };
 
 static const gb_param params_in[] = {
@@ -3556,6 +3778,110 @@ static const gb_example examples_transp[] = {
       "n1=3           d1=0.1         o1=0          label1=\"Distance\" unit1=\"km\"", 0 },
 };
 
+static const gb_param params_ttfield[] = {
+    { "stations", "string", NULL,
+      "the station coordinates: float, n1 = 3 (x, y, depth in "
+      "metres), n2 = stations; must be given", NULL },
+    { "air",      "float",  "0",
+      "a node whose velocity is at most this, or not finite, is "
+      "air, m/s", NULL },
+    { "r0",       "float",  "10",
+      "the radius of the straight-ray start in node spacings, "
+      "raised to the station's height above its ground plus a "
+      "spacing; one level only", NULL },
+    { "fine",     "float",  "0",
+      "the near-field box's spacing in metres; 0 starts on the cube "
+      "alone", NULL },
+    { "boxh",     "int",    "50",
+      "with fine=, the box's half width in fine spacings", NULL },
+    { "boxup",    "int",    "10",
+      "with fine=, the box's extent above the station in fine "
+      "spacings", NULL },
+    { "boxdown",  "int",    "60",
+      "with fine=, the box's extent below the station in fine "
+      "spacings", NULL },
+    { "r0f",      "float",  "3",
+      "with fine=, the box's straight-ray start in fine spacings, "
+      "raised as r0= is", NULL },
+    { "frac",     "float",  "0.8",
+      "with fine=, the isochron the coarse march starts from, as a "
+      "fraction of the earliest time on the box's sides and bottom", NULL },
+    { "order",    "int",    "2",
+      "the marcher's upwind stencil: 2, second order where the "
+      "nodes allow it, or 1", NULL },
+    { "step",     "int",    "1",
+      "keep every step-th node along each of axes 1 to 3 in the "
+      "output, as window j1= j2= j3= would, without holding the "
+      "full fields", NULL },
+    { "mem",      "float",  "70 percent of the memory limit",
+      "gigabytes the tool may hold at once, which sets how many "
+      "stations it solves in parallel (each thread holds about 25 "
+      "bytes a node of the cube, and 50 a node of the box with "
+      "fine=); the default is 70 percent of the tightest of the "
+      "cgroup, SLURM, and node limits", NULL },
+};
+static const char desc_ttfield[] =
+    "The first step of locating earthquakes in a 3D model\n"
+    "(docs/specs/earthquake-location-v1.md). The input is a velocity cube\n"
+    "in m/s: depth on axis 1, increasing down, x on axis 2 and y on axis 3,\n"
+    "in metres, every spacing positive. A node is air when its velocity is\n"
+    "not finite or at most air= (default 0), and the rest is ground: the\n"
+    "topography is the shallowest ground node of each column. stations= is\n"
+    "float, n1 = 3 (x, y, depth in metres, the cube's frame), n2 =\n"
+    "stations. By reciprocity each station is a source: its field is the\n"
+    "first-arrival time from the station to every node, which is the time\n"
+    "from an event at that node to the station. The times are solved by\n"
+    "fast marching (order=2, the second-order upwind stencil; order=1 the\n"
+    "first) through the ground alone, the air masked. The march starts\n"
+    "from a level of straight-ray times: every ground node within r0 + 2 d\n"
+    "of the station (d the largest spacing) gets the station-to-node\n"
+    "length times the mean slowness of 24 midpoints on that segment, read\n"
+    "trilinearly from the slowness with each air node given that of the\n"
+    "shallowest ground below it, and the level is the earliest such time\n"
+    "on the shell r0 to r0 + d. r0 is r0= node spacings, or the station's\n"
+    "height above the ground of its column plus a vertical spacing if that\n"
+    "is larger. With fine= a spacing in metres, the start is made on two\n"
+    "levels, as the Kilauea fields were: a box of that spacing about the\n"
+    "station, boxh= fine spacings to each side, boxup= above and boxdown=\n"
+    "below, samples the cube's slowness and ground trilinearly (ground\n"
+    "where the interpolated indicator is at least one half) and is solved\n"
+    "from a start of r0f= fine spacings; the coarse march then starts from\n"
+    "the box's isochron at frac= of the earliest time on its sides and\n"
+    "bottom, the coarse nodes inside it keeping the box's times. Air nodes\n"
+    "above the ground take the time of the ground node below plus their\n"
+    "height at its slowness, so that the field interpolates smoothly up to\n"
+    "the surface; a node without a time otherwise (a column with no ground,\n"
+    "air below the ground, ground the march cannot reach) takes the field's\n"
+    "largest time, and stderr counts them. Output: float, the cube's axes\n"
+    "1 to 3 sampled every step= nodes, the station on axis 4, seconds.\n"
+    "The cube, its slowness, and one set of marcher arrays per thread\n"
+    "(about 25 bytes a node, more with fine=) are held in memory, with the\n"
+    "output; the stations run in parallel, as many at once as mem= allows,\n"
+    "the same bytes at any thread count. A station whose column has no\n"
+    "ground, or whose start finds none, refuses the run and is named.\n"
+    "Float data only.\n";
+static const char *const usage_ttfield[] = {
+    "" GB_CLI_PREFIX "ttfield stations=sta.rsf [air=0] [r0=10] [fine=0] [boxh=50] [boxup=10] [boxdown=60] [r0f=3] [frac=0.8] [order=2] [step=1] [mem=...] vel.rsf tt.rsf",
+    "" GB_CLI_PREFIX "ttfield stations=sta.rsf fine=10 step=4 < vp.rsf > ttp.rsf",
+};
+static const gb_input inputs_ttfield[] = {
+    { "vel.rsf", "one", "float",
+      "the velocity cube in m/s, depth on axis 1 (down), x on axis 2, y on axis 3; stdin when no file is named" },
+};
+static const gb_example examples_ttfield[] = {
+    { "A station at the surface of 1000 m/s: one second to the node a kilometre below",
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; " GB_CLI_PREFIX "spike n1=3 n2=1 nsp=2 k1=1,2 mag=500,500 > sta.rsf; " GB_CLI_PREFIX "ttfield stations=sta.rsf vel.rsf tt.rsf 2>/dev/null && " GB_CLI_PREFIX "window f1=10 n1=1 f2=5 n2=1 f3=5 n3=1 < tt.rsf | " GB_CLI_PREFIX "disfil",
+      "0:             1", 0 },
+    { "The stations must be given",
+      "" GB_CLI_PREFIX "math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 | " GB_CLI_PREFIX "ttfield > tt.rsf",
+      "ttfield: stations= must be given, the station coordinates", 1 },
+};
+static const char *const refs_ttfield[] = {
+    "Sethian, J. A., 1996, A fast marching level set method for monotonically advancing fronts: Proceedings of the National Academy of Sciences, 93, 1591-1595, doi:10.1073/pnas.93.4.1591.",
+    "Sethian, J. A., 1999, Level Set Methods and Fast Marching Methods, second edition: Cambridge University Press (the second-order upwind stencil).",
+    "Rawlinson, N., and Sambridge, M., 2004, Wave front evolution in strongly heterogeneous layered media using the fast marching method: Geophysical Journal International, 156, 631-647, doi:10.1111/j.1365-246X.2004.02153.x (the refined source neighbourhood).",
+};
+
 static const gb_param params_velan[] = {
     { "v0",   "float", "none",
       "first trial velocity, in offset units per time unit; must be "
@@ -4019,6 +4345,12 @@ const gb_tool gb_tools[] = {
       inputs_dd, NP(inputs_dd),
       examples_dd, NP(examples_dd),
       NULL, 0, 0, gb_tool_dd, NULL },
+    { "ddreloc",   "Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one.",
+      desc_ddreloc, usage_ddreloc, NP(usage_ddreloc),
+      params_ddreloc, NP(params_ddreloc),
+      inputs_ddreloc, NP(inputs_ddreloc),
+      examples_ddreloc, NP(examples_ddreloc),
+      refs_ddreloc, NP(refs_ddreloc), 0, gb_tool_ddreloc, NULL },
     { "deburst",   "Bring each trace's envelope, or its spectral magnitude, down to a threshold.",
       desc_deburst, usage_deburst, NP(usage_deburst),
       params_deburst, NP(params_deburst),
@@ -4121,6 +4453,12 @@ const gb_tool gb_tools[] = {
       inputs_histogram, NP(inputs_histogram),
       examples_histogram, NP(examples_histogram),
       NULL, 0, 0, gb_tool_histogram, NULL },
+    { "hypoloc",   "Absolute earthquake locations in 3D travel-time fields, from one start or several.",
+      desc_hypoloc, usage_hypoloc, NP(usage_hypoloc),
+      params_hypoloc, NP(params_hypoloc),
+      inputs_hypoloc, NP(inputs_hypoloc),
+      examples_hypoloc, NP(examples_hypoloc),
+      refs_hypoloc, NP(refs_hypoloc), 0, gb_tool_hypoloc, NULL },
     { "in",        "Report the shape, format, and size of a file.",
       desc_in, usage_in, NP(usage_in),
       params_in, NP(params_in),
@@ -4319,6 +4657,12 @@ const gb_tool gb_tools[] = {
       inputs_transp, NP(inputs_transp),
       examples_transp, NP(examples_transp),
       NULL, 0, 0, gb_tool_transp, NULL },
+    { "ttfield",   "First-arrival travel-time fields from each station through a 3D velocity cube with topography.",
+      desc_ttfield, usage_ttfield, NP(usage_ttfield),
+      params_ttfield, NP(params_ttfield),
+      inputs_ttfield, NP(inputs_ttfield),
+      examples_ttfield, NP(examples_ttfield),
+      refs_ttfield, NP(refs_ttfield), 0, gb_tool_ttfield, NULL },
     { "velan",     "Semblance velocity analysis of a CMP gather.",
       desc_velan, usage_velan, NP(usage_velan),
       params_velan, NP(params_velan),

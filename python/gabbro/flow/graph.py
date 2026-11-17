@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -178,8 +178,10 @@ _ENV_PARTS = frozenset(('site-packages', 'dist-packages'))
 ## this table to the calls in tools/*/main.c.
 PYTHON_SEAM = {
     'convert':  'io.convert',
+    'ddreloc':  'passive.ddreloc',
     'graph':    'plot.cli',
     'grey':     'plot.cli',
+    'hypoloc':  'passive.hypoloc',
     'in':       'io.info',
     'pickdisp': 'passive.pickdisp',
     'raytomo':  'passive.raytomo',

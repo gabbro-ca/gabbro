@@ -1,0 +1,146 @@
+# the hypoloc tool: absolute earthquake locations in 3D travel-time fields, from one start or several.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py
+#             and the MTUQ script reloc_multistart.py, a maintainer's
+#             program; Gauss-Newton location after Geiger (1912),
+#             Bulletin of Saint Louis University 8:60-71; the biweight
+#             after Beaton and Tukey (1974), Technometrics 16(2):147-185,
+#             doi:10.1080/00401706.1974.10489171.
+'''
+the hypoloc tool: docs/specs/earthquake-location-v1.md sect. 4.
+
+The C shim (tools/hypoloc) validates the call against the registry and
+execs this module. Every event is located at once by weighted
+Gauss-Newton on its P and S travel times in the fields ttfield wrote,
+its origin-time shift free, the weights reweighted by Tukey's biweight
+from the third iteration, each step capped, halved where the misfit
+grows, and kept below the ground. With zstarts= it runs from several
+start depths and keeps per event the converged start of lowest median
+absolute residual; the depths of the starts that fit about as well
+bound a systematic depth error. numpy only.
+'''
+import sys
+
+import numpy as np
+
+from .. import cliargs
+from ..io import rsf
+from . import hypocore as hc
+
+PROG  = 'hypoloc'
+NCOL  = 13
+
+
+def getf(opt, name, default=None):
+    if name not in opt:
+        if default is None:
+            hc.fail(f'{name}= must be given')
+        return default
+    try:
+        return float(opt[name])
+    except ValueError:
+        hc.fail(f'{name}= takes a number, not {opt[name]!r}')
+
+
+def geti(opt, name, default):
+    if name not in opt:
+        return default
+    try:
+        return int(opt[name])
+    except ValueError:
+        hc.fail(f'{name}= takes an integer, not {opt[name]!r}')
+
+
+def loc_par(opt):
+    '''the absolute location's constants from the options, sect. 4'''
+    par = dict(max_iter=geti(opt, 'maxiter', 20), step_tol_m=getf(opt, 'steptol', 5.0),
+               rw_from=geti(opt, 'rwfrom', 3), biweight_c=getf(opt, 'biweight', 4.685),
+               below_m=getf(opt, 'below', 25.0), max_step_m=getf(opt, 'maxstep', 500.0),
+               mad_floor=getf(opt, 'madfloor', 0.1))
+    if par['max_iter'] < 1 or par['rw_from'] < 1:
+        hc.fail('need maxiter and rwfrom at least 1')
+    if not (par['step_tol_m'] > 0 and par['biweight_c'] > 0 and par['max_step_m'] > 0
+            and par['mad_floor'] > 0):
+        hc.fail('need steptol, biweight, maxstep and madfloor positive')
+    return par
+
+
+def main(argv):
+    try:
+        opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__)
+        pack  = True if opt.get('pack', 'n').lower() in ('y', '1', 'true') else None
+        files = [opt['input']] if opt.get('input') else []
+        files += pos
+        out   = opt.get('out', opt.get('output'))
+        if out is None and len(files) > 1:
+            out = files.pop()
+        if len(files) != 1:
+            hc.fail('one picks table, named: the input is read whole')
+        if out in (None, '-', ''):
+            hc.fail('the locations are written to a named file: out=hypo.rsf or a second positional')
+        if 'hypo' not in opt:
+            hc.fail('hypo= must be given, the start positions')
+        air   = getf(opt, 'air', 0.0)
+        par   = loc_par(opt)
+        tol   = getf(opt, 'tol', 0.002)
+        cat   = opt.get('catalog', 'y').lower() in ('y', '1', 'true', 'yes')
+        zs    = []
+        if opt.get('zstarts'):
+            try:
+                zs = [float(v) for v in opt['zstarts'].split(',')]
+            except ValueError:
+                hc.fail(f'zstarts= takes a comma list of depths, not {opt["zstarts"]!r}')
+        if not zs and not cat:
+            hc.fail('catalog=n needs zstarts=: there would be no start')
+        if not tol >= 0:
+            hc.fail('tol= must not be negative')
+
+        model = hc.open_model(opt, getf, air)
+        picks = hc.read_picks(files[0], model)
+        tab   = hc.read_table(opt['hypo'], 3, 'hypo=')
+        n_ev  = len(tab)
+        if picks['iev'].max() >= n_ev:
+            hc.fail(f'the picks name event {picks["iev"].max()}, beyond the {n_ev} of hypo=')
+        have = np.bincount(picks['iev'], minlength=n_ev) > 0
+        if not have.all():
+            hc.fail(f'event {int(np.argmin(have))} has no pick: every event of hypo= needs one')
+        xy     = tab[:, :2]
+        starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
+        res    = hc.locate_multi(model, picks, xy, starts, par, n_ev, tol)
+
+        p   = res['pos']
+        row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
+                        res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
+                        -res['z_hi'], -res['z_lo']], -1)
+        line = cliargs.stamp(PROG, opt, files)
+        axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
+        keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
+        with rsf.create(out, axes, dtype='float32', keys=keys, history=line, pack=pack) as g:
+            g.array[:] = row.astype('=f4')
+        if opt.get('residout'):
+            with rsf.create(opt['residout'], [rsf.Axis(len(picks['tt']), 1.0, 0.0, 'Pick', None)],
+                            dtype='float32', history=line, pack=pack) as g:
+                g.array[:] = res['resid'].astype('=f4')
+        rng = -res['z_lo'] - -res['z_hi']
+        msg = (f'{PROG}: {n_ev} events, {len(picks["tt"])} picks, {len(starts)} start'
+               f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
+               f'median misfit {np.median(res["misfit_s"]):.4f} s')
+        if len(starts) > 1:
+            msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
+        print(msg, file=sys.stderr)
+        return 0
+    except rsf.RsfError as e:
+        print(f'{PROG}: {e}', file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
