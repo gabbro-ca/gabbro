@@ -475,6 +475,12 @@ jobs:
       - name: the bridges write, refuse and import as their spec says
         run: python3 -B tests/bridge/test_bridge.py
 
+      ## the specfem2d bridge (docs/specs/specfem2d-bridge-v1.md), no
+      ## solver installed: closed forms, stand-in templates and
+      ## programs, a stored run.
+      - name: the 2-D bridge writes, refuses and imports as its spec says
+        run: python3 -B tests/bridge/test_specfem2d.py
+
       ## the chunked backend is an optional dependency (MIT; the
       ## dependency-policy row), installed here so its suite and the
       ## zarr example run for real rather than skipping.
@@ -651,6 +657,7 @@ jobs:
           python3 -B tests/io/test_convert.py
           python3 -B tests/io/test_su.py
           python3 -B tests/bridge/test_bridge.py
+          python3 -B tests/bridge/test_specfem2d.py
           python3 -B tests/io/golden.py --build build-make
           GB_BUILD=build-make python3 -B tests/io/test_properties.py
           python3 -B tests/io/test_zarr.py

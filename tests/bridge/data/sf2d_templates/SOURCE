@@ -1,0 +1,11 @@
+# a stand-in source file for the 2-D bridge suite: only the key names
+# the bridge sets and the import reads, written for this suite (no
+# installation's text).
+source_type                     = 0
+time_function_type              = 0
+name_of_source_file             = none
+xs                              = 0.0
+zs                              = 0.0
+f0                              = 0.0
+tshift                          = 0.0
+factor                          = 0.0

@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+# the 2-D bridge suite: the SPECFEM2D deck, its checks and refusals, the run, and the import.
+#
+# Written by Ahmed M. Ahmed, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: derived from m8r_specfem2d (Ahmed M. Ahmed, CWP_CTEAM 826b28a), Apache-2.0, see third_party/m8r_specfem2d/MANIFEST.toml
+'''
+the 2-D bridge suite: the SPECFEM2D deck, its checks and refusals,
+the run, and the import.
+
+Each piece against closed forms, hand-built fixtures, or a stored
+run; none needs SPECFEM2D installed. The checks are those of
+m8r_specfem2d's selftest.py, with gabbro's I/O.
+
+- the stiffness helpers against closed forms (isotropy under any
+  tilt, the Thomsen limits, rotation and back, the 90 deg swap), with
+  a perturbation the checks must catch.
+- a three-layer marine deck from stand-in templates (data/sf2d_templates,
+  written for this suite): the stations, the source, t = 0 and the
+  record on dt, the anisotropic materials and the taper bands.
+- refusals, each a one-thing-wrong copy of that deck, naming the
+  reason: km units, axes contradicting the labels, gridded anisotropy,
+  water below solid, a template missing a key; the resolution guard
+  warns, refuses and is overridden, and never changes a good deck; a
+  degenerate element is refused.
+- a (z, x)-labelled model builds the same deck, and the same bytes
+  unlabelled do not; wav= writes the external source; two shots write
+  two sub-decks.
+- the installation refused without SPECFEM2D_BIN, without a program,
+  or with a launcher not found; a run through stand-in programs, the
+  full plumbing, and a failed one.
+- the import: synthetic seismograms sample for sample (vz flipped, the
+  receivers in order), both layouts, a foreign run (no deck.json)
+  refused without ztop and equal with it; and the stored run
+  (data/sf2d_run, a real SPECFEM2D run made by data/make_sf2d_run.py,
+  its ASCII pressure) against its geometry: the direct-wave moveout
+  and the water speed.
+
+One optional leg runs when SPECFEM2D_BIN and SPECFEM2D_DATA are set
+and says so when they are not: a real run whose import re-reads the
+solver's output bitwise, the known-answer kinematics, the polarity of
+a wavelet against the solver's own Ricker, and two shots.
+
+    python3 -B tests/bridge/test_specfem2d.py
+'''
+import json
+import math
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent / 'python'))
+
+from gabbro.bridge import specfem2d as sf    # noqa: E402
+from gabbro.io import rsf                     # noqa: E402
+
+DATA   = HERE / 'data'
+PAR    = DATA / 'sf2d_templates' / 'Par_file'
+SRC    = DATA / 'sf2d_templates' / 'SOURCE'
+CHECKS = 0
+FAILED = 0
+
+
+def check(cond, what):
+    global CHECKS, FAILED
+    CHECKS += 1
+    if not cond:
+        FAILED += 1
+        print(f'FAIL: {what}')
+    return bool(cond)
+
+
+def refuses(fn, what, needle, kind=sf.Specfem2dError):
+    try:
+        fn()
+    except kind as exc:
+        return check(needle in str(exc), f'{what}: message {str(exc)!r} lacks {needle!r}')
+    return check(False, f'{what}: no refusal')
+
+
+def quiet(msg):
+    pass
+
+
+class Log:
+    '''a log that keeps what it is told.'''
+
+    def __init__(self):
+        self.lines = []
+
+    def __call__(self, msg):
+        self.lines.append(msg)
+
+    def has(self, s):
+        return any(s in line for line in self.lines)
+
+
+def write(path, arr, axes, keys=None, dtype='float32'):
+    with rsf.create(path, axes=axes, keys=keys, dtype=dtype, pack=True) as w:
+        w.array[:] = arr
+
+
+def read(path):
+    f = rsf.open(path)
+    with f:
+        return np.array(f.array, dtype=np.float64), f.axes, dict(f.header)
+
+
+def points(path, xz, what):
+    write(path, np.asarray(xz, float),
+          [rsf.Axis(2, 1.0, 0.0, 'x,z', 'm'), rsf.Axis(len(xz), 1.0, 0.0, what)],
+          dtype='float64')
+
+
+## ---------------------------------------------------------------- stiffness
+
+def test_stiffness():
+    rho, vp, vs = 2200.0, 2400.0, 1200.0
+    iso   = sf.voigt_iso(rho, vp, vs)
+    worst = max(max(abs(a - b) for a, b in zip(sf.bond_rotate(iso, math.radians(t)), iso))
+                for t in (7.0, 23.0, 45.0, 61.0, 90.0, 137.0)) / iso[0]
+    check(worst < 1e-14, f'isotropy changes under a tilt by {worst:.2e}')
+    vti = sf.voigt_vti_thomsen(rho, vp, vs, 0.0, 0.0)
+    check(max(abs(a - b) for a, b in zip(vti, iso)) / iso[0] < 1e-15,
+          'eps = delta = 0 is not isotropic')
+    eps, delta = 0.18, 0.09
+    v = sf.voigt_vti_thomsen(rho, vp, vs, eps, delta)
+    check(abs(math.sqrt(v[3] / rho) - vp) < 1e-9
+          and abs(math.sqrt(v[0] / rho) - vp * math.sqrt(1 + 2 * eps)) < 1e-9,
+          'the VTI vertical and horizontal qP speeds')
+    back = sf.bond_rotate(sf.bond_rotate(v, math.radians(31.0)), math.radians(-31.0))
+    check(max(abs(a - b) for a, b in zip(back, v)) / v[0] < 1e-14, 'rotate and back')
+    q = sf.bond_rotate(v, math.pi / 2)
+    check(abs(q[0] - v[3]) / v[0] < 1e-14 and abs(q[3] - v[0]) / v[0] < 1e-14
+          and abs(q[1] - v[1]) / v[0] < 1e-14 and abs(q[5] - v[5]) / v[0] < 1e-14,
+          'a 90 deg tilt swaps c11 and c33')
+    ## the control: a 1e-6 perturbation is caught by the tolerance above
+    bad = tuple(c * 1.000001 for c in sf.bond_rotate(iso, math.radians(45.0)))
+    check(max(abs(a - b) for a, b in zip(bad, iso)) / iso[0] > 1e-14,
+          '[control] a 1e-6 perturbation passes the isotropy check')
+
+
+## ---------------------------------------------------------------- a deck
+
+NX, DX, NZ, DZ = 76, 20.0, 41, 20.0           # [m] 1500 m by 800 m
+WATER, MID     = 200.0, 500.0                 # [m] the sea floor, the second horizon
+FPEAK, NT, DTS = 10.0, 900, 0.001
+LAYERS = [(1500.0, 0.0, 1000.0, 0.0, 0.0),    # water
+          (1800.0, 700.0, 1900.0, 0.12, 0.06),# VTI sediment
+          (2400.0, 1200.0, 2200.0, 0.0, 0.0)] # isotropic basement
+REC    = np.column_stack([400.0 + 50.0 * np.arange(20), np.full(20, 100.0)])
+
+
+def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
+                zx=False, no_labels=False):
+    '''the inputs of a three-layer marine model in d; the flags are the
+    one-thing-wrong mutations.'''
+    d.mkdir(parents=True, exist_ok=True)
+    zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
+    k  = np.zeros((NZ, NX), int)
+    k[zz >= WATER] = 1
+    k[zz >= MID]   = 2
+    if bump:                                  # solid with water under it
+        k[(zz[:, NX // 2] >= 100.0) & (zz[:, NX // 2] < 140.0), NX // 2] = 1
+    f = {nm: np.choose(k, [LAYERS[j][i] for j in range(3)]).astype(np.float64)
+         for i, nm in enumerate(('vp', 'vs', 'rho', 'eps', 'delta'))}
+    f['theta'] = np.zeros((NZ, NX))
+    if gridded_aniso:
+        f['eps'] = np.where(k == 1, 0.05 + 0.10 * (zz - WATER) / (MID - WATER), f['eps'])
+    units = {'vp': 'm/s', 'vs': 'm/s', 'rho': 'kg/m3', 'eps': '', 'delta': '', 'theta': 'degrees'}
+    for nm, a in f.items():
+        u1  = 'km' if (km and nm == 'vp') else 'm'
+        lab = ['z', 'x'] if zx else ['x', 'z']
+        if bad_labels and nm == 'vp':
+            lab = lab[::-1]
+        if no_labels:
+            lab = [None, None]
+        n = (NZ, NX) if zx else (NX, NZ)
+        dd = (DZ, DX) if zx else (DX, DZ)
+        write(d / f'{nm}.rsf', a.T if zx else a,
+              [rsf.Axis(n[0], dd[0], 0.0, lab[0], u1), rsf.Axis(n[1], dd[1], 0.0, lab[1], 'm')],
+              {'unit': units[nm]} if units[nm] else None)
+    write(d / 'horizons.rsf', np.vstack([np.full(NX, WATER), np.full(NX, MID)]),
+          [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
+    points(d / 'sou.rsf', [[300.0, 10.0]], 'source')
+    points(d / 'rec.rsf', REC, 'receiver')
+
+
+def settings(**kw):
+    return sf.Settings(**dict(dict(fpeak=FPEAK, nt=NT, dt=DTS, hx=20.0, pad=400.0), **kw))
+
+
+def deck_of(d, out='deck', sett=None, interfaces=True, aniso=True, axes=None, wav=None,
+            log=quiet, par=PAR, src=SRC):
+    return sf.write_deck(d / out, d / 'vp.rsf', d / 'vs.rsf', d / 'rho.rsf', d / 'sou.rsf',
+                         d / 'rec.rsf', sett or settings(), par, src,
+                         eps=d / 'eps.rsf' if aniso else None,
+                         delta=d / 'delta.rsf' if aniso else None,
+                         theta=d / 'theta.rsf' if aniso else None,
+                         interfaces=d / 'horizons.rsf' if interfaces else None,
+                         wav=wav, axes=axes, log=log)
+
+
+def data_files(deck):
+    dd = Path(deck) / 'DATA'
+    return {f.name: f.read_bytes() for f in sorted(dd.iterdir()) if f.is_file()}
+
+
+def test_deck(tmp):
+    d = tmp / 'three'
+    three_layer(d)
+    deck = deck_of(d)[0]
+    D    = d / 'deck'
+    for f in ('DATA/Par_file', 'DATA/SOURCE', 'DATA/STATIONS', 'DATA/interfaces.dat', 'deck.json'):
+        check((D / f).exists(), f'the deck lacks {f}')
+    par = sf.read_par(D / 'DATA' / 'Par_file')
+    big = sf.fortran_float(par['DT'])
+    m   = int(par['NTSTEP_BETWEEN_OUTPUT_SAMPLE'])
+    check(abs(big * m - DTS) < 1e-15, f'the record is not on dt: {big} x {m}')
+    check(int(par['NSTEP']) // m >= NT, f'NSTEP {par["NSTEP"]} does not cover nt')
+    st   = sf.read_stations(D / 'DATA' / 'STATIONS')
+    ztop = deck['ZTOP']
+    check(len(st) == len(REC), f'{len(st)} stations for {len(REC)} receivers')
+    check(max(abs(s[2] - REC[i, 0]) for i, s in enumerate(st)) < 1e-9
+          and max(abs(ztop - s[3] - REC[i, 1]) for i, s in enumerate(st)) < 1e-9,
+          'the stations do not reproduce rec')
+    src = sf.read_par(D / 'DATA' / 'SOURCE')
+    check(abs(sf.fortran_float(src['xs']) - 300.0) < 1e-9
+          and abs(ztop - sf.fortran_float(src['zs']) - 10.0) < 1e-9,
+          'the source does not reproduce sou')
+    check(src['time_function_type'] == '1' and src['factor'] == sf.FACTOR_RICKER,
+          'the Ricker source and its factor')
+    ut0 = sf.fortran_float(par['USER_T0'])
+    check(abs(ut0 - 1.5 / FPEAK) < 1e-12 and abs(deck['t0'] - ut0) < 1e-12,
+          f'USER_T0 {ut0} is not 1.5 / fpeak')
+    ## every key the bridge sets, set; the template's values all gone
+    check(par['use_existing_STATIONS'] == '.true.' and par['NPROC'] == '1'
+          and par['seismotype'] == '2,4' and par['read_external_mesh'] == '.false.'
+          and par['interfacesfile'] == 'interfaces.dat', 'the Par_file keys')
+    text = (D / 'DATA' / 'Par_file').read_text()
+    check(par['title'] == sf.Settings().title, f'the title is {par["title"]!r}')
+    ## the materials: water, the VTI sediment, the basement, the VTI's
+    ## isotropic twin and the taper bands; the anisotropic row carries c11
+    mats = deck['materials']['lines']
+    check(int(par['nbmodels']) == len(mats) == 3 + 1 + (deck['taper_bands'] - 1),
+          f'nbmodels {par["nbmodels"]} for {len(mats)} rows, {deck["taper_bands"]} bands')
+    ## the models are float32 on disk, so the row is of the rounded values
+    c = sf.voigt_vti_thomsen(1900.0, 1800.0, 700.0, float(np.float32(0.12)),
+                             float(np.float32(0.06)))
+    check(('%.8e' % c[0]) in text and mats[1].split()[1] == '2',
+          'the anisotropic material row')
+    check(all(line in text for line in mats), 'a material row is not in the Par_file')
+    regs = int(par['nbregions'])
+    rows = [ln for ln in text.splitlines()[text.splitlines().index(
+        next(ln for ln in text.splitlines() if ln.startswith('nbregions'))) + 1:]][:regs]
+    check(all(len(r.split()) == 5 for r in rows), 'the region rows')
+    check('1 1 1 1 1' not in text and '1 1 1.d0 1.d0' not in text,
+          'a template row was left in place')
+    res = deck['resolution']
+    want = (sf.NGLL - 1) * (LAYERS[1][1] / (sf.SHOULDER * FPEAK)) / DX
+    check(abs(res['ppw_min'] - want) < 1e-9 and res['ppw_min_layer'] == 1,
+          f'GLL points per wavelength {res["ppw_min"]} for {want}, layer {res["ppw_min_layer"]}')
+    man = json.loads((D / 'deck.json').read_text())
+    check(man['conventions'] == 'docs/specs/specfem2d-bridge-v1.md'
+          and man['inputs']['par_template'] == str(PAR), 'deck.json records its inputs')
+    return d
+
+
+def test_refusals(tmp):
+    cases = (('km units on vp', {'km': True}, {}, 'not SI'),
+             ('axes contradicting the labels', {}, {'axes': 'zx'}, "labels say n1 = x"),
+             ('anisotropy varying in a layer', {'gridded_aniso': True}, {}, 'gridded anisotropy'),
+             ('water below solid', {'bump': True}, {'interfaces': False}, 'multi-valued sea floor'),
+             ('vp labelled the other way from vs', {'bad_labels': True}, {}, 'grid differs'))
+    for i, (what, mut, kw, needle) in enumerate(cases):
+        d = tmp / f'bad{i}'
+        three_layer(d, **mut)
+        refuses(lambda d=d, kw=kw: deck_of(d, **kw), what, needle)
+    ## the unmutated deck is the control: it builds (test_deck)
+    d = tmp / 'tmpl'
+    three_layer(d)
+    cut = tmp / 'Par_file.cut'
+    cut.write_text('\n'.join(ln for ln in PAR.read_text().splitlines()
+                             if not ln.startswith('USER_T0')) + '\n')
+    refuses(lambda: deck_of(d, par=cut), 'a template without USER_T0', 'USER_T0 (0 times)')
+    two = tmp / 'SOURCE.two'
+    two.write_text(SRC.read_text() + 'xs = 1.0\n')
+    refuses(lambda: deck_of(d, src=two), 'a template with xs twice', 'xs (2 times)')
+    refuses(lambda: deck_of(d, sett=settings(nt=None)), 'no nt', 'fpeak, nt and dt')
+    refuses(lambda: deck_of(d, sett=settings(hx=35.0)), 'hx not dividing', 'must divide')
+    refuses(lambda: deck_of(d, sett=settings(rows=[2, 3])), 'rows for the wrong layers',
+            'rows has 2 entries')
+    points(d / 'rec.rsf', [[5000.0, 10.0]], 'receiver')
+    refuses(lambda: deck_of(d), 'a receiver outside the box', 'outside the box')
+
+
+def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
+    '''a two-layer model whose solid shear speed sets the resolution.'''
+    d.mkdir(parents=True, exist_ok=True)
+    zz = (np.arange(nz) * dz)[:, None] + np.zeros((1, nx))
+    k  = (zz >= water).astype(int)
+    grid = [rsf.Axis(nx, dx, 0.0, 'x', 'm'), rsf.Axis(nz, dz, 0.0, 'z', 'm')]
+    for nm, vals, u in (('vp', [1500.0, 1800.0], 'm/s'), ('vs', [0.0, vs], 'm/s'),
+                        ('rho', [1000.0, 1900.0], 'kg/m3')):
+        write(d / f'{nm}.rsf', np.choose(k, vals), grid, {'unit': u})
+    write(d / 'horizons.rsf', np.full((1, nx), water),
+          [rsf.Axis(nx, dx, 0.0, 'x', 'm'), rsf.Axis(1, 1.0, 0.0, 'horizon')], dtype='float64')
+    points(d / 'sou.rsf', [[400.0, 20.0]], 'source')
+    points(d / 'rec.rsf', np.column_stack([500.0 + 50.0 * np.arange(10), np.full(10, water + 10)]),
+           'receiver')
+    return dict(fpeak=fpeak, nt=400, dt=0.001, hx=hx, pad=400.0)
+
+
+def test_resolution(tmp):
+    ## the guard reports only on a good deck: resolution=False changes no byte
+    a, b = tmp / 'r_on', tmp / 'r_off'
+    kw = soft(a, 900.0, 10.0, 20.0)
+    soft(b, 900.0, 10.0, 20.0)
+    deck_of(a, sett=sf.Settings(**kw), aniso=False)
+    deck_of(b, sett=sf.Settings(**kw, resolution=False), aniso=False)
+    check(data_files(a / 'deck') == data_files(b / 'deck'), 'resolution=False changed the deck')
+    ## 4 points per wavelength warns and builds; 2 refuses; the override builds, loudly
+    w   = tmp / 'r_warn'
+    log = Log()
+    deck_of(w, sett=sf.Settings(**soft(w, 600.0, 12.0, 20.0)), aniso=False, log=log)
+    check(log.has('warning, resolution') and log.has('layer 1'), f'no warning: {log.lines}')
+    r  = tmp / 'r_refuse'
+    kw = soft(r, 300.0, 12.0, 20.0)
+    refuses(lambda: deck_of(r, sett=sf.Settings(**kw), aniso=False),
+            '2 points per wavelength', 'GLL points per minimum wavelength')
+    log = Log()
+    deck_of(r, sett=sf.Settings(**kw, resolution=False), aniso=False, log=log)
+    check(log.has('not refused'), 'the override did not say so')
+    ## a degenerate element: a 0.1 m water layer on 5 m elements
+    t  = tmp / 'r_thin'
+    kw = soft(t, 900.0, 10.0, 5.0, water=0.1, dz=0.25, nz=401, nx=201, dx=5.0)
+    refuses(lambda: deck_of(t, sett=sf.Settings(**kw), aniso=False),
+            'an aspect ratio of 50:1', 'aspect ratio')
+
+
+def test_paths(tmp, base):
+    ## a (z, x)-labelled model builds the same deck as the (x, z) one
+    zx = tmp / 'zx'
+    three_layer(zx, zx=True)
+    deck_of(zx)
+    check(data_files(zx / 'deck') == data_files(base / 'deck'),
+          'the (z, x) model built another deck')
+    ## the control: the same bytes unlabelled are read as (x, z) and do not build that deck
+    nl = tmp / 'zx_nolabel'
+    three_layer(nl, zx=True, no_labels=True)
+    try:
+        deck_of(nl)
+        same = data_files(nl / 'deck') == data_files(base / 'deck')
+    except sf.Specfem2dError:
+        same = False
+    check(not same, '[control] the unlabelled (z, x) bytes built the (x, z) deck')
+    ## wav= writes the external source, verbatim, factor 1
+    wv = tmp / 'wav'
+    three_layer(wv)
+    t = DTS * np.arange(NT)
+    write(wv / 'wav.rsf', ricker(t, FPEAK, 1.5 / FPEAK), [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    deck = deck_of(wv, sett=settings(nt=None, dt=None), wav=wv / 'wav.rsf')[0]
+    src  = sf.read_par(wv / 'deck' / 'DATA' / 'SOURCE')
+    stf  = np.loadtxt(wv / 'deck' / 'DATA' / 'stf.txt')
+    check(src['time_function_type'] == '8' and src['name_of_source_file'] == './DATA/stf.txt'
+          and src['factor'] == sf.FACTOR_WAV, 'the external source keys')
+    check(stf.shape == (deck['NSTEP'], 2) and abs(stf[0, 0] + 1.5 / FPEAK) < 1e-9,
+          f'stf.txt {stf.shape} does not start at -t0')
+    m = deck['sample']
+    check(np.abs(stf[::m, 1] - ricker(t, FPEAK, 1.5 / FPEAK)).max() < 1e-6,
+          'stf.txt does not hold the wavelet on the output samples')
+    refuses(lambda: deck_of(wv, sett=settings(nt=NT + 1, dt=None), wav=wv / 'wav.rsf'),
+            'nt against the wavelet', 'disagree with the wavelet')
+    ## two shots, two sub-decks, each with its own source
+    ts = tmp / 'shots'
+    three_layer(ts)
+    points(ts / 'sou.rsf', [[300.0, 10.0], [600.0, 10.0]], 'source')
+    decks = deck_of(ts)
+    xs = [sf.fortran_float(sf.read_par(ts / 'deck' / f'shot{k:04d}' / 'DATA' / 'SOURCE')['xs'])
+          for k in (0, 1)]
+    check(len(decks) == 2 and abs(xs[1] - xs[0] - 300.0) < 1e-9, f'two shots: xs {xs}')
+    check([p.name for p in sf.shot_dirs(ts / 'deck')] == ['shot0000', 'shot0001'],
+          'shot_dirs')
+
+
+def ricker(t, f, t0):
+    '''the textbook Ricker, a positive peak at t0.'''
+    a = (math.pi * f * (t - t0)) ** 2
+    return (1.0 - 2.0 * a) * np.exp(-a)
+
+
+## ---------------------------------------------------------------- install and run
+
+STAND_IN = '''#!/bin/sh
+## a stand-in {prog}: it records that it ran and, as the solver,
+## writes seismograms of the deck's size and the solver's closing line
+echo "{prog} ran in $PWD"
+[ "{prog}" = "xspecfem2D" ] || exit 0
+{fail}
+python3 - <<'PY'
+import numpy as np
+def key(f, k):
+    for line in open(f):
+        s = line.split('#', 1)[0]
+        if '=' in s and s.split('=', 1)[0].strip() == k:
+            return s.split('=', 1)[1].strip()
+nstep = int(key('DATA/Par_file', 'NSTEP'))
+m     = int(key('DATA/Par_file', 'NTSTEP_BETWEEN_OUTPUT_SAMPLE'))
+nrec  = sum(1 for line in open('DATA/STATIONS') if line.split())
+for i, name in enumerate(('Up_file_single_p.bin', 'Ux_file_single_v.bin', 'Uz_file_single_v.bin')):
+    a = np.arange(nrec * (nstep // m), dtype='<f4').reshape(nrec, -1) + 1000.0 * i
+    a.tofile('OUTPUT_FILES/' + name)
+PY
+echo "Total number of time steps done: $(date +%s)"
+'''
+
+
+def stand_in(tmp, fail=False):
+    b = tmp / ('fakebin_fail' if fail else 'fakebin')
+    b.mkdir(exist_ok=True)
+    for prog in sf.PROGRAMS:
+        p = b / prog
+        p.write_text(STAND_IN.format(prog=prog, fail='echo boom; exit 3' if fail else ''))
+        p.chmod(0o755)
+    return b
+
+
+def test_install_and_run(tmp, base):
+    env = {'PATH': os.environ.get('PATH', '')}
+    refuses(lambda: sf.Install.resolve(env=env), 'no SPECFEM2D_BIN', 'set SPECFEM2D_BIN')
+    empty = tmp / 'empty_bin'
+    empty.mkdir()
+    refuses(lambda: sf.Install.resolve(env=dict(env, SPECFEM2D_BIN=str(empty))),
+            'no programs', 'holds no executable')
+    b = stand_in(tmp)
+    refuses(lambda: sf.Install.resolve(env=dict(env, SPECFEM2D_BIN=str(b),
+                                                SPECFEM_LAUNCH='no_such_launcher -np 1')),
+            'a launcher not found', "'no_such_launcher'")
+    inst = sf.Install.resolve(env=dict(os.environ, SPECFEM2D_BIN=str(b), SPECFEM_LAUNCH='env'))
+    check(inst.launcher == ('env',) and inst.command('xspecfem2D')[-1].endswith('xspecfem2D'),
+          f'the install {inst}')
+    ## the full plumbing through the stand-ins: deck, mesher, solver, done, import
+    run = tmp / 'run'
+    shutil.copytree(base / 'deck' / 'DATA', run / 'DATA')
+    shutil.copyfile(base / 'deck' / 'deck.json', run / 'deck.json')
+    walls = sf.run_deck(run, inst, log=quiet)
+    out   = run / 'OUTPUT_FILES'
+    check(len(walls) == 1 and (out / 'done').exists() and 'xmeshfem2D ran' in
+          (out / 'mesh.log').read_text(), 'the stand-in run')
+    check(sf.run_deck(run, inst, log=quiet) == [0.0], 'a done run ran again')
+    sf.import_run(run, out=tmp / 'run.rsf', log=quiet)
+    g, ax, h = read(tmp / 'run.rsf')
+    info = sf.deck_info(run)
+    want = np.arange(info['nrec'] * info['ns'], dtype=np.float64).reshape(info['nrec'], -1)
+    check(h['comps'] == 'p,vx,vz' and np.array_equal(g[0, :, 0, :].T, want)
+          and np.array_equal(g[0, :, 2, :].T, -(want + 2000.0)),
+          'the stand-in run imported')
+    ## a failing solver is reported with its log
+    bad = tmp / 'run_fail'
+    shutil.copytree(base / 'deck' / 'DATA', bad / 'DATA')
+    inst_bad = sf.Install.resolve(env=dict(os.environ, SPECFEM2D_BIN=str(stand_in(tmp, True))))
+    refuses(lambda: sf.run_deck(bad, inst_bad, log=quiet), 'a failing solver', 'boom')
+
+
+## ---------------------------------------------------------------- import
+
+def test_import(tmp, base):
+    D    = tmp / 'imp'
+    shutil.copytree(base / 'deck', D)
+    info = sf.deck_info(D)
+    rng  = np.random.default_rng(7)
+    syn  = {}
+    for comp, fn in (('p', 'Up_file_single_p.bin'), ('vx', 'Ux_file_single_v.bin'),
+                     ('vz', 'Uz_file_single_v.bin')):
+        a = rng.standard_normal((info['nrec'], info['ns'])).astype('<f4')
+        a.tofile(D / 'OUTPUT_FILES' / fn)
+        syn[comp] = a.astype(np.float64)
+    keys = sf.import_run(D, out=tmp / 'g.rsf', reccoord=tmp / 'rc.rsf', log=quiet)
+    g, ax, h = read(tmp / 'g.rsf')
+    check([a.n for a in ax] == [info['nrec'], 3, info['ns'], 1] and h['comps'] == 'p,vx,vz'
+          and keys['comps'] == 'p,vx,vz', f'the gather layout {[a.n for a in ax]}')
+    check(abs(ax[2].o) < 1e-12 and abs(ax[2].d - DTS) < 1e-12 and ax[2].label == 't',
+          f'the time axis o {ax[2].o} d {ax[2].d}')
+    for c, comp in enumerate(('p', 'vx', 'vz')):
+        want = syn[comp] * (-1.0 if comp == 'vz' else 1.0)
+        check(np.array_equal(g[0, :, c, :].T, want), f'{comp} sample for sample')
+    rc, rax, _ = read(tmp / 'rc.rsf')
+    check(rc.shape == REC.shape and np.abs(rc - REC).max() < 1e-9,
+          'reccoord is rec point by point, in order')
+    ## the trs layout, from the same run
+    sf.import_run(D, layout='trs', p=tmp / 'tp.rsf', vz=tmp / 'tvz.rsf', log=quiet)
+    tp, tax, th = read(tmp / 'tp.rsf')
+    check([a.n for a in tax] == [info['ns'], info['nrec'], 1] and th['comp'] == 'p'
+          and np.array_equal(tp[0], syn['p']), 'trs p')
+    tz, _, tzh = read(tmp / 'tvz.rsf')
+    check(np.array_equal(tz[0], -syn['vz']) and tzh['vz'] == 'positive down', 'trs vz')
+    refuses(lambda: sf.import_run(D, layout='trs', log=quiet), 'trs with no files', 'needs p=')
+    refuses(lambda: sf.import_run(D, layout='xyz', out='x', log=quiet), 'a bad layout', 'rct')
+    ## a run this bridge did not write: no deck.json, so ztop is needed
+    F = tmp / 'foreign'
+    shutil.copytree(D / 'DATA', F / 'DATA')
+    shutil.copytree(D / 'OUTPUT_FILES', F / 'OUTPUT_FILES')
+    refuses(lambda: sf.import_run(F, out=tmp / 'f.rsf', log=quiet), 'a foreign run, no ztop',
+            'give ztop=')
+    sf.import_run(F, out=tmp / 'f.rsf', reccoord=tmp / 'frc.rsf', ztop=info['ZTOP'], log=quiet)
+    f, _, _ = read(tmp / 'f.rsf')
+    frc, _, _ = read(tmp / 'frc.rsf')
+    check(np.array_equal(f, g) and np.abs(frc - REC).max() < 1e-9,
+          'the foreign run with ztop is the same gather')
+    ## a short binary is refused, not reshaped
+    (F / 'OUTPUT_FILES' / 'Up_file_single_p.bin').write_bytes(b'\0' * 8)
+    refuses(lambda: sf.import_run(F, out=tmp / 'f2.rsf', ztop=info['ZTOP'], log=quiet),
+            'a short binary', 'samples, expected')
+
+
+## the stored run's geometry (data/make_sf2d_run.py)
+SEA, SX, SZ, VW = 600.0, 200.0, 300.0, 1500.0
+RX = 300.0 + 100.0 * np.arange(4)
+
+
+def kinematics(g, ax, comps, rx):
+    '''(worst moveout misfit [s], fitted speed, intercept - t0 [s])
+    of the direct wave in the pressure of one shot.'''
+    ip = comps.split(',').index('p')
+    dt = ax[2].d
+    t  = ax[2].o + dt * np.arange(ax[2].n)
+    per, t0 = 1.0 / 10.0, 1.5 / 10.0
+    r  = np.hypot(rx - SX, 0.0)
+
+    def window(i):
+        pred = t0 + r[i] / VW
+        return (t >= pred - 0.5 * per) & (t <= pred + 0.5 * per)
+    ref   = g[0, :, ip, 0] * window(0)
+    worst = 0.0
+    for i in range(rx.size):
+        cc    = np.correlate(g[0, :, ip, i] * window(i), ref, 'full')
+        lag   = (int(np.argmax(np.abs(cc))) - (ref.size - 1)) * dt
+        worst = max(worst, abs(lag - (r[i] - r[0]) / VW))
+    tp = np.array([t[int(np.argmax(np.abs(g[0, :, ip, i]) * window(i)))] for i in range(rx.size)])
+    slope, icept = np.polyfit(r, tp, 1)
+    return worst, 1.0 / slope, icept - t0, float(np.abs(tp - (icept + slope * r)).max())
+
+
+def test_stored_run(tmp):
+    run = DATA / 'sf2d_run'
+    sf.import_run(run, out=tmp / 'stored.rsf', reccoord=tmp / 'stored_rc.rsf', log=quiet)
+    g, ax, h = read(tmp / 'stored.rsf')
+    check([a.n for a in ax] == [RX.size, 1, 480, 1] and h['comps'] == 'p'
+          and abs(ax[2].d - 0.001) < 1e-12 and abs(ax[2].o) < 1e-12,
+          f'the stored run\'s axes {[a.n for a in ax]}, comps {h["comps"]}')
+    rc, _, _ = read(tmp / 'stored_rc.rsf')
+    check(np.abs(rc - np.column_stack([RX, np.full(RX.size, SZ)])).max() < 1e-9,
+          'the stored run\'s receivers')
+    worst, c, shift, resid = kinematics(g, ax, h['comps'], RX)
+    check(worst <= 2.0 * ax[2].d, f'the moveout misses dr/c by {worst:.4g} s')
+    check(abs(c - VW) / VW < 0.01, f'the water speed {c:.1f} m/s')
+    check(abs(shift) < 0.15 * 0.1 and resid < 0.15 * 0.1,
+          f'the arrival is not a constant shift after t0 + r/c ({shift:+.4g} s)')
+    ## the control: the same run read with t0 dropped does not pass
+    sf.import_run(run, out=tmp / 'stored_t0.rsf', t0=0.0, log=quiet)
+    g0, ax0, h0 = read(tmp / 'stored_t0.rsf')
+    w0, _, s0, _ = kinematics(g0, ax0, h0['comps'], RX)
+    check(abs(ax0[2].o + 0.15) < 1e-12 and not (w0 <= 2.0 * ax0[2].d and abs(s0) < 0.015),
+          f'[control] t0=0 (origin {ax0[2].o:+.4g} s) still passes the kinematics')
+
+
+## ---------------------------------------------------------------- the worked example
+
+def test_example(tmp):
+    '''the worked example's deck, from the stand-in templates: the box
+    and the time axis its spec records.'''
+    sys.path.insert(0, str(HERE))
+    import example_specfem2d as ex
+    deck = ex.main(tmp / 'example', PAR, SRC, run=False, log=quiet)
+    kinds = {int(k): v for k, v in deck['materials']['kinds'].items()}
+    check((deck['nx_el'], deck['nz_el'], deck['NSTEP'], deck['sample']) == (200, 67, 4000, 2),
+          f'the example deck {deck["nx_el"]} x {deck["nz_el"]}, NSTEP {deck["NSTEP"]}')
+    check(kinds == {0: 'water', 1: 'aniso', 2: 'iso'} and deck['taper_bands'] == 8
+          and deck['pml_elems'] == 20, f'the example\'s layers {kinds}')
+    check(abs(deck['resolution']['ppw_min'] - 6.0) < 1e-9, 'the example\'s resolution')
+
+
+## ---------------------------------------------------------------- the real solver
+
+def clean(d, sources=((SX, SZ),), rx=RX):
+    '''the stored run's geometry, as inputs.'''
+    d.mkdir(parents=True, exist_ok=True)
+    nx, dx, nz, dz = 49, 25.0, 33, 25.0
+    lay  = ((np.arange(nz) * dz)[:, None] + np.zeros((1, nx)) >= SEA).astype(int)
+    grid = [rsf.Axis(nx, dx, 0.0, 'x', 'm'), rsf.Axis(nz, dz, 0.0, 'z', 'm')]
+    for nm, vals, u in (('vp', [VW, 2000.0], 'm/s'), ('vs', [0.0, 900.0], 'm/s'),
+                        ('rho', [1000.0, 2000.0], 'kg/m3')):
+        write(d / f'{nm}.rsf', np.choose(lay, vals), grid, {'unit': u})
+    write(d / 'horizons.rsf', np.full((1, nx), SEA),
+          [rsf.Axis(nx, dx, 0.0, 'x', 'm'), rsf.Axis(1, 1.0, 0.0, 'horizon')], dtype='float64')
+    points(d / 'sou.rsf', list(sources), 'source')
+    points(d / 'rec.rsf', np.column_stack([rx, np.full(rx.size, SZ)]), 'receiver')
+
+
+def test_specfem(tmp):
+    '''real runs, when SPECFEM2D_BIN and SPECFEM2D_DATA are set.'''
+    data = os.environ.get('SPECFEM2D_DATA')
+    if not os.environ.get('SPECFEM2D_BIN') or not data:
+        print('test_specfem2d: SPECFEM2D_BIN or SPECFEM2D_DATA not set; the real-run leg '
+              'is skipped')
+        return
+    inst = sf.Install.resolve()
+    par, src = Path(data, 'Par_file'), Path(data, 'SOURCE')
+    kw   = dict(fpeak=10.0, nt=800, dt=0.001, hx=25.0, pad=300.0)
+
+    def deck(d, name, sett, wav=None):
+        return sf.write_deck(d / name, d / 'vp.rsf', d / 'vs.rsf', d / 'rho.rsf', d / 'sou.rsf',
+                             d / 'rec.rsf', sett, par, src, interfaces=d / 'horizons.rsf',
+                             wav=wav, log=quiet)
+    d = tmp / 'real'
+    clean(d)
+    deck(d, 'deck', sf.Settings(**kw))
+    sf.run_deck(d / 'deck', inst, log=quiet)
+    sf.import_run(d / 'deck', out=d / 'g.rsf', reccoord=d / 'rc.rsf', log=quiet)
+    g, ax, h = read(d / 'g.rsf')
+    check(np.isfinite(g).all() and np.abs(g).max() > 0, 'the real run is finite and not zero')
+    ## the import re-reads the solver's own output bitwise
+    p = np.fromfile(d / 'deck' / 'OUTPUT_FILES' / 'Up_file_single_p.bin', '<f4')
+    check(np.array_equal(g[0, :, 0, :].T.ravel(), p.astype(np.float64)),
+          'the import is not the solver\'s pressure bitwise')
+    worst, c, shift, resid = kinematics(g, ax, h['comps'], RX)
+    check(worst <= 2.0 * ax[2].d and abs(c - VW) / VW < 0.01 and abs(shift) < 0.015,
+          f'the real run\'s kinematics: misfit {worst:.4g} s, {c:.1f} m/s, shift {shift:+.4g} s')
+    ## the polarity: a +Ricker through wav= with factor -1.d9 is the fpeak run
+    t = 0.001 * np.arange(800)
+    write(d / 'wav.rsf', ricker(t, 10.0, 0.15), [rsf.Axis(800, 0.001, 0.0, 't', 's')])
+    deck(d, 'deck_wav', sf.Settings(fpeak=10.0, hx=25.0, pad=300.0, factor='-1.d9'),
+         wav=d / 'wav.rsf')
+    sf.run_deck(d / 'deck_wav', inst, log=quiet)
+    sf.import_run(d / 'deck_wav', out=d / 'gw.rsf', log=quiet)
+    gw, _, _ = read(d / 'gw.rsf')
+    num, den = np.linalg.norm(g - gw), np.linalg.norm(g)
+    check(num / den < 0.02, f'wav= with factor -1.d9 is not the fpeak run: {num / den:.3e}')
+    check(np.linalg.norm(g + gw) / den > 1.0, '[control] the polarity does not matter')
+    ## two shots, one gather with n4 = 2, two different wavefields
+    s2 = tmp / 'real_shots'
+    clean(s2, sources=((SX, SZ), (SX + 300.0, SZ)))
+    deck(s2, 'deck', sf.Settings(**kw))
+    sf.run_deck(s2 / 'deck', inst, log=quiet)
+    sf.import_run(s2 / 'deck', out=s2 / 'g.rsf', log=quiet)
+    gs, axs, _ = read(s2 / 'g.rsf')
+    rel = np.linalg.norm(gs[0] - gs[1]) / np.linalg.norm(gs[0])
+    check(axs[3].n == 2 and rel > 0.1, f'two shots: n4 {axs[3].n}, difference {rel:.3f}')
+    print('test_specfem2d: the real-run leg ran')
+
+
+def main():
+    old = os.environ.pop('GB_DATAPATH', None)
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            tmp = Path(t)
+            test_stiffness()
+            base = test_deck(tmp)
+            test_refusals(tmp)
+            test_resolution(tmp)
+            test_paths(tmp, base)
+            test_install_and_run(tmp, base)
+            test_import(tmp, base)
+            test_stored_run(tmp)
+            test_example(tmp)
+            test_specfem(tmp)
+    finally:
+        if old is not None:
+            os.environ['GB_DATAPATH'] = old
+    print(f'test_specfem2d: {CHECKS} checks, {FAILED} failed')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
