@@ -1,0 +1,347 @@
+# The joint shear-velocity inversion and its forward models: spec, v1
+
+Updated 2026-11-16 20:50 MST
+
+Status: proposed, on the maintainer's instruction of 2026-11-16 to put
+every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
+(the Rayleigh kernel and the H/V forward model), `refrhead` (the
+refraction measured on the gathers of a persistent source) and
+`jointvs` (the joint inversion of phase velocities, array dispersion,
+H/V peaks and refractions for a Vs volume). They port the maintainer's
+programs of `aaronjgirard/Kilauea_ambient` REV2 (`c17_joint/invert_volume.py`,
+`c9_invert/invert_joint.py`, `c15_refr/c15_headwave.py` and
+`c15_caldera.py`), read at `054f2ff`; the run they reproduce is REV3
+run5, the model of record of 2026-10-12. The case study
+`gabbro-inversion/docs/case-studies/kilauea-2023-joint-inversion.md`
+describes the method and its history; this spec is the contract.
+
+## 1. Three tools, and where they land
+
+- **`rayleigh`**: the phase and group velocity of a Rayleigh mode, the
+  ellipticity of the fundamental mode, and the frequency of its peak,
+  for layered columns. The kernel (`python/gabbro/passive/surfwave.py`)
+  is shared with `jointvs`.
+- **`refrhead`**: the velocity, intercept and depth of a refraction on
+  one in-line virtual-source gather.
+- **`jointvs`**: every cell at once, ln Vs and ln(Vp/Vs) per layer.
+
+All three are core registry tools that hand their work to the python
+package through the seam (ADR 0046): `rayleigh` and `jointvs` are
+the dense and sparse linear algebra the rule names, and all three are
+translations of the maintainer's programs whose value is in staying
+close to them. numpy only at runtime.
+
+**Placement (D1, to rule).** ADR 0016 names `gabbro-inversion` as the
+intended home of the inversion work, "including the straight-ray
+tomography that phase 7's ANT chain ends on, should that outgrow a
+core registry tool", and that repository's README plans "a
+deterministic tool built on that case study". Three facts put the
+tools in the core for now, as `raytomo` is: the sibling has no build
+yet (its Makefile says the first tool brings it, on the passive
+sibling's pattern); the seam execs `gabbro.<module>` only
+(`gbcli_exec_python` in `src/cli/gbutil.c` prefixes `GB_NAME`), so a
+seam tool in a sibling needs a core change and a pin bump first; and
+`refrhead` is a measurement, which ADR 0015 puts in the core whatever
+is decided for the inversion. The move is mechanical when the sibling
+has its build: the three modules, the three `tool.toml` files and the
+tests carry no core-only dependency.
+
+## 2. The kernel
+
+In a homogeneous layer the motion-stress vector $y = (U, W, T, N)$ of a
+P-SV wave, $u_x = U e^{i(kx - \omega t)}$, $u_z = iW e^{i(kx - \omega t)}$,
+$\sigma_{xz} = T e^{i(kx-\omega t)}$, $\sigma_{zz} = iN e^{i(kx-\omega t)}$,
+obeys the real system $dy/dz = A y$ (Aki and Richards 2002, ch. 7) with
+
+$$A = \begin{pmatrix} 0 & k & 1/\mu & 0 \\ -k\lambda/(\lambda+2\mu) & 0 & 0 & 1/(\lambda+2\mu) \\ k^2\zeta - \rho\omega^2 & 0 & 0 & k\lambda/(\lambda+2\mu) \\ 0 & -\rho\omega^2 & -k & 0 \end{pmatrix}, \qquad \zeta = \frac{4\mu(\lambda+\mu)}{\lambda+2\mu},$$
+
+its stresses scaled by $\mu_0 k$ ($\mu_0$ the half space's rigidity) so
+that every entry is of the size of $k$. The eigenvalues are
+$\pm\nu_\alpha$, $\pm\nu_\beta$ with $\nu^2 = k^2 - \omega^2/v^2$, so by
+Cayley and Hamilton the propagator of a layer of thickness $s$ upward
+is
+
+$$e^{-As} = c_0 I - s_1 A + A^2 (c_2 I - s_3 A),$$
+
+$c_0, c_2$ from $\cosh(\nu s)$ and $s_1, s_3$ from $\sinh(\nu s)/\nu$ at
+the two wavenumbers (circular functions where $\nu^2 < 0$), entire in
+$\nu^2$ and so regular where $c$ crosses a layer's velocity (Thomson
+1950; Haskell 1953).
+
+The two solutions that decay into the half space,
+$(k, \nu_\alpha, -2\mu k\nu_\alpha, \rho\omega^2 - 2\mu k^2)$ for P and
+$(\nu_\beta, k, -\mu(k^2+\nu_\beta^2), -2\mu k\nu_\beta)$ for S (scaled),
+span a plane carried to the surface as its six $2\times2$ minors, the
+second compound of the propagator acting on them (Dunkin 1965). A
+layer is crossed in steps short enough that $\nu_\alpha s \le 2$ for the
+fastest-growing point of the batch, each step rescaled by its largest
+magnitude, a positive number. The surface minor of the two stress rows
+is the secular function: real, continuous in $c$, zero on a mode. The
+plane's precision is lost only in the components that decay, which is
+why the compound is propagated and not the two vectors (Haskell's
+products lose the S solution against the P one within a few
+wavelengths).
+
+- **Modes.** The roots are counted upward from $0.85$ times the least
+  Vs of the column (`clo=`) on relative steps of $0.005$ (`dc=`) and
+  refined by false position with a bisection every fourth step to a
+  relative width of $10^{-12}$. Mode $m$ is the $(m+1)$-th root below
+  the half space's Vs. Two roots closer than `dc` can be missed.
+- **No leaky modes.** Above the half space's Vs the wave radiates into
+  it and there is no root; the kernel gives none (`nan`, zero in a
+  tool's output, counted on stderr).
+- **Buried slow layers.** A layer slower than every layer above it
+  traps modes with almost no motion at the surface. They are roots,
+  and they are counted.
+- **Ellipticity.** At a root, the surface displacement of the null
+  vector of the shear-stress row is $(U, W) = (m_{02}, m_{12})$, of the
+  normal-stress row $(m_{03}, m_{13})$; they agree at a root, and the
+  first is used unless it vanishes against the second. $U/W$ is signed
+  (the vertical motion leads by a quarter cycle); $|U/W|$ is the H/V
+  ratio of the mode.
+- **Group velocity.** $d\omega/dk$ by the centred difference of
+  $k = \omega/c$ over $f(1 \mp 10^{-4})$, each side's root found next
+  to $c$.
+- **The H/V peak.** The frequency of the largest $|U/W|$ of the
+  fundamental mode on `ne` log-spaced frequencies, refined by a
+  parabola in $\log f$ through the log magnitudes of the three samples
+  about the largest, the grid's first step as the parabola's step (the
+  program's rule); the sample itself at an end of the grid.
+- **Batches.** Every function takes many columns at once (one row of
+  layer parameters per point), so the finite-difference columns of a
+  cell are solved together: column 0 by the scan, every other by the
+  root next to column 0's at the same frequency, bracketed within
+  2 per cent and widened twice, and by the scan where that fails.
+
+## 3. `rayleigh`
+
+Input: n1 = 3 (thickness m, Vp m/s, Vs m/s; Gardner density) or 4
+(and density kg/m^3), n2 = layers, the half space last; every further
+axis numbers columns. `kind=phase|group|ellipticity|hvpeak`, `mode=`,
+`fmin=`, `fmax=`, `nf=` (evenly spaced), `ne=` (hvpeak's grid). Output:
+frequency on axis 1 (one sample under hvpeak), the input's columns
+above. Refused: a layer with Vp at or below $2/\sqrt3$ Vs, density or
+Vs not positive, a finite layer without thickness (the column named).
+
+## 4. `jointvs`
+
+**The table.** float, n1 = 7: frequency Hz, value (m/s, Hz for an H/V
+peak), relative sigma, type (0 Rayleigh phase, 1 Rayleigh group, 2 H/V
+peak, 3 S refraction, 4 P refraction), mode, cell (its index in
+`cells=`, $-1$ for an array row), refractor depth m. It is the
+program's text table with the type and the cell coded; double
+precision keeps every frequency the text has (P2 found a single
+frequency rounded to single precision change the program's own
+prediction of a row, through disba's grid). **The cells**: n1 = 5
+(ix, iy, x m, y m, surface elevation m). **The start**: Vs m/s per
+layer.
+
+**The parametrization, objective and solver** are the program's
+(case study sect. 3): the layers `th=` and `ndeep=` of `thdeep=`, hung
+from each cell's surface and the last finite layer stretched to
+`zbottom=` under `hang=abs`; Gardner's density; the objective
+
+$$\Phi(m) = \|r(m)\|^2 + \beta_{\rm lat}\|L_{\rm lat} m\|^2 + \beta_{\rm ver}\|L_{\rm ver} m\|^2 + \sum \alpha_\kappa (\ln\kappa - \ln\kappa_0)^2,$$
+
+$r_i = (\ln d_i - \ln g_i(m))/\sigma_i$; the forward of each type as
+sect. 2 and the refraction datum the thickness-weighted mean Vs or Vp
+over the layer holding the depth and `refrpm=` layers either side (the
+last of them weighted as at most `thdeep=`); an array row the mean
+over the cells of each cell's prediction, its Jacobian the dense
+low-rank term $U$; Gauss-Newton with the step projected off active
+bounds, capped, halved and retried with Levenberg-Marquardt damping;
+the normal equations by conjugate gradients with the inverse cell
+blocks (of $J^TJ$, the smoothing, the pull and $U_c^TU_c$, floored) as
+the preconditioner, stopped at $\|r\| < 10^{-6}\|b\|$ as SciPy's `cg`
+stops; the ladder (`alt` or `grid`, from the smoothest rung down, warm
+started), the discrepancy pick and its refusals; the companion; the
+block-Jacobi and Hutchinson posteriors (Rademacher probes from
+`default_rng(11)`, the program's draws); the sensitivity, the column
+norm of the weighted Jacobian with the array rows. The matrices are
+never formed: the cell blocks of $J$, the graph Laplacian as index
+arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
+
+**Departures from the program**, each a choice of this spec:
+
+- the forward is the kernel of sect. 2, not disba. P1 measures the
+  difference. Where a prediction would be a leaky mode the program's
+  disba returns a number and the kernel none: in run5's model 77 of
+  the 2048 cells (3.8 per cent) predict a phase velocity at or above
+  their half space's Vs somewhere, so a full run of `jointvs` puts those
+  rows out of play where run5 fitted them (D3).
+- conjugate gradients only: the program's SuperLU path (`solver=splu`)
+  needs SciPy and run5 did not use it.
+- the start column is an input: the program's `fit_column` (the array
+  column of `invert_joint.py`, a Dix start and its own L-curve) is not
+  ported (D4).
+- the dense exact posterior and resolution diagonal of small systems
+  are not computed: the program computed them and wrote neither.
+- the outputs are cubes on (layer, x, y) and a prediction table in the
+  input's row order, in place of the npz and text files; the H/V gate
+  and the counts go to stderr. Each rung's model goes to `ckpt=`.
+- the invert_joint form of a refraction row (`refraction_vs` with the
+  depth in the frequency column) is not read: the table has a depth
+  column.
+- the cells go to worker processes in chunks in cell order, so a run
+  writes the same bytes at any count (J4).
+
+## 5. `refrhead`
+
+One gather (lag s on axis 1, both sides; offset m on axis 2), the
+fold per bin, and the program's fit (`c15_headwave.analyse`): the f-k
+window on apparent velocity (`c15_caldera.fk_window`, with its cosine
+tapers), one lag side, the band, the envelope of each bin scaled to
+unit peak in its own range, the linear-moveout stack $S(U, t_0)$ on
+the program's grid, the phase-only slant stack for $c$ and its half
+width, the intercept $t_{0,c}$ of the stack at $U = c$, the bootstrap
+errors (200 and 50 draws from `RandomState(seed)` in the program's
+order), the depth under a column by the intercept-time formula
+iterated to 1 m (`refractor_depth`), the shift gate and, with two half
+gathers, the split gate (the fixed-$c$ gates of the program).
+
+**Departures.** The band is the squared magnitude of the order-4
+Butterworth band applied in frequency, not SciPy's `sosfiltfilt`: the
+same response away from the trace's ends (H1), different transients
+at them. The envelope is the analytic signal by the trace's own
+transform, as SciPy's `hilbert`. Not ported: the gathers themselves
+(`c15_caldera.build_gathers`; `offgather` makes binned gathers and the
+in-line selection about a source is D5), the direct Rayleigh line and
+its crossover, the free-fit gates (the program's measurement handed on
+is the fixed-$c$ pair), the master-distance line across groups, and
+the figures.
+
+## 6. Verification
+
+Reference tests in `tests/tools/test_reference.py`, run by `make check`:
+
+- **K1** a Poisson half space: $c = 0.919402\,V_s$ at every frequency
+  (to $10^{-10}$ against the root of the Rayleigh function), group
+  equal to phase, $|U/W| = 0.68125$. **K2** a layer over a half space
+  tends to each one's Rayleigh velocity. **K3** mode 1 lies above
+  mode 0 and starts at a cutoff. **K4** the H/V peak of a soft layer on
+  a stiff half space within 15 per cent of $V_s/4h$. **K5** the tool:
+  each column as the kernel computes it alone, the units, the axes, the
+  refusals. **K6** disba (BSD-3-Clause, never imported by the tools) as
+  a black box on random columns of increasing Vs: phase velocity of
+  modes 0 and 1 within $10^{-5}$, ellipticity within $10^{-4}$; skipped
+  where disba is not importable.
+- **J1** the normal operator against the dense matrix, its diagonal
+  and blocks; the conjugate gradients; the block-Jacobi posterior
+  against the dense block inverse; Hutchinson with 4000 probes within
+  10 per cent of the exact diagonal. **J2** the discrepancy pick and the
+  flat scan. **J3** a planted column (three layers over a half space;
+  twelve noise-free phase velocities, an H/V peak, a P refraction)
+  recovered within 2 per cent in the upper three layers by the tool.
+  **J4** four cells of the same planted column: the same bytes on one
+  and two workers, and the planted column in each. **J5** the refusals.
+- **H1** the band's gain at its centre and edges. **H2** the envelope
+  of a cosine. **H3** the f-k window. **H4** the depth formula, the
+  time average, and no depth under a fast overburden. **H5** a head
+  wave under a slow surface wave and noise, through the tool: $c$
+  within a tenth of the slant stack's half width, the line within
+  0.03 s of the arrival, the gates, the depth, the stack. **H6** the
+  split gate on two halves.
+
+Parity with the programs, `tests/tools/parity_joint_vs.py` (outside
+`make check`: the programs are not in this repository), on the 16 cells
+of run5's vector with ix 58 to 61 and iy 109 to 112 (every cell with an
+H/V peak, four with first-mode rows; 158 rows with the array's eight),
+at run5's picked weights (30, 10) and run3's parameter file:
+
+| | what | result |
+|---|---|---|
+| P1 | the kernel at the program's solution, row by row | phase rows within 7.5e-7; H/V peaks within 1.5e-4 |
+| P2 | disba inside `jointvs`: the solver, the smoothing, the posterior | Vs within 3.3e-12, block-Jacobi 9.4e-12, Hutchinson 8.9e-10, sensitivity 1.8e-10; the ladder of 1, 10, 100 picks as the program does on every scan, Vs within 4.8e-12 |
+| P3 | `jointvs` end to end | rms 0.343241 against 0.343624; Vs within 1.3e-3 (median 1.6e-4), Vp/Vs within 9.0e-4; block-Jacobi sd within 2.5e-3; Hutchinson sd within 11 and sensitivity within 8 per cent |
+| P4 | `refrhead` against `analyse` on three synthetic gathers (P at 4430 and 3600 m/s, S at 2500 m/s, under a slow wave and noise) | $c$, its half width, $t_{0,c}$, $U$ and $t_0$ identical; the bootstrap errors of the same size, every one below a step of its grid (10 m/s, 0.025 s) |
+| P5 | `jointvs` end to end on the ladder of 1, 10, 100 (warm started, from the smoothest rung) | the same pick on every scan (10, 10); rms 0.349 against the program's 0.397, Vs within 7.4 per cent (median 0.4) |
+
+P5 is the ladder's path, not the kernel's precision: on the first rung
+(100, 100) the program stopped after six iterations by the rule of
+0.2 per cent and `jointvs` after seven, and the warm start carried the
+difference down the ladder, to a lower misfit at the same weights.
+With the program's forward inside (P2) the ladder is reproduced to
+$10^{-12}$, so a stopping rule that a forward difference of $10^{-4}$
+can move is the program's own sensitivity, which the path gate of the
+case study exists to measure (D6).
+
+P3's difference is the forward: at one model the kernel and disba
+differ by up to 1.5e-4 in an H/V peak (a parabola through an
+ellipticity disba computes to about $10^{-5}$), and the Gauss-Newton
+path carries that; the sensitivity and the Hutchinson estimate, which
+are finite differences and random probes of the same Jacobian, move
+most where the data say least. P2's companion differs by 8.5e-4: it starts at the pick
+and takes Levenberg-Marquardt retries on a weakly smoothed rung, where
+$10^{-12}$ is enough to change an accepted step.
+
+Not run here: the full run5 on Wendian (`jointvs` against
+`c17_run5.npz`, its 2048 cells and the ladder), which the Kilauea flow
+`vs_inversion` sets up.
+
+## 7. Provenance
+
+The programs are the maintainer's, read in full (audit rule 4 of
+`docs/design/cwp-cteam-audit.md`); `PROVENANCE.md` has the entry. The
+kernel was written from the papers of sect. 8 and holds disba to
+nothing but its outputs: no disba source was read, and none is in the
+tree (ADR 0001 of `gabbro-inversion`, decision 3: "a clean-room
+Rayleigh dispersion and ellipticity kernel from the published
+methods, tested against disba as a black box").
+
+## 8. Papers
+
+- Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd
+  edition: University Science Books.
+- Dunkin, J. W., 1965, Computation of modal solutions in layered,
+  elastic media at high frequencies: BSSA, 55, 335-358.
+- Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974,
+  Formation velocity and density: Geophysics, 39, 770-780.
+- Hansen, P. C., 1992, Analysis of discrete ill-posed problems by means
+  of the L-curve: SIAM Review, 34, 561-580.
+- Haskell, N. A., 1953, The dispersion of surface waves on multilayered
+  media: BSSA, 43, 17-34.
+- Hestenes, M. R., and Stiefel, E., 1952, Methods of conjugate
+  gradients for solving linear systems: J. Res. NBS, 49, 409-436.
+- Hutchinson, M. F., 1990, A stochastic estimator of the trace of the
+  influence matrix for Laplacian smoothing splines: Communications in
+  Statistics, Simulation and Computation, 19, 433-450.
+- Marquardt, D. W., 1963, An algorithm for least-squares estimation of
+  nonlinear parameters: J. SIAM, 11, 431-441.
+- Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion
+  curves of surface waves on multi-channel record: SEG Expanded
+  Abstracts, 1377-1380.
+- Telford, W. M., Geldart, L. P., and Sheriff, R. E., 1990, Applied
+  Geophysics, 2nd edition: Cambridge University Press.
+- Thomson, W. T., 1950, Transmission of elastic waves through a
+  stratified solid medium: J. Appl. Phys., 21, 89-93.
+
+## 9. Decisions to rule
+
+- **D1, placement.** The core now, as `raytomo` is, and
+  `gabbro-inversion` when it has a build and the seam can reach it
+  (sect. 1). Or the sibling first, with the core change to
+  `gbcli_exec_python` and a pin bump.
+- **D2, disba as an engine.** The kernel is slower than disba per
+  column (about 0.08 s for 24 frequencies against 1 to 2 ms), and
+  faster per finite-difference Jacobian, whose 45 columns it solves
+  together (about 0.1 s). A run of the size of run5 is a Wendian job
+  either way. An `engine=disba` option would need disba declared a
+  dependency, which ADR 0001 of `gabbro-inversion` leaves to its own
+  ADR; this spec adds none.
+- **D3, leaky predictions.** The kernel gives no value where the
+  program's disba gave a leaky one (77 cells of run5). Keep the
+  physical rule, or have the inversion pull such a cell's half space
+  up (a bound tied to the column's fastest layer, say).
+- **D4, the start column.** An input here; `fit_column` could follow
+  as a single-column mode, or the single-column ladder already in
+  `jointvs` (no `cells=`) can make one.
+- **D5, the gathers of `refrhead`.** `offgather` bins every pair; the
+  in-line selection about a persistent source (azimuth tolerance,
+  master distance from the source, even and odd halves) is the
+  program's `select_pairs` and `build_gathers`, a tool of its own.
+- **D6, the stopping rule on the ladder.** P5 shows a warm-started
+  ladder moved by a stop one iteration later. A fixed iteration count
+  per rung is what the case study's fault 4 removed; a rung run to
+  `tolcost=` and then one more uncapped iteration, or the path gate
+  run on every full inversion, would make the pick's misfit a
+  property of the weights rather than of the path.

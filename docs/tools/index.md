@@ -65,6 +65,7 @@
 | [gbpwd](pwd.md) | Plane-wave destruction: the residual a local plane wave cannot leave. |
 | [gbpwsmooth](pwsmooth.md) | Triangle smoothing along the local dip. |
 | [gbquantile](quantile.md) | Percentiles of the whole input, one value per request. |
+| [gbrayleigh](rayleigh.md) | Rayleigh-wave phase and group velocity, ellipticity and the H/V peak of layered columns. |
 | [gbraytomo](raytomo.md) | Straight-ray phase-velocity tomography on a grid, one inversion per frequency. |
 | [gbrecovery](recovery.md) | The anomaly of a recovered field in disks against a ring, and the share of the true anomaly it holds. |
 | [gbresamp](resamp.md) | Resample axis 1 onto a new grid by linear interpolation. |

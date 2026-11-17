@@ -73,6 +73,7 @@ int gb_tool_put        (int argc, char **argv);
 int gb_tool_pwd        (int argc, char **argv);
 int gb_tool_pwsmooth   (int argc, char **argv);
 int gb_tool_quantile   (int argc, char **argv);
+int gb_tool_rayleigh   (int argc, char **argv);
 int gb_tool_raytomo    (int argc, char **argv);
 int gb_tool_recovery   (int argc, char **argv);
 int gb_tool_resamp     (int argc, char **argv);

@@ -7747,6 +7747,141 @@ def test_recovery(build, work):
           p.returncode != 0 and 'covers axis 3' in p.stderr, p.stderr)
 
 
+## ---- rayleigh: the Rayleigh kernel (docs/specs/joint-vs-v1.md sect. 6) ---
+## analytic cases first, then disba as a black box when it is importable.
+
+def surfwave_module():
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import surfwave as sw                    # noqa: E402
+    return sw
+
+
+def rayleigh_halfspace(kap):
+    '''the Rayleigh velocity over Vs of a half space of Vp/Vs kap, and its
+    ellipticity |U/W|, from the Rayleigh function (no propagator)'''
+    def g(x):
+        return (2.0 - x) ** 2 - 4.0 * np.sqrt(1.0 - x / kap ** 2) * np.sqrt(1.0 - x)
+    lo, hi = 0.5, 0.99999
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if np.sign(g(mid)) == np.sign(g(lo)) else (lo, mid)
+    x  = 0.5 * (lo + hi)
+    na = np.sqrt(1.0 - x / kap ** 2)
+    nb = np.sqrt(1.0 - x)
+    ## the free-surface combination of the decaying P and S solutions
+    return np.sqrt(x), abs((1.0 + nb * nb - 2.0 * na * nb) / (na * (nb * nb - 1.0)))
+
+
+def test_rayleigh(build, work):
+    sw = surfwave_module()
+    ## K1: a uniform half space, Vp/Vs sqrt(3): c = 0.919402 Vs at every
+    ## frequency, the group velocity equal to it, H/V 0.6812
+    xi, hv = rayleigh_halfspace(np.sqrt(3.0))
+    f  = np.array([0.1, 0.5, 2.0, 8.0])
+    th, vp, vs, rho = [1.0], [2.0 * np.sqrt(3.0)], [2.0], [2.5]
+    c  = sw.phase_velocity(f, th, vp, vs, rho)
+    check('rayleigh K1 the Rayleigh velocity of a Poisson half space, 0.919402 Vs',
+          np.allclose(c, 2.0 * xi, rtol=1e-10) and abs(xi - np.sqrt(2.0 - 2.0 / np.sqrt(3.0))) < 1e-12,
+          f'{c} against {2.0 * xi}')
+    u  = sw.group_velocity(f, th, vp, vs, rho)
+    check('rayleigh K1 no dispersion: group equals phase', np.allclose(u, c, rtol=1e-7), f'{u - c}')
+    e  = sw.ellipticity(f, th, vp, vs, rho)
+    check('rayleigh K1 the ellipticity of a Poisson half space, 0.6812',
+          np.allclose(np.abs(e), hv, rtol=1e-8) and abs(hv - 0.6812) < 1e-4, f'{e} against {hv}')
+    ## K2: a layer over a half space tends to the layer's Rayleigh velocity
+    ## at high frequency and to the half space's at low frequency
+    th, vs = [0.2, 1.0], [0.5, 2.0]
+    vp = [1.8 * v for v in vs]
+    rho = list(sw.gardner(vp))
+    xr, _ = rayleigh_halfspace(1.8)
+    clo = sw.phase_velocity([0.005], th, vp, vs, rho)[0]
+    chi = sw.phase_velocity([60.0], th, vp, vs, rho)[0]
+    check('rayleigh K2 the low-frequency limit is the half space\'s Rayleigh velocity',
+          abs(clo / (xr * 2.0) - 1) < 2e-3, f'{clo} against {xr * 2.0}')
+    check('rayleigh K2 the high-frequency limit is the layer\'s Rayleigh velocity',
+          abs(chi / (xr * 0.5) - 1) < 1e-6, f'{chi} against {xr * 0.5}')
+    ## K3: the higher mode lies above the fundamental and starts at a cutoff
+    c0 = sw.phase_velocity(np.linspace(0.5, 4, 8), th, vp, vs, rho, mode=0)
+    c1 = sw.phase_velocity(np.linspace(0.5, 4, 8), th, vp, vs, rho, mode=1)
+    ok = np.isfinite(c1)
+    check('rayleigh K3 mode 1 above mode 0, absent below its cutoff and present above it',
+          ok.any() and (~ok).any() and np.all(c1[ok] > c0[ok]) and np.all(np.diff(ok.astype(int)) >= 0), f'{c0} {c1}')
+    ## K4: the H/V peak of a soft layer on a stiff half space sits near the
+    ## quarter-wavelength frequency Vs / 4h (Nakamura's rule of thumb)
+    th, vs = [0.05, 1.0], [0.2, 1.5]
+    vp = [2.0 * v for v in vs]
+    pk = sw.hv_peak(th, vp, vs, sw.gardner(vp), 0.3, 3.0, 48)
+    check('rayleigh K4 the H/V peak within 15 per cent of Vs / 4h for a contrast of 7.5',
+          abs(pk / 1.0 - 1) < 0.15, f'{pk} Hz against 1.0')
+    ## K5: the tool: units, axes, every column alone, the hvpeak trace
+    model = np.zeros((2, 2, 4))
+    model[0] = [[200, 900, 500, 1900], [0, 3600, 2000, 2400]]
+    model[1] = [[400, 1100, 600, 2000], [0, 4000, 2200, 2500]]
+    mp = work / 'ray_model.rsf'
+    write_input(mp, model.astype('=f4'), [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(2, 1, 0, 'layer', None),
+                                          rsf.Axis(2, 1, 0, 'column', None)])
+    op = work / 'ray_c.rsf'
+    p  = run(build, 'rayleigh', 'fmin=0.5', 'fmax=3', 'nf=6', mp, out=op)
+    check('rayleigh K5 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        got = read_output(op).reshape(2, 6)
+        f   = np.linspace(0.5, 3, 6)
+        ref = np.array([1e3 * sw.phase_velocity(f, m[:, 0] * 1e-3, m[:, 1] * 1e-3, m[:, 2] * 1e-3, m[:, 3] * 1e-3)
+                        for m in model])
+        h   = rsf.RsfFile(op)
+        check('rayleigh K5 each column as the kernel computes it alone, in m/s, frequency on axis 1',
+              np.allclose(got, ref, rtol=1e-6) and h.axes[0].unit == 'Hz' and h.axes[1].n == 2, f'{got} {ref}')
+    pp = work / 'ray_pk.rsf'
+    p  = run(build, 'rayleigh', 'kind=hvpeak', 'fmin=0.3', 'fmax=3', 'ne=24', mp, out=pp)
+    if p.returncode == 0:
+        got = read_output(pp).ravel()
+        ref = [sw.hv_peak(m[:, 0] * 1e-3, m[:, 1] * 1e-3, m[:, 2] * 1e-3, m[:, 3] * 1e-3, 0.3, 3.0, 24) for m in model]
+        check('rayleigh K5 kind=hvpeak one peak per column, Hz', np.allclose(got, ref, rtol=1e-6), f'{got} {ref}')
+    else:
+        check('rayleigh K5 kind=hvpeak runs', False, p.stderr)
+    bad = model.copy()
+    bad[0, 0, 1] = 500.0
+    bp  = work / 'ray_bad.rsf'
+    write_input(bp, bad.astype('=f4'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(2, 1, 0, None, None),
+                                        rsf.Axis(2, 1, 0, None, None)])
+    p = run(build, 'rayleigh', 'fmin=1', 'fmax=1', 'nf=1', bp, out=work / 'ray_bad_out.rsf')
+    check('rayleigh K5 refuses Vp at or below 2/sqrt(3) Vs, naming the column',
+          p.returncode != 0 and 'column 0' in p.stderr, p.stderr)
+    ## K6: disba (BSD-3-Clause) as a black box, never imported by the tool:
+    ## velocity increasing with depth, the cases the kernels agree on
+    try:
+        from disba import PhaseDispersion, Ellipticity                  # noqa: E402
+    except ImportError:
+        skip('rayleigh K6 against disba', 'disba is not importable')
+        return
+    rng = np.random.default_rng(20261116)
+    fq  = np.exp(np.linspace(np.log(0.2), np.log(3.0), 16))
+    worst = dict(c0=0.0, c1=0.0, e=0.0)
+    for _ in range(12):
+        nl  = int(rng.integers(3, 7))
+        vs  = np.sort(rng.uniform(0.3, 3.5, nl))
+        th  = np.r_[rng.uniform(0.05, 1.2, nl - 1), 1.0]
+        vp  = vs * rng.uniform(1.6, 2.1, nl)
+        rho = sw.gardner(vp)
+        for mode in (0, 1):
+            c   = sw.phase_velocity(fq, th, vp, vs, rho, mode=mode)
+            r   = PhaseDispersion(th, vp, vs, rho)(np.sort(1 / fq), mode=mode, wave='rayleigh')
+            ref = dict(zip(np.round(1 / r.period, 9), r.velocity))
+            cd  = np.array([ref.get(np.round(q, 9), np.nan) for q in fq])
+            both = np.isfinite(c) & np.isfinite(cd)
+            if both.any():
+                worst['c%d' % mode] = max(worst['c%d' % mode], np.abs(c[both] / cd[both] - 1).max())
+        e   = np.abs(sw.ellipticity(fq, th, vp, vs, rho))
+        r   = Ellipticity(th, vp, vs, rho)(np.sort(1 / fq))
+        ref = dict(zip(np.round(1 / r.period, 9), np.abs(r.ellipticity)))
+        ed  = np.array([ref.get(np.round(q, 9), np.nan) for q in fq])
+        both = np.isfinite(e) & np.isfinite(ed)
+        worst['e'] = max(worst['e'], np.abs(e[both] / ed[both] - 1).max())
+    check('rayleigh K6 phase velocity of modes 0 and 1 within 1e-5 of disba',
+          worst['c0'] < 1e-5 and worst['c1'] < 1e-5, f'{worst}')
+    check('rayleigh K6 ellipticity within 1e-4 of disba', worst['e'] < 1e-4, f'{worst}')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -7829,6 +7964,7 @@ def main():
         test_velbody(build, work)
         test_elevslice(build, work)
         test_recovery(build, work)
+        test_rayleigh(build, work)
         test_detrend(build, work)
         test_threads(build, work)
         test_offgather(build, work)

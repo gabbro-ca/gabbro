@@ -200,6 +200,7 @@ PYTHON_SEAM = {
     'hypoloc':  'passive.hypoloc',
     'in':       'io.info',
     'pickdisp': 'passive.pickdisp',
+    'rayleigh': 'passive.rayleigh',
     'raytomo':  'passive.raytomo',
     'wiggle':   'plot.cli',
 }

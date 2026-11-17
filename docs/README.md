@@ -1,6 +1,7 @@
 # What to read, and what to skip
 
 Updated 2026-11-15 14:07 MST
+Updated 2026-11-16 20:55 MST
 
 The tree holds 269 Markdown files, this map included, in three piles: the pages a user
 Updated 2026-11-16 20:32 MST
@@ -46,6 +47,8 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 74 |
 | the specifications: the contract each format and interface is held to | [specs/](specs/) | 13 |
 | the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 73 |
+| the specifications: the contract each format and interface is held to | [specs/](specs/) | 11 |
+| the architecture decision records, one decision each, and a backfill note | [adr/](adr/) | 72 |
 | the flow engine's test tour | [tests/flow/](../tests/flow/README.md) | 1 |
 | the vendored fft's own README and licence | [third_party/pocketfft/](../third_party/pocketfft/README.md) | 2 |
 

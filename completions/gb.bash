@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile raytomo recovery resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody wavelet wiggle window winselect zerocross"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix eikonal elevslice envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave mask math membrane mutter nmo noise noisecorr noisesrc offgather pad pairasym pickdisp pickheatmap pickpanel psd put pwd pwsmooth quantile rayleigh raytomo recovery resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan velbody wavelet wiggle window winselect zerocross"
 
 _gb_params() {
     case "$1" in
@@ -77,6 +77,7 @@ _gb_params() {
     pwd) echo "p= dip=" ;;
     pwsmooth) echo "rect= p= dip=" ;;
     quantile) echo "pct= abs=" ;;
+    rayleigh) echo "kind= fmin= fmax= nf= ne= mode= dc= clo= garda= gardb=" ;;
     raytomo) echo "pairs= nx= ny= dx= dy= ox= oy= vref= reg= rdamp= epsmode= corner= epsmin= epsmax= neps= ndamp= niter= tol= minrays= vmin= vmax= slowout= hitsout= resout= epsout= lcurveout=" ;;
     recovery) echo "ref= rec0= ref0= xz= yz= rz= xr= yr= r1= r2= amin=" ;;
     resamp) echo "d1= o1= n1=" ;;
@@ -133,6 +134,7 @@ _gb_choices() {
     pickheatmap:kernel) echo "kernel=j0 kernel=dj1 kernel=j1" ;;
     pickpanel:method) echo "method=guided method=ridge" ;;
     psd:taper) echo "taper=hann taper=none" ;;
+    rayleigh:kind) echo "kind=phase kind=group kind=ellipticity kind=hvpeak" ;;
     raytomo:reg) echo "reg=laplacian reg=diff" ;;
     raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;
     raytomo:corner) echo "corner=triangle corner=curvature" ;;
@@ -233,6 +235,7 @@ complete -o nospace -o filenames -F _gb_complete gbput
 complete -o nospace -o filenames -F _gb_complete gbpwd
 complete -o nospace -o filenames -F _gb_complete gbpwsmooth
 complete -o nospace -o filenames -F _gb_complete gbquantile
+complete -o nospace -o filenames -F _gb_complete gbrayleigh
 complete -o nospace -o filenames -F _gb_complete gbraytomo
 complete -o nospace -o filenames -F _gb_complete gbrecovery
 complete -o nospace -o filenames -F _gb_complete gbresamp
