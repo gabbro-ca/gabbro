@@ -1,8 +1,8 @@
 # The data vector of the joint inversion: spec, v1
 
-Updated 2026-11-17 15:04 MST
+Updated 2026-11-17 16:29 MST
 
-Status: proposed; written on the maintainer's instruction of
+Status: accepted 2026-11-17 16:29 MST, D1 to D7 ruled (sect. 8); written on the maintainer's instruction of
 2026-11-17 to make the Kilauea project rerun end to end in gabbro
 (`Kilauea_ambient/paper/science_2027/RERUN_MAP.md` sect. 4, item 1).
 One tool, `datavec`: the agreement of the eikonal and the
@@ -19,6 +19,11 @@ method and the maintainer's decisions of 2026-10-07; this spec is the
 contract.
 
 ## 1. One tool, and where it lands
+
+The tool is general: it knows nothing of Kilauea, calderas or
+section lines. Every choice the Kilauea runs made is a parameter
+(sect. 5) or an input the flow that calls it supplies (sect. 2), so
+another array's vector is another parameter set and other masks.
 
 - **`datavec`**: eikonal maps, tomography maps, station positions,
   H/V site peaks, a DEM and the array-scale rows in; the jointvs table
@@ -50,13 +55,13 @@ layout; `raytomo` is run on the same grid, as c12 was).
 | `eikhits=` | sources per cell | `hitsout=` |
 | `tomo=` | path-tomography phase velocity, m/s; non-positive where the cell is not covered | `gbraytomo` (c12) |
 | `checker=` | the checkerboard recovery of the cell on the same pairs, recovered over true | c12 gate a (`c12_cell_flags`) |
-| `holes=` | int map n1 = x, n2 = y: 1 where a cell without a station may enter | c12's caldera rectangle, 2600 m by 2400 m about the source |
+| `holes=` | int map n1 = x, n2 = y: 1 where a cell without a station may enter on the tomography alone; optional, none by default | the Kilauea flow writes c12's rectangle, 2600 m by 2400 m about the caldera source, with `spike` and `math` from par-file values (D3) |
 | `recs=` | stations: n1 = 3 (x m, y m, elevation m) in the grid's frame | `DELIVERABLES/geom_km.rsf`, `elev.rsf` |
 | `hv=` | per station: n1 = 2 (site peak Hz, nan where none; set: 1 inside the reference set, 0 outside) | c14 (`c14_hvsr_stations.txt`: `flag` site, not `decoupled`, `in_1099`) |
 | `dem=` | surface elevation m, n1 = x, n2 = y in the grid's frame, any spacing | `DEM_merged` resampled to 25 m (`dem25.rsf`) |
 | `array=` | rows in jointvs's form (n1 = 7, cell $-1$), appended as they are | c13 fjdisp fundamental (7 rows), c15 all-pair P refraction (1 row) |
-| `mode1=` | first-mode rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, line) | c23 run4 table, the rows tagged `line A` or `B` |
-| `lines=` | int n1 = 3 (line, ix, iy), n2 = cells on the lines | `c22_tdbayes/out/section/lines.json` |
+| `mode1=` | grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group), each row's error scaled by its group's size | c23 run4 table, the first-mode rows tagged `line A` or `B` |
+| `lines=` | int n1 = 3 (group, ix, iy), n2 = the cells of each group | the section lines of `c22_tdbayes/out/section/lines.json` |
 
 `hv=` and `recs=` are in the same station order; the programs matched
 c11, c12 and c14 by position within 10 m and every station matched
@@ -105,9 +110,10 @@ $\sigma_t$.
 
 **The array rows**: `array=` in its order, its P refraction rows
 (type 4) at error `psig=` when it is given; then `mode1=`, each row
-at error `m1sig=` $\times\sqrt{N_\ell}$, $N_\ell$ the cells of its line
-in `lines=`. A first-mode row of a cell not on its line is refused,
-as the program refused it.
+at error `m1sig=` $\times\sqrt{N_\ell}$, $N_\ell$ the cells of its group
+in `lines=` (at Kilauea a group is a section line, and the scaling
+keeps one line's rows from outweighing the cells' own). A row of a
+cell not in its group is refused, as the program refused it.
 
 **The cells.** One per occupied cell of the grid (a station falls in
 cell $\lfloor (x - o_x)/d_x \rfloor$, $\lfloor (y - o_y)/d_y \rfloor$),
@@ -224,41 +230,36 @@ the carried error and run5's rules are the maintainer's decisions of
 2026-10-07 and 2026-10-12, recorded in the note and in the run5
 registration (`REV3`, sect. 3.20); no paper is ported.
 
-## 8. Decisions to rule
+## 8. Decisions, ruled 2026-11-17 16:29 MST
 
-- **D1, the name.** `datavec`, after what it writes; `agree`, after
-  the rule it applies, is the other candidate.
-- **D2, one tool or two.** The agreement (c16) and the freeze (run5)
-  as one tool with run5's rules as parameters (this spec), or two:
-  `datavec` writing run3's vector and a `vecrules` tool editing any
-  jointvs table by rules 1 to 6, which would also serve the D4
-  variants of `REV3/r3_variants` (table edits that have no tool).
-- **D3, the hole region.** c12's caldera rectangle (2600 m by 2400 m
-  centred on the source at $-411$, 1658 m) is a parameter of the
-  program, not a measured outline. Keep it as the `holes=` map the
-  flow writes from those numbers, or derive it from the collapse mask
-  of `DEM_merged` (`kilauea_collapse_mask.tif`), which would change
-  which cells enter.
-- **D4, the two phase rows at 0.45 and 0.50 Hz.** run5 keeps the
-  eikonal row there at the error the withheld tomography decided
-  (rule 3 with rule 4 off at those bands); the spec reproduces that
-  through `tomodrop=`. The note of 2026-10-07 flags 0.50 Hz, where
-  c12's band error of 0.31 admits 89 per cent of the stations against
-  52 to 61 elsewhere: a rerun can keep run5's rule or tighten it
-  (a cap on $\sigma_t$, say).
-- **D5, the checkerboard.** The hole cells need c12's checker recovery,
-  which `raytomo` does not write. A checkerboard mode of `raytomo`
-  (the 10 per cent, 1.5 km checkers on the real pairs, as c12 ran
-  them), or the flow builds the checker model with `math`, forwards
-  it with `raytomo`'s ray paths and reads the recovery with
-  `recovery`.
-- **D6, the H/V input.** `hv=` takes the site peak already chosen; the
-  c14 rules that choose it (response correction, the low-wind third,
-  the coupling flag, the reference set of the Seismica supplement) are
-  the next tool in the order of `RERUN_MAP.md`, or a step of the
-  published Kilauea flow outside gabbro.
-- **D7, the first-mode rows.** `mode1=` takes c23's rows as given; the
-  f-k mode separation that makes them (`sffkpolydipfilter` in the
-  prototype, unread under the clean room) needs its own spec from the
-  method description and the literature before a gabbro rerun can
-  produce them.
+- **D1, the name: `datavec`.**
+- **D2, one tool.** The agreement and the freeze rules in one tool,
+  run5's rules as parameters (sect. 1). The table edits of
+  `REV3/r3_variants` stay a later question.
+- **D3, the hole region: an input, not a rule.** The tool is general
+  (sect. 1), so it takes `holes=` as any mask on the grid and has no
+  notion of a caldera. The Kilauea flow writes c12's rectangle
+  (2600 m by 2400 m centred on the source at $-411$, 1658 m) from
+  par-file values with `spike` and `math`, which reproduces run5's
+  2126 cells; the collapse mask of `DEM_merged` is a variant the flow
+  can supply for a sensitivity test, not a default.
+- **D4, keep run5's rule** at 0.45 and 0.50 Hz: the eikonal row at the
+  error the withheld tomography decided, through `tomodrop=`.
+- **D5, `raytomo` gains a forward mode.** A `model=` input that
+  forwards a slowness map along the pairs' straight rays and writes
+  synthetic curves in the form `raytomo` reads. The flow builds c12's
+  checkers (10 per cent, 1.5 km) with `math`, forwards them with
+  `raytomo model=`, inverts the synthetic curves with `raytomo`, and
+  reads the recovery with `recovery`; that recovery is `checker=`.
+  The forward mode is an amendment of `raytomo`'s spec, written with
+  `RERUN_MAP.md` sect. 4 item 2 (`raytomo` on traveltimes).
+- **D6, the H/V rules are a gabbro tool.** The maintainer's ruling of
+  2026-11-17 that the published Kilauea work shows gabbro work only
+  puts the c14 rules (response correction, the low-wind selection,
+  the coupling flag, the reference set) in a tool of their own beside
+  `hvsr`, which writes `hv=`; its spec follows this one.
+- **D7, the first-mode rows come from a gabbro tool.** By the same
+  ruling, the f-k mode separation that makes `mode1=` is a gabbro
+  tool, specified from the method description and the literature
+  (the prototype's `sffkpolydipfilter` stays unread under the clean
+  room); until it exists `mode1=` takes c23's rows as given.
