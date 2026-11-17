@@ -3263,6 +3263,177 @@ static const char *const refs_pickdisp[] = {
     "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x.",
 };
 
+static const gb_param params_pickheatmap[] = {
+    { "pairs",    "string", NULL,
+      "the pair table: float, n1 = 6 (master, receiver, master x, "
+      "y, receiver x, y in metres) or n1 = 3 (i2, i3, separation in "
+      "km, the program's pairs=), n2 = the dots' pairs; must be "
+      "given", NULL },
+    { "curves",   "string", NULL,
+      "the diagonal-offset curves the reference is seeded from, as "
+      "the maintainer's Mbessel_disp.c writes out=: complex (f in "
+      "Hz, c in m/s), n1 = the dots' branches, n2 = offsets, n3 = "
+      "pairs; this or ref= must be given", NULL },
+    { "ref",      "string", NULL,
+      "a reference curve: float, frequency on axis 1; n2 = 1 the "
+      "curve, n2 = 3 its third row, n2 >= 4 its third and fourth "
+      "rows (an HVSR envelope's median and 95th percentile) blended "
+      "by p95wt=; m/s, or km/s when its largest value is below 50, "
+      "which stderr says", NULL },
+    { "recs",     "string", NULL,
+      "station coordinates for pairout= when pairs= has n1 = 3: "
+      "float, n1 = 2 (x, y in metres), n2 = stations", NULL },
+    { "fmin",     "float",  NULL,
+      "the first pick frequency, Hz; must be given", NULL },
+    { "fmax",     "float",  NULL,
+      "the last pick frequency, Hz; must be given", NULL },
+    { "nf",       "int",    "40",
+      "the pick frequencies, fmin= to fmax= evenly; at least 2", NULL },
+    { "cmin",     "float",  "200",
+      "the slowest velocity of the map, m/s", NULL },
+    { "cmax",     "float",  "5000",
+      "the fastest velocity of the map, m/s", NULL },
+    { "nc",       "int",    "400",
+      "the velocities of the map, cmin= to cmax= evenly; at least 2", NULL },
+    { "fwidth",   "float",  "3",
+      "the kernel's half-width in frequency, times the distance to "
+      "the nearest dot of its branch (0.05 Hz for a branch's only "
+      "dot)", NULL },
+    { "cheight",  "float",  "1.2",
+      "the kernel's half-height in velocity, times the program's "
+      "estimate of the spacing to the neighbouring branches (spec "
+      "D6)", NULL },
+    { "vmin",     "float",  "100",
+      "dots slower than this are dropped and no pick is slower, "
+      "m/s; positive", NULL },
+    { "vmax",     "float",  "5000",
+      "dots faster than this are dropped and no pick is faster, m/s", NULL },
+    { "priorup",  "float",  "0.15 with curves=, 2 with ref=",
+      "the prior's width above the reference, a fraction of it; "
+      "zero here or in priordn= turns the prior off", NULL },
+    { "priordn",  "float",  "0.5 with curves=, 1 with ref=",
+      "the prior's width below the reference, a fraction of it", NULL },
+    { "hwup",     "float",  "300 with curves=, 800 with ref=",
+      "the window above the prediction, m/s", NULL },
+    { "hwdn",     "float",  "2000 with curves=, 300 with ref=",
+      "the window below the prediction, m/s", NULL },
+    { "slopetol", "float",  "25 with curves=, 0 with ref=",
+      "a pick more than this above the last pick is skipped, m/s", NULL },
+    { "refwt",    "float",  "0.8",
+      "after the first pick, the prediction is this times the "
+      "reference plus the rest times the last pick", NULL },
+    { "reflo",    "float",  "100",
+      "no pick is taken below this, m/s; with curves= the reference "
+      "is clamped to it too", NULL },
+    { "refhi",    "float",  "5000",
+      "with curves=, and between passes, the reference is clamped "
+      "to this, m/s", NULL },
+    { "p95wt",    "float",  "0.92",
+      "ref= with n2 >= 4: the fourth row's weight at fmin=, falling "
+      "linearly to zero at fmax=", NULL },
+    { "niter",    "int",    "1",
+      "passes; between two, the reference becomes the 75th "
+      "percentile of the picks, smoothed and clamped", NULL },
+    { "pick",     "enum",   "max",
+      "max takes the window's maximum, refined by a parabola (the "
+      "program's pick_mode=0); draw draws a velocity in proportion "
+      "to the map above its floor, jittered inside the cell "
+      "(pick_mode=1)", "max,draw" },
+    { "ireal",    "int",    "0",
+      "under pick=draw, the realization: change it to draw an "
+      "ensemble", NULL },
+    { "seed",     "int",    "42",
+      "under pick=draw, the base of every pair's stream", NULL },
+    { "spacing",  "enum",   "program",
+      "the branch spacing the kernel height scales: program, the "
+      "program's f r / b and f r / (b + 2), which reproduces its "
+      "picks; zeros, the neighbouring branches' velocities 2 pi f r "
+      "/ z from the zeros of kernel= (spec D6)", "program,zeros" },
+    { "kernel",   "enum",   "j0",
+      "under spacing=zeros, whose zeros the branches are: j0 for "
+      "ZZ, dj1 (J0 - J2) for RR and TT, j1 for ZR and RZ, as the "
+      "program that made the dots matched them; when not given, the "
+      "dots' own kernel= key decides, as Mbessel_disp.c writes it, "
+      "and j0 without one", "j0,dj1,j1" },
+    { "pairout",  "string", NULL,
+      "where to write the pair table: float, n1 = 6 (master, "
+      "receiver, master x, y, receiver x, y in metres), n2 = pairs; "
+      "with a three-row pairs= the master is i3, as the dots' "
+      "correlation had it", NULL },
+    { "qout",     "string", NULL,
+      "where to write each pick's ridge dominance on the map "
+      "without the prior, in [0, 1], zero where there is no pick: "
+      "the picks' layout", NULL },
+    { "refout",   "string", NULL,
+      "where to write the reference curve of the last pass: float, "
+      "n1 = nf, m/s", NULL },
+};
+static const char desc_pickheatmap[] =
+    "The heatmap picker of the 2023 Kilauea chain\n"
+    "(docs/specs/crossing-heatmap-v1.md), ported from the maintainer's\n"
+    "Mheatmap_dispersion.c. The input is the dots of zero-crossing\n"
+    "picking: per pair, every zero crossing of the cross-spectrum matched\n"
+    "to every zero of the kernel, each a candidate on one branch. It is\n"
+    "complex, frequency in Hz as the real part and phase velocity in m/s\n"
+    "as the imaginary part, crossings on axis 1, branches on axis 2\n"
+    "(branch b is the kernel's zero b + 1), pairs on axis 3, zero where\n"
+    "there is no dot: what the maintainer's Mbessel_disp.c writes as dots=.\n"
+    "pairs= is the pair table, n1 = 6 as ftan's pairout= (master,\n"
+    "receiver, their x and y in metres), or n1 = 3 as the program's\n"
+    "pairs= (indices i2 and i3, separation in km), recs= then giving the\n"
+    "coordinates for pairout=. Per pair, every dot with vmin <= c <=\n"
+    "vmax gets the kernel cos(pi u / 2) cos(pi v / 2) inside the unit\n"
+    "ellipse, of half-width fwidth= times the distance to the nearest\n"
+    "dot of its branch in frequency, and cheight= times the spacing to\n"
+    "the neighbouring branches in velocity: under spacing=program the\n"
+    "program's estimate f r / b and f r / (b + 2), about c / 2 and wider\n"
+    "than the true spacing from the second branch on (spec D6); under\n"
+    "spacing=zeros the neighbours' own velocities, from the zeros of\n"
+    "kernel=. Each dot is weighted by one over the dots of its\n"
+    "branch and by a gaussian prior about a reference curve, priorup=\n"
+    "times the reference wide above it and priordn= below. The map has\n"
+    "nf= frequencies from fmin= to fmax= and nc= velocities from cmin= to\n"
+    "cmax=. At each frequency the pick is taken inside a window hwdn=\n"
+    "below and hwup= above a prediction (the reference, then refwt=\n"
+    "times it plus the rest times the last pick), never below reflo=,\n"
+    "above a tenth of the map's maximum, and not more than slopetol=\n"
+    "above the last pick. pick=max takes the window's maximum, refined\n"
+    "by a parabola; pick=draw draws a velocity at random in proportion\n"
+    "to the map, by the program's stream of seed= and ireal=, so a run\n"
+    "repeats exactly. With curves= (the program's hvsr=n) the reference\n"
+    "is the median over pairs of each pair's best diagonal-offset curve\n"
+    "by the program's Q score, its gaps filled, smoothed and clamped to\n"
+    "reflo= to refhi=; with ref= (hvsr=y) it is read from a file.\n"
+    "niter= above 1 replaces the reference by the 75th percentile of the\n"
+    "picks, smoothed and clamped, and picks again. qout= writes each\n"
+    "pick's ridge dominance on the map without the prior, 1 - h2/h1,\n"
+    "where h2 is the largest value outside the pick's lobe: zero means\n"
+    "another ridge of the comb is as strong, and the prior chose. Read it\n"
+    "before the curves: on the Kilauea dots it was zero for every pick,\n"
+    "of the data and of a null with the separations scrambled. The output\n"
+    "is phase velocity in m/s, frequency on axis 1 and pairs on axis 2,\n"
+    "zero where there is no pick, the layout raytomo reads. The whole\n"
+    "dots volume is held in memory.\n";
+static const char *const usage_pickheatmap[] = {
+    "" GB_CLI_PREFIX "pickheatmap pairs=pairs.rsf (curves=curves.rsf | ref=ref.rsf) fmin=... fmax=... [nf=40] [nc=400] [pick=max] [qout=q.rsf] [pairout=p.rsf] [refout=r.rsf] dots.rsf picks.rsf",
+    "" GB_CLI_PREFIX "pickheatmap pairs=pairs.rsf curves=curves.rsf fmin=0.4 fmax=4 nf=30 nc=2000 fwidth=0.6 cheight=0.3 priorup=1 priordn=0.8 hwup=1000 reflo=700 refhi=3600 vmax=3600 out=picks.rsf < dots.rsf",
+};
+static const gb_input inputs_pickheatmap[] = {
+    { "dots.rsf", "one", "complex",
+      "the dots: complex (frequency in Hz, phase velocity in m/s), crossings on axis 1, branches on axis 2, pairs on axis 3; stdin when no file is named" },
+};
+static const gb_example examples_pickheatmap[] = {
+    { "The pair table is required",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap fmin=1 fmax=2 ref=r.rsf",
+      "pickheatmap: pairs= must be given", 1 },
+    { "One reference: curves= or ref=, not both",
+      "" GB_CLI_PREFIX "spike n1=4 | " GB_CLI_PREFIX "pickheatmap pairs=p.rsf fmin=1 fmax=2 curves=c.rsf ref=r.rsf",
+      "pickheatmap: give curves= or ref=, not both", 1 },
+};
+static const char *const refs_pickheatmap[] = {
+    "Ekstrom, G., Abers, G. A., and Webb, S. C., 2009, Determination of surface-wave phase velocities across USArray from noise and Aki's spectral formulation: Geophysical Research Letters, 36(18), L18301, doi:10.1029/2009GL039131.",
+};
+
 static const gb_param params_pickpanel[] = {
     { "f0",   "float",  "the panel's maximum",
       "the frequency the curve starts from, in axis-1 units", NULL },
@@ -5263,6 +5434,12 @@ const gb_tool gb_tools[] = {
       inputs_pickdisp, NP(inputs_pickdisp),
       examples_pickdisp, NP(examples_pickdisp),
       refs_pickdisp, NP(refs_pickdisp), 0, gb_tool_pickdisp, NULL },
+    { "pickheatmap","A phase-velocity curve per pair from its zero-crossing dots, by a heatmap.",
+      desc_pickheatmap, usage_pickheatmap, NP(usage_pickheatmap),
+      params_pickheatmap, NP(params_pickheatmap),
+      inputs_pickheatmap, NP(inputs_pickheatmap),
+      examples_pickheatmap, NP(examples_pickheatmap),
+      refs_pickheatmap, NP(refs_pickheatmap), 0, gb_tool_pickheatmap, NULL },
     { "pickpanel",  "A dispersion curve from a panel: the guided maximum per frequency.",
       desc_pickpanel, usage_pickpanel, NP(usage_pickpanel),
       params_pickpanel, NP(params_pickpanel),
