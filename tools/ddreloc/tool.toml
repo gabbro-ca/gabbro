@@ -1,0 +1,214 @@
+# the ddreloc tool: Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py,
+#             a maintainer's program; the double difference after
+#             Waldhauser and Ellsworth (2000), Bulletin of the
+#             Seismological Society of America 90(6):1353-1368,
+#             doi:10.1785/0120000006; the biweight after Beaton and Tukey
+#             (1974), Technometrics 16(2):147-185,
+#             doi:10.1080/00401706.1974.10489171.
+
+name    = "ddreloc"
+summary = "Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one."
+
+usage = [
+    "{gb}ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
+    "{gb}ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
+]
+
+description = """
+The third step of locating earthquakes in a 3D model
+(docs/specs/earthquake-location-v1.md). The input is hypoloc's picks
+table, named; ttp=, tts= or vpvs=, ground= and air= are hypoloc's.
+hypo= holds one column per event, n1 at least 4 (x, y, depth in
+metres, origin shift in seconds): hypoloc's output, from which the
+relocation starts. Each event is paired with up to maxngh= of its
+nearest neighbours within maxsep= metres that share at least minlnk=
+station-phase picks, and every shared pick gives a differential time,
+the difference of the two picks, weighed by one over the root sum of
+squares of their uncertainties. Each of niter= iterations solves for
+every event's change of position and origin shift by damped least
+squares (damp= times the median weight) through the normal
+equations, with four rows of wcon= times the median weight tying the
+mean change of the events in the system to zero, so the cluster stays
+near where the absolute locations put it: the tie is a weighted row,
+not an exact constraint, and a larger wcon= holds it harder. The first iterations, below
+iterc6=, keep the rows whose residual is at most cut= seconds; then
+Tukey's biweight about the median weighted residual, with a cutoff of
+c6= normalised median absolute deviations (floored at madfloor=) until
+iterc4= and c4= from there. An event with fewer than mindt= rows of
+weight leaves the system and keeps its absolute position. Steps are
+capped at maxstep= metres and kept below= metres under the ground, as
+in hypoloc. The equations are solved dense up to densemax= unknowns
+(four an event) and by conjugate gradients above that. Output: float,
+n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
+weight), one column per event; the header's ddreloc_rms= is the
+weighted rms of the differential times at the last iteration and
+ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.
+Runs in the python package (numpy only), the fields read as a memory
+map; the output is a named file. Float data only.
+"""
+
+references = [
+    "Waldhauser, F., and Ellsworth, W. L., 2000, A double-difference earthquake location algorithm: method and application to the northern Hayward fault, California: Bulletin of the Seismological Society of America, 90, 1353-1368, doi:10.1785/0120000006.",
+    "Beaton, A. E., and Tukey, J. W., 1974, The fitting of power series, meaning polynomials, illustrated on band-spectroscopic data: Technometrics, 16, 147-185, doi:10.1080/00401706.1974.10489171.",
+]
+
+[[input]]
+name   = "picks.rsf"
+count  = "one"
+format = "float"
+doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin"
+
+[[example]]
+title   = "Two events 100 m apart at 1000 m/s, started 30 m off in opposite directions: their depths come back to the metre"
+cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; {gb}spike n1=5 n2=10 nsp=33 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5,1,1,1,1,1,2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5,6,7,8,9,10,7,8,9,10,6,7,8,9,10,6,7,8,9,10 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05,1,1,1,1,1,1,2,3,4,0.8124038,0.8124038,0.8124038,0.8124038,0.4,0.05,0.05,0.05,0.05,0.05 > picks.rsf; {gb}spike n1=4 n2=2 nsp=6 k1=1,2,3,1,2,3 k2=1,1,1,2,2,2 mag=500,500,530,500,500,370 > abs.rsf; {gb}ddreloc ttp=ttp.rsf ground=vel.rsf hypo=abs.rsf minlnk=5 mindt=1 picks.rsf dd.rsf 2>/dev/null && {gb}window n1=1 f1=2 < dd.rsf | {gb}math result=\"floor(input+0.5)\" | {gb}disfil"
+expect  = "0:           500          400"
+
+[[example]]
+title   = "The start must be given"
+cmd     = "{gb}spike n1=5 n2=1 > picks.rsf; {gb}ddreloc ttp=ttp.rsf ground=vel.rsf picks.rsf dd.rsf"
+expect  = "ddreloc: hypo= must be given, the absolute locations of hypoloc"
+refuses = true
+
+[[param]]
+name = "ttp"
+type = "string"
+doc  = "the P travel-time fields ttfield wrote; must be given"
+
+[[param]]
+name = "tts"
+type = "string"
+doc  = "the S travel-time fields, the grid and stations of ttp="
+
+[[param]]
+name = "vpvs"
+type = "float"
+default = "off"
+doc  = "S times as this times the P times, when there is no tts="
+
+[[param]]
+name = "ground"
+type = "string"
+doc  = "the velocity cube the fields were made from, for its ground surface; must be given"
+
+[[param]]
+name = "hypo"
+type = "string"
+doc  = "the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given"
+
+[[param]]
+name    = "maxsep"
+type    = "float"
+default = "2000"
+doc     = "a neighbour farther than this is not paired, m"
+
+[[param]]
+name    = "maxngh"
+type    = "int"
+default = "10"
+doc     = "the nearest neighbours paired with each event at most"
+
+[[param]]
+name    = "minlnk"
+type    = "int"
+default = "8"
+doc     = "the station-phase picks two events must share to be paired"
+
+[[param]]
+name    = "niter"
+type    = "int"
+default = "10"
+doc     = "the iterations of the relocation"
+
+[[param]]
+name    = "cut"
+type    = "float"
+default = "0.5"
+doc     = "before iterc6=, a differential time whose residual is larger than this is left out, s"
+
+[[param]]
+name    = "iterc6"
+type    = "int"
+default = "4"
+doc     = "the first iteration reweighted by the biweight with cutoff c6="
+
+[[param]]
+name    = "iterc4"
+type    = "int"
+default = "7"
+doc     = "the first iteration reweighted with cutoff c4="
+
+[[param]]
+name    = "c6"
+type    = "float"
+default = "6"
+doc     = "the biweight's first cutoff in normalised median absolute deviations"
+
+[[param]]
+name    = "c4"
+type    = "float"
+default = "4"
+doc     = "the biweight's later cutoff in normalised median absolute deviations"
+
+[[param]]
+name    = "wcon"
+type    = "float"
+default = "100"
+doc     = "the weight of the four rows that hold the mean change at zero, in median row weights"
+
+[[param]]
+name    = "damp"
+type    = "float"
+default = "0.01"
+doc     = "the damping, in median row weights"
+
+[[param]]
+name    = "mindt"
+type    = "int"
+default = "8"
+doc     = "an event with fewer weighted rows leaves the system and keeps its absolute position"
+
+[[param]]
+name    = "densemax"
+type    = "int"
+default = "6000"
+doc     = "unknowns (four an event) up to which the normal equations are solved dense; conjugate gradients above"
+
+[[param]]
+name    = "madfloor"
+type    = "float"
+default = "0.1"
+doc     = "the floor on the normalised median absolute deviation of the weighted residuals"
+
+[[param]]
+name    = "below"
+type    = "float"
+default = "25"
+doc     = "the least depth below the ground surface an event may take, m"
+
+[[param]]
+name    = "maxstep"
+type    = "float"
+default = "500"
+doc     = "a longer step is shortened to this, m"
+
+[[param]]
+name    = "h"
+type    = "float"
+default = "50"
+doc     = "the central-difference step of the travel-time gradient, m"
+
+[[param]]
+name    = "air"
+type    = "float"
+default = "0"
+doc     = "a node of ground= whose velocity is at most this, or not finite, is air, m/s"

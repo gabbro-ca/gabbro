@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-06 13:59 MST
+Updated 2026-11-16 20:47 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -593,6 +593,7 @@ have their line here too.
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/dd/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/ddreloc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py, a maintainer's program; the double difference after Waldhauser and Ellsworth (2000), Bulletin of the Seismological Society of America 90(6):1353-1368, doi:10.1785/0120000006; the biweight after Beaton and Tukey (1974), Technometrics 16(2):147-185, doi:10.1080/00401706.1974.10489171.`; its tool.toml cites Waldhauser and Ellsworth (2000); Beaton and Tukey (1974).
 - `tools/deburst/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/deco/`: its header reads `Provenance: original work`; its tool.toml cites Peacock and Treitel (1969); Robinson and Treitel (1980).
 - `tools/detrend/`: its header reads `Provenance: original work` and `Algorithm: the natural cubic spline after de Boor (1978), A Practical Guide to Splines, Springer; the multi-pass residual scheme after Shragge (2026), MdetrendSpline, a maintainer's program.`; its tool.toml cites de Boor (1978).
@@ -610,6 +611,7 @@ have their line here too.
 - `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/headermath/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/histogram/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/hypoloc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py and the MTUQ script reloc_multistart.py, a maintainer's program; Gauss-Newton location after Geiger (1912), Bulletin of Saint Louis University 8:60-71; the biweight after Beaton and Tukey (1974), Technometrics 16(2):147-185, doi:10.1080/00401706.1974.10489171.`; its tool.toml cites Geiger (1912); Beaton and Tukey (1974).
 - `tools/in/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/inmo/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -643,6 +645,7 @@ have their line here too.
 - `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
 - `tools/transp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/ttfield/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc tt_lib.py and make_tt.py, a maintainer's program; fast marching after Sethian (1996), Proceedings of the National Academy of Sciences 93(4):1591-1595, doi:10.1073/pnas.93.4.1591, with the second-order stencil of Sethian (1999), Level Set Methods and Fast Marching Methods, Cambridge University Press, as scikit-fmm (BSD-3) computes it, observed as a black box.`; its tool.toml cites Sethian (1996); Sethian (1999); Rawlinson and Sambridge (2004).
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
@@ -724,3 +727,50 @@ have their line here too.
              before.
 - copied?:   no. original work; the update is the paper's two lines
              written out.
+
+## 2026-11-16: the Kilauea location tools
+
+### tools/ttfield/, tools/hypoloc/, tools/ddreloc/, python/gabbro/passive/hypocore.py, hypoloc.py, ddreloc.py, tests/tools/parity_location.py, examples/earthquake_location/
+- source:    the maintainer's REV3 r3_reloc programs `tt_lib.py`,
+             `make_tt.py`, `loc_lib.py`, `r3_reloc_par.json`,
+             `test_eikonal.py`, `test_reloc.py` and `test_eikonal_pk.py`
+             of github.com/aaronjgirard/Kilauea_ambient (the working
+             copy of 2026-11-16, read in full), and his MTUQ scripts
+             `reloc_multistart.py` with its par files and
+             `make_tt_d.py` (a project folder, not under git): python,
+             numpy, scipy and scikit-fmm, no licence text, no
+             Madagascar API, his own (`docs/design/cwp-cteam-audit.md`,
+             the r3_reloc section); scikit-fmm 2025.6.23 (BSD-3), run as
+             a black box on small level sets to learn how its marcher
+             orders and updates nodes, its source not read; Sethian
+             (1996, 1999), Geiger (1912), Beaton and Tukey (1974),
+             Waldhauser and Ellsworth (2000) and Rawlinson and Sambridge
+             (2004), the full citations in the tools' tool.toml;
+             docs/specs/earthquake-location-v1.md
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the station fields by reciprocity through the ground
+             alone, the straight-ray start and its isochron, the
+             two-level near field, the air filled above the ground; the
+             trilinear interpolant and its central-difference gradient;
+             the absolute location by weighted Gauss-Newton with the
+             biweight, the step cap, the step halving and the ground
+             rule; the several starts and the choice among them; the
+             pairs, the differential times, the damped normal equations
+             with the four rows tying the mean, and the reweighting
+             schedule; the constants of `r3_reloc_par.json` as the
+             defaults. From the black-box runs of scikit-fmm: the inside
+             of the start level is marched with the outside, unsigned;
+             a node two steps from one just frozen is updated again; a
+             second-order value found on one side is kept when the
+             other side's first neighbour is earlier
+- copied?:   no verbatim code. The arithmetic follows the programs
+             operation for operation so that a run can be held to their
+             numbers (the spec's sect. 6, L7: every stored node of the
+             fields equal after rounding to float32, the locations
+             within 6.5e-5 m), with the departures its sect. 8 records:
+             depth down on axis 1 and in the tables, scipy's sparse
+             factorisation replaced by conjugate gradients above
+             densemax=, a node without a time given the field's largest,
+             and the update that meets a negative discriminant falling
+             back to first order.

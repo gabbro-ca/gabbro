@@ -1,6 +1,6 @@
 # Reproducible examples
 
-Updated 2026-11-11 21:25 MST
+Updated 2026-11-16 20:46 MST
 
 Each directory here is a flow that makes its own small synthetic
 data, runs in a few seconds, and carries a `check.py` that holds its
@@ -23,6 +23,7 @@ under `gb repro`.
 | [smooth_vs_filter](smooth_vs_filter/README.md) | the frequency responses of triangle smoothing, a Butterworth, and a trapezoid, each equal to theory | math, smooth, bandpass, filter | pipelines, a python action drawing a png |
 | [dip_smoothing](dip_smoothing/README.md) | the slope of dipping events estimated from noisy data, and smoothing along it against across traces | math, noise, dip, pwsmooth, smooth | `f.map` over tuples of inputs, a python action drawing a png |
 | [segy_roundtrip](segy_roundtrip/README.md) | SEG-Y round trips: IEEE exact, IBM within `2^-21`, SEG-Y to RSF to SEG-Y byte for byte | convert | plain tasks with `f.tool`, a python action writing an rsf file |
+| [earthquake_location](earthquake_location/README.md) | thirty planted earthquakes under a hill located in a 3D model: absolute locations from several starts, and the double difference sharpening the cluster | math, ttfield, hypoloc, ddreloc | plain tasks naming their fields through parameters, python actions writing rsf files and a png |
 
 Each example's README states what it shows, the command to run it,
 its graph as `gb plan --tree` prints it, what `check.py` asserts and

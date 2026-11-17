@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram hypoloc in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp ttfield velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -32,6 +32,7 @@ _gb_params() {
     cp) echo "" ;;
     cut) echo "n1= n2= n3= n4= n5= n6= n7= n8= n9= f1= f2= f3= f4= f5= f6= f7= f8= f9= j1= j2= j3= j4= j5= j6= j7= j8= j9= min1= min2= min3= min4= min5= min6= min7= min8= min9= max1= max2= max3= max4= max5= max6= max7= max8= max9=" ;;
     dd) echo "type= form= data_format=" ;;
+    ddreloc) echo "ttp= tts= vpvs= ground= hypo= maxsep= maxngh= minlnk= niter= cut= iterc6= iterc4= c6= c4= wcon= damp= mindt= densemax= madfloor= below= maxstep= h= air=" ;;
     deburst) echo "domain= pct= thresh= clip= back= rect= ratio= niter= tol=" ;;
     deco) echo "nf= gap= eps= ensemble=" ;;
     detrend) echo "type= knot= smooth= npass= conv= taper= subtract= trendout= mem=" ;;
@@ -49,6 +50,7 @@ _gb_params() {
     grey) echo "out= clip= cmap= title= width= height= dpi=" ;;
     headermath) echo "expr=" ;;
     histogram) echo "n1= min= max=" ;;
+    hypoloc) echo "ttp= tts= vpvs= ground= hypo= zstarts= catalog= tol= maxiter= steptol= rwfrom= biweight= madfloor= below= maxstep= h= air= residout=" ;;
     in) echo "json=" ;;
     inmo) echo "v= vel=" ;;
     interleave) echo "axis=" ;;
@@ -82,6 +84,7 @@ _gb_params() {
     taper) echo "type= beg= end= len1= len2= len3= len4= len5= len6= len7= len8= len9=" ;;
     threshold) echo "value= mode=" ;;
     transp) echo "plane= mem=" ;;
+    ttfield) echo "stations= air= r0= fine= boxh= boxup= boxdown= r0f= frac= order= step= mem=" ;;
     velan) echo "v0= dv= nv= rect=" ;;
     wavelet) echo "n1= d1= o1= t0= type= freq= f= mag=" ;;
     wiggle) echo "out= clip= xcur= skip= fill= title= width= height= dpi=" ;;
@@ -160,6 +163,7 @@ complete -o nospace -o filenames -F _gb_complete gbcorrelate
 complete -o nospace -o filenames -F _gb_complete gbcp
 complete -o nospace -o filenames -F _gb_complete gbcut
 complete -o nospace -o filenames -F _gb_complete gbdd
+complete -o nospace -o filenames -F _gb_complete gbddreloc
 complete -o nospace -o filenames -F _gb_complete gbdeburst
 complete -o nospace -o filenames -F _gb_complete gbdeco
 complete -o nospace -o filenames -F _gb_complete gbdetrend
@@ -177,6 +181,7 @@ complete -o nospace -o filenames -F _gb_complete gbgraph
 complete -o nospace -o filenames -F _gb_complete gbgrey
 complete -o nospace -o filenames -F _gb_complete gbheadermath
 complete -o nospace -o filenames -F _gb_complete gbhistogram
+complete -o nospace -o filenames -F _gb_complete gbhypoloc
 complete -o nospace -o filenames -F _gb_complete gbin
 complete -o nospace -o filenames -F _gb_complete gbinmo
 complete -o nospace -o filenames -F _gb_complete gbinterleave
@@ -210,6 +215,7 @@ complete -o nospace -o filenames -F _gb_complete gbstretch
 complete -o nospace -o filenames -F _gb_complete gbtaper
 complete -o nospace -o filenames -F _gb_complete gbthreshold
 complete -o nospace -o filenames -F _gb_complete gbtransp
+complete -o nospace -o filenames -F _gb_complete gbttfield
 complete -o nospace -o filenames -F _gb_complete gbvelan
 complete -o nospace -o filenames -F _gb_complete gbwavelet
 complete -o nospace -o filenames -F _gb_complete gbwiggle

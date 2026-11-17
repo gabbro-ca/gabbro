@@ -3745,7 +3745,10 @@ def test_threads(build, work):
     spec = work / 'thr_spec.rsf'
     p = run(build, 'fft1', src, out=spec)
     check('threads: the spectrum for the inverse', p.returncode == 0, p.stderr)
+    vel, _ = eq_cube(work, 'thr', lambda h: 2000.0 + 0.5 * h, n1=21, n2=21, n3=21)
+    sta = eq_table(work, 'thr_sta', [(200.0, 300.0, 0.0), (700.0, 500.0, 0.0), (500.0, 800.0, 0.0)])
     cases = [
+        ('ttfield',   [f'stations={sta}', 'fine=10', 'boxh=8', 'boxup=3', 'boxdown=8'], vel),
         ('bandpass',  ['flo=5', 'fhi=40'], src),
         ('detrend',   ['knot=0.3'], src),
         ('detrend',   ['type=gauss', 'smooth=0.1', 'npass=2'], src),
@@ -5086,6 +5089,238 @@ def test_raytomo(build, work):
               f'{p.stderr[-200:]} eps {got} against {eps}')
 
 
+## ---- ttfield, hypoloc, ddreloc -------------------------------------
+## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
+## against the exact times of a constant and a linear-gradient medium
+## under masked air, step= against window, exact recovery of planted
+## hypocentres from start offsets, the several starts, the double
+## difference's separations, and the refusals.
+
+def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
+    """a cube of nair air nodes over a flat ground at depth 0, the
+    velocity vfun(depth) below; depth on axis 1 from -nair d."""
+    z = -nair * d + d * np.arange(n1)
+    v = np.where(z >= 0, vfun(np.clip(z, 0, None)), 0.0)
+    cube = np.broadcast_to(v, (n3, n2, n1)).astype('=f4')
+    p = work / f'eq_{tag}.rsf'
+    write_input(p, cube, [rsf.Axis(n1, d, float(z[0]), 'Depth', 'm'),
+                          rsf.Axis(n2, d, 0.0, 'x', 'm'),
+                          rsf.Axis(n3, d, 0.0, 'y', 'm')])
+    return p, z
+
+
+def eq_table(work, tag, rows):
+    p = work / f'eq_{tag}.rsf'
+    rows = np.asarray(rows, dtype='=f8')
+    write_input(p, rows.astype('=f4'), [rsf.Axis(rows.shape[1], 1.0, 0.0, None, None),
+                                        rsf.Axis(rows.shape[0], 1.0, 0.0, None, None)])
+    return p
+
+
+def eq_gradient_time(zs, zr, rh, v0, g):
+    """the exact first-arrival time in v = v0 + g h between depths zs and
+    zr at horizontal offset rh: arccosh(1 + g^2 R^2 / (2 vs vr)) / g."""
+    vs, vr = v0 + g * zs, v0 + g * zr
+    return np.arccosh(1.0 + g * g * (rh ** 2 + (zr - zs) ** 2) / (2.0 * vs * vr)) / g
+
+
+def test_ttfield(build, work):
+    d   = 50.0
+    src = (1000.0, 1000.0, 0.0)
+    sta = eq_table(work, 'sta1', [src])
+    pts = []
+    rng = np.random.default_rng(20261116)
+    while len(pts) < 200:
+        x, y, z = rng.uniform(0, 2000), rng.uniform(0, 2000), rng.uniform(400, 1500)
+        if 800 <= np.sqrt((x - src[0]) ** 2 + (y - src[1]) ** 2 + z ** 2) <= 1600:
+            pts.append((x, y, z))
+    pts = np.array(pts)
+    v0, g = 2000.0, 0.6
+    cases = [('constant', lambda h: 3000.0 + 0.0 * h,
+              lambda x, y, z: np.sqrt((x - src[0]) ** 2 + (y - src[1]) ** 2 + z ** 2) / 3000.0),
+             ('gradient', lambda h: v0 + g * h,
+              lambda x, y, z: eq_gradient_time(0.0, z, np.hypot(x - src[0], y - src[1]), v0, g))]
+
+    ## L1: the field against the exact times, at nodes and between them,
+    ## on one level and on two
+    for name, vf, tex in cases:
+        cube, zax = eq_cube(work, name, vf)
+        for lab, extra in (('one level', []), ('two levels', ['fine=10', 'boxh=15', 'boxup=4', 'boxdown=20'])):
+            out = work / f'eq_tt_{name}.rsf'
+            p = run(build, 'ttfield', f'stations={sta}', *extra, cube, out=out)
+            check(f'ttfield L1 {name} {lab} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            f   = read_output(out)[0]                       # (y, x, depth)
+            fz  = (pts[:, 2] - zax[0]) / d
+            fx, fy = pts[:, 0] / d, pts[:, 1] / d
+            ix, iy, iz = np.floor(fx).astype(int), np.floor(fy).astype(int), np.floor(fz).astype(int)
+            ax_, ay_, az_ = fx - ix, fy - iy, fz - iz
+            t = 0.0
+            for a in (0, 1):
+                for b in (0, 1):
+                    for c in (0, 1):
+                        t = t + ((az_ if a else 1 - az_) * (ay_ if b else 1 - ay_) * (ax_ if c else 1 - ax_)
+                                 * f[iy + b, ix + c, iz + a])
+            te  = tex(pts[:, 0], pts[:, 1], pts[:, 2])
+            err = np.abs(t - te)
+            check(f'ttfield L1 {name} {lab}: every time within 5 ms and 2 per cent of the exact',
+                  bool(err.max() <= 5e-3 and (err / te).max() <= 2e-2),
+                  f'max {err.max() * 1e3:.2f} ms, {100 * (err / te).max():.3f} per cent')
+            ## the air above the ground carries the ground's time plus the height at its slowness
+            col = f[20, 20]
+            check(f'ttfield L1 {name} {lab}: the air node above the source holds a time at the ground slowness',
+                  abs(col[0] - (col[2] + 2 * d / vf(0.0))) < 1e-5, f'{col[:3]}')
+
+    ## L2: step= is window j1= j2= j3=
+    cube, _ = eq_cube(work, 'constant', cases[0][1])
+    full, part = work / 'eq_full.rsf', work / 'eq_part.rsf'
+    p1 = run(build, 'ttfield', f'stations={sta}', cube, out=full)
+    p2 = run(build, 'ttfield', f'stations={sta}', 'step=4', cube, out=part)
+    check('ttfield L2 runs', p1.returncode == 0 and p2.returncode == 0, p1.stderr + p2.stderr)
+    if p1.returncode == 0 and p2.returncode == 0:
+        a, b = read_output(full), read_output(part)
+        check('ttfield L2 step=4 keeps every fourth node of the full field',
+              b.shape == a[:, ::4, ::4, ::4].shape and np.array_equal(b, a[:, ::4, ::4, ::4]),
+              f'{a.shape} {b.shape}')
+        h = rsf.open(part).axes
+        check('ttfield L2 the kept axes are 200 m apart and the station is axis 4',
+              h[0].d == 200 and h[1].d == 200 and h[3].n == 1, f'{h}')
+
+    ## L6: refusals
+    bad = eq_table(work, 'stabad', [(1000.0, 1000.0, 0.0), (5000.0, 5000.0, 0.0)])
+    p = run(build, 'ttfield', f'stations={bad}', cube, out=work / 'eq_bad.rsf')
+    check('ttfield L6 a station whose start reaches no ground is refused and named',
+          p.returncode != 0 and 'station 1 refused: no ground node lies within the start radius' in p.stderr,
+          p.stderr)
+    air = work / 'eq_air.rsf'
+    v = np.zeros((41, 41, 41), '=f4')
+    v[:, :20, 2:] = 3000.0
+    write_input(air, v, [rsf.Axis(41, 50.0, -100.0, 'Depth', 'm'), rsf.Axis(41, 50.0, 0.0, 'x', 'm'),
+                         rsf.Axis(41, 50.0, 0.0, 'y', 'm')])
+    p = run(build, 'ttfield', f'stations={sta}', air, out=work / 'eq_bad.rsf')
+    check('ttfield L6 a station over a column of air is refused and named',
+          p.returncode != 0 and 'station 0 refused: its column has no ground' in p.stderr, p.stderr)
+    p = run(build, 'ttfield', cube, out=work / 'eq_bad.rsf')
+    check('ttfield L6 refuses a missing stations=',
+          p.returncode != 0 and 'stations= must be given' in p.stderr, p.stderr)
+
+
+def eq_located_setup(build, work):
+    """eight stations round a 1 km cube of 3000 m/s, the P fields and
+    the S as vpvs; picks read from the fields at nodes, so that a node
+    is an exact solution."""
+    cube, zax = eq_cube(work, 'loc', lambda h: 3000.0 + 0.0 * h)
+    stations = [(150, 150, 0), (1850, 150, 0), (150, 1850, 0), (1850, 1850, 0),
+                (1000, 100, 0), (100, 1000, 0), (1900, 1000, 0), (1000, 1900, 0)]
+    sta = eq_table(work, 'sta8', stations)
+    ttp = work / 'eq_ttp.rsf'
+    p = run(build, 'ttfield', f'stations={sta}', cube, out=ttp)
+    return cube, zax, ttp, p
+
+
+def eq_picks(f, zax, events, tau, ratio=1.75, d=50.0):
+    """P and S picks of events at nodes from the field array (sta, y, x, depth)"""
+    rows = []
+    for e, (x, y, z) in enumerate(events):
+        k, i, j = int(round((z - zax[0]) / d)), int(round(x / d)), int(round(y / d))
+        for s in range(f.shape[0]):
+            tp = float(f[s, j, i, k])
+            rows.append((e, s, 0, tp + tau[e], 0.02))
+            rows.append((e, s, 1, ratio * tp + tau[e], 0.04))
+    return rows
+
+
+def test_hypoloc(build, work):
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('hypoloc L3 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (800.0, 1150.0, 450.0), (1200.0, 900.0, 900.0)]
+    tau    = [0.05, -0.02, 0.0]
+    picks  = eq_table(work, 'picks', eq_picks(f, zax, events, tau))
+    rng    = np.random.default_rng(3)
+    start  = np.array(events) + rng.uniform(-150, 150, (3, 3))
+    hypo   = eq_table(work, 'start', start)
+
+    ## L3: exact recovery from starts up to 150 m off on each axis
+    out = work / 'eq_abs.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', picks, out=out)
+    check('hypoloc L3 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(3, 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('hypoloc L3 every planted hypocentre within 0.5 m', bool(err.max() < 0.5), f'{err}')
+        check('hypoloc L3 the origin shifts within 0.1 ms', bool(np.abs(h[:, 3] - tau).max() < 1e-4), f'{h[:, 3]}')
+        check('hypoloc L3 every event converged with every pick weighed',
+              bool((h[:, 8] == 1).all() and (h[:, 6] == 16).all()), f'{h[:, 6:9]}')
+
+    ## L4: several starts: the same solutions, a narrow depth range, and the
+    ## start kept in the table's order
+    out = work / 'eq_multi.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}',
+            'zstarts=200,1400', picks, out=out)
+    check('hypoloc L4 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(3, 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('hypoloc L4 every planted hypocentre within 0.5 m from three starts', bool(err.max() < 0.5), f'{err}')
+        check('hypoloc L4 the depth range of the near-best starts holds the depth within 1 m',
+              bool(((h[:, 11] <= h[:, 2] + 1e-3) & (h[:, 12] >= h[:, 2] - 1e-3) & (h[:, 12] - h[:, 11] < 1.0)).all()),
+              f'{h[:, [2, 11, 12]]}')
+        check('hypoloc L4 the kept start is an index of the three', bool(np.isin(h[:, 10], (0, 1, 2)).all()), f'{h[:, 10]}')
+
+    ## L6: refusals
+    p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
+    check('hypoloc L6 refuses S picks without tts= or vpvs=',
+          p.returncode != 0 and 'the picks hold S: give tts= or vpvs=' in p.stderr, p.stderr)
+    far = eq_table(work, 'farpick', [(0, 9, 0, 0.5, 0.02)])
+    p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', far, out=work / 'eq_x.rsf')
+    check('hypoloc L6 refuses a station beyond the fields',
+          p.returncode != 0 and 'beyond the 8 of ttp=' in p.stderr, p.stderr)
+
+
+def test_ddreloc(build, work):
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('ddreloc L5 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (1050.0, 1000.0, 650.0), (950.0, 1050.0, 550.0),
+              (1000.0, 950.0, 700.0), (1100.0, 1100.0, 600.0)]
+    tau    = [0.0] * len(events)
+    picks  = eq_table(work, 'ddpicks', eq_picks(f, zax, events, tau))
+    rng    = np.random.default_rng(5)
+    off    = rng.uniform(-40, 40, (len(events), 3))
+    off   -= off.mean(0)
+    start  = np.c_[np.array(events) + off, np.zeros(len(events))]
+    hypo   = eq_table(work, 'ddstart', start)
+
+    ## L5: zero-mean start errors come back out; the mean does not move
+    out = work / 'eq_dd.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}',
+            'mindt=4', 'niter=12', picks, out=out)
+    check('ddreloc L5 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(events), 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('ddreloc L5 every event relocated', bool((h[:, 4] == 1).all()), f'{h[:, 4]}')
+        check('ddreloc L5 every planted hypocentre within 1 m from starts 40 m off', bool(err.max() < 1.0), f'{err}')
+        check('ddreloc L5 the mean position is held within 0.5 m',
+              bool(np.abs(h[:, :3].mean(0) - start[:, :3].mean(0)).max() < 0.5),
+              f'{h[:, :3].mean(0)} against {start[:, :3].mean(0)}')
+        check('ddreloc L5 the header carries the rms and the pairs',
+              'ddreloc_rms' in rsf.open(out).header and str(rsf.open(out).header.get('ddreloc_pairs')).strip('"') == '10',
+              f'{rsf.open(out).header}')
+
+    ## L6: refusals
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}',
+            'minlnk=99', picks, out=work / 'eq_x.rsf')
+    check('ddreloc L6 refuses when no pair shares minlnk= picks',
+          p.returncode != 0 and 'no event pair shares minlnk= picks' in p.stderr, p.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--build', default=os.environ.get('GB_BUILD', 'build-make'))
@@ -5157,6 +5392,9 @@ def main():
         test_threads(build, work)
         test_offgather(build, work)
         test_offgather_hand(build, work)
+        test_ttfield(build, work)
+        test_hypoloc(build, work)
+        test_ddreloc(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '
