@@ -103,11 +103,11 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
-- `bc945c0` (2026-11-12) Merge brand: the manual takes the brand of gabbro.ca, wiggle traces, red and blue, and its logo (#30)
-- `a2d6334` (2026-11-12) Merge recipe-license: the conda-forge recipe declares Apache-2.0, as pyproject.toml does (#31)
-- `a4f42ee` (2026-11-12) Merge main into brand
-- `7d2197f` (2026-11-12) site: the maple leaf of traces is the manual's logo and favicon, and PLAN records the new brand
-- `c3feeca` (2026-11-12) site: make_hero names the front door, not the project, as the name gate asks
+- `ce8765a` (2026-11-12) docs: the readme no longer calls the name provisional
+- `20663e5` (2026-11-12) Merge main into release-meta
+- `9b7eebf` (2026-11-12) docs: the code of conduct, discussions' categories, the citation's release-day steps, and the name is final
+- `6af82f3` (2026-11-12) Merge main into release-meta
+- `c13209d` (2026-11-12) citation: the paper's authors with their ORCIDs, version 1.0.0, and the version gate holds it
 - `7a3d809` (2026-11-12) Merge release-docs: the readme's status is 1.0.0, and install names pypi and conda-forge (#29)
 - `4c7c6a3` (2026-11-12) Merge checklist-site: the release checklist's site step, docs.gabbro.ca and the front door (#28)
 - `c7ccf2f` (2026-11-12) Merge main into release-docs

@@ -1,12 +1,16 @@
 # Contributing
 
-Updated 2026-11-10 10:52 MST
+Updated 2026-11-12 20:30 MST
 
 Thank you for considering a contribution. Before you open a PR, please
 read `CLEANROOM.md`. It is short and it is binding.
 
 Code is released under the Apache License 2.0 (see `LICENSE`).
 Documentation is released under CC-BY-4.0 (see `LICENSE-docs`).
+
+Everyone taking part follows the
+[code of conduct](https://github.com/gabbro-ca/.github/blob/main/CODE_OF_CONDUCT.md),
+the Contributor Covenant 2.1. Reports go to info@gabbro.ca.
 
 ## 1. Developer Certificate of Origin (DCO)
 

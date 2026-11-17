@@ -20,8 +20,9 @@ GB_VERSION_MAJOR, _MINOR and _PATCH beside it must spell the same
 number (docs/versioning.md sect. 1). cmake and
 setuptools each want a literal of their own and neither reads a C
 header, so CMakeLists.txt and python/<name>/__init__.py (which
-pyproject.toml reads as its dynamic version) carry copies, and this
-gate holds the copies to the source: three sources that agree by
+pyproject.toml reads as its dynamic version) carry copies, as does
+CITATION.cff, which github's citation and zenodo's record read, and
+this gate holds the copies to the source: three sources that agree by
 coincidence are one source and two checks (the 2026-09-26 review,
 p03). The number itself is the maintainer's ruling and not this script's.
 
@@ -48,6 +49,7 @@ SOURCES = {
     SOURCE:            re.compile(r'^#define GB_VERSION\s+"([^"]+)"', re.M),
     'CMakeLists.txt':  re.compile(r'project\([^)]*VERSION\s+([0-9][0-9A-Za-z.+-]*)', re.M),
     PKG_INIT:          re.compile(r"^__version__\s*=\s*'([^']+)'", re.M),
+    'CITATION.cff':    re.compile(r'^version:\s*"?([^"\s]+)"?\s*$', re.M),
 }
 
 
@@ -109,7 +111,7 @@ def main():
     if bad:
         return 1
     print(f'ok: version {got[SOURCE]} in {SOURCE} (string and numbers), '
-          f'CMakeLists.txt and {PKG_INIT}.')
+          f'CMakeLists.txt, {PKG_INIT} and CITATION.cff.')
     return 0
 
 

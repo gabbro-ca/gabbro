@@ -1,6 +1,6 @@
 # gabbro
 
-Updated 2026-11-11 21:27 MST
+Updated 2026-11-12 21:36 MST
 
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
@@ -12,8 +12,8 @@ executors, the formats and plotting, and the passive-seismic sibling.
 on. `PLAN.md` is the design and roadmap, and each phase's review is
 `docs/phase-<n>-review.md`.
 
-The project name is provisional and lives in a single constant
-(`meta/project.toml`). It is not the point. See `docs/adr/0001-name.md`.
+The name lives in a single constant (`meta/project.toml`), and
+`docs/adr/0001-name.md` records the choice.
 
 ## Quick start
 

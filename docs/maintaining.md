@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-10 10:52 MST
+Updated 2026-11-12 20:30 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -177,7 +177,10 @@ The settings no file can carry:
    collaborators".
 4. **Settings, Code security:** "Private vulnerability reporting"
    (`SECURITY.md`).
-5. **Settings, General, Features:** Discussions.
+5. **Settings, General, Features:** Discussions, with four
+   categories: Q&A (answers can be marked), Announcements (only
+   maintainers post), Ideas and Show and tell. The issue chooser
+   sends questions to Q&A.
 6. **The apps:** Zenodo (the DOI), CodeRabbit (the reviewer;
    `.coderabbit.yaml` is its configuration), and Codecov (the
    coverage comment; `.github/codecov.yml`). Codecov needs no token:

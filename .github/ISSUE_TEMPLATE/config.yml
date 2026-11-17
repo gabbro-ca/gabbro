@@ -3,8 +3,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Ask a question
-    url: https://github.com/gabbro-ca/gabbro/discussions
-    about: Questions and ideas go to the Discussions board
+    url: https://github.com/gabbro-ca/gabbro/discussions/categories/q-a
+    about: Questions go to Q&A in Discussions, ideas to Ideas
   - name: Report a vulnerability
     url: https://github.com/gabbro-ca/gabbro/security/advisories/new
     about: Privately, as SECURITY.md says; not as a public issue
