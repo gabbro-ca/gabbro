@@ -72,6 +72,8 @@ EXEMPT = {
         'len is the taper length; a one-sample taper beside a one-sample excess leaves the same mask',
     ('eventmask', 'A lone spike is the loudest thing in its window, and goes'):
         'len is the taper length; a one-sample taper beside a one-sample excess leaves the same output',
+    ('ftan', 'A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s'):
+        'a pulse without dispersion has the same group and phase velocity at every frequency, so the band moves nothing',
     ('offgather', "Two stations 100 m apart: the pair's two traces average into bin 1, the self-pairs into bin 0"):
         'a 100 m pair rounds into bin 1 at doff=100 and at doff=200; the example shows the averaging, not the width',
     ('pairasym', 'Two stations a kilometre apart, an arrival at +1 s: peak lag 1 s, apparent velocity 1000 m/s'):

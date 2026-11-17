@@ -2628,6 +2628,27 @@ else
     skips=$((skips + 3))
 fi
 
+# ---- ftan -----------------------------------------------------------
+# a zero-phase pulse one second out on the one pair of two stations a
+# kilometre apart has group and phase velocity 1000 m/s with phi0=0 and
+# a reference within a quarter cycle; the pulse at -1 s gives the same
+# velocities and an asymmetry of -1 (docs/specs/ftan-eikonal-v1.md).
+"$GB"spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > "$WORK/ft_recs.rsf"
+"$GB"spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > "$WORK/ft_ref.rsf"
+check "ftan measures group and phase velocity 1000 m/s" \
+    "   0:          1000         1000         1000         1000" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | "$GB"bandpass fhi=8 | "$GB"ftan recs="$WORK/ft_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 phaseout="$WORK/ft_phase.rsf" out="$WORK/ft_group.rsf" 2>/dev/null && "$GB"disfil "$WORK/ft_phase.rsf")"
+check "ftan reads a pulse on the negative lags with an asymmetry of -1" \
+    "   0:          1000         1000         1000         1000 -1" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 nsp=1 k1=901 k2=2 k3=1 d1=0.01 o1=-10 | "$GB"bandpass fhi=8 | "$GB"ftan recs="$WORK/ft_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 asymout="$WORK/ft_asym.rsf" out="$WORK/ft_group.rsf" 2>/dev/null && printf '%s %s\n' "$("$GB"disfil "$WORK/ft_group.rsf")" "$("$GB"window n1=1 < "$WORK/ft_asym.rsf" | "$GB"disfil | awk '{print $2}')")"
+check "ftan refuses a missing band" "1" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | "$GB"ftan recs="$WORK/ft_recs.rsf" vmin=500 vmax=2000 out="$WORK/ft_group.rsf" > /dev/null 2>&1; echo $?)"
+check "ftan refuses a missing reference" "ftan: ref= must be given" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | "$GB"ftan recs="$WORK/ft_recs.rsf" fmin=1 fmax=4 vmin=500 vmax=2000 out="$WORK/ft_group.rsf" 2>&1 > /dev/null)"
+check "ftan takes the ratio's noise after the window alone under noise=after" \
+    "   0:          1000         1000         1000         1000" \
+    "$("$GB"spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | "$GB"bandpass fhi=8 | "$GB"ftan recs="$WORK/ft_recs.rsf" ref="$WORK/ft_ref.rsf" fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 noise=after phaseout="$WORK/ft_phase.rsf" out="$WORK/ft_group.rsf" 2>/dev/null && "$GB"disfil "$WORK/ft_phase.rsf")"
+
 # a straight ray is a thin one too, and the description says where
 # that fails, as tomography-v1.md D1 ordered; the registry answers
 # without python.

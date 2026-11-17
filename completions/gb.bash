@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram hypoloc in inmo interleave mask math mutter nmo noise offgather pad pairasym pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan wavelet wiggle window winselect"
+_gb_tools="add agc attr backproject bandpass beamsteer cat clip convert convolve correlate cp cut dd ddreloc deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter ftan gain graph grey headermath histogram hypoloc in inmo interleave mask math mutter nmo noise offgather pad pairasym pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray srclocate stack stretch taper threshold transp ttfield velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -46,6 +46,7 @@ _gb_params() {
     fft1) echo "inv= norm= n1= opt=" ;;
     fft3) echo "axis= inv= norm= n= opt= shift=" ;;
     filter) echo "f= a= pad=" ;;
+    ftan) echo "recs= ref= block= fmin= fmax= nf= vmin= vmax= bw= side= amin= smin= noise= nwl= phi0= pad= t0mute= mutev= muter0= mutesmax= stackr= stackwl= dmin= dmax= phaseout= snrout= asymout= energyout= margout= nstkout= pairout=" ;;
     gain) echo "tpow= epow= gpow=" ;;
     graph) echo "out= title= width= height= dpi=" ;;
     grey) echo "out= clip= cmap= title= width= height= dpi=" ;;
@@ -113,6 +114,7 @@ _gb_choices() {
     dispersion:offsets) echo "offsets=fold offsets=causal offsets=acausal" ;;
     fft1:norm) echo "norm=backward norm=ortho norm=forward" ;;
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
+    ftan:noise) echo "noise=both noise=after" ;;
     noise:type) echo "type=normal type=uniform" ;;
     pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
     psd:taper) echo "taper=hann taper=none" ;;
@@ -182,6 +184,7 @@ complete -o nospace -o filenames -F _gb_complete gbeventmask
 complete -o nospace -o filenames -F _gb_complete gbfft1
 complete -o nospace -o filenames -F _gb_complete gbfft3
 complete -o nospace -o filenames -F _gb_complete gbfilter
+complete -o nospace -o filenames -F _gb_complete gbftan
 complete -o nospace -o filenames -F _gb_complete gbgain
 complete -o nospace -o filenames -F _gb_complete gbgraph
 complete -o nospace -o filenames -F _gb_complete gbgrey

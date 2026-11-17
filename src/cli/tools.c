@@ -1711,6 +1711,195 @@ static const char *const refs_filter[] = {
     "Yilmaz, O., 2001, Seismic Data Analysis: Society of Exploration Geophysicists, vol. 1, chap. 1.1 (frequency filtering).",
 };
 
+static const gb_param params_ftan[] = {
+    { "recs",      "string", NULL,
+      "station coordinates: float, n1 = 2 (x, y in metres), n2 = "
+      "receivers; must be given", NULL },
+    { "ref",       "string", NULL,
+      "the reference phase-velocity curve, pickdisp's: float, n1 = "
+      "2 (frequency Hz, velocity m/s), n2 >= 2 points in increasing "
+      "frequency; it chooses the phase cycle, drops pairs shorter "
+      "than nwl= wavelengths and sets the stack's moveout and "
+      "radius; must be given", NULL },
+    { "block",     "string", NULL,
+      "the block measured, by name from xcorr_blocks= (default ZZ) "
+      "or by index (default 0)", NULL },
+    { "fmin",      "float",  "none",
+      "the lowest centre frequency, Hz; must be given", NULL },
+    { "fmax",      "float",  "none",
+      "the highest centre frequency, Hz, below the Nyquist "
+      "frequency; must be given", NULL },
+    { "nf",        "int",    "30",
+      "centre frequencies, evenly spaced from fmin= to fmax=", NULL },
+    { "vmin",      "float",  "none",
+      "the slow edge of the window, m/s: the window ends at d/vmin; "
+      "must be given", NULL },
+    { "vmax",      "float",  "none",
+      "the fast edge of the window, m/s: the window starts at "
+      "d/vmax; must be given", NULL },
+    { "bw",        "float",  "0.2",
+      "the gaussian band's half-width as a fraction of its centre "
+      "frequency", NULL },
+    { "side",      "string", "auto",
+      "auto, sym, pos or neg: the fold unless one side holds amin= "
+      "of the asymmetry (auto), the fold, the positive lags, or the "
+      "negative lags, of the pair's trace in its master's gather; "
+      "the receiver's gather reads the same arrival on its reversed "
+      "lags", NULL },
+    { "amin",      "float",  "0.3",
+      "side=auto: the |asymmetry| at which the more energetic side "
+      "replaces the fold", NULL },
+    { "smin",      "float",  "3",
+      "the smallest signal-to-noise ratio measured", NULL },
+    { "noise",     "enum",   "both",
+      "where the ratio's noise is taken: beyond the window by 2 s "
+      "on both sides (both, the program's), or from 2 s after it to "
+      "the end of the trace (after, METHODS.md sect. 5 item 2); at "
+      "least 10 samples or the pick is rejected", "both,after" },
+    { "nwl",       "float",  "1",
+      "the shortest pair measured, in wavelengths of the reference; "
+      "the stack's neighbours keep half as many wavelengths from "
+      "the master", NULL },
+    { "phi0",      "float",  "0.125",
+      "the phase offset of the arrival in cycles; 1/8 is the "
+      "far-field pi/4", NULL },
+    { "pad",       "int",    "4 n1",
+      "the transform length, rounded up to a power of two; at least "
+      "the lags from zero", NULL },
+    { "t0mute",    "int",    "2",
+      "samples zeroed at zero lag against a deconvolution spike, "
+      "ramped back over as many", NULL },
+    { "mutev",     "float",  "0",
+      "m/s; above zero, a gaussian notch at zero lag replaces the "
+      "fixed mute, of width (d - muter0)/mutev seconds", NULL },
+    { "muter0",    "float",  "300",
+      "metres; the pair distance at which the gaussian notch has no "
+      "width", NULL },
+    { "mutesmax",  "float",  "0.5",
+      "seconds; the gaussian notch's largest width", NULL },
+    { "stackr",    "float",  "800",
+      "the receiver-side stack's radius, metres; 0 measures the "
+      "pair's trace alone in each gather", NULL },
+    { "stackwl",   "float",  "1",
+      "the stack radius's cap in wavelengths at the reference "
+      "velocity", NULL },
+    { "dmin",      "float",  "0",
+      "the shortest pair kept, metres", NULL },
+    { "dmax",      "float",  "no limit",
+      "the longest pair kept, metres", NULL },
+    { "phaseout",  "string", NULL,
+      "where to write the phase velocity, m/s: frequency by pair, "
+      "zero where not measured", NULL },
+    { "snrout",    "string", NULL,
+      "where to write the signal-to-noise ratio of each "
+      "measurement, the mean of the two gathers' where both "
+      "measured: frequency by pair", NULL },
+    { "asymout",   "string", NULL,
+      "where to write the energy asymmetry (E+ - E-)/(E+ + E-) of "
+      "every pair and band, of the pair's trace in its master's "
+      "gather", NULL },
+    { "energyout", "string", NULL,
+      "where to write the window energy E+ + E- of every pair and "
+      "band", NULL },
+    { "margout",   "string", NULL,
+      "where to write the phase time's distance from the reference "
+      "in cycles, 0 to 0.5: frequency by pair", NULL },
+    { "nstkout",   "string", NULL,
+      "where to write the traces stacked in each measurement, "
+      "summed over the two gathers: frequency by pair, zero where "
+      "not measured", NULL },
+    { "pairout",   "string", NULL,
+      "where to write the pair geometry: float, n1 = 6 (master, "
+      "receiver, master x, y, receiver x, y), n2 = pairs", NULL },
+};
+static const char desc_ftan[] =
+    "Frequency-time analysis of a correlation volume\n"
+    "(docs/specs/ftan-eikonal-v1.md): the group and phase velocity of\n"
+    "every station pair at nf= centre frequencies from fmin= to fmax=,\n"
+    "measured in time on the correlation itself, so with no zero\n"
+    "crossings and no Bessel branches the same measurement serves every\n"
+    "block, phi0= carrying the block's phase offset. The input is what\n"
+    "xcorr domain=time writes: lag on axis 1 (o1 < 0), receivers on axis\n"
+    "2, masters on axis 3, blocks on axis 4, every station a master\n"
+    "(n3 = n2), block= by the name in xcorr_blocks= (default ZZ) or by\n"
+    "index; recs= is the station coordinates (n1 = 2, x and y in\n"
+    "metres); ref= is the reference phase velocity c(f), pickdisp's\n"
+    "curve (linear between its points, its end values beyond them), and\n"
+    "must be given. Per master the two sides of every receiver's\n"
+    "correlation, the positive lags and the negative lags reversed, are\n"
+    "muted at zero lag (t0mute= samples zeroed and ramped back over as\n"
+    "many or, with mutev= above zero, a gaussian notch of width\n"
+    "(d - muter0=)/mutev= seconds, at most mutesmax=, d the distance),\n"
+    "padded to pad= and transformed. Per centre frequency f each side is\n"
+    "filtered by a gaussian of half-width bw= times f and made analytic;\n"
+    "E+ and E- are the band's energies on the two sides inside the\n"
+    "window from d/vmax= to d/vmin=, and the side measured is the fold\n"
+    "(their mean) unless side=auto finds |E+ - E-|/(E+ + E-) at least\n"
+    "amin=, when it is the more energetic one; side=sym, pos and neg\n"
+    "force one, pos and neg naming the lags of the pair's trace in its\n"
+    "master's gather. A pair, master m and receiver r above it, d between\n"
+    "dmin= and dmax= and at least nwl= wavelengths of c(f), is measured\n"
+    "in both gathers: in m's on the stack of r's band signal with those\n"
+    "of r's neighbours within min(stackr=, stackwl= wavelengths) of r and\n"
+    "at least half nwl= wavelengths from m, each moved to r by the\n"
+    "moveout at c(f), in whole samples and a carrier rotation, and\n"
+    "weighted to unit band energy; in r's on the same stack about m,\n"
+    "where pos and neg read the reversed lags that hold the same arrival.\n"
+    "stackr=0 measures the pair's trace alone. The group time is the\n"
+    "envelope maximum inside the window, refined by a parabola, kept\n"
+    "when the peak is at least smin= times the rms of the band beyond\n"
+    "the window by 2 s, on both sides (noise=both) or after it\n"
+    "(noise=after); the phase time is the group time less (the phase at\n"
+    "the peak - 2 pi phi0=)/(2 pi f), on the cycle nearest d/c(f). The\n"
+    "default phi0= of 1/8 cycle is the far-field pi/4 (Lin and others\n"
+    "2008). The two gathers' group times are averaged, and their phase\n"
+    "times as phases, then put on the cycle nearest d/c(f); a gather\n"
+    "that measures nothing leaves the other's. A trace of zeros or with\n"
+    "a sample that is not finite is no trace: it is not measured and\n"
+    "enters no stack, and stderr counts the second kind. Output:\n"
+    "frequency on axis 1, one column per pair on axis 2 in (master,\n"
+    "receiver) order, receiver above master, as pickdisp orders them;\n"
+    "the group velocity in m/s, zero exactly where no measurement was\n"
+    "made, as raytomo reads a curve file. phaseout= writes the phase\n"
+    "velocity, snrout= the gathers' mean ratio, margout= |tp - d/c(f)| f\n"
+    "in cycles (0 to 0.5; near 0.5 the cycle was ambiguous) and nstkout=\n"
+    "the traces stacked in both, each zero where the group velocity is;\n"
+    "asymout= writes (E+ - E-)/(E+ + E-) and energyout= E+ + E- of the\n"
+    "pair's trace in m's gather, for every pair and band. xcorr puts\n"
+    "energy that reaches the master later at positive lag, so a source\n"
+    "nearer the receiver makes the asymmetry positive. pairout= writes\n"
+    "n1 = 6 (master, receiver, master x, y, receiver x, y), raytomo's\n"
+    "pairs=. The volume is read once, a master at a time, with one\n"
+    "master's spectra in memory, about 32 n2 (pad + n1) bytes, and the\n"
+    "outputs, 44 bytes a pair and band; the receivers run in parallel\n"
+    "(OpenMP) with the same bytes at any thread count. stderr says the\n"
+    "fraction measured, how much in both gathers, and the mean stack.\n"
+    "Float data only.\n";
+static const char *const usage_ftan[] = {
+    "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=... fmax=... vmin=... vmax=... [nf=30] [block=ZZ] [side=auto] [noise=both] [stackr=800] [phaseout=...] [snrout=...] [pairout=...] c.rsf group.rsf",
+    "" GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=0.4 fmax=4 vmin=250 vmax=3500 phaseout=phase.rsf pairout=pairs.rsf out=group.rsf < c.rsf",
+};
+static const gb_input inputs_ftan[] = {
+    { "c.rsf", "one", "float",
+      "the time-domain correlation volume from xcorr domain=time; stdin when no file is named" },
+};
+static const gb_example examples_ftan[] = {
+    { "A zero-phase pulse one second out at one kilometre: group and phase velocity 1000 m/s",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2 n2=2 nsp=4 k1=1,2,1,2 k2=1,1,2,2 mag=1,1000,8,1000 > ref.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 nsp=1 k1=1101 k2=2 k3=1 d1=0.01 o1=-10 | " GB_CLI_PREFIX "bandpass fhi=8 | " GB_CLI_PREFIX "ftan recs=recs.rsf ref=ref.rsf fmin=1 fmax=4 nf=4 vmin=500 vmax=2000 phi0=0 phaseout=phase.rsf out=group.rsf 2>/dev/null && " GB_CLI_PREFIX "disfil phase.rsf",
+      "0:          1000         1000         1000         1000", 0 },
+    { "The reference must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "ftan recs=recs.rsf fmin=1 fmax=4 vmin=500 vmax=2000 out=group.rsf",
+      "ftan: ref= must be given", 1 },
+    { "The band must be said",
+      "" GB_CLI_PREFIX "spike n1=2 n2=2 nsp=1 k1=1 k2=2 mag=1000 > recs.rsf; " GB_CLI_PREFIX "spike n1=2001 n2=2 n3=2 d1=0.01 o1=-10 | " GB_CLI_PREFIX "ftan recs=recs.rsf vmin=500 vmax=2000 out=group.rsf",
+      "ftan: fmin= must be given", 1 },
+};
+static const char *const refs_ftan[] = {
+    "Dziewonski, A., Bloch, S., and Landisman, M., 1969, A technique for the analysis of transient seismic signals: Bulletin of the Seismological Society of America, 59, 427-444, doi:10.1785/BSSA0590010427.",
+    "Lin, F.-C., Moschetti, M. P., and Ritzwoller, M. H., 2008, Surface wave tomography of the western United States from ambient seismic noise: Rayleigh and Love wave phase velocity maps: Geophysical Journal International, 173, 281-298, doi:10.1111/j.1365-246X.2008.03720.x.",
+    "Bensen, G. D., Ritzwoller, M. H., Barmin, M. P., Levshin, A. L., Lin, F., Moschetti, M. P., Shapiro, N. M., and Yang, Y., 2007, Processing seismic ambient noise data to obtain reliable broad-band surface wave dispersion measurements: Geophysical Journal International, 169, 1239-1260, doi:10.1111/j.1365-246X.2007.03374.x (the signal-to-noise ratio).",
+};
+
 static const gb_param params_gain[] = {
     { "tpow", "float", "0",
       "multiply by t^tpow; samples at t <= 0 go to zero when tpow "
@@ -4704,6 +4893,12 @@ const gb_tool gb_tools[] = {
       inputs_filter, NP(inputs_filter),
       examples_filter, NP(examples_filter),
       refs_filter, NP(refs_filter), 0, gb_tool_filter, NULL },
+    { "ftan",       "Group and phase velocity of every station pair by frequency-time analysis.",
+      desc_ftan, usage_ftan, NP(usage_ftan),
+      params_ftan, NP(params_ftan),
+      inputs_ftan, NP(inputs_ftan),
+      examples_ftan, NP(examples_ftan),
+      refs_ftan, NP(refs_ftan), 0, gb_tool_ftan, NULL },
     { "gain",       "Programmed gain along axis 1: t-power, exponential, and amplitude power.",
       desc_gain, usage_gain, NP(usage_gain),
       params_gain, NP(params_gain),
