@@ -90,11 +90,11 @@ jobs:
     name: lint
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -111,7 +111,7 @@ jobs:
     steps:
       ## full history: the header gate reads each file's written and
       ## updated months out of git log.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -120,7 +120,7 @@ jobs:
       ## macos images only; the self-hosted runners (rocky 9, the
       ## mac) use their machine's own python 3.12 instead.
       - name: set up python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -374,7 +374,7 @@ jobs:
           printf '%s\n' /bin /sbin /usr/bin /usr/sbin /usr/local/bin >> "$GITHUB_PATH"
           git config --system --add safe.directory "$GITHUB_WORKSPACE"
 
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
 
@@ -386,7 +386,7 @@ jobs:
       ## /Users/runner, and it prebuilds no python for rocky 9. both
       ## legs use their machine's own python 3.12 instead, and so do
       ## the container legs.
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         if: runner.environment == 'github-hosted' && matrix.image == ''
         with:
           python-version: '3.12'
@@ -618,12 +618,12 @@ jobs:
     steps:
       ## full history: codegen --check reads each generated file's
       ## months out of git log.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         with:
           python-version: '3.11'
 
@@ -680,11 +680,11 @@ jobs:
     name: flow engine
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'
@@ -809,7 +809,7 @@ jobs:
     name: real slurm end to end
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
 
@@ -882,7 +882,7 @@ jobs:
     name: asan + ubsan
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
 
@@ -911,12 +911,12 @@ jobs:
     name: DCO sign-off, and no AI assistant credited
     runs-on: ${{ (inputs.hosted || !github.event.repository.private) && 'ubuntu-latest' || fromJSON('["self-hosted","Linux","ubuntu24"]') }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09          # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1      # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         if: runner.environment == 'github-hosted'
         with:
           python-version: '3.12'

@@ -3745,7 +3745,10 @@ def test_threads(build, work):
     spec = work / 'thr_spec.rsf'
     p = run(build, 'fft1', src, out=spec)
     check('threads: the spectrum for the inverse', p.returncode == 0, p.stderr)
+    vel, _ = eq_cube(work, 'thr', lambda h: 2000.0 + 0.5 * h, n1=21, n2=21, n3=21)
+    sta = eq_table(work, 'thr_sta', [(200.0, 300.0, 0.0), (700.0, 500.0, 0.0), (500.0, 800.0, 0.0)])
     cases = [
+        ('ttfield',   [f'stations={sta}', 'fine=10', 'boxh=8', 'boxup=3', 'boxdown=8'], vel),
         ('bandpass',  ['flo=5', 'fhi=40'], src),
         ('detrend',   ['knot=0.3'], src),
         ('detrend',   ['type=gauss', 'smooth=0.1', 'npass=2'], src),
@@ -5086,342 +5089,236 @@ def test_raytomo(build, work):
               f'{p.stderr[-200:]} eps {got} against {eps}')
 
 
-## ---- pairasym, srclocate, backproject -------------------------------
-## docs/specs/source-location-v1.md sect. 4, S1 to S6: the asymmetry of
-## one-sided and symmetric arrivals against a numpy evaluation of sect.
-## 3 written from the spec, the gates, exact recovery of a point source,
-## the cost map against a brute force, and the back-projection's peak
-## and maps.
+## ---- ttfield, hypoloc, ddreloc -------------------------------------
+## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
+## against the exact times of a constant and a linear-gradient medium
+## under masked air, step= against window, exact recovery of planted
+## hypocentres from start offsets, the several starts, the double
+## difference's separations, and the refusals.
 
-def sl_window(nfft, dt, flo, fhi, eps):
-    '''sect. 3 item 1: one on the band, raised-cosine flanks eps of each corner wide.'''
-    f = np.fft.rfftfreq(nfft, dt)
-    w = np.zeros_like(f)
-    a, b = flo * (1 - eps), fhi * (1 + eps)
-    w[(f >= flo) & (f <= fhi)] = 1.0
-    m = (f >= a) & (f < flo)
-    w[m] = 0.5 * (1 - np.cos(np.pi * (f[m] - a) / (flo - a)))
-    m = (f > fhi) & (f <= b)
-    w[m] = 0.5 * (1 + np.cos(np.pi * (f[m] - fhi) / (b - fhi)))
-    return w
-
-
-def sl_band_env(c, dt, flo, fhi, eps):
-    '''sect. 3 items 1 and 2 for one trace: the band-passed trace and its envelope.'''
-    n1 = len(c)
-    nf = 1 << int(np.ceil(np.log2(2 * n1)))
-    u  = np.fft.irfft(np.fft.rfft(c, nf) * sl_window(nf, dt, flo, fhi, eps), nf)[:n1]
-    U  = np.fft.fft(u, nf)
-    U[1:nf // 2] *= 2.0
-    U[nf // 2 + 1:] = 0.0
-    return u, np.abs(np.fft.ifft(U))[:n1]
+def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
+    """a cube of nair air nodes over a flat ground at depth 0, the
+    velocity vfun(depth) below; depth on axis 1 from -nair d."""
+    z = -nair * d + d * np.arange(n1)
+    v = np.where(z >= 0, vfun(np.clip(z, 0, None)), 0.0)
+    cube = np.broadcast_to(v, (n3, n2, n1)).astype('=f4')
+    p = work / f'eq_{tag}.rsf'
+    write_input(p, cube, [rsf.Axis(n1, d, float(z[0]), 'Depth', 'm'),
+                          rsf.Axis(n2, d, 0.0, 'x', 'm'),
+                          rsf.Axis(n3, d, 0.0, 'y', 'm')])
+    return p, z
 
 
-def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=10,
-                dmin=0.0, dmax=np.inf):
-    '''sect. 3 items 1 to 4, one pair at a time, straight from the spec.'''
-    n1  = vol.shape[2]
-    lag = o1 + dt * np.arange(n1)
-    rows = []
-    for m in range(len(xy)):
-        for r in range(m + 1, len(xy)):
-            d = float(np.hypot(xy[r, 0] - xy[m, 0], xy[r, 1] - xy[m, 1]))
-            if d <= 0 or d < dmin or d > dmax:
-                continue
-            u, e = sl_band_env(vol[m, r].astype('=f8'), dt, flo, fhi, eps)
-            wp = (lag >= d / vhi) & (lag <= d / vlo)
-            wn = (-lag >= d / vhi) & (-lag <= d / vlo)
-            idx = np.nonzero(wp | wn)[0]
-            if idx.size == 0:
-                continue
-            ep, en = float((e[wp] ** 2).sum()), float((e[wn] ** 2).sum())
-            a   = (ep - en) / (ep + en) if ep + en > 0 else 0.0
-            pk  = idx[int(np.argmax(e[idx]))]
-            far = np.abs(lag) > d / vlo + guard
-            snr = e[pk] / np.sqrt(np.mean(u[far] ** 2)) if far.sum() >= nnoise else 0.0
-            rows.append([m, r, d, a, lag[pk], d / max(abs(lag[pk]), dt), snr, ep, en])
-    return np.array(rows)
-
-
-def sl_wavelet(n1, o1, dt, tau, f0=2.0, width=0.35):
-    '''a Gaussian-windowed cosine at lag tau, centred on f0, inside a 1 to 4 Hz band.'''
-    t = o1 + dt * np.arange(n1) - tau
-    return np.exp(-0.5 * (t / width) ** 2) * np.cos(2 * np.pi * f0 * t)
-
-
-def sl_volume(work, tag, vol, o1, dt, names=None):
-    '''vol is [master, receiver, lag] or [block, master, receiver, lag].'''
-    v  = vol if vol.ndim == 4 else vol[None]
-    nb, n3, n2, n1 = v.shape
-    p  = work / f'sl_{tag}.rsf'
-    axes = [rsf.Axis(n1, dt, o1, 'Lag', 's'), rsf.Axis(n2, 1.0, 0.0, 'Receiver', None),
-            rsf.Axis(n3, 1.0, 0.0, 'Master', None)]
-    if nb > 1:
-        axes.append(rsf.Axis(nb, 1.0, 0.0, 'Block', None))
-    keys = {'xcorr_blocks': names} if names else None
-    with rsf.create(p, axes=axes, data_format='native_float', keys=keys) as w:
-        w.array[:] = v.reshape(w.array.shape).astype('=f4')
+def eq_table(work, tag, rows):
+    p = work / f'eq_{tag}.rsf'
+    rows = np.asarray(rows, dtype='=f8')
+    write_input(p, rows.astype('=f4'), [rsf.Axis(rows.shape[1], 1.0, 0.0, None, None),
+                                        rsf.Axis(rows.shape[0], 1.0, 0.0, None, None)])
     return p
 
 
-def sl_recs(work, tag, xy):
-    p = work / f'sl_{tag}_recs.rsf'
-    write_input(p, xy.astype('=f4'), [rsf.Axis(2, 1.0, 0.0, None, None),
-                                     rsf.Axis(len(xy), 1.0, 0.0, 'Receiver', None)])
-    return p
+def eq_gradient_time(zs, zr, rh, v0, g):
+    """the exact first-arrival time in v = v0 + g h between depths zs and
+    zr at horizontal offset rh: arccosh(1 + g^2 R^2 / (2 vs vr)) / g."""
+    vs, vr = v0 + g * zs, v0 + g * zr
+    return np.arccosh(1.0 + g * g * (rh ** 2 + (zr - zs) ** 2) / (2.0 * vs * vr)) / g
 
 
-def sl_line_volume(o1, dt, n1, xy, v0, sides, noise=0.0, seed=7):
-    '''every pair's wavelet at +d/v0 (sides='+'), or at both +-d/v0 (sides='+-'),
-    the station swap filled as the time reverse.'''
-    n   = len(xy)
-    vol = np.zeros((n, n, n1))
-    rng = np.random.default_rng(seed)
-    for m in range(n):
-        for r in range(m + 1, n):
-            d = float(np.hypot(*(xy[r] - xy[m])))
-            w = sl_wavelet(n1, o1, dt, d / v0)
-            if sides == '+-':
-                w = w + sl_wavelet(n1, o1, dt, -d / v0)
-            w = w + noise * rng.standard_normal(n1)
-            vol[m, r] = w
-            vol[r, m] = w[::-1]
-    return vol
+def test_ttfield(build, work):
+    d   = 50.0
+    src = (1000.0, 1000.0, 0.0)
+    sta = eq_table(work, 'sta1', [src])
+    pts = []
+    rng = np.random.default_rng(20261116)
+    while len(pts) < 200:
+        x, y, z = rng.uniform(0, 2000), rng.uniform(0, 2000), rng.uniform(400, 1500)
+        if 800 <= np.sqrt((x - src[0]) ** 2 + (y - src[1]) ** 2 + z ** 2) <= 1600:
+            pts.append((x, y, z))
+    pts = np.array(pts)
+    v0, g = 2000.0, 0.6
+    cases = [('constant', lambda h: 3000.0 + 0.0 * h,
+              lambda x, y, z: np.sqrt((x - src[0]) ** 2 + (y - src[1]) ** 2 + z ** 2) / 3000.0),
+             ('gradient', lambda h: v0 + g * h,
+              lambda x, y, z: eq_gradient_time(0.0, z, np.hypot(x - src[0], y - src[1]), v0, g))]
 
+    ## L1: the field against the exact times, at nodes and between them,
+    ## on one level and on two
+    for name, vf, tex in cases:
+        cube, zax = eq_cube(work, name, vf)
+        for lab, extra in (('one level', []), ('two levels', ['fine=10', 'boxh=15', 'boxup=4', 'boxdown=20'])):
+            out = work / f'eq_tt_{name}.rsf'
+            p = run(build, 'ttfield', f'stations={sta}', *extra, cube, out=out)
+            check(f'ttfield L1 {name} {lab} runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            f   = read_output(out)[0]                       # (y, x, depth)
+            fz  = (pts[:, 2] - zax[0]) / d
+            fx, fy = pts[:, 0] / d, pts[:, 1] / d
+            ix, iy, iz = np.floor(fx).astype(int), np.floor(fy).astype(int), np.floor(fz).astype(int)
+            ax_, ay_, az_ = fx - ix, fy - iy, fz - iz
+            t = 0.0
+            for a in (0, 1):
+                for b in (0, 1):
+                    for c in (0, 1):
+                        t = t + ((az_ if a else 1 - az_) * (ay_ if b else 1 - ay_) * (ax_ if c else 1 - ax_)
+                                 * f[iy + b, ix + c, iz + a])
+            te  = tex(pts[:, 0], pts[:, 1], pts[:, 2])
+            err = np.abs(t - te)
+            check(f'ttfield L1 {name} {lab}: every time within 5 ms and 2 per cent of the exact',
+                  bool(err.max() <= 5e-3 and (err / te).max() <= 2e-2),
+                  f'max {err.max() * 1e3:.2f} ms, {100 * (err / te).max():.3f} per cent')
+            ## the air above the ground carries the ground's time plus the height at its slowness
+            col = f[20, 20]
+            check(f'ttfield L1 {name} {lab}: the air node above the source holds a time at the ground slowness',
+                  abs(col[0] - (col[2] + 2 * d / vf(0.0))) < 1e-5, f'{col[:3]}')
 
-def test_pairasym(build, work):
-    o1, dt, n1 = -20.0, 0.01, 4001
-    xy   = np.array([[0.0, 0.0], [1000.0, 0.0], [2500.0, 0.0]])
-    rp   = sl_recs(work, 'line', xy)
-    band = ['flo=1', 'fhi=4', 'vlo=500', 'vhi=2000']
+    ## L2: step= is window j1= j2= j3=
+    cube, _ = eq_cube(work, 'constant', cases[0][1])
+    full, part = work / 'eq_full.rsf', work / 'eq_part.rsf'
+    p1 = run(build, 'ttfield', f'stations={sta}', cube, out=full)
+    p2 = run(build, 'ttfield', f'stations={sta}', 'step=4', cube, out=part)
+    check('ttfield L2 runs', p1.returncode == 0 and p2.returncode == 0, p1.stderr + p2.stderr)
+    if p1.returncode == 0 and p2.returncode == 0:
+        a, b = read_output(full), read_output(part)
+        check('ttfield L2 step=4 keeps every fourth node of the full field',
+              b.shape == a[:, ::4, ::4, ::4].shape and np.array_equal(b, a[:, ::4, ::4, ::4]),
+              f'{a.shape} {b.shape}')
+        h = rsf.open(part).axes
+        check('ttfield L2 the kept axes are 200 m apart and the station is axis 4',
+              h[0].d == 200 and h[1].d == 200 and h[3].n == 1, f'{h}')
 
-    ## S1, one-sided arrivals at +d/800: the table against the spec, and
-    ## the peak where the wavelet is
-    vol = sl_line_volume(o1, dt, n1, xy, 800.0, '+', noise=1e-3)
-    vp  = sl_volume(work, 's1', vol, o1, dt)
-    out = work / 'sl_s1_tab.rsf'
-    p   = run(build, 'pairasym', f'recs={rp}', *band, vp, out=out)
-    check('pairasym S1 runs', p.returncode == 0, p.stderr)
-    if p.returncode != 0:
-        return
-    got = read_output(out).reshape(-1, 9)
-    ref = sl_asym_ref(vol.astype('=f4'), xy, o1, dt, 1.0, 4.0, 500.0, 2000.0)
-    check('pairasym S1 keeps the three pairs in (master, receiver) order',
-          got.shape == (3, 9) and np.array_equal(got[:, :2], [[0, 1], [0, 2], [1, 2]]),
-          f'{got[:, :2]}')
-    check('pairasym S1 the table equals the numpy evaluation of sect. 3',
-          got.shape == ref.shape and np.allclose(got, ref, rtol=1e-5, atol=1e-6),
-          f'{np.abs(got - ref).max(axis=0) if got.shape == ref.shape else got.shape}')
-    d = got[:, 2]
-    check('pairasym S1 one-sided pairs have an asymmetry above 0.99',
-          bool(np.all(got[:, 3] > 0.99)), f'{got[:, 3]}')
-    check('pairasym S1 the peak lag is within one sample of d/800',
-          bool(np.all(np.abs(got[:, 4] - d / 800.0) <= dt + 1e-6)), f'{got[:, 4]} against {d / 800}')
-    check('pairasym S1 the apparent velocity is 800 within a sample',
-          bool(np.all(np.abs(got[:, 5] - 800.0) <= 800.0 * dt / (d / 800.0 - dt) + 1e-3)),
-          f'{got[:, 5]}')
-
-    ## S2, symmetric arrivals: no asymmetry
-    vol2 = sl_line_volume(o1, dt, n1, xy, 800.0, '+-')
-    vp2  = sl_volume(work, 's2', vol2, o1, dt)
-    out2 = work / 'sl_s2_tab.rsf'
-    p    = run(build, 'pairasym', f'recs={rp}', *band, vp2, out=out2)
-    a2   = read_output(out2).reshape(-1, 9)[:, 3] if p.returncode == 0 else None
-    check('pairasym S2 symmetric arrivals give an asymmetry within 1e-3 of zero',
-          a2 is not None and bool(np.all(np.abs(a2) < 1e-3)), f'{p.stderr} {a2}')
-
-    ## S3, the gates: dmax= keeps the shortest pair only
-    p = run(build, 'pairasym', f'recs={rp}', *band, 'dmax=1200', vp, out=out2)
-    g = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
-    check('pairasym S3 dmax= keeps the pair at 1000 m only',
-          g is not None and g.shape == (1, 9) and g[0, 2] == 1000.0, f'{p.stderr} {g}')
-    ## a window wholly beyond a short volume drops its pair and says so;
-    ## no noise samples left give a ratio of zero
-    o1s, n1s = -1.0, 201
-    vols = sl_line_volume(o1s, dt, n1s, xy, 2000.0, '+')
-    vps  = sl_volume(work, 's3', vols, o1s, dt)
-    p = run(build, 'pairasym', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=500', 'vhi=1200', vps,
-            out=out2)
-    g = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
-    ## at vhi=1200 the windows of the pairs at 1500 and 2500 m open after
-    ## the volume's last lag of 1 s; the pair at 1000 m opens at 0.83 s
-    check('pairasym S3 a window beyond the volume drops its pair and stderr counts it',
-          g is not None and g.shape[0] == 1 and g[0, 2] == 1000.0
-          and '2 pair(s) whose window holds no lag' in p.stderr,
-          f'{p.stderr} {g}')
-    check('pairasym S3 fewer than nnoise= noise samples give a ratio of zero',
-          g is not None and bool(np.all(g[:, 6] == 0.0)), f'{g}')
-    ## block= by name and by index read the same block
-    vb  = np.stack([np.zeros_like(vol), vol])
-    vpb = sl_volume(work, 's3b', vb, o1, dt, names='ZZ,RR')
-    o_a, o_b = work / 'sl_s3_a.rsf', work / 'sl_s3_b.rsf'
-    pa = run(build, 'pairasym', f'recs={rp}', *band, 'block=RR', vpb, out=o_a)
-    pb = run(build, 'pairasym', f'recs={rp}', *band, 'block=1', vpb, out=o_b)
-    check('pairasym S3 block= by name and by index read the same block',
-          pa.returncode == 0 and pb.returncode == 0
-          and np.array_equal(read_output(o_a), read_output(o_b))
-          and np.allclose(read_output(o_a).reshape(-1, 9), got, rtol=1e-6),
-          pa.stderr + pb.stderr)
-    ## a volume whose masters are not every station refuses
-    vpm = sl_volume(work, 's3m', vol[:2], o1, dt)
-    p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
-    check('pairasym S3 refuses a volume whose masters are not every station',
-          p.returncode != 0 and 'every station must be a master' in p.stderr, p.stderr)
-
-
-def sl_stations(seed, n, span):
-    rng = np.random.default_rng(seed)
-    return np.round(rng.uniform(0.0, span, size=(n, 2)), 1)
-
-
-def sl_grid(xy, dx, margin):
-    gx = np.arange(xy[:, 0].min() - margin, xy[:, 0].max() + margin, dx)
-    gy = np.arange(xy[:, 1].min() - margin, xy[:, 1].max() + margin, dx)
-    return gx, gy
-
-
-def sl_table(work, tag, xy, tpk, asym, snr=10.0):
-    im, ir = np.triu_indices(len(xy), 1)
-    d   = np.hypot(xy[ir, 0] - xy[im, 0], xy[ir, 1] - xy[im, 1])
-    tab = np.column_stack([im, ir, d, asym, tpk, d / np.maximum(np.abs(tpk), 0.01),
-                           np.full(len(im), snr), np.ones(len(im)), np.ones(len(im))])
-    p = work / f'sl_{tag}_tab.rsf'
-    write_input(p, tab.astype('=f4'), [rsf.Axis(9, 1.0, 0.0, None, None),
-                                      rsf.Axis(len(im), 1.0, 0.0, 'Pair', None)])
-    return p, im, ir
-
-
-def test_srclocate(build, work):
-    xy   = sl_stations(11, 12, 10000.0)
-    rp   = sl_recs(work, 'box', xy)
-    gx, gy = sl_grid(xy, 500.0, 1000.0)
-    sx, sy = gx[7], gy[12]
-    v0   = 1200.0
-    im, ir = np.triu_indices(len(xy), 1)
-    tau  = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / v0
-    tau  = tau.astype('=f4').astype('=f8')
-    scan = ['dx=500', 'margin=1000', 'vmin=400', 'vmax=2000']
-
-    ## S4, exact recovery: the source's node, its velocity, residual zero
-    tp, _, _ = sl_table(work, 's4', xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
-    best, cost = work / 'sl_s4_best.rsf', work / 'sl_s4_cost.rsf'
-    p = run(build, 'srclocate', f'recs={rp}', *scan, f'bestout={best}', tp, cost)
-    check('srclocate S4 runs', p.returncode == 0, p.stderr)
-    if p.returncode != 0:
-        return
-    b = read_output(best).reshape(-1)
-    check('srclocate S4 the best node is the source and the velocity its own',
-          abs(b[0] - sx) < 1e-3 and abs(b[1] - sy) < 1e-3 and b[2] == v0 and b[3] == 1.0,
-          f'{b} against ({sx}, {sy}) {v0}')
-    check('srclocate S4 the residual is zero to float32 rounding, the diffuse one is not',
-          b[4] < 1e-5 and b[5] > 1e-2, f'{b}')
-    c = read_output(cost).reshape(len(gy), len(gx))
-    check('srclocate S4 the cost map has its minimum at the source',
-          np.unravel_index(int(np.argmin(c)), c.shape) == (12, 7), f'{np.argmin(c)}')
-    ## the opposite convention: negated lags under sign=-1 and sign=both
-    tn, _, _ = sl_table(work, 's4n', xy, -tau, -0.9 * np.where(tau >= 0, 1.0, -1.0))
-    for s in ('-1', 'both'):
-        p = run(build, 'srclocate', f'recs={rp}', *scan, f'sign={s}', f'bestout={best}', tn, cost)
-        b = read_output(best).reshape(-1) if p.returncode == 0 else None
-        check(f'srclocate S4 sign={s} finds the source with sign -1',
-              b is not None and abs(b[0] - sx) < 1e-3 and abs(b[1] - sy) < 1e-3
-              and b[2] == v0 and b[3] == -1.0, f'{p.stderr} {b}')
-
-    ## S5, the cost map against a brute force on noisy lags, and the
-    ## subset nsub= draws with seed=
-    rng = np.random.default_rng(5)
-    tnz = (tau + 0.05 * rng.standard_normal(len(tau))).astype('=f4').astype('=f8')
-    asy = np.where(rng.uniform(size=len(tau)) < 0.8, 0.9, 0.2) * np.where(tnz >= 0, 1.0, -1.0)
-    tq, _, _ = sl_table(work, 's5', xy, tnz, asy.astype('=f4'))
-    vels  = np.linspace(400.0, 2000.0, 17)
-    one   = np.nonzero(np.abs(asy.astype('=f4')) >= 0.5)[0]
-    nsub  = len(one) - 9
-    sel   = np.random.default_rng(3).choice(one, nsub, replace=False)
-    p = run(build, 'srclocate', f'recs={rp}', *scan, f'nsub={nsub}', 'seed=3', tq, cost)
-    check('srclocate S5 runs', p.returncode == 0, p.stderr)
-    if p.returncode != 0:
-        return
-    got = read_output(cost).reshape(len(gy), len(gx))
-    xm, ym, xr, yr = xy[im[sel], 0], xy[im[sel], 1], xy[ir[sel], 0], xy[ir[sel], 1]
-    ref = np.empty_like(got, dtype='=f8')
-    for iy, y0 in enumerate(gy):
-        for ix, x0 in enumerate(gx):
-            dd = np.hypot(x0 - xm, y0 - ym) - np.hypot(x0 - xr, y0 - yr)
-            ref[iy, ix] = min(np.median(np.abs(tnz[sel] - dd / v)) for v in vels)
-    check('srclocate S5 the cost map equals the brute force of sect. 3 item 6',
-          np.allclose(got, ref, rtol=1e-5, atol=1e-6), f'{np.abs(got - ref).max()}')
-    ## gates
-    p = run(build, 'srclocate', f'recs={rp}', 'vmin=400', 'vmax=2000', tq, cost)
-    check('srclocate refuses a missing dx=', p.returncode != 0 and 'dx= must be given' in p.stderr,
+    ## L6: refusals
+    bad = eq_table(work, 'stabad', [(1000.0, 1000.0, 0.0), (5000.0, 5000.0, 0.0)])
+    p = run(build, 'ttfield', f'stations={bad}', cube, out=work / 'eq_bad.rsf')
+    check('ttfield L6 a station whose start reaches no ground is refused and named',
+          p.returncode != 0 and 'station 1 refused: no ground node lies within the start radius' in p.stderr,
           p.stderr)
-    p = run(build, 'srclocate', f'recs={rp}', *scan, 'amin=0.95', tq, cost)
-    check('srclocate refuses when no pair is one-sided',
-          p.returncode != 0 and 'no one-sided pair' in p.stderr, p.stderr)
+    air = work / 'eq_air.rsf'
+    v = np.zeros((41, 41, 41), '=f4')
+    v[:, :20, 2:] = 3000.0
+    write_input(air, v, [rsf.Axis(41, 50.0, -100.0, 'Depth', 'm'), rsf.Axis(41, 50.0, 0.0, 'x', 'm'),
+                         rsf.Axis(41, 50.0, 0.0, 'y', 'm')])
+    p = run(build, 'ttfield', f'stations={sta}', air, out=work / 'eq_bad.rsf')
+    check('ttfield L6 a station over a column of air is refused and named',
+          p.returncode != 0 and 'station 0 refused: its column has no ground' in p.stderr, p.stderr)
+    p = run(build, 'ttfield', cube, out=work / 'eq_bad.rsf')
+    check('ttfield L6 refuses a missing stations=',
+          p.returncode != 0 and 'stations= must be given' in p.stderr, p.stderr)
 
 
-def test_backproject(build, work):
-    o1, dt, n1 = -10.0, 0.01, 2001
-    xy   = sl_stations(21, 8, 4000.0)
-    rp   = sl_recs(work, 'bp', xy)
-    gx, gy = sl_grid(xy, 250.0, 500.0)
-    sx, sy = gx[9], gy[6]
-    v0   = 1000.0
-    n    = len(xy)
-    rng  = np.random.default_rng(9)
-    vol  = np.zeros((n, n, n1))
-    for m in range(n):
-        for r in range(m + 1, n):
-            tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[r, 0], sy - xy[r, 1])) / v0
-            w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
-            vol[m, r] = w
-            vol[r, m] = w[::-1]
-    vp   = sl_volume(work, 's6', vol, o1, dt)
-    out, pk = work / 'sl_s6_maps.rsf', work / 'sl_s6_peaks.rsf'
-    vels = [800.0, 1000.0, 1200.0]
-    p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300',
-            'vels=800,1000,1200', 'dx=250', 'margin=500', f'peakout={pk}', vp, out=out)
-    check('backproject S6 runs', p.returncode == 0, p.stderr)
+def eq_located_setup(build, work):
+    """eight stations round a 1 km cube of 3000 m/s, the P fields and
+    the S as vpvs; picks read from the fields at nodes, so that a node
+    is an exact solution."""
+    cube, zax = eq_cube(work, 'loc', lambda h: 3000.0 + 0.0 * h)
+    stations = [(150, 150, 0), (1850, 150, 0), (150, 1850, 0), (1850, 1850, 0),
+                (1000, 100, 0), (100, 1000, 0), (1900, 1000, 0), (1000, 1900, 0)]
+    sta = eq_table(work, 'sta8', stations)
+    ttp = work / 'eq_ttp.rsf'
+    p = run(build, 'ttfield', f'stations={sta}', cube, out=ttp)
+    return cube, zax, ttp, p
+
+
+def eq_picks(f, zax, events, tau, ratio=1.75, d=50.0):
+    """P and S picks of events at nodes from the field array (sta, y, x, depth)"""
+    rows = []
+    for e, (x, y, z) in enumerate(events):
+        k, i, j = int(round((z - zax[0]) / d)), int(round(x / d)), int(round(y / d))
+        for s in range(f.shape[0]):
+            tp = float(f[s, j, i, k])
+            rows.append((e, s, 0, tp + tau[e], 0.02))
+            rows.append((e, s, 1, ratio * tp + tau[e], 0.04))
+    return rows
+
+
+def test_hypoloc(build, work):
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('hypoloc L3 the fields run', p.returncode == 0, p.stderr)
     if p.returncode != 0:
         return
-    peaks = read_output(pk).reshape(-1, 6)
-    row   = peaks[1]
-    check('backproject S6 the map at the source velocity peaks at the source node',
-          row[0] == v0 and row[1] == 1.0 and abs(row[2] - sx) < 1e-3 and abs(row[3] - sy) < 1e-3,
-          f'{row} against ({sx}, {sy})')
-    ## the maps against the numpy evaluation of sect. 3 items 4 and 7
-    lag  = o1 + dt * np.arange(n1)
-    envs, pm, pr = [], [], []
-    v32  = vol.astype('=f4')
-    for m in range(n):
-        for r in range(m + 1, n):
-            d = float(np.hypot(*(xy[r] - xy[m])))
-            u, e = sl_band_env(v32[m, r].astype('=f8'), dt, 1.0, 4.0, 0.1)
-            inw = np.abs(lag) <= d / 300.0
-            far = np.abs(lag) > d / 300.0 + 2.0
-            snr = e[inw].max() / np.sqrt(np.mean(u[far] ** 2)) if far.sum() >= 10 else 0.0
-            if snr >= 3.0:
-                envs.append(e / np.sqrt(np.mean(e[inw] ** 2)))
-                pm.append(m)
-                pr.append(r)
-    envs, pm, pr = np.array(envs), np.array(pm), np.array(pr)
-    ref = np.zeros((len(vels), len(gy), len(gx)))
-    for iy, y0 in enumerate(gy):
-        for ix, x0 in enumerate(gx):
-            dd = np.hypot(x0 - xy[pm, 0], y0 - xy[pm, 1]) - np.hypot(x0 - xy[pr, 0], y0 - xy[pr, 1])
-            for j, v in enumerate(vels):
-                k  = np.rint((dd / v - o1) / dt).astype(int)
-                ok = (k >= 0) & (k < n1)
-                ref[j, iy, ix] = envs[np.nonzero(ok)[0], k[ok]].sum() / len(pm)
-    got = read_output(out).reshape(len(vels), len(gy), len(gx))
-    check('backproject S6 the maps equal the numpy evaluation of sect. 3 item 7',
-          np.allclose(got, ref, rtol=1e-4, atol=1e-5), f'{np.abs(got - ref).max()}')
-    hdr = (work / 'sl_s6_maps.rsf').read_text(errors='ignore')
-    check('backproject S6 the header carries the velocities',
-          'backproject_vels="800,1000,1200"' in hdr or 'backproject_vels=800,1000,1200' in hdr,
-          hdr[-300:])
-    p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'dx=250', vp, out=out)
-    check('backproject refuses a missing vels=', p.returncode != 0 and 'vels= must be given'
-          in p.stderr, p.stderr)
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (800.0, 1150.0, 450.0), (1200.0, 900.0, 900.0)]
+    tau    = [0.05, -0.02, 0.0]
+    picks  = eq_table(work, 'picks', eq_picks(f, zax, events, tau))
+    rng    = np.random.default_rng(3)
+    start  = np.array(events) + rng.uniform(-150, 150, (3, 3))
+    hypo   = eq_table(work, 'start', start)
+
+    ## L3: exact recovery from starts up to 150 m off on each axis
+    out = work / 'eq_abs.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', picks, out=out)
+    check('hypoloc L3 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(3, 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('hypoloc L3 every planted hypocentre within 0.5 m', bool(err.max() < 0.5), f'{err}')
+        check('hypoloc L3 the origin shifts within 0.1 ms', bool(np.abs(h[:, 3] - tau).max() < 1e-4), f'{h[:, 3]}')
+        check('hypoloc L3 every event converged with every pick weighed',
+              bool((h[:, 8] == 1).all() and (h[:, 6] == 16).all()), f'{h[:, 6:9]}')
+
+    ## L4: several starts: the same solutions, a narrow depth range, and the
+    ## start kept in the table's order
+    out = work / 'eq_multi.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}',
+            'zstarts=200,1400', picks, out=out)
+    check('hypoloc L4 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(3, 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('hypoloc L4 every planted hypocentre within 0.5 m from three starts', bool(err.max() < 0.5), f'{err}')
+        check('hypoloc L4 the depth range of the near-best starts holds the depth within 1 m',
+              bool(((h[:, 11] <= h[:, 2] + 1e-3) & (h[:, 12] >= h[:, 2] - 1e-3) & (h[:, 12] - h[:, 11] < 1.0)).all()),
+              f'{h[:, [2, 11, 12]]}')
+        check('hypoloc L4 the kept start is an index of the three', bool(np.isin(h[:, 10], (0, 1, 2)).all()), f'{h[:, 10]}')
+
+    ## L6: refusals
+    p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
+    check('hypoloc L6 refuses S picks without tts= or vpvs=',
+          p.returncode != 0 and 'the picks hold S: give tts= or vpvs=' in p.stderr, p.stderr)
+    far = eq_table(work, 'farpick', [(0, 9, 0, 0.5, 0.02)])
+    p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', far, out=work / 'eq_x.rsf')
+    check('hypoloc L6 refuses a station beyond the fields',
+          p.returncode != 0 and 'beyond the 8 of ttp=' in p.stderr, p.stderr)
+
+
+def test_ddreloc(build, work):
+    cube, zax, ttp, p = eq_located_setup(build, work)
+    check('ddreloc L5 the fields run', p.returncode == 0, p.stderr)
+    if p.returncode != 0:
+        return
+    f      = read_output(ttp).astype('=f8')
+    events = [(1000.0, 1000.0, 600.0), (1050.0, 1000.0, 650.0), (950.0, 1050.0, 550.0),
+              (1000.0, 950.0, 700.0), (1100.0, 1100.0, 600.0)]
+    tau    = [0.0] * len(events)
+    picks  = eq_table(work, 'ddpicks', eq_picks(f, zax, events, tau))
+    rng    = np.random.default_rng(5)
+    off    = rng.uniform(-40, 40, (len(events), 3))
+    off   -= off.mean(0)
+    start  = np.c_[np.array(events) + off, np.zeros(len(events))]
+    hypo   = eq_table(work, 'ddstart', start)
+
+    ## L5: zero-mean start errors come back out; the mean does not move
+    out = work / 'eq_dd.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}',
+            'mindt=4', 'niter=12', picks, out=out)
+    check('ddreloc L5 runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(events), 6).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+        check('ddreloc L5 every event relocated', bool((h[:, 4] == 1).all()), f'{h[:, 4]}')
+        check('ddreloc L5 every planted hypocentre within 1 m from starts 40 m off', bool(err.max() < 1.0), f'{err}')
+        check('ddreloc L5 the mean position is held within 0.5 m',
+              bool(np.abs(h[:, :3].mean(0) - start[:, :3].mean(0)).max() < 0.5),
+              f'{h[:, :3].mean(0)} against {start[:, :3].mean(0)}')
+        check('ddreloc L5 the header carries the rms and the pairs',
+              'ddreloc_rms' in rsf.open(out).header and str(rsf.open(out).header.get('ddreloc_pairs')).strip('"') == '10',
+              f'{rsf.open(out).header}')
+
+    ## L6: refusals
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}',
+            'minlnk=99', picks, out=work / 'eq_x.rsf')
+    check('ddreloc L6 refuses when no pair shares minlnk= picks',
+          p.returncode != 0 and 'no event pair shares minlnk= picks' in p.stderr, p.stderr)
 
 
 def main():
@@ -5498,6 +5395,9 @@ def main():
         test_threads(build, work)
         test_offgather(build, work)
         test_offgather_hand(build, work)
+        test_ttfield(build, work)
+        test_hypoloc(build, work)
+        test_ddreloc(build, work)
         test_pipeline(build, work)
 
     print(f'test_reference: {checks} checks, {fails} failed, '

@@ -1,0 +1,190 @@
+# the hypoloc tool: Absolute earthquake locations in 3D travel-time fields, from one start or several.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py
+#             and the MTUQ script reloc_multistart.py, a maintainer's
+#             program; Gauss-Newton location after Geiger (1912),
+#             Bulletin of Saint Louis University 8:60-71; the biweight
+#             after Beaton and Tukey (1974), Technometrics 16(2):147-185,
+#             doi:10.1080/00401706.1974.10489171.
+
+name    = "hypoloc"
+summary = "Absolute earthquake locations in 3D travel-time fields, from one start or several."
+
+usage = [
+    "{gb}hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
+    "{gb}hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
+]
+
+description = """
+The second step of locating earthquakes in a 3D model
+(docs/specs/earthquake-location-v1.md). The input is the picks, named,
+float, n1 = 5: the event (its column in hypo=), the station (its index
+on axis 4 of the fields), the phase (0 P, 1 S), the travel time in
+seconds from the event's catalogue origin time, and the pick's
+uncertainty in seconds; n2 = picks. ttp= is ttfield's P fields; the S
+times come from tts=, the S fields, or are vpvs= times the P times.
+ground= is the velocity cube the fields were made from, read for its
+ground surface (a node is air when its velocity is not finite or at
+most air=). hypo= holds one column per event, n1 at least 3 (x, y,
+depth in metres, the cube's frame), the start of each. Every event is
+located at once by weighted Gauss-Newton: the unknowns are the
+position and an origin-time shift, the times and their gradients are
+read from the fields trilinearly, the gradient by central differences
+of h= metres, and each pick weighs one over its uncertainty. From
+iteration rwfrom= on, the weights are Tukey's biweight of each pick's
+weighted residual about its event's median, with a cutoff of biweight=
+times the event's normalised median absolute deviation, floored at
+madfloor=. A step longer than maxstep= metres is shortened to it, a
+step that would raise the weighted misfit is halved up to five times,
+and no event rises above the ground less below= metres. An event has
+converged when its full step is shorter than steptol= metres after the
+reweighting has begun; the run stops at maxiter= iterations. With
+zstarts=, a comma list of depths in metres, the whole location is run
+from each of those depths at the table's x and y, and from the
+table's own depths unless catalog=n; each event keeps the start whose
+solution converged with the lowest median absolute residual of its
+picks (an unconverged one only when none converged), and the depths of
+the starts within tol= seconds of that residual bound a systematic
+depth error. Output: float, n1 = 13 (x, y, depth, origin shift in s,
+weighted rms residual in s, median absolute residual in s, picks with
+weight, iterations, converged 1 or 0, held at the ground 1 or 0, the
+start kept counted from 0 in the order of zstarts= with the table's
+depths last, the shallowest and the deepest depth of the near-best
+starts), one column per event; the header's hypoloc_columns= names
+them. residout= writes each pick's residual at its event's kept
+solution. Runs in the python package (numpy only), the fields read as
+a memory map; the outputs are named files. Float data only.
+"""
+
+references = [
+    "Geiger, L., 1912, Probability method for the determination of earthquake epicenters from the arrival time only: Bulletin of Saint Louis University, 8, 60-71.",
+    "Beaton, A. E., and Tukey, J. W., 1974, The fitting of power series, meaning polynomials, illustrated on band-spectroscopic data: Technometrics, 16, 147-185, doi:10.1080/00401706.1974.10489171.",
+]
+
+[[input]]
+name   = "picks.rsf"
+count  = "one"
+format = "float"
+doc    = "the picks, n1 = 5 (event, station, phase, travel time in s, uncertainty in s), n2 = picks; named, never stdin"
+
+[[example]]
+title   = "Five stations over 1000 m/s, the event a node 500 m down, found from a start 170 m off, to the metre"
+cmd     = "{gb}math n1=11 n2=11 n3=11 d1=100 d2=100 d3=100 result=1000 > vel.rsf; {gb}spike n1=3 n2=5 nsp=7 k1=1,2,1,2,1,2,2 k2=2,3,4,4,5,5,1 mag=1000,1000,1000,1000,500,500,0 > sta.rsf; {gb}ttfield stations=sta.rsf vel.rsf ttp.rsf 2>/dev/null; {gb}spike n1=5 n2=5 nsp=14 k1=2,2,2,2,4,4,4,4,4,5,5,5,5,5 k2=2,3,4,5,1,2,3,4,5,1,2,3,4,5 mag=1,2,3,4,0.8660254,0.8660254,0.8660254,0.8660254,0.5,0.05,0.05,0.05,0.05,0.05 > picks.rsf; {gb}spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=400,600,400 > start.rsf; {gb}hypoloc ttp=ttp.rsf ground=vel.rsf hypo=start.rsf picks.rsf hypo.rsf 2>/dev/null && {gb}window n1=3 < hypo.rsf | {gb}math result=\"floor(input+0.5)\" | {gb}disfil"
+expect  = "0:           500          500          500"
+
+[[example]]
+title   = "The P fields must be given"
+cmd     = "{gb}spike n1=5 n2=1 > picks.rsf; {gb}spike n1=3 n2=1 > start.rsf; {gb}hypoloc hypo=start.rsf picks.rsf hypo.rsf"
+expect  = "hypoloc: ttp= must be given, the P travel-time fields of ttfield"
+refuses = true
+
+[[param]]
+name = "ttp"
+type = "string"
+doc  = "the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given"
+
+[[param]]
+name = "tts"
+type = "string"
+doc  = "the S travel-time fields, the grid and stations of ttp="
+
+[[param]]
+name = "vpvs"
+type = "float"
+default = "off"
+doc  = "S times as this times the P times, when there is no tts="
+
+[[param]]
+name = "ground"
+type = "string"
+doc  = "the velocity cube the fields were made from, for its ground surface; must be given"
+
+[[param]]
+name = "hypo"
+type = "string"
+doc  = "the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event; must be given"
+
+[[param]]
+name    = "zstarts"
+type    = "string"
+default = "none"
+doc     = "a comma list of start depths in metres; each event keeps the converged start of lowest median absolute residual"
+
+[[param]]
+name    = "catalog"
+type    = "bool"
+default = "true"
+doc     = "with zstarts=, also start from hypo='s own depths, the last start"
+
+[[param]]
+name    = "tol"
+type    = "float"
+default = "0.002"
+doc     = "with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s"
+
+[[param]]
+name    = "maxiter"
+type    = "int"
+default = "20"
+doc     = "Gauss-Newton iterations at most"
+
+[[param]]
+name    = "steptol"
+type    = "float"
+default = "5"
+doc     = "an event has converged when its full step is shorter than this after the reweighting began, m"
+
+[[param]]
+name    = "rwfrom"
+type    = "int"
+default = "3"
+doc     = "the iteration from which the biweight reweights the picks"
+
+[[param]]
+name    = "biweight"
+type    = "float"
+default = "4.685"
+doc     = "the biweight's cutoff in normalised median absolute deviations"
+
+[[param]]
+name    = "madfloor"
+type    = "float"
+default = "0.1"
+doc     = "the floor on the normalised median absolute deviation of the weighted residuals, so that noise-free picks keep their weight"
+
+[[param]]
+name    = "below"
+type    = "float"
+default = "25"
+doc     = "the least depth below the ground surface an event may take, m"
+
+[[param]]
+name    = "maxstep"
+type    = "float"
+default = "500"
+doc     = "a longer step is shortened to this, m"
+
+[[param]]
+name    = "h"
+type    = "float"
+default = "50"
+doc     = "the central-difference step of the travel-time gradient, m"
+
+[[param]]
+name    = "air"
+type    = "float"
+default = "0"
+doc     = "a node of ground= whose velocity is at most this, or not finite, is air, m/s"
+
+[[param]]
+name = "residout"
+type = "string"
+doc  = "where to write each pick's residual at its event's kept solution, s: n1 = picks"

@@ -187,6 +187,15 @@ PYTHON_SEAM = {
     'raytomo':     'passive.raytomo',
     'srclocate':   'passive.srclocate',
     'wiggle':      'plot.cli',
+    'convert':  'io.convert',
+    'ddreloc':  'passive.ddreloc',
+    'graph':    'plot.cli',
+    'grey':     'plot.cli',
+    'hypoloc':  'passive.hypoloc',
+    'in':       'io.info',
+    'pickdisp': 'passive.pickdisp',
+    'raytomo':  'passive.raytomo',
+    'wiggle':   'plot.cli',
 }
 
 _PACKAGE = __name__.split('.')[0]

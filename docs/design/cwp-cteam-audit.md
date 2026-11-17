@@ -2323,3 +2323,25 @@ it asks him to say so in so many words before it merges. The audit
 rows of `agirard/Mbessel_disp.c` and `agirard/Mbesselpick.c` above
 (B, reimplement, deferred) describe the CWP_CTEAM copies and stand
 as written; the Kilauea copy is the one the statement names.
+## The r3_reloc programs, 2026-11-16
+
+Added 2026-11-16 20:47 MST. The maintainer asked on 2026-11-16 for the body-wave
+location code of his Kilauea papers to be in gabbro. It lives outside
+CWP_CTEAM, in `github.com/aaronjgirard/Kilauea_ambient` (`REV3/r3_reloc/code/`,
+the working copy of 2026-11-16) and in his MTUQ project folder, which
+is not under git. Every file below is python of his own: no licence
+text, no Madagascar API, no other author named. A row of the
+Kilauea_ambient section of the source-location pull request (#33)
+would carry the same verdict; this section stands apart so the two
+pull requests do not touch the same lines.
+
+| file | header | read | verdict | crossing as | owner |
+|---|---|---|---|---|---|
+| `REV3/r3_reloc/code/tt_lib.py`, `make_tt.py`, `r3_reloc_par.json`, `test_eikonal.py`, `test_eikonal_pk.py` | python docstrings naming the REV3 stream, no author line, no licence text | in full, 2026-11-16 | **A, port** (rule 4) | `ttfield` (docs/specs/earthquake-location-v1.md) | maintainer's own |
+| `REV3/r3_reloc/code/loc_lib.py`, `test_reloc.py` | the same | in full, 2026-11-16 | **A, port** (rule 4) | `hypoloc`, `ddreloc` | maintainer's own |
+| MTUQ `code/reloc_multistart.py`, `reloc_multistart_par.json`, `reloc_ponly_par.json`, `make_tt_d.py`, `make_tt_d_par.json` | the same | in full, 2026-11-16 | **A, port** (rule 4) | `hypoloc zstarts=`; the Kilauea flow | maintainer's own |
+
+`tt_lib.tt_field_pk` calls pykonal, which is GPL-3; nothing of it
+crosses, and the tools do not call it. scikit-fmm, which the programs
+call, is BSD-3; the tools do not call it either, and its source was
+not read: how its marcher behaves was learned by running it.

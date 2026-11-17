@@ -21,6 +21,7 @@
 | [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
 | [gbdd](dd.md) | Convert between element types and forms. |
+| [gbddreloc](ddreloc.md) | Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one. |
 | [gbdeburst](deburst.md) | Bring each trace's envelope, or its spectral magnitude, down to a threshold. |
 | [gbdeco](deco.md) | Predictive deconvolution along axis 1. |
 | [gbdetrend](detrend.md) | Remove a slow trend from each trace: a spline through smoothed knots, or a Gaussian running mean, in passes. |
@@ -38,6 +39,7 @@
 | [gbgrey](grey.md) | Draw a hypercube as a grey-scale image. |
 | [gbheadermath](headermath.md) | Evaluate an expression over a table of trace headers. |
 | [gbhistogram](histogram.md) | Count every value of the input into bins. |
+| [gbhypoloc](hypoloc.md) | Absolute earthquake locations in 3D travel-time fields, from one start or several. |
 | [gbin](in.md) | Report the shape, format, and size of a file. |
 | [gbinmo](inmo.md) | Inverse normal moveout: put the hyperbolas back. |
 | [gbinterleave](interleave.md) | Merge files plane by plane along an axis. |
@@ -73,6 +75,7 @@
 | [gbtaper](taper.md) | Taper the ends of chosen axes with a raised cosine or a ramp. |
 | [gbthreshold](threshold.md) | Zero the small values, hard or soft. |
 | [gbtransp](transp.md) | Swap two axes of a hypercube. |
+| [gbttfield](ttfield.md) | First-arrival travel-time fields from each station through a 3D velocity cube with topography. |
 | [gbvelan](velan.md) | Semblance velocity analysis of a CMP gather. |
 | [gbwavelet](wavelet.md) | Generate a Ricker or Ormsby wavelet trace. |
 | [gbwiggle](wiggle.md) | Draw a hypercube as wiggle traces. |

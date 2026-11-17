@@ -2,7 +2,7 @@
 
 Updated 2026-11-15 12:20 MST
 
-The tree holds 264 Markdown files, this map included, in three piles: the pages a user
+The tree holds 269 Markdown files, this map included, in three piles: the pages a user
 reads, the pages a contributor reads, and the project's own record,
 which nobody needs to open to use or to change the software. The
 counts are of tracked files on the date above; the website
@@ -19,8 +19,8 @@ policies and keeps the record off (`mkdocs.yml`, `exclude_docs`).
 | the tutorials, five pages followed in order, and their index | [tutorials/](tutorials/README.md) | 6 |
 | the guide, one topic per page: the data model, axis ordering, the rebuild model, resources and executors, provenance | [guide/](guide/README.md) | 6 |
 | migrating from another package | [migrating/](migrating/README.md) | 2 |
-| the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 69 |
-| the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 11 |
+| the tool manuals, one page per tool and an index, generated from each `tool.toml` (`gb doc <tool>` prints the same) | [tools/](tools/index.md) | 72 |
+| the reproducible examples, one page per flow and an index | [examples/](../examples/README.md) | 12 |
 | the website's own pages: home, install, the two API pages, the licence page | [index.md](index.md), [install.md](install.md), [api/](api/), [license.md](license.md) | 5 |
 
 ## For contributors (100 files)

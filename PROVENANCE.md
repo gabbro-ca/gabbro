@@ -594,6 +594,7 @@ have their line here too.
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/dd/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/ddreloc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py, a maintainer's program; the double difference after Waldhauser and Ellsworth (2000), Bulletin of the Seismological Society of America 90(6):1353-1368, doi:10.1785/0120000006; the biweight after Beaton and Tukey (1974), Technometrics 16(2):147-185, doi:10.1080/00401706.1974.10489171.`; its tool.toml cites Waldhauser and Ellsworth (2000); Beaton and Tukey (1974).
 - `tools/deburst/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
 - `tools/deco/`: its header reads `Provenance: original work`; its tool.toml cites Peacock and Treitel (1969); Robinson and Treitel (1980).
 - `tools/detrend/`: its header reads `Provenance: original work` and `Algorithm: the natural cubic spline after de Boor (1978), A Practical Guide to Splines, Springer; the multi-pass residual scheme after Shragge (2026), MdetrendSpline, a maintainer's program.`; its tool.toml cites de Boor (1978).
@@ -611,6 +612,7 @@ have their line here too.
 - `tools/grey/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/headermath/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/histogram/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
+- `tools/hypoloc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py and the MTUQ script reloc_multistart.py, a maintainer's program; Gauss-Newton location after Geiger (1912), Bulletin of Saint Louis University 8:60-71; the biweight after Beaton and Tukey (1974), Technometrics 16(2):147-185, doi:10.1080/00401706.1974.10489171.`; its tool.toml cites Geiger (1912); Beaton and Tukey (1974).
 - `tools/in/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/inmo/`: its header reads `Provenance: original work`; its tool.toml cites Yilmaz (2001).
 - `tools/interleave/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -646,6 +648,7 @@ have their line here too.
 - `tools/taper/`: its header reads `Provenance: original work`; its tool.toml cites Harris (1978).
 - `tools/threshold/`: its header reads `Provenance: original work`; its tool.toml cites Donoho (1995).
 - `tools/transp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/ttfield/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc tt_lib.py and make_tt.py, a maintainer's program; fast marching after Sethian (1996), Proceedings of the National Academy of Sciences 93(4):1591-1595, doi:10.1073/pnas.93.4.1591, with the second-order stencil of Sethian (1999), Level Set Methods and Fast Marching Methods, Cambridge University Press, as scikit-fmm (BSD-3) computes it, observed as a black box.`; its tool.toml cites Sethian (1996); Sethian (1999); Rawlinson and Sambridge (2004).
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
