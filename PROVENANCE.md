@@ -1,6 +1,6 @@
 # Provenance log
 
-Updated 2026-11-06 13:59 MST
+Updated 2026-11-16 20:55 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -627,6 +627,7 @@ have their line here too.
 - `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
+- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974).
 - `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
 - `tools/resamp/`: its header reads `Provenance: original work`; its tool.toml cites Shannon (1949).
 - `tools/reverse/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -724,3 +725,40 @@ have their line here too.
              before.
 - copied?:   no. original work; the update is the paper's two lines
              written out.
+
+## 2026-11-16: the Rayleigh kernel of the Kilauea joint inversion
+
+### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py
+- source:    Thomson (1950), Haskell (1953), Dunkin (1965) and Aki and
+             Richards (2002, ch. 7), the full citations in the tool's
+             tool.toml: the motion-stress vector of a P-SV wave in a
+             layer, its first-order system, the layer propagator, and
+             the second compound matrix of the propagator; Gardner,
+             Gardner and Gregory (1974) for the density; the H/V peak
+             rule (the ellipticity maximum, a parabola in log
+             frequency, searched within the measured peak over and
+             times fe_win) from the maintainer's program
+             `REV2/c17_joint/invert_volume.py` (`ellip_peak`) in
+             github.com/aaronjgirard/Kilauea_ambient at `054f2ff`,
+             python and numpy with disba as its forward, no licence
+             text, his own (audit rule 4), read in full;
+             docs/specs/joint-vs-v1.md
+- consulted: 2026-11-16
+- by:        aaronjgirard, through an agentic session
+- what:      the real form of the system (the vertical displacement and
+             the normal stress carried a quarter cycle out of phase),
+             the Cayley-Hamilton form of the propagator from the
+             hyperbolic functions of the two vertical wavenumbers, the
+             decaying solutions of the half space, the propagation of
+             their plane as six minors with a positive rescaling, the
+             free-surface minor as the secular function, the surface
+             displacement of its null vector as the ellipticity; the
+             program's H/V peak rule and its constants
+- copied?:   no. The kernel is written from the papers. disba
+             (BSD-3-Clause, Luu), which the program calls and whose
+             own routines are a port of Herrmann's Computer Programs in
+             Seismology, was run as a black box on columns the session
+             made, to compare outputs (tests K6 and P1 of the spec);
+             no disba source was opened, and disba is not imported by
+             anything under python/ (ADR 0001 of gabbro-inversion,
+             decision 3).

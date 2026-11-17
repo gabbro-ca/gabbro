@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -2292,6 +2292,63 @@ def quantile(
     }, {
         'pct': 'string',
         'abs': 'bool',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
+def rayleigh(
+    *,
+    kind=None,
+    fmin=None,
+    fmax=None,
+    nf=None,
+    ne=None,
+    mode=None,
+    dc=None,
+    clo=None,
+    garda=None,
+    gardb=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Rayleigh-wave phase and group velocity, ellipticity and the H/V peak of layered columns. see docs/tools/rayleigh.md.'''
+    return _pack('rayleigh', {
+        'kind': kind,
+        'fmin': fmin,
+        'fmax': fmax,
+        'nf': nf,
+        'ne': ne,
+        'mode': mode,
+        'dc': dc,
+        'clo': clo,
+        'garda': garda,
+        'gardb': gardb,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'kind': 'enum',
+        'fmin': 'float',
+        'fmax': 'float',
+        'nf': 'int',
+        'ne': 'int',
+        'mode': 'int',
+        'dc': 'float',
+        'clo': 'float',
+        'garda': 'float',
+        'gardb': 'float',
         'input': 'string',
         'output': 'string',
         'out': 'string',

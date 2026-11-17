@@ -2577,6 +2577,21 @@ fi
 check "raytomo's description states the Fresnel-zone limit of straight rays" "1" \
     "$("$GB"raytomo --describe | grep -c 'the Fresnel zone, about sqrt(lambda r / 2)')"
 
+# ---- rayleigh ------------------------------------------------------
+# a uniform half space with Vp/Vs sqrt(3): the Rayleigh velocity is
+# 0.919402 Vs at any frequency (by hand: the root of the Rayleigh
+# function, (2 - x)^2 = 4 sqrt(1 - x/3) sqrt(1 - x), x = 2 - 2/sqrt(3)).
+if [ -n "$PYNP" ]; then
+check "rayleigh gives a Poisson half space 0.9194 of its Vs" \
+    "   0:     1838.8033" \
+    "$("$GB"spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 | "$GB"rayleigh fmin=1 fmax=1 nf=1 out="$WORK/ray_c.rsf" && "$GB"disfil "$WORK/ray_c.rsf")"
+check "rayleigh refuses Vp at or below 2/sqrt(3) Vs" "1" \
+    "$("$GB"spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,2000,2000 | "$GB"rayleigh fmin=1 fmax=1 nf=1 out="$WORK/ray_c.rsf" > /dev/null 2>&1; echo $?)"
+else
+    printf 'tools_smoke: skipping 2 rayleigh checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 2))
+fi
+
 if [ "$skips" -gt 0 ]; then
     printf 'tools_smoke: %d checks, %d failed, %d skipped (no python3 or no numpy, or run as root)\n' \
         "$checks" "$fail" "$skips" >&2

@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -182,6 +182,7 @@ PYTHON_SEAM = {
     'grey':     'plot.cli',
     'in':       'io.info',
     'pickdisp': 'passive.pickdisp',
+    'rayleigh': 'passive.rayleigh',
     'raytomo':  'passive.raytomo',
     'wiggle':   'plot.cli',
 }

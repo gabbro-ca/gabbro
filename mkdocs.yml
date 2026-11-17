@@ -41,6 +41,7 @@ exclude_docs: |
   specs/two-station-v1.md
   specs/tomography-v1.md
   specs/chain-tools-v1.md
+  specs/joint-vs-v1.md
   theme/overrides/
 
 hooks:

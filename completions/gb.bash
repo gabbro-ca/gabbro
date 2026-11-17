@@ -15,7 +15,7 @@
 ## source this file for gb and gb<tool> completion in bash; zsh users run
 ## `autoload -U +X bashcompinit && bashcompinit` first.
 
-_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile raytomo resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
+_gb_tools="add agc attr bandpass beamsteer cat clip convert convolve correlate cp cut dd deburst deco detrend dip disfil dispersion dix envelope eventmask fft1 fft3 filter gain graph grey headermath histogram in inmo interleave mask math mutter nmo noise offgather pad pickdisp pickpanel psd put pwd pwsmooth quantile rayleigh raytomo resamp reverse rotate scale segment slant smooth sort spike spray stack stretch taper threshold transp velan wavelet wiggle window winselect"
 
 _gb_params() {
     case "$1" in
@@ -66,6 +66,7 @@ _gb_params() {
     pwd) echo "p= dip=" ;;
     pwsmooth) echo "rect= p= dip=" ;;
     quantile) echo "pct= abs=" ;;
+    rayleigh) echo "kind= fmin= fmax= nf= ne= mode= dc= clo= garda= gardb=" ;;
     raytomo) echo "pairs= nx= ny= dx= dy= ox= oy= vref= reg= rdamp= epsmode= corner= epsmin= epsmax= neps= ndamp= niter= tol= minrays= vmin= vmax= slowout= hitsout= resout= epsout= lcurveout=" ;;
     resamp) echo "d1= o1= n1=" ;;
     reverse) echo "which= opt=" ;;
@@ -109,6 +110,7 @@ _gb_choices() {
     noise:type) echo "type=normal type=uniform" ;;
     pickdisp:tier) echo "tier=auto tier=1 tier=2" ;;
     psd:taper) echo "taper=hann taper=none" ;;
+    rayleigh:kind) echo "kind=phase kind=group kind=ellipticity kind=hvpeak" ;;
     raytomo:reg) echo "reg=laplacian reg=diff" ;;
     raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;
     raytomo:corner) echo "corner=triangle corner=curvature" ;;
@@ -194,6 +196,7 @@ complete -o nospace -o filenames -F _gb_complete gbput
 complete -o nospace -o filenames -F _gb_complete gbpwd
 complete -o nospace -o filenames -F _gb_complete gbpwsmooth
 complete -o nospace -o filenames -F _gb_complete gbquantile
+complete -o nospace -o filenames -F _gb_complete gbrayleigh
 complete -o nospace -o filenames -F _gb_complete gbraytomo
 complete -o nospace -o filenames -F _gb_complete gbresamp
 complete -o nospace -o filenames -F _gb_complete gbreverse

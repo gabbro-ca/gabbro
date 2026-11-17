@@ -2714,6 +2714,100 @@ static const char *const refs_quantile[] = {
     "Hyndman, R. J., and Fan, Y., 1996, Sample quantiles in statistical packages: The American Statistician, 50, 361-365, doi:10.2307/2684934 (definition 7, linear interpolation between order statistics).",
 };
 
+static const gb_param params_rayleigh[] = {
+    { "kind",  "enum",  "phase",
+      "phase or group velocity (m/s), the ellipticity (signed, its "
+      "magnitude H/V), or the frequency of the H/V peak (Hz)", "phase,group,ellipticity,hvpeak" },
+    { "fmin",  "float", "none",
+      "the lowest frequency, Hz; must be given", NULL },
+    { "fmax",  "float", "none",
+      "the highest frequency, Hz; must be given", NULL },
+    { "nf",    "int",   "none",
+      "frequencies, evenly spaced from fmin= to fmax=; must be "
+      "given except under kind=hvpeak", NULL },
+    { "ne",    "int",   "24",
+      "kind=hvpeak: log-spaced frequencies the ellipticity is "
+      "searched on, at least 3", NULL },
+    { "mode",  "int",   "0",
+      "the mode, 0 the fundamental; kind=ellipticity and "
+      "kind=hvpeak take 0 only", NULL },
+    { "dc",    "float", "0.005",
+      "the relative step of the root scan in phase velocity; two "
+      "roots closer than this can be missed", NULL },
+    { "clo",   "float", "0.85",
+      "the scan starts at this fraction of the least Vs of the "
+      "column", NULL },
+    { "garda", "float", "0.31",
+      "with n1 = 3, Gardner's factor: density in g/cm^3 is garda "
+      "(Vp in m/s)^gardb", NULL },
+    { "gardb", "float", "0.25",  "with n1 = 3, Gardner's exponent", NULL },
+};
+static const char desc_rayleigh[] =
+    "The forward model of the joint shear-velocity inversion\n"
+    "(docs/specs/joint-vs-v1.md sect. 2 and 3), for layered columns over a\n"
+    "half space. The model holds n1 = 3 (thickness m, Vp m/s, Vs m/s) or\n"
+    "n1 = 4 (and density kg/m^3), n2 = layers from the surface down, the\n"
+    "last the half space (its thickness is not read); every axis above\n"
+    "numbers columns, each computed alone. With n1 = 3 the density is\n"
+    "Gardner's, garda= times Vp in m/s to the power gardb=, in g/cm^3.\n"
+    "Every layer needs Vp above 2/sqrt(3) times Vs.\n"
+    "\n"
+    "kind=phase (default) writes the phase velocity of mode= (0 the\n"
+    "fundamental) and kind=group the group velocity, both in m/s, at nf=\n"
+    "frequencies from fmin= to fmax= Hz; kind=ellipticity the ellipticity\n"
+    "of the fundamental mode at the surface, the horizontal over the\n"
+    "vertical displacement amplitude with its sign (the vertical motion\n"
+    "leads by a quarter cycle), whose magnitude is the H/V ratio of the\n"
+    "mode; kind=hvpeak the frequency in Hz of the largest magnitude of\n"
+    "that ellipticity on ne= log-spaced frequencies from fmin= to fmax=,\n"
+    "refined by a parabola in log frequency through the log magnitudes of\n"
+    "the three samples about the largest (the largest sample itself at\n"
+    "either end of the grid), which is the H/V datum of the inversion.\n"
+    "\n"
+    "The method: in each layer the motion-stress vector obeys a real\n"
+    "first-order system whose propagator is written from the hyperbolic\n"
+    "(or circular, where a wave propagates) functions of the two vertical\n"
+    "wavenumbers. The plane of the two solutions decaying into the half\n"
+    "space is carried to the surface as its six 2 by 2 minors (Dunkin's\n"
+    "compound matrix), in steps short enough that none grows by more than\n"
+    "e^2, each rescaled by a positive number, so that the stress minor at\n"
+    "the surface, the secular function, is real and continuous in the\n"
+    "phase velocity. Its roots, counted upward from clo= times the least\n"
+    "Vs of the column on relative steps of dc=, are the modes; each is\n"
+    "refined by false position to 1e-12. A mode is a root below the half\n"
+    "space's Vs: where the phase velocity would reach it the wave leaks\n"
+    "into the half space and no value is given. A slow layer buried under\n"
+    "faster ones traps modes of its own, nearly without motion at the\n"
+    "surface; they are counted like any other root, since they are roots.\n"
+    "The group velocity is the centred difference of the wavenumber over\n"
+    "frequency steps of 1e-4. A value without the mode is written as zero\n"
+    "and counted on stderr. Output: frequency on axis 1 (one sample, the\n"
+    "peak, under kind=hvpeak), the model's columns above it. Runs in the\n"
+    "python package (numpy only). Float data only.\n";
+static const char *const usage_rayleigh[] = {
+    "" GB_CLI_PREFIX "rayleigh fmin=... fmax=... nf=... [kind=phase] [mode=0] [dc=0.005] [clo=0.85] [garda=0.31] [gardb=0.25] model.rsf curves.rsf",
+    "" GB_CLI_PREFIX "rayleigh kind=hvpeak fmin=0.2 fmax=3 [ne=24] model.rsf peak.rsf",
+};
+static const gb_input inputs_rayleigh[] = {
+    { "model.rsf", "one", "float",
+      "the layered columns: n1 = 3 (thickness m, Vp m/s, Vs m/s) or 4 (and density kg/m^3), n2 = layers with the half space last, columns above" },
+};
+static const gb_example examples_rayleigh[] = {
+    { "A uniform half space with Vp/Vs sqrt(3): the Rayleigh velocity 0.9194 Vs at any frequency",
+      "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464.1016,2000 | " GB_CLI_PREFIX "rayleigh fmin=1 fmax=1 nf=1 out=c.rsf && " GB_CLI_PREFIX "disfil c.rsf",
+      "0:     1838.8033", 0 },
+    { "The frequencies must be said",
+      "" GB_CLI_PREFIX "spike n1=3 n2=1 nsp=3 k1=1,2,3 mag=1000,3464,2000 | " GB_CLI_PREFIX "rayleigh out=c.rsf",
+      "rayleigh: fmin= must be given", 1 },
+};
+static const char *const refs_rayleigh[] = {
+    "Thomson, W. T., 1950, Transmission of elastic waves through a stratified solid medium: Journal of Applied Physics, 21, 89-93, doi:10.1063/1.1699629.",
+    "Haskell, N. A., 1953, The dispersion of surface waves on multilayered media: Bulletin of the Seismological Society of America, 43, 17-34, doi:10.1785/BSSA0430010017.",
+    "Dunkin, J. W., 1965, Computation of modal solutions in layered, elastic media at high frequencies: Bulletin of the Seismological Society of America, 55, 335-358, doi:10.1785/BSSA0550020335.",
+    "Aki, K., and Richards, P. G., 2002, Quantitative Seismology, 2nd edition: University Science Books.",
+    "Gardner, G. H. F., Gardner, L. W., and Gregory, A. R., 1974, Formation velocity and density: the diagnostic basics for stratigraphic traps: Geophysics, 39, 770-780, doi:10.1190/1.1440465.",
+};
+
 static const gb_param params_raytomo[] = {
     { "pairs",     "string", NULL,
       "the pair geometry pickdisp wrote: float, n1 = 6, n2 = pairs; "
@@ -4223,6 +4317,12 @@ const gb_tool gb_tools[] = {
       inputs_quantile, NP(inputs_quantile),
       examples_quantile, NP(examples_quantile),
       refs_quantile, NP(refs_quantile), 0, gb_tool_quantile, NULL },
+    { "rayleigh",  "Rayleigh-wave phase and group velocity, ellipticity and the H/V peak of layered columns.",
+      desc_rayleigh, usage_rayleigh, NP(usage_rayleigh),
+      params_rayleigh, NP(params_rayleigh),
+      inputs_rayleigh, NP(inputs_rayleigh),
+      examples_rayleigh, NP(examples_rayleigh),
+      refs_rayleigh, NP(refs_rayleigh), 0, gb_tool_rayleigh, NULL },
     { "raytomo",   "Straight-ray phase-velocity tomography on a grid, one inversion per frequency.",
       desc_raytomo, usage_raytomo, NP(usage_raytomo),
       params_raytomo, NP(params_raytomo),
