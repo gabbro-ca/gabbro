@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated November 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -416,6 +416,27 @@ def main():
     check('a stage naming the output reads back',
           got is None and (hw / 'named.rsf').read_text() == 'n1=1\n',
           repr(got))
+
+    ## out= is universal, not declared: a tool that checks its params
+    ## takes it on the last stage naming the target, and nowhere else
+    nflow.tool(ToolInfo(name='decl', tool_id='decl@1', binary=str(named),
+                        param_names=('n1',)))
+    task = nflow.run(str(hw / 'decl.rsf'),
+                     pipeline=[('decl', {'n1': 1,
+                                         'out': str(hw / 'decl.rsf')})])
+    check('a declared tool takes out= naming the target', task is not None)
+    for what, pipe in (('another file',
+                        [('decl', {'out': str(hw / 'other.rsf')})]),
+                       ('a middle stage',
+                        [('decl', {'out': str(hw / 'mid.rsf')}),
+                         ('decl', {})])):
+        try:
+            nflow.run(str(hw / 'mid.rsf'), pipeline=pipe,
+                      name=f'bad-{what.split()[-1]}')
+            check(f'out= on {what} fails at plan time', False, 'no error')
+        except FlowError as exc:
+            check(f'out= on {what} fails at plan time',
+                  'out= may only name' in str(exc), str(exc))
 
     ## a streamed file that turns out to be a header naming a
     ## binary is read back too, so the digest folds the binary.
