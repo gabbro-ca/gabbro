@@ -861,7 +861,7 @@ class Flow:
                             f'inputs; a task cannot read and overwrite '
                             f'one file. give the output another name')
 
-        for tool, params in stages:
+        for i, (tool, params) in enumerate(stages):
             if tool not in self.tools:
                 if self.resolver is None:
                     raise FlowError(
@@ -869,6 +869,16 @@ class Flow:
                         f'registered and there is no resolver; '
                         f'f.tool(describe(<binary>)) registers it')
                 self.tool(self.resolver(tool))
+            ## out= is every tool's universal option, not a declared
+            ## param: the last stage may name the task's output with it
+            ## and write it by seek (the executor keeps the redirect)
+            if 'out' in params:
+                if i != len(stages) - 1 or \
+                        normpath(params['out']) != target:
+                    raise FlowError(f'{tool}: out= may only name the '
+                                    f'task output {target!r}, on the '
+                                    f'last stage')
+                params = {k: v for k, v in params.items() if k != 'out'}
             self._check_params(tool, self.tools[tool], params)
 
         tname = name or Path(target).stem
