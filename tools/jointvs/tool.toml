@@ -314,6 +314,13 @@ default = "y"
 doc     = "a datum whose forward fails at the start of an iteration is out of play for that iteration"
 
 [[param]]
+name    = "halffloor"
+type    = "enum"
+choices = ["none", "above", "max"]
+default = "none"
+doc     = "the half-space Vs floored at the layer above it or at the column's fastest layer (a half space slower than the phase velocity has no guided Rayleigh mode); none leaves it free"
+
+[[param]]
 name    = "mindisp"
 type    = "int"
 default = "2"

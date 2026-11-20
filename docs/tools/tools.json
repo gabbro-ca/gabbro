@@ -1765,6 +1765,10 @@
      "type": "bool"
     },
     {
+     "name": "halffloor",
+     "type": "enum"
+    },
+    {
      "name": "mindisp",
      "type": "int"
     },

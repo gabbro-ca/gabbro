@@ -91,6 +91,7 @@ PAR = {
     'min_disp'     : 2,          # dispersion rows a cell needs
     'array_p_all'  : True,       # an array P refraction counts as a P datum in every cell
     'mask_fail'    : True,       # a datum whose forward fails is out of play for the iteration
+    'half_floor'   : 'none',     # the half-space Vs floored at the layer 'above' it, at the column's 'max', or 'none'
     'alpha_k'      : 3.0,        # Vp/Vs pull in a cell with a P datum
     'alpha_k_nop'  : 3.0,        # and without one
     'k_smooth'     : 1.0,        # Vp/Vs smoothing weight relative to Vs
@@ -318,6 +319,22 @@ def forward_batch(th, vs, kap, data, par):
     return pred
 
 
+def floor_half(vs, how):
+    '''
+    columns of Vs or ln Vs (..., nl) with the half space no slower than
+    the layer above it ('above') or than the column's fastest layer
+    ('max'); 'none' leaves them. A guided Rayleigh mode needs a half
+    space faster than the phase velocity, so a floored column keeps
+    its predictions where an unfloored one has none.
+    '''
+    if how == 'none' or vs.shape[-1] < 2:
+        return vs
+    vs  = np.array(vs, float)
+    ref = vs[..., -2] if how == 'above' else vs[..., :-1].max(axis=-1)
+    vs[..., -1] = np.maximum(vs[..., -1], ref)
+    return vs
+
+
 def split(m, nl):
     '''ln Vs and ln(Vp/Vs) of one cell'''
     return m[..., :nl], m[..., nl:]
@@ -342,10 +359,11 @@ def _init(g):
 def _forward_cell(cell, vs, kap):
     '''
     the predictions of the cell's own rows and, apart, of the array rows
-    by the cell's columns: (M, nd) and (M, na)
+    by the cell's columns, the half space floored: (M, nd) and (M, na)
     '''
     par  = _G['par']
     ad   = _G.get('adata')
+    vs   = floor_half(vs, par['half_floor'])
     pred = forward_batch(cell['th'], vs, kap, cell['data'], par)
     if ad is None or len(ad['f']) == 0:
         return pred, np.zeros((vs.shape[0], 0))
@@ -689,6 +707,7 @@ def gauss_newton(cells, ops, par, m0, bl, bv, pool):
 
     masks = [None] * nc
     m = m0.copy()
+    m[:, :nl] = floor_half(m[:, :nl], par['half_floor'])
     r, ok, pred = resid_all(m, masks)
     masks = [np.ones(len(c['data']['f']), bool) for c in cells]
     cost = total(m, r)
@@ -718,6 +737,7 @@ def gauss_newton(cells, ops, par, m0, bl, bv, pool):
             for _ in range(par['n_half']):
                 xt = np.clip(x + step * dm, lo, hi)
                 mt = xt.reshape(nc, nu)
+                mt[:, :nl] = floor_half(mt[:, :nl], par['half_floor'])
                 rt, okt, pt = resid_all(mt, masks)
                 ct = total(mt, rt)
                 if ct < cost:
@@ -1131,6 +1151,9 @@ def par_from(opt):
     p['flat_fallback'] = opt.get('flat', PAR['flat_fallback'])
     if p['flat_fallback'] not in ('keep', 'corner'):
         fail(f'flat={p["flat_fallback"]} is not keep or corner')
+    p['half_floor'] = opt.get('halffloor', PAR['half_floor'])
+    if p['half_floor'] not in ('none', 'above', 'max'):
+        fail(f'halffloor={p["half_floor"]} is not none, above or max')
     p['dc'] = getf(opt, 'dc', sw.DEFAULTS['dc'])
     p['verbose'] = not getbool(opt, 'quiet', False)
     if p['ne'] < 3 or p['niter'] < 1 or len(p['betas']) < 1 or p['n_deep'] < 0 or p['th_deep'] <= 0:

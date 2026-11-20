@@ -8367,6 +8367,35 @@ def test_jointvs(build, work):
     pr = run(build, 'jointvs', f'start={sp}', 'th=150,300,500', 'ndeep=0', tp, out=work / 'jv_b.rsf')
     check('jointvs J5 a single column under hang=abs needs zsurf=', pr.returncode != 0 and 'zsurf=' in pr.stderr,
           pr.stderr)
+    pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'halffloor=top', tp,
+             out=work / 'jv_b.rsf')
+    check('jointvs J5 refuses a half-space floor other than none, above or max',
+          pr.returncode != 0 and 'halffloor=' in pr.stderr, pr.stderr)
+    ## J6: the half-space floor (D3). A half space slower than the phase
+    ## velocity has no guided mode: the fast layer just above it, either
+    ## floor restores every prediction; higher up, only max does
+    f12 = np.exp(np.linspace(np.log(0.4), np.log(4.0), 12))
+    d12 = jv.make_data(f12, np.ones(12), np.full(12, 0.02), np.zeros(12, int), None, None, np.full(12, np.nan))
+    kp4 = np.full((1, 4), 1.8)
+    for col, want in (([0.6, 1.1, 2.6, 1.2], dict(none=False, above=True, max=True)),
+                      ([0.6, 2.6, 1.1, 1.0], dict(none=False, above=False, max=True))):
+        got = {h: bool(np.isfinite(jv.forward_batch(th, jv.floor_half(np.array([col]), h), kp4, d12, jv.PAR)).all())
+               for h in ('none', 'above', 'max')}
+        check(f'jointvs J6 a column {col} predicts every phase velocity under the floors {[h for h in want if want[h]]}',
+              got == want, f'{got}')
+    check('jointvs J6 the floors in ln Vs as in Vs', np.allclose(
+        np.exp(jv.floor_half(np.log([[0.6, 2.6, 1.1, 1.0]]), 'max')), jv.floor_half(np.array([[0.6, 2.6, 1.1, 1.0]]), 'max')))
+    ## by the tool: a start column with a slow half space, every rung's model floored
+    sp6 = work / 'jv_start6.rsf'
+    write_input(sp6, np.array([1300.0, 1300.0, 1300.0, 800.0]).astype('=f4'), [rsf.Axis(4, 1, 0, 'layer', None)])
+    pr = run(build, 'jointvs', f'start={sp6}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betalat=0',
+             'betaver=0.001', 'alphak=100', 'niter=20', 'fewin=2', 'ne=48', 'nprobe=0', 'quiet=y', 'tolcost=0',
+             'halffloor=max', tp, out=work / 'jv_floor.rsf')
+    check('jointvs J6 runs with halffloor=max', pr.returncode == 0, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(work / 'jv_floor.rsf').ravel()
+        check('jointvs J6 the half space no slower than the column\'s fastest layer',
+              got[3] >= got[:3].max() * (1 - 1e-6), f'{got}')
 
 
 ## ---- refrhead: the refraction measurement (docs/specs/joint-vs-v1.md sect. 6)
