@@ -2662,6 +2662,10 @@ static const gb_param params_jointvs[] = {
     { "maskfail",  "bool",   "y",
       "a datum whose forward fails at the start of an iteration is "
       "out of play for that iteration", NULL },
+    { "halffloor", "enum",   "none",
+      "the half-space Vs floored at the layer above it or at the "
+      "column's fastest layer (a half space slower than the phase "
+      "velocity has no guided Rayleigh mode); none leaves it free", "none,above,max" },
     { "mindisp",   "int",    "2",
       "the dispersion rows a cell needs; one with fewer is dropped", NULL },
     { "fdvs",      "float",  "0.02",

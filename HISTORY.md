@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `97d2f50` (2026-11-20) jointvs: halffloor= floors the half-space Vs at the layer above it or the column's fastest (D3 amended)
 - `2b3a91e` (2026-11-19) flow: the last stage may name the task output with out=
 - `173c746` (2026-11-17) data-vector spec: D1 to D7 ruled; the tool is general, the Kilauea choices are parameters and inputs
 - `b3404f6` (2026-11-17) spec: the data vector of the joint inversion (datavec), proposed

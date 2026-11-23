@@ -107,6 +107,7 @@ data only.
 | `refrpm=` | int | 1 | the layers either side of a refractor depth averaged into a refraction datum |
 | `misssig=` | float | 3 | a datum in play that the model cannot predict counts this many sigma |
 | `maskfail=` | bool | y | a datum whose forward fails at the start of an iteration is out of play for that iteration |
+| `halffloor=` | enum | none | the half-space Vs floored at the layer above it or at the column's fastest layer (a half space slower than the phase velocity has no guided Rayleigh mode); none leaves it free |
 | `mindisp=` | int | 2 | the dispersion rows a cell needs; one with fewer is dropped |
 | `fdvs=` | float | 0.02 | the finite-difference step in ln Vs |
 | `fdk=` | float | 0.02 | the finite-difference step in ln(Vp/Vs) |

@@ -1,8 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-19 23:58 MST
 
-Status: accepted 2026-11-17, every default and flagged item as proposed; written on the maintainer's instruction of 2026-11-16 to put
+Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
+option); written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -168,7 +169,9 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   disba returns a number and the kernel none: in run5's model 77 of
   the 2048 cells (3.8 per cent) predict a phase velocity at or above
   their half space's Vs somewhere, so a full run of `jointvs` puts those
-  rows out of play where run5 fitted them (D3).
+  rows out of play where run5 fitted them (D3). `halffloor=above` or
+  `max` keeps the half space no slower than the layer above it or than
+  the column's fastest layer, in the forward and in the model.
 - conjugate gradients only: the program's SuperLU path (`solver=splu`)
   needs SciPy and run5 did not use it.
 - the start column is an input: the program's `fit_column` (the array
@@ -332,6 +335,16 @@ methods, tested against disba as a black box").
   program's disba gave a leaky one (77 cells of run5). Keep the
   physical rule, or have the inversion pull such a cell's half space
   up (a bound tied to the column's fastest layer, say).
+  *Amended 2026-11-19 by the maintainer:* both, by `halffloor=`. The
+  default `none` keeps the physical rule and the masked rows. The full
+  run (Wendian job 3824694, the ladder at the run3 parameters) put up to 261 rows out of play, stalled the 30/30 and
+  10/10 rungs after one iteration, and picked 100/10 at rms 0.936
+  where run5 picked 30/10 at 0.869. On its rung models a floor at the
+  layer above leaves 0, 0, 0 and 18 failed rows (300/300, 30/30, 10/10,
+  100/10; 58 to 128 unfloored), a floor at the column's fastest layer
+  none: the Kilauea rerun takes `halffloor=max`. The floor projects
+  each trial model and floors the columns inside the forward, so a
+  floored half space moves with the layer that holds it up.
 - **D4, the start column.** An input here; `fit_column` could follow
   as a single-column mode, or the single-column ladder already in
   `jointvs` (no `cells=`) can make one.
