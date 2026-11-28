@@ -2647,6 +2647,11 @@ static const gb_param params_jointvs[] = {
     { "fewin",     "float",  "2",
       "the H/V peak is searched from the measured peak over this to "
       "the peak times this; 0 uses felo= to fehi=", NULL },
+    { "fegrow",    "int",    "0",
+      "times the H/V search grows by fewin= on the side where its "
+      "largest ellipticity sits at an end of the window; a peak "
+      "still at an end is no prediction; 0 takes the end as the "
+      "peak", NULL },
     { "felo",      "float",  "0.2",
       "fewin=0: the lowest frequency of the H/V search, Hz", NULL },
     { "fehi",      "float",  "3",
@@ -2778,7 +2783,9 @@ static const char desc_jointvs[] =
     "second difference (Vp/Vs weighted ksmooth=), and alphak= times (ln\n"
     "Vp/Vs - ln kappa0)^2 per layer (alphaknop= in a cell without a P\n"
     "datum). The forward is rayleigh's kernel; the H/V peak is searched\n"
-    "within the measured peak over and times fewin=; a refraction is the\n"
+    "within the measured peak over and times fewin=, grown fegrow= times\n"
+    "by fewin= on the side where the largest ellipticity sits at an end of\n"
+    "the window; a refraction is the\n"
     "thickness-weighted mean Vs or Vp over the layer holding the depth and\n"
     "refrpm= layers either side; an array row is the mean of the cells'\n"
     "predictions. A cell with fewer than mindisp= dispersion rows is\n"
