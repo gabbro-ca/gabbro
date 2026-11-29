@@ -8448,6 +8448,195 @@ def test_jointvs(build, work):
     check('jointvs J7 refuses fegrow= without a window to grow', pr.returncode != 0 and 'fegrow=' in pr.stderr, pr.stderr)
 
 
+## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
+
+def dv_write(path, arr, axes, keys=None):
+    with rsf.create(path, axes=axes, data_format='native_double', keys=keys, pack=True) as w:
+        w.array[:] = arr
+    return path
+
+
+def dv_text(path):
+    '''the rows of a textout= table: (f, value, sigma, type, mode, cell, depth) as floats, cell -1 for array'''
+    out = []
+    for line in open(path):
+        if line.startswith('#') or not line.strip():
+            continue
+        s = line.partition('#')[0].split()
+        cell = -1 if s[5] == 'array' else int(s[5][1:4]) * 1000 + int(s[5][5:8])
+        out.append([float(s[0]), float(s[1]), float(s[2]), DV_TYPES.index(s[3]), int(s[4]), cell,
+                    float(s[6]) if len(s) > 6 else 0.0])
+    return np.array(out)
+
+
+DV_TYPES = ('rayleigh_phase', 'rayleigh_group', 'hvsr_peak', 's_refraction', 'p_refraction')
+
+
+def dv_setup(work):
+    '''
+    the planted grid: four cells of 100 m in x from 0, one in y, bands
+    0.5 and 1.0 Hz; four stations in cells 0, 0, 1 and 2, cell 3 empty.
+    At 0.5 Hz the tomography agrees in cell 0 (1080 against 1000),
+    disagrees in cell 1 (1200) and is absent in cell 2; 1.0 Hz has no
+    tomography; cell 1 has 5 sources at 1.0 Hz, under nmin
+    '''
+    ax  = [rsf.Axis(4, 100.0, 50.0, 'x', 'm'), rsf.Axis(1, 100.0, 50.0, 'y', 'm'), rsf.Axis(2, 0.5, 0.5, 'f', 'Hz')]
+    eik = np.zeros((2, 1, 4))
+    eik[0, 0, :3] = 1000.0
+    eik[1, 0, :3] = 900.0
+    scat = np.full((2, 1, 4), 0.2)
+    scat[:, 0, 2] = 0.9
+    hits = np.full((2, 1, 4), 100.0)
+    hits[1, 0, 1] = 5.0
+    hits[:, 0, 3] = 0.0
+    grp  = np.where(eik > 0, 800.0, 0.0)
+    tomo = np.zeros((2, 1, 4))
+    tomo[0, 0, :] = (1080.0, 1200.0, 0.0, 1100.0)
+    chk  = np.full((2, 1, 4), 0.6)
+    p = dict(eik=dv_write(work / 'dv_eik.rsf', eik, ax), eikscat=dv_write(work / 'dv_scat.rsf', scat, ax),
+             eikhits=dv_write(work / 'dv_hits.rsf', hits, ax), eikgroup=dv_write(work / 'dv_grp.rsf', grp, ax),
+             tomo=dv_write(work / 'dv_tomo.rsf', tomo, ax), checker=dv_write(work / 'dv_chk.rsf', chk, ax))
+    recs = np.array([[10.0, 50.0, 1000.0], [30.0, 50.0, 1010.0], [150.0, 50.0, 1100.0], [250.0, 50.0, 1200.0]])
+    hv   = np.array([[2.0, 1.0], [8.0, 0.0], [np.nan, 0.0], [3.0, 0.0]])
+    p['recs'] = dv_write(work / 'dv_recs.rsf', recs, [rsf.Axis(3), rsf.Axis(4)])
+    p['hv']   = dv_write(work / 'dv_hv.rsf', hv, [rsf.Axis(2), rsf.Axis(4)])
+    return p, ax
+
+
+def dv_run(build, work, p, *args, tag='t'):
+    out = work / f'dv_{tag}.rsf'
+    txt = work / f'dv_{tag}.txt'
+    pr  = run(build, 'datavec', *[f'{k}={v}' for k, v in p.items()], *args, f'textout={txt}',
+              f'cellsout={work / f"dv_{tag}_cells.rsf"}', out=out)
+    tab = read_output(out).reshape(-1, 7) if pr.returncode == 0 else None
+    return pr, tab, txt
+
+
+def test_datavec(build, work):
+    p, ax = dv_setup(work)
+    base  = dict(p)
+    base.pop('checker')
+    s0 = 80.0 / 1040.0
+    ## V1: the rule on the planted grid, every row, error and order
+    pr, tab, txt = dv_run(build, work, base, 'tomoerr=0.5:0.08', 'group=1', tag='v1')
+    check('datavec V1 runs', pr.returncode == 0, pr.stderr)
+    want = np.array([[0.5, 1080.0, s0,   0, 0, 0, 0.0],    # cell 0: agreement, the tomography row
+                     [0.5, 1000.0, s0,   0, 0, 0, 0.0],    # and the eikonal row at the same error
+                     [1.0,  900.0, 0.05, 0, 0, 0, 0.0],    # no tomography at 1.0 Hz: the eikonal row at its error
+                     [1.0,  800.0, 0.08, 1, 0, 0, 0.0],    # the group row
+                     [4.0,    4.0, 0.10, 2, 0, 0, 0.0],    # the H/V log-mean of 2 and 8, one in the set
+                     [0.5, 1000.0, 0.09, 0, 0, 2, 0.0],    # cell 2: no tomography, scatter 0.9 over sqrt(100)
+                     [1.0,  900.0, 0.09, 0, 0, 2, 0.0],
+                     [1.0,  800.0, 0.08, 1, 0, 2, 0.0],
+                     [3.0,    3.0, 0.20, 2, 0, 2, 0.0]])   # one station outside the set
+    if tab is not None:
+        check('datavec V1 every row, error and order as sect. 3 states (cell 1 disagrees at 0.5 Hz and has 5 sources '
+              'at 1.0 Hz: no row)', tab.shape == want.shape and np.allclose(tab, want, rtol=1e-12, atol=1e-12),
+              f'{tab}')
+        c = read_output(work / 'dv_v1_cells.rsf').reshape(-1, 5)
+        check('datavec V1 three cells at their centres, the surface the mean of their stations',
+              np.allclose(c, [[0, 0, 50, 50, 1005], [1, 0, 150, 50, 1100], [2, 0, 250, 50, 1200]]), f'{c}')
+    ## V2: onephase= leaves out the eikonal row beside the tomography; tomodrop= withholds the
+    ## tomography row and keeps the eikonal row at the carried error
+    pr, tab, _ = dv_run(build, work, base, 'tomoerr=0.5:0.08', 'group=1', 'onephase=y', tag='v2a')
+    check('datavec V2 onephase=y removes the eikonal row beside the tomography row and nothing else',
+          tab is not None and np.allclose(tab, np.delete(want, 1, axis=0)), f'{pr.stderr} {tab}')
+    pr, tab, _ = dv_run(build, work, base, 'tomoerr=0.5:0.08', 'group=1', 'onephase=y', 'tomodrop=0.5', tag='v2b')
+    check('datavec V2 tomodrop= withholds the tomography row; the eikonal row enters at the carried error',
+          tab is not None and np.allclose(tab, np.delete(want, 0, axis=0)) and 'withheld 1 tomography' in pr.stderr,
+          f'{pr.stderr} {tab}')
+    ## V3: the hole cells: the checker threshold, the DEM mean over the cell, the nearest stations
+    hol = np.zeros((1, 4))
+    hol[0, [0, 3]] = 1.0
+    xd  = 12.5 + 25.0 * np.arange(16)
+    dem = np.tile(1000.0 + xd, (2, 1))
+    dem[:, 12] = np.nan
+    hp  = dict(p, holes=dv_write(work / 'dv_holes.rsf', hol, ax[:2]),
+               dem=dv_write(work / 'dv_dem.rsf', dem, [rsf.Axis(16, 25.0, 12.5), rsf.Axis(2, 50.0, 25.0)]))
+    pr, tab, _ = dv_run(build, work, hp, 'tomoerr=0.5:0.08', 'nnz=2', tag='v3a')
+    check('datavec V3 runs', pr.returncode == 0, pr.stderr)
+    if tab is not None:
+        c = read_output(work / 'dv_v3a_cells.rsf').reshape(-1, 5)
+        check('datavec V3 a hole cell with a recovered checker enters with its tomography row at the band error',
+              len(c) == 4 and np.allclose(tab[-1], [0.5, 1100.0, 0.08, 0, 0, 3, 0.0]), f'{tab[-1]} {c}')
+        check('datavec V3 its surface the mean of the DEM over the cell, the nan sample left out',
+              np.isclose(c[3, 4], 1000.0 + np.mean([337.5, 362.5, 387.5])), f'{c[3]}')
+    pr, tab, _ = dv_run(build, work, hp, 'tomoerr=0.5:0.08', 'chkmin=0.7', tag='v3b')
+    c = read_output(work / 'dv_v3b_cells.rsf').reshape(-1, 5) if tab is not None else None
+    check('datavec V3 a checker under chkmin= leaves the hole cell out', c is not None and len(c) == 3, f'{pr.stderr}')
+    hp['dem'] = dv_write(work / 'dv_dem2.rsf', np.where(xd >= 300.0, np.nan, 1000.0)[None].repeat(2, 0),
+                         [rsf.Axis(16, 25.0, 12.5), rsf.Axis(2, 50.0, 25.0)])
+    pr, tab, _ = dv_run(build, work, hp, 'tomoerr=0.5:0.08', 'nnz=2', tag='v3c')
+    c = read_output(work / 'dv_v3c_cells.rsf').reshape(-1, 5) if tab is not None else None
+    check('datavec V3 where the DEM is nan over the cell, the mean of the nnz= nearest stations',
+          c is not None and np.isclose(c[3, 4], 1150.0), f'{pr.stderr} {c}')
+    ## V4: the H/V row alone: the log-mean and the error inside and outside the set
+    pr, tab, _ = dv_run(build, work, base, 'tomoerr=0.5:0.08', 'phase=0.5', 'floorh=0.12', 'floorh2=0.3', tag='v4')
+    hvr = tab[tab[:, 3] == 2] if tab is not None else np.zeros((0, 7))
+    check('datavec V4 the H/V rows: the log-mean of the cell\'s peaks, floorh= with one in the set, floorh2= without',
+          np.allclose(hvr, [[4.0, 4.0, 0.12, 2, 0, 0, 0], [3.0, 3.0, 0.3, 2, 0, 2, 0]]), f'{pr.stderr} {hvr}')
+    ## V5: the array rows, psig=, and the grouped rows at m1sig= sqrt(N)
+    arr = np.array([[0.3, 2500.0, 0.2, 0, 0, -1, 0.0], [1.5, 4400.0, 0.05, 4, 0, -1, 2000.0]])
+    m1  = np.array([[1.2, 1500.0, 0.15, 0, 1, 0, 0, 0], [1.3, 1400.0, 0.15, 0, 1, 1, 0, 1]])
+    lin = np.array([[0, 0, 0], [0, 2, 0], [1, 1, 0]], float)
+    ap  = dict(base, array=dv_write(work / 'dv_arr.rsf', arr, [rsf.Axis(7), rsf.Axis(2)]),
+               mode1=dv_write(work / 'dv_m1.rsf', m1, [rsf.Axis(8), rsf.Axis(2)]),
+               lines=dv_write(work / 'dv_lines.rsf', lin, [rsf.Axis(3), rsf.Axis(3)]))
+    pr, tab, txt = dv_run(build, work, ap, 'tomoerr=0.5:0.08', 'psig=0.1', 'm1sig=0.15', tag='v5')
+    check('datavec V5 runs', pr.returncode == 0, pr.stderr)
+    if tab is not None:
+        check('datavec V5 the array rows after the cells, the P refraction at psig=, then the grouped rows at '
+              'm1sig= times the square root of their group\'s cells',
+              np.allclose(tab[-4:], [[0.3, 2500.0, 0.2, 0, 0, -1, 0.0], [1.5, 4400.0, 0.1, 4, 0, -1, 2000.0],
+                                     [1.2, 1500.0, 0.15 * np.sqrt(2.0), 0, 1, 0, 0.0],
+                                     [1.3, 1400.0, 0.15, 0, 1, 1, 0.0]]), f'{tab[-4:]}')
+    pr, tab, _ = dv_run(build, work, dict(ap, mode1=dv_write(work / 'dv_m1b.rsf', m1 * [1, 1, 1, 1, 1, 1, 1, 0],
+                                                             [rsf.Axis(8), rsf.Axis(2)])), 'tomoerr=0.5:0.08', tag='v5b')
+    check('datavec V5 a grouped row of a cell not on its group is refused',
+          pr.returncode != 0 and 'not on group 0' in pr.stderr, pr.stderr)
+    ## V6: the round trip: jointvs reads the table and the cells; textout= reads back as the table
+    pr, tab, txt = dv_run(build, work, ap, 'tomoerr=0.5:0.08', 'group=1', 'psig=0.1', 'm1sig=0.15', tag='v6')
+    if tab is not None:
+        jv = jointvs_module()
+        d  = jv.read_table(work / 'dv_v6.rsf')
+        cl = jv.read_cells(work / 'dv_v6_cells.rsf')
+        cells, dropped = jv.build_cells(d, cl, dict(jv.PAR, depth_mode='hang_fixed', th_top=[0.2, 0.3], n_deep=0))
+        check('datavec V6 jointvs reads the table and the cells without a refusal (cell 1, one grouped row, under '
+              'mindisp)', len(cells) == 2 and len(dropped) == 1 and d['f'].size == len(tab), f'{len(cells)} {dropped}')
+        sp = work / 'dv_start.rsf'
+        write_input(sp, np.array([800.0, 1500.0, 2500.0]).astype('=f4'), [rsf.Axis(3, 1, 0, 'layer', None)])
+        pj = run(build, 'jointvs', f'start={sp}', f'cells={work / "dv_v6_cells.rsf"}', 'hang=fixed', 'th=200,300',
+                 'ndeep=0', 'betalat=1', 'betaver=1', 'niter=1', 'nprobe=0', 'quiet=y', work / 'dv_v6.rsf',
+                 out=work / 'dv_v6_vs.rsf')
+        check('datavec V6 the jointvs tool runs on them', pj.returncode == 0, pj.stderr)
+        t  = dv_text(txt)
+        ci = {i: int(c[0]) * 1000 + int(c[1]) for i, c in enumerate(read_output(work / 'dv_v6_cells.rsf').reshape(-1, 5))}
+        rt = tab.copy()
+        rt[:, 5] = [ci.get(int(c), -1) for c in tab[:, 5]]
+        rnd = np.column_stack([np.round(rt[:, 0], 3), np.where(rt[:, 1] >= 10, np.round(rt[:, 1], 1), np.round(rt[:, 1], 3)),
+                               np.where(rt[:, 4] == 1, np.round(rt[:, 2], 4), np.round(rt[:, 2], 3)), rt[:, 3:]])
+        check('datavec V6 textout= read back equal to the table at its precision', t.shape == rnd.shape
+              and np.allclose(t, rnd, rtol=0, atol=1e-9), f'{t} {rnd}')
+    ## V7: the refusals
+    for args, extra, what in (
+            (dict(base, tomo=dv_write(work / 'dv_bad.rsf', np.zeros((2, 1, 3)), [rsf.Axis(3, 100.0, 50.0)] + ax[1:])),
+             ['tomoerr=0.5:0.08'], 'eik= holds'),
+            (dict(base, recs=dv_write(work / 'dv_off.rsf', np.array([[-10.0, 50.0, 0.0]]), [rsf.Axis(3), rsf.Axis(1)]),
+                  hv=None), ['tomoerr=0.5:0.08'], 'off the grid'),
+            (base, ['tomoerr=0.5:0.08', 'phase=0.7'], 'not on eik='),
+            (base, ['tomoerr=0.5:0.08', 'floorc=0'], 'must be positive'),
+            (base, ['tomoerr=0.5:0'], 'must be positive'),
+            (dict(base, array=dv_write(work / 'dv_arr0.rsf', arr * [1, 1, 0, 1, 1, 1, 1], [rsf.Axis(7), rsf.Axis(2)])),
+             ['tomoerr=0.5:0.08'], 'must be positive')):
+        pv = {k: v for k, v in args.items() if v is not None}
+        pr, _, _ = dv_run(build, work, pv, *extra, tag='v7')
+        check(f'datavec V7 refuses ({what})', pr.returncode != 0 and what in pr.stderr, pr.stderr)
+    pr, _, _ = dv_run(build, work, dict(base, mode1=ap['mode1'], lines=ap['lines']), 'tomoerr=0.5:0.08', 'm1sig=0.2',
+                      tag='v7')
+    check('datavec V7 refuses a grouped row at another error than m1sig=, as the program did',
+          pr.returncode != 0 and 'is not m1sig=' in pr.stderr, pr.stderr)
+
+
 ## ---- refrhead: the refraction measurement (docs/specs/joint-vs-v1.md sect. 6)
 
 def refrhead_module():
@@ -8631,6 +8820,7 @@ def main():
         test_recovery(build, work)
         test_rayleigh(build, work)
         test_jointvs(build, work)
+        test_datavec(build, work)
         test_refrhead(build, work)
         test_detrend(build, work)
         test_threads(build, work)

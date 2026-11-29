@@ -785,6 +785,158 @@ static const gb_example examples_cut[] = {
       "0:             0            0            0            1            1", 0 },
 };
 
+static const gb_param params_datavec[] = {
+    { "eik",      "string", NULL,
+      "the eikonal phase velocity, m/s, zero where none: x, y, "
+      "band; must be given", NULL },
+    { "eikscat",  "string", NULL,
+      "the scatter of the phase slowness over the sources, a "
+      "fraction, on eik='s grid; must be given", NULL },
+    { "eikhits",  "string", NULL,
+      "the sources per cell, on eik='s grid; must be given", NULL },
+    { "eikgroup", "string", NULL,
+      "the eikonal group velocity, m/s, on eik='s grid; needed by "
+      "group=", NULL },
+    { "tomo",     "string", NULL,
+      "the path-tomography phase velocity, m/s, non-positive where "
+      "the cell is not covered, on eik='s grid; needs tomoerr=", NULL },
+    { "checker",  "string", NULL,
+      "the checkerboard recovery of each cell, recovered over true, "
+      "on eik='s grid; needed by holes=", NULL },
+    { "holes",    "string", NULL,
+      "one plane of eik='s grid, 1 where a cell without a station "
+      "may enter on the tomography alone; none by default", NULL },
+    { "recs",     "string", NULL,
+      "the stations: n1 = 3 (x m, y m, elevation m) in the grid's "
+      "frame, n2 = stations; must be given", NULL },
+    { "hv",       "string", NULL,
+      "per station, in recs='s order: n1 = 2 (site peak Hz, nan "
+      "where none; 1 inside the reference set, 0 outside); no H/V "
+      "row without it", NULL },
+    { "dem",      "string", NULL,
+      "the surface elevation, m, x on axis 1 and y on axis 2 in the "
+      "grid's frame, any spacing, nan where none", NULL },
+    { "array",    "string", NULL,
+      "array-scale rows in the table's form: n1 = 7, cell -1, "
+      "appended as given", NULL },
+    { "mode1",    "string", NULL,
+      "grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, "
+      "group), each error scaled by its group's size; needs lines=", NULL },
+    { "lines",    "string", NULL,
+      "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells", NULL },
+    { "phase",    "string", "every band of eik=",
+      "the bands where the eikonal phase enters, Hz, separated by "
+      "commas; each must be on eik='s axis 3", NULL },
+    { "group",    "string", "none",
+      "the bands where the eikonal group enters, Hz, separated by "
+      "commas", NULL },
+    { "tomoerr",  "string", "none",
+      "band:error pairs separated by commas, the bands where the "
+      "tomography is compared and its relative error there", NULL },
+    { "tomodrop", "string", "none",
+      "the bands whose tomography row is withheld, Hz; the eikonal "
+      "row of an agreed cell enters at the carried error", NULL },
+    { "onephase", "bool",   "n",
+      "one phase row per agreed cell and band, the tomography's; n "
+      "adds the eikonal row at the same error", NULL },
+    { "floorc",   "float",  "0.05",
+      "the relative error floor of a phase row", NULL },
+    { "flooru",   "float",  "0.08",
+      "the relative error of a group row", NULL },
+    { "floorh",   "float",  "0.10",
+      "the relative error of an H/V row with a station in the "
+      "reference set", NULL },
+    { "floorh2",  "float",  "0.20",
+      "the same without one", NULL },
+    { "agreek",   "float",  "1",
+      "the agreement factor: the cell and band agree within agreek "
+      "times the quadrature sum of the two errors", NULL },
+    { "nmin",     "int",    "10",
+      "the sources an eikonal cell needs", NULL },
+    { "chkmin",   "float",  "0.5",
+      "the checker recovery a hole cell's band needs", NULL },
+    { "nnz",      "int",    "3",
+      "the nearest stations whose mean elevation a hole cell takes "
+      "where the DEM has no value", NULL },
+    { "psig",     "float",  "as given",
+      "the relative error of a P refraction row of array=", NULL },
+    { "m1sig",    "float",  "the row's own",
+      "the error of a mode1= row before the square root of its "
+      "group's size; a row at another error is refused", NULL },
+    { "bandtol",  "float",  "0.006",
+      "Hz within which two band frequencies are one band", NULL },
+    { "cellsout", "string", NULL,
+      "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface "
+      "m), n2 = cells, jointvs's cells=", NULL },
+    { "agreeout", "string", NULL,
+      "where to write the agreement: n1 = 8 (c_e, s, n, c_t, "
+      "checker, ratio, spread, admitted), n2 = bands, n3 = stations", NULL },
+    { "textout",  "string", NULL,
+      "where to write the table as text: f value sigma_rel type "
+      "mode cell depth_m # source, the cell named cIII_JJJ or array", NULL },
+};
+static const char desc_datavec[] =
+    "The data vector of the joint shear-velocity inversion\n"
+    "(docs/specs/data-vector-v1.md): the table and the cells jointvs reads,\n"
+    "from the eikonal and path-tomography phase velocity maps, the\n"
+    "stations, their H/V site peaks, a DEM and the array-scale rows. The\n"
+    "maps share eik='s grid: x on axis 1 and y on axis 2 at the cell\n"
+    "centres, the band's centre frequency in Hz on axis 3 (coord3 when the\n"
+    "bands are not evenly spaced), as eikonal and raytomo write them. A\n"
+    "station at x, y falls in the cell floor((x - ex)/d1), ex = o1 - d1/2\n"
+    "the left edge of cell 0, and likewise in y; one off the grid is\n"
+    "refused.\n"
+    "\n"
+    "Per station cell and band, c_e, s and n the eikonal phase velocity,\n"
+    "scatter and sources and c_t the tomography: the eikonal datum exists\n"
+    "where n >= nmin= and c_e > 0, its error max(floorc, s/sqrt(n)); the\n"
+    "tomography is compared at the bands of tomoerr=, its error\n"
+    "max(floorc, the band's); the two agree where |c_t/c_e - 1| <= agreek\n"
+    "times the quadrature sum of the errors, and then carry max(floorc,\n"
+    "|c_t - c_e|/mean). The rows, band by band at the bands of phase=:\n"
+    "without tomography the eikonal row at its error; on agreement the\n"
+    "tomography row and, under onephase=n, the eikonal row at the carried\n"
+    "error (at a band of tomodrop= the tomography row is withheld and the\n"
+    "eikonal row enters whatever onephase= says); on disagreement none;\n"
+    "then a group row at flooru= where the band is in group= and the group\n"
+    "velocity is positive. Then one H/V row, the log-mean of the site\n"
+    "peaks of the cell's stations, at floorh= when any is in the reference\n"
+    "set, else floorh2=. A cell of holes= without a station enters where\n"
+    "some band has c_t and a checker recovery of at least chkmin=, with a\n"
+    "tomography row at each band of phase= and tomoerr= (not tomodrop=)\n"
+    "that has both, its surface the mean of dem= over the cell or, where\n"
+    "the DEM has none, the mean elevation of the nnz= nearest stations.\n"
+    "The cells run in the order of (ix, iy), then the rows of array= as\n"
+    "given (P refraction rows at psig=), then the rows of mode1= at\n"
+    "m1sig= times the square root of their group's cells in lines=; a row\n"
+    "of a cell not on its group is refused.\n"
+    "\n"
+    "Output: the table, double, n1 = 7 (frequency Hz, value, relative\n"
+    "sigma, type 0 phase, 1 group, 2 H/V, 3 S, 4 P refraction, mode, cell\n"
+    "index or -1, depth m) as jointvs reads it; cellsout= the cells, n1 =\n"
+    "5 (ix, iy, x m, y m, surface m); agreeout= per station and band n1 =\n"
+    "8 (c_e, s, n, c_t, checker, ratio, spread, admitted), zero where\n"
+    "none; textout= the table in the program's text form; stderr the rows\n"
+    "per kind, the cells, the hole cells' DEM against their nearest\n"
+    "stations and the rows each rule removed. Runs in the python package\n"
+    "(numpy only).\n";
+static const char *const usage_datavec[] = {
+    "" GB_CLI_PREFIX "datavec eik=eik.rsf eikscat=scat.rsf eikhits=hits.rsf recs=recs.rsf [eikgroup=group.rsf] [tomo=tomo.rsf tomoerr=f:err,...] [checker=chk.rsf holes=holes.rsf] [hv=hv.rsf] [dem=dem.rsf] [array=array.rsf] [mode1=m1.rsf lines=lines.rsf] [phase=...] [group=...] [tomodrop=...] [onephase=n] [cellsout=cells.rsf] [agreeout=agree.rsf] [textout=table.txt] table.rsf",
+    "" GB_CLI_PREFIX "datavec eik=eik.rsf eikgroup=u.rsf eikscat=s.rsf eikhits=n.rsf tomo=tomo.rsf checker=chk.rsf holes=holes.rsf recs=recs.rsf hv=hv.rsf dem=dem.rsf array=array.rsf mode1=m1.rsf lines=lines.rsf tomoerr=0.25:0.08,0.3:0.17 tomodrop=0.45,0.5,1.145 onephase=y psig=0.1 m1sig=0.15 cellsout=cells.rsf table.rsf",
+};
+static const gb_input inputs_datavec[] = {
+    { "none", "none", "-",
+      "the maps and tables are named: eik=, eikscat=, eikhits= and recs= must be given" },
+};
+static const gb_example examples_datavec[] = {
+    { "One station on a two-cell grid, one band of eikonal phase: one phase row",
+      "" GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; " GB_CLI_PREFIX "spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; " GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; " GB_CLI_PREFIX "datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf 2>/dev/null && grep datavec_rows t.rsf",
+      "datavec_rows=\"1\"", 0 },
+    { "The eikonal maps must be said",
+      "" GB_CLI_PREFIX "spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; " GB_CLI_PREFIX "datavec recs=r.rsf t.rsf",
+      "datavec: eik= must be given", 1 },
+};
+
 static const gb_param params_dd[] = {
     { "type",        "enum",   NULL,
       "float, complex, int, uchar, double, or short", "float,complex,int,uchar,double,short" },
@@ -6321,6 +6473,12 @@ const gb_tool gb_tools[] = {
       inputs_cut, NP(inputs_cut),
       examples_cut, NP(examples_cut),
       NULL, 0, 0, gb_tool_cut, NULL },
+    { "datavec",    "The data vector of the joint inversion: eikonal and tomography phase agreed cell by cell, H/V peaks and array rows.",
+      desc_datavec, usage_datavec, NP(usage_datavec),
+      params_datavec, NP(params_datavec),
+      inputs_datavec, NP(inputs_datavec),
+      examples_datavec, NP(examples_datavec),
+      NULL, 0, 0, gb_tool_datavec, NULL },
     { "dd",         "Convert between element types and forms.",
       desc_dd, usage_dd, NP(usage_dd),
       params_dd, NP(params_dd),

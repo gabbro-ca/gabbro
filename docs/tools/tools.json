@@ -541,6 +541,143 @@
    "page": "cut.md"
   },
   {
+   "name": "datavec",
+   "binary": "gbdatavec",
+   "summary": "The data vector of the joint inversion: eikonal and tomography phase agreed cell by cell, H/V peaks and array rows.",
+   "description": "The data vector of the joint shear-velocity inversion\n(docs/specs/data-vector-v1.md): the table and the cells jointvs reads,\nfrom the eikonal and path-tomography phase velocity maps, the\nstations, their H/V site peaks, a DEM and the array-scale rows. The\nmaps share eik='s grid: x on axis 1 and y on axis 2 at the cell\ncentres, the band's centre frequency in Hz on axis 3 (coord3 when the\nbands are not evenly spaced), as eikonal and raytomo write them. A\nstation at x, y falls in the cell floor((x - ex)/d1), ex = o1 - d1/2\nthe left edge of cell 0, and likewise in y; one off the grid is\nrefused.\n\nPer station cell and band, c_e, s and n the eikonal phase velocity,\nscatter and sources and c_t the tomography: the eikonal datum exists\nwhere n >= nmin= and c_e > 0, its error max(floorc, s/sqrt(n)); the\ntomography is compared at the bands of tomoerr=, its error\nmax(floorc, the band's); the two agree where |c_t/c_e - 1| <= agreek\ntimes the quadrature sum of the errors, and then carry max(floorc,\n|c_t - c_e|/mean). The rows, band by band at the bands of phase=:\nwithout tomography the eikonal row at its error; on agreement the\ntomography row and, under onephase=n, the eikonal row at the carried\nerror (at a band of tomodrop= the tomography row is withheld and the\neikonal row enters whatever onephase= says); on disagreement none;\nthen a group row at flooru= where the band is in group= and the group\nvelocity is positive. Then one H/V row, the log-mean of the site\npeaks of the cell's stations, at floorh= when any is in the reference\nset, else floorh2=. A cell of holes= without a station enters where\nsome band has c_t and a checker recovery of at least chkmin=, with a\ntomography row at each band of phase= and tomoerr= (not tomodrop=)\nthat has both, its surface the mean of dem= over the cell or, where\nthe DEM has none, the mean elevation of the nnz= nearest stations.\nThe cells run in the order of (ix, iy), then the rows of array= as\ngiven (P refraction rows at psig=), then the rows of mode1= at\nm1sig= times the square root of their group's cells in lines=; a row\nof a cell not on its group is refused.\n\nOutput: the table, double, n1 = 7 (frequency Hz, value, relative\nsigma, type 0 phase, 1 group, 2 H/V, 3 S, 4 P refraction, mode, cell\nindex or -1, depth m) as jointvs reads it; cellsout= the cells, n1 =\n5 (ix, iy, x m, y m, surface m); agreeout= per station and band n1 =\n8 (c_e, s, n, c_t, checker, ratio, spread, admitted), zero where\nnone; textout= the table in the program's text form; stderr the rows\nper kind, the cells, the hole cells' DEM against their nearest\nstations and the rows each rule removed. Runs in the python package\n(numpy only).\n",
+   "params": [
+    {
+     "name": "eik",
+     "type": "string"
+    },
+    {
+     "name": "eikscat",
+     "type": "string"
+    },
+    {
+     "name": "eikhits",
+     "type": "string"
+    },
+    {
+     "name": "eikgroup",
+     "type": "string"
+    },
+    {
+     "name": "tomo",
+     "type": "string"
+    },
+    {
+     "name": "checker",
+     "type": "string"
+    },
+    {
+     "name": "holes",
+     "type": "string"
+    },
+    {
+     "name": "recs",
+     "type": "string"
+    },
+    {
+     "name": "hv",
+     "type": "string"
+    },
+    {
+     "name": "dem",
+     "type": "string"
+    },
+    {
+     "name": "array",
+     "type": "string"
+    },
+    {
+     "name": "mode1",
+     "type": "string"
+    },
+    {
+     "name": "lines",
+     "type": "string"
+    },
+    {
+     "name": "phase",
+     "type": "string"
+    },
+    {
+     "name": "group",
+     "type": "string"
+    },
+    {
+     "name": "tomoerr",
+     "type": "string"
+    },
+    {
+     "name": "tomodrop",
+     "type": "string"
+    },
+    {
+     "name": "onephase",
+     "type": "bool"
+    },
+    {
+     "name": "floorc",
+     "type": "float"
+    },
+    {
+     "name": "flooru",
+     "type": "float"
+    },
+    {
+     "name": "floorh",
+     "type": "float"
+    },
+    {
+     "name": "floorh2",
+     "type": "float"
+    },
+    {
+     "name": "agreek",
+     "type": "float"
+    },
+    {
+     "name": "nmin",
+     "type": "int"
+    },
+    {
+     "name": "chkmin",
+     "type": "float"
+    },
+    {
+     "name": "nnz",
+     "type": "int"
+    },
+    {
+     "name": "psig",
+     "type": "float"
+    },
+    {
+     "name": "m1sig",
+     "type": "float"
+    },
+    {
+     "name": "bandtol",
+     "type": "float"
+    },
+    {
+     "name": "cellsout",
+     "type": "string"
+    },
+    {
+     "name": "agreeout",
+     "type": "string"
+    },
+    {
+     "name": "textout",
+     "type": "string"
+    }
+   ],
+   "page": "datavec.md"
+  },
+  {
    "name": "dd",
    "binary": "gbdd",
    "summary": "Convert between element types and forms.",

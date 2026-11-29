@@ -20,6 +20,7 @@
 | [gbcorrelate](correlate.md) | Cross-correlate traces along axis 1 onto a lag axis. |
 | [gbcp](cp.md) | Copy a file, header and binary. |
 | [gbcut](cut.md) | Zero a portion of a hypercube. |
+| [gbdatavec](datavec.md) | The data vector of the joint inversion: eikonal and tomography phase agreed cell by cell, H/V peaks and array rows. |
 | [gbdd](dd.md) | Convert between element types and forms. |
 | [gbddreloc](ddreloc.md) | Double-difference relocation in 3D travel-time fields, the cluster's mean tied to the absolute one. |
 | [gbdeburst](deburst.md) | Bring each trace's envelope, or its spectral magnitude, down to a threshold. |

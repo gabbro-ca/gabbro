@@ -1,0 +1,261 @@
+# the datavec tool: The data vector of the joint inversion: eikonal and tomography phase agreed cell by cell, H/V peaks and array rows.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, November 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+# Algorithm:  after Girard (2026), Kilauea_ambient REV2
+#             c16_agree/c16_agree.py and REV3 run5/code/run5_freeze.py,
+#             a maintainer's programs.
+
+name    = "datavec"
+summary = "The data vector of the joint inversion: eikonal and tomography phase agreed cell by cell, H/V peaks and array rows."
+
+usage = [
+    "{gb}datavec eik=eik.rsf eikscat=scat.rsf eikhits=hits.rsf recs=recs.rsf [eikgroup=group.rsf] [tomo=tomo.rsf tomoerr=f:err,...] [checker=chk.rsf holes=holes.rsf] [hv=hv.rsf] [dem=dem.rsf] [array=array.rsf] [mode1=m1.rsf lines=lines.rsf] [phase=...] [group=...] [tomodrop=...] [onephase=n] [cellsout=cells.rsf] [agreeout=agree.rsf] [textout=table.txt] table.rsf",
+    "{gb}datavec eik=eik.rsf eikgroup=u.rsf eikscat=s.rsf eikhits=n.rsf tomo=tomo.rsf checker=chk.rsf holes=holes.rsf recs=recs.rsf hv=hv.rsf dem=dem.rsf array=array.rsf mode1=m1.rsf lines=lines.rsf tomoerr=0.25:0.08,0.3:0.17 tomodrop=0.45,0.5,1.145 onephase=y psig=0.1 m1sig=0.15 cellsout=cells.rsf table.rsf",
+]
+
+description = """
+The data vector of the joint shear-velocity inversion
+(docs/specs/data-vector-v1.md): the table and the cells jointvs reads,
+from the eikonal and path-tomography phase velocity maps, the
+stations, their H/V site peaks, a DEM and the array-scale rows. The
+maps share eik='s grid: x on axis 1 and y on axis 2 at the cell
+centres, the band's centre frequency in Hz on axis 3 (coord3 when the
+bands are not evenly spaced), as eikonal and raytomo write them. A
+station at x, y falls in the cell floor((x - ex)/d1), ex = o1 - d1/2
+the left edge of cell 0, and likewise in y; one off the grid is
+refused.
+
+Per station cell and band, c_e, s and n the eikonal phase velocity,
+scatter and sources and c_t the tomography: the eikonal datum exists
+where n >= nmin= and c_e > 0, its error max(floorc, s/sqrt(n)); the
+tomography is compared at the bands of tomoerr=, its error
+max(floorc, the band's); the two agree where |c_t/c_e - 1| <= agreek
+times the quadrature sum of the errors, and then carry max(floorc,
+|c_t - c_e|/mean). The rows, band by band at the bands of phase=:
+without tomography the eikonal row at its error; on agreement the
+tomography row and, under onephase=n, the eikonal row at the carried
+error (at a band of tomodrop= the tomography row is withheld and the
+eikonal row enters whatever onephase= says); on disagreement none;
+then a group row at flooru= where the band is in group= and the group
+velocity is positive. Then one H/V row, the log-mean of the site
+peaks of the cell's stations, at floorh= when any is in the reference
+set, else floorh2=. A cell of holes= without a station enters where
+some band has c_t and a checker recovery of at least chkmin=, with a
+tomography row at each band of phase= and tomoerr= (not tomodrop=)
+that has both, its surface the mean of dem= over the cell or, where
+the DEM has none, the mean elevation of the nnz= nearest stations.
+The cells run in the order of (ix, iy), then the rows of array= as
+given (P refraction rows at psig=), then the rows of mode1= at
+m1sig= times the square root of their group's cells in lines=; a row
+of a cell not on its group is refused.
+
+Output: the table, double, n1 = 7 (frequency Hz, value, relative
+sigma, type 0 phase, 1 group, 2 H/V, 3 S, 4 P refraction, mode, cell
+index or -1, depth m) as jointvs reads it; cellsout= the cells, n1 =
+5 (ix, iy, x m, y m, surface m); agreeout= per station and band n1 =
+8 (c_e, s, n, c_t, checker, ratio, spread, admitted), zero where
+none; textout= the table in the program's text form; stderr the rows
+per kind, the cells, the hole cells' DEM against their nearest
+stations and the rows each rule removed. Runs in the python package
+(numpy only).
+"""
+
+[[input]]
+name   = "none"
+count  = "none"
+format = "-"
+doc    = "the maps and tables are named: eik=, eikscat=, eikhits= and recs= must be given"
+
+[[example]]
+title   = "One station on a two-cell grid, one band of eikonal phase: one phase row"
+cmd     = "{gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > e.rsf; {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > s.rsf; {gb}spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > n.rsf; {gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; {gb}datavec eik=e.rsf eikscat=s.rsf eikhits=n.rsf recs=r.rsf t.rsf 2>/dev/null && grep datavec_rows t.rsf"
+expect  = "datavec_rows=\"1\""
+
+[[example]]
+title   = "The eikonal maps must be said"
+cmd     = "{gb}spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > r.rsf; {gb}datavec recs=r.rsf t.rsf"
+expect  = "datavec: eik= must be given"
+refuses = true
+
+[[param]]
+name = "eik"
+type = "string"
+doc  = "the eikonal phase velocity, m/s, zero where none: x, y, band; must be given"
+
+[[param]]
+name = "eikscat"
+type = "string"
+doc  = "the scatter of the phase slowness over the sources, a fraction, on eik='s grid; must be given"
+
+[[param]]
+name = "eikhits"
+type = "string"
+doc  = "the sources per cell, on eik='s grid; must be given"
+
+[[param]]
+name = "eikgroup"
+type = "string"
+doc  = "the eikonal group velocity, m/s, on eik='s grid; needed by group="
+
+[[param]]
+name = "tomo"
+type = "string"
+doc  = "the path-tomography phase velocity, m/s, non-positive where the cell is not covered, on eik='s grid; needs tomoerr="
+
+[[param]]
+name = "checker"
+type = "string"
+doc  = "the checkerboard recovery of each cell, recovered over true, on eik='s grid; needed by holes="
+
+[[param]]
+name = "holes"
+type = "string"
+doc  = "one plane of eik='s grid, 1 where a cell without a station may enter on the tomography alone; none by default"
+
+[[param]]
+name = "recs"
+type = "string"
+doc  = "the stations: n1 = 3 (x m, y m, elevation m) in the grid's frame, n2 = stations; must be given"
+
+[[param]]
+name = "hv"
+type = "string"
+doc  = "per station, in recs='s order: n1 = 2 (site peak Hz, nan where none; 1 inside the reference set, 0 outside); no H/V row without it"
+
+[[param]]
+name = "dem"
+type = "string"
+doc  = "the surface elevation, m, x on axis 1 and y on axis 2 in the grid's frame, any spacing, nan where none"
+
+[[param]]
+name = "array"
+type = "string"
+doc  = "array-scale rows in the table's form: n1 = 7, cell -1, appended as given"
+
+[[param]]
+name = "mode1"
+type = "string"
+doc  = "grouped rows: n1 = 8 (f, value, sigma, type, mode, ix, iy, group), each error scaled by its group's size; needs lines="
+
+[[param]]
+name = "lines"
+type = "string"
+doc  = "the cells of each group: n1 = 3 (group, ix, iy), n2 = cells"
+
+[[param]]
+name    = "phase"
+type    = "string"
+default = "every band of eik="
+doc     = "the bands where the eikonal phase enters, Hz, separated by commas; each must be on eik='s axis 3"
+
+[[param]]
+name    = "group"
+type    = "string"
+default = "none"
+doc     = "the bands where the eikonal group enters, Hz, separated by commas"
+
+[[param]]
+name    = "tomoerr"
+type    = "string"
+default = "none"
+doc     = "band:error pairs separated by commas, the bands where the tomography is compared and its relative error there"
+
+[[param]]
+name    = "tomodrop"
+type    = "string"
+default = "none"
+doc     = "the bands whose tomography row is withheld, Hz; the eikonal row of an agreed cell enters at the carried error"
+
+[[param]]
+name    = "onephase"
+type    = "bool"
+default = "n"
+doc     = "one phase row per agreed cell and band, the tomography's; n adds the eikonal row at the same error"
+
+[[param]]
+name    = "floorc"
+type    = "float"
+default = "0.05"
+doc     = "the relative error floor of a phase row"
+
+[[param]]
+name    = "flooru"
+type    = "float"
+default = "0.08"
+doc     = "the relative error of a group row"
+
+[[param]]
+name    = "floorh"
+type    = "float"
+default = "0.10"
+doc     = "the relative error of an H/V row with a station in the reference set"
+
+[[param]]
+name    = "floorh2"
+type    = "float"
+default = "0.20"
+doc     = "the same without one"
+
+[[param]]
+name    = "agreek"
+type    = "float"
+default = "1"
+doc     = "the agreement factor: the cell and band agree within agreek times the quadrature sum of the two errors"
+
+[[param]]
+name    = "nmin"
+type    = "int"
+default = "10"
+doc     = "the sources an eikonal cell needs"
+
+[[param]]
+name    = "chkmin"
+type    = "float"
+default = "0.5"
+doc     = "the checker recovery a hole cell's band needs"
+
+[[param]]
+name    = "nnz"
+type    = "int"
+default = "3"
+doc     = "the nearest stations whose mean elevation a hole cell takes where the DEM has no value"
+
+[[param]]
+name    = "psig"
+type    = "float"
+default = "as given"
+doc     = "the relative error of a P refraction row of array="
+
+[[param]]
+name    = "m1sig"
+type    = "float"
+default = "the row's own"
+doc     = "the error of a mode1= row before the square root of its group's size; a row at another error is refused"
+
+[[param]]
+name    = "bandtol"
+type    = "float"
+default = "0.006"
+doc     = "Hz within which two band frequencies are one band"
+
+[[param]]
+name = "cellsout"
+type = "string"
+doc  = "where to write the cells: n1 = 5 (ix, iy, x m, y m, surface m), n2 = cells, jointvs's cells="
+
+[[param]]
+name = "agreeout"
+type = "string"
+doc  = "where to write the agreement: n1 = 8 (c_e, s, n, c_t, checker, ratio, spread, admitted), n2 = bands, n3 = stations"
+
+[[param]]
+name = "textout"
+type = "string"
+doc  = "where to write the table as text: f value sigma_rel type mode cell depth_m # source, the cell named cIII_JJJ or array"

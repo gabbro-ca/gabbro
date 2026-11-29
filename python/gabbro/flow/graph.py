@@ -179,6 +179,7 @@ _ENV_PARTS = frozenset(('site-packages', 'dist-packages'))
 PYTHON_SEAM = {
     'backproject': 'passive.backproject',
     'convert':     'io.convert',
+    'datavec':     'passive.datavec',
     'ddreloc':     'passive.ddreloc',
     'elevslice':   'passive.elevslice',
     'graph':       'plot.cli',

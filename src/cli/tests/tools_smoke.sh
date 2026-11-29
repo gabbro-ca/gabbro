@@ -2756,6 +2756,23 @@ else
     skips=$((skips + 2))
 fi
 
+# ---- datavec -------------------------------------------------------
+# one station on a two-cell grid, one band of eikonal phase: one row,
+# and the eikonal maps are required.
+if [ -n "$PYNP" ]; then
+"$GB"spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=1000 > "$WORK/dv_e.rsf"
+"$GB"spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=0.1 > "$WORK/dv_s.rsf"
+"$GB"spike n1=2 n2=1 n3=1 d1=100 o1=50 d2=100 o2=50 d3=1 o3=0.5 mag=20 > "$WORK/dv_n.rsf"
+"$GB"spike n1=3 nsp=3 k1=1,2,3 mag=120,40,1000 > "$WORK/dv_r.rsf"
+check "datavec writes one eikonal row for one station" 'datavec_rows="1"' \
+    "$("$GB"datavec eik="$WORK/dv_e.rsf" eikscat="$WORK/dv_s.rsf" eikhits="$WORK/dv_n.rsf" recs="$WORK/dv_r.rsf" "$WORK/dv_t.rsf" 2>/dev/null && grep datavec_rows "$WORK/dv_t.rsf")"
+check "datavec refuses a call without eik=" "1" \
+    "$("$GB"datavec recs="$WORK/dv_r.rsf" "$WORK/dv_t.rsf" > /dev/null 2>&1; echo $?)"
+else
+    printf 'tools_smoke: skipping 2 datavec checks (python3 with numpy not found)\n' >&2
+    skips=$((skips + 2))
+fi
+
 # ---- refrhead ------------------------------------------------------
 # a head wave at 4430 m/s with an intercept of 1 s: the slant stack's
 # phase velocity lands one 10 m/s step from it, and a window is required.
