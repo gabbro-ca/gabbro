@@ -6,6 +6,7 @@ Updated 2026-11-16 20:55 MST
 Updated 2026-11-16 21:04 MST
 Updated 2026-11-16 21:06 MST
 Updated 2026-11-16 21:40 MST
+Updated 2026-11-28 17:22 MST
 
 Running record of every external source consulted, per module. Updated
 in the same PR as the code that consulted it. See `CLEANROOM.md`
@@ -598,6 +599,7 @@ have their line here too.
 - `tools/correlate/`: its header reads `Provenance: original work`; its tool.toml cites Robinson and Treitel (1980).
 - `tools/cp/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/cut/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
+- `tools/datavec/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c16_agree/c16_agree.py and REV3 run5/code/run5_freeze.py, a maintainer's programs.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/dd/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
 - `tools/ddreloc/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc loc_lib.py, a maintainer's program; the double difference after Waldhauser and Ellsworth (2000), Bulletin of the Seismological Society of America 90(6):1353-1368, doi:10.1785/0120000006; the biweight after Beaton and Tukey (1974), Technometrics 16(2):147-185, doi:10.1080/00401706.1974.10489171.`; its tool.toml cites Waldhauser and Ellsworth (2000); Beaton and Tukey (1974).
 - `tools/deburst/`: its header reads `Provenance: original work` and `Algorithm: Girard (2019), UWA PhD thesis, ch. 3, doi:10.26182/5d1ad35f77f01; Girard and Shragge (2020), Geophysical Prospecting 68(1):293-312, doi:10.1111/1365-2478.12794; after Claerbout (2014), Geophysical Image Estimation by Example, LULU Press.`; its tool.toml cites Girard (2019); Girard and Shragge (2020); Claerbout (2014).
@@ -1347,3 +1349,40 @@ have their line here too.
 - by:        Ahmed M. Ahmed, through an agentic session
 - what:      nothing external beyond the entry above.
 - copied?:   no.
+
+## 2026-11-28: the data vector of the Kilauea joint inversion
+
+### tools/datavec/, python/gabbro/passive/datavec.py, tests/tools/parity_data_vector.py
+- source:    the maintainer's programs `REV2/c16_agree/c16_agree.py`
+             and `REV3/run5/code/run5_freeze.py` with
+             `REV3/run5/par/run5_rules.json`, and his note
+             `report/C16_AGREE_2026-10-07.md`, all in
+             github.com/aaronjgirard/Kilauea_ambient at `054f2ff`:
+             python, numpy and matplotlib, no licence text, his own
+             (audit rule 4), read in full; for the parity script the
+             text tables the programs read and wrote (c11, c12, c13,
+             c14, c15 and c23 tables, `lines.json`, `dem25.rsf`, the
+             run3 and run5 vectors, cells and agreement table);
+             docs/specs/data-vector-v1.md
+- consulted: 2026-11-28
+- by:        aaronjgirard, through an agentic session
+- what:      the agreement rule and its errors, the carried error, the
+             rows of a station cell and their order, the H/V log-mean
+             and its two errors, the hole cells, their admission and
+             their surface from the DEM or the nearest stations, the
+             cells and their order, the array rows, run5's rules 1 to
+             7 (the group rows, the withheld tomography bands, one
+             phase row, the P refraction error, the grouped first-mode
+             rows at their line's error and the refusal of a row off
+             its line), the text form of the table and the agreement
+             table; the program's PAR and run3's and run5's settings
+             as the parameters of the spec's sect. 5
+- copied?:   ported, as rule 4 allows for the maintainer's own code: the
+             rule follows the programs statement for statement so that
+             a run can be held to their files (the spec's Q1, Q2 and
+             Q4: every row, cell and agreement equal at the text's
+             precision), with the departures the spec records: one
+             tool for the two programs, run5's rules as parameters,
+             maps on the eikonal grid in place of the station tables,
+             the hole region an input, rsf outputs. No compiled
+             program and no third-party code is involved.

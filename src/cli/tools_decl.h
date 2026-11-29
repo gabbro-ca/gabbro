@@ -28,6 +28,7 @@ int gb_tool_convolve   (int argc, char **argv);
 int gb_tool_correlate  (int argc, char **argv);
 int gb_tool_cp         (int argc, char **argv);
 int gb_tool_cut        (int argc, char **argv);
+int gb_tool_datavec    (int argc, char **argv);
 int gb_tool_dd         (int argc, char **argv);
 int gb_tool_ddreloc    (int argc, char **argv);
 int gb_tool_deburst    (int argc, char **argv);
