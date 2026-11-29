@@ -311,7 +311,8 @@ def roots(f, cols, mi, mode=0, guess=None, par=None):
         guess (array): a phase velocity near the root per point (nan:
                        none); the root nearest it is taken, which is the
                        same mode only when the guess comes from a nearby
-                       column of the same mode (a finite-difference step)
+                       column of the same mode (a finite-difference step),
+                       and the scan where none lies near it
         par   (dict) : DEFAULTS overrides
 
     Returns:
@@ -329,7 +330,8 @@ def roots(f, cols, mi, mode=0, guess=None, par=None):
         if has.any():
             idx = np.flatnonzero(has)
             out[idx] = _local(f[idx], cols, mi[idx], guess[idx], p)
-        todo = ~has
+        ## a guided root that fails goes to the scan, as a point without a guess does
+        todo = ~has | np.isnan(out)
     idx = np.flatnonzero(todo)
     if len(idx):
         out[idx] = _scan(f[idx], cols, mi[idx], mode, p)

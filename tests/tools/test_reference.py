@@ -8151,6 +8151,13 @@ def test_rayleigh(build, work):
     pk = sw.hv_peak(th, vp, vs, sw.gardner(vp), 0.3, 3.0, 48)
     check('rayleigh K4 the H/V peak within 15 per cent of Vs / 4h for a contrast of 7.5',
           abs(pk / 1.0 - 1) < 0.15, f'{pk} Hz against 1.0')
+    ## K4b: a guess with no root near it falls back to the scan
+    cs4 = sw.columns(np.array([th]), np.array([vp]), np.array([vs]), sw.gardner(np.array([vp])))
+    f4  = np.array([0.8, 1.0, 1.2])
+    c4  = sw.roots(f4, cs4, np.zeros(3, int), 0)
+    g4  = sw.roots(f4, cs4, np.zeros(3, int), 0, guess=0.5 * c4)
+    check('rayleigh K4b a guess with no root near it falls back to the scan', np.allclose(g4, c4, rtol=1e-9),
+          f'{g4} against {c4}')
     ## K5: the tool: units, axes, every column alone, the hvpeak trace
     model = np.zeros((2, 2, 4))
     model[0] = [[200, 900, 500, 1900], [0, 3600, 2000, 2400]]
@@ -8421,6 +8428,13 @@ def test_jointvs(build, work):
     got = hv7(3 * f0, 2, vs7)
     check('jointvs J7 a second column (the half space 2 per cent faster) takes the grid column 0 grew', np.allclose(got, ref, rtol=1e-6),
           f'{got} against {ref}')
+    ## a column 2 per cent faster in the soft layer, whose guided roots fail
+    ## beside the sharp peak, falls back to the scan
+    vs7b = np.array([[0.2, 1.5], [0.204, 1.5]])
+    refb = [sw.peak_of(g7, sw.ellipticity(g7, th7, 2.0 * v, v, sw.gardner(2.0 * v))) for v in vs7b]
+    got  = hv7(3 * f0, 2, vs7b)
+    check('jointvs J7 a column whose guided roots fail beside the peak takes the scan', np.allclose(got, refb, rtol=1e-6),
+          f'{got} against {refb}')
     fe7 = np.exp(np.linspace(np.log(0.5), np.log(2.0), 24))
     grl = np.r_[jv.grow_grid(fe7, -1, 2.0), fe7, jv.grow_grid(fe7, 1, 2.0)]
     check('jointvs J7 the grown grid keeps the log step and spans another fewin each side',
