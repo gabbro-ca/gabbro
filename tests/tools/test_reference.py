@@ -8151,6 +8151,13 @@ def test_rayleigh(build, work):
     pk = sw.hv_peak(th, vp, vs, sw.gardner(vp), 0.3, 3.0, 48)
     check('rayleigh K4 the H/V peak within 15 per cent of Vs / 4h for a contrast of 7.5',
           abs(pk / 1.0 - 1) < 0.15, f'{pk} Hz against 1.0')
+    ## K4b: a guess with no root near it falls back to the scan
+    cs4 = sw.columns(np.array([th]), np.array([vp]), np.array([vs]), sw.gardner(np.array([vp])))
+    f4  = np.array([0.8, 1.0, 1.2])
+    c4  = sw.roots(f4, cs4, np.zeros(3, int), 0)
+    g4  = sw.roots(f4, cs4, np.zeros(3, int), 0, guess=0.5 * c4)
+    check('rayleigh K4b a guess with no root near it falls back to the scan', np.allclose(g4, c4, rtol=1e-9),
+          f'{g4} against {c4}')
     ## K5: the tool: units, axes, every column alone, the hvpeak trace
     model = np.zeros((2, 2, 4))
     model[0] = [[200, 900, 500, 1900], [0, 3600, 2000, 2400]]
@@ -8396,6 +8403,49 @@ def test_jointvs(build, work):
         got = read_output(work / 'jv_floor.rsf').ravel()
         check('jointvs J6 the half space no slower than the column\'s fastest layer',
               got[3] >= got[:3].max() * (1 - 1e-6), f'{got}')
+    ## J7: the grown H/V search (fegrow=). A soft layer peaks near 1 Hz; a
+    ## measured peak an octave and more away puts the largest ellipticity
+    ## at an end of the window, which fegrow=0 takes as the peak and a
+    ## grown window finds; a window grown too little gives no prediction
+    sw  = surfwave_module()
+    th7, vs7, kp7 = np.array([0.05, 1.0]), np.array([[0.2, 1.5], [0.2, 1.53]]), np.full((2, 2), 2.0)
+    f0  = sw.hv_peak(th7, 2.0 * vs7[0], vs7[0], sw.gardner(2.0 * vs7[0]), 0.05, 20.0, 400)
+
+    def hv7(fobs, grow, cols=vs7[:1]):
+        d7 = jv.make_data([np.nan], [fobs], [0.1], [2], None, None, [np.nan])
+        return jv.forward_batch(th7, cols, kp7[:len(cols)], d7, dict(jv.PAR, fe_grow=grow))[:, 0]
+    check('jointvs J7 fegrow=0 takes the end of the window below the true peak', np.isclose(hv7(3 * f0, 0)[0], 1.5 * f0,
+          rtol=1e-9), f'{hv7(3 * f0, 0)} against {1.5 * f0}')
+    for fobs, tag in ((3 * f0, 'down'), (f0 / 3, 'up')):
+        got = hv7(fobs, 2)[0]
+        check(f'jointvs J7 fegrow=2 grows the window {tag} to the true peak', abs(got / f0 - 1) < 0.02, f'{got} against {f0}')
+    check('jointvs J7 a peak still at an end after the growth is no prediction', np.isnan(hv7(f0 / 30, 1)[0]),
+          f'{hv7(f0 / 30, 1)}')
+    ## every column on the grid column 0 grew: one octave down from 3 f0
+    g7  = np.exp(np.linspace(np.log(1.5 * f0), np.log(6.0 * f0), jv.PAR['ne']))
+    g7  = np.r_[jv.grow_grid(g7, -1, 2.0), g7]
+    ref = [sw.peak_of(g7, sw.ellipticity(g7, th7, 2.0 * v, v, sw.gardner(2.0 * v))) for v in vs7]
+    got = hv7(3 * f0, 2, vs7)
+    check('jointvs J7 a second column (the half space 2 per cent faster) takes the grid column 0 grew', np.allclose(got, ref, rtol=1e-6),
+          f'{got} against {ref}')
+    ## a column 2 per cent faster in the soft layer, whose guided roots fail
+    ## beside the sharp peak, falls back to the scan
+    vs7b = np.array([[0.2, 1.5], [0.204, 1.5]])
+    refb = [sw.peak_of(g7, sw.ellipticity(g7, th7, 2.0 * v, v, sw.gardner(2.0 * v))) for v in vs7b]
+    got  = hv7(3 * f0, 2, vs7b)
+    check('jointvs J7 a column whose guided roots fail beside the peak takes the scan', np.allclose(got, refb, rtol=1e-6),
+          f'{got} against {refb}')
+    fe7 = np.exp(np.linspace(np.log(0.5), np.log(2.0), 24))
+    grl = np.r_[jv.grow_grid(fe7, -1, 2.0), fe7, jv.grow_grid(fe7, 1, 2.0)]
+    check('jointvs J7 the grown grid keeps the log step and spans another fewin each side',
+          np.allclose(np.diff(np.log(grl)), np.log(fe7[1] / fe7[0])) and grl[0] <= 0.25 + 1e-9 and grl[-1] >= 4.0 - 1e-9,
+          f'{grl[[0, -1]]}')
+    check('jointvs J7 the end of a monotone curve is its side', jv.edge_side(fe7) == 1 and jv.edge_side(fe7[::-1]) == -1
+          and jv.edge_side(np.r_[fe7, fe7[::-1]]) == 0)
+    check('jointvs J7 fegrow= reaches the constants', jv.par_from({'fegrow': '2'})['fe_grow'] == 2)
+    pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'fegrow=2', 'fewin=0', tp,
+             out=work / 'jv_b.rsf')
+    check('jointvs J7 refuses fegrow= without a window to grow', pr.returncode != 0 and 'fegrow=' in pr.stderr, pr.stderr)
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)

@@ -72,6 +72,7 @@ PAR = {
     'fe_hi'        : 3.0,
     'ne'           : 24,         # its points
     'fe_win'       : 2.0,        # the peak searched within f_obs / fe_win to f_obs * fe_win (0: the fixed grid)
+    'fe_grow'      : 0,          # times a window whose largest |el| is an end grows by fe_win that side (0: the program's rule)
     'refr_pm'      : 1,          # layers either side of a refractor depth
     'miss_sig'     : 3.0,        # a datum in play without a prediction counts this many sigma
     'fd_vs'        : 0.02,       # finite-difference step in ln Vs
@@ -257,6 +258,44 @@ def _roots(f, cols, mi, mode, kp):
     return out
 
 
+def _ellip_on(grids, cols, M, kp):
+    '''the fundamental ellipticity of the M columns on each grid, a list of (M, len(grid))'''
+    F  = np.concatenate(grids)
+    ff = np.tile(F, M)
+    mi = np.repeat(np.arange(M), len(F))
+    c  = _roots(ff, cols, mi, 0, kp)
+    el = sw.ellipticity_at(ff, c, cols, mi, kp).reshape(M, len(F))
+    o  = np.cumsum([0] + [len(g) for g in grids])
+    return [el[:, o[a]:o[a + 1]] for a in range(len(grids))]
+
+
+def edge_side(el):
+    '''
+    -1 or +1 when the largest |el| on a grid is its first or last sample
+    (peak_of then returns the end itself, not a peak), else 0; 0 too
+    when fewer than three samples carry a value
+    '''
+    a  = np.abs(np.asarray(el, float))
+    ok = np.isfinite(a) & (a > 0)
+    if ok.sum() < 3:
+        return 0
+    i = int(np.argmax(np.where(ok, a, -1.0)))
+    return -1 if i == 0 else 1 if i == len(a) - 1 else 0
+
+
+def grow_grid(fe, side, win):
+    '''
+    the frequencies that continue a log-spaced grid fe by a factor win
+    below it (side -1) or above it (+1) at its own step, so that the
+    grown grid stays evenly spaced in log f (peak_of's parabola takes
+    the first step as the grid's)
+    '''
+    dl = np.log(fe[1] / fe[0])
+    n  = int(np.ceil(np.log(win) / dl - 1e-9))
+    j  = np.arange(1, n + 1)
+    return fe[0] * np.exp(-dl * j[::-1]) if side < 0 else fe[-1] * np.exp(dl * j)
+
+
 def forward_batch(th, vs, kap, data, par):
     '''
     the predicted value of every datum of one cell for M columns.
@@ -292,15 +331,24 @@ def forward_batch(th, vs, kap, data, par):
                          for fo in data['val'][k]]
             else:
                 grids = [np.exp(np.linspace(np.log(par['fe_lo']), np.log(par['fe_hi']), par['ne']))] * len(k)
-            F  = np.concatenate(grids)
-            ff = np.tile(F, M)
-            mi = np.repeat(mods, len(F))
-            c  = _roots(ff, cols, mi, 0, kp)
-            el = sw.ellipticity_at(ff, c, cols, mi, kp).reshape(M, len(F))
-            o  = np.cumsum([0] + [len(g) for g in grids])
+            els = _ellip_on(grids, cols, M, kp)
+            ## fe_grow: a window whose largest |el| of column 0 is an end
+            ## grows by another fe_win on that side at the grid's step
+            for _ in range(par['fe_grow']):
+                side = [edge_side(e[0]) for e in els]
+                todo = [a for a, s in enumerate(side) if s]
+                if not todo:
+                    break
+                ext  = [grow_grid(grids[a], side[a], par['fe_win']) for a in todo]
+                new  = _ellip_on(ext, cols, M, kp)
+                for a, g, e in zip(todo, ext, new):
+                    lo       = side[a] < 0
+                    grids[a] = np.r_[g, grids[a]] if lo else np.r_[grids[a], g]
+                    els[a]   = np.c_[e, els[a]] if lo else np.c_[els[a], e]
             for a, kk in enumerate(k):
+                stuck = par['fe_grow'] > 0 and edge_side(els[a][0]) != 0
                 for i in range(M):
-                    pred[i, kk] = sw.peak_of(grids[a], el[i, o[a]:o[a + 1]])
+                    pred[i, kk] = np.nan if stuck else sw.peak_of(grids[a], els[a][i])
         elif code in (3, 4):
             for kk in k:
                 for i in range(M):
@@ -1139,8 +1187,10 @@ def par_from(opt):
     p['vmax'] = getf(opt, 'vmax', 1e3 * PAR['vmax']) * 1e-3
     for key, name in (('ne', 'ne'), ('refr_pm', 'refrpm'), ('n_half', 'nhalf'), ('n_lm', 'nlm'), ('niter', 'niter'),
                       ('min_disp', 'mindisp'), ('cg_maxit', 'cgmaxit'), ('n_probe', 'nprobe'), ('hut_maxit', 'hutmaxit'),
-                      ('seed', 'seed')):
+                      ('seed', 'seed'), ('fe_grow', 'fegrow')):
         p[key] = geti(opt, name, PAR[key])
+    if p['fe_grow'] < 0 or (p['fe_grow'] > 0 and p['fe_win'] <= 1):
+        fail('fegrow= must not be negative, and grows the window by fewin=, which must then exceed 1')
     for key, name in (('final_jac', 'finaljac'), ('array_p_all', 'arraypall'), ('mask_fail', 'maskfail'),
                       ('lap_norm', 'lapnorm'), ('warm_start', 'warm'), ('scan_desc', 'desc')):
         p[key] = getbool(opt, name, PAR[key])

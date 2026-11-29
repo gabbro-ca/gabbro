@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-19 23:58 MST
+Updated 2026-11-27 21:05 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -172,6 +172,13 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
   rows out of play where run5 fitted them (D3). `halffloor=above` or
   `max` keeps the half space no slower than the layer above it or than
   the column's fastest layer, in the forward and in the model.
+- the H/V peak is searched within $f_{\rm obs}/$`fewin=` to
+  $f_{\rm obs}\,$`fewin=`, as the program does, and the program takes an
+  end of that window as the peak when the largest $|U/W|$ sits there.
+  `fegrow=` grows such a window by another `fewin=` on that side, at the
+  grid's step and decided on column 0 so that every finite-difference
+  column shares the grid, up to `fegrow=` times; a peak still at an end
+  is no prediction (D7). The default 0 is the program's rule.
 - conjugate gradients only: the program's SuperLU path (`solver=splu`)
   needs SciPy and run5 did not use it.
 - the start column is an input: the program's `fit_column` (the array
@@ -358,3 +365,18 @@ methods, tested against disba as a black box").
   `tolcost=` and then one more uncapped iteration, or the path gate
   run on every full inversion, would make the pick's misfit a
   property of the weights rather than of the path.
+- **D7, an H/V peak at an end of the search window.** The program's
+  rule takes the end as the peak, so the prediction is
+  $f_{\rm obs}/$`fewin=` or $f_{\rm obs}\,$`fewin=` whatever the model, a
+  residual of $\ln(\texttt{fewin})/\sigma$ with no derivative. In the
+  floored rerun of run5 (Wendian job 3873964) 203 of the 991 H/V rows
+  sat at the window's lower end, 52 per cent of the sum of squares
+  (rms 0.971; 0.676 without them); in the program's run5, 145 rows and
+  49 per cent (0.869; 0.626). Take the end, treat it as no prediction,
+  or grow the window.
+  *Ruled 2026-11-27 by the maintainer:* grow it, by `fegrow=`. On the
+  rerun's model the grown window finds the peaks of those rows at a
+  median 0.34 of the measured one; `fegrow=` 1, 2 and 3 leave 36, 10
+  and 2 rows without a peak and raise the H/V rms from 2.85 to 4.0, 4.6
+  and 5.0, the misfit the end had hidden. The Kilauea rerun takes
+  `fegrow=2`.

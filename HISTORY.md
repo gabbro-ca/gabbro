@@ -104,6 +104,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `2798cfd` (2026-11-28) datavec: the data vector of the joint inversion, eikonal and tomography phase agreed cell by cell
+- `dcf7aca` (2026-11-28) surfwave: a guided root that fails goes to the scan, as joint-vs-v1 sect. 2 says
+- `74ca539` (2026-11-27) jointvs: fegrow= grows the H/V search where its peak sits at an end of the window (D7)
 - `97d2f50` (2026-11-20) jointvs: halffloor= floors the half-space Vs at the layer above it or the column's fastest (D3 amended)
 - `2b3a91e` (2026-11-19) flow: the last stage may name the task output with out=
 - `173c746` (2026-11-17) data-vector spec: D1 to D7 ruled; the tool is general, the Kilauea choices are parameters and inputs
