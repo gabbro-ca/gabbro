@@ -59,7 +59,7 @@ _gb_params() {
     in) echo "json=" ;;
     inmo) echo "v= vel=" ;;
     interleave) echo "axis=" ;;
-    jointvs) echo "start= cells= th= thdeep= ndeep= hang= zbottom= zsurf= kappa0= alphak= alphaknop= arraypall= ksmooth= rnb= lapnorm= betas= betalat= betaver= ladder= disctol= flat= warm= desc= budget= companion= compdiv= fewin= fegrow= felo= fehi= ne= refrpm= misssig= maskfail= halffloor= mindisp= fdvs= fdk= vmin= vmax= kmin= kmax= stepcap= nhalf= nlm= niter= tolstep= tolcost= tolrms= finaljac= cgtol= cgmaxit= pcfloor= nprobe= hutmaxit= seed= sensanom= garda= gardb= dc= quiet= kappaout= sdout= sdkout= sdbjout= sensout= senskout= topout= predout= compout= ladderout= ckpt=" ;;
+    jointvs) echo "start= cells= th= thdeep= ndeep= hang= zbottom= zsurf= kappa0= alphak= alphaknop= alphav= startrule= arraypall= ksmooth= rnb= lapnorm= betas= betalat= betaver= ladder= disctol= flat= warm= desc= budget= companion= compdiv= fewin= fegrow= felo= fehi= ne= refrpm= misssig= maskfail= halffloor= mindisp= fdvs= fdk= vmin= vmax= kmin= kmax= stepcap= nhalf= nlm= niter= tolstep= tolcost= tolrms= finaljac= cgtol= cgmaxit= pcfloor= nprobe= hutmaxit= seed= sensanom= garda= gardb= dc= quiet= kappaout= sdout= sdkout= sdbjout= sensout= senskout= topout= predout= compout= ladderout= ckpt=" ;;
     mask) echo "min= max=" ;;
     math) echo "result= expr= n1= n2= n3= n4= n5= n6= n7= n8= n9= d1= d2= d3= d4= d5= d6= d7= d8= d9= o1= o2= o3= o4= o5= o6= o7= o8= o9= label1= label2= label3= label4= label5= label6= label7= label8= label9= unit1= unit2= unit3= unit4= unit5= unit6= unit7= unit8= unit9=" ;;
     membrane) echo "recs= srcs= ppw= hmax= margin= xc= yc= half= pmlwl= pmlmin= rpml= leaf= chunk= nproc=" ;;
@@ -130,6 +130,7 @@ _gb_choices() {
     fft3:norm) echo "norm=backward norm=ortho norm=forward" ;;
     ftan:noise) echo "noise=both noise=after" ;;
     jointvs:hang) echo "hang=abs hang=fixed" ;;
+    jointvs:startrule) echo "startrule=file startrule=powerlaw" ;;
     jointvs:ladder) echo "ladder=alt ladder=grid" ;;
     jointvs:flat) echo "flat=keep flat=corner" ;;
     jointvs:halffloor) echo "halffloor=none halffloor=above halffloor=max" ;;
