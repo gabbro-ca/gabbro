@@ -181,7 +181,7 @@ gbspike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; gbjointvs t.rsf
 refuses with:
 
 ```
-jointvs: start= must be given: the start column, Vs in m/s per layer
+jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)
 ```
 
 ## References

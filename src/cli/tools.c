@@ -2995,7 +2995,7 @@ static const gb_example examples_jointvs[] = {
       "jointvs_beta_ver=\"1\"", 0 },
     { "The start column must be said",
       "" GB_CLI_PREFIX "spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; " GB_CLI_PREFIX "jointvs t.rsf vs.rsf",
-      "jointvs: start= must be given: the start column, Vs in m/s per layer", 1 },
+      "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)", 1 },
 };
 static const char *const refs_jointvs[] = {
     "Marquardt, D. W., 1963, An algorithm for least-squares estimation of nonlinear parameters: Journal of the Society for Industrial and Applied Mathematics, 11, 431-441, doi:10.1137/0111030.",

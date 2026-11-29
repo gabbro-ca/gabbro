@@ -118,7 +118,7 @@ expect  = "jointvs_beta_ver=\"1\""
 [[example]]
 title   = "The start column must be said"
 cmd     = "{gb}spike n1=7 n2=1 nsp=4 k1=1,2,3,6 mag=0.5,2600,0.05,-1 > t.rsf; {gb}jointvs t.rsf vs.rsf"
-expect  = "jointvs: start= must be given: the start column, Vs in m/s per layer"
+expect  = "jointvs: start= must be given: the start column, Vs in m/s per layer (or startrule=powerlaw)"
 refuses = true
 
 [[param]]
