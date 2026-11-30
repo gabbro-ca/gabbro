@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
 - `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
 - `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
