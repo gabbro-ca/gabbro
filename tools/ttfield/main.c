@@ -350,6 +350,11 @@ int gb_tool_ttfield(int argc, char **argv)
 
     sf = gb_open_read(spath, &e);
     if (sf == NULL) { rc = gbcli_fail("ttfield", &e); goto done; }
+    if (gb_format_get(sf) != GB_NATIVE_FLOAT && gb_format_get(sf) != GB_XDR_FLOAT &&
+        gb_format_get(sf) != GB_ASCII_FLOAT) {
+        rc = fail_msg("stations= is not float data; run dd first");
+        goto done;
+    }
     if (gb_axis_get(sf, 1).n != 3 || gb_size(sf) < 3 || gb_size(sf) % 3 != 0 || gb_size(sf) / 3 > INT_MAX) {
         rc = fail_msg("stations= must be n1=3 (x, y, depth) by n2=stations");
         goto done;

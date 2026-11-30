@@ -596,6 +596,7 @@ static int64_t tf_fill_air(const tf_grid *g, double *t, const double *spd, const
         for (k = 0; k < n1; k++) if (gnd[base + k]) { top = k; break; }
         if (top < 0) {
             for (k = 0; k < n1; k++) t[base + k] = tmax;
+            nfill += n1;
             continue;
         }
         for (k = 0; k < top; k++)
