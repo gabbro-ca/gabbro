@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
 - `0248693` (2026-11-29) nightly: a night that is not green files an issue
