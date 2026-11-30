@@ -214,7 +214,9 @@ each data type (`jointvs_rms_<type>`). The Kilauea record (Wendian job
 4078996, then 4095942) is the pick 3/30 continued from its checkpoint
 by the program's own Gauss-Newton through
 `kilauea-vs-2023/flows/vs_inversion/restart_eval.py`: 21 iterations,
-objective 8626.0; `init=` is that continuation as a tool option.
+stopped when no step lowered the objective, 8617.0 as Gauss-Newton
+forms it (8626.0 with every row without a prediction counted at
+`misssig=`); `init=` is that continuation as a tool option.
 
 ## 5. `refrhead`
 
