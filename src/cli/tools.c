@@ -2562,7 +2562,9 @@ static const gb_param params_hypoloc[] = {
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
-      "the central-difference step of the travel-time gradient, m", NULL },
+      "the step of the travel-time gradient's differences, m: "
+      "central, the vertical one one-sided downward where the upper "
+      "point would be above the ground surface", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s", NULL },
@@ -2585,7 +2587,9 @@ static const char desc_hypoloc[] =
     "located at once by weighted Gauss-Newton: the unknowns are the\n"
     "position and an origin-time shift, the times and their gradients are\n"
     "read from the fields trilinearly, the gradient by central differences\n"
-    "of h= metres, and each pick weighs one over its uncertainty. From\n"
+    "of h= metres (the vertical one from the event's point and the point\n"
+    "h= below it, where the point h= above it would be above the ground\n"
+    "surface), and each pick weighs one over its uncertainty. From\n"
     "iteration rwfrom= on, the weights are Tukey's biweight of each pick's\n"
     "weighted residual about its event's median, with a cutoff of biweight=\n"
     "times the event's normalised median absolute deviation, floored at\n"

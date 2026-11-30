@@ -5843,6 +5843,21 @@ def test_hypoloc(build, work):
           p.returncode == 0 and q.returncode != 0 and 'tts= must have the stations and the grid of ttp=' in q.stderr,
           p.stderr + q.stderr)
 
+    ## L9: the ground limit (#81). the events of L3 from the x and y of
+    ## its starts, at the ground surface and on the limit below= under
+    ## it, where the central vertical difference would reach into the air
+    for name, z0 in (('at the ground surface', 0.0), ('on the ground limit', 25.0)):
+        top = eq_table(work, 'topstart', np.c_[start[:, :2], np.full(3, z0)])
+        out = work / 'eq_top.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={top}', picks, out=out)
+        check(f'hypoloc L9 runs from starts {name}', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(3, 13).astype('=f8')
+            err = np.linalg.norm(h[:, :3] - np.array(events), axis=1)
+            check(f'hypoloc L9 every planted hypocentre within 0.5 m and 0.1 ms from starts {name}, converged',
+                  bool(err.max() < 0.5 and np.abs(h[:, 3] - tau).max() < 1e-4 and (h[:, 8] == 1).all()),
+                  f'{err} {h[:, 3]} {h[:, 8]}')
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)

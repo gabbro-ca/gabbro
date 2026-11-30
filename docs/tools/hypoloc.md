@@ -24,7 +24,9 @@ depth in metres, the cube's frame), the start of each. Every event is
 located at once by weighted Gauss-Newton: the unknowns are the
 position and an origin-time shift, the times and their gradients are
 read from the fields trilinearly, the gradient by central differences
-of h= metres, and each pick weighs one over its uncertainty. From
+of h= metres (the vertical one from the event's point and the point
+h= below it, where the point h= above it would be above the ground
+surface), and each pick weighs one over its uncertainty. From
 iteration rwfrom= on, the weights are Tukey's biweight of each pick's
 weighted residual about its event's median, with a cutoff of biweight=
 times the event's normalised median absolute deviation, floored at
@@ -74,7 +76,7 @@ a memory map; the outputs are named files. Float data only.
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals, so that noise-free picks keep their weight |
 | `below=` | float | 25 | the least depth below the ground surface an event may take, m |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
-| `h=` | float | 50 | the central-difference step of the travel-time gradient, m |
+| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s |
 | `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
 

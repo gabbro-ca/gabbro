@@ -90,12 +90,20 @@ class Field:
                     out = out + wz * wy * wx * D[ista, iy + dy_, ix + dx_, iz + dz_]
         return out
 
-    def time_grad(self, ista, x, y, z, h):
-        '''times and their gradient [s/m] by central differences of step h on the interpolant'''
+    def time_grad(self, ista, x, y, z, h, zt=None):
+        '''
+        times and their gradient [s/m] by central differences of step h on
+        the interpolant; given the ground top zt, the vertical one is the
+        backward difference from the point where its upper point would be
+        above zt
+        '''
         t  = self.time(ista, x, y, z)
         gx = (self.time(ista, x + h, y, z) - self.time(ista, x - h, y, z)) / (2 * h)
         gy = (self.time(ista, x, y + h, z) - self.time(ista, x, y - h, z)) / (2 * h)
         gz = (self.time(ista, x, y, z + h) - self.time(ista, x, y, z - h)) / (2 * h)
+        if zt is not None:
+            up = z + h > zt
+            gz[up] = (t[up] - self.time(ista[up], x[up], y[up], z[up] - h)) / h
         return t, gx, gy, gz
 
 
@@ -124,17 +132,22 @@ def ground_top(path, air):
 class Model:
     '''
     Travel times of one velocity model: P from its field, S from its own
-    field or vpvs times the P field.
+    field or vpvs times the P field. onesided, off until the caller sets
+    it, takes the vertical derivative from points in the ground where the
+    central difference would reach above the ground top (sect. 4 item 1).
     '''
 
     def __init__(self, fp, fs=None, ratio=None, top=None, h=50.0):
         self.fp, self.fs, self.ratio, self.top, self.h = fp, fs, ratio, top, h
+        self.onesided = False
 
     def time_grad(self, ista, iph, x, y, z):
-        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h)
+        zt = self.z_top(x, y) if self.onesided else None
+        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
         s = iph == 1
         if self.fs is not None and s.any():
-            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h)
+            zs = zt[s] if self.onesided else None
+            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
             t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
         elif self.ratio is not None and s.any():
             t[s] *= self.ratio
