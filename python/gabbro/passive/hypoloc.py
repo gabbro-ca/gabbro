@@ -111,9 +111,11 @@ def main(argv):
         n_ev  = len(tab)
         if picks['iev'].max() >= n_ev:
             hc.fail(f'the picks name event {picks["iev"].max()}, beyond the {n_ev} of hypo=')
-        have = np.bincount(picks['iev'], minlength=n_ev) > 0
-        if not have.all():
-            hc.fail(f'event {int(np.argmin(have))} has no pick: every event of hypo= needs one')
+        npk  = np.bincount(picks['iev'], minlength=n_ev)
+        if (npk < 4).any():
+            k = int(np.argmax(npk < 4))
+            hc.fail(f'event {k} has {npk[k]} pick{"" if npk[k] == 1 else "s"}: every event of hypo= needs four, '
+                    'one for each unknown')
         xy     = tab[:, :2]
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
         res    = hc.locate_multi(model, picks, xy, starts, par, n_ev, tol)

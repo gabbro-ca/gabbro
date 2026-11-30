@@ -5912,6 +5912,30 @@ def test_hypoloc(build, work):
                   bool(err.max() < 0.5 and np.abs(h[:, 3] - tau).max() < 1e-4 and (h[:, 8] == 1).all()),
                   f'{err} {h[:, 3]} {h[:, 8]}')
 
+    def refused(args, want):
+        """whether hypoloc on L3's fields, given args, ends in one line that
+        holds want, and what it said."""
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', *args, out=work / 'eq_x.rsf')
+        return p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr
+
+    ## L14: fewer picks than unknowns (#87). the picks of event 0 of L3,
+    ## all sixteen, then two of them, then three P picks
+    rows  = eq_picks(f, zax, events[:1], [0.0])
+    two   = [(1, *r[1:]) for r in rows if r[1] == 0]
+    three = [(2, *r[1:]) for r in rows if r[1] in (0, 1, 2) and r[2] == 0]
+    for name, tab, want in (('two picks',   rows + two + three,                             'event 1 has 2 picks'),
+                            ('three picks', rows + [(1, *r[1:]) for r in rows] + three, 'event 2 has 3 picks'),
+                            ('no pick',     rows + [(2, *r[1:]) for r in rows],         'event 1 has 0 picks')):
+        ok, said = refused([f'hypo={hypo}', eq_table(work, 'fewpicks', tab)],
+                           f'{want}: every event of hypo= needs four, one for each unknown')
+        check(f'hypoloc L14 an event with {name} is refused in one line that names it and its count', ok, said)
+    four = [r for r in rows if r[1] < 4 and r[2] == 0]
+    out  = work / 'eq_four.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "fourstart", start[:1])}',
+            eq_table(work, 'fourpicks', four), out=out)
+    check('hypoloc L14 an event with four picks is located',
+          p.returncode == 0 and bool(read_output(out).reshape(1, 13)[0, 6] == 4), p.stderr)
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)

@@ -15,41 +15,44 @@ The second step of locating earthquakes in a 3D model
 float, n1 = 5: the event (its column in hypo=), the station (its index
 on axis 4 of the fields), the phase (0 P, 1 S), the travel time in
 seconds from the event's catalogue origin time, and the pick's
-uncertainty in seconds; n2 = picks. ttp= is ttfield's P fields; the S
-times come from tts=, the S fields, or are vpvs= times the P times.
-ground= is the velocity cube the fields were made from, read for its
-ground surface (a node is air when its velocity is not finite or at
-most air=). hypo= holds one column per event, n1 at least 3 (x, y,
-depth in metres, the cube's frame), the start of each. Every event is
-located at once by weighted Gauss-Newton: the unknowns are the
-position and an origin-time shift, the times and their gradients are
-read from the fields trilinearly, the gradient by central differences
-of h= metres (the vertical one from the event's point and the point
-h= below it, where the point h= above it would be above the ground
-surface), and each pick weighs one over its uncertainty. From
-iteration rwfrom= on, the weights are Tukey's biweight of each pick's
-weighted residual about its event's median, with a cutoff of biweight=
-times the event's normalised median absolute deviation, floored at
-madfloor=. A step longer than maxstep= metres is shortened to it, a
-step that would raise the weighted misfit is halved up to five times,
-and no event rises above the ground less below= metres. An event has
-converged when its full step is shorter than steptol= metres after the
-reweighting has begun; the run stops at maxiter= iterations. With
-zstarts=, a comma list of depths in metres, the whole location is run
-from each of those depths at the table's x and y, and from the
-table's own depths unless catalog=n; each event keeps the start whose
-solution converged with the lowest median absolute residual of its
-picks (an unconverged one only when none converged), and the depths of
-the starts within tol= seconds of that residual bound a systematic
-depth error. Output: float, n1 = 13 (x, y, depth, origin shift in s,
-weighted rms residual in s, median absolute residual in s, picks with
-weight, iterations, converged 1 or 0, held at the ground 1 or 0, the
-start kept counted from 0 in the order of zstarts= with the table's
-depths last, the shallowest and the deepest depth of the near-best
-starts), one column per event; the header's hypoloc_columns= names
-them. residout= writes each pick's residual at its event's kept
-solution. Runs in the python package (numpy only), the fields read as
-a memory map; the outputs are named files. Float data only.
+uncertainty in seconds; n2 = picks. Every event of hypo= needs at
+least four picks, one for each of its unknowns: with fewer the run is
+refused in one line that names the event and its count. ttp= is
+ttfield's P fields; the S times come from tts=, the S fields, or are
+vpvs= times the P times. ground= is the velocity cube the fields were
+made from, read for its ground surface (a node is air when its
+velocity is not finite or at most air=). hypo= holds one column per
+event, n1 at least 3 (x, y, depth in metres, the cube's frame), the
+start of each. Every event is located at once by weighted
+Gauss-Newton: the unknowns are the position and an origin-time shift,
+the times and their gradients are read from the fields trilinearly,
+the gradient by central differences of h= metres (the vertical one
+from the event's point and the point h= below it, where the point h=
+above it would be above the ground surface), and each pick weighs one
+over its uncertainty. From iteration rwfrom= on, the weights are
+Tukey's biweight of each pick's weighted residual about its event's
+median, with a cutoff of biweight= times the event's normalised median
+absolute deviation, floored at madfloor=. A step longer than maxstep=
+metres is shortened to it, a step that would raise the weighted misfit
+is halved up to five times, and no event rises above the ground less
+below= metres. An event has converged when its full step is shorter
+than steptol= metres after the reweighting has begun; the run stops at
+maxiter= iterations. With zstarts=, a comma list of depths in metres,
+the whole location is run from each of those depths at the table's x
+and y, and from the table's own depths unless catalog=n; each event
+keeps the start whose solution converged with the lowest median
+absolute residual of its picks (an unconverged one only when none
+converged), and the depths of the starts within tol= seconds of that
+residual bound a systematic depth error. Output: float, n1 = 13 (x, y,
+depth, origin shift in s, weighted rms residual in s, median absolute
+residual in s, picks with weight, iterations, converged 1 or 0, held
+at the ground 1 or 0, the start kept counted from 0 in the order of
+zstarts= with the table's depths last, the shallowest and the deepest
+depth of the near-best starts), one column per event; the header's
+hypoloc_columns= names them. residout= writes each pick's residual at
+its event's kept solution. Runs in the python package (numpy only),
+the fields read as a memory map; the outputs are named files. Float
+data only.
 
 ## Inputs
 

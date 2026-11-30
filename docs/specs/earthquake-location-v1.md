@@ -1,6 +1,20 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 12:43 MST
+Updated 2026-11-30 12:44 MST
+
+**Changed 2026-11-30 12:44 MST, issue #87: an event with fewer than
+four picks is refused.** An event has four unknowns, its position and
+its origin shift (sect. 4 item 2). With two or three picks `hypoloc`
+returned a location all the same: the damping of sect. 4 item 3 keeps
+the singular normal equations solvable, the step came out short, and
+the event was marked converged with a residual of zero, 174 m and 45 m
+from the event in the issue's case. Now an event of `hypo=` with fewer
+than four picks is refused in one line that names the event and its
+count, as an event without a pick was (sect. 2, D8). Every pick
+carries weight when a run begins, so the count of picks is the count
+that matters there. Nothing else changes: an event with four picks or
+more is located as before. D8 flags what a count cannot catch. L14
+(sect. 6) is the test.
 
 **Changed 2026-11-29 22:43 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
@@ -144,6 +158,11 @@ weighted rms, median absolute residual, picks with weight,
 iterations, converged, held at the ground, start kept, shallowest and
 deepest near-best depth), n2 = events.
 
+`hypoloc` refuses, in one line each:
+
+- an event of `hypo=` with fewer than four picks, one for each of its
+  unknowns, named with its count (#87, D8).
+
 **`ddreloc`**: the picks as `hypoloc`; `hypo=` (n1 at least 4: x, y,
 depth, origin shift) must be given, with `ttp=` and `ground=`;
 `tts=` or `vpvs=`; `maxsep=` (2000 m), `maxngh=` (10), `minlnk=`
@@ -253,7 +272,8 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    central everywhere. S times are `tts=`'s, or `vpvs=` times P.
 2. **The unknowns** are each event's position and origin shift; the
    residual of pick $k$ is $r_k = t_k - T_k(x) - \tau$, its weight
-   $w_k = 1/\sigma_k$.
+   $w_k = 1/\sigma_k$. Four unknowns need four picks: an event of
+   `hypo=` with fewer is refused (#87, D8).
 3. **The step.** Weighted Gauss-Newton on all events at once: the
    $4 \times 4$ normal equations of each event, the position columns
    in s/km, damped by $10^{-12}$ of their trace (and $10^{-30}$). A step
@@ -375,6 +395,10 @@ this spec, and `tests/tools/parity_location.py` for the source:
   $R/v$. They are 1.30 and 1.76 ms at most with the depth refined,
   3.76 and 2.08 ms with x; before the change 8.07, 7.87, 8.13 and
   7.02 ms.
+- **L14, fewer picks than unknowns** (#87, 2026-11-30): an event with
+  two picks, one with three and one with none, each refused in one
+  line that names the event and its count; an event with four P picks
+  at four stations is located.
 
 ## 7. Out of scope, on purpose
 
@@ -435,7 +459,15 @@ Kilauea reports. Each can follow as an option of these tools.
   published constants and to take the derivative from points in the
   ground there (D10), not to move a default.
 - **D8, an event without a pick** is refused by `hypoloc`; the
-  source let it through with a NaN misfit.
+  source let it through with a NaN misfit. **Changed 2026-11-30 12:44
+  MST** (#87): so is an event with one, two or three picks, fewer than
+  its four unknowns, in the same line, which names the event and its
+  count. The source, and the tool until now, returned a location for
+  it, marked converged with a residual of zero. **Flagged**, what a
+  count cannot catch: four picks that do not fix four unknowns. P and
+  S at two stations give two distances and leave a circle: on a 100 m
+  cube with exact picks such an event is located 170 m from where it
+  is, converged, the residual zero, before the change and after it.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
 - **D10, the vertical derivative next to the surface** (#81,
@@ -524,6 +556,17 @@ Kilauea reports. Each can follow as an option of these tools.
   and the plateau is within 8.6 and 5.8 ms of the path round the
   foot; (2) becomes 1.7 ms). The box has its own straight-ray start,
   `r0f=` fine spacings. The default of `r0=` stays D7's.
+- **D12, the edges of what `hypoloc` is given** (#84, #85, #87, #91).
+  Four faults found by the audit of #79 lie where an event's problem
+  ends: too few picks, the ground limit, the faces of the travel-time
+  grid, columns with no ground. What was decided and measured for
+  each, and what is left.
+
+  **Too few picks** (#87, 2026-11-30 12:44 MST). The refusal is D8's,
+  extended, and D8 flags what it leaves. Refusing was taken over
+  writing the event as not converged: a location from fewer picks than
+  unknowns has no meaning to carry, and an event without a pick was
+  refused already.
 
 ## 9. Provenance
 
