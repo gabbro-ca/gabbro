@@ -1,6 +1,35 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-29 22:34 MST
+Updated 2026-11-29 22:43 MST
+
+**Changed 2026-11-29 22:43 MST, issue #83: on cells that are not cubic
+the start looks past the neighbour along a finer axis.** The start
+froze a node next to the level at the distance built from the
+crossings between it and its six neighbours alone. With unequal
+spacings the crossing along a finer axis lies more than one of its
+spacings away and went unseen, the distance came from the coarser
+axes alone, too long by up to the largest spacing, and a frozen node
+is never updated. On the constant model of L1, cutting the depth
+spacing from 50 m to 10 m raised the largest error over L1's region
+from 4.54 ms to 8.34 ms and the mean from +1.10 to +3.53 ms. Now a
+finer axis is walked to the first change of sign and the crossing
+placed linearly in the cell that brackets it (sect. 3 item 5). Those
+cells give 1.57 ms, mean +0.49; cells of (50, 10, 50) m give 4.44 ms
+where they gave 8.34; L1's gradient gives 2.48 and 2.74 ms on the two
+where it gave 10.31 and 10.66; and (20, 100, 100) m give 9.39 ms where
+they gave 19.58, against 11.08 ms on cubic cells of 100 m. An axis of
+the largest spacing still looks one node, so on cubic cells nothing
+is walked and the field is the same to the bit: checked on the inputs
+of L1 to L6 and L9, of the tool's example and smoke check, and of
+`examples/earthquake_location`. Walking each axis no further than the
+largest spacing, the reach the coarsest axis has, was tried first and
+not taken: it gave 2.44 ms on the (10, 50, 50) m cells but 12.67 ms
+on (20, 100, 100) m, past the cubic 11.08, since it is the cubic
+rule sampled more densely. What is still missed is a crossing past
+the neighbour on the coarsest axis, as on cubic cells: (100, 20, 100)
+m give 11.48 ms against that 11.08, and on two levels with the
+default box (20, 100, 100) m give 6.07 ms against 4.23. L10 (sect. 6)
+is the test.
 
 **Changed 2026-11-29 22:34 MST, issue #80: ground above the
 near-field box no longer starts a false level.** With two levels,
@@ -152,10 +181,20 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    second-order upwind stencil (Sethian 1999), the axes visited
    depth, y, x. The start freezes every node next to a sign change of
    $\phi$ at the distance $1/\sqrt{\sum_k \delta_k^{-2}}$, with
-   $\delta_k = h_k \phi_i/(\phi_i - \phi_n)$ the nearest crossing on
-   axis $k$, divided by the node's speed, and a node where $\phi = 0$
-   at zero. Both sides of the level are marched in one heap with
-   unsigned times. Along an axis, the earlier frozen neighbour $n$
+   $\delta_k$ the nearest crossing on axis $k$, divided by the node's
+   speed, and a node where $\phi = 0$ at zero. A crossing is counted
+   between the node and a neighbour of the other sign,
+   $\delta_k = h_k \phi_i/(\phi_i - \phi_n)$. On an axis whose
+   spacing is less than the largest of the three, a node that is
+   being frozen is also walked from, each way, to the first node $m$
+   steps along whose sign is the other, the crossing placed linearly
+   in the cell that brackets it,
+   $\delta_k = h_k (m - 1) + h_k \phi_{m-1}/(\phi_{m-1} - \phi_m)$;
+   a walk ends without a crossing at the grid's edge or at air, and
+   on cubic cells no axis is walked (#83). An axis without a crossing
+   is left out of the sum. Both sides of the level are marched in one
+   heap with unsigned times. Along an axis, the earlier frozen
+   neighbour $n$
    gives the first-order term; the node two steps beyond it gives the
    second-order one when it is frozen and no later than $n$ (its time
    negated when it lies across the level from $n$ or from the node);
@@ -284,6 +323,13 @@ this spec, and `tests/tools/parity_location.py` for the source:
   the cube's: every node within 5 ms of $R/v$. It is 3.98 ms at most,
   and 0.0496 s at the node 150 m above the station; before the change
   114.93 ms and 0.1649 s.
+- **L10, cells that are not cubic** (#83, 2026-11-29): the constant
+  model of L1 with its depth spacing, then its x spacing, at 10 m and
+  the other two at 50 m, on one level and on two with the default
+  box: the times at L1's 200 points within 5 ms and 2 per cent of
+  $R/v$. They are 1.30 and 1.76 ms at most with the depth refined,
+  3.76 and 2.08 ms with x; before the change 8.07, 7.87, 8.13 and
+  7.02 ms.
 
 ## 7. Out of scope, on purpose
 
