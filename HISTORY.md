@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
