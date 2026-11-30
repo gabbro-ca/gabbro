@@ -63,10 +63,12 @@ residual in s, picks with weight, iterations, converged 1 or 0, held
 at the ground 1 or 0, the start kept counted from 0 in the order of
 zstarts= with the table's depths last, the shallowest and the deepest
 depth of the near-best starts), one column per event; the header's
-hypoloc_columns= names them. residout= writes each pick's residual at
-its event's kept solution. Runs in the python package (numpy only),
-the fields read as a memory map; the outputs are named files. Float
-data only.
+hypoloc_columns= names them. Held at the ground is 1 when the solution
+written is on the ground limit, the ground surface of its column less
+below=, and 0 for an event that the limit held on the way and that
+left it. residout= writes each pick's residual at its event's kept
+solution. Runs in the python package (numpy only), the fields read as
+a memory map; the outputs are named files. Float data only.
 """
 
 references = [

@@ -2,6 +2,19 @@
 
 Updated 2026-11-30 12:44 MST
 
+**Changed 2026-11-30 12:44 MST, issue #91: column 10 is 1 only for a
+solution on the ground limit.** The flag was set whenever an event
+touched the limit, its start included, and was never cleared: of two
+runs that reached the same point 800 m deep, the one that began at
+depth 0 carried 1 and the one that began in the ground carried 0. Now
+it is set when the run ends, from the solution written: 1 where its
+depth is the ground limit of its column, 0 otherwise (sect. 2, sect. 4
+item 7). No position, time or count changes. On the inputs of L9 and
+of L7, checked by checksum against the build of main, the column alone
+differs, 1 to 0: in the three rows of L9's start at the surface, and
+in 14 of L7's 40 rows, events 290 to 942 m deep that kept a start
+above the limit. L15 (sect. 6) is the test.
+
 **Changed 2026-11-30 12:44 MST, issue #87: an event with fewer than
 four picks is refused.** An event has four unknowns, its position and
 its origin shift (sect. 4 item 2). With two or three picks `hypoloc`
@@ -163,6 +176,11 @@ deepest near-best depth), n2 = events.
 - an event of `hypo=` with fewer than four picks, one for each of its
   unknowns, named with its count (#87, D8).
 
+Column 10, held at the ground, is 1 when the solution written is on
+the ground limit of its column, the depth of the surface plus
+`below=`, and 0 otherwise: an event that the limit held on the way and
+that left it carries 0 (#91).
+
 **`ddreloc`**: the picks as `hypoloc`; `hypo=` (n1 at least 4: x, y,
 depth, origin shift) must be given, with `ttp=` and `ground=`;
 `tts=` or `vpvs=`; `maxsep=` (2000 m), `maxngh=` (10), `minlnk=`
@@ -298,6 +316,11 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    first such in the starts' order; the starts within `tol=` of that
    residual, converged ones only when the kept one converged, bound
    the systematic depth range.
+7. **Held at the ground.** Column 10 is set when the run ends, from
+   the solution written: 1 where the event's depth is the ground limit
+   of its column, the depth of the column's shallowest ground node
+   (the nearest column) plus `below=`, and 0 otherwise. An event that
+   the limit held on the way and that left it carries 0 (#91).
 
 ## 5. The double difference, pinned (`ddreloc`)
 
@@ -399,6 +422,11 @@ this spec, and `tests/tools/parity_location.py` for the source:
   two picks, one with three and one with none, each refused in one
   line that names the event and its count; an event with four P picks
   at four stations is located.
+- **L15, held at the ground** (#91, 2026-11-30): with `below=200`, an
+  event 600 m deep from a start at the ground surface, which the limit
+  holds first: found within 0.5 m, converged, column 10 = 0, where it
+  was 1 before the change. An event 100 m deep, above the limit, ends
+  at 200 m with column 10 = 1.
 
 ## 7. Out of scope, on purpose
 
@@ -567,6 +595,13 @@ Kilauea reports. Each can follow as an option of these tools.
   writing the event as not converged: a location from fewer picks than
   unknowns has no meaning to carry, and an event without a pick was
   refused already.
+
+  **Held at the ground** (#91, 2026-11-30 12:44 MST). Column 10 says
+  where the solution written is, not what the run met on the way: a
+  reader can check it from the row, the depth less the surface of the
+  column being `below=`. "On the limit" is equality: an event put on
+  the limit is given the limit's value, and one that converged below
+  it by any amount carries 0.
 
 ## 9. Provenance
 

@@ -2612,10 +2612,12 @@ static const char desc_hypoloc[] =
     "at the ground 1 or 0, the start kept counted from 0 in the order of\n"
     "zstarts= with the table's depths last, the shallowest and the deepest\n"
     "depth of the near-best starts), one column per event; the header's\n"
-    "hypoloc_columns= names them. residout= writes each pick's residual at\n"
-    "its event's kept solution. Runs in the python package (numpy only),\n"
-    "the fields read as a memory map; the outputs are named files. Float\n"
-    "data only.\n";
+    "hypoloc_columns= names them. Held at the ground is 1 when the solution\n"
+    "written is on the ground limit, the ground surface of its column less\n"
+    "below=, and 0 for an event that the limit held on the way and that\n"
+    "left it. residout= writes each pick's residual at its event's kept\n"
+    "solution. Runs in the python package (numpy only), the fields read as\n"
+    "a memory map; the outputs are named files. Float data only.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",

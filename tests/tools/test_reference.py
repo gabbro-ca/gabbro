@@ -5936,6 +5936,22 @@ def test_hypoloc(build, work):
     check('hypoloc L14 an event with four picks is located',
           p.returncode == 0 and bool(read_output(out).reshape(1, 13)[0, 6] == 4), p.stderr)
 
+    ## L15: column 10, held at the ground (#91). with below=200, an event
+    ## 600 m deep from a start at the surface, which the limit holds
+    ## first and lets go, and an event 100 m deep, above the limit
+    held   = [(1000.0, 1000.0, 600.0), (1000.0, 1000.0, 100.0)]
+    hpicks = eq_table(work, 'heldpicks', eq_picks(f, zax, held, [0.0, 0.0]))
+    hstart = eq_table(work, 'heldstart', [(1100.0, 900.0, 0.0), (1100.0, 900.0, 300.0)])
+    out = work / 'eq_held.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hstart}', 'below=200', hpicks, out=out)
+    check('hypoloc L15 runs with below=200', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(2, 13).astype('=f8')
+        check('hypoloc L15 an event that left the ground limit and converged below it carries 0 in column 10',
+              bool(abs(h[0, 2] - 600.0) < 0.5 and h[0, 8] == 1 and h[0, 9] == 0), f'{h[0]}')
+        check('hypoloc L15 an event that ends on the ground limit carries 1 in column 10',
+              bool(h[1, 2] == 200.0 and h[1, 9] == 1), f'{h[1]}')
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)

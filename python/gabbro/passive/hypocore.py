@@ -290,13 +290,11 @@ def locate_abs(model, picks, x0, par, n_ev):
     pos     = np.array(x0, float).copy()
     tau     = np.zeros(n_ev)
     active  = np.ones(n_ev, bool)
-    clamped = np.zeros(n_ev, bool)
     conv    = np.zeros(n_ev, bool)
     ## a start above the ground limit is put on it
     zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
     hi0 = pos[:, 2] > zt0
     pos[hi0, 2] = zt0[hi0]
-    clamped |= hi0
     rw   = np.ones(len(iev))
     n_it = np.zeros(n_ev, int)
     mad_floor = par['mad_floor']
@@ -338,7 +336,6 @@ def locate_abs(model, picks, x0, par, n_ev):
         dm[on, 2] = 0.0
         fr[on] = 1.0
         dm *= fr[:, None]
-        clamped |= up
         ## halve the step (at most 5 times) where the weighted misfit would grow
         f0 = np.bincount(iev, w * r * r, n_ev)
         sc = np.ones(n_ev)
@@ -355,7 +352,6 @@ def locate_abs(model, picks, x0, par, n_ev):
         zt = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
         hi = pos[:, 2] > zt
         pos[hi, 2] = zt[hi]
-        clamped |= hi
         n_it[active] = it
         done = active & (step_full < par['step_tol_m']) & (it > par['rw_from'])
         conv   |= done
@@ -369,6 +365,8 @@ def locate_abs(model, picks, x0, par, n_ev):
     den = np.bincount(iev, wf, n_ev)
     n_used = np.bincount(iev, (wf > 0).astype(float), n_ev).astype(int)
     rms = np.sqrt(num / np.maximum(den, 1e-30))
+    ## held at the ground: the solution is on the ground limit of its column
+    clamped = pos[:, 2] >= model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
     return dict(pos=pos, tau=tau, n_used=n_used, rms_s=rms, n_iter=n_it, clamped=clamped,
                 conv=conv, resid=r, w=wf)
 
