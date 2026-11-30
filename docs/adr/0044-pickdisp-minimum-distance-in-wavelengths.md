@@ -7,7 +7,7 @@
 `minlam2=`) and sect. 8 D7, `docs/phase-7-plan-review.md` sect. 5,
 ADR 0043
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-11-30 12:28 MST
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D7, "Ruled
 2026-09-17 and built: the maintainer accepted it with two changes".
@@ -20,7 +20,7 @@ chain as a flow on the synthetic array, a pair 560 m apart at 0.7 Hz
 1650 m/s, and the tomography built its map on that. The literature's
 rule is a distance of at least two or three wavelengths (Bensen and
 others 2007 use three). The proposal was a `minlam=` parameter: a pair
-with $r < \texttt{minlam}\; c_\mathrm{ref}(f)/f$ is unpicked at that
+with $r < \texttt{minlam}\mkern5mu c_\mathrm{ref}(f)/f$ is unpicked at that
 frequency, the reference curve supplying $c_\mathrm{ref}$.
 
 ## Decision
