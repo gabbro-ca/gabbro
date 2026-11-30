@@ -205,7 +205,7 @@ doc     = "a longer step is shortened to this, m"
 name    = "h"
 type    = "float"
 default = "50"
-doc     = "the central-difference step of the travel-time gradient, m"
+doc     = "the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface"
 
 [[param]]
 name    = "air"

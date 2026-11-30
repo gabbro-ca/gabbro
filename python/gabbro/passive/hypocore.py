@@ -90,12 +90,17 @@ class Field:
                     out = out + wz * wy * wx * D[ista, iy + dy_, ix + dx_, iz + dz_]
         return out
 
-    def time_grad(self, ista, x, y, z, h):
-        '''times and their gradient [s/m] by central differences of step h on the interpolant'''
+    def time_grad(self, ista, x, y, z, h, zt):
+        '''
+        times and their gradient [s/m] by central differences of step h on
+        the interpolant; where the upper point of the vertical one would be
+        above the ground top zt, the backward difference from the point
+        '''
         t  = self.time(ista, x, y, z)
         gx = (self.time(ista, x + h, y, z) - self.time(ista, x - h, y, z)) / (2 * h)
         gy = (self.time(ista, x, y + h, z) - self.time(ista, x, y - h, z)) / (2 * h)
-        gz = (self.time(ista, x, y, z + h) - self.time(ista, x, y, z - h)) / (2 * h)
+        tl = self.time(ista, x, y, z - h)
+        gz = np.where(z + h > zt, (t - tl) / h, (self.time(ista, x, y, z + h) - tl) / (2 * h))
         return t, gx, gy, gz
 
 
@@ -131,10 +136,11 @@ class Model:
         self.fp, self.fs, self.ratio, self.top, self.h = fp, fs, ratio, top, h
 
     def time_grad(self, ista, iph, x, y, z):
-        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h)
+        zt = self.z_top(x, y)
+        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
         s = iph == 1
         if self.fs is not None and s.any():
-            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h)
+            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zt[s])
             t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
         elif self.ratio is not None and s.any():
             t[s] *= self.ratio

@@ -1,6 +1,26 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-16 21:20 MST
+Updated 2026-11-29 22:31 MST
+
+**Changed 2026-11-29 22:31 MST, issue #81: the vertical derivative
+next to the ground surface.** With the defaults (`h=50`, `below=25`)
+an event that started at the ground surface, or was pushed to the
+ground limit in the first iterations, never left the limit. On the
+limit the upper point of the central vertical difference is 25 m up
+in the air, where sect. 3 item 6 makes the time grow upward at the
+ground's slowness: at the start of the issue's first case, on a 100 m
+grid, the derivative with elevation came out +4.7 to +7.7 ms per
+100 m at the twelve stations where the exact one is -0.5 to -2.4, the
+step pointed up, and it was cut at the limit; the one-sided
+difference gives -4.8 to -0.9. The maintainer's ruling: use the
+published. The constants stay the defaults (D7) and the derivative
+changes: where the upper point of the vertical difference would be
+above the ground surface, the derivative is now taken from the
+event's point and the point `h=` below it (sect. 4 item 1), and
+`ddreloc` takes its derivatives from the same place (sect. 5 item 3).
+An event that never comes within `h=` of the surface is located as
+before, bit for bit (L9). D10 records how the form was chosen and
+what it does not mend.
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 (his rulings of 15:49 MST: build the
@@ -132,8 +152,15 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 
 1. **The interpolant.** Times are read trilinearly from the fields
    as in sect. 3 item 2; the gradient by central differences of `h=`
-   metres on the interpolant. S times are `tts=`'s, or `vpvs=` times
-   P.
+   metres on the interpolant, $(T(u + h) - T(u - h))/(2h)$ along each
+   axis $u$, with one exception. Where the upper point of the vertical
+   difference would be above the ground surface, that is where the
+   event's depth $z$ less $h$ is less than the depth $z_s$ of the
+   shallowest ground node of its column (the nearest, the surface of
+   item 3's limit), the derivative with depth is one-sided, from the
+   event's own point and the point `h=` below it:
+   $(T(z + h) - T(z))/h$ (#81, D10). The horizontal differences are
+   central everywhere. S times are `tts=`'s, or `vpvs=` times P.
 2. **The unknowns** are each event's position and origin shift; the
    residual of pick $k$ is $r_k = t_k - T_k(x) - \tau$, its weight
    $w_k = 1/\sigma_k$.
@@ -175,13 +202,13 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    `c4=` normalised median absolute deviations, floored at
    `madfloor=`. An event with fewer than `mindt=` rows of weight
    leaves the system for that iteration.
-3. **The system.** The rows' derivatives in s/km, four rows of weight
-   `wcon=` times the median row weight tying the sum of the changes of
-   the events in the system to zero, a damping of `damp=` times the
-   median row weight; solved through its normal equations, dense up to
-   `densemax=` unknowns, by conjugate gradients to a relative residual
-   of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
-   constraint (D6).
+3. **The system.** The rows' derivatives, those of sect. 4 item 1, in
+   s/km, four rows of weight `wcon=` times the median row weight tying
+   the sum of the changes of the events in the system to zero, a
+   damping of `damp=` times the median row weight; solved through its
+   normal equations, dense up to `densemax=` unknowns, by conjugate
+   gradients to a relative residual of $10^{-12}$ above (D5). The tie
+   is a weighted row, not an exact constraint (D6).
 4. **The steps** are capped and kept below the ground as in sect. 4
    item 3, the origin shift scaled with the position. An event out of
    the system at the end keeps its absolute position and shift.
@@ -237,6 +264,19 @@ this spec, and `tests/tools/parity_location.py` for the source:
   threads, about 250 s a field, as scikit-fmm's 185 s. The
   relocation of the swarm by the Kilauea flow at full size, against
   the production catalogue: not yet run.
+- **L9, the ground limit** (#81): the three events of L3 from the x
+  and y of its starts, at the ground surface (depth 0) and on the
+  limit 25 m under it, with the defaults: every one within 0.5 m and
+  0.1 ms, converged (0.03 m and 0.001 ms at most, 2026-11-29; with
+  the central difference all three stayed on the limit, 425 to 876 m
+  off). And one event that never comes within `h=` of the surface,
+  its row to the bit: 600 m deep, from a start 120, 110 and 120 m
+  off, twelve picks off by up to 5 ms, in fields that are the closed
+  form $R/v$ at the nodes so that no arithmetic of `ttfield` is in the
+  row; the thirteen values are those the build before the change
+  wrote, a recorded row where the other checks of
+  `test_reference.py` are constructions, because what it holds is
+  that the arithmetic away from the surface has not moved.
 
 ## 7. Out of scope, on purpose
 
@@ -284,10 +324,68 @@ Kilauea reports. Each can follow as an option of these tools.
   `r0=` in node spacings): they are the published workflow's.
   **Flagged**: `docs/specs/source-location-v1.md` D6 gave no default
   to scale-dependent values; these keep theirs.
+  **Changed 2026-11-29 22:31 MST** (#81): ruled, they stay. `h=50` over
+  `below=25` put the upper point of the vertical difference in the
+  air for every event on the limit; the ruling is to use the
+  published constants and to take the derivative from points in the
+  ground there (D10), not to move a default.
 - **D8, an event without a pick** is refused by `hypoloc`; the
   source let it through with a NaN misfit.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
+- **D10, the vertical derivative next to the surface** (#81,
+  2026-11-29 22:31 MST). The source takes every derivative by a central
+  difference of `h=`, and so did the tool. Within `h=` of the surface
+  the tool now parts from the source on purpose, so L7's parity is
+  for events that stay deeper; its figures are of 2026-11-16, before
+  the change. Three forms that read only points in the ground were
+  measured on fields of `ttfield` at 100, 50 and 25 m: the one-sided
+  difference from the event's point, $(T(z + h) - T(z))/h$ in depth;
+  the second-order one-sided difference,
+  $(-3T(z) + 4T(z + h) - T(z + 2h))/(2h)$; and the central difference
+  with its upper point pulled down to the surface. Against the closed
+  form of a half space, 25 to 49 m under a flat surface at 24 station
+  and point pairs, the central difference is off by up to 8.7 ms per
+  100 m and has the wrong sign at all 24 down to 35 m; the three are
+  off by up to 1.9, 3.5 and 1.9, and the second-order one has the
+  wrong sign at 2 of the 24 on the 25 m grid. Of 200 events 150 to
+  1500 m deep, each started at the surface up to 150 m off in x and
+  in y, the first and the third find every one within 1 m on each
+  grid, with exact picks and with two picks of each event wrong by
+  half a second, where the central difference leaves 164 to 189
+  unconverged; the second-order one leaves up to 4. Under a plane
+  dipping 10 and 25 degrees and under a hill and a ridge 250 m high
+  with slopes to 40 degrees, on 50 and 25 m grids with exact picks,
+  the first leaves 0, 0, 1, 0, 15 and 9 of 200 unconverged, the
+  second 2, 1, 6, 7, 32 and 25, the third 1, 1, 2, 4, 22 and 22. The
+  first is taken: the simplest, the right sign everywhere, and the
+  fewest events left behind.
+  **Flagged**, what the change does not mend. (a) An event whose
+  solution lies within `h=` of the surface is found less well than a
+  deeper one, and there the third form does better on the finer
+  grids: of 200 events 26 to 50 m deep with exact picks, 70 and 103
+  are within 1 m on the 50 and 25 m grids, against 112 and 184.
+  (b) Where `h=` is half the node spacing and the event is on a plane
+  of nodes near the surface, the central difference straddles two
+  cells whose vertical slopes differ by a factor of two to three, the
+  iteration closes by about half at each step, and `steptol=` stops
+  it early: an event 100 m deep on a 100 m grid is found to 1.2 m
+  from a start 200 m deep, before and after the change, and to 1.9 m
+  from the surface after it, where L3 asks 0.5 m. (c) Under steep
+  ground the horizontal differences are central as before, and they
+  and the time at the event itself can read air nodes of the columns
+  beside it: of the 15 events the first form leaves unconverged under
+  the hill on the 50 m grid, 8 have a horizontal difference point
+  above the ground of its own column and 8 an air node in the cell of
+  the event (none of the 9 on the 25 m grid). Of the 15 and the 9,
+  12 and 8 are left unconverged with `h=10` too, whose vertical
+  difference never leaves the ground. (d) `ddreloc` reads the same
+  derivative, and a start on the limit is no better served by it: the
+  five events of L5 with one start moved to the surface end 159 to
+  216 m off, their mean 432 m deep where the starts' is 490 and the
+  truth's 620, where the central difference, which kept that event on
+  the limit for three iterations, ended 51 to 67 m off, mean 561.
+  From the starts of L5 the output is the same to the bit.
 
 ## 9. Provenance
 
