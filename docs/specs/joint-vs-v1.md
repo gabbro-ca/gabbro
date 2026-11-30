@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-27 21:05 MST
+Updated 2026-11-29 23:17 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); the tool `volgrid` (the volumes) added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -195,6 +195,26 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
 - the cells go to worker processes in chunks in cell order, so a run
   writes the same bytes at any count (J4).
 
+**The volumes: `volgrid`** (added 2026-11-29). The program's volumes
+(`c18_volumes.py`) carry a field of the cells onto a regular grid for
+the maps, sections and block medians: each finite layer by a
+thin-plate spline with smoothing (Duchon 1977; Wahba 1990), of the log
+for a positive field, then a gaussian, then a mask beyond a distance
+from the nearest cell; the grid's columns hang from the ground with
+the layers' depths, and each sample of elevation takes the layer that
+holds it. `volgrid` reads the field from `jointvs`'s cube (layer, x,
+y) and the cells' surfaces and layer depths from its `topout=` cube
+(the median depths of the finite layers above the last; the last
+reaches the bottom), and the ground from a DEM: smoothed by a gaussian
+of `demsig=`, and with `hang=cells` corrected by the spline (at
+`rawrbf=`, no gaussian, masked) of the cells' surface less the DEM, so
+the columns hang where the inversion hung its cells. The SciPy routines
+of the program (the thin-plate `RBFInterpolator`, `gaussian_filter`,
+`map_coordinates` of order 1) are written in numpy to their documented
+definitions. A node exactly at `maskr=` from its nearest cell is
+inside, within 1e-6 m (the positions come from axes rounded in their
+last bits).
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -244,6 +264,22 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   recovered within 2 per cent in the upper three layers by the tool.
   **J4** four cells of the same planted column: the same bytes on one
   and two workers, and the planted column in each. **J5** the refusals.
+- **V1** the thin-plate spline passes through the data without
+  smoothing and holds a plane exactly with or without it. **V2** the
+  gaussian of an impulse is the normalised kernel truncated at four
+  sigma, a constant kept under both edge rules. **V3** SciPy as a black
+  box where it imports (never imported by the tool): the spline against
+  `RBFInterpolator` to $10^{-9}$, the gaussians against
+  `gaussian_filter` and the bilinear read against `map_coordinates` to
+  $10^{-13}$. **V4** the tool on nine cells of a plane in ln Vs: the
+  plane on the grid without smoothing, empty above the ground and
+  beyond `maskr=`, each elevation in the layer that holds it, the fill
+  classes. **V5** the refusal without `top=`. Parity with the program
+  on the model of record (`REV3/run5g/vol_g`, 135 by 135 by 213): the
+  same 2,045,111 samples hold a value in Vs, Vp/Vs, the Vs sensitivity
+  and the raw Vs; every value within $1.2 \times 10^{-7}$ relative (one
+  float32 rounding); the hanging ground within 0.25 mm; the fill
+  classes identical.
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head

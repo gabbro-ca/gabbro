@@ -5927,6 +5927,93 @@ static const gb_example examples_velbody[] = {
       "velbody: r2= must be given", 1 },
 };
 
+static const gb_param params_volgrid[] = {
+    { "top",     "string", NULL,
+      "jointvs's layer tops (topout=), elevation in metres, the "
+      "field's axes; must be given", NULL },
+    { "dem",     "string", NULL,
+      "the ground's elevation in metres on an x, y grid of the "
+      "field's frame; must be given", NULL },
+    { "x0",      "float",  NULL,
+      "the first grid node's x, metres; must be given", NULL },
+    { "y0",      "float",  NULL,
+      "the first grid node's y, metres; must be given", NULL },
+    { "dx",      "float",  NULL,
+      "the grid step in x and y, metres; must be given", NULL },
+    { "nx",      "int",    NULL,
+      "the grid's nodes in x; must be given", NULL },
+    { "ny",      "int",    NULL,
+      "the grid's nodes in y; must be given", NULL },
+    { "ztop",    "float",  "1300",
+      "the highest sample of elevation, metres", NULL },
+    { "zbot",    "float",  "-4000",
+      "the lowest sample of elevation, metres", NULL },
+    { "dz",      "float",  "25",    "the step of elevation, metres", NULL },
+    { "rbf",     "float",  "1",
+      "the thin-plate spline's smoothing", NULL },
+    { "sig",     "float",  "300",
+      "the gaussian after the spline, metres (0: none)", NULL },
+    { "maskr",   "float",  "600",
+      "a node farther than this from a cell is left empty, metres", NULL },
+    { "demsig",  "float",  "100",
+      "the gaussian of the DEM before it is read on the grid, "
+      "metres", NULL },
+    { "rawrbf",  "float",  "0.05",
+      "hang=cells: the smoothing of the spline of the cells' "
+      "surface less the DEM", NULL },
+    { "hang",    "string", "cells",
+      "cells: the DEM corrected to the cells' surfaces; dem: the "
+      "DEM itself", NULL },
+    { "log",     "bool",   "y",
+      "the spline of the natural log of the field (a positive "
+      "field)", NULL },
+    { "fillout", "string", NULL,
+      "where to write the fill class of the nodes: 1 a cell's node, "
+      "2 interpolated, 0 empty", NULL },
+    { "surfout", "string", NULL,
+      "where to write the ground the columns hang from, metres", NULL },
+};
+static const char desc_volgrid[] =
+    "The volumes of a joint shear-velocity inversion on a regular grid\n"
+    "(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\n"
+    "made for its maps, sections and block medians. The input is a field of\n"
+    "jointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\n"
+    "deviation), a cell holding it where it is finite and above zero; top=\n"
+    "is jointvs's layer tops (topout=), which give each cell's surface and\n"
+    "the layers' depths below it; dem= the ground's elevation in metres on\n"
+    "an x and y grid of the same frame (nodata= in its header, default\n"
+    "-9999, filled with the median). Each finite layer is carried onto the\n"
+    "grid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\n"
+    "smoothing rbf= (of the natural log when log=y), a gaussian of sig=\n"
+    "metres (edges held), and left empty beyond maskr= of the nearest cell.\n"
+    "The grid's columns hang from the ground: the DEM after a gaussian of\n"
+    "demsig= metres, plus with hang=cells the cells' surface less the DEM\n"
+    "there, carried by the spline at rawrbf= (so the columns hang where the\n"
+    "inversion hung its cells), with the median depths of the cells' layers\n"
+    "(the last finite layer reaching the bottom); each sample of elevation\n"
+    "from ztop= to zbot= at dz= takes the layer that holds it, empty above\n"
+    "the ground. Output: float, x and y on axes 1 and 2, elevation on axis\n"
+    "3 (descending), zero where empty; fillout= 1 on a cell's node, 2\n"
+    "interpolated, 0 empty; surfout= the ground the columns hang from.\n"
+    "numpy only.\n";
+static const char *const usage_volgrid[] = {
+    "" GB_CLI_PREFIX "volgrid top=top.rsf dem=dem.rsf x0=... y0=... dx=... nx=... ny=... [ztop=1300 zbot=-4000 dz=25] [rbf=1 sig=300 maskr=600] [hang=cells] [log=y] [fillout=f.rsf] [surfout=s.rsf] field.rsf vol.rsf",
+    "" GB_CLI_PREFIX "volgrid top=top.rsf dem=dem25.rsf x0=-6250 y0=-6850 dx=100 nx=135 ny=135 vs.rsf vs_vol.rsf",
+};
+static const gb_input inputs_volgrid[] = {
+    { "field.rsf", "one", "float",
+      "the field: layers on axis 1, x and y on axes 2 and 3, as jointvs writes it; named, never stdin" },
+};
+static const gb_example examples_volgrid[] = {
+    { "The layer tops must be given",
+      "" GB_CLI_PREFIX "spike n1=2 n2=3 n3=3 > v.rsf; " GB_CLI_PREFIX "volgrid dem=v.rsf x0=0 y0=0 dx=1 nx=2 ny=2 v.rsf g.rsf",
+      "volgrid: top= must be given", 1 },
+};
+static const char *const refs_volgrid[] = {
+    "Duchon, J., 1977, Splines minimizing rotation-invariant semi-norms in Sobolev spaces, in Constructive Theory of Functions of Several Variables: Springer, 85-100, doi:10.1007/BFb0086566.",
+    "Wahba, G., 1990, Spline Models for Observational Data: SIAM, doi:10.1137/1.9781611970128.",
+};
+
 static const gb_param params_wavelet[] = {
     { "n1",   "int",    "none",
       "samples in the trace; must be given", NULL },
@@ -6893,6 +6980,12 @@ const gb_tool gb_tools[] = {
       inputs_velbody, NP(inputs_velbody),
       examples_velbody, NP(examples_velbody),
       NULL, 0, 0, gb_tool_velbody, NULL },
+    { "volgrid",    "A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation.",
+      desc_volgrid, usage_volgrid, NP(usage_volgrid),
+      params_volgrid, NP(params_volgrid),
+      inputs_volgrid, NP(inputs_volgrid),
+      examples_volgrid, NP(examples_volgrid),
+      refs_volgrid, NP(refs_volgrid), 0, gb_tool_volgrid, NULL },
     { "wavelet",    "Generate a Ricker or Ormsby wavelet trace.",
       desc_wavelet, usage_wavelet, NP(usage_wavelet),
       params_wavelet, NP(params_wavelet),

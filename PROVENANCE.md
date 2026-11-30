@@ -669,6 +669,7 @@ have their line here too.
 - `tools/ttfield/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc tt_lib.py and make_tt.py, a maintainer's program; fast marching after Sethian (1996), Proceedings of the National Academy of Sciences 93(4):1591-1595, doi:10.1073/pnas.93.4.1591, with the second-order stencil of Sethian (1999), Level Set Methods and Fast Marching Methods, Cambridge University Press, as scikit-fmm (BSD-3) computes it, observed as a black box.`; its tool.toml cites Sethian (1996); Sethian (1999); Rawlinson and Sambridge (2004).
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
 - `tools/velbody/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script d1_models.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
+- `tools/volgrid/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c18_volumes/c18_volumes.py, a maintainer's program; the thin-plate spline after Duchon (1977), Constructive Theory of Functions of Several Variables, Springer, 85-100, doi:10.1007/BFb0086566, with smoothing after Wahba (1990), Spline Models for Observational Data, SIAM, doi:10.1137/1.9781611970128.`; its tool.toml cites Duchon (1977); Wahba (1990).
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -1131,6 +1132,33 @@ have their line here too.
              installed, outside make check.
 
 ## 2026-11-16: the Kilauea refraction measurement
+
+### tools/volgrid/, python/gabbro/passive/volgrid.py
+- source:    the maintainer's program `REV2/c18_volumes/c18_volumes.py`
+             (md5 20164d2e95caa6900339f4ae79e4881b, the copy that made the volumes of the model
+             of record, `REV3/run5g/vol_g`), in github.com/aaronjgirard/Kilauea_ambient
+             at `84dba76`: python, numpy and scipy, no licence text, his own
+             (audit rule 4), read in full; Duchon (1977) and Wahba (1990);
+             SciPy's `RBFInterpolator` (thin-plate kernel, smoothing on the
+             diagonal, the degree-1 polynomial on coordinates shifted and
+             scaled to [-1, 1], the whole system solved by LAPACK gesv),
+             `ndimage.gaussian_filter` (truncate 4, modes nearest and
+             reflect) and `map_coordinates` (order 1, mode nearest),
+             BSD-3-Clause, their documentation and the call structure of
+             `_rbfinterp_np._build_and_solve_system` read 2026-11-29; no SciPy
+             code copied, and SciPy is not imported by the tool
+- consulted: 2026-11-29
+- by:        aaronjgirard, through an agentic session
+- what:      the gridding of a field of the cells layer by layer (the
+             spline of the log, the gaussian, the distance mask), the
+             DEM smoothed and corrected to the cells' surfaces as the
+             ground of the grid's columns, the median layer depths, the
+             hanging of the columns on samples of elevation, the fill
+             classes; the program's defaults
+- copied?:   ported, as rule 4 allows for the maintainer's own code; the
+             SciPy routines the program called are rewritten in numpy to
+             their documented definitions (the parity: the volumes of the
+             record within one float32 rounding, sect. 6 of the spec)
 
 ### tools/refrhead/, python/gabbro/passive/refrhead.py
 - source:    the maintainer's programs `REV2/c15_refr/c15_headwave.py`

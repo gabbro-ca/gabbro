@@ -4334,6 +4334,91 @@
    "page": "velbody.md"
   },
   {
+   "name": "volgrid",
+   "binary": "gbvolgrid",
+   "summary": "A field of a joint inversion's cells gridded and hung from the ground, on samples of elevation.",
+   "description": "The volumes of a joint shear-velocity inversion on a regular grid\n(docs/specs/joint-vs-v1.md sect. 4), as the program's volumes were\nmade for its maps, sections and block medians. The input is a field of\njointvs on (layer, x, y) (Vs, Vp/Vs, a sensitivity or a posterior\ndeviation), a cell holding it where it is finite and above zero; top=\nis jointvs's layer tops (topout=), which give each cell's surface and\nthe layers' depths below it; dem= the ground's elevation in metres on\nan x and y grid of the same frame (nodata= in its header, default\n-9999, filled with the median). Each finite layer is carried onto the\ngrid of nx by ny nodes from (x0, y0) at dx by a thin-plate spline with\nsmoothing rbf= (of the natural log when log=y), a gaussian of sig=\nmetres (edges held), and left empty beyond maskr= of the nearest cell.\nThe grid's columns hang from the ground: the DEM after a gaussian of\ndemsig= metres, plus with hang=cells the cells' surface less the DEM\nthere, carried by the spline at rawrbf= (so the columns hang where the\ninversion hung its cells), with the median depths of the cells' layers\n(the last finite layer reaching the bottom); each sample of elevation\nfrom ztop= to zbot= at dz= takes the layer that holds it, empty above\nthe ground. Output: float, x and y on axes 1 and 2, elevation on axis\n3 (descending), zero where empty; fillout= 1 on a cell's node, 2\ninterpolated, 0 empty; surfout= the ground the columns hang from.\nnumpy only.\n",
+   "params": [
+    {
+     "name": "top",
+     "type": "string"
+    },
+    {
+     "name": "dem",
+     "type": "string"
+    },
+    {
+     "name": "x0",
+     "type": "float"
+    },
+    {
+     "name": "y0",
+     "type": "float"
+    },
+    {
+     "name": "dx",
+     "type": "float"
+    },
+    {
+     "name": "nx",
+     "type": "int"
+    },
+    {
+     "name": "ny",
+     "type": "int"
+    },
+    {
+     "name": "ztop",
+     "type": "float"
+    },
+    {
+     "name": "zbot",
+     "type": "float"
+    },
+    {
+     "name": "dz",
+     "type": "float"
+    },
+    {
+     "name": "rbf",
+     "type": "float"
+    },
+    {
+     "name": "sig",
+     "type": "float"
+    },
+    {
+     "name": "maskr",
+     "type": "float"
+    },
+    {
+     "name": "demsig",
+     "type": "float"
+    },
+    {
+     "name": "rawrbf",
+     "type": "float"
+    },
+    {
+     "name": "hang",
+     "type": "string"
+    },
+    {
+     "name": "log",
+     "type": "bool"
+    },
+    {
+     "name": "fillout",
+     "type": "string"
+    },
+    {
+     "name": "surfout",
+     "type": "string"
+    }
+   ],
+   "page": "volgrid.md"
+  },
+  {
    "name": "wavelet",
    "binary": "gbwavelet",
    "summary": "Generate a Ricker or Ormsby wavelet trace.",

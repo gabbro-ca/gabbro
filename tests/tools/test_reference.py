@@ -8448,6 +8448,81 @@ def test_jointvs(build, work):
     check('jointvs J7 refuses fegrow= without a window to grow', pr.returncode != 0 and 'fegrow=' in pr.stderr, pr.stderr)
 
 
+## ---- volgrid: a field of the cells gridded and hung from the ground (docs/specs/joint-vs-v1.md sect. 4)
+
+def test_volgrid(build, work):
+    sys.path.insert(0, str(HERE.parent.parent / 'python'))
+    from gabbro.passive import volgrid as vg                     # noqa: E402
+    rng = np.random.default_rng(20261129)
+    ## V1: the thin-plate spline: without smoothing it passes through the data, and it holds a plane exactly
+    px, py = rng.uniform(0, 1000, 40), rng.uniform(0, 1000, 40)
+    qx, qy = rng.uniform(0, 1000, 25), rng.uniform(0, 1000, 25)
+    v = rng.standard_normal(40)
+    check('volgrid V1 the spline without smoothing passes through the data', np.allclose(vg.tps(px, py, v, px, py, 0.0), v, atol=1e-8))
+    pl = 3.0 + 0.002 * px - 0.001 * py
+    check('volgrid V1 a plane is held exactly, with or without smoothing',
+          all(np.allclose(vg.tps(px, py, pl, qx, qy, s), 3.0 + 0.002 * qx - 0.001 * qy, atol=1e-9) for s in (0.0, 1.0)))
+    ## V2: the gaussian: a constant kept, an impulse the normalised kernel, the edges held or reflected
+    a = np.zeros((31, 31))
+    a[15, 15] = 1.0
+    g = vg.gauss2(a, 3.0, 'nearest')
+    x = np.arange(-12, 13)
+    k = np.exp(-0.5 * (x / 3.0) ** 2)
+    k /= k.sum()
+    check('volgrid V2 the gaussian of an impulse is the normalised kernel, truncated at 4 sigma',
+          np.allclose(g[3:28, 3:28], np.outer(k, k), atol=1e-15) and np.isclose(g.sum(), 1.0))
+    check('volgrid V2 a constant kept under either edge rule',
+          np.allclose(vg.gauss2(np.full((9, 7), 2.5), 2.0, 'nearest'), 2.5) and np.allclose(vg.gauss2(np.full((9, 7), 2.5), 2.0, 'reflect'), 2.5))
+    ## V3: SciPy as a black box, where it imports (never imported by the tool)
+    try:
+        from scipy.interpolate import RBFInterpolator
+        from scipy.ndimage import gaussian_filter, map_coordinates
+    except ImportError:
+        skip('volgrid V3 against SciPy', 'scipy not importable')
+    else:
+        ref = RBFInterpolator(np.c_[px, py], v, kernel='thin_plate_spline', smoothing=1.0)(np.c_[qx, qy])
+        check('volgrid V3 the spline equals RBFInterpolator(thin_plate_spline, smoothing 1)', np.allclose(vg.tps(px, py, v, qx, qy, 1.0), ref, rtol=1e-9, atol=1e-9))
+        b = rng.standard_normal((40, 33))
+        check('volgrid V3 the gaussians equal gaussian_filter, modes nearest and reflect',
+              np.allclose(vg.gauss2(b, 2.7, 'nearest'), gaussian_filter(b, 2.7, mode='nearest'), atol=1e-13)
+              and np.allclose(vg.gauss2(b, 2.7, 'reflect'), gaussian_filter(b, 2.7), atol=1e-13))
+        fy, fx = rng.uniform(-3, 43, 50), rng.uniform(-3, 36, 50)
+        check('volgrid V3 the bilinear read equals map_coordinates(order 1, nearest)',
+              np.allclose(vg.bilinear(b, fy, fx), map_coordinates(b, [fy, fx], order=1, mode='nearest'), atol=1e-13))
+    ## V4: through the tool: nine cells of a plane in ln Vs, two layers of 100 m over a half space, a flat
+    ## ground at 50 m; with no smoothing the grid holds the plane, a node beyond maskr= is empty, and each
+    ## sample of elevation takes the layer that holds it
+    nl, nx, ny = 3, 3, 3
+    cx, cy = np.meshgrid(100.0 * np.arange(nx), 100.0 * np.arange(ny))
+    lv  = np.stack([6.5 + 0.001 * cx + 0.0005 * cy + 0.3 * l for l in range(nl)], axis=-1)
+    top = np.stack([np.full((ny, nx), 50.0 - 100.0 * l) for l in range(nl)], axis=-1)
+    ax  = [rsf.Axis(nl, 1, 0, 'layer', None), rsf.Axis(nx, 100, 0, 'x', 'm'), rsf.Axis(ny, 100, 0, 'y', 'm')]
+    write_input(work / 'vgr_v.rsf', np.exp(lv).astype('=f4'), ax)
+    write_input(work / 'vgr_top.rsf', top.astype('=f4'), ax)
+    write_input(work / 'vgr_dem.rsf', np.full((20, 20), 50.0, '=f4'), [rsf.Axis(20, 25, -100, 'x', 'm'), rsf.Axis(20, 25, -100, 'y', 'm')])
+    out = work / 'vgr_out.rsf'
+    pr  = run(build, 'volgrid', f'top={work / "vgr_top.rsf"}', f'dem={work / "vgr_dem.rsf"}', 'x0=0', 'y0=0', 'dx=50', 'nx=6', 'ny=5',
+              'ztop=75', 'zbot=-150', 'dz=25', 'rbf=0', 'sig=0', 'maskr=150', 'demsig=0', f'fillout={work / "vgr_fill.rsf"}', work / 'vgr_v.rsf', out=out)
+    check('volgrid V4 runs', pr.returncode == 0, pr.stderr)
+    if pr.returncode == 0:
+        got = read_output(out).reshape(10, 5, 6)                          # (z, y, x)
+        gx, gy = np.meshgrid(50.0 * np.arange(6), 50.0 * np.arange(5))
+        z   = 75.0 - 25.0 * np.arange(10)
+        ok  = True
+        for k, zz in enumerate(z):
+            lay = None if zz > 50 else min(int((50.0 - zz) // 100.0), 1)  # the two finite layers; the second reaches the bottom
+            for iy in range(5):
+                for ix in range(6):
+                    inside = np.hypot(gx[iy, ix] - np.clip(gx[iy, ix], 0, 200), gy[iy, ix] - np.clip(gy[iy, ix], 0, 200)) <= 150
+                    want = 0.0 if (lay is None or not inside) else np.exp(6.5 + 0.001 * gx[iy, ix] + 0.0005 * gy[iy, ix] + 0.3 * lay)
+                    ok &= bool(np.isclose(got[k, iy, ix], want, rtol=1e-6))
+        check('volgrid V4 the plane on the grid, empty above the ground, the layer holding each elevation', ok, f'{got[:, 2, :]}')
+        fill = read_output(work / 'vgr_fill.rsf').reshape(5, 6)
+        check('volgrid V4 the fill: 1 on a cell, 2 between', fill[0, 0] == 1 and fill[0, 1] == 2 and fill[2, 4] == 1)
+    pr = run(build, 'volgrid', f'dem={work / "vgr_dem.rsf"}', 'x0=0', 'y0=0', 'dx=50', 'nx=6', 'ny=5', work / 'vgr_v.rsf', out=work / 'vgr_x.rsf')
+    check('volgrid V5 refuses without top=', pr.returncode != 0 and 'top=' in pr.stderr, pr.stderr)
+
+
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
 
 def dv_write(path, arr, axes, keys=None):
@@ -8820,6 +8895,7 @@ def main():
         test_recovery(build, work)
         test_rayleigh(build, work)
         test_jointvs(build, work)
+        test_volgrid(build, work)
         test_datavec(build, work)
         test_refrhead(build, work)
         test_detrend(build, work)
