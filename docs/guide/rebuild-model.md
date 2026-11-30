@@ -1,6 +1,6 @@
 # The rebuild model and `gb why`
 
-Updated 2026-11-10 18:06 MST
+Updated 2026-11-29 23:18 MST
 
 This page explains how the flow engine decides that an output is
 current, what it compares to decide, how hard it looks at a file
@@ -37,7 +37,7 @@ The key is a digest of six components:
 
 $$\text{key} = H(\text{tool identity} \,\|\, \text{canonical params} \,\|\, \text{input digests} \,\|\, \text{env subset} \,\|\, \text{engine version} \,\|\, \text{output})$$
 
-- **Tool identity**: the tool's name and version (`window@1.0.0`)
+- **Tool identity**: the tool's name and version (`window@0.1.0`)
   plus a digest of the binary that runs, so a tool rebuilt without a
   version bump still invalidates. For a pipeline, one per stage. A
   tool that hands its work to the python package (`gbconvert`,

@@ -5,11 +5,11 @@ Updated 2026-11-12 21:36 MST
 A clean-room, permissively licensed rewrite of a self-describing
 multidimensional array processing framework. RSF-compatible.
 
-**Status:** 1.0.0, the first public release: the C core and 68
+**Status:** 0.1.0, the first public release: the C core and 88
 tools, the python package, the flow engine with its local and SLURM
 executors, the formats and plotting, and the passive-seismic sibling.
-`docs/versioning.md` says what a version number promises from here
-on. `PLAN.md` is the design and roadmap, and each phase's review is
+`docs/versioning.md` says what a version number promises: nothing
+yet, before 1.0.0, and what it will from there. `PLAN.md` is the design and roadmap, and each phase's review is
 `docs/phase-<n>-review.md`.
 
 The name lives in a single constant (`meta/project.toml`), and

@@ -103,6 +103,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
+- `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
 - `0c69bfb` (2026-11-29) ttfield: the straight-ray start stated as a limit, with what to do
 - `3736f6a` (2026-11-29) ttfield: the start looks past the neighbour along a finer axis
