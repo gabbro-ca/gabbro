@@ -5728,7 +5728,8 @@ static const gb_param params_ttfield[] = {
       "with fine=, the box's half width in fine spacings", NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
-      "spacings", NULL },
+      "spacings; ground above the box brings the coarse march's "
+      "start in, so let it reach the air", NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
       "spacings", NULL },
@@ -5779,7 +5780,12 @@ static const char desc_ttfield[] =
     "where the interpolated indicator is at least one half) and is solved\n"
     "from a start of r0f= fine spacings; the coarse march then starts from\n"
     "the box's isochron at frac= of the earliest time on its sides and\n"
-    "bottom, the coarse nodes inside it keeping the box's times. Air nodes\n"
+    "bottom, the coarse nodes inside it keeping the box's times. Where\n"
+    "ground lies above the box (a buried station, relief higher than\n"
+    "boxup= fine spacings above the station), the isochron is taken\n"
+    "earlier if it must be, so that it ends under the first coarse nodes\n"
+    "above the box's top; the box then holds less of the near field, and a\n"
+    "boxup= that reaches the air holds all of it. Air nodes\n"
     "above the ground take the time of the ground node below plus their\n"
     "height at its slowness, so that the field interpolates smoothly up to\n"
     "the surface; a node without a time otherwise (a column with no ground,\n"

@@ -1,6 +1,39 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-16 21:20 MST
+Updated 2026-11-29 22:34 MST
+
+**Changed 2026-11-29 22:34 MST, issue #80: ground above the
+near-field box no longer starts a false level.** With two levels,
+$t_c$ came from the box's sides and bottom alone and every coarse node
+outside the box held $\phi = 1$. Where the isochron reached ground
+above the box's top, a node inside the level had a node above it
+without a time, the change of sign between the two was taken for the
+level, and all the ground above started from $t_c$: a station 150 m
+deep in 3000 m/s read 0.1649 s at the node 150 m above it, where
+$R/v$ is 0.0500 s, and a surface station 150 m from a wall 300 m high
+was up to 64.3 ms late on the plateau. Now the first coarse layer
+above the box's top holds the box's time continued up to it, and
+$t_c$ comes no later than the earliest of those times (sect. 3 item
+4). The buried station reads 0.0496 s at that node and every node of
+its cube is within 4.0 ms; the plateau is within 8.6 ms with the
+default box, and within 5.8 ms with `boxup=40` as before. The level
+is then smaller than the box allows at its sides, so the box holds
+less of the near field; a box that reaches the air above the ground
+the level meets (`boxup=`) keeps all of it. Where no ground node of
+that layer lies over ground inside the box, which is every case with
+nothing but air above the box, the rule is the old one and the field
+is the same to the bit: checked on the inputs of L1 to L6, of the
+tool's example and smoke check, and of `examples/earthquake_location`.
+It is also the same where such nodes exist but the old level reached
+neither them nor a node under them (five of the sixteen stations of
+`examples/earthquake_location` with `fine=10`). The plainer change,
+to count the box's top face with its sides and bottom, was tried and
+not taken: it moves the level wherever the top face holds ground, a
+false level or not (of those sixteen stations, five whose field
+already equalled that of a box holding the hill, `boxup=60`, moved by
+up to 20.7 ms), and it left the node above the buried station 9.8 ms
+late, since the node above the level still had no time. L9 (sect. 6)
+is the test.
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 (his rulings of 15:49 MST: build the
@@ -103,10 +136,18 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    from `r0f=` and the box's own column. The coarse level is
    $\phi = \tilde t - t_c$ at the coarse ground nodes inside the box
    less $h_f$ on every side, $\tilde t$ the box's time read
-   trilinearly (an unreached node of the box read as its latest time),
-   $t_c$ = `frac=` times the earliest box time on its sides and
-   bottom; the field is the coarse march plus $t_c$, and
-   $\phi + t_c$ where $\phi < 0$.
+   trilinearly (an unreached node of the box read as its latest time).
+   Where ground lies above the box, one coarse layer joins them, the
+   deepest at or above the box's top less $h_f$: each of its ground
+   nodes inside the box's sides less $h_f$ and directly over one of
+   those nodes takes $\tilde t_a$, the box's time read at the node,
+   or read at the top face under it plus its height above that face
+   at its own slowness, and $\phi = \tilde t_a - t_c$.
+   $t_c$ is `frac=` times the earliest box time on its sides and
+   bottom, or the earliest $\tilde t_a$ if that is earlier, so that
+   no node inside the level has ground above it without a time (#80).
+   The field is the coarse march plus $t_c$, and $\phi + t_c$ where
+   $\phi < 0$.
 5. **The march.** Fast marching (Sethian 1996) with `order=2`'s
    second-order upwind stencil (Sethian 1999), the axes visited
    depth, y, x. The start freezes every node next to a sign change of
@@ -237,6 +278,12 @@ this spec, and `tests/tools/parity_location.py` for the source:
   threads, about 250 s a field, as scikit-fmm's 185 s. The
   relocation of the swarm by the Kilauea flow at full size, against
   the production catalogue: not yet run.
+- **L9, ground above the box** (#80, 2026-11-29): a station 150 m
+  deep in a cube of 3000 m/s that is all ground, 41 nodes of 50 m a
+  side, two levels with the default box, whose top lies 50 m under
+  the cube's: every node within 5 ms of $R/v$. It is 3.98 ms at most,
+  and 0.0496 s at the node 150 m above the station; before the change
+  114.93 ms and 0.1649 s.
 
 ## 7. Out of scope, on purpose
 

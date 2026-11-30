@@ -5603,7 +5603,8 @@ def test_backproject(build, work):
 ## against the exact times of a constant and a linear-gradient medium
 ## under masked air, step= against window, exact recovery of planted
 ## hypocentres from start offsets, the several starts, the double
-## difference's separations, and the refusals.
+## difference's separations, and the refusals; L9, ground above the
+## near-field box.
 
 def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
     """a cube of nair air nodes over a flat ground at depth 0, the
@@ -5713,6 +5714,26 @@ def test_ttfield(build, work):
     p = run(build, 'ttfield', cube, out=work / 'eq_bad.rsf')
     check('ttfield L6 refuses a missing stations=',
           p.returncode != 0 and 'stations= must be given' in p.stderr, p.stderr)
+
+    ## L9: ground above the near-field box (issue 80): a station 150 m
+    ## deep in a cube that is all ground, so the default box's top lies
+    ## 50 m under the cube's; every node against R / v
+    vb   = 3000.0
+    bur  = (1000.0, 1000.0, 150.0)
+    bcub, bz = eq_cube(work, 'buried', lambda h: vb + 0.0 * h, nair=0)
+    bsta = eq_table(work, 'stabur', [bur])
+    bout = work / 'eq_tt_buried.rsf'
+    p = run(build, 'ttfield', f'stations={bsta}', 'fine=10', bcub, out=bout)
+    check('ttfield L9 a buried station on two levels runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f  = read_output(bout)[0]                           # (y, x, depth)
+        gx = 50.0 * np.arange(41)
+        yg, xg, zg = np.meshgrid(gx, gx, bz, indexing='ij')
+        te = np.sqrt((xg - bur[0]) ** 2 + (yg - bur[1]) ** 2 + (zg - bur[2]) ** 2) / vb
+        err = np.abs(f - te)
+        check('ttfield L9 ground above the box of a buried station: every node within 5 ms of the exact',
+              bool(err.max() <= 5e-3),
+              f'max {err.max() * 1e3:.2f} ms; {f[20, 20, 0]:.4f} s at the node 150 m above the station, exact {te[20, 20, 0]:.4f}')
 
 
 def eq_located_setup(build, work):

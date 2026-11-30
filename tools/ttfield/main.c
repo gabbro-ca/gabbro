@@ -124,6 +124,18 @@ static double interp_u8(const tf_grid *g, const unsigned char *v, double x, doub
     return out;
 }
 
+/* the time of coarse node (k, i, j) of the layer next above the box's
+ * top, sect. 3 item 4: the box's time read at the node, or at the top
+ * face under it, plus its height above that face at its slowness */
+static double above_time(const tf_grid *g, const tf_fine *f, const double *slo, double fz0, int k, int i, int j)
+{
+    const int64_t m  = (int64_t)k + (int64_t)g->n1 * ((int64_t)i + (int64_t)g->n2 * j);
+    const double  ze = -g->cz[k];
+    const double  t  = tf_interp(&f->g, f->ton, g->cx[i], g->cy[j], g->cz[k]);
+
+    return ze > fz0 ? t + (ze - fz0) * slo[m] : t;
+}
+
 /* one station's field on the coarse grid into w->t, NaN off the ground:
  * sect. 3 items 2 to 4. 0, or the code of what refused it. */
 static int station_field(const tf_grid *g, tf_work *w, tf_fine *f, const double *spd1,
@@ -158,7 +170,7 @@ static int station_field(const tf_grid *g, tf_work *w, tf_fine *f, const double 
         const double ztop_e = -sz + up;
         tf_grid     *fg = &f->g;
         int64_t      nf = tf_size(fg);
-        int          mx = fg->n2 / 2, my = fg->n3 / 2, top = -1, any = 0;
+        int          mx = fg->n2 / 2, my = fg->n3 / 2, top = -1, any = 0, ku;
         int          lo[3], hi[3];
         double       r0, tmin = DBL_MAX, tmax = -DBL_MAX, fz0, fzl, tfc;
 
@@ -205,6 +217,24 @@ static int station_field(const tf_grid *g, tf_work *w, tf_fine *f, const double 
         /* the coarse nodes inside the box, less a fine spacing */
         fz0 = ztop_e - 0.0;
         fzl = ztop_e - (0.0 + (fg->n1 - 1) * hf);
+        /* ground above the box: the level comes no later than the
+         * earliest time of the layer next above the box's top, taken at
+         * its ground nodes that lie over ground inside the box, so that
+         * no node inside the level has ground above it without a time */
+        ku = g->n1 - 1;
+        while (ku >= 0 && -g->cz[ku] < fz0 - hf) ku--;
+        if (ku + 1 >= g->n1 || !(-g->cz[ku + 1] > fzl + hf)) ku = -1;
+        for (j = 0; ku >= 0 && j < g->n3; j++) {
+            if (!(fabs(g->cy[j] - sy) < half - hf)) continue;
+            for (i = 0; i < g->n2; i++) {
+                int64_t m = (int64_t)ku + (int64_t)g->n1 * ((int64_t)i + (int64_t)g->n2 * j);
+                double  ta;
+
+                if (!(fabs(g->cx[i] - sx) < half - hf) || !gnd[m] || !gnd[m + 1]) continue;
+                ta = above_time(g, f, slo, fz0, ku, i, j);
+                if (ta < tc) tc = ta;
+            }
+        }
         for (q = 0; q < n; q++) w->phi[q] = 1.0;
         lo[0] = g->n1; hi[0] = 0; lo[1] = g->n2; hi[1] = 0; lo[2] = g->n3; hi[2] = 0;
         for (j = 0; j < g->n3; j++) {
@@ -216,8 +246,8 @@ static int station_field(const tf_grid *g, tf_work *w, tf_fine *f, const double 
                     int64_t m  = (int64_t)k + (int64_t)g->n1 * ((int64_t)i + (int64_t)g->n2 * j);
                     double  ti;
 
-                    if (!(ze < fz0 - hf && ze > fzl + hf) || !gnd[m]) continue;
-                    ti = tf_interp(fg, f->ton, g->cx[i], g->cy[j], g->cz[k]);
+                    if (!gnd[m] || !(k == ku ? gnd[m + 1] : ze < fz0 - hf && ze > fzl + hf)) continue;
+                    ti = k == ku ? above_time(g, f, slo, fz0, k, i, j) : tf_interp(fg, f->ton, g->cx[i], g->cy[j], g->cz[k]);
                     w->phi[m] = ti - tc;
                     if (w->phi[m] < 0) any = 1;
                     if (k < lo[0]) lo[0] = k;

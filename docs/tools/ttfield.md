@@ -36,7 +36,12 @@ below, samples the cube's slowness and ground trilinearly (ground
 where the interpolated indicator is at least one half) and is solved
 from a start of r0f= fine spacings; the coarse march then starts from
 the box's isochron at frac= of the earliest time on its sides and
-bottom, the coarse nodes inside it keeping the box's times. Air nodes
+bottom, the coarse nodes inside it keeping the box's times. Where
+ground lies above the box (a buried station, relief higher than
+boxup= fine spacings above the station), the isochron is taken
+earlier if it must be, so that it ends under the first coarse nodes
+above the box's top; the box then holds less of the near field, and a
+boxup= that reaches the air holds all of it. Air nodes
 above the ground take the time of the ground node below plus their
 height at its slowness, so that the field interpolates smoothly up to
 the surface; a node without a time otherwise (a column with no ground,
@@ -65,7 +70,7 @@ Float data only.
 | `r0=` | float | 10 | the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only |
 | `fine=` | float | 0 | the near-field box's spacing in metres; 0 starts on the cube alone |
 | `boxh=` | int | 50 | with fine=, the box's half width in fine spacings |
-| `boxup=` | int | 10 | with fine=, the box's extent above the station in fine spacings |
+| `boxup=` | int | 10 | with fine=, the box's extent above the station in fine spacings; ground above the box brings the coarse march's start in, so let it reach the air |
 | `boxdown=` | int | 60 | with fine=, the box's extent below the station in fine spacings |
 | `r0f=` | float | 3 | with fine=, the box's straight-ray start in fine spacings, raised as r0= is |
 | `frac=` | float | 0.8 | with fine=, the isochron the coarse march starts from, as a fraction of the earliest time on the box's sides and bottom |
