@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 11:32 MST
+Updated 2026-11-30 12:43 MST
 
 **Changed 2026-11-29 22:43 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
@@ -416,7 +416,14 @@ Kilauea reports. Each can follow as an option of these tools.
   (sparse LU with a Woodbury update for the four rows).
 - **D6, the tie of the mean is soft**, as in the source: on the
   example of `examples/earthquake_location` the centroid moves 34 m.
-  **Flagged**: whether `wcon=`'s default should be larger.
+  **Flagged**: whether `wcon=`'s default should be larger. **Changed
+  2026-11-30 12:43 MST** (#84): those 34 m were one event. The
+  example's cube ended at 1200 m, and `ddreloc` moved an event from
+  1178 m to 2051 m deep, 851 m below the last node, where the fields
+  hold no time. With the cube at 1600 m no event of the example leaves
+  the grid and the centroid moves 0.0005 m, so the example no longer
+  shows the tie moving the mean. The flag is left for a case that
+  does.
 - **D7, the source's constants are defaults**, the scale-dependent
   ones included (`below=`, `maxstep=`, `maxsep=`, `h=`, `steptol=`,
   `r0=` in node spacings): they are the published workflow's.
