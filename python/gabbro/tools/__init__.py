@@ -5010,6 +5010,54 @@ def velbody(
     })
 
 
+def vsgate(
+    *,
+    ref=None,
+    top=None,
+    reftop=None,
+    sens=None,
+    floor=None,
+    at=None,
+    tol=None,
+    input=None,
+    output=None,
+    out=None,
+    verbose=None,
+    pack=None,
+    binary=None,
+):
+    '''Two shear-velocity volumes compared at elevations: the gates of a joint inversion. see docs/tools/vsgate.md.'''
+    return _pack('vsgate', {
+        'ref': ref,
+        'top': top,
+        'reftop': reftop,
+        'sens': sens,
+        'floor': floor,
+        'at': at,
+        'tol': tol,
+        'input': input,
+        'output': output,
+        'out': out,
+        'verbose': verbose,
+        'pack': pack,
+        'binary': binary,
+    }, {
+        'ref': 'string',
+        'top': 'string',
+        'reftop': 'string',
+        'sens': 'string',
+        'floor': 'float',
+        'at': 'string',
+        'tol': 'float',
+        'input': 'string',
+        'output': 'string',
+        'out': 'string',
+        'verbose': 'bool',
+        'pack': 'bool',
+        'binary': 'string',
+    })
+
+
 def wavelet(
     *,
     n1=None,

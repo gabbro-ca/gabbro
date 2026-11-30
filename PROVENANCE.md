@@ -669,6 +669,7 @@ have their line here too.
 - `tools/ttfield/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_reloc tt_lib.py and make_tt.py, a maintainer's program; fast marching after Sethian (1996), Proceedings of the National Academy of Sciences 93(4):1591-1595, doi:10.1073/pnas.93.4.1591, with the second-order stencil of Sethian (1999), Level Set Methods and Fast Marching Methods, Cambridge University Press, as scikit-fmm (BSD-3) computes it, observed as a black box.`; its tool.toml cites Sethian (1996); Sethian (1999); Rawlinson and Sambridge (2004).
 - `tools/velan/`: its header reads `Provenance: original work`; its tool.toml cites Neidell and Taner (1971); Taner and Koehler (1969).
 - `tools/velbody/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e script d1_models.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
+- `tools/vsgate/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c17_joint/c17_gates.py and REV3 run5/code/run5_gates.py, a maintainer's programs; the Pearson correlation of the lateral anomaly, the median ratio and the share within a band.`; its tool.toml cites Pearson (1895).
 - `tools/wavelet/`: its header reads `Provenance: original work`; its tool.toml cites Ricker (1953); Ryan (1994).
 - `tools/wiggle/`: its header reads `Provenance: original work`; its tool.toml cites no reference: it implements no published method.
 - `tools/window/`: its header reads `Provenance: implements RSF v1, see docs/specs/rsf-v1.md`; its tool.toml cites no reference: it implements no published method.
@@ -1131,6 +1132,27 @@ have their line here too.
              installed, outside make check.
 
 ## 2026-11-16: the Kilauea refraction measurement
+
+### tools/vsgate/, python/gabbro/passive/vsgate.py
+- source:    the maintainer's programs `REV2/c17_joint/c17_gates.py` and
+             `REV3/run5/code/run5_gates.py` (md5 676ccb52239ce20f70a3b0a4b422aa79,
+             the copy that made the gates of the record), in
+             github.com/aaronjgirard/Kilauea_ambient at `84dba76`: python and
+             numpy, no licence text, his own (audit rule 4), read in full;
+             Pearson (1895)
+- consulted: 2026-11-29
+- by:        aaronjgirard, through an agentic session
+- what:      the comparison of two volumes cell by cell at fixed
+             elevations on the cells both hold: the layer read at an
+             elevation (the deepest top at or above it, the top layer
+             above the surface), the lateral anomaly ln(v / median), its
+             correlation, the median ratio, the share within a band, and
+             the correlation over the cells at or above the sensitivity
+             floor when more than ten
+- copied?:   ported, as rule 4 allows for the maintainer's own code: the
+             statistics follow the program statement for statement, on
+             jointvs's cubes (layer, x, y) and its layer-top cube in place
+             of the program's cell npz files
 
 ### tools/refrhead/, python/gabbro/passive/refrhead.py
 - source:    the maintainer's programs `REV2/c15_refr/c15_headwave.py`

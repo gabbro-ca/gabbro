@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-27 21:05 MST
+Updated 2026-11-29 23:03 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); a fourth tool, `vsgate` (the gates), added 2026-11-29; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -195,6 +195,24 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
 - the cells go to worker processes in chunks in cell order, so a run
   writes the same bytes at any count (J4).
 
+**The gates: `vsgate`** (added 2026-11-29). The stability gates of the
+program (`c17_gates.py`, `run5_gates.py`) compare two volumes cell by
+cell at fixed elevations: a run against another made from other data
+(the shifted reference, the even and odd sources), other settings (the
+Vp/Vs weight, the companion, the rungs of the ladder) or another path
+(the start column). `vsgate` takes two fields on (layer, x, y) as
+`jointvs` writes them and the input's layer tops (`top=`, from
+`topout=`; `reftop=` for the other); at each elevation of `at=` a cell
+takes the value of the layer whose top is the deepest at or above it,
+the top layer where the surface lies below it (the program's
+clipping). Over the cells both hold: the count, the Pearson
+correlation of the lateral anomaly $\ln(v/\mathrm{median}_z v)$, the
+median ratio, the share within `tol=` of 1, and with `sens=` the
+cells at or above `floor=` (the input's `jointvs_sens_floor` by
+default) and their correlation, written only for more than ten cells,
+as the program writes it. One run per field: Vp/Vs is the same call
+on the `kappaout=` cubes.
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -244,6 +262,13 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   recovered within 2 per cent in the upper three layers by the tool.
   **J4** four cells of the same planted column: the same bytes on one
   and two workers, and the planted column in each. **J5** the refusals.
+- **G1** `vsgate` against an explicit loop over the cells (12 cells of
+  four 300 m layers under surfaces from 900 to 1100 m, a second volume
+  with 10 per cent noise and one empty cell, four elevations of which
+  1000 m lies above some surfaces): every statistic to $10^{-12}$, the
+  empty cell left out. **G2** a volume against itself: correlation 1,
+  ratio 1, every cell within the band. **G3** the refusals (no `ref=`,
+  a `ref=` of other axes, `sens=` without a floor).
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head
