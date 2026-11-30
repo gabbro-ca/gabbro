@@ -1,6 +1,20 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 12:45 MST
+Updated 2026-11-30 12:47 MST
+
+**Changed 2026-11-30 12:47 MST, issue #95: the accuracy near the
+ground surface with the defaults is stated as a limit.** With the
+defaults (`h=50`, `steptol=5`) an event whose solution lies near the
+ground surface, or on a plane of nodes of a coarse grid, is found to
+one or two metres, where exact picks elsewhere are found to
+centimetres: an event 100 m deep on a 100 m grid is found 1.19 m off
+from a start 200 m deep, and L3 said 0.5 m without saying where. The
+maintainer's ruling: "yes a stated limit". Nothing in the method
+changes and no default moves (D7). L3 now says where its 0.5 m holds
+(sect. 6), the manual states the limit in numbers and what to give,
+and D13 records the ruling, the numbers and what to set: a smaller
+`h=`, a smaller `steptol=`, or both. D10's flagged items (a) and (b)
+are this matter and point there.
 
 **Changed 2026-11-30 12:45 MST, issue #85: columns with no ground.** A
 column of `ground=` with no ground has a surface of minus infinity; an
@@ -460,7 +474,11 @@ this spec, and `tests/tools/parity_location.py` for the source:
 - **L2, storage**: `step=4` is every fourth node of the full field.
 - **L3, exact recovery**: picks read from the fields at nodes, so a
   node is an exact solution; three events found within 0.5 m and
-  0.1 ms from starts 150 m off on each axis, every pick weighed.
+  0.1 ms from starts 150 m off on each axis, every pick weighed. The
+  events are 450 to 900 m deep on a 50 m grid, and that is where the
+  0.5 m holds: an event 150 m deep or more. Nearer the ground surface,
+  or on a plane of nodes of a coarser grid, the defaults find an event
+  to one or two metres, a stated limit (#95, D13).
 - **L4, several starts**: the same with two start depths added; the
   near-best depth range holds the depth within 1 m.
 - **L5, the double difference**: five events from starts 40 m off
@@ -686,7 +704,9 @@ Kilauea reports. Each can follow as an option of these tools.
   not examined beyond one trial. In that trial, the five events of L5
   with one start moved to the surface (the starts' mean depth 490 m,
   the truth's 620 m), the one-sided rule ended 159 to 216 m off and
-  the central difference 51 to 67 m off.
+  the central difference 51 to 67 m off. Items (a) and (b) are one
+  matter, ruled a stated limit (#95): D13 has the ruling, the numbers
+  by depth and grid, and what to set.
 - **D11, the straight-ray start is a limit, and stays** (#82). The
   maintainer's ruling: "state it as a limit, with suggestions. The
   start is not changed." Sect. 3 item 3 gives every ground node
@@ -831,6 +851,43 @@ Kilauea reports. Each can follow as an option of these tools.
   and on L7 and the example from the same absolute locations. No test
   holds it: a tool's output is not promised to the bit across
   compilers and platforms (`docs/versioning.md` sect. 4).
+- **D13, the accuracy near the ground surface with the defaults is a
+  limit, and stays** (#95, 2026-11-30 12:47 MST). The maintainer's
+  ruling: "yes a stated limit". Nothing in the method changes, and
+  `h=50` and `steptol=5` stay the defaults (D7). The limit, with exact
+  picks on flat ground under twelve stations: an event 100 m deep on a
+  100 m grid is found 1.19 m off from a start 200 m deep, where one
+  800 m deep is found to 0.00 m. The event is on a plane of nodes,
+  `h=` is half the node spacing, and the central difference straddles
+  two cells of the interpolant whose vertical slopes differ by a
+  factor of two to three; each iteration closes about half of what is
+  left (5.17, 2.44, 1.19 m), and `steptol=5` ends it at the fourth. By
+  depth and grid, 200 events a class, each started at the ground
+  surface up to 150 m off in x and in y, the count found within 1 m on
+  grids of 100, 50 and 25 m: 200, 70 and 103 of the events 26 to 50 m
+  deep, whose solution is itself within `h=` of the surface (D10's
+  item (a)); 157, 195 and 199 of those 50 to 150 m deep; 200, 200 and
+  200 of those 150 to 1500 m deep, which are all within 0.5 m as well,
+  0.47 m at most. That last class is where L3's 0.5 m holds. What to
+  set where events lie nearer the surface or the grid is coarser,
+  measured 2026-11-30 on the same events: a smaller `h=`, a smaller
+  `steptol=`, or both. For the event 100 m deep: 0.15 m with `h=25`
+  and 0.08 m with `h=10`; 0.59 m with `steptol=1`, 0.29 m with
+  `steptol=0.5` and 0.07 m with `steptol=0.1`, in five, six and eight
+  iterations for four. For the classes, within 1 m on the three grids:
+  with `h=10`, 200, 162 and 196 of the events 26 to 50 m deep and 196,
+  197 and 200 of those 50 to 150 m deep; with `steptol=0.5`, 200, 177
+  and 197 and 200, 200 and 200; with both, 200, 198 and 200 and 200,
+  198 and 200. A smaller `steptol=` costs iterations, and of the
+  events 26 to 50 m deep on the 50 m grid it leaves 4 not converged at
+  `maxiter=` with `steptol=0.5` and 10 with `steptol=0.1`. A smaller
+  `h=` has a cost of its own from a start at the ground surface: on
+  the 50 m grid `h=10` left one of the 200 events 50 to 150 m deep
+  90 m off, marked converged, and `h=25` and `h=10` each left one of
+  the 200 events 150 to 1500 m deep 368 m off, not converged, where
+  the default and a smaller `steptol=` alone left none; from starts in
+  the ground a smaller `h=` left none either. The manual
+  (`tools/hypoloc/tool.toml`) states the limit and these.
 
 ## 9. Provenance
 

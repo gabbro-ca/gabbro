@@ -2548,7 +2548,9 @@ static const gb_param params_hypoloc[] = {
     { "maxiter",  "int",    "20",    "Gauss-Newton iterations at most", NULL },
     { "steptol",  "float",  "5",
       "an event has converged when its full step is shorter than "
-      "this after the reweighting began, m", NULL },
+      "this after the reweighting began, m; give less for events "
+      "near the ground surface or on a coarse grid, which the "
+      "default finds to one or two metres", NULL },
     { "rwfrom",   "int",    "3",
       "the iteration from which the biweight reweights the picks", NULL },
     { "biweight", "float",  "4.685",
@@ -2567,7 +2569,8 @@ static const gb_param params_hypoloc[] = {
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
       "point would be above the ground surface, and any one "
-      "one-sided where a point would be off the grid", NULL },
+      "one-sided where a point would be off the grid; give less for "
+      "events near the ground surface or on a coarse grid", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
@@ -2635,9 +2638,31 @@ static const char desc_hypoloc[] =
     "solution written is on the ground limit, the ground surface of its\n"
     "column less below=, and 0 for an event that the limit held on the way\n"
     "and that left it. No value written is nan or inf. residout= writes\n"
-    "each pick's residual at its event's kept solution. Runs in the python\n"
-    "package (numpy only), the fields read as a memory map; the outputs are\n"
-    "named files. Float data only.\n";
+    "each pick's residual at its event's kept solution. The defaults of h=\n"
+    "and steptol= are the tool's limit near the ground surface and on a\n"
+    "coarse grid: there an event is found to one or two metres where a\n"
+    "deeper one is found to centimetres. On a 100 m grid with exact picks,\n"
+    "an event 100 m deep is found 1.19 m off from a start 200 m deep, and\n"
+    "one 800 m deep to 0.00 m: with h= half the node spacing the central\n"
+    "difference straddles two cells whose vertical slopes differ by a\n"
+    "factor of two to three, each iteration closes about half of what is\n"
+    "left (5.17, 2.44, 1.19 m), and steptol=5 ends it at the fourth. Of 200\n"
+    "events 50 to 150 m deep, each started at the ground surface, 157, 195\n"
+    "and 199 are found within 1 m on grids of 100, 50 and 25 m; of 200\n"
+    "events 26 to 50 m deep, whose solution is itself within h= of the\n"
+    "surface, 200, 70 and 103. Events 150 m deep or more are found within\n"
+    "0.5 m on all three. Where events lie that close to the surface, or the\n"
+    "grid is that coarse, give a smaller h=, a smaller steptol=, or both:\n"
+    "h=10 finds the event 100 m deep to 0.08 m, and steptol=0.5 to 0.29 m\n"
+    "in six iterations for four. On the three grids steptol=0.5 finds 200,\n"
+    "200 and 200 of the events 50 to 150 m deep within 1 m and 200, 177 and\n"
+    "197 of those 26 to 50 m deep; h=10 with steptol=0.5 finds 200, 198 and\n"
+    "200 of each. A smaller h= has a cost of its own from a start at the\n"
+    "ground surface: on the 50 m grid h=10 left one of the 200 events 50 to\n"
+    "150 m deep 90 m off, marked converged, and one of 200 deeper ones\n"
+    "368 m off, not converged, where the default and steptol=0.5 left none\n"
+    "(D13 of the spec). Runs in the python package (numpy only), the fields\n"
+    "read as a memory map; the outputs are named files. Float data only.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",

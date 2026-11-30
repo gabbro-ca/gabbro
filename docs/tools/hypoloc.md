@@ -68,9 +68,31 @@ header's hypoloc_columns= names them. Held at the ground is 1 when the
 solution written is on the ground limit, the ground surface of its
 column less below=, and 0 for an event that the limit held on the way
 and that left it. No value written is nan or inf. residout= writes
-each pick's residual at its event's kept solution. Runs in the python
-package (numpy only), the fields read as a memory map; the outputs are
-named files. Float data only.
+each pick's residual at its event's kept solution. The defaults of h=
+and steptol= are the tool's limit near the ground surface and on a
+coarse grid: there an event is found to one or two metres where a
+deeper one is found to centimetres. On a 100 m grid with exact picks,
+an event 100 m deep is found 1.19 m off from a start 200 m deep, and
+one 800 m deep to 0.00 m: with h= half the node spacing the central
+difference straddles two cells whose vertical slopes differ by a
+factor of two to three, each iteration closes about half of what is
+left (5.17, 2.44, 1.19 m), and steptol=5 ends it at the fourth. Of 200
+events 50 to 150 m deep, each started at the ground surface, 157, 195
+and 199 are found within 1 m on grids of 100, 50 and 25 m; of 200
+events 26 to 50 m deep, whose solution is itself within h= of the
+surface, 200, 70 and 103. Events 150 m deep or more are found within
+0.5 m on all three. Where events lie that close to the surface, or the
+grid is that coarse, give a smaller h=, a smaller steptol=, or both:
+h=10 finds the event 100 m deep to 0.08 m, and steptol=0.5 to 0.29 m
+in six iterations for four. On the three grids steptol=0.5 finds 200,
+200 and 200 of the events 50 to 150 m deep within 1 m and 200, 177 and
+197 of those 26 to 50 m deep; h=10 with steptol=0.5 finds 200, 198 and
+200 of each. A smaller h= has a cost of its own from a start at the
+ground surface: on the 50 m grid h=10 left one of the 200 events 50 to
+150 m deep 90 m off, marked converged, and one of 200 deeper ones
+368 m off, not converged, where the default and steptol=0.5 left none
+(D13 of the spec). Runs in the python package (numpy only), the fields
+read as a memory map; the outputs are named files. Float data only.
 
 ## Inputs
 
@@ -91,13 +113,13 @@ named files. Float data only.
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |
 | `tol=` | float | 0.002 | with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s |
 | `maxiter=` | int | 20 | Gauss-Newton iterations at most |
-| `steptol=` | float | 5 | an event has converged when its full step is shorter than this after the reweighting began, m |
+| `steptol=` | float | 5 | an event has converged when its full step is shorter than this after the reweighting began, m; give less for events near the ground surface or on a coarse grid, which the default finds to one or two metres |
 | `rwfrom=` | int | 3 | the iteration from which the biweight reweights the picks |
 | `biweight=` | float | 4.685 | the biweight's cutoff in normalised median absolute deviations |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals, so that noise-free picks keep their weight |
 | `below=` | float | 25 | the least depth below the ground surface an event may take, m |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
-| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid |
+| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; give less for events near the ground surface or on a coarse grid |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |
 | `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
 
