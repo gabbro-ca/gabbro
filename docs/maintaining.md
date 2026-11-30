@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-17 12:55 MST
+Updated 2026-11-29 21:02 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -79,7 +79,9 @@ The Monday issue lists these with live links:
   with a link to the original;
 - Discussions: answer, or turn one into an issue;
 - the nightly run: a red night that green pushes do not show is
-  usually a runner or a network, not the code.
+  usually a runner or a network, not the code. A night that is not
+  green files an issue labelled `nightly` (The reminders, below):
+  read its table, write the cause in a comment, and close it.
 
 ## Every month
 
@@ -148,6 +150,16 @@ name twice, so a bad release is followed by a new patch number.
 - **Review requests.** `.github/CODEOWNERS` asks the maintainer to
   review every pull request, so each one is in the review queue and
   the notifications.
+- **The nightly issue.** A scheduled night whose example flows did
+  not all pass, a failed leg or a cancelled one, files an issue
+  labelled `nightly` and assigned to the maintainer
+  (`.github/workflows/nightly.yml`, its report job). Its table has a
+  row for each leg and says what happened: the step that failed, or
+  that no runner took the leg, which is a runner offline or busy and
+  not the code. While that issue is not closed, each later night
+  that is not green adds a comment to it. A night left waiting for a
+  runner reports about a day late, when the next night's run cancels
+  it. This one is a record, not a reminder, and has no switch.
 
 ## The labels
 
@@ -163,6 +175,10 @@ name twice, so a bad release is followed by a new patch number.
 | `dependencies` | Dependabot's update |
 | `duplicate`, `wontfix` | closed, with a comment saying why |
 | `maintainer-week` | the weekly checklist issues |
+| `decision` | waits on the maintainer: a ruling, or a step only the maintainer can take |
+| `release` | a step of a release; the milestone names which |
+| `ci` | the tests, the workflows, or the runners |
+| `nightly` | a nightly run that failed or was cancelled, filed by the run itself |
 
 ## Once, at going public
 

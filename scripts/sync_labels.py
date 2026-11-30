@@ -39,6 +39,10 @@ LABELS = [
     ('duplicate',        'cfd3d7', 'already reported; the comment links the original'),
     ('wontfix',          'ffffff', 'out of scope or decided against; the comment says why'),
     ('maintainer-week',  'ededed', "the maintainer's weekly checklist (.github/workflows/maintainer.yml)"),
+    ('decision',         '5319e7', 'waits on the maintainer: a ruling, or a step only the maintainer can take'),
+    ('release',          '1d76db', 'a step of a release (docs/release-checklist.md)'),
+    ('ci',               'bfd4f2', 'the tests, the workflows, or the runners'),
+    ('nightly',          'e99695', 'a nightly run that failed or was cancelled (.github/workflows/nightly.yml)'),
 ]
 
 

@@ -121,3 +121,54 @@ jobs:
         if: always() && matrix.slurm
         shell: bash -e {0}
         run: sh scripts/ci_slurm.sh release
+
+  ## a night that is not green files an issue labelled nightly, or
+  ## comments on the one already there, so it is on the issue list and
+  ## not only in the actions tab: on the four nights of 2026-11-23 to
+  ## 11-26 no runner took the ubuntu24 leg, each run was cancelled by
+  ## the next night's, and nothing recorded it (issue #76).
+  ## scripts/nightly_report.py writes the text from the run's jobs and
+  ## names a leg no runner took as that.
+  ##
+  ## always() keeps the job when the run is cancelled, which is how
+  ## the next night ends one still waiting for a runner. only the
+  ## schedule files: a run started by hand has someone watching it. on
+  ## github's ubuntu-latest, private or public, as housekeeping.yml's
+  ## jobs are: it needs gh, and it has to run on the night the
+  ## self-hosted runners do not answer.
+  report:
+    name: a night that is not green files an issue
+    needs: examples
+    if: always() && github.event_name == 'schedule' && needs.examples.result != 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: the issue, or a comment on the one already there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO:  ${{ github.repository }}
+          RUN:      ${{ github.run_id }}
+          WHO:      ${{ vars.MAINTAINER || 'aaronjgirard' }}
+        run: |
+          python3 scripts/nightly_report.py --self-test
+          gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          gh label create nightly --color e99695 --force \
+            --description "a nightly run that failed or was cancelled (.github/workflows/nightly.yml)"
+          n=$(gh issue list --label nightly --state open --json number -q '.[0].number // empty')
+          if [ -n "$n" ]; then
+            python3 scripts/nightly_report.py --repo "$GH_REPO" --run "$RUN" \
+              --jobs "$RUNNER_TEMP/jobs.json" --comment > "$RUNNER_TEMP/night.md"
+            gh issue comment "$n" --body-file "$RUNNER_TEMP/night.md"
+          else
+            python3 scripts/nightly_report.py --repo "$GH_REPO" --run "$RUN" \
+              --jobs "$RUNNER_TEMP/jobs.json" > "$RUNNER_TEMP/night.md"
+            gh issue create --title "Nightly: not green on $(date -u +%F)" \
+              --label nightly --assignee "$WHO" --body-file "$RUNNER_TEMP/night.md"
+          fi

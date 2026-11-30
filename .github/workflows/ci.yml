@@ -197,12 +197,13 @@ jobs:
           python3 scripts/check_history.py
 
       ## the pull-request tooling's scripts, proven able to fail
-      ## (docs/maintaining.md): the changelog check and the weekly
-      ## maintainer issue.
-      - name: the changelog check and the weekly checklist
+      ## (docs/maintaining.md): the changelog check, the weekly
+      ## maintainer issue and the nightly run's issue.
+      - name: the changelog check, the weekly checklist and the nightly report
         run: |
           python3 scripts/check_pr_changelog.py --self-test
           python3 scripts/maintainer_week.py --self-test
+          python3 scripts/nightly_report.py --self-test
 
       ## the release's own scripts, proven able to fail before a tag
       ## needs them (.github/workflows/release.yml).
