@@ -21,6 +21,48 @@ Newest entries appear at the top of each section.
 
 <!-- releases: newest first; one entry per tag, "- vX.Y.Z (YYYY-MM-DD): notes", indented lines under it carried with it. scripts/release_check.py refuses a tag without its entry, and the entry is the GitHub release's notes. -->
 
+- v0.1.0 (2026-12-01): the first public release. It holds the C core (`libgb`) and the `gb` command with 88 tools, the python package, the flow engine with its local and SLURM executors, the RSF, SEG-Y, SU, SAC and Zarr readers and writers, plotting, and the bridges to SPECFEM2D, SPECFEM3D and MTUQ. A C99 compiler and make build the core; the python package needs Python 3.11 or newer. The licence is Apache-2.0.
+
+  What the number means: before 1.0.0 a version promises nothing about a default or about what a tool computes (`docs/versioning.md` sect. 8). A breaking change raises the middle number and anything else the last. Issue #99 keeps the five conditions of 1.0.0.
+
+  What is known and not fixed: one tool family of 18 has been audited against its own manual and mathematics (issue #79). Of its findings, issues #84, #85, #87, #91 and #95 are not closed.
+
+  The pull requests merged since the changelog began on 2026-11-09 recorded what follows.
+
+  **Changed**
+
+  - The python package needs Python 3.11 or newer (#27).
+  - `gb pickdisp` refuses a block named in `xcorr_blocks=` whose kernel does not match: RR or TT under the default `kernel=j0`, and ZR, RZ, RT, TR, ZT and TZ under any kernel (#36).
+  - The manual of `ttfield` states the straight-ray start as a limit near relief or a sharp change of velocity, with what to give there (#98).
+  - The version is 0.1.0 in `gb --version`, the C library's `GB_VERSION` and `gabbro.__version__`; the tree said 1.0.0 from 2026-11-10 to 2026-11-29 (#24, #101).
+
+  **Added**
+
+  - `gb ftan`: the group and phase velocity of every station pair of a correlation volume by frequency-time analysis, measured on receiver-side stacks in both of the pair's gathers and combined, in the layout `raytomo` reads (#34).
+  - `gb eikonal`: phase and group velocity maps, with scatter and 2-psi anisotropy, by eikonal tomography of a correlation volume, in virtual-source, point-source or plane-wave mode (#35).
+  - `gb pickdisp kernel=dj1` reads the RR and TT blocks with the J0 - J2 kernel of Love and radial Rayleigh waves in both tiers, and the curves' header records `pickdisp_kernel=` (#36).
+  - `gb zerocross`: every zero crossing of every pair's cross-spectrum matched to every zero of the kernel (J0, J0 - J2 or J1), the dots `pickheatmap` reads, with the diagonal-offset curves, the pair table and the group velocities (#39).
+  - `gb pickheatmap`: a phase-velocity curve per pair from zero-crossing dots, by the Kilauea chain's heatmap picker, with a Q-score or file reference, random draws, ridge dominance, and an opt-in kernel height from the kernel's zeros (#37).
+  - `gb pickpanel method=ridge`: the continuity-tracked ridge, a Viterbi path through the resolved maxima of a panel, with a second ridge, the half-width at each pick and the bridged bins as outputs (#38).
+  - `gb noisesrc`, `gb membrane`, `gb noisecorr`, `gb velbody`, `gb elevslice` and `gb recovery`, the synthetic noise tests: the sources of a noise field, Green's functions of the 2D membrane wave equation on local phase-velocity maps, the correlation volume they give as `xcorr` writes one, a velocity field edited inside a disk, a column model read at elevations, and the anomaly a recovered field holds beside the true one. `membrane` needs scipy, the new optional extra `gabbro[sim]` (#41).
+  - `gb rayleigh`: Rayleigh-wave phase and group velocity, ellipticity and the H/V peak of layered columns, by a compound-matrix propagator written from the published method (#43).
+  - `gb refrhead`: a refraction's velocity, intercept and depth from an in-line virtual-source gather of a persistent source, with the shift and split gates (#45).
+  - `gb datavec`, the data vector of the joint inversion: eikonal and path-tomography phase agreed cell by cell, H/V peaks, hole cells, array and grouped rows; it writes the table and cells `jointvs` reads. Its spec is `docs/specs/data-vector-v1.md` (#48, #54).
+  - `gb jointvs`: a shear-velocity volume from phase velocities, array dispersion, H/V peaks and refractions, every cell at once, with the smoothing weights picked on a ladder and the posterior and sensitivity per cell and layer (#44). `halffloor=` floors the half-space Vs at the layer above it or at the column's fastest layer (#50), and `fegrow=` grows the H/V peak search on the side where its largest ellipticity is at an end of the window (#52).
+  - `gb ttfield`, `gb hypoloc` and `gb ddreloc`, earthquake location in a 3D model: first-arrival travel-time fields from each station through a velocity cube with topography by fast marching, absolute locations in those fields by robust Gauss-Newton from one start or several, and double-difference relocation from the absolute locations; with the example `earthquake_location` (#46).
+  - `gabbro.bridge.specfem2d`, `gabbro.bridge.specfem3d` and `gabbro.bridge.mtuq`, three bridges at arm's length: SPECFEM2D and SPECFEM3D Cartesian input files from RSF models, checked before they run, the mesher and solver runs, and the results back as RSF; Green's functions as SAC for an MTUQ client and its posterior on the lune as RSF. With them `gabbro.bridge.geodesy` (ellipsoidal distance and azimuths, UTM coordinates) and `gabbro.io.sac` (evenly sampled SAC time series) (#42, #47).
+
+  **Fixed**
+
+  - A python tool run outside the `gb` launcher stamps its real version into the history line, not `0.0.0` (#24).
+  - A flow's last pipeline stage may name the task output with `out=`, for a tool that writes its output by seek; `out=` anywhere else fails at plan time (#49).
+  - `surfwave.roots`, and with it `rayleigh` and the `jointvs` Jacobian, takes the scan where a guided root fails; a finite-difference column beside a sharp H/V peak no longer loses its samples there (#53).
+  - `ttfield` with `fine=` gives ground above the near-field box its first-arrival time; it was late by up to 115 ms where the box stopped under the ground (#98).
+  - `ttfield` on cells that are not cubic is as exact as on cubic ones; a finer axis made the times worse (#98).
+  - `hypoloc` finds an event that starts at the ground surface or on the ground limit; with the defaults it stayed on the limit, not converged (#94).
+  - `hypoloc` and `ddreloc` name a missing input file in one line and no longer show a python traceback, and take a `tts=` on the grid of `ttp=` whatever its axis labels (#92).
+  - `ttfield` says a `stations=` file is not float data, where it said the file ended early, and counts on stderr the nodes of columns with no ground (#92).
+
 ## Events
 
 - 2026-11-10  The tree carries version 1.0.0 (the maintainer's word, "start the 1.0.0 checklist"): GB_VERSION and its cmake and python copies, the tutorials' and guides' history lines that print it, and a python tool run outside the launcher now stamps the package's version rather than 0.0.0. `docs/release-checklist.md` is the one-time path to the public release, with the history sweep of all six repositories: no credential and no large file; an AI assistant credited in 16 early commits, the maintainer's ruling open. The release's own entry and its date come on the day of the tag.
