@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d33bcdb` (2026-11-30) hypoloc: column 10 is 1 only for a solution on the ground limit
 - `874aeb3` (2026-11-30) hypoloc: an event with fewer picks than unknowns is refused
 - `2c9de94` (2026-11-30) examples: the cube of earthquake_location reaches 1600 m, so that its events lie in it
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
