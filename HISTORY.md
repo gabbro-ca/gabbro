@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `c9c36d5` (2026-11-29) jointvs: funcs= and funcout=, linear functionals of ln Vs and their exact posterior; niter=0 evaluates a model
 - `36194e0` (2026-11-29) joint-vs spec: the record's continuation stopped at 8617.0 as Gauss-Newton forms it
 - `db95442` (2026-11-29) jointvs: polish= and init=, the pick continued until the cost stops falling (D6)
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
