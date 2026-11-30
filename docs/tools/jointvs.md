@@ -58,7 +58,14 @@ iterations with tolcost= off, until the cost stops falling (the pick
 iterated to convergence, spec D6). init= starts from a model in place
 of the start column, at betalat= and betaver=: a rung of ckpt= (n1 =
 2 layers, n2 = the cells, in their order), or a run's Vs cube with
-its Vp/Vs cube initk=.
+its Vp/Vs cube initk=; with niter=0 the model is evaluated, not moved.
+funcs= gives linear functionals of ln Vs, each at its elevations the
+mean over its plus cells less the mean over its minus cells in the
+layer holding the elevation (a cell whose surface lies below it left
+out), averaged over the elevations; funcout= their values at the
+result and exact posterior standard deviations, sqrt(w^T A^-1 w) with
+A the normal operator at the result (one conjugate-gradient solve
+each, to cgtol=).
 
 Output: Vs in m/s on (layer, x, y), zero where no cell carries data;
 topout= the layer tops' elevation; kappaout= Vp/Vs; sdout= and sdkout=
@@ -129,7 +136,7 @@ data only.
 | `stepcap=` | float | 0.3 | the largest step of any unknown, ln units |
 | `nhalf=` | int | 6 | halvings of the step before a damped retry |
 | `nlm=` | int | 3 | Levenberg-Marquardt retries, the damping 0.01 times the diagonal then ten times more each |
-| `niter=` | int | 12 | Gauss-Newton iterations per rung |
+| `niter=` | int | 12 | Gauss-Newton iterations per rung (0 with init=: the model evaluated, not moved) |
 | `tolstep=` | float | 0.001 | stop when the largest step is below this, ln units |
 | `tolcost=` | float | 0.002 | stop when the objective falls by less than this fraction with an uncapped step; 0 is off |
 | `tolrms=` | float | 0 | stop when the rms moves by less than this fraction; 0 is off |
@@ -159,6 +166,8 @@ data only.
 | `polish=` | int | 0 | the pick carried on at its weights for up to this many more iterations, tolcost= off (0: none; the ladder only) |
 | `init=` | string | `-` | the model to start from, at betalat= and betaver=: a rung of ckpt=, or a run's Vs cube (with initk=) |
 | `initk=` | string | `-` | init= a Vs cube: its Vp/Vs cube, the same axes |
+| `funcs=` | string | `-` | linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side +1 or -1), n2 = rows; each the mean over its elevations of the plus cells' mean less the minus cells' |
+| `funcout=` | string | `-` | funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals |
 
 ## Examples
 

@@ -8503,6 +8503,59 @@ def test_jointvs(build, work):
         pr = run(build, 'jointvs', f'start={sp}', 'hang=fixed', 'th=150,300,500', 'ndeep=0', 'betalat=0', 'betaver=0.001',
                  f'init={rung}', 'quiet=y', tp, out=work / 'jv9_b.rsf')
         check('jointvs J9 refuses a rung of another cell count', pr.returncode != 0 and 'cells' in pr.stderr, pr.stderr)
+    ## J10: linear functionals of ln Vs and their exact posterior (funcs=).
+    ## sqrt(w^T A^-1 w) by the conjugate gradients against the dense inverse;
+    ## through the tool, niter=0 evaluates a model without moving it, and a
+    ## functional's value is the contrast read off the cubes
+    rng = np.random.default_rng(20261129)
+    c10 = [dict(id=i, ix=i % 3, iy=i // 3, th=np.ones(5), has_p=bool(i % 2)) for i in range(6)]
+    p10 = dict(jv.PAR, th_top=[1.0] * 4, n_deep=0, r_nb=1.5, cg_tol=1e-12)
+    o10 = jv.operators(c10, p10)
+    J10 = [rng.standard_normal((4, 10)) for _ in range(6)]
+    U10 = rng.standard_normal((2, 60))
+    A10 = jv.Normal(np.array([J.T @ J for J in J10]), o10, 3.0, 2.0, U10)
+    D10 = np.array([A10.mv(e) for e in np.eye(60)]).T
+    W10 = [rng.standard_normal(60) for _ in range(3)] + [None]
+    st  = jv.func_stats(A10, W10, p10, nproc=2)
+    ex  = [np.sqrt(w @ np.linalg.solve(D10, w)) for w in W10[:3]]
+    check('jointvs J10 the functional sigma equals sqrt(w^T A^-1 w) of the dense operator, a void one stays void',
+          np.allclose([s[0] for s in st[:3]], ex, rtol=1e-8) and st[3] is None, f'{[s[0] for s in st[:3]]} against {ex}')
+    if o9['init'].exists():
+        fp = work / 'jv10_funcs.rsf'
+        ## 0: cell 0 against cell 1 at -50 m (layer 0); 1: cells 0, 2 against 1, 3 averaged over -50 and -300 m
+        ## (layers 0 and 1); 2: above every surface, void
+        rows = [[0, 0, -50, 1], [0, 1, -50, -1],
+                [1, 0, -50, 1], [1, 2, -50, 1], [1, 1, -50, -1], [1, 3, -50, -1],
+                [1, 0, -300, 1], [1, 2, -300, 1], [1, 1, -300, -1], [1, 3, -300, -1],
+                [2, 0, 100, 1], [2, 1, 100, -1]]
+        write_input(fp, np.array(rows, '=f8'), [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(len(rows), 1, 0, 'row', None)])
+        ## a model whose cells differ: the converged one, each cell and layer scaled by up to 10 per cent
+        fo, ev, vi = work / 'jv10_fout.rsf', work / 'jv10_eval.rsf', work / 'jv10_init.rsf'
+        h0  = rsf.RsfFile(o9['init'])
+        v10 = read_output(o9['init'])
+        v10 = (v10 * (1 + 0.1 * rng.uniform(-1, 1, v10.shape))).astype('=f4')
+        write_input(vi, v10, h0.axes)
+        pr = run(build, *lad9, 'niter=0', f'betalat={bl}', f'betaver={bv}', f'init={vi}', f'initk={k9["init"]}',
+                 f'funcs={fp}', f'funcout={fo}', tp4, out=ev)
+        check('jointvs J10 runs with niter=0, init= and funcs=', pr.returncode == 0, pr.stderr)
+        if pr.returncode == 0:
+            v0 = v10.astype('f8').reshape(4, 4)
+            ft = read_output(fo).reshape(-1, 6)
+            check('jointvs J10 niter=0 leaves the model as given', np.array_equal(read_output(ev), v10)
+                  and hdr9(ev)['jointvs_n_iter'] == '0')
+            lv = np.log(v0)
+            want0 = lv[0, 0] - lv[1, 0]
+            want1 = np.mean([(lv[0, l] + lv[2, l]) / 2 - (lv[1, l] + lv[3, l]) / 2 for l in (0, 1)])
+            check('jointvs J10 the values are the contrasts of the cubes',
+                  np.allclose(ft[:2, 0], [want0, want1], atol=1e-6), f'{ft[:2, 0]} against {[want0, want1]}')
+            check('jointvs J10 positive sigmas, value over sigma, the elevations counted, the void one nan',
+                  np.all(ft[:2, 1] > 0) and np.allclose(ft[:2, 2], ft[:2, 0] / ft[:2, 1]) and list(ft[:, 5]) == [1, 2, 1]
+                  and np.all(np.isnan(ft[2, :5])), f'{ft}')
+        for args, word, what in ((['niter=0', f'betalat={bl}', f'betaver={bv}'], 'niter=0', 'niter=0 without init='),
+                                 (['niter=1', f'betalat={bl}', f'betaver={bv}', f'funcs={work / "jv10_bad.rsf"}'], 'funcs= row', 'a side other than +1 or -1')):
+            write_input(work / 'jv10_bad.rsf', np.array([[0, 0, -50, 2]], '=f8'), [rsf.Axis(4, 1, 0, None, None), rsf.Axis(1, 1, 0, None, None)])
+            pr = run(build, *lad9, *args, tp4, out=work / 'jv10_b.rsf')
+            check(f'jointvs J10 refuses {what}', pr.returncode != 0 and word in pr.stderr, pr.stderr)
 
 
 ## ---- datavec: the data vector of the joint inversion (docs/specs/data-vector-v1.md sect. 6)
