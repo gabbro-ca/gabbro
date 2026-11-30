@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-30 12:15 MST.**
+**Updated 2026-11-30 12:16 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -1715,7 +1715,9 @@ the ledger's offer list.
 isolation cites Pels and others (2027).** The maintainer's word:
 the f-k polydip tool uses the Pels manuscript, soon to be
 submitted, Pels, Shragge and Girard (2027) with probably one to
-three more authors. The three polydip rows below therefore read
+three more authors, its title on 2026-11-30 12:16 MST
+"Polynomial *f-k* Mode Separation". The three polydip rows below
+therefore read
 `Algorithm: Pels and others (2027)`; until this ruling they read
 `Algorithm: Davis and others (2026)` through "as above".
 `gridded_nufft_core.c`, the transform of the nonuniform variant,
