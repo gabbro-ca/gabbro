@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-17 09:43 MST.**
+**Updated 2026-11-30 12:16 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -1711,6 +1711,21 @@ files stay unread. Davis's authorship offer stands on the adopted
 test, his unpublished code being in the tree, and is already on
 the ledger's offer list.
 
+**RULED 2026-11-30, added 2026-11-30 12:15 MST: the mode
+isolation cites Pels and others (2027).** The maintainer's word:
+the f-k polydip tool uses the Pels manuscript, soon to be
+submitted, Pels, Shragge and Girard (2027) with probably one to
+three more authors, its title on 2026-11-30 12:16 MST
+"Polynomial *f-k* Mode Separation". The three polydip rows below
+therefore read
+`Algorithm: Pels and others (2027)`; until this ruling they read
+`Algorithm: Davis and others (2026)` through "as above".
+`gridded_nufft_core.c`, the transform of the nonuniform variant,
+follows them through its own "as above"; the ruling did not name
+that row. Davis and others (2026) remains the anchor of the rest
+of the directory. The tool is not specified before the paper is
+out (issue #104).
+
 | file | lines | header | derivation | verdict | provenance |
 |---|---|---|---|---|---|
 | `Mifdg.c` | 485 | none, **flagged** | none declared | reimplement | `original work.` + `Algorithm: Davis and others (2026)` |
@@ -1718,7 +1733,7 @@ the ledger's offer list.
 | `Mlapcot.c` | 221 | none, **flagged** | none declared | reimplement | as above, + Pinkall and Polthier (1993), Meyer and others (2003) |
 | `lapcot_core.c`, `.h` | 745 | CSM 2026, GPL block; `.h` names Shragge | none declared | reimplement | as above |
 | `ifdg_ratio.c` | 114 | CSM 2026, GPL block | none declared | reimplement | `Algorithm: Davis and others (2026)` |
-| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | as above |
+| `Mpolydipfilter3d_uniform.c` | 603 | CSM 2026, no GPL text | none declared | reimplement | `Algorithm: Pels and others (2027)`, ruled 2026-11-30 |
 | `Mpolydipfilter3d_nonuniform.c` | 807 | CSM 2026, no GPL text | none declared | reimplement | as above |
 | `polydip_core.c`, `.h` | 720 | CSM 2026, GPL block; `.h` generated | none declared | reimplement | as above |
 | `gridded_nufft_core.c` | 416 | CSM 2026, GPL block | none declared | reimplement | as above, + Greengard and Lee (2004) |

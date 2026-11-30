@@ -103,6 +103,8 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `387bf38` (2026-11-30) cwp audit: the ruling note gives the Pels manuscript's title
+- `bbff1c5` (2026-11-30) cwp audit: the polydip rows cite Pels and others (2027), by the ruling of 2026-11-30
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
