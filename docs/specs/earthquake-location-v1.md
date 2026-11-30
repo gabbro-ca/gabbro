@@ -2,6 +2,25 @@
 
 Updated 2026-11-30 12:45 MST
 
+**Changed 2026-11-30 12:45 MST, issue #85: columns with no ground.** A
+column of `ground=` with no ground has a surface of minus infinity; an
+event over one was put on the ground limit, that is at that elevation,
+and written with depth = inf, converged 1, exit 0. `air=nan`, or an
+`air=` above every velocity, did it to every event. Now `air=` must be
+finite, a cube with no ground is refused in the words of `ttfield`
+(every node is air), and a start over a column with no ground is
+refused in one line that names the event (sect. 2, sect. 4 item 8). An
+iterate cannot move over such a column either: a step that would end
+over one is halved, five times at most, and then not taken (sect. 4
+item 3). The event is written where it stands, over ground; its full
+step stays long, so it is not marked converged. And `hypoloc` refuses
+to write a location that is not finite, whatever made it so. An event
+that never comes over such a column is located as before, bit for bit
+(D12). What this does not mend is flagged in D12: next to a column
+with no ground the times themselves are wrong, because its nodes hold
+the field's largest time (sect. 3 item 6). `ddreloc` is not changed
+and has the fault (D12). L13 (sect. 6) is the test.
+
 **Changed 2026-11-30 12:45 MST, issue #84: the faces of the
 travel-time grid.** The interpolant clips an index to the grid (sect.
 3 item 2), so past a face both points of a central difference read one
@@ -218,7 +237,11 @@ deepest near-best depth), n2 = events.
   unknowns, named with its count (#87, D8);
 - a start whose x or y is off the grid of `ttp=`, or whose depth is
   below its last node, named with its event and the axis, and such a
-  depth of `zstarts=` (#84).
+  depth of `zstarts=` (#84);
+- an `air=` that is not finite, a `ground=` with no ground above
+  `air=`, and a start over a column of `ground=` with no ground, named
+  with its event (#85);
+- a location that is not finite: no value written is nan or inf (#85).
 
 Column 10, held at the ground, is 1 when the solution written is on
 the ground limit of its column, the depth of the surface plus
@@ -349,11 +372,13 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    longer than `maxstep=` is shortened to it; a step that would cross
    a face of the grid of the fields is shortened along itself to the
    face, and an event already on a face keeps the part of its step
-   along the face (#84); a step that would cross the ground surface
-   less `below=` is shortened along itself, and an event already on
-   that limit keeps its horizontal and time step; a step that raises
-   the event's weighted misfit is halved, at most five times. After
-   the step, an event above the limit is put on it.
+   along the face (#84); a step that would end over a column with no
+   ground is halved, at most five times, and then not taken (#85); a
+   step that would cross the ground surface less `below=` is shortened
+   along itself, and an event already on that limit keeps its
+   horizontal and time step; a step that raises the event's weighted
+   misfit is halved, at most five times. After the step, an event
+   above the limit is put on it.
 4. **The reweighting.** From iteration `rwfrom=`, the weights are
    $w_k\,B(w_k r_k - m_e;\ c\,\max(\mathrm{MAD}_e, \mu))$, $B$ Tukey's
    biweight, $m_e$ and $\mathrm{MAD}_e$ the median and the normalised
@@ -364,7 +389,9 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    `rwfrom=`; it then stops moving. The run ends at `maxiter=`. An
    event whose picks put it past a face of the grid is held on the
    face by item 3 with a full step that stays long: it does not
-   converge, and is written on the face (#84).
+   converge, and is written on the face (#84). Nor does an event that
+   columns with no ground hold back: it is written where it stands
+   (#85).
 6. **Several starts.** With `zstarts=`, items 3 to 5 run from each
    depth at the table's x and y, and from the table's own depths
    unless `catalog=n`, last. Each event keeps the start whose
@@ -384,7 +411,8 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    depth unless `catalog=n`) and in `zstarts=`; a coordinate within
    the rounding of the float table of a face is on it. A start above
    the ground, above the grid's first depth node included, is put on
-   the ground limit, the limit of item 3 (#84).
+   the ground limit, the limit of item 3 (#84). A start over a column
+   of `ground=` with no ground is refused (#85).
 
 ## 5. The double difference, pinned (`ddreloc`)
 
@@ -412,7 +440,8 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    item 3, the origin shift scaled with the position. An event out of
    the system at the end keeps its absolute position and shift. That
    item's rule for the faces of the grid is `hypoloc`'s alone:
-   `ddreloc` does not hold an event to the grid (#84, D12).
+   `ddreloc` does not hold an event to the grid (#84, D12). Nor does
+   it keep an event off a column with no ground (#85, D12).
 
 ## 6. Verification, the plan this spec is
 
@@ -508,6 +537,16 @@ this spec, and `tests/tools/parity_location.py` for the source:
   read from the fields of a cube four nodes wider: held at x = 2000 m
   and not marked converged, the summary line counting one converged of
   two; before the change it ended at x = 2093.7 m, marked converged.
+- **L13, no ground** (#85, 2026-11-30): a cube of 31 nodes of 100 m a
+  side with a band of three columns of NaN across it at x = 1400 to
+  1600 m, six stations on each side. A start over the band is refused
+  in one line that names the event. From a start across the band from
+  its picks' stations, whose steps head over it, every value written
+  is finite and numpy warns of nothing; the event stays over ground, x
+  under 1350 m, not marked converged, and the event started on its own
+  side is found within 0.5 m. Before the change the first was written
+  with depth = inf, converged. `air=nan` and `air=1e9` are each
+  refused in one line.
 - **L14, fewer picks than unknowns** (#87, 2026-11-30): an event with
   two picks, one with three and one with none, each refused in one
   line that names the event and its count; an event with four P picks
@@ -754,6 +793,44 @@ Kilauea reports. Each can follow as an option of these tools.
   last node, and writes it as relocated; with the cube at 1600 m no
   event of the example leaves the grid. It is left as it is here, for
   an issue of its own.
+
+  **Columns with no ground** (#85, 2026-11-30 12:45 MST). A step that
+  would end over such a column is halved and not refused: a refusal
+  would stop a whole catalogue for where one iterate of one start
+  went. In the cases tried the halving of sect. 4 item 3 for a misfit
+  that grows already turns most such steps back, since the nodes of a
+  column with no ground hold the field's largest time; L13's event is
+  one it does not, its picks holding that time too, and was written
+  with depth = inf. **Flagged**, what is not mended: next to a column
+  with no ground the times are wrong before any step is. Its nodes
+  hold the field's largest time (1.2 to 1.4 s in the trial below), so
+  within one cell of the column the interpolated time is a blend of
+  the two, and within `h=` more the differences read it. On a cube of
+  31 nodes of 100 m with no ground at x of 500 m or less, ten stations
+  and exact picks, of 150 events 10 to 250 m from those columns 17 are
+  marked converged more than 100 m from where they are, 406.6 m at
+  most, where all 150 events 700 m or more from them are found within
+  0.01 m; with noise of 10 ms on P and 20 ms on S, 19 against 2. The
+  numbers are the same before the change and after it: no step of that
+  trial ended over a column with no ground. Neither rule of this item
+  helps there; an event wants a model around it. `ddreloc` is not
+  changed: with `air=nan` it writes every depth as inf, relocated,
+  exit 0, and it is left for an issue of its own.
+
+  **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
+  four changes together, an event that has four picks or more, starts
+  on the grid over ground, and never comes within `h=` of a face or
+  over a column with no ground is located as before, bit for bit, and
+  so is every value of its row but column 10: checked by checksum of
+  every value written, with the build of main at 83ce1a8 and with the
+  changes, on the inputs of L3, L4 and L9, of L7 (its five starts on
+  the grid) and of `examples/earthquake_location` (its cube at
+  1600 m), and on the 300 events of the larger cube above. Column 10
+  differs in 17 rows, 1 to 0, the three of L9's start at the surface
+  and the 14 of L7. `ddreloc` gives the same values to the bit on L5,
+  and on L7 and the example from the same absolute locations. No test
+  holds it: a tool's output is not promised to the bit across
+  compilers and platforms (`docs/versioning.md` sect. 4).
 
 ## 9. Provenance
 

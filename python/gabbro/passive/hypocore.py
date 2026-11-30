@@ -317,12 +317,13 @@ def locate_abs(model, picks, x0, par, n_ev):
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
     from iteration rw_from, a step cap, step halving where the misfit
-    grows, and the ground rule. No event leaves the grid of the fields.
+    grows, and the ground rule. No event leaves the grid of the fields
+    or the columns that hold ground.
 
     Args:
         model (Model): travel times
         picks (dict):  iev, ista, iph, tt [s], unc [s]
-        x0    (array): (n_ev, 3) start positions [m], z elevation
+        x0    (array): (n_ev, 3) start positions [m], z elevation, over ground
         par   (dict):  max_iter, step_tol_m, rw_from, biweight_c, below_m, max_step_m, mad_floor
         n_ev  (int):   number of events
 
@@ -377,6 +378,14 @@ def locate_abs(model, picks, x0, par, n_ev):
         dm[~active] = 0.0
         ## the step is shortened along its direction where it would leave the grid of the fields
         dm *= edge_cut(blo, bhi, pos, dm)[:, None]
+        ## a step that would end over a column with no ground is halved (at most 5 times), then not taken
+        off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
+        for _ in range(5):
+            if not off.any():
+                break
+            dm[off] *= 0.5
+            off = ~np.isfinite(model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]))
+        dm[off] = 0.0
         ## the step is shortened along its direction where it would cross the ground limit
         zl = model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]) - par['below_m']
         up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)

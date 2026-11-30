@@ -77,9 +77,10 @@ def loc_par(opt):
 def check_starts(model, tab, zs, cat):
     '''
     Refuse a start the fields hold no time for, sect. 4 item 8: an x or
-    y off the grid of ttp=, a depth below its last node. A coordinate
-    within the rounding of the float table of a face is on it. A start
-    above the ground is not refused: it is put on the ground limit.
+    y off the grid of ttp=, a depth below its last node, a column of
+    ground= with no ground. A coordinate within the rounding of the
+    float table of a face is on it. A start above the ground is not
+    refused: it is put on the ground limit.
 
     Args:
         model (Model): travel times, with the ground top
@@ -105,6 +106,11 @@ def check_starts(model, tab, zs, cat):
         k = int(np.argmax(off))
         hc.fail(f'event {k} of hypo= starts off the grid of ttp= in depth: {tab[k, 2]:g} m is below its last '
                 f'node at {zb:g} m')
+    gone = ~np.isfinite(model.z_top(tab[:, 0], tab[:, 1]))
+    if gone.any():
+        k = int(np.argmax(gone))
+        hc.fail(f'event {k} of hypo= starts over a column of ground= with no ground, at x = {tab[k, 0]:g} m '
+                f'and y = {tab[k, 1]:g} m')
 
 
 def main(argv):
@@ -123,6 +129,8 @@ def main(argv):
         if 'hypo' not in opt:
             hc.fail('hypo= must be given, the start positions')
         air   = getf(opt, 'air', 0.0)
+        if not np.isfinite(air):
+            hc.fail('air= must be finite')
         par   = loc_par(opt)
         tol   = getf(opt, 'tol', 0.002)
         cat   = opt.get('catalog', 'y').lower() in ('y', '1', 'true', 'yes')
@@ -138,6 +146,8 @@ def main(argv):
             hc.fail('tol= must not be negative')
 
         model = hc.open_model(opt, getf, air)
+        if not np.isfinite(model.top[4]).any():
+            hc.fail('every node of ground= is air: no velocity above air=')
         ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
         model.onesided = True
         picks = hc.read_picks(files[0], model)
@@ -159,6 +169,9 @@ def main(argv):
         row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
                         res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
                         -res['z_hi'], -res['z_lo']], -1)
+        fin = np.isfinite(row).all(axis=1)
+        if not fin.all():
+            hc.fail(f'event {int(np.argmin(fin))} has a location that is not finite, nan or inf: nothing is written')
         line = cliargs.stamp(PROG, opt, files)
         axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
         keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}

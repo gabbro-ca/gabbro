@@ -5966,6 +5966,49 @@ def test_hypoloc(build, work):
                   bool(h[0, 0] == 2000.0 and h[0, 8] == 0 and h[1, 8] == 1 and '; converged 1,' in p.stderr),
                   f'{h[:, [0, 1, 2, 8]]} {p.stderr}')
 
+    ## L13: no ground (#85). a band of columns without a velocity across
+    ## the cube, as outside a model's coverage; no inf and no nan is written
+    d13  = 100.0
+    z13  = -d13 + d13 * np.arange(31)
+    v    = np.broadcast_to(np.where(z13 >= 0, 3000.0, 0.0), (31, 31, 31)).astype('=f4').copy()
+    v[:, 14:17, :] = np.nan
+    band = work / 'eq_band.rsf'
+    write_input(band, v, [rsf.Axis(31, d13, float(z13[0]), 'Depth', 'm'), rsf.Axis(31, d13, 0.0, 'x', 'm'),
+                          rsf.Axis(31, d13, 0.0, 'y', 'm')])
+    bsta = eq_table(work, 'sta13', [(300, 400, 0), (900, 2600, 0), (1100, 1300, 0), (700, 1900, 0), (1200, 700, 0),
+                                    (200, 1500, 0), (1900, 500, 0), (2500, 2500, 0), (2100, 1400, 0), (2700, 900, 0),
+                                    (1900, 2300, 0), (2800, 1700, 0)])
+    ttb  = work / 'eq_ttb.rsf'
+    p = run(build, 'ttfield', f'stations={bsta}', band, out=ttb)
+    check('hypoloc L13 the fields of a cube with a band of columns without ground run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        bev    = [(2000.0, 1500.0, 800.0), (2000.0, 1500.0, 800.0)]
+        bpicks = eq_table(work, 'bandpicks', eq_picks(read_output(ttb).astype('=f8'), z13, bev, [0.0, 0.0], d=d13))
+        over   = eq_table(work, 'bandover', [(2100.0, 1560.0, 700.0), (1500.0, 1560.0, 700.0)])
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={over}', bpicks, out=work / 'eq_x.rsf')
+        check('hypoloc L13 a start over a column with no ground is refused in one line that names the event',
+              p.returncode != 0 and p.stderr.count('\n') == 1
+              and 'event 1 of hypo= starts over a column of ground= with no ground' in p.stderr, p.stderr)
+        ## from across the band the steps of event 1 head over it
+        across = eq_table(work, 'bandacross', [(2100.0, 1560.0, 700.0), (1100.0, 1560.0, 700.0)])
+        out = work / 'eq_band_abs.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={across}', bpicks, out=out)
+        check('hypoloc L13 runs from a start across the band', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(2, 13).astype('=f8')
+            check('hypoloc L13 every value written is finite, and numpy warned of nothing',
+                  bool(np.isfinite(h).all()) and 'RuntimeWarning' not in p.stderr, f'{h} {p.stderr}')
+            check('hypoloc L13 the event that cannot cross stays over ground and is not marked converged; the other is found',
+                  bool(h[1, 0] < 1350.0 and h[1, 8] == 0 and h[0, 8] == 1
+                       and np.linalg.norm(h[0, :3] - np.array(bev[0])) < 0.5),
+                  f'{h[:, [0, 1, 2, 8]]}')
+        for name, val, want in (('that is not a number', 'nan', 'air= must be finite'),
+                                ('above every velocity', '1e9', 'every node of ground= is air: no velocity above air=')):
+            p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={across}', f'air={val}', bpicks,
+                    out=work / 'eq_x.rsf')
+            check(f'hypoloc L13 an air= {name} is refused in one line',
+                  p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
+
     ## L14: fewer picks than unknowns (#87). the picks of event 0 of L3,
     ## all sixteen, then two of them, then three P picks
     rows  = eq_picks(f, zax, events[:1], [0.0])
