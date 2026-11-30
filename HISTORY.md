@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a3d251d` (2026-11-29) release: the first public release is 0.1.0
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
 - `0248693` (2026-11-29) nightly: a night that is not green files an issue
 - `2798cfd` (2026-11-28) datavec: the data vector of the joint inversion, eikonal and tomography phase agreed cell by cell
