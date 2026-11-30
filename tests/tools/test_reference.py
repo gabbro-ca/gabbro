@@ -5804,33 +5804,6 @@ def test_hypoloc(build, work):
                   bool(err.max() < 0.5 and np.abs(h[:, 3] - tau).max() < 1e-4 and (h[:, 8] == 1).all()),
                   f'{err} {h[:, 3]} {h[:, 8]}')
 
-    ## L9: an event that never comes within h= of the surface keeps its
-    ## row to the bit, as the build before the change wrote it. the
-    ## fields are the closed form R / v at the nodes, the air filled as
-    ## sect. 3 item 6, so that no arithmetic of ttfield is in the row;
-    ## the picks are off by up to 5 ms, so that no column is rounding
-    xs  = np.array([(150.0, 150.0), (1850.0, 150.0), (150.0, 1850.0), (1850.0, 1850.0), (1000.0, 100.0), (100.0, 1000.0)])
-    g   = 50.0 * np.arange(41)
-    zg  = np.maximum(zax, 0.0)
-    R   = np.sqrt((g[None, None, :, None] - xs[:, 0, None, None, None]) ** 2
-                  + (g[None, :, None, None] - xs[:, 1, None, None, None]) ** 2 + zg ** 2)
-    fc  = ((R + (zg - zax)) / 3000.0).astype('=f4')             # (station, y, x, depth)
-    ttc = work / 'eq_ttc.rsf'
-    write_input(ttc, fc, [rsf.Axis(41, 50.0, float(zax[0]), 'Depth', 'm'), rsf.Axis(41, 50.0, 0.0, 'x', 'm'),
-                          rsf.Axis(41, 50.0, 0.0, 'y', 'm'), rsf.Axis(len(xs), 1.0, 0.0, None, None)])
-    rows = np.array(eq_picks(fc.astype('=f8'), zax, [(1000.0, 1000.0, 600.0)], [0.05]))
-    rows[:, 3] += 1e-3 * ((7 * np.arange(len(rows))) % 11 - 5)
-    deep = eq_table(work, 'deepstart', [(1120.0, 890.0, 480.0)])
-    out  = work / 'eq_deep.rsf'
-    p = run(build, 'hypoloc', f'ttp={ttc}', 'vpvs=1.75', f'ground={cube}', f'hypo={deep}',
-            eq_table(work, 'deeppicks', rows), out=out)
-    check('hypoloc L9 the deep event runs', p.returncode == 0, p.stderr)
-    if p.returncode == 0:
-        h   = read_output(out).reshape(13)
-        rec = [993.59, 994.3024, 612.5188, 0.047277514, 0.0025026617, 0.0028352533, 12, 4, 1, 0, 0, 612.5188, 612.5188]
-        check('hypoloc L9 the row of an event that stays deeper than h= is the recorded one to the bit',
-              np.array_equal(h, np.array(rec, dtype='=f4')), f'{[str(v) for v in h]}')
-
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)

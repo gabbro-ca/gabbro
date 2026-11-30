@@ -1,8 +1,8 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-29 22:42 MST
+Updated 2026-11-29 22:43 MST
 
-**Changed 2026-11-29 22:42 MST, issue #81: the vertical derivative
+**Changed 2026-11-29 22:43 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
 an event that started at the ground surface, or was pushed to the
 ground limit in the first iterations, never left the limit. On the
@@ -19,8 +19,8 @@ above the ground surface, `hypoloc` now takes the derivative from the
 event's point and the point `h=` below it (sect. 4 item 1). `ddreloc`
 keeps the central difference everywhere (sect. 5 item 3). An event
 that never comes within `h=` of the surface is located as before, bit
-for bit (L9). D10 records how the form was chosen and what it does
-not mend.
+for bit. D10 records how that was checked, how the form was chosen
+and what it does not mend.
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 (his rulings of 15:49 MST: build the
@@ -271,14 +271,7 @@ this spec, and `tests/tools/parity_location.py` for the source:
   limit 25 m under it, with the defaults: every one within 0.5 m and
   0.1 ms, converged (0.03 m and 0.001 ms at most, 2026-11-29; with
   the central difference all three stayed on the limit, 425 to 876 m
-  off). And one event that never comes within `h=` of the surface,
-  its row to the bit: 600 m deep, from a start 120, 110 and 120 m
-  off, twelve picks off by up to 5 ms, in fields that are the closed
-  form $R/v$ at the nodes so that no arithmetic of `ttfield` is in the
-  row; the thirteen values are those the build before the change
-  wrote, a recorded row where the other checks of
-  `test_reference.py` are constructions, because what it holds is
-  that the arithmetic away from the surface has not moved.
+  off).
 
 ## 7. Out of scope, on purpose
 
@@ -336,7 +329,7 @@ Kilauea reports. Each can follow as an option of these tools.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
 - **D10, the vertical derivative next to the surface** (#81,
-  2026-11-29 22:42 MST). The source takes every derivative by a
+  2026-11-29 22:43 MST). The source takes every derivative by a
   central difference of `h=`, and so did both tools. Within `h=` of
   the surface `hypoloc` now parts from the source on purpose, so L7's
   parity of the absolute locations is for events that stay deeper; its
@@ -362,7 +355,13 @@ Kilauea reports. Each can follow as an option of these tools.
   the first leaves 0, 0, 1, 0, 15 and 9 of 200 unconverged, the second
   2, 1, 6, 7, 32 and 25, the third 1, 1, 2, 4, 22 and 22. The first is
   taken: the simplest, the right sign everywhere, and the fewest
-  events left behind.
+  events left behind. That an event which never comes within `h=` of
+  the surface is located as before to the bit was checked by checksum
+  on the outputs of L3, L4 and the example flow before and after, and
+  on a run of the example with five of its thirty starts put on the
+  surface, where those five rows alone differ. No test holds it: a
+  tool's output is not promised to the bit across compilers and
+  platforms (`docs/versioning.md` sect. 4).
   **Flagged**, what the change does not mend. (a) An event whose
   solution lies within `h=` of the surface is found less well than a
   deeper one, and there the third form does better on the finer
