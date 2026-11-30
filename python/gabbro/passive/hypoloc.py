@@ -22,10 +22,11 @@ execs this module. Every event is located at once by weighted
 Gauss-Newton on its P and S travel times in the fields ttfield wrote,
 its origin-time shift free, the weights reweighted by Tukey's biweight
 from the third iteration, each step capped, halved where the misfit
-grows, and kept below the ground. With zstarts= it runs from several
-start depths and keeps per event the converged start of lowest median
-absolute residual; the depths of the starts that fit about as well
-bound a systematic depth error. numpy only.
+grows, and kept below the ground and on the grid of the fields. With
+zstarts= it runs from several start depths and keeps per event the
+converged start of lowest median absolute residual; the depths of the
+starts that fit about as well bound a systematic depth error. numpy
+only.
 '''
 import sys
 
@@ -73,6 +74,39 @@ def loc_par(opt):
     return par
 
 
+def check_starts(model, tab, zs, cat):
+    '''
+    Refuse a start the fields hold no time for, sect. 4 item 8: an x or
+    y off the grid of ttp=, a depth below its last node. A coordinate
+    within the rounding of the float table of a face is on it. A start
+    above the ground is not refused: it is put on the ground limit.
+
+    Args:
+        model (Model): travel times, with the ground top
+        tab   (array): (n_ev, >= 3) hypo=, x, y and depth [m]
+        zs    (list):  the depths of zstarts= [m]
+        cat   (bool):  whether hypo='s own depths are a start
+    '''
+    lo, hi = model.fp.box()
+    eps    = np.spacing(np.abs(np.r_[lo, hi]).astype('=f4')).reshape(2, 3).max(0)
+    for a, name in ((0, 'x'), (1, 'y')):
+        off = (tab[:, a] < lo[a] - eps[a]) | (tab[:, a] > hi[a] + eps[a])
+        if off.any():
+            k = int(np.argmax(off))
+            hc.fail(f'event {k} of hypo= starts off the grid of ttp= in {name}: {tab[k, a]:g} m is not within '
+                    f'{lo[a]:g} to {hi[a]:g} m')
+    zb   = -lo[2]                                           # [m] depth of the last node
+    deep = [z for z in zs if z > zb + eps[2]]
+    if deep:
+        hc.fail(f'zstarts= holds a start off the grid of ttp= in depth: {deep[0]:g} m is below its last node '
+                f'at {zb:g} m')
+    off = tab[:, 2] > zb + eps[2]
+    if cat and off.any():
+        k = int(np.argmax(off))
+        hc.fail(f'event {k} of hypo= starts off the grid of ttp= in depth: {tab[k, 2]:g} m is below its last '
+                f'node at {zb:g} m')
+
+
 def main(argv):
     try:
         opt, pos = cliargs.parse_args(argv, fail=hc.fail, doc=__doc__)
@@ -116,6 +150,7 @@ def main(argv):
             k = int(np.argmax(npk < 4))
             hc.fail(f'event {k} has {npk[k]} pick{"" if npk[k] == 1 else "s"}: every event of hypo= needs four, '
                     'one for each unknown')
+        check_starts(model, tab, zs, cat)
         xy     = tab[:, :2]
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
         res    = hc.locate_multi(model, picks, xy, starts, par, n_ev, tol)

@@ -2533,10 +2533,12 @@ static const gb_param params_hypoloc[] = {
       "surface; must be given", NULL },
     { "hypo",     "string", NULL,
       "the start positions: float, n1 at least 3 (x, y, depth in "
-      "metres), one column per event; must be given", NULL },
+      "metres), one column per event, each on the grid of ttp= or "
+      "above it; must be given", NULL },
     { "zstarts",  "string", "none",
-      "a comma list of start depths in metres; each event keeps the "
-      "converged start of lowest median absolute residual", NULL },
+      "a comma list of start depths in metres, none below the last "
+      "depth node of ttp=; each event keeps the converged start of "
+      "lowest median absolute residual", NULL },
     { "catalog",  "bool",   "true",
       "with zstarts=, also start from hypo='s own depths, the last "
       "start", NULL },
@@ -2564,7 +2566,8 @@ static const gb_param params_hypoloc[] = {
     { "h",        "float",  "50",
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
-      "point would be above the ground surface", NULL },
+      "point would be above the ground surface, and any one "
+      "one-sided where a point would be off the grid", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s", NULL },
@@ -2586,38 +2589,49 @@ static const char desc_hypoloc[] =
     "made from, read for its ground surface (a node is air when its\n"
     "velocity is not finite or at most air=). hypo= holds one column per\n"
     "event, n1 at least 3 (x, y, depth in metres, the cube's frame), the\n"
-    "start of each. Every event is located at once by weighted\n"
-    "Gauss-Newton: the unknowns are the position and an origin-time shift,\n"
-    "the times and their gradients are read from the fields trilinearly,\n"
-    "the gradient by central differences of h= metres (the vertical one\n"
-    "from the event's point and the point h= below it, where the point h=\n"
-    "above it would be above the ground surface), and each pick weighs one\n"
-    "over its uncertainty. From iteration rwfrom= on, the weights are\n"
-    "Tukey's biweight of each pick's weighted residual about its event's\n"
-    "median, with a cutoff of biweight= times the event's normalised median\n"
-    "absolute deviation, floored at madfloor=. A step longer than maxstep=\n"
-    "metres is shortened to it, a step that would raise the weighted misfit\n"
-    "is halved up to five times, and no event rises above the ground less\n"
-    "below= metres. An event has converged when its full step is shorter\n"
-    "than steptol= metres after the reweighting has begun; the run stops at\n"
-    "maxiter= iterations. With zstarts=, a comma list of depths in metres,\n"
-    "the whole location is run from each of those depths at the table's x\n"
-    "and y, and from the table's own depths unless catalog=n; each event\n"
-    "keeps the start whose solution converged with the lowest median\n"
-    "absolute residual of its picks (an unconverged one only when none\n"
-    "converged), and the depths of the starts within tol= seconds of that\n"
-    "residual bound a systematic depth error. Output: float, n1 = 13 (x, y,\n"
-    "depth, origin shift in s, weighted rms residual in s, median absolute\n"
-    "residual in s, picks with weight, iterations, converged 1 or 0, held\n"
-    "at the ground 1 or 0, the start kept counted from 0 in the order of\n"
-    "zstarts= with the table's depths last, the shallowest and the deepest\n"
-    "depth of the near-best starts), one column per event; the header's\n"
-    "hypoloc_columns= names them. Held at the ground is 1 when the solution\n"
-    "written is on the ground limit, the ground surface of its column less\n"
-    "below=, and 0 for an event that the limit held on the way and that\n"
-    "left it. residout= writes each pick's residual at its event's kept\n"
-    "solution. Runs in the python package (numpy only), the fields read as\n"
-    "a memory map; the outputs are named files. Float data only.\n";
+    "start of each. The fields hold no time off their grid, so a start\n"
+    "whose x or y is before the first or past the last node of ttp=, or\n"
+    "whose depth is below its last node, is refused in one line that names\n"
+    "the event and the axis, and so is such a depth of zstarts=; a start\n"
+    "above the ground is put on the ground limit. Every event is located at\n"
+    "once by weighted Gauss-Newton: the unknowns are the position and an\n"
+    "origin-time shift, the times and their gradients are read from the\n"
+    "fields trilinearly, the gradient by central differences of h= metres\n"
+    "(the vertical one from the event's point and the point h= below it,\n"
+    "where the point h= above it would be above the ground surface; any of\n"
+    "the three from the event's point and the point h= from it on the grid,\n"
+    "where the other point would be off the grid of the fields), and each\n"
+    "pick weighs one over its uncertainty. From iteration rwfrom= on, the\n"
+    "weights are Tukey's biweight of each pick's weighted residual about\n"
+    "its event's median, with a cutoff of biweight= times the event's\n"
+    "normalised median absolute deviation, floored at madfloor=. A step\n"
+    "longer than maxstep= metres is shortened to it, a step that would\n"
+    "leave the grid of the fields is shortened to the face it would cross\n"
+    "(an event on a face keeps the part of its step along the face), a step\n"
+    "that would raise the weighted misfit is halved up to five times, and\n"
+    "no event rises above the ground less below= metres. An event has\n"
+    "converged when its full step is shorter than steptol= metres after the\n"
+    "reweighting has begun; the run stops at maxiter= iterations. An event\n"
+    "whose picks put it past a face of the grid is written on the face, not\n"
+    "converged: its full step stays long. With zstarts=, a comma list of\n"
+    "depths in metres, the whole location is run from each of those depths\n"
+    "at the table's x and y, and from the table's own depths unless\n"
+    "catalog=n; each event keeps the start whose solution converged with\n"
+    "the lowest median absolute residual of its picks (an unconverged one\n"
+    "only when none converged), and the depths of the starts within tol=\n"
+    "seconds of that residual bound a systematic depth error. Output:\n"
+    "float, n1 = 13 (x, y, depth, origin shift in s, weighted rms residual\n"
+    "in s, median absolute residual in s, picks with weight, iterations,\n"
+    "converged 1 or 0, held at the ground 1 or 0, the start kept counted\n"
+    "from 0 in the order of zstarts= with the table's depths last, the\n"
+    "shallowest and the deepest depth of the near-best starts), one column\n"
+    "per event; the header's hypoloc_columns= names them. Held at the\n"
+    "ground is 1 when the solution written is on the ground limit, the\n"
+    "ground surface of its column less below=, and 0 for an event that the\n"
+    "limit held on the way and that left it. residout= writes each pick's\n"
+    "residual at its event's kept solution. Runs in the python package\n"
+    "(numpy only), the fields read as a memory map; the outputs are named\n"
+    "files. Float data only.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",

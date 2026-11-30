@@ -70,6 +70,12 @@ class Field:
         iz = np.floor(fz).astype(int)
         return ix, iy, iz, fx - ix, fy - iy, fz - iz
 
+    def box(self):
+        '''the first and the last node of each axis [m], as (x, y, elevation)'''
+        lo = np.array([self.x0, self.y0, self.z0 - (self.nz - 1) * self.dz])
+        hi = np.array([self.x0 + (self.nx - 1) * self.dx, self.y0 + (self.ny - 1) * self.dy, self.z0])
+        return lo, hi
+
     def time(self, ista, x, y, z):
         '''
         Times at points for the stations ista.
@@ -95,7 +101,8 @@ class Field:
         times and their gradient [s/m] by central differences of step h on
         the interpolant; given the ground top zt, the vertical one is the
         backward difference from the point where its upper point would be
-        above zt
+        above zt, and a difference with a point off the grid is taken
+        from the point itself and the point h from it on the grid
         '''
         t  = self.time(ista, x, y, z)
         gx = (self.time(ista, x + h, y, z) - self.time(ista, x - h, y, z)) / (2 * h)
@@ -104,6 +111,16 @@ class Field:
         if zt is not None:
             up = z + h > zt
             gz[up] = (t[up] - self.time(ista[up], x[up], y[up], z[up] - h)) / h
+            lo, hi = self.box()
+            q      = [x, y, z]
+            for a, g in ((0, gx), (1, gy), (2, gz)):
+                for s, e in ((-1.0, q[a] + h > hi[a]), (1.0, q[a] - h < lo[a])):
+                    if a == 2:
+                        e = e & ~up
+                    if e.any():
+                        d    = [c[e] for c in q]
+                        d[a] = d[a] + s * h
+                        g[e] = s * (self.time(ista[e], *d) - t[e]) / h
         return t, gx, gy, gz
 
 
@@ -134,7 +151,9 @@ class Model:
     Travel times of one velocity model: P from its field, S from its own
     field or vpvs times the P field. onesided, off until the caller sets
     it, takes the vertical derivative from points in the ground where the
-    central difference would reach above the ground top (sect. 4 item 1).
+    central difference would reach above the ground top, and any
+    derivative from points on the grid where it would reach past a face
+    (sect. 4 item 1).
     '''
 
     def __init__(self, fp, fs=None, ratio=None, top=None, h=50.0):
@@ -266,12 +285,39 @@ def misfit(resid, iev, n_ev):
 
 ## ---- absolute locations, sect. 4 ----------------------------------------
 
+def edge_cut(lo, hi, pos, dm):
+    '''
+    The share of each step that stays in the box lo to hi, the step
+    shortened along its direction. An event already on a face loses the
+    part of its step across that face, in dm, and keeps the rest.
+
+    Args:
+        lo, hi (array): (3,) the box [m]
+        pos    (array): (n_ev, 3) positions [m], inside the box
+        dm     (array): (n_ev, 4) steps, the first three [m]; changed in place
+
+    Returns:
+        array: (n_ev,) the share of each step to take, 0 to 1
+    '''
+    fr = np.ones(len(pos))
+    for a in range(3):
+        d    = dm[:, a]
+        room = np.where(d > 0, hi[a] - pos[:, a], pos[:, a] - lo[a])
+        out  = np.abs(d) > room
+        fa   = np.where(out, np.clip(room / np.where(out, np.abs(d), 1.0), 0.0, 1.0), 1.0)
+        on   = out & (fa < 1e-6)
+        dm[on, a] = 0.0
+        fa[on]    = 1.0
+        fr = np.minimum(fr, fa)
+    return fr
+
+
 def locate_abs(model, picks, x0, par, n_ev):
     '''
     Absolute locations of all events at once: weighted Gauss-Newton on
     P and S times, the origin-time shift free, biweight reweighting
     from iteration rw_from, a step cap, step halving where the misfit
-    grows, and the ground rule.
+    grows, and the ground rule. No event leaves the grid of the fields.
 
     Args:
         model (Model): travel times
@@ -295,6 +341,8 @@ def locate_abs(model, picks, x0, par, n_ev):
     zt0 = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
     hi0 = pos[:, 2] > zt0
     pos[hi0, 2] = zt0[hi0]
+    blo, bhi = model.fp.box()
+    np.clip(pos, blo, bhi, out=pos)
     rw   = np.ones(len(iev))
     n_it = np.zeros(n_ev, int)
     mad_floor = par['mad_floor']
@@ -327,6 +375,8 @@ def locate_abs(model, picks, x0, par, n_ev):
         cap = np.where(step > par['max_step_m'], par['max_step_m'] / np.maximum(step, 1e-12), 1.0)
         dm *= cap[:, None]
         dm[~active] = 0.0
+        ## the step is shortened along its direction where it would leave the grid of the fields
+        dm *= edge_cut(blo, bhi, pos, dm)[:, None]
         ## the step is shortened along its direction where it would cross the ground limit
         zl = model.z_top(pos[:, 0] + dm[:, 0], pos[:, 1] + dm[:, 1]) - par['below_m']
         up = (pos[:, 2] + dm[:, 2] > zl) & (dm[:, 2] > 0)
@@ -349,6 +399,7 @@ def locate_abs(model, picks, x0, par, n_ev):
         step = np.linalg.norm(dm[:, :3], axis=1)
         pos += dm[:, :3]
         tau += dm[:, 3]
+        np.clip(pos, blo, bhi, out=pos)
         zt = model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
         hi = pos[:, 2] > zt
         pos[hi, 2] = zt[hi]

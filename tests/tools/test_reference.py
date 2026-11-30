@@ -5918,6 +5918,54 @@ def test_hypoloc(build, work):
         p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', *args, out=work / 'eq_x.rsf')
         return p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr
 
+    ## L12: the faces of the grid (#84). x and y end at 2000 m and the
+    ## depth at 1900 m: a start past them is refused and named
+    for name, row, axis in (('past the last x node',      (2090.0, 1000.0,  600.0), 'x'),
+                            ('before the first y node',   (1000.0,  -60.0,  600.0), 'y'),
+                            ('below the last depth node', (1000.0, 1000.0, 1990.0), 'depth')):
+        off = eq_table(work, 'offstart', np.r_[start[:1], [row], start[2:]])
+        ok, said = refused([f'hypo={off}', picks], f'event 1 of hypo= starts off the grid of ttp= in {axis}')
+        check(f'hypoloc L12 a start {name} is refused in one line that names the event and the axis', ok, said)
+    ok, said = refused([f'hypo={hypo}', 'zstarts=200,2500', picks],
+                       'zstarts= holds a start off the grid of ttp= in depth: 2500 m')
+    check('hypoloc L12 a depth of zstarts= below the last depth node is refused in one line', ok, said)
+    ## events on a face, on the bottom, on a corner, and one node from
+    ## each face: the differences reach past the grid, the picks are exact
+    edge   = [(2000.0, 1000.0, 600.0), (1000.0, 1000.0, 1900.0), (0.0, 0.0, 1900.0),
+              (1950.0, 1000.0, 600.0), (1000.0, 1000.0, 1850.0)]
+    inside = [(1850.0, 1100.0, 700.0), (1100.0, 1100.0, 1750.0), (150.0, 150.0, 1750.0),
+              (1800.0, 1100.0, 700.0), (1100.0, 1100.0, 1700.0)]
+    epicks = eq_table(work, 'edgepicks', eq_picks(f, zax, edge, [0.0] * len(edge)))
+    out = work / 'eq_edge.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "edgestart", inside)}',
+            epicks, out=out)
+    check('hypoloc L12 runs for events on the faces of the grid', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(edge), 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(edge), axis=1)
+        check('hypoloc L12 an event on a face, the bottom or a corner of the grid is found within 0.5 m, converged',
+              bool(err.max() < 0.5 and (h[:, 8] == 1).all()), f'{err} {h[:, 8]}')
+        check('hypoloc L12 no event ends off the grid',
+              bool((h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all() and (h[:, 2] <= 1900).all()), f'{h[:, :3]}')
+    ## an event 100 m past the x face, its picks read from the fields of
+    ## a cube four nodes wider: it is held on the face and has not converged
+    wide, _ = eq_cube(work, 'wide', lambda h: 3000.0 + 0.0 * h, n2=45)
+    ttw = work / 'eq_ttw.rsf'
+    p = run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', wide, out=ttw)
+    check('hypoloc L12 the fields of the wider cube run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        past   = [(2100.0, 1000.0, 600.0), (1000.0, 1000.0, 600.0)]
+        ppicks = eq_table(work, 'pastpicks', eq_picks(read_output(ttw).astype('=f8'), zax, past, [0.0, 0.0]))
+        pstart = eq_table(work, 'paststart', [(1900.0, 1100.0, 700.0), (1100.0, 900.0, 700.0)])
+        out = work / 'eq_past.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={pstart}', ppicks, out=out)
+        check('hypoloc L12 runs for an event past the face', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(2, 13).astype('=f8')
+            check('hypoloc L12 an event whose picks put it past a face stays on the face and is not marked converged',
+                  bool(h[0, 0] == 2000.0 and h[0, 8] == 0 and h[1, 8] == 1 and '; converged 1,' in p.stderr),
+                  f'{h[:, [0, 1, 2, 8]]} {p.stderr}')
+
     ## L14: fewer picks than unknowns (#87). the picks of event 0 of L3,
     ## all sixteen, then two of them, then three P picks
     rows  = eq_picks(f, zax, events[:1], [0.0])
