@@ -145,6 +145,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `57f7323` (2026-11-30) authorship: three acknowledged, a third author, and no offer for work not done
 - `6daed9e` (2026-11-30) release: the v0.1.0 entry, and its date in CITATION.cff
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
 - `a3d251d` (2026-11-29) release: the first public release is 0.1.0
