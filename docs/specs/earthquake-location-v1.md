@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-29 22:43 MST
+Updated 2026-11-30 11:32 MST
 
 **Changed 2026-11-29 22:43 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
@@ -21,6 +21,68 @@ keeps the central difference everywhere (sect. 5 item 3). An event
 that never comes within `h=` of the surface is located as before, bit
 for bit. D10 records how that was checked, how the form was chosen
 and what it does not mend.
+
+**Changed 2026-11-29 22:43 MST, issue #83: on cells that are not cubic
+the start looks past the neighbour along a finer axis.** The start
+froze a node next to the level at the distance built from the
+crossings between it and its six neighbours alone. With unequal
+spacings the crossing along a finer axis lies more than one of its
+spacings away and went unseen, the distance came from the coarser
+axes alone, too long by up to the largest spacing, and a frozen node
+is never updated. On the constant model of L1, cutting the depth
+spacing from 50 m to 10 m raised the largest error over L1's region
+from 4.54 ms to 8.34 ms and the mean from +1.10 to +3.53 ms. Now a
+finer axis is walked to the first change of sign and the crossing
+placed linearly in the cell that brackets it (sect. 3 item 5). Those
+cells give 1.57 ms, mean +0.49; cells of (50, 10, 50) m give 4.44 ms
+where they gave 8.34; L1's gradient gives 2.48 and 2.74 ms on the two
+where it gave 10.31 and 10.66; and (20, 100, 100) m give 9.39 ms where
+they gave 19.58, against 11.08 ms on cubic cells of 100 m. An axis of
+the largest spacing still looks one node, so on cubic cells nothing
+is walked and the field is the same to the bit: checked on the inputs
+of L1 to L6 and L10, of the tool's example and smoke check, and of
+`examples/earthquake_location`. Walking each axis no further than the
+largest spacing, the reach the coarsest axis has, was tried first and
+not taken: it gave 2.44 ms on the (10, 50, 50) m cells but 12.67 ms
+on (20, 100, 100) m, past the cubic 11.08, since it is the cubic
+rule sampled more densely. What is still missed is a crossing past
+the neighbour on the coarsest axis, as on cubic cells: (100, 20, 100)
+m give 11.48 ms against that 11.08, and on two levels with the
+default box (20, 100, 100) m give 6.07 ms against 4.23. L11 (sect. 6)
+is the test.
+
+**Changed 2026-11-29 22:34 MST, issue #80: ground above the
+near-field box no longer starts a false level.** With two levels,
+$t_c$ came from the box's sides and bottom alone and every coarse node
+outside the box held $\phi = 1$. Where the isochron reached ground
+above the box's top, a node inside the level had a node above it
+without a time, the change of sign between the two was taken for the
+level, and all the ground above started from $t_c$: a station 150 m
+deep in 3000 m/s read 0.1649 s at the node 150 m above it, where
+$R/v$ is 0.0500 s, and a surface station 150 m from a wall 300 m high
+was up to 64.3 ms late on the plateau. Now the first coarse layer
+above the box's top holds the box's time continued up to it, and
+$t_c$ comes no later than the earliest of those times (sect. 3 item
+4). The buried station reads 0.0496 s at that node and every node of
+its cube is within 4.0 ms; the plateau is within 8.6 ms with the
+default box, and within 5.8 ms with `boxup=40` as before. The level
+is then smaller than the box allows at its sides, so the box holds
+less of the near field; a box that reaches the air above the ground
+the level meets (`boxup=`) keeps all of it. Where no ground node of
+that layer lies over ground inside the box, which is every case with
+nothing but air above the box, the rule is the old one and the field
+is the same to the bit: checked on the inputs of L1 to L6, of the
+tool's example and smoke check, and of `examples/earthquake_location`.
+It is also the same where such nodes exist but the old level reached
+neither them nor a node under them (five of the sixteen stations of
+`examples/earthquake_location` with `fine=10`). The plainer change,
+to count the box's top face with its sides and bottom, was tried and
+not taken: it moves the level wherever the top face holds ground, a
+false level or not (of those sixteen stations, five whose field
+already equalled that of a box holding the hill, `boxup=60`, moved by
+up to 20.7 ms), and it left the node above the buried station 9.8 ms
+late, since the node above the level still had no time. L10 (sect. 6)
+is the test.
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 (his rulings of 15:49 MST: build the
@@ -114,6 +176,16 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    $\phi = 1$ elsewhere. The march gives the time $T$ from the zero
    level of $\phi$; the field is $T + t_c$, and $t_\mathrm{in}$ where
    $t_\mathrm{in} < t_c$.
+
+   **Noted 2026-11-29 22:46 MST, issue #82: this start is a limit, and it
+   stays.** The straight ray takes no account of what lies between
+   the station and a node within $r_0$. It crosses air, since item 2
+   gives the air the ground's slowness, and it averages a sharp
+   change of velocity where the wave would refract. D11 has the
+   numbers (a node behind a wall 17.5 ms earlier than any path in the
+   ground; 30.1 ms between two fields on one path under a slow layer)
+   and what to do where relief or such a change lies within $r_0$ of
+   a station: a smaller `r0=`, or the two levels of item 4.
 4. **Two levels** (`fine=` $h_f > 0$). A box about the station,
    $x_i = p_x + (-b h_f + i\,h_f)$ for $i \le 2b$ with $b$ = `boxh=`,
    the same in y, and depths from $p_z$ less `boxup=` fine spacings
@@ -123,18 +195,36 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    from `r0f=` and the box's own column. The coarse level is
    $\phi = \tilde t - t_c$ at the coarse ground nodes inside the box
    less $h_f$ on every side, $\tilde t$ the box's time read
-   trilinearly (an unreached node of the box read as its latest time),
-   $t_c$ = `frac=` times the earliest box time on its sides and
-   bottom; the field is the coarse march plus $t_c$, and
-   $\phi + t_c$ where $\phi < 0$.
+   trilinearly (an unreached node of the box read as its latest time).
+   Where ground lies above the box, one coarse layer joins them, the
+   deepest at or above the box's top less $h_f$: each of its ground
+   nodes inside the box's sides less $h_f$ and directly over one of
+   those nodes takes $\tilde t_a$, the box's time read at the node,
+   or read at the top face under it plus its height above that face
+   at its own slowness, and $\phi = \tilde t_a - t_c$.
+   $t_c$ is `frac=` times the earliest box time on its sides and
+   bottom, or the earliest $\tilde t_a$ if that is earlier, so that
+   no node inside the level has ground above it without a time (#80).
+   The field is the coarse march plus $t_c$, and $\phi + t_c$ where
+   $\phi < 0$.
 5. **The march.** Fast marching (Sethian 1996) with `order=2`'s
    second-order upwind stencil (Sethian 1999), the axes visited
    depth, y, x. The start freezes every node next to a sign change of
    $\phi$ at the distance $1/\sqrt{\sum_k \delta_k^{-2}}$, with
-   $\delta_k = h_k \phi_i/(\phi_i - \phi_n)$ the nearest crossing on
-   axis $k$, divided by the node's speed, and a node where $\phi = 0$
-   at zero. Both sides of the level are marched in one heap with
-   unsigned times. Along an axis, the earlier frozen neighbour $n$
+   $\delta_k$ the nearest crossing on axis $k$, divided by the node's
+   speed, and a node where $\phi = 0$ at zero. A crossing is counted
+   between the node and a neighbour of the other sign,
+   $\delta_k = h_k \phi_i/(\phi_i - \phi_n)$. On an axis whose
+   spacing is less than the largest of the three, a node that is
+   being frozen is also walked from, each way, to the first node $m$
+   steps along whose sign is the other, the crossing placed linearly
+   in the cell that brackets it,
+   $\delta_k = h_k (m - 1) + h_k \phi_{m-1}/(\phi_{m-1} - \phi_m)$;
+   a walk ends without a crossing at the grid's edge or at air, and
+   on cubic cells no axis is walked (#83). An axis without a crossing
+   is left out of the sum. Both sides of the level are marched in one
+   heap with unsigned times. Along an axis, the earlier frozen
+   neighbour $n$
    gives the first-order term; the node two steps beyond it gives the
    second-order one when it is frozen and no later than $n$ (its time
    negated when it lies across the level from $n$ or from the node);
@@ -272,6 +362,19 @@ this spec, and `tests/tools/parity_location.py` for the source:
   0.1 ms, converged (0.03 m and 0.001 ms at most, 2026-11-29; with
   the central difference all three stayed on the limit, 425 to 876 m
   off).
+- **L10, ground above the box** (#80, 2026-11-29): a station 150 m
+  deep in a cube of 3000 m/s that is all ground, 41 nodes of 50 m a
+  side, two levels with the default box, whose top lies 50 m under
+  the cube's: every node within 5 ms of $R/v$. It is 3.98 ms at most,
+  and 0.0496 s at the node 150 m above the station; before the change
+  114.93 ms and 0.1649 s.
+- **L11, cells that are not cubic** (#83, 2026-11-29): the constant
+  model of L1 with its depth spacing, then its x spacing, at 10 m and
+  the other two at 50 m, on one level and on two with the default
+  box: the times at L1's 200 points within 5 ms and 2 per cent of
+  $R/v$. They are 1.30 and 1.76 ms at most with the depth refined,
+  3.76 and 2.08 ms with x; before the change 8.07, 7.87, 8.13 and
+  7.02 ms.
 
 ## 7. Out of scope, on purpose
 
@@ -388,6 +491,32 @@ Kilauea reports. Each can follow as an option of these tools.
   with one start moved to the surface (the starts' mean depth 490 m,
   the truth's 620 m), the one-sided rule ended 159 to 216 m off and
   the central difference 51 to 67 m off.
+- **D11, the straight-ray start is a limit, and stays** (#82). The
+  maintainer's ruling: "state it as a limit, with suggestions. The
+  start is not changed." Sect. 3 item 3 gives every ground node
+  within $r_0 + 2d$ the straight-ray time over the slowness of item
+  2, whose air holds the ground's value, so near a station the field
+  takes no account of the air, or of a sharp change of velocity,
+  between the station and the node. Measured 2026-11-29 on cubes of
+  50 m nodes. (1) Relief: a station on a floor 150 m from the foot of
+  a wall 300 m high, in 3000 m/s, reads 0.1202 s at the lip of the
+  wall, the time of the 360.6 m line across the air, where no path in
+  the ground takes less than 0.1377 s and the path round the foot of
+  the wall takes 0.1514 s; 288 of the 7380 nodes of the plateau are
+  more than 2 ms earlier than any path in the ground. (2) A sharp
+  change of velocity: with 500 m/s on the two shallowest node rows
+  over 3000 m/s, the field of a surface station reads 1.2912 s at a
+  point 1500 m deep and 3 km away, and the field of that point reads
+  1.2611 s at the station, 30.1 ms apart on one path. The manual
+  (`tools/ttfield/tool.toml`) says so and suggests, where relief or
+  such a change lies within $r_0$ of a station: a smaller `r0=`
+  (`r0=2` brings (2) to 2.7 ms; `r0=3` leaves no node of the plateau
+  early in (1), and the lip at 0.1667 s, late by the coarse march's
+  own error at a wall), or the two levels of `fine=` (in (1) the lip
+  reads 0.1511 s with the default box and 0.1505 s with `boxup=40`,
+  and the plateau is within 8.6 and 5.8 ms of the path round the
+  foot; (2) becomes 1.7 ms). The box has its own straight-ray start,
+  `r0f=` fine spacings. The default of `r0=` stays D7's.
 
 ## 9. Provenance
 

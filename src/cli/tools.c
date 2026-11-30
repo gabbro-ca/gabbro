@@ -5724,7 +5724,8 @@ static const gb_param params_ttfield[] = {
     { "r0",       "float",  "10",
       "the radius of the straight-ray start in node spacings, "
       "raised to the station's height above its ground plus a "
-      "spacing; one level only", NULL },
+      "spacing; one level only; give less where relief or a sharp "
+      "change of velocity lies that close to a station", NULL },
     { "fine",     "float",  "0",
       "the near-field box's spacing in metres; 0 starts on the cube "
       "alone", NULL },
@@ -5732,7 +5733,8 @@ static const gb_param params_ttfield[] = {
       "with fine=, the box's half width in fine spacings", NULL },
     { "boxup",    "int",    "10",
       "with fine=, the box's extent above the station in fine "
-      "spacings", NULL },
+      "spacings; ground above the box brings the coarse march's "
+      "start in, so let it reach the air", NULL },
     { "boxdown",  "int",    "60",
       "with fine=, the box's extent below the station in fine "
       "spacings", NULL },
@@ -5783,7 +5785,28 @@ static const char desc_ttfield[] =
     "where the interpolated indicator is at least one half) and is solved\n"
     "from a start of r0f= fine spacings; the coarse march then starts from\n"
     "the box's isochron at frac= of the earliest time on its sides and\n"
-    "bottom, the coarse nodes inside it keeping the box's times. Air nodes\n"
+    "bottom, the coarse nodes inside it keeping the box's times. Where\n"
+    "ground lies above the box (a buried station, relief higher than\n"
+    "boxup= fine spacings above the station), the isochron is taken\n"
+    "earlier if it must be, so that it ends under the first coarse nodes\n"
+    "above the box's top; the box then holds less of the near field, and a\n"
+    "boxup= that reaches the air holds all of it. The straight-ray start\n"
+    "is the tool's limit near a station: within r0 of it a node's time is\n"
+    "that of the straight line from the station, whatever lies between. A\n"
+    "node behind a wall of air gets the time across the air: on a 50 m\n"
+    "cube of 3000 m/s, a station 150 m from the foot of a wall 300 m high\n"
+    "reads 0.1202 s at the lip of the wall, where no path in the ground\n"
+    "takes less than 0.1377 s. A sharp change of velocity is averaged\n"
+    "along the line where the wave would refract: with 500 m/s on the two\n"
+    "shallowest node rows over 3000 m/s, the field of a surface station\n"
+    "read at a point 1500 m deep and 3 km away is 30.1 ms later than the\n"
+    "field of that point read at the station. Where there is relief, or a\n"
+    "sharp change of velocity, within r0 of a station, give a smaller r0=\n"
+    "(r0=2 brings the 30.1 ms to 2.7 ms; r0=3 leaves no node behind the\n"
+    "wall early, and the lip reads 0.1667 s, late by the coarse march's\n"
+    "own error at a wall), or start on two levels with fine= (the lip\n"
+    "reads 0.1511 s with the default box, where the path round the foot of\n"
+    "the wall takes 0.1514 s, and the 30.1 ms become 1.7 ms). Air nodes\n"
     "above the ground take the time of the ground node below plus their\n"
     "height at its slowness, so that the field interpolates smoothly up to\n"
     "the surface; a node without a time otherwise (a column with no ground,\n"

@@ -103,8 +103,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `91acdbd` (2026-11-29) ttfield: its tests are L10 and L11 and its limit is D11
+- `0c69bfb` (2026-11-29) ttfield: the straight-ray start stated as a limit, with what to do
+- `3736f6a` (2026-11-29) ttfield: the start looks past the neighbour along a finer axis
 - `c6b5840` (2026-11-29) hypoloc: L9 keeps the planted events and drops the recorded row
 - `14c4713` (2026-11-29) hypoloc: the one-sided vertical derivative is hypoloc's alone, ddreloc keeps the central difference
+- `d99e6c5` (2026-11-29) ttfield: ground above the near-field box starts no false level
 - `8c54bde` (2026-11-29) hypoloc: next to the ground surface the vertical derivative is taken from points in the ground
 - `5ed7740` (2026-11-29) ttfield, hypoloc, ddreloc: refusals that name the cause, and every node without a time counted
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions

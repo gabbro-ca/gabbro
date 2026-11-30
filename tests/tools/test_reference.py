@@ -5603,7 +5603,8 @@ def test_backproject(build, work):
 ## against the exact times of a constant and a linear-gradient medium
 ## under masked air, step= against window, exact recovery of planted
 ## hypocentres from start offsets, the several starts, the double
-## difference's separations, and the refusals.
+## difference's separations, and the refusals; L10, ground above the
+## near-field box, and L11, cells that are not cubic.
 
 def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
     """a cube of nair air nodes over a flat ground at depth 0, the
@@ -5729,6 +5730,59 @@ def test_ttfield(build, work):
     check('ttfield stderr counts the nodes of the columns with no ground',
           p.returncode == 0 and f'; {21 * 41 * 41} nodes off the reach of the march given the largest time' in p.stderr,
           p.stderr)
+
+    ## L10: ground above the near-field box (issue 80): a station 150 m
+    ## deep in a cube that is all ground, so the default box's top lies
+    ## 50 m under the cube's; every node against R / v
+    vb   = 3000.0
+    bur  = (1000.0, 1000.0, 150.0)
+    bcub, bz = eq_cube(work, 'buried', lambda h: vb + 0.0 * h, nair=0)
+    bsta = eq_table(work, 'stabur', [bur])
+    bout = work / 'eq_tt_buried.rsf'
+    p = run(build, 'ttfield', f'stations={bsta}', 'fine=10', bcub, out=bout)
+    check('ttfield L10 a buried station on two levels runs', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        f  = read_output(bout)[0]                           # (y, x, depth)
+        gx = 50.0 * np.arange(41)
+        yg, xg, zg = np.meshgrid(gx, gx, bz, indexing='ij')
+        te = np.sqrt((xg - bur[0]) ** 2 + (yg - bur[1]) ** 2 + (zg - bur[2]) ** 2) / vb
+        err = np.abs(f - te)
+        check('ttfield L10 ground above the box of a buried station: every node within 5 ms of the exact',
+              bool(err.max() <= 5e-3),
+              f'max {err.max() * 1e3:.2f} ms; {f[20, 20, 0]:.4f} s at the node 150 m above the station, exact {te[20, 20, 0]:.4f}')
+
+    ## L11: cells that are not cubic (issue 83): the constant cube of L1
+    ## with its depth axis, then its x axis, at 10 m, and the times at
+    ## L1's points against R / v, on one level and on two
+    csta = eq_table(work, 'stanc', [src])
+    for lab, dd in (('depth', (10.0, 50.0, 50.0)), ('x', (50.0, 10.0, 50.0))):
+        nn   = [int(round(2000.0 / h)) + 1 for h in dd]
+        zn   = -2 * dd[0] + dd[0] * np.arange(nn[0])
+        ccub = work / f'eq_nc_{lab}.rsf'
+        write_input(ccub, np.broadcast_to(np.where(zn >= 0, 3000.0, 0.0), (nn[2], nn[1], nn[0])).astype('=f4'),
+                    [rsf.Axis(nn[0], dd[0], float(zn[0]), 'Depth', 'm'), rsf.Axis(nn[1], dd[1], 0.0, 'x', 'm'),
+                     rsf.Axis(nn[2], dd[2], 0.0, 'y', 'm')])
+        for lev, extra in (('one level', []), ('two levels', ['fine=10'])):
+            cout = work / f'eq_tt_nc_{lab}.rsf'
+            p = run(build, 'ttfield', f'stations={csta}', *extra, ccub, out=cout)
+            check(f'ttfield L11 cells finer in {lab}, {lev}, runs', p.returncode == 0, p.stderr)
+            if p.returncode != 0:
+                continue
+            f  = read_output(cout)[0]                       # (y, x, depth)
+            fz, fx, fy = (pts[:, 2] - zn[0]) / dd[0], pts[:, 0] / dd[1], pts[:, 1] / dd[2]
+            iz, ix, iy = np.floor(fz).astype(int), np.floor(fx).astype(int), np.floor(fy).astype(int)
+            az_, ax_, ay_ = fz - iz, fx - ix, fy - iy
+            t = 0.0
+            for a in (0, 1):
+                for b in (0, 1):
+                    for c in (0, 1):
+                        t = t + ((az_ if a else 1 - az_) * (ay_ if b else 1 - ay_) * (ax_ if c else 1 - ax_)
+                                 * f[iy + b, ix + c, iz + a])
+            te  = np.sqrt((pts[:, 0] - src[0]) ** 2 + (pts[:, 1] - src[1]) ** 2 + pts[:, 2] ** 2) / 3000.0
+            err = np.abs(t - te)
+            check(f'ttfield L11 cells finer in {lab}, {lev}: every time within 5 ms and 2 per cent of the exact',
+                  bool(err.max() <= 5e-3 and (err / te).max() <= 2e-2),
+                  f'max {err.max() * 1e3:.2f} ms, {100 * (err / te).max():.3f} per cent')
 
 
 def eq_located_setup(build, work):
