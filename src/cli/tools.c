@@ -2912,6 +2912,14 @@ static const gb_param params_jointvs[] = {
     { "ckpt",      "string", NULL,
       "a directory for every rung's model (ln Vs and ln Vp/Vs per "
       "cell), written as each rung ends", NULL },
+    { "polish",    "int",    "0",
+      "the pick carried on at its weights for up to this many more "
+      "iterations, tolcost= off (0: none; the ladder only)", NULL },
+    { "init",      "string", NULL,
+      "the model to start from, at betalat= and betaver=: a rung of "
+      "ckpt=, or a run's Vs cube (with initk=)", NULL },
+    { "initk",     "string", NULL,
+      "init= a Vs cube: its Vp/Vs cube, the same axes", NULL },
 };
 static const char desc_jointvs[] =
     "The joint shear-velocity inversion of the 2023 Kilauea summit array\n"
@@ -2956,6 +2964,12 @@ static const char desc_jointvs[] =
     "smoothest rung within disctol= of the best rms, a pick at an end of\n"
     "the ladder keeping the incoming weight (flat=keep) or taking the\n"
     "L-curve corner. companion=y also inverts at the pick over compdiv=.\n"
+    "polish= carries the pick on at its weights for up to that many more\n"
+    "iterations with tolcost= off, until the cost stops falling (the pick\n"
+    "iterated to convergence, spec D6). init= starts from a model in place\n"
+    "of the start column, at betalat= and betaver=: a rung of ckpt= (n1 =\n"
+    "2 layers, n2 = the cells, in their order), or a run's Vs cube with\n"
+    "its Vp/Vs cube initk=.\n"
     "\n"
     "Output: Vs in m/s on (layer, x, y), zero where no cell carries data;\n"
     "topout= the layer tops' elevation; kappaout= Vp/Vs; sdout= and sdkout=\n"
@@ -2964,13 +2978,15 @@ static const char desc_jointvs[] =
     "block-Jacobi one, biased low; sensout= and senskout= the column norm\n"
     "of the weighted Jacobian (floor 1/sensanom=); predout= the prediction\n"
     "and residual of every row; ladderout= the rungs; ckpt= a directory of\n"
-    "rung models. The header carries the weights, the rms and whether the\n"
-    "pick was selected; stderr the counts, every iteration, rung and pick,\n"
+    "rung models. The header carries the weights, the rms (and the rms of\n"
+    "each data type), the objective, whether the pick was selected, and\n"
+    "the polish or init= that made the model; stderr the counts, every iteration, rung and pick,\n"
     "and the H/V gate. Runs in the python package (numpy only), the cells\n"
     "spread over the task's cpus with the same result at any count. Float\n"
     "data only.\n";
 static const char *const usage_jointvs[] = {
-    "" GB_CLI_PREFIX "jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] table.rsf vs.rsf",
+    "" GB_CLI_PREFIX "jointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf",
+    "" GB_CLI_PREFIX "jointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf",
     "" GB_CLI_PREFIX "jointvs start=start.rsf zsurf=1090 table.rsf column.rsf",
 };
 static const gb_input inputs_jointvs[] = {

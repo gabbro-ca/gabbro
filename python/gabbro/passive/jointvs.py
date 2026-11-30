@@ -85,6 +85,7 @@ PAR = {
     'n_half'       : 6,          # halvings of the step
     'n_lm'         : 3,          # Levenberg-Marquardt retries
     'niter'        : 12,         # Gauss-Newton iterations per rung
+    'n_polish'     : 0,          # the pick continued at its weights up to this many iterations, tol_cost off (0: none)
     'tol_step'     : 1e-3,       # stop when the largest step is below this
     'tol_rms'      : 0.0,        # stop when the rms moves by less than this fraction (0: off)
     'tol_cost'     : 0.002,      # stop when the objective falls by less than this fraction with an uncapped step (0: off)
@@ -1052,7 +1053,7 @@ def start_model(cells, vs0, par):
     return np.tile(np.r_[np.log(vs0), np.full(nl, np.log(par['kappa0']))], (len(cells), 1))
 
 
-def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=False):
+def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=False, m_init=None):
     '''
     the inversion: the operators, the ladder (or one fixed pair), the
     companion, the block-Jacobi posterior and the sensitivity.
@@ -1066,6 +1067,8 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
         fixed (tuple): (beta_lat, beta_ver) in place of the ladder
         ckpt  (str)  : a directory for the rung models, or None
         companion (bool): also the run at the pick over companion_div
+        m_init (array): a model (nc, 2 nl) to start from in place of the
+                        start column (init=), or None
 
     Returns:
         dict: run, lad, comp (or None), post, sens, m0, ops, cells, adata
@@ -1074,7 +1077,7 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
     nl     = len(cells[0]['th'])
     if len(vs0) != nl:
         fail(f'the start column has {len(vs0)} layers; the parametrization has {nl}')
-    m0     = start_model(cells, vs0, par)
+    m0     = start_model(cells, vs0, par) if m_init is None else np.asarray(m_init, float)
     single = len(cells) == 1 and cells[0]['id'] == -1
     adata  = None if single else select(data, data['cell'] == -1)
     na     = 0 if adata is None else len(adata['f'])
@@ -1092,6 +1095,16 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
         else:
             lad = ladder(cells, ops, par, m0, pool, ckpt)
             run = lad['runs'][lad['pick']]
+            if par['n_polish'] > 0:
+                ## the pick iterated at its weights until the cost stops falling (D6)
+                pick = run
+                run  = gauss_newton(cells, ops, dict(par, niter=par['n_polish'], tol_cost=0.0), pick['m'],
+                                    pick['beta_lat'], pick['beta_ver'], pool)
+                run['polished'] = pick
+                if par['verbose']:
+                    say('polish of the pick %g/%g: %d iterations, cost %.1f to %.1f, rms %.4f to %.4f'
+                        % (run['beta_lat'], run['beta_ver'], run['n_iter'], pick['hist'][-1], run['hist'][-1],
+                           pick['rms'], run['rms']))
         comp = None
         if companion and lad is not None:
             cb = lad['companion']
@@ -1107,6 +1120,44 @@ def invert(data, cells, par, vs0, nproc=1, fixed=None, ckpt=None, companion=Fals
         pool.close()
     post = posterior(run, ops, par, 0)
     return dict(run=run, lad=lad, comp=comp, post=post, sens=sensitivity(run), m0=m0, ops=ops, cells=cells, adata=adata)
+
+
+def read_init(opt, cells, clist):
+    """
+    the model init= names, (nc, 2 nl) of ln Vs and ln(Vp/Vs): a rung of
+    ckpt= (n1 = 2 nl, n2 = the cells, in their order), or a Vs cube of a
+    run (layer, x, y; m/s) with its Vp/Vs cube initk=.
+    """
+    nc, nl = len(cells), len(cells[0]['th'])
+    f = rsf.open(opt['init'])
+    n = [ax.n for ax in f.axes]
+    while len(n) > 1 and n[-1] == 1:
+        n.pop()
+    if len(n) <= 2 and n[0] == 2 * nl:
+        ncf = n[1] if len(n) == 2 else 1
+        if ncf != nc:
+            fail(f'init= holds {ncf} cells; this table and cells= give {nc}')
+        return np.asarray(f.array, '=f8').reshape(nc, 2 * nl)
+    if n[0] != nl:
+        fail(f'init= is neither a rung of {2 * nl} unknowns per cell nor a Vs cube of {nl} layers (n1 = {n[0]})')
+    if not opt.get('initk'):
+        fail('init= is a Vs cube: initk= must name its Vp/Vs cube')
+    g = rsf.open(opt['initk'])
+    if [ax.n for ax in g.axes] != [ax.n for ax in f.axes]:
+        fail('initk= must have the axes of init=')
+
+    def at_cells(h):
+        a = np.asarray(h.array, '=f8').reshape(-1, nl)
+        if clist is None:
+            if len(a) != 1:
+                fail(f'init= holds {len(a)} columns; without cells= it must hold one')
+            return a
+        nx = h.axes[1].n if len(h.axes) > 1 else 1
+        return np.array([a[c['iy'] * nx + c['ix']] for c in cells])
+    vs, kap = at_cells(f), at_cells(g)
+    if not (np.all(vs > 0) and np.all(kap > 0)):
+        fail('init= and initk= must be positive in every cell')
+    return np.c_[np.log(1e-3 * vs), np.log(kap)]
 
 
 def write_rung(ckpt, q):
@@ -1187,8 +1238,10 @@ def par_from(opt):
     p['vmax'] = getf(opt, 'vmax', 1e3 * PAR['vmax']) * 1e-3
     for key, name in (('ne', 'ne'), ('refr_pm', 'refrpm'), ('n_half', 'nhalf'), ('n_lm', 'nlm'), ('niter', 'niter'),
                       ('min_disp', 'mindisp'), ('cg_maxit', 'cgmaxit'), ('n_probe', 'nprobe'), ('hut_maxit', 'hutmaxit'),
-                      ('seed', 'seed'), ('fe_grow', 'fegrow')):
+                      ('seed', 'seed'), ('fe_grow', 'fegrow'), ('n_polish', 'polish')):
         p[key] = geti(opt, name, PAR[key])
+    if p['n_polish'] < 0:
+        fail('polish= must not be negative')
     if p['fe_grow'] < 0 or (p['fe_grow'] > 0 and p['fe_win'] <= 1):
         fail('fegrow= must not be negative, and grows the window by fewin=, which must then exceed 1')
     for key, name in (('final_jac', 'finaljac'), ('array_p_all', 'arraypall'), ('mask_fail', 'maskfail'),
@@ -1350,10 +1403,17 @@ def main(argv):
             fixed = (getf(opt, 'betalat', 0.0), getf(opt, 'betaver', 0.0))
             if min(fixed) < 0:
                 fail('betalat= and betaver= must not be negative')
+        if par['n_polish'] > 0 and fixed is not None:
+            fail('polish= continues the pick of a ladder; with betalat= and betaver= raise niter= instead')
+        m_init = None
+        if opt.get('init'):
+            if fixed is None:
+                fail('init= continues a model at fixed weights: give betalat= and betaver=')
+            m_init = read_init(opt, cells, clist)
         nproc = task_cpus()
         t0    = time.time()
         res   = invert(data, cells, par, vs0, nproc=nproc, fixed=fixed, ckpt=opt.get('ckpt'),
-                       companion=getbool(opt, 'companion', False))
+                       companion=getbool(opt, 'companion', False), m_init=m_init)
         run   = res['run']
         nl    = len(cells[0]['th'])
         say(hvsr_gate(cells, run['pred']))
@@ -1369,7 +1429,13 @@ def main(argv):
         keys = {'jointvs_beta_lat': f'{run["beta_lat"]:g}', 'jointvs_beta_ver': f'{run["beta_ver"]:g}',
                 'jointvs_rms': f'{run["rms"]:.6g}', 'jointvs_nd': str(run['nd']), 'jointvs_n_iter': str(run['n_iter']),
                 'jointvs_selected': 'y' if (lad is None or lad['selected']) else 'n',
-                'jointvs_sens_floor': f'{1.0 / par["sens_anom"]:g}'}
+                'jointvs_sens_floor': f'{1.0 / par["sens_anom"]:g}', 'jointvs_cost': f'{run["hist"][-1]:.10g}'}
+        keys.update({'jointvs_rms_' + k: f'{v:.6g}' for k, v in run['per'].items()})
+        if 'polished' in run:
+            keys['jointvs_polish_iter'] = str(run['n_iter'])
+            keys['jointvs_pick_rms'] = f'{run["polished"]["rms"]:.6g}'
+        if m_init is not None:
+            keys['jointvs_init'] = str(opt['init'])
         say('inversion %.0f s: beta_lat %g beta_ver %g, rms %.4f over %d data (%s)'
             % (time.time() - t0, run['beta_lat'], run['beta_ver'], run['rms'], run['nd'],
                ', '.join('%s %.3f' % kv for kv in run['per'].items())))

@@ -6,7 +6,8 @@
 A shear-velocity volume from phase velocities, array dispersion, H/V peaks and refractions.
 
 ```sh
-gbjointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] table.rsf vs.rsf
+gbjointvs start=start.rsf [cells=cells.rsf] [betas=0.3,1,3,10,30,100,300] [betalat=... betaver=...] [companion=n] [kappaout=k.rsf] [sdout=sd.rsf] [sensout=sens.rsf] [topout=top.rsf] [predout=pred.rsf] [compout=comp.rsf] [ladderout=lad.rsf] [ckpt=dir] [polish=40] table.rsf vs.rsf
+gbjointvs start=start.rsf cells=cells.rsf betalat=3 betaver=30 init=ckpt/rung_3_30.rsf niter=40 tolcost=0 table.rsf vs.rsf
 gbjointvs start=start.rsf zsurf=1090 table.rsf column.rsf
 ```
 
@@ -52,6 +53,12 @@ smoothest rung down (desc=y), each rung from the last (warm=y): the
 smoothest rung within disctol= of the best rms, a pick at an end of
 the ladder keeping the incoming weight (flat=keep) or taking the
 L-curve corner. companion=y also inverts at the pick over compdiv=.
+polish= carries the pick on at its weights for up to that many more
+iterations with tolcost= off, until the cost stops falling (the pick
+iterated to convergence, spec D6). init= starts from a model in place
+of the start column, at betalat= and betaver=: a rung of ckpt= (n1 =
+2 layers, n2 = the cells, in their order), or a run's Vs cube with
+its Vp/Vs cube initk=.
 
 Output: Vs in m/s on (layer, x, y), zero where no cell carries data;
 topout= the layer tops' elevation; kappaout= Vp/Vs; sdout= and sdkout=
@@ -60,8 +67,9 @@ Hutchinson probes, written last, else block-Jacobi); sdbjout= the
 block-Jacobi one, biased low; sensout= and senskout= the column norm
 of the weighted Jacobian (floor 1/sensanom=); predout= the prediction
 and residual of every row; ladderout= the rungs; ckpt= a directory of
-rung models. The header carries the weights, the rms and whether the
-pick was selected; stderr the counts, every iteration, rung and pick,
+rung models. The header carries the weights, the rms (and the rms of
+each data type), the objective, whether the pick was selected, and
+the polish or init= that made the model; stderr the counts, every iteration, rung and pick,
 and the H/V gate. Runs in the python package (numpy only), the cells
 spread over the task's cpus with the same result at any count. Float
 data only.
@@ -148,6 +156,9 @@ data only.
 | `compout=` | string | `-` | companion=y: where to write the companion's Vs, the volume's axes |
 | `ladderout=` | string | `-` | where to write the ladder: n1 = 6 (betalat, betaver, rms, lateral and vertical roughness, iterations), n2 = rungs |
 | `ckpt=` | string | `-` | a directory for every rung's model (ln Vs and ln Vp/Vs per cell), written as each rung ends |
+| `polish=` | int | 0 | the pick carried on at its weights for up to this many more iterations, tolcost= off (0: none; the ladder only) |
+| `init=` | string | `-` | the model to start from, at betalat= and betaver=: a rung of ckpt=, or a run's Vs cube (with initk=) |
+| `initk=` | string | `-` | init= a Vs cube: its Vp/Vs cube, the same axes |
 
 ## Examples
 

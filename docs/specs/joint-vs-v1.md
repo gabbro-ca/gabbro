@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-27 21:05 MST
+Updated 2026-11-29 22:45 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); D6 ruled 2026-11-28 and amended 2026-11-29 (the `polish=` and `init=` options); written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -195,6 +195,27 @@ arrays and one $2(n_l-2) \times 2n_l$ vertical operator are all there is.
 - the cells go to worker processes in chunks in cell order, so a run
   writes the same bytes at any count (J4).
 
+**The continuation** (D6, amended 2026-11-29). `polish=N` carries the
+ladder's pick on at its own weights for up to $N$ more Gauss-Newton
+iterations with `tolcost=` off, so that it stops only when no step
+lowers the objective or the largest step falls below `tolstep=`: the
+pick iterated to convergence, in the same run. `init=` starts the
+fixed-weight inversion (`betalat=`, `betaver=`) from a model in place
+of the start column: a rung of `ckpt=` (n1 = $2n_l$ unknowns, ln Vs
+then ln Vp/Vs, n2 = the cells in the order this table and `cells=`
+give them; another count is refused), or a run's Vs cube (layer, x,
+y; m/s) with its Vp/Vs cube `initk=`, read at each cell. The start
+column is still given (`start=`) and still sets the layers. A cube is
+float32, so a model given back by its cubes starts from its rounding.
+The header names the polish (`jointvs_polish_iter`, `jointvs_pick_rms`)
+or the model (`jointvs_init`), and carries the objective at the
+result as Gauss-Newton last formed it (`jointvs_cost`) and the rms of
+each data type (`jointvs_rms_<type>`). The Kilauea record (Wendian job
+4078996, then 4095942) is the pick 3/30 continued from its checkpoint
+by the program's own Gauss-Newton through
+`kilauea-vs-2023/flows/vs_inversion/restart_eval.py`: 21 iterations,
+objective 8626.0; `init=` is that continuation as a tool option.
+
 ## 5. `refrhead`
 
 One gather (lag s on axis 1, both sides; offset m on axis 2), the
@@ -244,6 +265,15 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   recovered within 2 per cent in the upper three layers by the tool.
   **J4** four cells of the same planted column: the same bytes on one
   and two workers, and the planted column in each. **J5** the refusals.
+  **J9** the continuation: a ladder of one iteration a rung leaves its
+  pick short (rms 1.45 on the four planted cells); `polish=` carries it
+  to the minimum at the pick's weights, lowering the objective;
+  `init=` from the pick's `ckpt=` rung reaches the polished model
+  within 0.1 per cent; a converged model given back by its cubes
+  (`init=`, `initk=`) stays within 0.01 per cent, its objective within
+  the float32 rounding; the refusals (`init=` without fixed weights, a
+  cube without `initk=`, `polish=` with fixed weights or negative, a
+  rung of another cell count).
 - **H1** the band's gain at its centre and edges. **H2** the envelope
   of a cosine. **H3** the f-k window. **H4** the depth formula, the
   time average, and no depth under a fast overburden. **H5** a head
@@ -365,6 +395,15 @@ methods, tested against disba as a black box").
   `tolcost=` and then one more uncapped iteration, or the path gate
   run on every full inversion, would make the pick's misfit a
   property of the weights rather than of the path.
+  *Ruled 2026-11-28 by the maintainer:* the record is the picked rung
+  iterated until the improvement stops. *Amended 2026-11-29:* the
+  continuation becomes `polish=` (in the run of the ladder) and `init=`
+  (from a rung or a run), sect. 4, J9. The Kilauea record was made by
+  the continuation of `restart_eval.py` in kilauea-vs-2023, which calls
+  the module's functions directly; `init=` from the checkpoint
+  `rung_3_30.rsf` of job 4078996 at 3/30 with `niter=40 tolcost=0` is
+  the same Gauss-Newton on the same inputs, and its parity with the
+  record is the check that the tool makes the record by itself.
 - **D7, an H/V peak at an end of the search window.** The program's
   rule takes the end as the peak, so the prediction is
   $f_{\rm obs}/$`fewin=` or $f_{\rm obs}\,$`fewin=` whatever the model, a
