@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written
 - `c054492` (2026-11-30) hypoloc: no event leaves the travel-time grid, and a start off it is refused
 - `d33bcdb` (2026-11-30) hypoloc: column 10 is 1 only for a solution on the ground limit
 - `874aeb3` (2026-11-30) hypoloc: an event with fewer picks than unknowns is refused
