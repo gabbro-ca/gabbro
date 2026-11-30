@@ -102,7 +102,7 @@ def main(argv):
         print(f'{PROG}: {int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '
               f'{len(pairs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

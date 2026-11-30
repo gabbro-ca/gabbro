@@ -161,7 +161,8 @@ def open_model(opt, getf, air):
         fail('tts= and vpvs= are two ways to the S times: give one')
     fp = Field(opt['ttp'], 'ttp')
     fs = Field(opt['tts'], 'tts') if 'tts' in opt else None
-    if fs is not None and (fs.nsta != fp.nsta or fs.axes != fp.axes):
+    if fs is not None and (fs.nsta != fp.nsta
+                           or any((a.n, a.d, a.o) != (b.n, b.d, b.o) for a, b in zip(fs.axes, fp.axes))):
         fail('tts= must have the stations and the grid of ttp=')
     ratio = getf(opt, 'vpvs', 0.0) or None
     if ratio is not None and not ratio > 0:

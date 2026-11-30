@@ -5713,6 +5713,22 @@ def test_ttfield(build, work):
     p = run(build, 'ttfield', cube, out=work / 'eq_bad.rsf')
     check('ttfield L6 refuses a missing stations=',
           p.returncode != 0 and 'stations= must be given' in p.stderr, p.stderr)
+    ints = work / 'eq_staint.rsf'
+    with rsf.create(ints, axes=[rsf.Axis(3, 1.0, 0.0, None, None), rsf.Axis(1, 1.0, 0.0, None, None)],
+                    dtype='int32', data_format='native_int') as wr:
+        wr.array[:] = np.array([[1000, 1000, 0]], dtype='=i4')
+    p = run(build, 'ttfield', f'stations={ints}', cube, out=work / 'eq_bad.rsf')
+    check('ttfield L6 a stations= that is not float is refused as that, not as ended early',
+          p.returncode != 0 and 'stations= is not float data' in p.stderr and 'ended early' not in p.stderr,
+          p.stderr)
+
+    ## sect. 3 item 6: stderr counts the nodes given the largest time, those
+    ## of a column with no ground included
+    side = eq_table(work, 'staside', [(500.0, 1000.0, 0.0)])
+    p = run(build, 'ttfield', f'stations={side}', air, out=work / 'eq_side.rsf')
+    check('ttfield stderr counts the nodes of the columns with no ground',
+          p.returncode == 0 and f'; {21 * 41 * 41} nodes off the reach of the march given the largest time' in p.stderr,
+          p.stderr)
 
 
 def eq_located_setup(build, work):
@@ -5738,6 +5754,35 @@ def eq_picks(f, zax, events, tau, ratio=1.75, d=50.0):
             rows.append((e, s, 0, tp + tau[e], 0.02))
             rows.append((e, s, 1, ratio * tp + tau[e], 0.04))
     return rows
+
+
+def eq_tts(work, ttp, tag, o2=0.0):
+    """the S fields as 1.75 times the P fields, the axes labelled another
+    way and x starting at o2."""
+    a = rsf.open(ttp).axes
+    p = work / f'eq_tts_{tag}.rsf'
+    write_input(p, 1.75 * read_output(ttp), [rsf.Axis(a[0].n, a[0].d, a[0].o, 'depth', 'm'),
+                                            rsf.Axis(a[1].n, a[1].d, o2, 'X', 'm'),
+                                            rsf.Axis(a[2].n, a[2].d, a[2].o, 'Y', 'm'),
+                                            rsf.Axis(a[3].n, 1.0, 0.0, 'Station', None)])
+    return p
+
+
+def eq_missing(build, work, tool, ttp, cube, hypo, picks):
+    """the tool run with each of its four input files missing in turn:
+    whether every run ends in one line in the tool's name that names the
+    file, and what the runs said."""
+    gone = work / 'eq_gone.rsf'
+    ok, said = True, ''
+    for args in ([f'ttp={gone}', f'ground={cube}', f'hypo={hypo}', picks],
+                 [f'ttp={ttp}', f'ground={gone}', f'hypo={hypo}', picks],
+                 [f'ttp={ttp}', f'ground={cube}', f'hypo={gone}', picks],
+                 [f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', gone]):
+        p = run(build, tool, 'vpvs=1.75', *args, out=work / 'eq_x.rsf')
+        ok = ok and (p.returncode != 0 and p.stderr.count('\n') == 1
+                     and p.stderr.startswith(f'{tool}: ') and gone.name in p.stderr)
+        said += p.stderr
+    return ok, said
 
 
 def test_hypoloc(build, work):
@@ -5788,6 +5833,15 @@ def test_hypoloc(build, work):
     p = run(build, 'hypoloc', f'ttp={ttp}', f'ground={cube}', f'hypo={hypo}', far, out=work / 'eq_x.rsf')
     check('hypoloc L6 refuses a station beyond the fields',
           p.returncode != 0 and 'beyond the 8 of ttp=' in p.stderr, p.stderr)
+    ok, said = eq_missing(build, work, 'hypoloc', ttp, cube, hypo, picks)
+    check('hypoloc L6 refuses a missing ttp=, ground=, hypo= or picks file in one line that names it', ok, said)
+    p = run(build, 'hypoloc', f'ttp={ttp}', f'tts={eq_tts(work, ttp, "same")}', f'ground={cube}', f'hypo={hypo}',
+            picks, out=work / 'eq_x.rsf')
+    q = run(build, 'hypoloc', f'ttp={ttp}', f'tts={eq_tts(work, ttp, "off", o2=50.0)}', f'ground={cube}',
+            f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
+    check('hypoloc L6 takes a tts= on the grid of ttp= under other labels and refuses one on another grid',
+          p.returncode == 0 and q.returncode != 0 and 'tts= must have the stations and the grid of ttp=' in q.stderr,
+          p.stderr + q.stderr)
 
 
 def test_ddreloc(build, work):
@@ -5828,6 +5882,15 @@ def test_ddreloc(build, work):
             'minlnk=99', picks, out=work / 'eq_x.rsf')
     check('ddreloc L6 refuses when no pair shares minlnk= picks',
           p.returncode != 0 and 'no event pair shares minlnk= picks' in p.stderr, p.stderr)
+    ok, said = eq_missing(build, work, 'ddreloc', ttp, cube, hypo, picks)
+    check('ddreloc L6 refuses a missing ttp=, ground=, hypo= or picks file in one line that names it', ok, said)
+    p = run(build, 'ddreloc', f'ttp={ttp}', f'tts={eq_tts(work, ttp, "same")}', f'ground={cube}', f'hypo={hypo}',
+            picks, out=work / 'eq_x.rsf')
+    q = run(build, 'ddreloc', f'ttp={ttp}', f'tts={eq_tts(work, ttp, "off", o2=50.0)}', f'ground={cube}',
+            f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
+    check('ddreloc L6 takes a tts= on the grid of ttp= under other labels and refuses one on another grid',
+          p.returncode == 0 and q.returncode != 0 and 'tts= must have the stations and the grid of ttp=' in q.stderr,
+          p.stderr + q.stderr)
 
 
 ## ---- ftan ----------------------------------------------------------
