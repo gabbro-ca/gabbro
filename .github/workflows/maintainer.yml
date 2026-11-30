@@ -1,7 +1,14 @@
-## the maintainer's weekly checklist: every monday at 08:00 MST
-## (15:00 UTC), one issue assigned to the maintainer, built by
-## scripts/maintainer_week.py, the week before's closed. the first
-## week of a month carries the monthly list too (docs/maintaining.md).
+## the maintainer's weekly checklist: every monday morning, one issue
+## assigned to the maintainer, built by scripts/maintainer_week.py,
+## the week before's closed. the first week of a month carries the
+## monthly list too (docs/maintaining.md).
+##
+## github starts a scheduled run late: 8.6 and 11 hours after its
+## cron on the two mondays of november 2026, so the issue of 15:00
+## UTC was filed on tuesday, UTC, and carried tuesday's date. the
+## cron is 06:00 UTC (sunday 23:00 MST) to allow for that, and the
+## script names the week by its monday whenever the run starts, so a
+## late run keeps its week and the first week keeps its monthly list.
 ##
 ## it is a reminder for the first months, not a gate: the repository
 ## variable MAINTAINER_REMINDERS set to "off" stops it, and the
@@ -16,7 +23,7 @@ permissions:
 
 on:
   schedule:
-    - cron: '0 15 * * 1'
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 jobs:
@@ -45,5 +52,5 @@ jobs:
           for n in $(gh issue list --label maintainer-week --state open --json number -q '.[].number'); do
             gh issue close "$n" --comment "This week's checklist replaces this one."
           done
-          gh issue create --title "Maintainer: the week of $(date -u +%F)" \
+          gh issue create --title "$(python3 scripts/maintainer_week.py --title)" \
             --label maintainer-week --assignee "$WHO" --body-file "$RUNNER_TEMP/week.md"

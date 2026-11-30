@@ -104,6 +104,8 @@ Newest entries appear at the top of each section.
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `5ed7740` (2026-11-29) ttfield, hypoloc, ddreloc: refusals that name the cause, and every node without a time counted
+- `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
+- `0248693` (2026-11-29) nightly: a night that is not green files an issue
 - `2798cfd` (2026-11-28) datavec: the data vector of the joint inversion, eikonal and tomography phase agreed cell by cell
 - `dcf7aca` (2026-11-28) surfwave: a guided root that fails goes to the scan, as joint-vs-v1 sect. 2 says
 - `74ca539` (2026-11-27) jointvs: fegrow= grows the H/V search where its peak sits at an end of the window (D7)
