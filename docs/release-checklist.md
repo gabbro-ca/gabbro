@@ -1,13 +1,19 @@
-# Release checklist: 1.0
+# Release checklist: 0.1.0, the first public release
 
-Updated 2026-11-12 20:30 MST
+Updated 2026-11-29 23:18 MST
 
-The one-time path from a private tree to the public 1.0 release, in
-order, and who does each step. `PLAN.md` phase 10 and
+The one-time path from a private tree to the first public release,
+0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
 `docs/phase-10-handoff.md` sect. 3 hold the reasons. Every release
-after 1.0 follows [maintaining.md](maintaining.md), "Each release";
+after it follows [maintaining.md](maintaining.md), "Each release";
 the repository settings are its "Once, at going public". A box is
 ticked by the pull request that does the step, with its date.
+
+*Ruled 2026-11-29, the maintainer: the first public release is 0.1.0,
+on 2026-12-01, where this page said 1.0.0 until 2026-11-29 23:18 MST.
+[versioning.md](versioning.md) sect. 8 says why, and how a release
+before 1.0.0 is numbered; issue #99 holds the five conditions of
+1.0.0. The steps below are unchanged but for the number.*
 
 ## 1. In the tree, before going public
 
@@ -21,8 +27,8 @@ ticked by the pull request that does the step, with its date.
 - [x] CI off the maintainer's machines once public (#21, #22),
   coverage (#23), and the cpu/gpu agreement gate run nightly on the
   card's machine (gabbro-passive #9), 2026-11-10.
-- [x] The version is 1.0.0 in `src/libgb/include/gb/version.h` and
-  its copies, 2026-11-10.
+- [x] The version is 0.1.0 in `src/libgb/include/gb/version.h` and
+  its copies, 2026-11-29 (it was 1.0.0 there from 2026-11-10).
 - [x] The conda-forge recipe, drafted in the repository (item 4),
   `packaging/conda-forge/`, 2026-11-10.
 - [x] The siblings' CI off the maintainer's machines once public, as
@@ -35,7 +41,7 @@ ticked by the pull request that does the step, with its date.
   while one is in the tree.
 - [x] REUSE lint green in each repository going public: gabbro,
   gabbro-passive, gabbro-inversion, gabbro-wave and gabbro-image,
-  2026-11-10. gabbro-workshop-2027 stays private at 1.0 (the
+  2026-11-10. gabbro-workshop-2027 stays private at the release (the
   maintainer's ruling of 2026-11-10), so its missing licence
   information does not gate the release.
 - [x] The history sweep of every repository going public, and the
@@ -68,14 +74,14 @@ ticked by the pull request that does the step, with its date.
    packages, community, cite and about, every address in its
    `_variables.yml`. Its draft release post goes live in step 5.
 4. **The release entry.** HISTORY.md's Releases section gets
-   `- v1.0.0 (YYYY-MM-DD): ...` with the day's date, and
+   `- v0.1.0 (YYYY-MM-DD): ...` with the day's date, and
    `CITATION.cff` gets `date-released: YYYY-MM-DD`, the same date, in
    the same pull request, merged to main; the release workflow
    refuses a tag without the entry, and the entry is the GitHub
    release's notes. Zenodo reads `CITATION.cff` at the tag.
-5. **The tag.** `git tag -a v1.0.0 -m v1.0.0` on main, pushed; then
+5. **The tag.** `git tag -a v0.1.0 -m v0.1.0` on main, pushed; then
    [maintaining.md](maintaining.md), "Each release", steps 4 and 5:
-   PyPI shows 1.0.0, the GitHub release carries the wheel, the sdist,
+   PyPI shows 0.1.0, the GitHub release carries the wheel, the sdist,
    the bill of materials and the sums, and Zenodo has minted the DOI.
    The site's release post then takes the tag's date and the DOI and
    drops its `draft` line, and `cite.qmd` takes the DOI.
