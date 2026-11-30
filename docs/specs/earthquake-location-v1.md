@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-29 22:43 MST
+Updated 2026-11-29 22:46 MST
 
 **Changed 2026-11-29 22:43 MST, issue #83: on cells that are not cubic
 the start looks past the neighbour along a finer axis.** The start
@@ -156,6 +156,16 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    $\phi = 1$ elsewhere. The march gives the time $T$ from the zero
    level of $\phi$; the field is $T + t_c$, and $t_\mathrm{in}$ where
    $t_\mathrm{in} < t_c$.
+
+   **Noted 2026-11-29 22:46 MST, issue #82: this start is a limit, and it
+   stays.** The straight ray takes no account of what lies between
+   the station and a node within $r_0$. It crosses air, since item 2
+   gives the air the ground's slowness, and it averages a sharp
+   change of velocity where the wave would refract. D10 has the
+   numbers (a node behind a wall 17.5 ms earlier than any path in the
+   ground; 30.1 ms between two fields on one path under a slow layer)
+   and what to do where relief or such a change lies within $r_0$ of
+   a station: a smaller `r0=`, or the two levels of item 4.
 4. **Two levels** (`fine=` $h_f > 0$). A box about the station,
    $x_i = p_x + (-b h_f + i\,h_f)$ for $i \le 2b$ with $b$ = `boxh=`,
    the same in y, and depths from $p_z$ less `boxup=` fine spacings
@@ -381,6 +391,32 @@ Kilauea reports. Each can follow as an option of these tools.
   source let it through with a NaN misfit.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
+- **D10, the straight-ray start is a limit, and stays** (#82). The
+  maintainer's ruling: "state it as a limit, with suggestions. The
+  start is not changed." Sect. 3 item 3 gives every ground node
+  within $r_0 + 2d$ the straight-ray time over the slowness of item
+  2, whose air holds the ground's value, so near a station the field
+  takes no account of the air, or of a sharp change of velocity,
+  between the station and the node. Measured 2026-11-29 on cubes of
+  50 m nodes. (1) Relief: a station on a floor 150 m from the foot of
+  a wall 300 m high, in 3000 m/s, reads 0.1202 s at the lip of the
+  wall, the time of the 360.6 m line across the air, where no path in
+  the ground takes less than 0.1377 s and the path round the foot of
+  the wall takes 0.1514 s; 288 of the 7380 nodes of the plateau are
+  more than 2 ms earlier than any path in the ground. (2) A sharp
+  change of velocity: with 500 m/s on the two shallowest node rows
+  over 3000 m/s, the field of a surface station reads 1.2912 s at a
+  point 1500 m deep and 3 km away, and the field of that point reads
+  1.2611 s at the station, 30.1 ms apart on one path. The manual
+  (`tools/ttfield/tool.toml`) says so and suggests, where relief or
+  such a change lies within $r_0$ of a station: a smaller `r0=`
+  (`r0=2` brings (2) to 2.7 ms; `r0=3` leaves no node of the plateau
+  early in (1), and the lip at 0.1667 s, late by the coarse march's
+  own error at a wall), or the two levels of `fine=` (in (1) the lip
+  reads 0.1511 s with the default box and 0.1505 s with `boxup=40`,
+  and the plateau is within 8.6 and 5.8 ms of the path round the
+  foot; (2) becomes 1.7 ms). The box has its own straight-ray start,
+  `r0f=` fine spacings. The default of `r0=` stays D7's.
 
 ## 9. Provenance
 

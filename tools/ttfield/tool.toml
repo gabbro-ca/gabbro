@@ -57,7 +57,23 @@ ground lies above the box (a buried station, relief higher than
 boxup= fine spacings above the station), the isochron is taken
 earlier if it must be, so that it ends under the first coarse nodes
 above the box's top; the box then holds less of the near field, and a
-boxup= that reaches the air holds all of it. Air nodes
+boxup= that reaches the air holds all of it. The straight-ray start
+is the tool's limit near a station: within r0 of it a node's time is
+that of the straight line from the station, whatever lies between. A
+node behind a wall of air gets the time across the air: on a 50 m
+cube of 3000 m/s, a station 150 m from the foot of a wall 300 m high
+reads 0.1202 s at the lip of the wall, where no path in the ground
+takes less than 0.1377 s. A sharp change of velocity is averaged
+along the line where the wave would refract: with 500 m/s on the two
+shallowest node rows over 3000 m/s, the field of a surface station
+read at a point 1500 m deep and 3 km away is 30.1 ms later than the
+field of that point read at the station. Where there is relief, or a
+sharp change of velocity, within r0 of a station, give a smaller r0=
+(r0=2 brings the 30.1 ms to 2.7 ms; r0=3 leaves no node behind the
+wall early, and the lip reads 0.1667 s, late by the coarse march's
+own error at a wall), or start on two levels with fine= (the lip
+reads 0.1511 s with the default box, where the path round the foot of
+the wall takes 0.1514 s, and the 30.1 ms become 1.7 ms). Air nodes
 above the ground take the time of the ground node below plus their
 height at its slowness, so that the field interpolates smoothly up to
 the surface; a node without a time otherwise (a column with no ground,
@@ -110,7 +126,7 @@ doc     = "a node whose velocity is at most this, or not finite, is air, m/s"
 name    = "r0"
 type    = "float"
 default = "10"
-doc     = "the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only"
+doc     = "the radius of the straight-ray start in node spacings, raised to the station's height above its ground plus a spacing; one level only; give less where relief or a sharp change of velocity lies that close to a station"
 
 [[param]]
 name    = "fine"
