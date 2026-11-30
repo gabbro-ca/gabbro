@@ -1,6 +1,6 @@
 # Release checklist: 0.1.0, the first public release
 
-Updated 2026-11-29 23:25 MST
+Updated 2026-11-30 12:18 MST
 
 The one-time path from a private tree to the first public release,
 0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
@@ -46,11 +46,16 @@ before 1.0.0 is numbered; issue #99 holds the five conditions of
   information does not gate the release.
 - [x] The history sweep of every repository going public, and the
   ruling on its findings (sect. 3), 2026-11-10.
-- [ ] The day before: ci run by hand with **hosted** ticked, green
+- [x] The day before: ci run by hand with **hosted** ticked, green
   ([maintaining.md](maintaining.md), "Once, at going public"). A
   first run on 2026-11-10 was green in all five repositories (the
   core's run 42967065798, every job on github's runners, and
-  gabbro-passive's nightly with it); run it again the day before.
+  gabbro-passive's nightly with it). Run again on 2026-11-30, started
+  11:37 MST, green in all five: the core's run 46486259722 on main at
+  83ce1a8, its eleven jobs every one on github's runners (the four
+  c-core legs among them), gabbro-passive's 46486266143,
+  gabbro-inversion's 46486271875, gabbro-wave's 46486277891 and
+  gabbro-image's 46486283906.
 
 ## 2. The maintainer's steps, in order
 
