@@ -102,6 +102,7 @@ Newest entries appear at the top of each section.
 
 ## Commits
 
+- 2026-11-29  f2dacfe  typos: GTI, a station type of the 2023 Kilauea array, is a word
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `1a6e8a1` (2026-11-29) jointvs: the start= refusal example names startrule=powerlaw
 - `d458b95` (2026-11-29) jointvs: startrule=powerlaw and alphav= make the start column of a single column (D4)
