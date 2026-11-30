@@ -20,7 +20,7 @@ where it gave 10.31 and 10.66; and (20, 100, 100) m give 9.39 ms where
 they gave 19.58, against 11.08 ms on cubic cells of 100 m. An axis of
 the largest spacing still looks one node, so on cubic cells nothing
 is walked and the field is the same to the bit: checked on the inputs
-of L1 to L6 and L9, of the tool's example and smoke check, and of
+of L1 to L6 and L10, of the tool's example and smoke check, and of
 `examples/earthquake_location`. Walking each axis no further than the
 largest spacing, the reach the coarsest axis has, was tried first and
 not taken: it gave 2.44 ms on the (10, 50, 50) m cells but 12.67 ms
@@ -28,7 +28,7 @@ on (20, 100, 100) m, past the cubic 11.08, since it is the cubic
 rule sampled more densely. What is still missed is a crossing past
 the neighbour on the coarsest axis, as on cubic cells: (100, 20, 100)
 m give 11.48 ms against that 11.08, and on two levels with the
-default box (20, 100, 100) m give 6.07 ms against 4.23. L10 (sect. 6)
+default box (20, 100, 100) m give 6.07 ms against 4.23. L11 (sect. 6)
 is the test.
 
 **Changed 2026-11-29 22:34 MST, issue #80: ground above the
@@ -61,7 +61,7 @@ not taken: it moves the level wherever the top face holds ground, a
 false level or not (of those sixteen stations, five whose field
 already equalled that of a box holding the hill, `boxup=60`, moved by
 up to 20.7 ms), and it left the node above the buried station 9.8 ms
-late, since the node above the level still had no time. L9 (sect. 6)
+late, since the node above the level still had no time. L10 (sect. 6)
 is the test.
 
 **Status: proposed.** Written by the agent on the maintainer's
@@ -161,7 +161,7 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    stays.** The straight ray takes no account of what lies between
    the station and a node within $r_0$. It crosses air, since item 2
    gives the air the ground's slowness, and it averages a sharp
-   change of velocity where the wave would refract. D10 has the
+   change of velocity where the wave would refract. D11 has the
    numbers (a node behind a wall 17.5 ms earlier than any path in the
    ground; 30.1 ms between two fields on one path under a slow layer)
    and what to do where relief or such a change lies within $r_0$ of
@@ -327,13 +327,13 @@ this spec, and `tests/tools/parity_location.py` for the source:
   threads, about 250 s a field, as scikit-fmm's 185 s. The
   relocation of the swarm by the Kilauea flow at full size, against
   the production catalogue: not yet run.
-- **L9, ground above the box** (#80, 2026-11-29): a station 150 m
+- **L10, ground above the box** (#80, 2026-11-29): a station 150 m
   deep in a cube of 3000 m/s that is all ground, 41 nodes of 50 m a
   side, two levels with the default box, whose top lies 50 m under
   the cube's: every node within 5 ms of $R/v$. It is 3.98 ms at most,
   and 0.0496 s at the node 150 m above the station; before the change
   114.93 ms and 0.1649 s.
-- **L10, cells that are not cubic** (#83, 2026-11-29): the constant
+- **L11, cells that are not cubic** (#83, 2026-11-29): the constant
   model of L1 with its depth spacing, then its x spacing, at 10 m and
   the other two at 50 m, on one level and on two with the default
   box: the times at L1's 200 points within 5 ms and 2 per cent of
@@ -391,7 +391,7 @@ Kilauea reports. Each can follow as an option of these tools.
   source let it through with a NaN misfit.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
-- **D10, the straight-ray start is a limit, and stays** (#82). The
+- **D11, the straight-ray start is a limit, and stays** (#82). The
   maintainer's ruling: "state it as a limit, with suggestions. The
   start is not changed." Sect. 3 item 3 gives every ground node
   within $r_0 + 2d$ the straight-ray time over the slowness of item

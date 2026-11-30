@@ -5603,8 +5603,8 @@ def test_backproject(build, work):
 ## against the exact times of a constant and a linear-gradient medium
 ## under masked air, step= against window, exact recovery of planted
 ## hypocentres from start offsets, the several starts, the double
-## difference's separations, and the refusals; L9, ground above the
-## near-field box, and L10, cells that are not cubic.
+## difference's separations, and the refusals; L10, ground above the
+## near-field box, and L11, cells that are not cubic.
 
 def eq_cube(work, tag, vfun, n1=41, n2=41, n3=41, d=50.0, nair=2):
     """a cube of nair air nodes over a flat ground at depth 0, the
@@ -5715,7 +5715,7 @@ def test_ttfield(build, work):
     check('ttfield L6 refuses a missing stations=',
           p.returncode != 0 and 'stations= must be given' in p.stderr, p.stderr)
 
-    ## L9: ground above the near-field box (issue 80): a station 150 m
+    ## L10: ground above the near-field box (issue 80): a station 150 m
     ## deep in a cube that is all ground, so the default box's top lies
     ## 50 m under the cube's; every node against R / v
     vb   = 3000.0
@@ -5724,18 +5724,18 @@ def test_ttfield(build, work):
     bsta = eq_table(work, 'stabur', [bur])
     bout = work / 'eq_tt_buried.rsf'
     p = run(build, 'ttfield', f'stations={bsta}', 'fine=10', bcub, out=bout)
-    check('ttfield L9 a buried station on two levels runs', p.returncode == 0, p.stderr)
+    check('ttfield L10 a buried station on two levels runs', p.returncode == 0, p.stderr)
     if p.returncode == 0:
         f  = read_output(bout)[0]                           # (y, x, depth)
         gx = 50.0 * np.arange(41)
         yg, xg, zg = np.meshgrid(gx, gx, bz, indexing='ij')
         te = np.sqrt((xg - bur[0]) ** 2 + (yg - bur[1]) ** 2 + (zg - bur[2]) ** 2) / vb
         err = np.abs(f - te)
-        check('ttfield L9 ground above the box of a buried station: every node within 5 ms of the exact',
+        check('ttfield L10 ground above the box of a buried station: every node within 5 ms of the exact',
               bool(err.max() <= 5e-3),
               f'max {err.max() * 1e3:.2f} ms; {f[20, 20, 0]:.4f} s at the node 150 m above the station, exact {te[20, 20, 0]:.4f}')
 
-    ## L10: cells that are not cubic (issue 83): the constant cube of L1
+    ## L11: cells that are not cubic (issue 83): the constant cube of L1
     ## with its depth axis, then its x axis, at 10 m, and the times at
     ## L1's points against R / v, on one level and on two
     csta = eq_table(work, 'stanc', [src])
@@ -5749,7 +5749,7 @@ def test_ttfield(build, work):
         for lev, extra in (('one level', []), ('two levels', ['fine=10'])):
             cout = work / f'eq_tt_nc_{lab}.rsf'
             p = run(build, 'ttfield', f'stations={csta}', *extra, ccub, out=cout)
-            check(f'ttfield L10 cells finer in {lab}, {lev}, runs', p.returncode == 0, p.stderr)
+            check(f'ttfield L11 cells finer in {lab}, {lev}, runs', p.returncode == 0, p.stderr)
             if p.returncode != 0:
                 continue
             f  = read_output(cout)[0]                       # (y, x, depth)
@@ -5764,7 +5764,7 @@ def test_ttfield(build, work):
                                  * f[iy + b, ix + c, iz + a])
             te  = np.sqrt((pts[:, 0] - src[0]) ** 2 + (pts[:, 1] - src[1]) ** 2 + pts[:, 2] ** 2) / 3000.0
             err = np.abs(t - te)
-            check(f'ttfield L10 cells finer in {lab}, {lev}: every time within 5 ms and 2 per cent of the exact',
+            check(f'ttfield L11 cells finer in {lab}, {lev}: every time within 5 ms and 2 per cent of the exact',
                   bool(err.max() <= 5e-3 and (err / te).max() <= 2e-2),
                   f'max {err.max() * 1e3:.2f} ms, {100 * (err / te).max():.3f} per cent')
 
