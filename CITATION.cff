@@ -27,6 +27,9 @@ authors:
     given-names: Jeffrey
     orcid: "https://orcid.org/0000-0002-1986-0399"
     affiliation: "Center for Wave Phenomena, Colorado School of Mines, Golden, Colorado, USA"
+  - family-names: Ahmed
+    given-names: Ahmed M.
+    affiliation: "Center for Wave Phenomena, Colorado School of Mines, Golden, Colorado, USA"
 repository-code: "https://github.com/gabbro-ca/gabbro"
 url: "https://gabbro.ca"
 license: Apache-2.0

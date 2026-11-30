@@ -1,6 +1,6 @@
 # ADR 0036: An authorship offer follows access to an external author's unpublished work, not the name of a header field
 
-**Status:** accepted; the paper-timing clause is provisional
+**Status:** accepted; amended 2026-11-30 (the timing clause ruled, three acknowledgments, the third author)
 **Date:** 2026-09-11 (the rule), 2026-09-14 (the trigger ruled, the timing clause provisional)
 **Deciders:** aaronjgirard
 **Related:** `docs/design/cwp-cteam-audit.md` ("Authorship" and its
@@ -8,7 +8,18 @@ two rulings of 2026-09-14), `docs/design/authorship-offers.md`,
 `docs/design/passive-suite.md` sect. 1, `CLEANROOM.md` sect. 3,
 ADR 0035
 
-Updated 2026-09-26 08:21 MDT
+Updated 2026-11-30 12:11 MST
+
+*Amended 2026-11-30 12:11 MST, the maintainer's rulings of 2026-11-30, the day
+before the first public release. (1) The provisional timing clause of
+the Decision is ruled the other way: an offer follows work that is
+done, so a tool that is not written brings no offer yet, and the
+person is taken up again when it is written (Pels, Davis, Oren and
+Powell today). (2) O'Connell, Young and Pandey are acknowledged in the
+paper and made no offer. (3) Ahmed M. Ahmed, who accepted on
+2026-09-25, is the third author, after the two maintainers. The
+trigger below stands as the test of who is considered at all;
+`docs/design/authorship-offers.md` holds where each person stands.*
 
 Backfilled on 2026-09-26 from `docs/design/cwp-cteam-audit.md`,
 "Authorship", "RULING 2026-09-14: what triggers an offer" and
