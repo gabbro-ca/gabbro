@@ -24,9 +24,14 @@ name: nightly
 permissions:
   contents: read
 
+## github starts a scheduled run late: over the 60 nights to
+## 2026-11-29 the cron of 09:17 UTC started between 12:57 and 21:17
+## UTC, 6.5 to 12 hours late in november, which is the working day in
+## denver on the maintainer's machines. 01:17 UTC with that delay is
+## the small hours there, and the early evening with none.
 on:
   schedule:
-    - cron: '17 9 * * *'
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 concurrency:

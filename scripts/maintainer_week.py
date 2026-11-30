@@ -18,9 +18,12 @@ text, assigned to the maintainer, and closes the week before's. It
 is the reminder of docs/maintaining.md, not a gate: every link is a
 search on the repository, so the issue shows the week as it stands
 when it is opened, and clicking shows it as it stands now. The first
-week of a month adds the monthly list.
+week of a month adds the monthly list. A week is named by its Monday
+whatever day the run starts, since GitHub starts a scheduled run
+hours late and a Monday's run can start on Tuesday, UTC.
 
     scripts/maintainer_week.py --repo OWNER/NAME [--date YYYY-MM-DD]
+    scripts/maintainer_week.py --title [--date YYYY-MM-DD]
     scripts/maintainer_week.py --self-test
 '''
 import argparse
@@ -34,8 +37,19 @@ def link(repo, path, query=None):
     return base + ('?q=' + quote(query, safe=':+') if query else '')
 
 
+def monday(day):
+    '''the monday of the week holding day.'''
+    return day - dt.timedelta(days=day.weekday())
+
+
+def title(day):
+    '''the issue's title for the week holding day.'''
+    return f'Maintainer: the week of {monday(day).isoformat()}'
+
+
 def body(repo, day):
     '''the checklist for the week holding day.'''
+    day   = monday(day)
     guide = link(repo, 'blob/main/docs/maintaining.md')
     pr    = lambda q: link(repo, 'pulls', 'is:pr is:open ' + q)       # noqa: E731
     iss   = lambda q: link(repo, 'issues', 'is:issue is:open ' + q)   # noqa: E731
@@ -52,6 +66,8 @@ def body(repo, day):
         f'- [ ] [Pull requests waiting on me]({pr("review-requested:@me")})',
         f'- [ ] [Issues nobody has labelled]({iss("no:label")}): label, answer, '
         f'or close as a duplicate',
+        f'- [ ] [Decisions waiting on me]({iss("label:decision")}): rule one, '
+        f'or say what it waits on',
         f'- [ ] [Discussions]({link(repo, "discussions")}): answer a question '
         f'or turn it into an issue',
         f'- [ ] [The nightly run]({link(repo, "actions/workflows/nightly.yml")}): '
@@ -82,13 +98,20 @@ def self_test():
     repo  = 'owner/name'
     first = body(repo, dt.date(2026, 12, 7))
     later = body(repo, dt.date(2026, 12, 14))
+    late  = body(repo, dt.date(2026, 12, 8))
     ok = ('This month' in first and 'This month' not in later
           and 'label:ready_for_review' in first
-          and first.count('- [ ]') == 8 and later.count('- [ ]') == 5
-          and 'docs/maintaining.md#every-pull-request' in later)
+          and 'label:decision' in later
+          and first.count('- [ ]') == 9 and later.count('- [ ]') == 6
+          and 'docs/maintaining.md#every-pull-request' in later
+          and late == first and 'The week of 2026-12-07.' in late
+          and title(dt.date(2026, 12, 8)) == title(dt.date(2026, 12, 7))
+          and title(dt.date(2026, 12, 13)).endswith('2026-12-07')
+          and title(dt.date(2026, 12, 14)).endswith('2026-12-14'))
     if ok:
         print('ok: self-test: the first week of a month carries the monthly '
-              'list and a later week does not; every line is a link.')
+              'list and a later week does not; every line is a link; a run '
+              'that starts a day late keeps its week.')
         return 0
     print('self-test failed:\n' + first, file=sys.stderr)
     return 1
@@ -98,14 +121,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
     ap.add_argument('--repo')
     ap.add_argument('--date', help='a day of the week (default: today)')
+    ap.add_argument('--title', action='store_true',
+                    help="print the issue's title, not its body")
     ap.add_argument('--self-test', action='store_true')
     args = ap.parse_args()
     if args.self_test:
         return self_test()
-    if not args.repo:
-        ap.error('--repo is required')
     day = (dt.date.fromisoformat(args.date) if args.date
            else dt.date.today())
+    if args.title:
+        print(title(day))
+        return 0
+    if not args.repo:
+        ap.error('--repo is required')
     sys.stdout.write(body(args.repo, day))
     return 0
 

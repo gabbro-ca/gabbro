@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-29 21:02 MST
+Updated 2026-11-29 21:13 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -77,6 +77,8 @@ The Monday issue lists these with live links:
   your review;
 - issues nobody has labelled: label, answer, or close as a duplicate
   with a link to the original;
+- the issues labelled `decision`: each waits on a ruling, or on a
+  step only the maintainer can take, and says what closes it;
 - Discussions: answer, or turn one into an issue;
 - the nightly run: a red night that green pushes do not show is
   usually a runner or a network, not the code. A night that is not
@@ -139,8 +141,12 @@ name twice, so a bad release is followed by a new patch number.
 ## The reminders
 
 - **The weekly issue.** `.github/workflows/maintainer.yml` opens one
-  every Monday at 08:00 MST, assigned to the maintainer, and closes
-  the week before's.
+  every Monday morning, assigned to the maintainer, and closes the
+  week before's. GitHub starts a scheduled run hours late (9 to 11
+  hours on this repository in November 2026), so the cron is set
+  that much early, and the issue names its week by its Monday
+  whenever the run starts. The nightly's cron allows for the same
+  delay.
 - **The ready comment.** `.github/workflows/housekeeping.yml` comments
   the steps of "Every pull request" once on each pull request labelled
   `ready_for_review`.
