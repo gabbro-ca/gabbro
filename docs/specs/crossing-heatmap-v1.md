@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -103,8 +103,8 @@ before the work, so a bad name costs nothing.
 
 This section pins one pair's map and pick; all of it is binary32,
 in the program's order of operations (D1). Let the pick frequencies
-be $f_i = f_{min} + i\,\Delta f$, $i < n_f$, and the map's
-velocities $c_j = c_{min} + j\,\Delta c$, $j < n_c$.
+be $f_i = f_{min} + i\thinspace\Delta f$, $i < n_f$, and the map's
+velocities $c_j = c_{min} + j\thinspace\Delta c$, $j < n_c$.
 
 1. **The dots.** Every dot with $f > 0$ and $v_{min} \le c \le
    v_{max}$, taken branch by branch and crossing by crossing; a dot
@@ -120,7 +120,7 @@ velocities $c_j = c_{min} + j\,\Delta c$, $j < n_c$.
    is none). $\sigma_c$ is `cheight=` times the mean distance in
    velocity to the neighbouring branches' velocities $c_a$ (branch
    $b - 1$) and $c_u$ (branch $b + 1$), either alone when the other
-   is missing, and $5\,\Delta c$ when both are. A neighbour exists
+   is missing, and $5\thinspace\Delta c$ when both are. A neighbour exists
    when $b > 0$ (for $c_a$) or $b < n_b - 1$ (for $c_u$) and lies
    inside $c_a \le v_{max}$, $c_u \ge v_{min}$. Under
    `spacing=program` (the default) $c_a = f_0 r / b$ and $c_u = f_0
@@ -144,7 +144,7 @@ velocities $c_j = c_{min} + j\,\Delta c$, $j < n_c$.
    $c_{last}$.
 6. **The quality** (`qout=`). On the map without the prior, $q = 1
    - h_2/h_1$, clipped to $[0, 1]$, where $h_1$ is the largest value
-   within $0.4\,c^2/(2 f r)$ of the pick, the spacing of a comb of
+   within $0.4\thinspace c^2/(2 f r)$ of the pick, the spacing of a comb of
    equal ridges, and $h_2$ the largest outside it. Zero means another
    ridge of the comb is as strong, and the prior chose.
 7. **The stream.** Per pair $p$, pass $t$, realization `ireal=` and
@@ -188,7 +188,7 @@ better; a GPU backend, which the cost does not ask for.
 A binary32 evaluation of sect. 3 and 4 in numpy, written from this
 spec (`tests/tools/test_reference.py`, `test_pickheatmap`), on a
 noise-free comb: twelve pairs 2.1 to 4.3 km long, every zero
-crossing of $J_0(2\pi f r / c(f))$ for $c(f) = 700 + 600\,e^{-1.5 f}$
+crossing of $J_0(2\pi f r / c(f))$ for $c(f) = 700 + 600\thinspace e^{-1.5 f}$
 m/s from 0.3 to 2.5 Hz matched to every one of 30 zeros, and the
 curves of offsets $-6$ to 6. The parameters are the delivered method
 A (`DELIVERABLES/par.txt`) with `reflo=` lowered to 600 m/s, under
@@ -351,7 +351,7 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
   0.16 and a ninetieth of 3.02, and 44 percent of the crossings fall
   below half. The noise is the filtered trace's first samples, those
   before $r/5000$ s less five and at least two: two for every pair
-  shorter than $40\,000\,\Delta t$ metres (4 km at the Kilauea 0.1 s),
+  shorter than $40\thinspace 000\thinspace\Delta t$ metres (4 km at the Kilauea 0.1 s),
   at the zero lag, where the folded trace holds the spike that
   `t0mute=` mutes and where the filter, about $1/(0.15 f)$ s long,
   spreads what lies near it. The tool keeps both to reproduce the
@@ -405,7 +405,7 @@ output opens before the work.
 ### 9.2 One pair, pinned
 
 1. **The trace.** From the zero lag, the causal samples
-   $y_k = \tfrac12 (x_{t_0 + k} + s\,x_{t_0 - k})$ with $s = 1$
+   $y_k = \tfrac12 (x_{t_0 + k} + s\thinspace x_{t_0 - k})$ with $s = 1$
    (`fold=even`), $-1$ (`odd`), or $y_k = x_{t_0 + k}$ (`none`),
    zero padded to `pad=`, a power of 2 (default four times $n_1$'s).
    `t0mute=` $m$ zeroes $y_0 \ldots y_{m-1}$ and multiplies $y_k$,
@@ -420,7 +420,7 @@ output opens before the work.
 3. **The ratio** at a crossing $f_c$: the trace filtered about $f_c$
    with half-width $0.15 f_c$ (sect. 9.3), its envelope by the
    analytic signal on the next power of 2, the envelope's peak between
-   $r/5000$ and $\min(r/200, 0.95\,t_{max})$ s over the rms of the
+   $r/5000$ and $\min(r/200, 0.95\thinspace t_{max})$ s over the rms of the
    filtered samples before $r/5000$ s less five samples, at least two
    (D13). A crossing below `smin=` is dropped; `smin=0` computes no
    ratio. The peak's time $t_p$ gives `gvelout=` its $U = r/t_p$.
@@ -440,7 +440,7 @@ output opens before the work.
 ### 9.3 The filter
 
 The program's: the trace multiplied by $\cos\phi k$, $\phi = 2\pi
-f_c\,\Delta t$; an order-3 Butterworth low-pass at $2\pi\,0.15 f_c
+f_c\thinspace\Delta t$; an order-3 Butterworth low-pass at $2\pi\thinspace 0.15 f_c
 \Delta t$ rad per sample (a first-order and a second-order section by
 the pre-warped bilinear transform) run forward and then backward;
 multiplied by $2\cos\phi k$ (D13).
@@ -448,7 +448,7 @@ multiplied by $2\cos\phi k$ (D13).
 ### 9.4 Verification
 
 A numpy volume (`test_zerocross`): four stations on a 3 by 4 km
-rectangle, every pair's spectrum $A(f)\,K(2\pi f r / c(f))$ with
+rectangle, every pair's spectrum $A(f)\thinspace K(2\pi f r / c(f))$ with
 $A$ a gaussian about 1 Hz, $c(f)$ the comb's curve of sect. 6 and
 $K$ the kernel ($J_1$ on an odd trace), 0.05 s on $\pm 20$ s.
 

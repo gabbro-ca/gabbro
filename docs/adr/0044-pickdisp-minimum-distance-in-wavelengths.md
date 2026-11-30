@@ -7,7 +7,7 @@
 `minlam2=`) and sect. 8 D7, `docs/phase-7-plan-review.md` sect. 5,
 ADR 0043
 
-Updated 2026-09-27 12:29 MDT
+Updated 2026-11-30 12:17 MST
 
 Backfilled on 2026-09-26 from `two-station-v1.md` D7, "Ruled
 2026-09-17 and built: the maintainer accepted it with two changes".
@@ -52,7 +52,7 @@ an absolute floor.
 
 Ruling 18 of the 2026-09-26 triage
 (`docs/design/critic-review-2026-09-26.md` sect. 9a): "unpick a
-column whose arrival $r\, \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies
+column whose arrival $r\thinspace \mathrm{d}(f/c_{\mathrm{ref}})/\mathrm{d}f$ lies
 past the last lag, counted and said". It is not a D item; it is
 recorded here because it unpicks columns through the same per-tier
 masks as `minlam=` and `minlam2=`, a column gated by either being

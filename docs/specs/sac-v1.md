@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -50,7 +50,7 @@ unset by the writer and ignored by the reader.
   seconds; the writer computes `e = b + (npts - 1) delta`, `npts`, and
   `depmin`, `depmax` and `depmen`, and sets `nvhdr` 6, `iftype` 1,
   `leven` 1 and `iztype` 9.
-- The reader refuses a file whose size is not $632 + 4\,n_{\rm pts}$.
+- The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$.
 
 ## 4. Tests
 

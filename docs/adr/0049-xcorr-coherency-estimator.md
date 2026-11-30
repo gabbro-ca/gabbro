@@ -9,7 +9,7 @@
 `docs/design/critic-review-2026-09-25.md` findings 3.6 and 3.7;
 ADR 0040
 
-Updated 2026-09-26 11:20 MDT
+Updated 2026-11-30 12:17 MST
 
 Backfilled on 2026-09-26 from `xcorr-v1.md` sect. 11 item 5, "The
 coherency estimator, decided 2026-09-23, 17:00 MDT", and the
@@ -32,8 +32,8 @@ estimator of Prieto, Lawrence and Beroza (2009), the per-pair form of
 Bensen and others' (2007) whitening:
 
 $$C^{coh}_{ij}(m, r;\ \omega) = \sum_{w}
-\frac{X_{i,m,w}\,\overline{X_{j,r,w}}}
-{|X_{i,m,w}|\,|X_{j,r,w}| + \varepsilon\,\sqrt{P_i P_j}}.$$
+\frac{X_{i,m,w}\thinspace\overline{X_{j,r,w}}}
+{|X_{i,m,w}|\thinspace|X_{j,r,w}| + \varepsilon\thinspace\sqrt{P_i P_j}}.$$
 
 `decon=y` stays a synonym for `norm=decon`, "so every existing command
 line, header, and anchor means what it did and writes the same bytes".
