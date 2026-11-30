@@ -1,6 +1,6 @@
 # Release checklist: 0.1.0, the first public release
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-11-29 23:25 MST
 
 The one-time path from a private tree to the first public release,
 0.1.0, in order, and who does each step. `PLAN.md` phase 10 and
@@ -126,3 +126,13 @@ commit id would need redoing. The gabbro-inversion commit is rewritten
 with Aaron Girard as its author and a sign-off, its content and dates
 unchanged (428d3e9, and the commit after it a014cc7); nothing cited
 either old id.
+
+Brought up to date on 2026-11-29 23:25 MST, for the commits since the sweep of
+2026-11-10 on all refs (205 in gabbro, 9 in gabbro-passive, none in
+the other three): no credential; no file over 5 MB; no private path
+or address in any added line; no restricted collection named; and the
+one co-author line is Dependabot's. The text of every issue and pull
+request of gabbro was read for the same on that day: no address, path
+or secret, and five name the maintainer's machines by host name (#1,
+#3, #9, #76, #78). What is merged between then and the release is
+swept again on the day.
