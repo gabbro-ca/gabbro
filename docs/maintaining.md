@@ -1,6 +1,6 @@
 # Maintaining
 
-Updated 2026-11-17 12:55 MST
+Updated 2026-11-29 21:13 MST
 
 The maintainer's routine, written down so it can be followed before it
 is habit. `GOVERNANCE.md` says who maintains and how decisions are
@@ -77,9 +77,13 @@ The Monday issue lists these with live links:
   your review;
 - issues nobody has labelled: label, answer, or close as a duplicate
   with a link to the original;
+- the issues labelled `decision`: each waits on a ruling, or on a
+  step only the maintainer can take, and says what closes it;
 - Discussions: answer, or turn one into an issue;
 - the nightly run: a red night that green pushes do not show is
-  usually a runner or a network, not the code.
+  usually a runner or a network, not the code. A night that is not
+  green files an issue labelled `nightly` (The reminders, below):
+  read its table, write the cause in a comment, and close it.
 
 ## Every month
 
@@ -137,8 +141,12 @@ name twice, so a bad release is followed by a new patch number.
 ## The reminders
 
 - **The weekly issue.** `.github/workflows/maintainer.yml` opens one
-  every Monday at 08:00 MST, assigned to the maintainer, and closes
-  the week before's.
+  every Monday morning, assigned to the maintainer, and closes the
+  week before's. GitHub starts a scheduled run hours late (9 to 11
+  hours on this repository in November 2026), so the cron is set
+  that much early, and the issue names its week by its Monday
+  whenever the run starts. The nightly's cron allows for the same
+  delay.
 - **The ready comment.** `.github/workflows/housekeeping.yml` comments
   the steps of "Every pull request" once on each pull request labelled
   `ready_for_review`.
@@ -148,6 +156,16 @@ name twice, so a bad release is followed by a new patch number.
 - **Review requests.** `.github/CODEOWNERS` asks the maintainer to
   review every pull request, so each one is in the review queue and
   the notifications.
+- **The nightly issue.** A scheduled night whose example flows did
+  not all pass, a failed leg or a cancelled one, files an issue
+  labelled `nightly` and assigned to the maintainer
+  (`.github/workflows/nightly.yml`, its report job). Its table has a
+  row for each leg and says what happened: the step that failed, or
+  that no runner took the leg, which is a runner offline or busy and
+  not the code. While that issue is not closed, each later night
+  that is not green adds a comment to it. A night left waiting for a
+  runner reports about a day late, when the next night's run cancels
+  it. This one is a record, not a reminder, and has no switch.
 
 ## The labels
 
@@ -163,6 +181,10 @@ name twice, so a bad release is followed by a new patch number.
 | `dependencies` | Dependabot's update |
 | `duplicate`, `wontfix` | closed, with a comment saying why |
 | `maintainer-week` | the weekly checklist issues |
+| `decision` | waits on the maintainer: a ruling, or a step only the maintainer can take |
+| `release` | a step of a release; the milestone names which |
+| `ci` | the tests, the workflows, or the runners |
+| `nightly` | a nightly run that failed or was cancelled, filed by the run itself |
 
 ## Once, at going public
 
