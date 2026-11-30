@@ -1,8 +1,8 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-29 22:31 MST
+Updated 2026-11-29 22:42 MST
 
-**Changed 2026-11-29 22:31 MST, issue #81: the vertical derivative
+**Changed 2026-11-29 22:42 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
 an event that started at the ground surface, or was pushed to the
 ground limit in the first iterations, never left the limit. On the
@@ -15,12 +15,12 @@ step pointed up, and it was cut at the limit; the one-sided
 difference gives -4.8 to -0.9. The maintainer's ruling: use the
 published. The constants stay the defaults (D7) and the derivative
 changes: where the upper point of the vertical difference would be
-above the ground surface, the derivative is now taken from the
-event's point and the point `h=` below it (sect. 4 item 1), and
-`ddreloc` takes its derivatives from the same place (sect. 5 item 3).
-An event that never comes within `h=` of the surface is located as
-before, bit for bit (L9). D10 records how the form was chosen and
-what it does not mend.
+above the ground surface, `hypoloc` now takes the derivative from the
+event's point and the point `h=` below it (sect. 4 item 1). `ddreloc`
+keeps the central difference everywhere (sect. 5 item 3). An event
+that never comes within `h=` of the surface is located as before, bit
+for bit (L9). D10 records how the form was chosen and what it does
+not mend.
 
 **Status: proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-16 (his rulings of 15:49 MST: build the
@@ -202,13 +202,15 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    `c4=` normalised median absolute deviations, floored at
    `madfloor=`. An event with fewer than `mindt=` rows of weight
    leaves the system for that iteration.
-3. **The system.** The rows' derivatives, those of sect. 4 item 1, in
-   s/km, four rows of weight `wcon=` times the median row weight tying
-   the sum of the changes of the events in the system to zero, a
-   damping of `damp=` times the median row weight; solved through its
-   normal equations, dense up to `densemax=` unknowns, by conjugate
-   gradients to a relative residual of $10^{-12}$ above (D5). The tie
-   is a weighted row, not an exact constraint (D6).
+3. **The system.** The rows' derivatives in s/km, by central
+   differences of `h=` on the interpolant everywhere, without the
+   exception of sect. 4 item 1 (D10); four rows of weight `wcon=` times
+   the median row weight tying the sum of the changes of the events in
+   the system to zero, a damping of `damp=` times the median row
+   weight; solved through its normal equations, dense up to
+   `densemax=` unknowns, by conjugate gradients to a relative residual
+   of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
+   constraint (D6).
 4. **The steps** are capped and kept below the ground as in sect. 4
    item 3, the origin shift scaled with the position. An event out of
    the system at the end keeps its absolute position and shift.
@@ -334,32 +336,33 @@ Kilauea reports. Each can follow as an option of these tools.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
 - **D10, the vertical derivative next to the surface** (#81,
-  2026-11-29 22:31 MST). The source takes every derivative by a central
-  difference of `h=`, and so did the tool. Within `h=` of the surface
-  the tool now parts from the source on purpose, so L7's parity is
-  for events that stay deeper; its figures are of 2026-11-16, before
-  the change. Three forms that read only points in the ground were
-  measured on fields of `ttfield` at 100, 50 and 25 m: the one-sided
-  difference from the event's point, $(T(z + h) - T(z))/h$ in depth;
-  the second-order one-sided difference,
-  $(-3T(z) + 4T(z + h) - T(z + 2h))/(2h)$; and the central difference
-  with its upper point pulled down to the surface. Against the closed
-  form of a half space, 25 to 49 m under a flat surface at 24 station
-  and point pairs, the central difference is off by up to 8.7 ms per
-  100 m and has the wrong sign at all 24 down to 35 m; the three are
-  off by up to 1.9, 3.5 and 1.9, and the second-order one has the
-  wrong sign at 2 of the 24 on the 25 m grid. Of 200 events 150 to
-  1500 m deep, each started at the surface up to 150 m off in x and
-  in y, the first and the third find every one within 1 m on each
+  2026-11-29 22:42 MST). The source takes every derivative by a
+  central difference of `h=`, and so did both tools. Within `h=` of
+  the surface `hypoloc` now parts from the source on purpose, so L7's
+  parity of the absolute locations is for events that stay deeper; its
+  figures are of 2026-11-16, before the change. `ddreloc` keeps the
+  central difference everywhere, (d) below. Three forms that read only
+  points in the ground were measured on fields of `ttfield` at 100, 50
+  and 25 m: the one-sided difference from the event's point,
+  $(T(z + h) - T(z))/h$ in depth; the second-order one-sided
+  difference, $(-3T(z) + 4T(z + h) - T(z + 2h))/(2h)$; and the central
+  difference with its upper point pulled down to the surface. Against
+  the closed form of a half space, 25 to 49 m under a flat surface at
+  24 station and point pairs, the central difference is off by up to
+  8.7 ms per 100 m and has the wrong sign at all 24 down to 35 m; the
+  three are off by up to 1.9, 3.5 and 1.9, and the second-order one
+  has the wrong sign at 2 of the 24 on the 25 m grid. Of 200 events
+  150 to 1500 m deep, each started at the surface up to 150 m off in x
+  and in y, the first and the third find every one within 1 m on each
   grid, with exact picks and with two picks of each event wrong by
   half a second, where the central difference leaves 164 to 189
   unconverged; the second-order one leaves up to 4. Under a plane
   dipping 10 and 25 degrees and under a hill and a ridge 250 m high
   with slopes to 40 degrees, on 50 and 25 m grids with exact picks,
-  the first leaves 0, 0, 1, 0, 15 and 9 of 200 unconverged, the
-  second 2, 1, 6, 7, 32 and 25, the third 1, 1, 2, 4, 22 and 22. The
-  first is taken: the simplest, the right sign everywhere, and the
-  fewest events left behind.
+  the first leaves 0, 0, 1, 0, 15 and 9 of 200 unconverged, the second
+  2, 1, 6, 7, 32 and 25, the third 1, 1, 2, 4, 22 and 22. The first is
+  taken: the simplest, the right sign everywhere, and the fewest
+  events left behind.
   **Flagged**, what the change does not mend. (a) An event whose
   solution lies within `h=` of the surface is found less well than a
   deeper one, and there the third form does better on the finer
@@ -379,13 +382,13 @@ Kilauea reports. Each can follow as an option of these tools.
   above the ground of its own column and 8 an air node in the cell of
   the event (none of the 9 on the 25 m grid). Of the 15 and the 9,
   12 and 8 are left unconverged with `h=10` too, whose vertical
-  difference never leaves the ground. (d) `ddreloc` reads the same
-  derivative, and a start on the limit is no better served by it: the
-  five events of L5 with one start moved to the surface end 159 to
-  216 m off, their mean 432 m deep where the starts' is 490 and the
-  truth's 620, where the central difference, which kept that event on
-  the limit for three iterations, ended 51 to 67 m off, mean 561.
-  From the starts of L5 the output is the same to the bit.
+  difference never leaves the ground. (d) `ddreloc` keeps the central
+  difference everywhere: no fault of its own next to the surface was
+  shown, and its behaviour for a start within `h=` of the surface was
+  not examined beyond one trial. In that trial, the five events of L5
+  with one start moved to the surface (the starts' mean depth 490 m,
+  the truth's 620 m), the one-sided rule ended 159 to 216 m off and
+  the central difference 51 to 67 m off.
 
 ## 9. Provenance
 

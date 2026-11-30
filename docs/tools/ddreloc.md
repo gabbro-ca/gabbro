@@ -72,7 +72,7 @@ map; the output is a named file. Float data only.
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals |
 | `below=` | float | 25 | the least depth below the ground surface an event may take, m |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
-| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface |
+| `h=` | float | 50 | the central-difference step of the travel-time gradient, m |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s |
 
 ## Examples

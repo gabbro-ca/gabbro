@@ -1032,9 +1032,7 @@ static const gb_param params_ddreloc[] = {
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
-      "the step of the travel-time gradient's differences, m: "
-      "central, the vertical one one-sided downward where the upper "
-      "point would be above the ground surface", NULL },
+      "the central-difference step of the travel-time gradient, m", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s", NULL },

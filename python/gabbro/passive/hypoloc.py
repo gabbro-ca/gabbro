@@ -104,6 +104,8 @@ def main(argv):
             hc.fail('tol= must not be negative')
 
         model = hc.open_model(opt, getf, air)
+        ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
+        model.onesided = True
         picks = hc.read_picks(files[0], model)
         tab   = hc.read_table(opt['hypo'], 3, 'hypo=')
         n_ev  = len(tab)
