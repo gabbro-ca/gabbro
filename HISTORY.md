@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0c69bfb` (2026-11-29) ttfield: the straight-ray start stated as a limit, with what to do
 - `3736f6a` (2026-11-29) ttfield: the start looks past the neighbour along a finer axis
 - `d99e6c5` (2026-11-29) ttfield: ground above the near-field box starts no false level
 - `f1262cd` (2026-11-29) maintainer: the schedules allow for github's late start, and the weekly issue lists the decisions
