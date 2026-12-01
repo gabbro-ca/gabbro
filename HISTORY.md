@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
 - `b2775bec` (2026-12-01) specfem2d: a Settings value that cannot work is refused in a sentence naming it
 - `d48551cc` (2026-12-01) specfem2d: a value that is not finite is refused where it is read
 - `9dde8407` (2026-12-01) specfem2d: a layer is resolved on its tallest elements and stepped on its shortest
