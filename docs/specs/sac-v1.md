@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-01 10:19 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -14,6 +14,14 @@ and component name as ObsPy 1.4.2 reading them as a black box, and
 ObsPy reads a file `gabbro.io.sac` wrote to the same samples, `b` and
 `delta`. No SAC, ObsPy or other reader's source was consulted.
 
+**Changed 2026-12-01: header version 7 is read and written with its
+footer.** The reader took `nvhdr` 7 for a version and then refused
+every such file by its size, since a version 7 file ends in a footer.
+The footer is as the same chapter of the manual gives it, read on
+2026-12-01: "22 double-precision (64-bit) floating point variables"
+"following the data section(s)", in the order of sect. 2. It was not
+checked against a file SAC itself wrote: none was at hand.
+
 ## 1. Scope
 
 `gabbro.io.sac` reads and writes the evenly sampled time series and
@@ -23,8 +31,10 @@ XY files are refused on read and never written.
 
 ## 2. Layout
 
-A file is a 632-byte header followed by `npts` samples. Every word is
-four bytes in one byte order, the writer's; the reader settles the
+A file is a 632-byte header followed by `npts` samples, and under
+header version 7 by a footer of 22 eight-byte floats. Every word of
+the header and the samples is four bytes in one byte order, the
+writer's, and the footer is in the same order; the reader settles the
 order by the header version `nvhdr` (integer word 6), which must read
 6 or 7.
 
@@ -34,6 +44,7 @@ order by the header version `nvhdr` (integer word 6), which must read
 | 280 to 439 | 40 integers | `nzyear` 0, `nzjday` 1, `nzhour` 2, `nzmin` 3, `nzsec` 4, `nzmsec` 5, `nvhdr` 6, `npts` 9, `iftype` 15, `idep` 16, `iztype` 17, `leven` 35, `lpspol` 36, `lovrok` 37, `lcalda` 38 |
 | 440 to 631 | 192 bytes of text | `kstnm` 0 (8 bytes), `kevnm` 8 (16), `khole` 24, `ko` 32, `ka` 40, ten `kt0` to `kt9` 48 to 127, `kf` 128, three `kuser` 136 to 159, `kcmpnm` 160, `knetwk` 168, `kdatrd` 176, `kinst` 184 (8 bytes each) |
 | 632 on | `npts` floats | the samples |
+| $632 + 4\thinspace n_{\rm pts}$ on, version 7 only | 22 doubles | `delta` 0, `b` 1, `e` 2, `o` 3, `a` 4, `t0` to `t9` 5 to 14, `f` 15, `evlo` 16, `evla` 17, `stlo` 18, `stla` 19, `sb` 20, `sdelta` 21 |
 
 Word numbers count from 0 within their block; text offsets are bytes
 within the text block. The words and fields not named are carried as
@@ -50,7 +61,22 @@ unset by the writer and ignored by the reader.
   seconds; the writer computes `e = b + (npts - 1) delta`, `npts`, and
   `depmin`, `depmax` and `depmen`, and sets `nvhdr` 6, `iftype` 1,
   `leven` 1 and `iztype` 9.
-- The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$.
+- The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
+  or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
+  version 7 header with no footer is read as it was before the footer
+  was.
+- **The footer.** A footer value that is set replaces the header's
+  single-precision value of the same name in what the reader returns,
+  for the names of the float block above (`delta`, `b`, `e`, `o`, `a`,
+  `evlo`, `evla`, `stlo`, `stla`); an unset one ($-12345.0$) leaves
+  the header's; the other footer words are ignored. The manual does
+  not say which of the two a reader should take: the footer is taken
+  because it is the same value at twice the precision. `write` with
+  `nvhdr=7` writes the footer from the values it was given, the words
+  it does not name unset.
+- `evdp` is in km, as the manual has it (kilometers, with the note
+  that it was meters before); `stel`, `stdp` and `evel` are in m. The
+  module carries the values as given and converts nothing.
 
 ## 4. Tests
 
@@ -58,4 +84,8 @@ unset by the writer and ignored by the reader.
 read in both byte orders; written files read back sample for sample in
 both orders, with the text fields and the computed values; a
 truncated file, a file with no version, a zero interval and an
-over-long text value are refused.
+over-long text value are refused. Header version 7: a file built by
+`struct.pack` alone is read in both byte orders, its footer's values
+returned in double precision and its unset ones left to the header; a
+file written with `nvhdr=7` reads back; a footer cut short and a
+footer after a version 6 header are refused.

@@ -150,6 +150,9 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7d5961dd` (2026-12-01) mtuq bridge: the source depth in evdp is in km, stated and tested
+- `260ec337` (2026-12-01) sac: header version 7 is read and written with its footer
+- `8c8fd91` (2026-12-01) specfem2d: a model with no water is refused in one sentence
 - `8fda42c` (2026-12-01) source-location spec: an envelope with no energy inside its window is zero at every lag
 - `2874cd4` (2026-12-01) backproject: a pair of stations at one point is dropped and counted, as pairasym drops it
 - `5bf6fa5` (2026-12-01) pairasym: a pair whose two windows do not hold the same lags of the volume is dropped and counted

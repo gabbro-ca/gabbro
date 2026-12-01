@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -83,6 +84,8 @@ def export_greens(gf_paths, out_dir, little=True):
     '''
     Write Green's function cubes in the SAC layout of an MTUQ client
     of SPECFEM3D seismograms, and update the index positions.json.
+    The source depth is written in evdp in km, the unit of the SAC
+    manual and the one MTUQ's SAC reader takes.
 
     Args:
         gf_paths (list): RSF cubes of gabbro.bridge.specfem3d.import_position
