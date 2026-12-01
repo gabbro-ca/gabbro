@@ -186,6 +186,7 @@ def main(argv):
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)
+            cp.band_check(win, nfft, dt, flo, fhi, taper, fail)
             rows = []
             masters = np.unique(im)
             prog = cp.Progress(PROG, 'masters', len(masters), verb)

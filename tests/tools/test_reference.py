@@ -5809,6 +5809,47 @@ def test_srcloc_unreadable(build, work):
               p.returncode == 0, p.stderr[-400:])
 
 
+def test_srcloc_band(build, work):
+    ## S13, a band that holds no frequency of the transform: W of sect. 3
+    ## item 1 is zero at every frequency, there is nothing to measure, and
+    ## the tool says so in one line; a band that holds one frequency runs
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = np.array([[0.0, 0.0], [1000.0, 0.0], [2500.0, 0.0], [600.0, 800.0]])
+    rp   = sl_recs(work, 's13', xy)
+    vp   = sl_volume(work, 's13', sl_line_volume(o1, dt, n1, xy, 800.0, '+', noise=1e-3), o1, dt)
+    nfft = 8192
+    tab, maps = work / 'sl_s13_tab.rsf', work / 'sl_s13_maps.rsf'
+    grid = ['vels=1000', 'dx=500', 'margin=500']
+    said = 'holds no frequency of the transform'
+    for tag, band, par in (('below the first frequency', ['flo=0.001', 'fhi=0.002'], (0.001, 0.002, 0.1)),
+                           ('between two frequencies', ['flo=1', 'fhi=1.0001', 'taper=0.00001'],
+                            (1.0, 1.0001, 0.00001))):
+        check(f'S13 the reference window of the band {tag} is zero at every frequency',
+              not sl_window(nfft, dt, *par).any(), f'{par}')
+        for tool, args, out in (('pairasym',    [*band, 'vlo=500', 'vhi=2000'], tab),
+                                ('backproject', [*band, 'vlo=500', *grid], maps),
+                                ('backproject', [*band, 'vlo=500', 'smin=0', *grid], maps)):
+            p    = run(build, tool, f'recs={rp}', *args, vp, out=out)
+            line = p.stderr.strip().splitlines()
+            check(f'{tool} S13 a band {tag} is refused in one line that names it'
+                  f'{", smin=0" if "smin=0" in args else ""}',
+                  p.returncode != 0 and len(line) == 1 and line[0].startswith(f'{tool}: ')
+                  and said in line[0] and band[0] in line[0] and band[1] in line[0]
+                  and not out.exists(), p.stderr[-400:])
+    ## one frequency of the transform, 82 / (8192 * 0.01) Hz, is in the band
+    one = ['flo=1.0005', 'fhi=1.0015', 'taper=0.00001']
+    check('S13 [control] the reference window of a band about one frequency holds that one',
+          np.count_nonzero(sl_window(nfft, dt, 1.0005, 1.0015, 0.00001)) == 1, '')
+    p = run(build, 'pairasym', f'recs={rp}', *one, 'vlo=500', 'vhi=2000', vp, out=tab)
+    g = read_output(tab).reshape(-1, 9) if p.returncode == 0 else None
+    check('pairasym S13 [control] a band that holds one frequency is measured',
+          g is not None and g.shape[0] == 6 and bool(np.all(g[:, 7] + g[:, 8] > 0)), f'{p.stderr} {g}')
+    p = run(build, 'backproject', f'recs={rp}', *one, 'vlo=500', 'smin=0', *grid, vp, out=maps)
+    m = read_output(maps) if p.returncode == 0 else None
+    check('backproject S13 [control] a band that holds one frequency is stacked',
+          m is not None and float(m.max()) > 0, f'{p.stderr}')
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9403,6 +9444,7 @@ def main():
         test_backproject(build, work)
         test_srcloc_scale(build, work)
         test_srcloc_unreadable(build, work)
+        test_srcloc_band(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

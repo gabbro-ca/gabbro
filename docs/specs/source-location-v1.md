@@ -1,6 +1,18 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 14:24 MST
+Updated 2026-12-01 14:27 MST
+
+**Changed 2026-12-01 14:27 MST, issue #136: a band that holds no frequency of the
+transform is refused.** With `flo=` and `fhi=` between two frequencies
+of the transform, or below its first, $W$ of sect. 3 item 1 is zero at
+every frequency and the band-passed trace is zeros. `pairasym` wrote a
+table of zero asymmetries, ratios and energies and exited 0;
+`backproject` said that no pair passes and advised a lower `smin=`,
+and with `smin=0` wrote maps of zeros. Both now say in one line that
+the band holds no frequency of the transform and how far apart its
+frequencies are, and stop (sect. 3 item 1). A band that holds one
+frequency or more is measured as before, to the bit. D12 has the
+cases and S13 is the test.
 
 **Changed 2026-12-01 14:24 MST, issue #128: a file that cannot be read or written is
 refused in one line.** A volume, a `recs=` or a table that does not
@@ -166,7 +178,10 @@ stations at one point, $d = 0$, is dropped and counted on stderr by
    $[a, f_\mathrm{lo})$ with $a = f_\mathrm{lo}(1 - \epsilon)$,
    $\tfrac12(1 + \cos(\pi (f - f_\mathrm{hi})/(b - f_\mathrm{hi})))$ on
    $(f_\mathrm{hi}, b]$ with $b = f_\mathrm{hi}(1 + \epsilon)$, and
-   zero elsewhere; $\epsilon$ is `taper=`.
+   zero elsewhere; $\epsilon$ is `taper=`. The frequencies of the
+   transform are $k/(N d_1)$, $k = 0, \dots, N/2$; a band for which
+   $W$ is zero at every one of them leaves nothing to measure, and
+   `pairasym` and `backproject` refuse it in one line (D12).
 2. **The envelope.** $U = \mathrm{fft}(u, N)$; bins $1$ to
    $N/2 - 1$ doubled, bins above $N/2$ zeroed;
    $e = \lvert \mathrm{ifft}(U) \rvert$ truncated to $n_1$.
@@ -310,6 +325,15 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   `pairasym` an output under a plain file: one line on stderr, in the
   tool's name, that names the file, an exit status that is not zero,
   and no traceback. The same calls with their files in place run.
+- **S13, a band that holds no frequency of the transform** (#136):
+  four stations, lags of $-20$ to 20 s every 0.01 s, so that $N$ is
+  8192 and the frequencies are 0.0122 Hz apart. The bands of 0.001 to
+  0.002 Hz, and of 1 to 1.0001 Hz with `taper=0.00001`, for which the
+  numpy $W$ of item 1 is zero at every frequency: `pairasym`, and
+  `backproject` with `smin=` at its default and at 0, stop with one
+  line that names the band and write no file. The band of 1.0005 to
+  1.0015 Hz with the same taper, which holds the one frequency
+  $82/(N d_1)$, is measured and stacked.
 
 ## 5. Out of scope, on purpose
 
@@ -531,3 +555,20 @@ no Madagascar API, no licence text; they were read in full.
   and `-` in its place is refused with the line a missing table gets,
   "one pairasym table, named: the input is read whole". No file that
   was read or written before is treated otherwise.
+- **D12, a band that holds no frequency of the transform** (#136,
+  2026-12-01 14:27 MST). The window of item 1 is evaluated at the
+  frequencies of the transform alone, $k/(N d_1)$. A band narrower
+  than their spacing can lie between two of them, flanks and all, and
+  one below $1/(N d_1)$ lies under the first that is not zero: $W$ is
+  then zero everywhere, every band-passed trace is zeros, and by D7 a
+  trace of zeros has an asymmetry and a ratio of zero. On the four
+  stations of the issue's script ($N = 8192$, $d_1 = 0.01$ s): before,
+  `pairasym` wrote six rows of zeros at exit 0, `backproject` stopped
+  with "no pair passes snr >= 3 among 6: lower smin=", and with
+  `smin=0` wrote a map of zeros at exit 0; now each stops with "the
+  band flo=0.001 to fhi=0.002 Hz, taper=0.1, holds no frequency of the
+  transform, which has one every 0.012207 Hz: there is nothing to
+  measure". The test is that $W$ is zero at every frequency, so the
+  refusal takes no tolerance and a band that holds a single frequency,
+  on its flat or on a flank, is measured as before. `fhi=` at or above
+  the Nyquist frequency is refused as it was.
