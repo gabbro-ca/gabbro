@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -516,9 +516,11 @@ class SegyFile:
 
     def _settle_revision(self):
         major, minor = self.reel['rmajor'], self.reel['rminor']
-        if major > 2 and minor <= 2:
+        if (major == 0 and minor in (1, 2)) or (major > 2 and minor <= 2):
             ## a rev 1 writer on a little-endian machine put the pair
-            ## in the wrong order; read it as it was meant.
+            ## in the wrong order; read it as it was meant. rev 1.0 is
+            ## then the bytes 0, 1 and rev 2.0 the bytes 0, 2, and no
+            ## revision 0.1 or 0.2 was published.
             major, minor = minor, major
         self.revision = (major, minor)
 

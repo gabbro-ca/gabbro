@@ -1,6 +1,6 @@
 # SEG-Y header convention (specification, in progress)
 
-Updated 2026-11-05 21:26 MST
+Updated 2026-12-01 14:23 MST
 
 **Status:** draft. Design decision recorded 2026-09-05, ahead of the
 Phase 6 `gabbro.io.segy` / `gabbro.io.su` / `gbconvert` work
@@ -488,6 +488,17 @@ absence or zero means rev 0). Rev 1 is the most commonly used
 revision in circulation and is the primary read and write target;
 rev 0 files are read as the layout above; rev 2 and 2.1 are read
 targets after rev 1. The writer defaults to rev 1.
+
+A writer on a little-endian machine that stored the rev 1 revision
+field as one 16-bit number left the two bytes in the wrong order:
+rev 1.0 as the bytes 0, 1 and rev 2.0 as the bytes 0, 2. The reader
+takes those two pairs as revision 1.0 and 2.0; no revision 0.1 or
+0.2 was published, so no true revision is read differently, and the
+bytes 0, 0 stay rev 0. The `segy_rmajor=` and `segy_rminor=` keys
+carry the bytes as read, so the file is written back with the same
+two bytes. (Added 2026-12-01 14:23 MST, issue #162: the pair was
+tested as a major above 2 with a minor of at most 2, which neither
+swapped pair meets, so both read as revision 0.1 and 0.2.)
 
 ## Open items
 

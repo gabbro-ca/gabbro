@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, September 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -588,6 +588,24 @@ def test_unsigned_rows(tmp_path):
           f'rev {g.revision}')
 
 
+def test_swapped_revision(tmp_path):
+    ## a little-endian writer put rev 1.0 on bytes 3501-3502 as 0, 1
+    ## and rev 2.0 as 0, 2: both read as they were meant (issue #162).
+    ## [control] the four revisions the SEG published read as written.
+    for pair, want in (((0, 1), (1, 0)), ((0, 2), (2, 0)),
+                       ((0, 0), (0, 0)), ((1, 0), (1, 0)),
+                       ((2, 0), (2, 0)), ((2, 1), (2, 1))):
+        path = tmp_path / f'rev{pair[0]}{pair[1]}.sgy'
+        build_plain(path, rev=pair)
+        f = segy.open(path)
+        check(f.revision == want,
+              f'revision bytes {pair} read as {f.revision}, want {want}')
+        check(f.rev2 == (want >= (2, 0)),
+              f'revision bytes {pair}: rev2 is {f.rev2}')
+        check((f.reel['rmajor'], f.reel['rminor']) == pair,
+              f'revision bytes {pair} not carried as read')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -604,6 +622,7 @@ def main():
         test_refusals(tmp_path)
         test_fresh_write(tmp_path)
         test_unsigned_rows(tmp_path)
+        test_swapped_revision(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 
