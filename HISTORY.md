@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `7168cd8` (2026-11-30) docs: the math GitHub left as plain text is joined, kept clear of emphasis, and set on one line
 - `8dc80c4` (2026-11-30) docs: a number sign and a percent sign in math are written so GitHub shows them
 - `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
 - `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
