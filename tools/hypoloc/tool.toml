@@ -130,7 +130,7 @@ doc  = "S times as this times the P times, when there is no tts=; positive and f
 [[param]]
 name = "ground"
 type = "string"
-doc  = "the velocity cube the fields were made from, for its ground surface; must be given"
+doc  = "the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there"
 
 [[param]]
 name = "hypo"

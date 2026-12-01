@@ -6098,6 +6098,28 @@ def test_hypoloc(build, work):
           p.returncode == 0 and bool(np.linalg.norm(read_output(out).reshape(1, 13)[0, :3] - np.array(events[0])) < 0.5
                                      and read_output(out).reshape(1, 13)[0, 8] == 1), p.stderr)
 
+    ## L20: beside a column with no ground (#116). L13's cube, east of its
+    ## band, whose last column is x = 1600 m: its nodes are read from the
+    ## cell next to it and, by a difference, from h= = 50 m further, up to
+    ## x = 1750 m. an event that starts there, one that ends there, and one
+    ## clear of it
+    if ttb.exists():
+        void   = [(2000.0, 1500.0, 800.0), (1700.0, 1500.0, 800.0), (2000.0, 1500.0, 800.0)]
+        vpicks = eq_table(work, 'voidpicks', eq_picks(read_output(ttb).astype('=f8'), z13, void, [0.0] * 3, d=d13))
+        vstart = eq_table(work, 'voidstart', [(1740.0, 1560.0, 700.0), (1900.0, 1560.0, 700.0), (2100.0, 1560.0, 700.0)])
+        out = work / 'eq_void.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={vstart}', vpicks, out=out)
+        check('hypoloc L20 runs beside the band', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(3, 13).astype('=f8')
+            err = np.linalg.norm(h[:, :3] - np.array(void), axis=1)
+            check('hypoloc L20 an event that starts or ends beside a column with no ground is not marked converged, one clear of it is',
+                  bool((h[:, 8] == (0, 0, 1)).all()), f'{h[:, [0, 1, 2, 8]]}')
+            check('hypoloc L20 the flag moves no event: the one started beside the band and the one clear of it are found within 0.5 m',
+                  bool(err[0] < 0.5 and err[2] < 0.5), f'{err}')
+            check('hypoloc L20 the summary line counts the events beside a column with no ground as not converged',
+                  '; converged 1,' in p.stderr and '; 2 beside a column with no ground, not marked converged' in p.stderr, p.stderr)
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)

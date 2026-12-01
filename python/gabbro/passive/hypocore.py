@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -183,6 +184,28 @@ class Model:
         ix = np.clip(np.rint((x - x0) / dx).astype(int), 0, zt.shape[1] - 1)
         iy = np.clip(np.rint((y - y0) / dy).astype(int), 0, zt.shape[0] - 1)
         return zt[iy, ix]
+
+    def beside(self, x, y):
+        '''
+        whether positions are within one cell plus h of a column with no
+        ground: the point itself, or a point h from it along x or y that
+        is on the grid, lies in a cell of the fields with a corner over
+        such a column, so that a time or a difference reads its nodes,
+        which hold no travel time (sect. 4 item 5)
+        '''
+        out = np.zeros(len(x), bool)
+        if np.isfinite(self.top[4]).all():
+            return out
+        f      = self.fp
+        lo, hi = f.box()
+        for sx, sy in ((0.0, 0.0), (self.h, 0.0), (-self.h, 0.0), (0.0, self.h), (0.0, -self.h)):
+            px, py = x + sx, y + sy
+            on     = (px >= lo[0]) & (px <= hi[0]) & (py >= lo[1]) & (py <= hi[1])
+            ix, iy = f.index(px, py, np.full(len(x), f.z0))[:2]
+            for cx in (0, 1):
+                for cy in (0, 1):
+                    out |= on & ~np.isfinite(self.z_top(f.x0 + (ix + cx) * f.dx, f.y0 + (iy + cy) * f.dy))
+        return out
 
 
 def open_model(opt, getf, air):
@@ -380,7 +403,7 @@ def locate_abs(model, picks, x0, par, n_ev):
         n_ev  (int):   number of events
 
     Returns:
-        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, resid, w
+        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     m       = np.ones(len(iev))
@@ -396,6 +419,7 @@ def locate_abs(model, picks, x0, par, n_ev):
     pos[hi0, 2] = zt0[hi0]
     blo, bhi = model.fp.box()
     np.clip(pos, blo, bhi, out=pos)
+    void = model.beside(pos[:, 0], pos[:, 1])
     rw   = np.ones(len(iev))
     n_it = np.zeros(n_ev, int)
     mad_floor = par['mad_floor']
@@ -481,8 +505,11 @@ def locate_abs(model, picks, x0, par, n_ev):
     rms = np.sqrt(num / np.maximum(den, 1e-30))
     ## held at the ground: the solution is on the ground limit of its column
     clamped = pos[:, 2] >= model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    ## an event that starts or ends beside a column with no ground is not marked converged: nothing else of it changes
+    void |= model.beside(pos[:, 0], pos[:, 1])
+    conv &= ~void
     return dict(pos=pos, tau=tau, n_used=n_used, rms_s=rms, n_iter=n_it, clamped=clamped,
-                conv=conv, resid=r, w=wf)
+                conv=conv, void=void, resid=r, w=wf)
 
 
 def locate_multi(model, picks, xy, starts, par, n_ev, tol):
@@ -513,7 +540,7 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
     e    = np.arange(n_ev)
     near = (R <= R[ib, e][None, :] + tol) & (C | ~C[ib, e][None, :])
     out  = {k: np.array([runs[ib[i]][k][i] for i in range(n_ev)])
-            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv')}
+            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv', 'void')}
     out['pos']      = P[ib, e]
     out['tau']      = U[ib, e]
     out['start']    = ib

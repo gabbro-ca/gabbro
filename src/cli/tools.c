@@ -2542,7 +2542,9 @@ static const gb_param params_hypoloc[] = {
       "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL },
+      "surface; must be given; an event that starts or ends within "
+      "a node spacing plus h= of a column with no ground is not "
+      "marked converged: the fields hold no travel time there", NULL },
     { "hypo",     "string", NULL,
       "the start positions: float, n1 at least 3 (x, y, depth in "
       "metres), one column per event, each on the grid of ttp= or "

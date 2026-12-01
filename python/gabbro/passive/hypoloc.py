@@ -188,6 +188,8 @@ def main(argv):
         msg = (f'{PROG}: {n_ev} events, {len(picks["tt"])} picks, {len(starts)} start'
                f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
                f'median misfit {np.median(res["misfit_s"]):.4f} s')
+        if res['void'].any():
+            msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
         if len(starts) > 1:
             msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
         print(msg, file=sys.stderr)

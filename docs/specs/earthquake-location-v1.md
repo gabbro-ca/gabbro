@@ -1,6 +1,30 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-12-01 00:01 MST
+Updated 2026-12-01 00:06 MST
+
+**Changed 2026-12-01 00:06 MST, issue #116: an event that starts or
+ends beside a column with no ground is not marked converged.** Every
+node of a column of `ground=` with no ground holds its field's largest
+time (sect. 3 item 6), which is no travel time. Within one cell of
+such a column the interpolated time is a blend of that value and real
+ones, and within `h=` more a difference reads it: events with exact
+picks that started on the first column with ground were written
+converged 171 to 405 m from where they are in the issue's cases. The
+maintainer's ruling: the first step only. An event whose start, or
+whose solution, is where its time or one of its differences reads a
+node of such a column is not marked converged: column 9 is 0, and the
+summary line counts it and says how many there are (sect. 2, sect. 4
+item 5). It is a flag, not a mend: every event is located exactly as
+before, and with one start no value of a row changes but column 9.
+With several starts a flagged start is treated as a start that did not
+converge, so the choice among an event's starts can change, and its
+row with it. On the trial of D12 with exact picks, the 17 events that
+were marked converged more than 100 m off are all flagged, and the 20
+that were 1 to 100 m off, and 8 of the 98 that were found within 1 m;
+none of the 150 control events is (D12 has the count with noise and
+with several starts). The mending of the reading itself, times not
+interpolated across such columns, is deferred with #112. L20 (sect. 6)
+is the test.
 
 **Changed 2026-12-01 00:01 MST, issue #117: an event whose picks come
 from fewer than three stations is refused.** Four picks are not always
@@ -352,6 +376,11 @@ the ground limit of its column, the depth of the surface plus
 `below=`, and 0 otherwise: an event that the limit held on the way and
 that left it carries 0 (#91).
 
+Column 9, converged, is 0 for an event that starts or ends beside a
+column of `ground=` with no ground, however short its last step: sect.
+4 item 5 says where that is. The summary line on stderr counts such
+events (#116).
+
 **`ddreloc`**: the picks as `hypoloc`; `hypo=` (n1 at least 4: x, y,
 depth, origin shift) must be given, with `ttp=` and `ground=`;
 `tts=` or `vpvs=`; `maxsep=` (2000 m), `maxngh=` (10), `minlnk=`
@@ -514,7 +543,17 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    face by item 3 with a full step that stays long: it does not
    converge, and is written on the face (#84). Nor does an event that
    columns with no ground hold back: it is written where it stands
-   (#85).
+   (#85). An event that starts or ends beside a column with no ground
+   is not marked converged either, and nothing else of it changes
+   (#116, D12). Beside means that the time at the position, or one of
+   its differences along x or y, reads a node of such a column: the
+   position itself, or a point `h=` from it along x or y that is on
+   the grid, lies in a cell of the fields that has a corner over a
+   column with no ground. Along an axis that reaches one node spacing
+   plus `h=` from the column. It is tested on the start, once it is
+   put on the ground limit, and on the solution, for each start that
+   is run; with several starts, a start so flagged counts in item 6 as
+   one that did not converge.
 6. **Several starts.** With `zstarts=`, items 3 to 5 run from each
    depth at the table's x and y, and from the table's own depths
    unless `catalog=n`, last. Each event keeps the start whose
@@ -719,6 +758,15 @@ this spec, and `tests/tools/parity_location.py` for the source:
   event and the count of its stations; before the change both ran,
   marked converged. An event with P and S at three stations is found
   within 0.5 m, converged.
+- **L20, beside a column with no ground** (#116, 2026-12-01): on L13's
+  cube, east of its band, whose nodes are read up to x = 1750 m. An
+  event 400 m from the band started 140 m from it, at x = 1740 m:
+  found within 0.5 m and not marked converged, where it was marked
+  converged before the change. An event one node from the band,
+  started 300 m from it: not marked converged, before the change and
+  after it, and counted. An event and a start clear of the band: found
+  within 0.5 m, converged. The summary line says one converged and two
+  beside a column with no ground.
 
 ## 7. Out of scope, on purpose
 
@@ -1007,7 +1055,33 @@ Kilauea reports. Each can follow as an option of these tools.
   changed: with `air=nan` it writes every depth as inf, relocated,
   exit 0, and it is left for an issue of its own. **Changed 2026-11-30
   23:37 MST** (#113): it refuses that `air=` now, in `hypoloc`'s words
-  (sect. 2).
+  (sect. 2). **Changed 2026-12-01 00:06 MST** (#116): ruled, the first
+  step only. An event that starts or ends beside such a column is no
+  longer marked converged (sect. 4 item 5), and no location changes.
+  Measured on the trial above, before the change and after it. With
+  exact picks and one start, 135 of the 150 events were marked
+  converged: 17 more than 100 m off, 20 from 1 to 100 m off, 98 within
+  1 m. All 17 are flagged now, and the 20, and 8 of the 98; the 90
+  still marked converged are within 0.01 m. Sixty events are flagged
+  in all, 15 of them not converged before either, and none of the 150
+  control events. No value of the 300 rows differs but column 9, in 45
+  rows, 1 to 0. With noise of 10 ms on P and 20 ms on S, 116 were
+  marked converged and 25 of them are flagged, 15 of the 19 that were
+  more than 100 m off among them; the 4 left are as far off as 2 of
+  the 150 control events are, by the noise. With three starts (500 m,
+  1500 m and the table's depths), every start of an event shares its x
+  and y, so the 47 events that start beside the columns are flagged at
+  every start, and 13 more end beside them from every start: those 60
+  are written not converged, the start kept being the one of lowest
+  misfit, which moved 6 rows by up to 31 m from what was written
+  before. Eight events are flagged at some starts and not at others:
+  each keeps a start that is not flagged and converged, within 0.0 m
+  of the event, where its flagged starts ended 34 to 375 m off.
+  **Flagged**, what the step leaves: the reading itself. Times are
+  still interpolated across the nodes of such a column and differences
+  still taken through them, so an event beside one is located as badly
+  as before, and only said to be. The mending, a column with no ground
+  treated as a face of the grid is since #84, is deferred with #112.
 
   **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
   four changes together, an event that has four picks or more, starts
