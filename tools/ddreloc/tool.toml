@@ -195,7 +195,7 @@ doc     = "the floor on the normalised median absolute deviation of the weighted
 name    = "below"
 type    = "float"
 default = "25"
-doc     = "the least depth below the ground surface an event may take, m"
+doc     = "the least depth below the ground surface an event may take, m; finite"
 
 [[param]]
 name    = "maxstep"
@@ -207,7 +207,7 @@ doc     = "a longer step is shortened to this, m"
 name    = "h"
 type    = "float"
 default = "50"
-doc     = "the central-difference step of the travel-time gradient, m"
+doc     = "the central-difference step of the travel-time gradient, m; finite, and at most half the extent of ttp= on each axis"
 
 [[param]]
 name    = "air"

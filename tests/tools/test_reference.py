@@ -6066,6 +6066,22 @@ def test_hypoloc(build, work):
     check('hypoloc L17 a vpvs= that is not finite is refused in one line',
           p.returncode != 0 and p.stderr.count('\n') == 1 and 'vpvs= must be finite' in p.stderr, p.stderr)
 
+    ## L18: h= and below= that are not a length (#119). h=inf and h=1e30
+    ## left every event at its start, marked converged. the cube is 2000 m
+    ## along each axis, so an h= past 1000 m has no point on the grid at
+    ## its middle
+    for arg, want in (('h=inf',     'h= must be finite'),
+                      ('h=nan',     'h= must be finite'),
+                      ('h=1e30',    'h= is 1e+30 m, more than half the 2000 m of ttp= along x'),
+                      ('h=1001',    'h= is 1001 m, more than half the 2000 m of ttp= along x'),
+                      ('below=inf', 'below= must be finite'),
+                      ('below=nan', 'below= must be finite')):
+        ok, said = refused([f'hypo={hypo}', arg, picks], want)
+        check(f'hypoloc L18 {arg} is refused in one line', ok, said)
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'h=1000', picks,
+            out=work / 'eq_x.rsf')
+    check('hypoloc L18 an h= of half the extent of the fields is taken', p.returncode == 0, p.stderr)
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)
@@ -6146,6 +6162,17 @@ def test_ddreloc(build, work):
         check(f'ddreloc L17 a nan in {name} of ttp= about the events is refused in one line that names the file and the event',
               p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
               and p.stderr.startswith('ddreloc: ttp= holds a value that is nan or inf where event 0 reads it'), p.stderr)
+
+    ## L18: h= and below= that are not a length (#119): the refusals of
+    ## hypoloc, the model being opened and below= read by the same routines
+    for arg, want in (('h=inf',     'h= must be finite'),
+                      ('h=1e30',    'h= is 1e+30 m, more than half the 2000 m of ttp= along x'),
+                      ('h=1001',    'h= is 1001 m, more than half the 2000 m of ttp= along x'),
+                      ('below=inf', 'below= must be finite')):
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', arg, picks,
+                out=work / 'eq_x.rsf')
+        check(f'ddreloc L18 {arg} is refused in one line',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
 
 
 ## ---- ftan ----------------------------------------------------------

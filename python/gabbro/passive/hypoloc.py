@@ -68,6 +68,8 @@ def loc_par(opt):
                mad_floor=getf(opt, 'madfloor', 0.1))
     if par['max_iter'] < 1 or par['rw_from'] < 1:
         hc.fail('need maxiter and rwfrom at least 1')
+    if not np.isfinite(par['below_m']):
+        hc.fail('below= must be finite')
     if not (par['step_tol_m'] > 0 and par['biweight_c'] > 0 and par['max_step_m'] > 0
             and par['mad_floor'] > 0):
         hc.fail('need steptol, biweight, maxstep and madfloor positive')

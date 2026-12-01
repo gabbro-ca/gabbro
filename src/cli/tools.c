@@ -1032,11 +1032,12 @@ static const gb_param params_ddreloc[] = {
       "weighted residuals", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m", NULL },
+      "m; finite", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
-      "the central-difference step of the travel-time gradient, m", NULL },
+      "the central-difference step of the travel-time gradient, m; "
+      "finite, and at most half the extent of ttp= on each axis", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
       "finite, is air, m/s; finite, and below some velocity of the "
@@ -2573,14 +2574,15 @@ static const gb_param params_hypoloc[] = {
       "weight", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m", NULL },
+      "m; finite", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
       "point would be above the ground surface, and any one "
-      "one-sided where a point would be off the grid; give less for "
+      "one-sided where a point would be off the grid; finite, and "
+      "at most half the extent of ttp= on each axis; give less for "
       "events near the ground surface or on a coarse grid", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "

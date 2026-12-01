@@ -188,7 +188,8 @@ class Model:
 def open_model(opt, getf, air):
     '''
     the model of ttp=, tts= or vpvs=, and ground=, from the options; an
-    air= that is not finite or that leaves no ground is refused
+    air= that is not finite or that leaves no ground is refused, and an
+    h= that is not finite or is more than half an axis of the fields
     '''
     if not np.isfinite(air):
         fail('air= must be finite')
@@ -212,8 +213,17 @@ def open_model(opt, getf, air):
     if not np.isfinite(top[4]).any():
         fail('every node of ground= is air: no velocity above air=')
     h   = getf(opt, 'h', 50.0)
+    if not np.isfinite(h):
+        fail('h= must be finite')
     if not h > 0:
         fail('h= must be positive')
+    ## past half an axis there are positions with no point h away on the grid on either side
+    lo, hi = fp.box()
+    ext    = hi - lo
+    k      = int(np.argmin(ext))
+    if h > 0.5 * ext[k]:
+        fail(f'h= is {h:g} m, more than half the {ext[k]:g} m of ttp= along {("x", "y", "depth")[k]}: '
+             'no difference of that step fits there')
     return Model(fp, fs, ratio, top, h)
 
 

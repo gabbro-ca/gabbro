@@ -95,9 +95,9 @@ outputs are named files. Float data only.
 | `rwfrom=` | int | 3 | the iteration from which the biweight reweights the picks |
 | `biweight=` | float | 4.685 | the biweight's cutoff in normalised median absolute deviations |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals, so that noise-free picks keep their weight |
-| `below=` | float | 25 | the least depth below the ground surface an event may take, m |
+| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
-| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; give less for events near the ground surface or on a coarse grid |
+| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; finite, and at most half the extent of ttp= on each axis; give less for events near the ground surface or on a coarse grid |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |
 | `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
 
