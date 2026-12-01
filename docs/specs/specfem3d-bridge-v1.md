@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:51 MST
+Updated 2026-12-01 11:03 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -62,8 +62,8 @@ $n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and $\text{kg/m}^3$. A
 so is a model whose largest vp is under 100 or largest rho under 100
 (km/s or $\text{g/cm}^3$ by the look of it). The grid is written as the
 solver's tomography file, $x$ fastest, then $y$, then $z$ from the
-bottom, one line per node: its position, written so that it reads
-back as the node's own (**Numbers**, below), then vp, vs and rho to
+bottom, one line per node: its position, with the decimals that hold
+every node of its axis (**Numbers**, below), then vp, vs and rho to
 one decimal (`%.1f`). `top` is the topography, an RSF
 surface $n_1 = x$, $n_2 = y$, in m.
 
@@ -86,30 +86,51 @@ rows that follow `NMATERIALS` and `NREGIONS` are replaced in place
 whole block. Every key the bridge sets is in `par_file()` and
 `mesh_par()`; `Settings.par` adds or overrides any other.
 
-**Numbers.** A number of the caller's is written so that the file
-reads back as the double the checks used. It keeps the decimals its
-file has always carried when they hold it, so a deck those decimals
-held is the same to the byte. A number they cannot hold takes the
-fewest decimals that read back as the same double, in the same form,
-fixed point staying fixed point with no exponent. The decimals each
-file has always carried:
+**Numbers.** A number keeps the decimals its file has always carried
+when they hold it, so a deck those decimals held is the same to the
+byte. A number they cannot hold takes the fewest decimals that do, in
+the same form, fixed point staying fixed point with no exponent. What
+holding a number means depends on where it comes from:
+
+- A number the caller gives (the time step, a grid spacing, the near
+  corner and the widths of the block, the absorbing-layer thickness,
+  the elevation of a flat interface, the half duration, a source
+  depth, the force) is held when its text reads back as the same
+  double.
+- A number the bridge computes from given ones carries the rounding
+  of that arithmetic, one or two units in its last place, and is held
+  when its text reads back within that rounding: four spacings of
+  doubles at the largest magnitude that entered the computation. For
+  a node $o + d\thinspace i$ that is the largest coordinate of its
+  axis, the origin among them; for a far corner $x_0 + l_x$ the
+  largest of the corner, the width and their sum; for the depth
+  $-z_{\rm bottom} / 1000$ and for a moment in dyne cm the result,
+  since the rounding of a quotient or a product scales with it. A
+  grid at decimal origins and spacings ($o = -4000.3$ and $d = 50$,
+  or $o = 0$ and $d = 0.1$) is therefore written to one decimal, as
+  it always was, and the corner $0.1 + 0.2$ is `0.3d0`.
+
+The decimals each file has always carried:
 
 - `Par_file`: `DT` six. A step of $3.125 \times 10^{-4}$ s is
   `DT = 0.0003125`. `f0_FOR_PML` and the values of `Settings.par` are
   written as python prints them, which reads back as given.
 - `Mesh_Par_file`: the four corners of the block, `DEPTH_BLOCK_KM`
   and the three absorbing-layer thicknesses one, each followed by
-  `d0` as before. A bottom at $-4050$ m is `DEPTH_BLOCK_KM = 4.05d0`.
+  `d0` as before. The far corners and the depth are computed. A
+  bottom at $-4050$ m is `DEPTH_BLOCK_KM = 4.05d0`.
 - `CMTSOLUTION` and `FORCESOLUTION`: the half duration and the depth
-  four (the depth on the `PDE` line three), a moment `%.6e`, the
-  force `%.3e`. A half duration of $2.5 \times 10^{-5}$ s is
-  `0.000025`.
-- The tomography file: the origin, the end and the spacing of its
-  header one. The position on a node line one, when one decimal holds
-  every node of that axis, and otherwise the fewest that do, axis by
-  axis: a grid at 12.25 m in $z$ alone is written `%.1f %.1f %.2f`.
+  four (the depth on the `PDE` line three), a moment `%.6e` (computed,
+  the unit moment times $10^7$), the force `%.3e`. A half duration of
+  $2.5 \times 10^{-5}$ s is `0.000025`.
+- The tomography file: the spacing of its header one. Each axis one,
+  when one decimal holds every node of it, and otherwise the fewest
+  that do, axis by axis; the node lines and the origin and the end
+  of the header carry the decimals of their axis, so the header and
+  the lines agree. A grid at 12.25 m in $z$ alone writes its nodes
+  `%.1f %.1f %.2f` and its header origin in $z$ `-4000.00`.
 - `interfaces.dat`: the corner and the spacing of each grid one, and
-  the elevation of a flat interface in its file one.
+  the elevation of a flat interface in its file one, all given.
 
 Three kinds of value stay at fixed decimals whatever they are, being
 data or derived and not parameters the checks hold the deck to: vp,
@@ -147,6 +168,17 @@ Changed 2026-12-01 10:41 MST (issue #143): `DEPTH_BLOCK_KM` was written with
 checks of sect. 4 and `deck.json` described the deeper block; the
 corners of the block and the absorbing-layer thickness were rounded
 to 0.1 m the same way.
+
+Changed 2026-12-01 11:03 MST (issues #142 and #143, and the moment of #141): the
+first fixes held computed numbers to the last place as well. A node
+of a grid at $o = -4000.3$, $d = 50$ was written
+`5949.6999999999998181` where one decimal was right to
+$2.3 \times 10^{-13}$ m, so the node lines of such a grid were three
+times as long and its deck no longer the one written before; the
+corner $0.1 + 0.2$ was `0.30000000000000004d0`, and a moment of
+$9.5 \times 10^{21}$ N m `9.500000000000001e+28`. Computed numbers
+are now held to the rounding of their arithmetic, and the origin and
+the end of the tomography header carry the decimals of their axis.
 
 **Stations.** `STATIONS` lists `S0001`, `S0002`, ... in the order
 given, network `Settings.network`, $y$ then $x$ in the frame, at the
@@ -344,7 +376,10 @@ duration, depth, moment and force of a source, the spacings of a
 model and a topography, a block corner and width, an inner
 interface, a block bottom, an absorbing-layer thickness) read back
 from the deck as given, every node line of the tomography file among
-them; the installation
+them; numbers the bridge computes (the nodes of grids at decimal
+origins and spacings, a far corner, a depth, a moment) written as
+their decimals always were, the tomography files the same to the
+byte as the one-decimal formats give; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in

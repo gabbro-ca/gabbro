@@ -29,7 +29,9 @@ SPECFEM3D or MTUQ installed.
 - numbers the decimals of a deck file cannot hold (a time step of
   4e-7 s, the half duration, depth, moment and force of a source, a
   grid spacing of 400.25 m, a block bottom at -4050 m) read back from
-  the deck as given.
+  the deck as given; numbers the bridge computes (the nodes of a grid
+  at a decimal origin and spacing, a far corner, a depth, a moment)
+  keep the decimals they always had.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -462,7 +464,7 @@ def test_numbers(tmp):
     d    = deck('num_grid', mesh=dc.replace(MESH, x0=-3999.75, lx=7999.5, interfaces=[-1000.25]),
                 model=mg, top=tg)
     rows = (d / 'DATA/tomo_files/tomography_model.xyz').read_text().splitlines()
-    check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.0', '4000.0', '4001.0', '1203.25'],
+    check(rows[0].split() == ['-4000.0', '-4000.000', '-4000.00', '4000.0', '4001.000', '1203.25'],
           f'tomography origin and end {rows[0]}')
     check(rows[1].split() == ['1000.0', '1000.125', '400.25'], f'tomography spacing {rows[1]}')
     o, sp, n = ([float(v) for v in rows[i].split()] for i in range(3))
@@ -495,6 +497,55 @@ def test_numbers(tmp):
                  ('LATITUDE_MAX', '4000.0d0'), ('THICKNESS_OF_X_PML', '1000.25d0'),
                  ('THICKNESS_OF_Y_PML', '1000.25d0'), ('THICKNESS_OF_Z_PML', '1000.25d0')):
         check(val(mp, k) == [v], f'Mesh_Par_file {k}: {val(mp, k)}')
+    ## a number the bridge computes from given ones carries the rounding
+    ## of that arithmetic, and is held to that rounding and no closer
+    ## (issues #142, #143). a node is o + d i: on grids at decimal origins
+    ## and spacings the file is the one a single decimal always gave, to
+    ## the byte, the expected text built here from the formats of before
+    six = '%.1f %.1f %.1f %.1f %.1f %.1f'
+    for name, axes in (('a', [(-4000.3, 50.0, 60), (0.0, 0.1, 12), (-100.0, 25.0, 3)]),
+                       ('b', [(2150123.7, 33.3, 40), (0.1, 0.2, 50), (-4000.0, 400.0, 2)])):
+        gx, gy, gz = (a[0] + a[1] * np.arange(a[2]) for a in axes)
+        ## the control: nodes of both x and y are off the double of their decimal
+        check(all(any(float('%.1f' % v) != v for v in g) for g in (gx, gy)),
+              f'[control] grid {name}: every node is the double of its one decimal')
+        cube = 1500.0 + 0.25 * np.arange(gz.size * gy.size * gx.size).reshape(gz.size, gy.size, gx.size)
+        vp, vs, rho = 1.8 * cube, cube, cube + 500.0
+        sf.write_tomography(tmp / f'num_dec_{name}.xyz', (vp, axes), (vs, axes), (rho, axes))
+        old  = [six % (gx[0], gy[0], gz[0], gx[-1], gy[-1], gz[-1]),
+                '%.1f %.1f %.1f' % (axes[0][1], axes[1][1], axes[2][1]),
+                '%d %d %d' % (gx.size, gy.size, gz.size),
+                six % (vp.min(), vp.max(), vs.min(), vs.max(), rho.min(), rho.max())]
+        old += [six % (x, y, z, vp[k, j, i], vs[k, j, i], rho[k, j, i])
+                for k, z in enumerate(gz) for j, y in enumerate(gy) for i, x in enumerate(gx)]
+        check((tmp / f'num_dec_{name}.xyz').read_text() == '\n'.join(old) + '\n',
+              f'grid {name}: not the tomography file one decimal gave')
+    ## the far corners x0 + lx and y0 + ly, the depth -z_bottom / 1000 and
+    ## a moment in dyne cm, each off the double of its decimal by rounding
+    check(-3999.9 + 7999.7 != 3999.8 and 0.1 + 0.2 != 0.3 and 4000.2 / 1e3 != 4.0002
+          and 9.5e21 * 1e7 != 9.5e28, '[control] these are the doubles of their decimals')
+    mp   = tmp / 'num_mesh_par'
+    mp.write_text(sf.mesh_par((tpl / 'Mesh_Par_file').read_text(),
+                              dc.replace(MESH, x0=-3999.9, lx=7999.7, y0=0.1, ly=0.2, z_bottom=-4000.2),
+                              SET, 5))
+    for k, v in (('LONGITUDE_MIN', '-3999.9d0'), ('LONGITUDE_MAX', '3999.8d0'), ('LATITUDE_MIN', '0.1d0'),
+                 ('LATITUDE_MAX', '0.3d0'), ('DEPTH_BLOCK_KM', '4.0002d0')):
+        check(val(mp, k) == [v], f'Mesh_Par_file {k} of a computed number: {val(mp, k)}')
+    sf.write_cmt(tmp / 'num_cmt', dc.replace(SET, m0_unit=9.5e21), 0.0, 0.0, 1.0, 'Mpp')
+    check(val(tmp / 'num_cmt', 'Mpp', ':') == ['9.500000e+28'],
+          f'moment of 9.5e21 N m: {val(tmp / "num_cmt", "Mpp", ":")}')
+    ## the control: what rounding cannot explain still takes its decimals.
+    ## a grid at 12.25 m writes 12.25 and nodes of two decimals
+    axes = [(-4000.0, 1000.0, 2), (-4000.0, 1000.0, 2), (-4000.0, 12.25, 5)]
+    one  = np.ones((5, 2, 2))
+    sf.write_tomography(tmp / 'num_1225.xyz', (1800.0 * one, axes), (1000.0 * one, axes), (2000.0 * one, axes))
+    rows = (tmp / 'num_1225.xyz').read_text().splitlines()
+    check(rows[1].split() == ['1000.0', '1000.0', '12.25']
+          and rows[4 + 4].split()[:3] == ['-4000.0', '-4000.0', '-3987.75'],
+          f'[control] a grid at 12.25 m: {rows[1]}, {rows[4 + 4]}')
+    ## the origin and the end of an axis carry the decimals of its nodes
+    check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.00', '-3000.0', '-3000.0', '-3951.00'],
+          f'origin and end of a grid at 12.25 m: {rows[0]}')
 
 
 ## ---------------------------------------------------------------- runs
