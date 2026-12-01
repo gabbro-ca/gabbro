@@ -150,6 +150,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `3509f92` (2026-11-30) brand: the tagline says large continuous seismic datasets
 - `f1ab40f` (2026-11-30) authorship: Young waits for his tool, O'Connell's ORCID, and Pandey's thesis number
 - `eb119b2` (2026-11-30) authorship: O'Connell is the fourth author, and the paper's front matter names the four
 - `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
