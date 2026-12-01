@@ -6092,6 +6092,24 @@ def test_ddreloc(build, work):
           p.returncode == 0 and q.returncode != 0 and 'tts= must have the stations and the grid of ttp=' in q.stderr,
           p.stderr + q.stderr)
 
+    ## L16: air= and the last guard (#113). an air= that is not a number,
+    ## or that leaves no ground, was taken and every depth written as inf
+    for name, val, want in (('that is not a number', 'nan', 'air= must be finite'),
+                            ('above every velocity', '1e9', 'every node of ground= is air: no velocity above air=')):
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', f'air={val}',
+                picks, out=work / 'eq_x.rsf')
+        check(f'ddreloc L16 an air= {name} is refused in one line, in the words of hypoloc',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
+    ## no ground in the column of event 0's hypo=: its depth was written as inf
+    v = read_output(cube).copy()
+    v[int(round(start[0, 1] / 50.0)), int(round(start[0, 0] / 50.0)), :] = np.nan
+    hole = work / 'eq_hole.rsf'
+    write_input(hole, v, list(rsf.open(cube).axes))
+    out = work / 'eq_dd_hole.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={hypo}', 'mindt=4', picks, out=out)
+    check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
+          p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
+
 
 ## ---- ftan ----------------------------------------------------------
 ## docs/specs/ftan-eikonal-v1.md sect. 3 and 4 in numpy, from the text:

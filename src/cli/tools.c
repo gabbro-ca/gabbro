@@ -1035,7 +1035,8 @@ static const gb_param params_ddreloc[] = {
       "the central-difference step of the travel-time gradient, m", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
-      "finite, is air, m/s", NULL },
+      "finite, is air, m/s; finite, and below some velocity of the "
+      "cube, as in hypoloc", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1065,9 +1066,11 @@ static const char desc_ddreloc[] =
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
     "weight), one column per event; the header's ddreloc_rms= is the\n"
     "weighted rms of the differential times at the last iteration and\n"
-    "ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.\n"
-    "Runs in the python package (numpy only), the fields read as a memory\n"
-    "map; the output is a named file. Float data only.\n";
+    "ddreloc_pairs= the pairs. No value written is nan or inf: an event\n"
+    "that ends at a depth that is not finite stops the run. verbose=y\n"
+    "prints each iteration on stderr. Runs in the python package (numpy\n"
+    "only), the fields read as a memory map; the output is a named file.\n"
+    "Float data only.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",

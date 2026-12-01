@@ -184,7 +184,12 @@ class Model:
 
 
 def open_model(opt, getf, air):
-    '''the model of ttp=, tts= or vpvs=, and ground=, from the options'''
+    '''
+    the model of ttp=, tts= or vpvs=, and ground=, from the options; an
+    air= that is not finite or that leaves no ground is refused
+    '''
+    if not np.isfinite(air):
+        fail('air= must be finite')
     if 'ttp' not in opt:
         fail('ttp= must be given, the P travel-time fields of ttfield')
     if 'ground' not in opt:
@@ -200,6 +205,8 @@ def open_model(opt, getf, air):
     if ratio is not None and not ratio > 0:
         fail('vpvs= must be positive')
     top = ground_top(opt['ground'], air)
+    if not np.isfinite(top[4]).any():
+        fail('every node of ground= is air: no velocity above air=')
     h   = getf(opt, 'h', 50.0)
     if not h > 0:
         fail('h= must be positive')
@@ -233,6 +240,16 @@ def read_picks(path, model):
     if not (pk['unc'] > 0).all():
         fail('every uncertainty must be positive')
     return pk
+
+
+def finite_rows(row):
+    '''
+    refuse rows about to be written that hold a nan or an inf, naming the
+    first such event: no location that is not finite reaches an output
+    '''
+    fin = np.isfinite(row).all(axis=1)
+    if not fin.all():
+        fail(f'event {int(np.argmin(fin))} has a location that is not finite, nan or inf: nothing is written')
 
 
 def read_table(path, ncol, what):

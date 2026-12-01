@@ -37,9 +37,11 @@ in hypoloc. The equations are solved dense up to densemax= unknowns
 n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of
 weight), one column per event; the header's ddreloc_rms= is the
 weighted rms of the differential times at the last iteration and
-ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.
-Runs in the python package (numpy only), the fields read as a memory
-map; the output is a named file. Float data only.
+ddreloc_pairs= the pairs. No value written is nan or inf: an event
+that ends at a depth that is not finite stops the run. verbose=y
+prints each iteration on stderr. Runs in the python package (numpy
+only), the fields read as a memory map; the output is a named file.
+Float data only.
 
 ## Inputs
 
@@ -73,7 +75,7 @@ map; the output is a named file. Float data only.
 | `below=` | float | 25 | the least depth below the ground surface an event may take, m |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
 | `h=` | float | 50 | the central-difference step of the travel-time gradient, m |
-| `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s |
+| `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube, as in hypoloc |
 
 ## Examples
 

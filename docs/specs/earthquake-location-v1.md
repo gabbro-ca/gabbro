@@ -1,6 +1,25 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 22:59 MST
+Updated 2026-11-30 23:37 MST
+
+**Changed 2026-11-30 23:37 MST, issue #113: `ddreloc` refuses an
+`air=` that leaves no ground, and writes no location that is not
+finite.** With `air=nan`, or an `air=` above every velocity, no node
+of `ground=` counts as ground, every column has a surface of minus
+infinity, and `ddreloc` put every event on that limit and wrote it
+with depth = inf, relocated 1, exit 0, as `hypoloc` did before #85.
+The two refusals of `hypoloc` are now made where the model is opened,
+which both tools share, so `ddreloc` gives them in the same words:
+"air= must be finite" and "every node of ground= is air: no velocity
+above air=" (sect. 2). `ddreloc` also has `hypoloc`'s last guard: a
+row that is not finite is refused, its event named, and nothing is
+written. That guard now meets an event of `hypo=` over a column with
+no ground, which `ddreloc` wrote at an infinite depth too; there the
+refusal follows a line of numpy's warning, and a check of `hypo=` like
+`hypoloc`'s is left with the matter of where `ddreloc` moves events
+(#112). On valid input nothing changes: every run of the two tools in
+the reference suite, L7's inputs and the example give the same values
+to the bit as before. L16 (sect. 6) is the test.
 
 **Changed 2026-11-30 12:47 MST, issue #95: the accuracy near the
 ground surface with the defaults is stated as a limit.** With the
@@ -272,6 +291,14 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 origin shift, relocated, rows of weight), n2 = events; the header
 keys `ddreloc_rms=` and `ddreloc_pairs=`.
 
+`ddreloc` refuses, in one line each:
+
+- an `air=` that is not finite and a `ground=` with no ground above
+  `air=`, in the words of `hypoloc`: the model is opened by one
+  routine for both tools (#113);
+- a location that is not finite: no value written is nan or inf
+  (#113).
+
 ## 3. The travel times, pinned (`ttfield`)
 
 1. **Ground and air.** A node is air when its velocity $v$ is not
@@ -455,7 +482,9 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    the system at the end keeps its absolute position and shift. That
    item's rule for the faces of the grid is `hypoloc`'s alone:
    `ddreloc` does not hold an event to the grid (#84, D12). Nor does
-   it keep an event off a column with no ground (#85, D12).
+   it keep an event off a column with no ground (#85, D12). An event
+   that ends at a depth that is not finite is not written: the run is
+   refused (sect. 2, #113).
 
 ## 6. Verification, the plan this spec is
 
@@ -574,6 +603,13 @@ this spec, and `tests/tools/parity_location.py` for the source:
   holds first: found within 0.5 m, converged, column 10 = 0, where it
   was 1 before the change. An event 100 m deep, above the limit, ends
   at 200 m with column 10 = 1.
+- **L16, `ddreloc` and a `ground=` without ground** (#113,
+  2026-11-30): on L5's inputs, `air=nan` and `air=1e9` are each
+  refused in one line, in the words of `hypoloc`; before the change
+  both ran and wrote every depth as inf. With no ground in the one
+  column of `ground=` under event 0 of `hypo=`, the run is refused,
+  the event named, and nothing is written; before the change that
+  event was written with depth = inf, relocated.
 
 ## 7. Out of scope, on purpose
 
@@ -840,7 +876,9 @@ Kilauea reports. Each can follow as an option of these tools.
   trial ended over a column with no ground. Neither rule of this item
   helps there; an event wants a model around it. `ddreloc` is not
   changed: with `air=nan` it writes every depth as inf, relocated,
-  exit 0, and it is left for an issue of its own.
+  exit 0, and it is left for an issue of its own. **Changed 2026-11-30
+  23:37 MST** (#113): it refuses that `air=` now, in `hypoloc`'s words
+  (sect. 2).
 
   **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
   four changes together, an event that has four picks or more, starts
