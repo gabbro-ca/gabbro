@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
 - `2a2a603c` (2026-12-01) window: an empty axis stays empty for every j
 - `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
 - `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
