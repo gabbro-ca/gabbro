@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-01 10:48 MST
+Updated 2026-12-01 10:51 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -78,10 +78,10 @@ unset by the writer and ignored by the reader.
   into `write`: with $\epsilon = 2^{-23}$, `e` within
   $4\thinspace\epsilon\thinspace(\lvert b\rvert + (n_{\rm pts} - 1)\thinspace\Delta)$,
   the rounding of `b`, `delta` and `e` to four bytes; `depmin` and
-  `depmax` within $4\thinspace\epsilon$ of the largest sample
-  magnitude; `depmen` within $n_{\rm pts}\thinspace\epsilon$ of it,
-  the rounding a mean of $n_{\rm pts}$ four-byte floats can carry
-  whatever the order of its sum. `nvhdr` may be given as 6 or 7,
+  `depmax` within $4\thinspace\epsilon$ times the largest sample
+  magnitude; `depmen` within $\max(4, n_{\rm pts})\thinspace\epsilon$
+  times it, the rounding a mean of $n_{\rm pts}$ four-byte floats can
+  carry whatever the order of its sum. `nvhdr` may be given as 6 or 7,
   `iftype` as 1 and `leven` as 1; any other value is refused the same
   way, since the module writes the evenly sampled time series and
   nothing else (sect. 1). With no samples `depmin`, `depmax` and

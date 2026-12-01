@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:45 MST
+Updated 2026-12-01 10:51 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -118,10 +118,17 @@ the topography elevations (`%.2f`), and the frame positions of the
 stations and the sources, which come from the projection (`%.3f`,
 half a millimetre).
 
-The example files of the SPECFEM3D repository carry such values in
-fixed point with one to five decimals (`DT = 0.03`, `0.33333d0`,
-`0.005d0`; read 2026-12-01), and none with an exponent outside the
-moments and the force, so no new form enters a deck.
+The files of one example of the SPECFEM3D repository
+(`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
+2026-12-01) carry such values in fixed point with none to five
+decimals, with and without `d0` (`DT = 0.03`, `0.33333d0`, `0.005d0`,
+`30.d0`), and with an exponent only in the moments and the force, so
+no new form enters a deck. The manual's chapters on the mesher and on
+the tomography file, read the same day, give the keys and the layouts
+and no number format. A list-directed read of gfortran 16.2 returned
+the same double for every text the bridge writes of 6018 numbers
+tried on 2026-12-01, with and without `d0`, down to
+$5 \times 10^{-324}$; no SPECFEM3D program was run on them.
 
 Changed 2026-12-01 10:38 MST (issue #141): `DT` was written
 with `%.6f`, so a step of $3.125 \times 10^{-4}$ s became `0.000313`
