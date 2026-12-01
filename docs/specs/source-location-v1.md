@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-11-30 23:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -101,19 +101,19 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
 2. **The envelope.** $U = \mathrm{fft}(u, N)$; bins $1$ to
    $N/2 - 1$ doubled, bins above $N/2$ zeroed;
    $e = \lvert \mathrm{ifft}(U) \rvert$ truncated to $n_1$.
-3. **The windows** (`pairasym`). $W_+ = \lbrace l : d/v_\mathrm{hi} \le
-   \tau_l \le d/v_\mathrm{lo}\rbrace$ and $W_-$ its mirror
+3. **The windows** (`pairasym`).
+   $W_+ = \lbrace l : d/v_\mathrm{hi} \le \tau_l \le d/v_\mathrm{lo}\rbrace$ and $W_-$ its mirror
    $\lbrace l : d/v_\mathrm{hi} \le -\tau_l \le d/v_\mathrm{lo}\rbrace$.
    $E_\pm = \sum_{W_\pm} e_l^2$, the asymmetry
    $a = (E_+ - E_-)/(E_+ + E_-)$, zero when both are zero. The peak
    $l^* = \arg\max_{W_+ \cup W_-} e_l$, the first on a tie; the peak
-   lag $\tau^* = \tau_{l^*}$; the apparent velocity
-   $d/\max(\lvert\tau^*\rvert, d_1)$. A pair whose $W_+ \cup W_-$
+   lag $\tau^\ast = \tau_{l^\ast}$; the apparent velocity
+   $d/\max(\lvert\tau^\ast\rvert, d_1)$. A pair whose $W_+ \cup W_-$
    holds no sample is dropped and counted on stderr.
 4. **The signal-to-noise ratio.** The noise samples
    $F = \lbrace l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\rbrace$, $g$ the
    `guard=`; when $\lvert F\rvert \ge$ `nnoise=`,
-   $\mathrm{snr} = e_{l^*} / \sqrt{\mathrm{mean}_F\thinspace u_l^2}$, else 0.
+   $\mathrm{snr} = e_{l^*} / \sqrt{\operatorname{mean}\nolimits_F\thinspace u_l^2}$, else 0.
    `backproject` takes its peak over
    $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$ instead of
    $W_\pm$, and keeps a pair whose ratio is at least `smin=`.
@@ -130,11 +130,11 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
    `nsub=` of them are drawn without replacement by numpy's
    `default_rng(seed)`. The velocities are `nv=` values evenly from
    `vmin=` to `vmax=`. At each node, the cost is the minimum over
-   $(\sigma, v)$ of $\mathrm{median}_k \lvert \tau^*_k - \hat\tau_k\rvert$;
+   $(\sigma, v)$ of $\operatorname{median}\nolimits_k \lvert \tau_k^* - \hat\tau_k\rvert$;
    the best is the first minimum in the order ($y$, $x$, $\sigma$
    with $+1$ first, $v$ ascending), the scripts' loop order. The
    diffuse residual is
-   $\min_v \mathrm{median}_k \lvert\thinspace\lvert\tau^*_k\rvert - d_k/v\rvert$.
+   $\min_v \operatorname{median}\nolimits_k \lvert\thinspace\lvert\tau_k^*\rvert - d_k/v\rvert$.
    With `refx=`, `refy=`, the reference residual is the cost at the
    node nearest the reference point, and stderr reports the share
    of one-sided pairs whose $\mathrm{sign}(a)$ equals

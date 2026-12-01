@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-11-30 23:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -126,9 +126,7 @@ written.
   thickest point), the smallest $h_{\min}$, the slowest $v_s$ and the
   fastest $v_p$ of the model nodes in the layer's elevation band:
 
-  $$ n_\lambda = \frac{v_{s,\min}\thinspace(N-1)}{f_{\max}\thinspace h_{\max}}, \qquad
-     C = \frac{v_{p,\max}\thinspace\Delta t}{g\thinspace h_{\min}}, \qquad
-     g = \frac{1 - \sqrt{3/7}}{2}, $$
+  $$n_\lambda = \frac{v_{s,\min}\thinspace(N-1)}{f_{\max}\thinspace h_{\max}}, \qquad C = \frac{v_{p,\max}\thinspace\Delta t}{g\thinspace h_{\min}}, \qquad g = \frac{1 - \sqrt{3/7}}{2},$$
 
   the GLL points per shortest shear wavelength at `fmax` and the
   Courant number over the smallest GLL spacing $g\thinspace h_{\min}$ (Komatitsch
