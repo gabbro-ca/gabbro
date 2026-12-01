@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eba3ffd` (2026-11-30) hypoloc, ddreloc: the bootstrap of the arrivals (boot=, a seed) and ddreloc pairhypo= (the pairs of the full-data run); a drawn pick is that many copies (spec sect. 4 item 7, sect. 5 item 5, D12, L12)
 - `387bf38` (2026-11-30) cwp audit: the ruling note gives the Pels manuscript's title
 - `bbff1c5` (2026-11-30) cwp audit: the polydip rows cite Pels and others (2027), by the ruling of 2026-11-30
 - `470388f` (2026-11-29) release checklist: the history sweep brought up to 2026-11-29
