@@ -167,6 +167,8 @@ class Install:
 class Settings:
     '''
     What a deck computes and records, and the limits of its checks.
+    write_deck and build refuse a value that cannot work (a NaN, an
+    hx, dt or fpeak not above zero), in one sentence naming it.
 
     Args:
         nt            (int)  : output samples (t = k dt, k < nt); taken
@@ -224,6 +226,56 @@ class Settings:
     title:         str   = 'gabbro.bridge.specfem2d'
     seismos_every: int   = 20000
     par:           dict  = field(default_factory=dict)
+
+
+def _number(v):
+    '''v as a float, NaN when it is no number.'''
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return float('nan')
+
+
+def _check_settings(settings):
+    '''
+    Refuse a Settings value that cannot work, in one sentence naming
+    it. Each is tested for what it must be, since a NaN fails no
+    comparison. A value left at None, and pml_elems without a C-PML,
+    are not read and not tested; nor are the limits, which are only
+    compared, or seismos_every, which is clamped. A negative pad is
+    refused under a C-PML, which it never fits; without one it builds
+    a box inside the model, as it did, and only has to be finite.
+    '''
+    s   = settings
+    fin = math.isfinite
+
+    def two(v):
+        return fin(v) and v >= 2
+
+    def pos(v):
+        return fin(v) and v > 0
+
+    def nonneg(v):
+        return fin(v) and v >= 0
+    pad, padded = (nonneg, 'finite and not negative') if s.pml else (fin, 'finite')
+    rules = (('nt',        two, 'the number of output samples must be finite and at least 2'),
+             ('dt',        pos, 'the output sample interval [s] must be finite and above zero'),
+             ('fpeak',     pos, 'the peak frequency [Hz] must be finite and above zero'),
+             ('hx',        pos, 'the element width [m] must be finite and above zero'),
+             ('courant',   pos, 'the Courant number must be finite and above zero'),
+             ('pad',       pad, f'the absorbing pad [m] must be {padded}'),
+             ('pad_sem',   pad, f'the solver\'s pad [m] must be {padded}'),
+             ('zbot',      fin, 'the depth of the flat bottom [m] must be finite'),
+             ('pml_elems', fin, 'the C-PML thickness in elements must be finite'))
+    unread = {'pad_sem': s.pad_sem is None, 'zbot': s.zbot is None,
+              'pml_elems': s.pml_elems is None or not s.pml}
+    for name, ok, must in rules:
+        v = getattr(s, name)
+        if not unread.get(name) and not ok(_number(v)):
+            raise Specfem2dError(f'Settings.{name} = {v}: {must}')
+    if s.rows is not None and not all(fin(_number(r)) for r in s.rows):
+        raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
+                             f'finite number of element rows')
 
 
 ## ---------------------------------------------------------------- stiffness
@@ -542,6 +594,10 @@ def read_wavelet(src):
     if abs(ax[0]['o']) > 1e-12:
         raise Specfem2dError(f'wav: o1 = {ax[0]["o"]:g}; the wavelet must start at '
                              f't = 0 (its first sample is the simulation start)')
+    if not (math.isfinite(ax[0]['d']) and ax[0]['d'] > 0):
+        raise Specfem2dError(f'wav ({"array" if isinstance(src, tuple) else src}): d1 = '
+                             f'{ax[0]["d"]:g}; the wavelet\'s sample interval [s] must be '
+                             f'finite and above zero')
     arr = arr.reshape(-1)
     _finite(arr, 'wav', src, 'samples',
             lambda i: f'is at sample {i[0]} (from 0): t = {ax[0]["d"] * i[0]:g} s')
@@ -847,6 +903,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         dict: the deck, as deck.json records it.
     '''
     s      = settings
+    _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
     vp, vs, rho = model.vp, model.vs, model.rho
     nz, nx = vp.shape
@@ -1266,8 +1323,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
                 f't0 rule')
     elif s.fpeak is None or s.nt is None or s.dt is None:
         raise Specfem2dError('give wav=, or Settings fpeak, nt and dt')
-    if s.fpeak <= 0 or s.nt < 2 or s.dt <= 0:
-        raise Specfem2dError('fpeak > 0, nt >= 2 and dt > 0 are needed')
+    _check_settings(s)
     ptext  = Path(par_template).read_text()
     stext  = Path(source_template).read_text()
     root   = Path(root)

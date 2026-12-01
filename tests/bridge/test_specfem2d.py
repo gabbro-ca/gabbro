@@ -27,7 +27,8 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
 - refusals, each a one-thing-wrong copy of that deck, naming the
   reason: km units, axes contradicting the labels, gridded anisotropy,
   water below solid, a template missing a key; a value that is not
-  finite in any input, naming the file and the place; the resolution guard
+  finite in any input, naming the file and the place; a Settings value
+  that cannot work, naming it; the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
   degenerate element is refused; a layer with relief is judged on its
   tallest elements, and steps on its shortest.
@@ -382,6 +383,48 @@ def test_not_finite(tmp, base):
     deck_of(d)
     check(data_files(d / 'deck') == data_files(base / 'deck'),
           '[control] a finite sample set through poke built another deck')
+
+
+def test_settings(tmp, base):
+    ## a Settings value that cannot work is refused in one sentence that
+    ## names it, not by python's ZeroDivisionError or ValueError, and a
+    ## negative hx or pad not by a sentence about the C-PML (#149)
+    nan, inf = float('nan'), float('inf')
+    d = tmp / 'sett'
+    three_layer(d)
+    cases = (('hx', (0.0, -20.0, nan, inf)), ('pad', (-400.0, nan, inf)),
+             ('pad_sem', (-800.0, nan)), ('dt', (0.0, nan, inf)), ('fpeak', (0.0, nan, inf)),
+             ('nt', (1, nan, inf)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
+             ('pml_elems', (nan,)), ('rows', ([10, nan, 15],)))
+    for name, vals in cases:
+        for v in vals:
+            refused(lambda name=name, v=v: deck_of(d, sett=settings(**{name: v})),
+                    f'Settings {name} = {v}', f'Settings.{name} = {v}: ')
+    ## zbot not finite under rows given by hand, which wrote it into interfaces.dat
+    refused(lambda: deck_of(d, sett=settings(zbot=nan, rows=[10, 15, 15])),
+            'zbot = nan with rows', 'Settings.zbot = nan: ')
+    ## the wavelet's own sample interval, which becomes dt
+    write(d / 'wav0.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
+          [rsf.Axis(NT, 0.0, 0.0, 't', 's')])
+    refused(lambda: deck_of(d, sett=settings(nt=None, dt=None, fpeak=None), wav=d / 'wav0.rsf'),
+            'a wavelet with d1 = 0', f'wav ({d}/wav0.rsf): d1 = 0')
+    refused(lambda: deck_of(d, sett=settings(pad=nan, pml=False)), 'pad = nan under Stacey',
+            'Settings.pad = nan: ')
+    ## the controls: values that work are not refused. no pad at all
+    ## under Stacey, with a pml_elems it does not read, builds; a
+    ## negative pad there built a box inside the model before this
+    ## check and still does (only a C-PML refuses it); nt as a float,
+    ## zbot at the model's last depth and limits that never bind build
+    ## the deck of test_deck
+    deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=nan))
+    check((d / 'stacey' / 'DATA' / 'Par_file').exists(), '[control] no pad under Stacey')
+    deck = deck_of(d, out='inside', sett=settings(pad=-20.0, pml=False))[0]
+    check((deck['xmin'], deck['xmax'], deck['nx_el']) == (40.0, 1460.0, 71),
+          f'[control] a negative pad under Stacey: box {deck["xmin"]} to {deck["xmax"]}')
+    deck_of(d, out='same', sett=settings(nt=float(NT), zbot=(NZ - 1) * DZ, ppw_refuse=0.0,
+                                         aspect_refuse=inf, msub_refuse=inf))
+    check(data_files(d / 'same') == data_files(base / 'deck'),
+          '[control] settings that work built another deck')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
@@ -820,6 +863,7 @@ def main():
             base = test_deck(tmp)
             test_refusals(tmp)
             test_not_finite(tmp, base)
+            test_settings(tmp, base)
             test_resolution(tmp)
             test_relief(tmp)
             test_paths(tmp, base)

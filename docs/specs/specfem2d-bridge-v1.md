@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-01 10:40 MST
+Updated 2026-12-01 10:48 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -167,6 +167,32 @@ the build at a division by zero, and a NaN in `eps`, `delta`, `theta`
 or a horizon was refused as gridded anisotropy. Each is now refused
 as above. An input holding only finite values is read as before.
 
+A `Settings` value that cannot work is refused in one sentence that
+names it, before anything is computed from it: `nt` not finite or
+under 2; `dt`, `fpeak`, `hx` or `courant` not finite or not above
+zero; `pad` or `pad_sem` not finite, or negative under a C-PML;
+`zbot`, `pml_elems` (under a C-PML) or an entry of `rows` not finite;
+and a wavelet whose $d_1$ is not finite or not above zero, since it
+becomes `dt`. The six limits are only compared and `seismos_every` is
+clamped to the solver steps per output sample, so they are not
+tested.
+
+**Changed 2026-12-01 10:48 MST (issue #149).** These ended in an
+error of python's own or in a wrong file: `hx = 0`, a zero or
+infinite `courant` and a wavelet with $d_1 = 0$ and no `fpeak` in a
+ZeroDivisionError; a NaN `dt`, `hx`, `pad`, `pad_sem`, `nt`,
+`courant`, `zbot`, `pml_elems` or entry of `rows` in a ValueError,
+and an infinite `dt`, `pad`, `nt` or `zbot` in an OverflowError, each
+from a conversion to an integer; a NaN `fpeak` was written into
+`SOURCE` and `USER_T0`, a `courant` of $-0.01$ gave a negative
+`NSTEP` and `DT`, and a NaN `zbot` under `rows` given by hand was
+written into `interfaces.dat` before the source was refused as
+outside the box. A negative `hx` or `pad` under a C-PML was refused
+as a C-PML that does not fit the pad, and a `dt`, `fpeak` or `nt` too
+small by one sentence for the three; each now has the sentence of its
+own value. No value that built a correct deck is refused: without a
+C-PML a negative `pad` builds a box inside the model, as it did.
+
 **Resolution and cost, per layer.** The two element heights of a
 layer (sect. 3) go to different checks: the Courant rule takes the
 smallest, $h_z^{\rm lo}$, and the resolution the largest,
@@ -269,7 +295,9 @@ deck, and a template missing a key or holding one twice; a value
 that is not finite in each model field, the interfaces, the source,
 the receivers and the wavelet, refused naming the file and the place,
 with the control that the same sample set to its own value builds the
-same deck; the
+same deck; `Settings` values that cannot work, each refused
+naming the value, with the controls that values at the edge of what
+works build; the
 resolution guard's warning, refusal, override and its byte-identical
 good deck; a sea floor with relief, refused on its tallest elements
 while its shortest set the time step, with the control that the same
