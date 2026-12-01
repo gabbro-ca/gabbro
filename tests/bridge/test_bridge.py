@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -17,13 +18,20 @@ Each piece against closed forms or hand-built fixtures; none needs
 SPECFEM3D or MTUQ installed.
 
 - SAC files built by struct.pack alone are read, and written files
-  read back, in both byte orders; bad files are refused.
+  read back, in both byte orders; bad files are refused, and so is a
+  key that disagrees with what the writer computes from the samples.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
   written for this suite): every file holds what the inputs say, and
   bad decks are refused naming the reason (units, physics, cover,
   resolution, Courant, the absorbing layer, a template's missing key).
+- numbers the decimals of a deck file cannot hold (a time step of
+  4e-7 s, the half duration, depth, moment and force of a source, a
+  grid spacing of 400.25 m, a block bottom at -4050 m) read back from
+  the deck as given; numbers the bridge computes (the nodes of a grid
+  at a decimal origin and spacing, a far corner, a depth, a moment)
+  keep the decimals they always had.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -31,7 +39,9 @@ SPECFEM3D or MTUQ installed.
   forms and the rotation give, sample for sample.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
-  through its stages, its posterior imported.
+  through its stages, its posterior imported; refine output that
+  breaks the driver contract refused; samples that cannot be placed
+  or weighted dropped and counted.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -114,6 +124,51 @@ def test_sac(tmp):
         check(tr.header['kcmpnm'] == 'Z.Mrr' and tr.header['knetwk'] == 'XX',
               'text fields')
         check(p.stat().st_size == 632 + 4 * 11, 'file size')
+    ## header version 7, from struct.pack alone: the header, the samples,
+    ## then 22 doubles. the footer's delta, b and evlo are returned in
+    ## double precision; its unset stla leaves the header's
+    foot = [-12345.0] * 22
+    foot[0], foot[1], foot[16] = 0.1, -1.0 / 3.0, -155.2834567891
+    for bo, little in (('<', True), ('>', False)):
+        flt = [-12345.0] * 70
+        its = [-12345] * 40
+        flt[0], flt[5], flt[31], flt[36] = 0.1, -1.0 / 3.0, 19.5, -155.2834567891
+        its[6], its[9], its[15], its[35] = 7, 3, 1, 1
+        raw = struct.pack(bo + '70f', *flt) + struct.pack(bo + '40i', *its) + b'-12345  ' * 24
+        raw += struct.pack(bo + '3f', 1.0, 2.0, 3.0)
+        p = tmp / f'v7_{int(little)}.sac'
+        p.write_bytes(raw + struct.pack(bo + '22d', *foot))
+        tr = sac.read(p)
+        check(list(tr.data) == [1.0, 2.0, 3.0] and tr.header['nvhdr'] == 7,
+              f'version 7 samples {tr.data}')
+        check(tr.header['delta'] == 0.1 and tr.header['b'] == -1.0 / 3.0
+              and tr.header['evlo'] == -155.2834567891,
+              f'version 7 footer values {tr.header}')
+        check(tr.header['stla'] == 19.5 and 'evla' not in tr.header,
+              f'version 7 values the footer leaves unset {tr.header}')
+        ## the control: without the footer the same header reads in
+        ## single precision, so the three checks above can fail
+        p.write_bytes(raw)
+        tr = sac.read(p)
+        check(tr.header['delta'] != 0.1 and abs(tr.header['delta'] - 0.1) < 1e-8,
+              f'[control] version 7 with no footer {tr.header}')
+        p.write_bytes(raw + struct.pack(bo + '21d', *foot[:21]))
+        refuses(lambda: sac.read(p), 'a version 7 footer cut short', 'footer of 176',
+                sac.SacError)
+    ## written as version 7 and read back; a footer after version 6 is refused
+    for little in (True, False):
+        p = tmp / f'w7{int(little)}.sac'
+        sac.write(p, x, delta=0.1, b=-0.2, little=little, nvhdr=7, evla=19.4, stlo=-155.3)
+        tr = sac.read(p)
+        check(p.stat().st_size == 632 + 4 * 11 + 176, 'version 7 file size')
+        check(np.array_equal(tr.data, x) and tr.header['delta'] == 0.1
+              and tr.header['b'] == -0.2 and tr.header['e'] == -0.2 + 10 * 0.1
+              and tr.header['evla'] == 19.4 and tr.header['stlo'] == -155.3,
+              f'version 7 written and read back {tr.header}')
+    six = tmp / 'six_foot.sac'
+    six.write_bytes((tmp / 'w1.sac').read_bytes() + b'\x00' * 176)
+    refuses(lambda: sac.read(six), 'a footer after header version 6', 'does not match',
+            sac.SacError)
     ## refusals
     bad = tmp / 'cut.sac'
     bad.write_bytes((tmp / 'w1.sac').read_bytes()[:-4])
@@ -126,6 +181,38 @@ def test_sac(tmp):
     refuses(lambda: sac.write(tmp / 'x.sac', x, delta=0.0), 'zero delta', 'positive', sac.SacError)
     refuses(lambda: sac.write(tmp / 'x.sac', x, delta=1.0, kstnm='TOOLONGNAME'),
             'long text', 'longer than', sac.SacError)
+    ## a value the writer computes, given as a key (issue #146): refused
+    ## when it disagrees with the samples, naming the key and both values
+    y = np.arange(5, dtype=np.float32)
+    for key, val, calc in (('npts', 7, '5'), ('e', 99.0, '3.0'), ('depmin', -1.0, '0.0'),
+                           ('depmax', 9.0, '4.0'), ('depmen', 0.0, '2.0')):
+        refuses(lambda key=key, val=val: sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val}),
+                f'{key}={val} against five samples from 1 s at 0.5 s',
+                f'{key}={val!r} is given and the samples give {calc}', sac.SacError)
+    ## the version and the type are the ones this module writes
+    for key, val in (('nvhdr', 5), ('iftype', 2), ('leven', 0)):
+        refuses(lambda key=key, val=val: sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val}),
+                f'{key}={val}', f'{key}={val!r} is given', sac.SacError)
+    check(not (tmp / 'k.sac').exists(), 'a refused write left a file')
+    ## the control: the values as the writer computes them are accepted,
+    ## and the file is the one written without them
+    sac.write(tmp / 'k0.sac', y, delta=0.5, b=1.0)
+    sac.write(tmp / 'k1.sac', y, delta=0.5, b=1.0, npts=5, e=3.0, depmin=0.0, depmax=4.0,
+              depmen=2.0, nvhdr=6, iftype=1, leven=1)
+    check((tmp / 'k1.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
+          '[control] computed values given as keys change the file')
+    ## a header as read goes back into the writer: its e, depmin, depmax
+    ## and depmen are the file's four-byte floats and agree to single
+    ## precision, in both versions
+    for name in ('w1.sac', 'w71.sac'):
+        tr  = sac.read(tmp / name)
+        hdr = dict(tr.header)
+        sac.write(tmp / 'k2.sac', tr.data, delta=hdr.pop('delta'), b=hdr.pop('b'), **hdr)
+        t2  = sac.read(tmp / 'k2.sac')
+        check(np.array_equal(t2.data, tr.data) and t2.header.keys() == tr.header.keys()
+              and all(t2.header[k] == v if isinstance(v, (int, str)) else abs(t2.header[k] - v) <= 1e-6
+                      for k, v in tr.header.items()),
+              f'{name}: a header as read does not go back into the writer: {t2.header}')
 
 
 ## ---------------------------------------------------------------- geodesy
@@ -320,6 +407,147 @@ def test_refusals(tmp):
           f'no resolution warning: {m["checks"]["warnings"]}')
 
 
+def test_numbers(tmp):
+    '''a number the decimals of its file cannot hold is written in full.'''
+    import dataclasses as dc
+    tpl = HERE / 'data' / 'templates'
+    m   = small_model()
+    top = small_top()
+
+    def deck(name, mesh=MESH, settings=SET, model=m, top=top):
+        d = tmp / name
+        sf.write_deck(d, model['vp'], model['vs'], model['rho'], top, mesh, FRAME, settings,
+                      stations_near(), tpl / 'Par_file', tpl / 'Mesh_Par_file')
+        return d
+
+    def val(path, k, sep='='):
+        return [l.split(sep)[1].split()[0] for l in Path(path).read_text().splitlines()
+                if l.split(sep)[0].strip() == k]
+
+    ## the time step (issue #141): a step six decimals cannot hold is in
+    ## both Par_files as given, in fixed point
+    for dt, text in ((3.125e-4, '0.0003125'), (4e-7, '0.0000004')):
+        ## the control: six decimals do not hold this step
+        check(float('%.6f' % dt) != dt, f'[control] six decimals hold dt={dt}')
+        d = deck(f'num_dt_{text}', settings=dc.replace(SET, dt=dt, dt_sample=10 * dt, t_rec=250 * dt))
+        for fn in ('Par_file', 'Par_file.force'):
+            check(val(d / 'DATA' / fn, 'DT') == [text] and float(text) == dt,
+                  f'{fn} DT of dt={dt}: {val(d / "DATA" / fn, "DT")}')
+    ## the numbers of a source: half duration, depth, moment and force
+    st  = dc.replace(SET, hdur=2.5e-5, m0_unit=1.2345678e13, f_unit=1.23456e10)
+    d   = deck('num_src', settings=st)
+    pos = dict(position(), depth_km=1.23456)
+    cmt = sf.write_source(d, pos, 'Mrt') / 'DATA/CMTSOLUTION'
+    frc = sf.write_source(d, pos, 'Fz') / 'DATA/FORCESOLUTION'
+    check(float(val(cmt, 'half duration', ':')[0]) == 2.5e-5
+          and float(val(frc, 'hdurorf0', ':')[0]) == 2.5e-5, 'half duration of 2.5e-5 s')
+    check(float(val(cmt, 'depth', ':')[0]) == 1.23456 and float(val(frc, 'depth', ':')[0]) == 1.23456
+          and cmt.read_text().splitlines()[0].split()[9] == '1.23456', 'depth of 1.23456 km')
+    check(float(val(cmt, 'Mrt', ':')[0]) == 1.2345678e13 * 1e7 and val(cmt, 'Mrr', ':') == ['0.000000e+00'],
+          f'moment of 1.2345678e13 N m: {val(cmt, "Mrt", ":")}')
+    check(float(val(frc, 'factor force source', ':')[0]) == 1.23456e10,
+          f'force of 1.23456e10 N: {val(frc, "factor force source", ":")}')
+    ## the control: a number its decimals hold keeps the text it always had
+    check(sf._num(0.005, 6) == '0.005000' and sf._num(0.1, 4) == '0.1000'
+          and sf._num(1e20, 6, 'e') == '1.000000e+20' and sf._num(1e10, 3, 'e') == '1.000e+10'
+          and sf._num(-4000.0) == '-4000.0' and sf._num(8000) == '8000.0',
+          '[control] a number its decimals hold changed its text')
+    ## the grids (issue #142): a model at 1000.125 m in y and 400.25 m in
+    ## z, a topography at 1000.25 m, a block corner, a width and an inner
+    ## interface off the 0.1 m
+    check(float('%.1f' % 400.25) != 400.25 and float('%.1f' % 1000.125) != 1000.125,
+          '[control] one decimal holds the spacings of this model')
+    axes = [(-4000.0, 1000.0, 9), (-4000.0, 1000.125, 9), (-4000.0, 400.25, 14)]
+    mg   = {k: (np.full((14, 9, 9), v), axes) for k, v in (('vp', 1800.0), ('vs', 1000.0), ('rho', 2000.0))}
+    tg   = (np.add.outer(np.arange(9) * 25.0, np.arange(9) * 25.0),
+            [(-4000.0, 1000.25, 9), (-4000.0, 1000.25, 9)])
+    d    = deck('num_grid', mesh=dc.replace(MESH, x0=-3999.75, lx=7999.5, interfaces=[-1000.25]),
+                model=mg, top=tg)
+    rows = (d / 'DATA/tomo_files/tomography_model.xyz').read_text().splitlines()
+    check(rows[0].split() == ['-4000.0', '-4000.000', '-4000.00', '4000.0', '4001.000', '1203.25'],
+          f'tomography origin and end {rows[0]}')
+    check(rows[1].split() == ['1000.0', '1000.125', '400.25'], f'tomography spacing {rows[1]}')
+    o, sp, n = ([float(v) for v in rows[i].split()] for i in range(3))
+    check(all((o[3 + i] - o[i]) / sp[i] + 1 == n[i] for i in range(3)),
+          f'the tomography header contradicts its counts: {rows[:3]}')
+    ## every node line reads back as its node; an axis one decimal holds
+    ## keeps it, the others take what they need
+    gx, gy, gz = (a[0] + a[1] * np.arange(a[2]) for a in axes)
+    want = np.array([(x, y, z) for z in gz for y in gy for x in gx])
+    xyz  = np.loadtxt(rows[4:])
+    check(np.array_equal(xyz[:, :3], want), 'a node line does not read back as its node')
+    check(rows[4 + (3 * 9 + 2) * 9 + 5].split() == ['1000.0', '-1999.750', '-2799.25', '1800.0', '1000.0', '2000.0'],
+          f'a node line {rows[4 + (3 * 9 + 2) * 9 + 5]}')
+    itf  = [l.strip() for l in (d / 'DATA/meshfem3D_files/interfaces.dat').read_text().splitlines()
+            if l.strip().startswith('.true.')]
+    check(itf == ['.true. 2 2 -3999.75 -4000.0 7999.5 8000.0', '.true. 9 9 -4000.0 -4000.0 1000.25 1000.25'],
+          f'interfaces.dat grid lines {itf}')
+    check((d / 'DATA/meshfem3D_files/interface_1.dat').read_text().split() == ['-1000.25'] * 4,
+          'the inner interface at -1000.25 m')
+    ## the block (issue #143): a bottom at -4050 m, a corner and a width
+    ## off the 0.1 m, an absorbing layer of 1000.25 m
+    check(float('%.1f' % 4.05) != 4.05, '[control] one decimal holds a depth of 4.05 km')
+    axes = [(-4000.0, 1000.0, 9), (-4000.0, 1000.0, 9), (-4400.0, 400.0, 15)]
+    mb   = {k: (np.full((15, 9, 9), v), axes) for k, v in (('vp', 1800.0), ('vs', 1000.0), ('rho', 2000.0))}
+    d    = deck('num_block', mesh=dc.replace(MESH, x0=-3999.75, lx=7999.5, z_bottom=-4050.0),
+                settings=dc.replace(SET, pml_m=1000.25), model=mb)
+    mp   = d / 'DATA/meshfem3D_files/Mesh_Par_file'
+    for k, v in (('DEPTH_BLOCK_KM', '4.05d0'), ('LONGITUDE_MIN', '-3999.75d0'),
+                 ('LONGITUDE_MAX', '3999.75d0'), ('LATITUDE_MIN', '-4000.0d0'),
+                 ('LATITUDE_MAX', '4000.0d0'), ('THICKNESS_OF_X_PML', '1000.25d0'),
+                 ('THICKNESS_OF_Y_PML', '1000.25d0'), ('THICKNESS_OF_Z_PML', '1000.25d0')):
+        check(val(mp, k) == [v], f'Mesh_Par_file {k}: {val(mp, k)}')
+    ## a number the bridge computes from given ones carries the rounding
+    ## of that arithmetic, and is held to that rounding and no closer
+    ## (issues #142, #143). a node is o + d i: on grids at decimal origins
+    ## and spacings the file is the one a single decimal always gave, to
+    ## the byte, the expected text built here from the formats of before
+    six = '%.1f %.1f %.1f %.1f %.1f %.1f'
+    for name, axes in (('a', [(-4000.3, 50.0, 60), (0.0, 0.1, 12), (-100.0, 25.0, 3)]),
+                       ('b', [(2150123.7, 33.3, 40), (0.1, 0.2, 50), (-4000.0, 400.0, 2)])):
+        gx, gy, gz = (a[0] + a[1] * np.arange(a[2]) for a in axes)
+        ## the control: nodes of both x and y are off the double of their decimal
+        check(all(any(float('%.1f' % v) != v for v in g) for g in (gx, gy)),
+              f'[control] grid {name}: every node is the double of its one decimal')
+        cube = 1500.0 + 0.25 * np.arange(gz.size * gy.size * gx.size).reshape(gz.size, gy.size, gx.size)
+        vp, vs, rho = 1.8 * cube, cube, cube + 500.0
+        sf.write_tomography(tmp / f'num_dec_{name}.xyz', (vp, axes), (vs, axes), (rho, axes))
+        old  = [six % (gx[0], gy[0], gz[0], gx[-1], gy[-1], gz[-1]),
+                '%.1f %.1f %.1f' % (axes[0][1], axes[1][1], axes[2][1]),
+                '%d %d %d' % (gx.size, gy.size, gz.size),
+                six % (vp.min(), vp.max(), vs.min(), vs.max(), rho.min(), rho.max())]
+        old += [six % (x, y, z, vp[k, j, i], vs[k, j, i], rho[k, j, i])
+                for k, z in enumerate(gz) for j, y in enumerate(gy) for i, x in enumerate(gx)]
+        check((tmp / f'num_dec_{name}.xyz').read_text() == '\n'.join(old) + '\n',
+              f'grid {name}: not the tomography file one decimal gave')
+    ## the far corners x0 + lx and y0 + ly, the depth -z_bottom / 1000 and
+    ## a moment in dyne cm, each off the double of its decimal by rounding
+    check(-3999.9 + 7999.7 != 3999.8 and 0.1 + 0.2 != 0.3 and 4000.2 / 1e3 != 4.0002
+          and 9.5e21 * 1e7 != 9.5e28, '[control] these are the doubles of their decimals')
+    mp   = tmp / 'num_mesh_par'
+    mp.write_text(sf.mesh_par((tpl / 'Mesh_Par_file').read_text(),
+                              dc.replace(MESH, x0=-3999.9, lx=7999.7, y0=0.1, ly=0.2, z_bottom=-4000.2),
+                              SET, 5))
+    for k, v in (('LONGITUDE_MIN', '-3999.9d0'), ('LONGITUDE_MAX', '3999.8d0'), ('LATITUDE_MIN', '0.1d0'),
+                 ('LATITUDE_MAX', '0.3d0'), ('DEPTH_BLOCK_KM', '4.0002d0')):
+        check(val(mp, k) == [v], f'Mesh_Par_file {k} of a computed number: {val(mp, k)}')
+    sf.write_cmt(tmp / 'num_cmt', dc.replace(SET, m0_unit=9.5e21), 0.0, 0.0, 1.0, 'Mpp')
+    check(val(tmp / 'num_cmt', 'Mpp', ':') == ['9.500000e+28'],
+          f'moment of 9.5e21 N m: {val(tmp / "num_cmt", "Mpp", ":")}')
+    ## the control: what rounding cannot explain still takes its decimals.
+    ## a grid at 12.25 m writes 12.25 and nodes of two decimals
+    axes = [(-4000.0, 1000.0, 2), (-4000.0, 1000.0, 2), (-4000.0, 12.25, 5)]
+    one  = np.ones((5, 2, 2))
+    sf.write_tomography(tmp / 'num_1225.xyz', (1800.0 * one, axes), (1000.0 * one, axes), (2000.0 * one, axes))
+    rows = (tmp / 'num_1225.xyz').read_text().splitlines()
+    check(rows[1].split() == ['1000.0', '1000.0', '12.25']
+          and rows[4 + 4].split()[:3] == ['-4000.0', '-4000.0', '-3987.75'],
+          f'[control] a grid at 12.25 m: {rows[1]}, {rows[4 + 4]}')
+    ## the origin and the end of an axis carry the decimals of its nodes
+    check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.00', '-3000.0', '-3000.0', '-3951.00'],
+          f'origin and end of a grid at 12.25 m: {rows[0]}')
+
+
 ## ---------------------------------------------------------------- runs
 
 FAKE_SOLVER = '''#!{py}
@@ -481,6 +709,9 @@ def test_mtuq(tmp, gf):
           'a force is not cut back to its own record')
     check(tr.header['knetwk'] == 'XX' and tr.header['kstnm'] == 'B02' and tr.header['khole'] == '00',
           f'SAC names {tr.header}')
+    ## evdp is the depth in km: 1.2, not 1200
+    check(abs(tr.header['evdp'] - 1.2) < 1e-6 and abs(tf.header['evdp'] - 1.2) < 1e-6,
+          f'SAC evdp {tr.header["evdp"]} is not the depth in km')
     check(len(list((out / 'p1').glob('*.sac'))) == 2 * 9 * 3, 'SAC count')
     ## a stand-in driver, its stages, its posterior
     home = tmp / 'driver'
@@ -522,6 +753,65 @@ def test_mtuq(tmp, gf):
     check(abs(dmode - 35.0) < 6.0, f'delta mode {dmode}')
     check(keys['delta_lo'] == 28.1 and keys['dbic_crack_1p5'] == 9.4, f'keys {keys}')
     refuses(lambda: mtuq.import_posterior(od, 'none', tmp / 'x.rsf'), 'no outputs', 'is missing', E)
+    ## refine output that breaks the driver contract is refused in the
+    ## bridge's own words, naming the file (issue #148)
+    def refine(name, res, g, dl, lw, **kw):
+        (od / f'refine_{name}.json').write_text(json.dumps(res))
+        np.savez(od / f'refine_lune_{name}.npz', gamma=np.array(g), delta=np.array(dl), logw=np.array(lw))
+        return lambda: mtuq.import_posterior(od, name, tmp / f'lune_{name}.rsf', **kw)
+
+    g3, d3, l3 = [0.0, 5.0, -5.0], [10.0, 20.0, 30.0], [0.0, -1.0, -2.0]
+    d95 = {'delta_95': [-10, 10]}
+    refuses(refine('nod95', {'best_depth_km': 2.0}, g3, d3, l3), 'no delta_95',
+            'refine_nod95.json holds no delta_95', E)
+    refuses(refine('one95', {'delta_95': 12.0}, g3, d3, l3), 'a delta_95 that is no pair',
+            'refine_one95.json holds no delta_95', E)
+    refuses(refine('short', d95, g3, d3[:2], l3), 'arrays of different lengths',
+            'refine_lune_short.npz: gamma, delta and logw hold 3, 2 and 3 samples', E)
+    refuses(refine('empty', d95, [], [], []), 'no samples', 'refine_lune_empty.npz holds no samples', E)
+    ## the control: the same three samples with the contract kept are imported
+    k3 = refine('three', d95, g3, d3, l3)()
+    check(k3['nsamples'] == 3 and k3['delta_lo'] == -10 and k3['delta_hi'] == 10,
+          f'[control] three samples within the contract {k3}')
+    ## a sample that cannot be placed or weighted is dropped and counted,
+    ## and the cells still sum to one (issue #145): each case drops its
+    ## middle sample and leaves the two of the pair
+    nan, inf = float('nan'), float('inf')
+
+    def lune(name):
+        f = rsf.open(tmp / f'lune_{name}.rsf')
+        with f:
+            return np.array(f.array, dtype=np.float64)
+
+    check(keys.get('nsamples') == 1000 and keys.get('ndropped') == 0, f'the stand-in run drops none {keys}')
+    check(k3.get('ndropped') == 0, f'[control] three samples on the lune drop none {k3}')
+    refine('pair', d95, [0.0, -5.0], [10.0, 30.0], [0.0, -2.0])()
+    for name, g, dl, lw in (('nanw', g3, d3, [0.0, nan, -2.0]), ('infw', g3, d3, [0.0, inf, -2.0]),
+                            ('nang', [0.0, nan, -5.0], d3, l3), ('offg', [0.0, 45.0, -5.0], d3, l3),
+                            ('nand', g3, [10.0, nan, 30.0], l3), ('offd', g3, [10.0, -95.0, 30.0], l3)):
+        said = []
+        k = refine(name, d95, g, dl, lw, log=said.append)()
+        h = lune(name)
+        check(abs(h.sum() - 1.0) < 1e-6, f'{name}: the cells sum to {h.sum()}')
+        check(k.get('nsamples') == 2 and k.get('ndropped') == 1, f'{name}: kept and dropped {k}')
+        check(np.array_equal(h, lune('pair')), f'{name}: not the histogram of the two samples kept')
+        ## the count is said once, where notes go
+        check(len(said) == 1 and '1 of 3 samples dropped' in said[0], f'{name}: said {said}')
+    ## a weight of zero (a logw of -inf) is a sample: kept, and it adds nothing
+    k = refine('zerow', d95, g3, d3, [0.0, -inf, -2.0])()
+    check(k.get('nsamples') == 3 and k.get('ndropped') == 0 and np.array_equal(lune('zerow'), lune('pair')),
+          f'a weight of zero {k}')
+    ## the edge of the lune is on it
+    k = refine('edge', d95, [30.0, -30.0, 0.0], [90.0, -90.0, 0.0], l3)()
+    check(k.get('ndropped') == 0 and abs(lune('edge').sum() - 1.0) < 1e-6, f'the edge of the lune {k}')
+    refuses(refine('allzero', d95, g3, d3, [-inf] * 3), 'every weight zero', 'weight above zero', E)
+    refuses(refine('alloff', d95, [45.0, nan, -50.0], d3, l3), 'every sample dropped',
+            'weight above zero', E)
+    ## the control: nothing is said when nothing is dropped
+    said = []
+    refine('three', d95, g3, d3, l3, log=said.append)()
+    refine('zerow', d95, g3, d3, [0.0, -inf, -2.0], log=said.append)()
+    check(not said, f'[control] said of samples all kept: {said}')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)
@@ -578,6 +868,7 @@ def main():
         test_geodesy()
         test_deck(tmp)
         test_refusals(tmp)
+        test_numbers(tmp)
         test_install_and_run(tmp)
         gf = test_import_tiny(tmp)
         test_mtuq(tmp, gf)

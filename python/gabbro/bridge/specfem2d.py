@@ -2,6 +2,7 @@
 #
 # Written by Ahmed M. Ahmed, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -50,11 +51,11 @@ import_run also reads a run this module did not write, given ztop,
 the SPECFEM2D z of the free surface.
 
 The deck is checked before any CPU is spent: SI units and the axis
-order of every input, a single-valued sea floor, anisotropy constant
-within each layer, and per layer the GLL points per minimum
-wavelength, the element aspect ratio and the solver sub-steps per
-output sample. A check past its warning limit warns; past its
-refusal limit the deck is refused, naming the layer, unless
+order of every input, every value finite, a single-valued sea floor,
+anisotropy constant within each layer, and per layer the GLL points
+per minimum wavelength, the element aspect ratio and the solver
+sub-steps per output sample. A check past its warning limit warns;
+past its refusal limit the deck is refused, naming the layer, unless
 Settings.resolution is False, which reports the same and builds.
 '''
 import json
@@ -166,6 +167,8 @@ class Install:
 class Settings:
     '''
     What a deck computes and records, and the limits of its checks.
+    write_deck and build refuse a value that cannot work (a NaN, an
+    hx, dt or fpeak not above zero), in one sentence naming it.
 
     Args:
         nt            (int)  : output samples (t = k dt, k < nt); taken
@@ -223,6 +226,56 @@ class Settings:
     title:         str   = 'gabbro.bridge.specfem2d'
     seismos_every: int   = 20000
     par:           dict  = field(default_factory=dict)
+
+
+def _number(v):
+    '''v as a float, NaN when it is no number.'''
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return float('nan')
+
+
+def _check_settings(settings):
+    '''
+    Refuse a Settings value that cannot work, in one sentence naming
+    it. Each is tested for what it must be, since a NaN fails no
+    comparison. A value left at None, and pml_elems without a C-PML,
+    are not read and not tested; nor are the limits, which are only
+    compared, or seismos_every, which is clamped. A negative pad is
+    refused under a C-PML, which it never fits; without one it builds
+    a box inside the model, as it did, and only has to be finite.
+    '''
+    s   = settings
+    fin = math.isfinite
+
+    def two(v):
+        return fin(v) and v >= 2
+
+    def pos(v):
+        return fin(v) and v > 0
+
+    def nonneg(v):
+        return fin(v) and v >= 0
+    pad, padded = (nonneg, 'finite and not negative') if s.pml else (fin, 'finite')
+    rules = (('nt',        two, 'the number of output samples must be finite and at least 2'),
+             ('dt',        pos, 'the output sample interval [s] must be finite and above zero'),
+             ('fpeak',     pos, 'the peak frequency [Hz] must be finite and above zero'),
+             ('hx',        pos, 'the element width [m] must be finite and above zero'),
+             ('courant',   pos, 'the Courant number must be finite and above zero'),
+             ('pad',       pad, f'the absorbing pad [m] must be {padded}'),
+             ('pad_sem',   pad, f'the solver\'s pad [m] must be {padded}'),
+             ('zbot',      fin, 'the depth of the flat bottom [m] must be finite'),
+             ('pml_elems', fin, 'the C-PML thickness in elements must be finite'))
+    unread = {'pad_sem': s.pad_sem is None, 'zbot': s.zbot is None,
+              'pml_elems': s.pml_elems is None or not s.pml}
+    for name, ok, must in rules:
+        v = getattr(s, name)
+        if not unread.get(name) and not ok(_number(v)):
+            raise Specfem2dError(f'Settings.{name} = {v}: {must}')
+    if s.rows is not None and not all(fin(_number(r)) for r in s.rows):
+        raise Specfem2dError(f'Settings.rows = {list(s.rows)}: every entry must be a '
+                             f'finite number of element rows')
 
 
 ## ---------------------------------------------------------------- stiffness
@@ -346,6 +399,29 @@ def _coords(a):
     return a['o'] + a['d'] * np.arange(a['n'])
 
 
+def _finite(arr, what, src, noun, where):
+    '''
+    Refuse an input holding values that are not finite, in one
+    sentence: the file, how many, and where the first is. A NaN fails
+    no comparison, so no later check would stop it.
+
+    Args:
+        arr   (array): the values
+        what  (str)  : the input (vp, rec, wav)
+        src   (str)  : its path, or its (array, axes) pair
+        noun  (str)  : what the values are called (samples)
+        where (fn)   : the place of an index tuple, in words
+    '''
+    bad = ~np.isfinite(arr)
+    if not bad.any():
+        return
+    n   = int(bad.sum())
+    idx = tuple(int(i) for i in np.argwhere(bad)[0])
+    raise Specfem2dError(f'{what} ({"array" if isinstance(src, tuple) else src}): {n} of '
+                         f'{arr.size} {noun} {"is" if n == 1 else "are"} not finite '
+                         f'(NaN or infinite); the first, {arr[idx]:g}, {where(idx)}')
+
+
 def _field(src, what, axes, ref, log):
     '''(x, z, field [z, x], header) of one model input, by the axis rule.'''
     arr, ax, hdr = _rsf(src, what)
@@ -387,6 +463,9 @@ def _field(src, what, axes, ref, log):
                 or np.abs(rz - z).max() > 1e-9):
             raise Specfem2dError(f'{what}: its grid differs from vp\'s (every model '
                                  f'field must share n, o and d exactly)')
+    _finite(arr, what, src, 'samples',
+            lambda i: f'is at x index {i[1]}, depth index {i[0]} (from 0): x = '
+                      f'{x[i[1]]:g} m, depth = {z[i[0]]:g} m')
     return x, z, arr, hdr
 
 
@@ -474,6 +553,9 @@ def read_model(vp, vs, rho, eps=None, delta=None, theta=None, interfaces=None,
         _check_units(ax, hdr, 'interfaces', 'curve')
         curves = arr.reshape(-1, ax[0]['n'])
         cx     = _coords(ax[0])
+        _finite(curves, 'interfaces', interfaces, 'depths',
+                lambda i: f'is at horizon index {i[0]}, x index {i[1]} (from 0): x = '
+                          f'{cx[i[1]]:g} m')
         log(f'interfaces: {curves.shape[0]} horizons at {cx.size} x samples '
             f'({cx[0]:g} to {cx[-1]:g} m)')
     return Model(x=x, z=z, vp=a_vp, vs=a_vs, rho=a_rh, eps=opt['eps'],
@@ -492,6 +574,8 @@ def read_points(src, what):
         raise Specfem2dError(f'{what}: n1 must be 2 (x, z), got n1 = {ax[0]["n"]}')
     _check_units(ax, hdr, what, 'coord')
     arr = arr.reshape(-1, 2)
+    _finite(arr, what, src, 'coordinates',
+            lambda i: f'is the {("x", "depth")[i[1]]} of point {i[0]} (from 0)')
     if (arr[:, 1] < 0).any():
         raise Specfem2dError(f'{what}: negative depths (z is depth below the sea '
                              f'surface, positive down)')
@@ -510,7 +594,14 @@ def read_wavelet(src):
     if abs(ax[0]['o']) > 1e-12:
         raise Specfem2dError(f'wav: o1 = {ax[0]["o"]:g}; the wavelet must start at '
                              f't = 0 (its first sample is the simulation start)')
-    return arr.reshape(-1), ax[0]['n'], ax[0]['d']
+    if not (math.isfinite(ax[0]['d']) and ax[0]['d'] > 0):
+        raise Specfem2dError(f'wav ({"array" if isinstance(src, tuple) else src}): d1 = '
+                             f'{ax[0]["d"]:g}; the wavelet\'s sample interval [s] must be '
+                             f'finite and above zero')
+    arr = arr.reshape(-1)
+    _finite(arr, 'wav', src, 'samples',
+            lambda i: f'is at sample {i[0]} (from 0): t = {ax[0]["d"] * i[0]:g} s')
+    return arr, ax[0]['n'], ax[0]['d']
 
 
 ## ---------------------------------------------------------------- layers
@@ -615,24 +706,35 @@ def layer_vmin(ly):
     return float(v) if v else float(ly.get('vp_min', ly.get('vp')))
 
 
-def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr):
+def _aspect(hx, h):
+    '''the aspect ratio of an element hx wide and h tall.'''
+    return max(hx, h) / min(hx, h) if min(hx, h) > 0 else float('inf')
+
+
+def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr, hz_max=None):
     '''
     Resolution and cost, per layer: the Courant rule guards stability,
-    this guards the rest.
+    this guards the rest. The mesher spreads a layer's rows over its
+    thickness at every x, so its elements are hz tall at its thinnest
+    point and hz_max at its thickest.
 
         ppw    GLL points per minimum wavelength,
-               (NGLL - 1) lambda_min / max(hx, hz), with
+               (NGLL - 1) lambda_min / max(hx, hz_max), with
                lambda_min = vmin / (SHOULDER fpeak)
-        aspect max(hx, hz) / min(hx, hz)
+        aspect max(hx, h) / min(hx, h), the worse of h = hz and
+               h = hz_max
         m      dt / DT_courant, the solver steps per output sample
 
     Args:
         layers   (list)    : analyse_layers' list
-        hz       (dict)    : [m] element height per layer (and 'slab')
+        hz       (dict)    : [m] smallest element height per layer (and
+                             'slab'), the one the Courant rule takes
         hx       (float)   : [m] element width
         fpeak    (float)   : [Hz] the Ricker's peak
         m        (int)     : solver steps per output sample
         settings (Settings): the limits, and resolution
+        hz_max   (dict)    : [m] largest element height per layer; None
+                             for layers of one thickness (hz)
 
     Returns:
         dict: the report; a refusal raises unless settings.resolution
@@ -640,35 +742,46 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr):
     '''
     s = settings
     f_hi = SHOULDER * float(fpeak)
-    rows, warn, refuse = [], [], []
+    rows, thin, warn, refuse = [], [], [], []
     for k, ly in enumerate(layers):
         if ly.get('kind') == 'empty' or k not in hz:
             continue
-        h_eff  = max(hx, hz[k])
-        h_min  = min(hx, hz[k])
+        h_lo   = hz[k]
+        h_hi   = max(h_lo, (hz_max or hz).get(k, h_lo))
+        h_eff  = max(hx, h_hi)
         vmin   = layer_vmin(ly)
         lam    = vmin / f_hi
         ppw    = (NGLL - 1) * lam / h_eff
-        aspect = h_eff / h_min if h_min > 0 else float('inf')
+        h_asp  = h_lo if _aspect(hx, h_lo) >= _aspect(hx, h_hi) else h_hi
+        aspect = _aspect(hx, h_asp)
         rows.append({'layer': k, 'kind': ly.get('kind'), 'vmin': vmin, 'lambda_min': lam,
-                     'hz': hz[k], 'h_eff': h_eff, 'ppw': ppw, 'aspect': aspect})
-        tag = f'layer {k} ({ly.get("kind")})'
+                     'hz': h_lo, 'hz_max': h_hi, 'h_eff': h_eff, 'ppw': ppw, 'aspect': aspect})
+        thin.append(_aspect(hx, h_lo))
+        tag  = f'layer {k} ({ly.get("kind")})'
+        ## a layer with relief whose tallest elements are its coarse
+        ## dimension: say so, since hx alone does not show it
+        tall  = h_hi > max(hx, h_lo)
+        where = ', its tallest, where the layer is thickest' if tall else ''
+        size  = f', element {h_eff:g} m{where}'               if tall else ''
+        cure  = 'give the layer more rows, '                  if tall else ''
         if ppw < s.ppw_refuse:
             refuse.append(f'{tag}: {ppw:.2f} GLL points per minimum wavelength (vmin '
                           f'{vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz, '
-                          f'element {h_eff:g} m), below {s.ppw_refuse:.1f}')
+                          f'element {h_eff:g} m{where}), below {s.ppw_refuse:.1f}')
         elif ppw < s.ppw_warn:
             warn.append(f'{tag}: only {ppw:.2f} GLL points per minimum wavelength '
-                        f'(vmin {vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz): '
-                        f'dispersion at the Ricker\'s shoulder; refine hx or lower fpeak')
+                        f'(vmin {vmin:g} m/s, lambda_min {lam:.3g} m at {f_hi:.3g} Hz{size}): '
+                        f'dispersion at the Ricker\'s shoulder; {cure}refine hx or lower fpeak')
         if aspect > s.aspect_refuse:
+            why = ('the layer is far thinner than an element and collapses the time step'
+                   if h_asp < hx else 'its elements are far taller than they are wide')
             refuse.append(f'{tag}: element aspect ratio {aspect:.0f}:1 (hx {hx:g}, hz '
-                          f'{hz[k]:g}), above {s.aspect_refuse:.0f}; the layer is far '
-                          f'thinner than an element and collapses the time step')
+                          f'{h_asp:g}), above {s.aspect_refuse:.0f}; {why}')
         elif aspect > s.aspect_warn:
-            warn.append(f'{tag}: element aspect ratio {aspect:.1f}:1 (hx {hx:g}, hz {hz[k]:g})')
+            warn.append(f'{tag}: element aspect ratio {aspect:.1f}:1 (hx {hx:g}, hz {h_asp:g})')
     binding  = min(rows, key=lambda r: r['ppw']) if rows else None
-    thinnest = max(rows, key=lambda r: r['aspect']) if rows else None
+    worst    = max(rows, key=lambda r: r['aspect']) if rows else None
+    thinnest = rows[thin.index(max(thin))] if rows else None
     if m > s.msub_refuse:
         why = ('' if thinnest is None else
                f'; layer {thinnest["layer"]} ({thinnest["kind"]}), {thinnest["hz"]:g} m '
@@ -680,7 +793,7 @@ def resolution_report(layers, hz, hx, fpeak, m, settings, log=_stderr):
     rep = {'shoulder': SHOULDER, 'fpeak': float(fpeak), 'layers': rows, 'm': int(m),
            'ppw_min': None if binding is None else binding['ppw'],
            'ppw_min_layer': None if binding is None else binding['layer'],
-           'aspect_max': None if thinnest is None else thinnest['aspect'],
+           'aspect_max': None if worst is None else worst['aspect'],
            'thresholds': {'ppw_warn': s.ppw_warn, 'ppw_refuse': s.ppw_refuse,
                           'aspect_warn': s.aspect_warn, 'aspect_refuse': s.aspect_refuse,
                           'm_warn': s.msub_warn, 'm_refuse': s.msub_refuse},
@@ -769,6 +882,11 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     output sample, so the seismograms land exactly on dt. t = 0 is the
     source time function's first sample: USER_T0 = 1.5 / fpeak.
 
+    The mesher spreads a layer's rows over its thickness at every x,
+    so its elements are thick_min / rows to thick_max / rows tall:
+    the Courant rule takes the smallest height (hz), the resolution
+    check the largest (resolution_report).
+
     Args:
         sem_dir     (str)     : the deck folder
         model       (Model)   : read_model's
@@ -785,6 +903,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
         dict: the deck, as deck.json records it.
     '''
     s      = settings
+    _check_settings(s)
     x, z   = np.asarray(model.x, float), np.asarray(model.z, float)
     vp, vs, rho = model.vp, model.vs, model.rho
     nz, nx = vp.shape
@@ -812,6 +931,10 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     cg = np.array([np.interp(x, curves_x, c) for c in curves])
     layers, lay = analyse_layers(x, z, vp, vs, rho, model.eps, model.delta,
                                  model.theta, cg)
+    if layers[0]['kind'] == 'empty':
+        raise Specfem2dError('the model has no water: no sample lies above the sea '
+                             'floor. this bridge builds marine models, water over a '
+                             'sea floor, and a land model is not built')
     ## the gridded sea floor agrees with curve 0 within one depth step
     first = np.array([z[np.argmax(vs[:, i] > 0)] if (vs[:, i] > 0).any() else np.inf
                       for i in range(nx)])
@@ -1037,11 +1160,16 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
             regions.append((1, nx_el, ra, rb, matnum[k]))
     reg_lines = ['%d %d %d %d %d' % tuple(int(v) for v in rg) for rg in regions]
 
-    ## ---- the time step: stability here, resolution and cost reported
-    hz = {}
+    ## ---- the time step: stability here, resolution and cost reported.
+    ## the mesher spreads a layer's rows over its thickness at every x:
+    ## its smallest element height (hz) sets the step, its largest
+    ## (hz_max) the resolution. the bottom layer ends at the flat zbot
+    hz, hz_max = {}, {}
     for k, ly in enumerate(layers):
-        th    = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
-        hz[k] = th / rows[k]
+        th        = ly['thick_min'] if ly['thick_min'] is not None else (zbot - float(cg[-1].max()))
+        tx        = ly['thick_max'] if ly['thick_max'] is not None else (zbot - float(cg[-1].min()))
+        hz[k]     = th / rows[k]
+        hz_max[k] = tx / rows[k]
     if slab_rows:
         hz['slab'] = zslab / slab_rows
     vmax = {k: layers[k]['vmax'] for k in range(len(layers))}
@@ -1051,7 +1179,7 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     m       = int(math.ceil(dt / dt_sugg - 1e-9))
     big_dt  = dt / m
     nstep   = nt * m
-    res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log)
+    res     = resolution_report(layers, hz, hx, fpeak, m, s, log=log, hz_max=hz_max)
     t0      = 1.5 / fpeak
     seis    = max(m, (min(nstep, s.seismos_every) // m) * m)
 
@@ -1195,8 +1323,7 @@ def write_deck(root, vp, vs, rho, sou, rec, settings, par_template, source_templ
                 f't0 rule')
     elif s.fpeak is None or s.nt is None or s.dt is None:
         raise Specfem2dError('give wav=, or Settings fpeak, nt and dt')
-    if s.fpeak <= 0 or s.nt < 2 or s.dt <= 0:
-        raise Specfem2dError('fpeak > 0, nt >= 2 and dt > 0 are needed')
+    _check_settings(s)
     ptext  = Path(par_template).read_text()
     stext  = Path(source_template).read_text()
     root   = Path(root)

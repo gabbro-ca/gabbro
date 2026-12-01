@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-30 23:47 MST
+Updated 2026-12-01 11:03 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -62,7 +62,9 @@ $n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and $\text{kg/m}^3$. A
 so is a model whose largest vp is under 100 or largest rho under 100
 (km/s or $\text{g/cm}^3$ by the look of it). The grid is written as the
 solver's tomography file, $x$ fastest, then $y$, then $z$ from the
-bottom, one line per node, `%.1f`. `top` is the topography, an RSF
+bottom, one line per node: its position, with the decimals that hold
+every node of its axis (**Numbers**, below), then vp, vs and rho to
+one decimal (`%.1f`). `top` is the topography, an RSF
 surface $n_1 = x$, $n_2 = y$, in m.
 
 **Mesh** (`Mesh`): the block's south-west corner $(x_0, y_0)$, widths
@@ -83,6 +85,100 @@ rows that follow `NMATERIALS` and `NREGIONS` are replaced in place
 (`replace_block`): one tomography material, one region over the
 whole block. Every key the bridge sets is in `par_file()` and
 `mesh_par()`; `Settings.par` adds or overrides any other.
+
+**Numbers.** A number keeps the decimals its file has always carried
+when they hold it, so a deck those decimals held is the same to the
+byte. A number they cannot hold takes the fewest decimals that do, in
+the same form, fixed point staying fixed point with no exponent. What
+holding a number means depends on where it comes from:
+
+- A number the caller gives (the time step, a grid spacing, the near
+  corner and the widths of the block, the absorbing-layer thickness,
+  the elevation of a flat interface, the half duration, a source
+  depth, the force) is held when its text reads back as the same
+  double.
+- A number the bridge computes from given ones carries the rounding
+  of that arithmetic, one or two units in its last place, and is held
+  when its text reads back within that rounding: four spacings of
+  doubles at the largest magnitude that entered the computation. For
+  a node $o + d\thinspace i$ that is the largest coordinate of its
+  axis, the origin among them; for a far corner $x_0 + l_x$ the
+  largest of the corner, the width and their sum; for the depth
+  $-z_{\rm bottom} / 1000$ and for a moment in dyne cm the result,
+  since the rounding of a quotient or a product scales with it. A
+  grid at decimal origins and spacings ($o = -4000.3$ and $d = 50$,
+  or $o = 0$ and $d = 0.1$) is therefore written to one decimal, as
+  it always was, and the corner $0.1 + 0.2$ is `0.3d0`.
+
+The decimals each file has always carried:
+
+- `Par_file`: `DT` six. A step of $3.125 \times 10^{-4}$ s is
+  `DT = 0.0003125`. `f0_FOR_PML` and the values of `Settings.par` are
+  written as python prints them, which reads back as given.
+- `Mesh_Par_file`: the four corners of the block, `DEPTH_BLOCK_KM`
+  and the three absorbing-layer thicknesses one, each followed by
+  `d0` as before. The far corners and the depth are computed. A
+  bottom at $-4050$ m is `DEPTH_BLOCK_KM = 4.05d0`.
+- `CMTSOLUTION` and `FORCESOLUTION`: the half duration and the depth
+  four (the depth on the `PDE` line three), a moment `%.6e` (computed,
+  the unit moment times $10^7$), the force `%.3e`. A half duration of
+  $2.5 \times 10^{-5}$ s is `0.000025`.
+- The tomography file: the spacing of its header one. Each axis one,
+  when one decimal holds every node of it, and otherwise the fewest
+  that do, axis by axis; the node lines and the origin and the end
+  of the header carry the decimals of their axis, so the header and
+  the lines agree. A grid at 12.25 m in $z$ alone writes its nodes
+  `%.1f %.1f %.2f` and its header origin in $z$ `-4000.00`.
+- `interfaces.dat`: the corner and the spacing of each grid one, and
+  the elevation of a flat interface in its file one, all given.
+
+Three kinds of value stay at fixed decimals whatever they are, being
+data or derived and not parameters the checks hold the deck to: vp,
+vs and rho on a node line and their extremes in the header (`%.1f`),
+the topography elevations (`%.2f`), and the frame positions of the
+stations and the sources, which come from the projection (`%.3f`,
+half a millimetre).
+
+The files of one example of the SPECFEM3D repository
+(`EXAMPLES/applications/meshfem3D_examples/simple_model`, read
+2026-12-01) carry such values in fixed point with none to five
+decimals, with and without `d0` (`DT = 0.03`, `0.33333d0`, `0.005d0`,
+`30.d0`), and with an exponent only in the moments and the force, so
+no new form enters a deck. The manual's chapters on the mesher and on
+the tomography file, read the same day, give the keys and the layouts
+and no number format. A list-directed read of gfortran 16.2 returned
+the same double for every text the bridge writes of 6018 numbers
+tried on 2026-12-01, with and without `d0`, down to
+$5 \times 10^{-324}$; no SPECFEM3D program was run on them.
+
+Changed 2026-12-01 10:38 MST (issue #141): `DT` was written
+with `%.6f`, so a step of $3.125 \times 10^{-4}$ s became `0.000313`
+and one of $4 \times 10^{-7}$ s `0.000000`, while `NSTEP` and the
+Courant number of sect. 4 used the step as given; the half duration,
+depth, moment and force of a source were rounded the same way.
+
+Changed 2026-12-01 10:40 MST (issue #142): the header of the tomography file and the
+grid lines of `interfaces.dat` were written with `%.1f`, so a spacing
+of 12.25 m became 12.2 and the header contradicted its own node
+count; the node lines and the flat interfaces were rounded the same
+way.
+
+Changed 2026-12-01 10:41 MST (issue #143): `DEPTH_BLOCK_KM` was written with
+`%.1fd0`, so a bottom at $-4050$ m was meshed at $-4000$ m while the
+checks of sect. 4 and `deck.json` described the deeper block; the
+corners of the block and the absorbing-layer thickness were rounded
+to 0.1 m the same way.
+
+Changed 2026-12-01 11:03 MST (issues #142 and #143, and the moment of #141): the
+first fixes held computed numbers to the last place as well. A node
+of a grid at $o = -4000.3$, $d = 50$ was written
+`5949.6999999999998181` where one decimal was right to
+$2.3 \times 10^{-13}$ m, so the node lines of such a grid were three
+times as long and its deck no longer the one written before; the
+corner $0.1 + 0.2$ was `0.30000000000000004d0`, and a moment of
+$9.5 \times 10^{21}$ N m `9.500000000000001e+28`. Computed numbers
+are now held to the rounding of their arithmetic, and the origin and
+the end of the tomography header carry the decimals of their axis.
 
 **Stations.** `STATIONS` lists `S0001`, `S0002`, ... in the order
 given, network `Settings.network`, $y$ then $x$ in the frame, at the
@@ -208,7 +304,12 @@ station, component and source (`docs/specs/sac-v1.md`), with `b` the
 first time, `delta` the interval, the source and station positions
 and the azimuth, and the index `<dir>/positions.json`, position name
 to `lat`, `lon`, `depth_km`, `n_sta`. This is the layout the
-maintainer's `Client3D` (`mt_sf3d_client.py`) reads.
+maintainer's `Client3D` (`mt_sf3d_client.py`) reads. The source depth
+is in `evdp` in km (stated 2026-12-01): the SAC manual gives `evdp`
+in kilometers, "previously meters", and MTUQ's SAC reader
+(`mtuq/io/readers/SAC.py`, read 2026-12-01) multiplies it by 1000 to
+get meters, so a depth written in m would be read a thousand times
+too deep.
 
 **The driver contract.** A stage is
 
@@ -238,17 +339,54 @@ header carries the 95 per cent interval of $\delta$, the best
 solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
 each family.
 
+A sample that cannot be placed or weighted is dropped and counted,
+not refused: one whose $\gamma$, $\delta$ or log weight is NaN, whose
+log weight is $+\infty$, or that lies off the lune ($\gamma$ outside
+$-30$ to $30$ deg, $\delta$ outside $-90$ to $90$ deg; the edge is on
+it). The weights are normalized over the samples kept, so the cells
+sum to one whatever was dropped. A log weight of $-\infty$ is a
+weight of zero and is kept. The header key `nsamples` is the number
+of samples kept and `ndropped` the number dropped, 0 when none, and
+`import_posterior` says the count once on stderr (its `log`) when it
+is not zero. Changed 2026-12-01 10:45 MST (issue #145): the weights were normalized
+before the samples off the lune fell out of the histogram, so its
+cells summed to less than one, and one NaN log weight, or log
+weights all $-\infty$, made every cell NaN; `nsamples` counted every
+sample each time.
+
+Refine output that breaks the contract above is refused in one
+sentence that names the file (`MtuqError`): either file missing, a
+json with no `delta_95` pair, an npz without one of the three arrays,
+arrays of different lengths, no samples at all, or no sample kept
+with a weight above zero (every log weight $-\infty$, or every sample
+dropped). Changed 2026-12-01 10:43 MST
+(issue #148): a json with no `delta_95`, arrays of different lengths
+and an npz with no samples ended in a `KeyError` or a numpy
+`ValueError` that named neither the file nor the contract.
+
 ## 8. Tests and the parity case
 
 `tests/bridge/test_bridge.py` (`make bridge`) needs neither program:
 SAC from struct-packed fixtures both ways and both byte orders;
 geodesy against Vincenty's worked example and the projection's
 symmetries; a deck from a small model and stand-in templates written
-for the suite, file by file; the refusals of sect. 4, each by its reason; the installation
+for the suite, file by file; the refusals of sect. 4, each by its reason; numbers
+the decimals of their file cannot hold (a time step, the half
+duration, depth, moment and force of a source, the spacings of a
+model and a topography, a block corner and width, an inner
+interface, a block bottom, an absorbing-layer thickness) read back
+from the deck as given, every node line of the tomography file among
+them; numbers the bridge computes (the nodes of grids at decimal
+origins and spacings, a far corner, a depth, a moment) written as
+their decimals always were, the tomography files the same to the
+byte as the one-decimal formats give; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in
-driver through its three stages and its posterior imported. Two legs
+driver through its three stages and its posterior imported; refine
+output that breaks the contract of sect. 7 refused, case by case;
+samples with a NaN, an infinite weight or a position off the lune
+dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip
 otherwise: `SPECFEM_BIN` (a real run on a small homogeneous block, the
 P onset against distance over $v_p$) and `GB_SF3D_PARITY`

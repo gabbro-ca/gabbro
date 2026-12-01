@@ -3,6 +3,7 @@
 #
 # Written by Ahmed M. Ahmed, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -25,9 +26,12 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   record on dt, the anisotropic materials and the taper bands.
 - refusals, each a one-thing-wrong copy of that deck, naming the
   reason: km units, axes contradicting the labels, gridded anisotropy,
-  water below solid, a template missing a key; the resolution guard
+  water below solid, a template missing a key; a value that is not
+  finite in any input, naming the file and the place; a Settings value
+  that cannot work, naming it; the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
-  degenerate element is refused.
+  degenerate element is refused; a layer with relief is judged on its
+  tallest elements, and steps on its shortest.
 - a (z, x)-labelled model builds the same deck, and the same bytes
   unlabelled do not; wav= writes the external source; two shots write
   two sub-decks.
@@ -85,6 +89,20 @@ def refuses(fn, what, needle, kind=sf.Specfem2dError):
         fn()
     except kind as exc:
         return check(needle in str(exc), f'{what}: message {str(exc)!r} lacks {needle!r}')
+    return check(False, f'{what}: no refusal')
+
+
+def refused(fn, what, *needles):
+    '''a refusal in one sentence holding every needle; anything else
+    that stops fn, a traceback of python's own, fails the check.'''
+    try:
+        fn()
+    except sf.Specfem2dError as exc:
+        msg = str(exc)
+        return check('\n' not in msg and all(n in msg for n in needles),
+                     f'{what}: message {msg!r} is not one sentence with {needles}')
+    except Exception as exc:
+        return check(False, f'{what}: {type(exc).__name__}: {exc}')
     return check(False, f'{what}: no refusal')
 
 
@@ -162,9 +180,10 @@ REC    = np.column_stack([400.0 + 50.0 * np.arange(20), np.full(20, 100.0)])
 
 
 def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
-                zx=False, no_labels=False):
+                zx=False, no_labels=False, poke=None):
     '''the inputs of a three-layer marine model in d; the flags are the
-    one-thing-wrong mutations.'''
+    one-thing-wrong mutations, and poke = (input, index, value) sets
+    one value of one input.'''
     d.mkdir(parents=True, exist_ok=True)
     zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
     k  = np.zeros((NZ, NX), int)
@@ -177,6 +196,12 @@ def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
     f['theta'] = np.zeros((NZ, NX))
     if gridded_aniso:
         f['eps'] = np.where(k == 1, 0.05 + 0.10 * (zz - WATER) / (MID - WATER), f['eps'])
+    hor = np.vstack([np.full(NX, WATER), np.full(NX, MID)])
+    sou = np.array([[300.0, 10.0]])
+    rec = REC.copy()
+    if poke is not None:
+        nm, idx, val = poke
+        dict(f, horizons=hor, sou=sou, rec=rec)[nm][idx] = val
     units = {'vp': 'm/s', 'vs': 'm/s', 'rho': 'kg/m3', 'eps': '', 'delta': '', 'theta': 'degrees'}
     for nm, a in f.items():
         u1  = 'km' if (km and nm == 'vp') else 'm'
@@ -190,10 +215,10 @@ def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
         write(d / f'{nm}.rsf', a.T if zx else a,
               [rsf.Axis(n[0], dd[0], 0.0, lab[0], u1), rsf.Axis(n[1], dd[1], 0.0, lab[1], 'm')],
               {'unit': units[nm]} if units[nm] else None)
-    write(d / 'horizons.rsf', np.vstack([np.full(NX, WATER), np.full(NX, MID)]),
+    write(d / 'horizons.rsf', hor,
           [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
-    points(d / 'sou.rsf', [[300.0, 10.0]], 'source')
-    points(d / 'rec.rsf', REC, 'receiver')
+    points(d / 'sou.rsf', sou, 'source')
+    points(d / 'rec.rsf', rec, 'receiver')
 
 
 def settings(**kw):
@@ -302,6 +327,104 @@ def test_refusals(tmp):
             'rows has 2 entries')
     points(d / 'rec.rsf', [[5000.0, 10.0]], 'receiver')
     refuses(lambda: deck_of(d), 'a receiver outside the box', 'outside the box')
+    ## a model with no water, vs > 0 from the surface down, is refused in
+    ## a sentence, with its sea-floor curve at 0 m and without one (#147)
+    c  = tmp / 'land'
+    kw = soft(c, 900.0, 10.0, 20.0, water=0.0)
+    for itf in (True, False):
+        refuses(lambda itf=itf: deck_of(c, sett=sf.Settings(**kw), aniso=False, interfaces=itf),
+                f'a model with no water, interfaces {itf}', 'no water')
+
+
+def test_not_finite(tmp, base):
+    ## a value that is not finite is refused where it is read, in one
+    ## sentence: the file, how many, and where the first is (#144). a
+    ## comparison is false for a NaN, so no later check stops it
+    nan, inf = float('nan'), float('inf')
+    spot = 'is at x index 10, depth index 35 (from 0): x = 200 m, depth = 700 m'
+    for i, (nm, val) in enumerate((('vp', nan), ('vs', inf), ('rho', nan), ('eps', -inf),
+                                   ('delta', nan), ('theta', nan))):
+        d = tmp / f'nf{i}'
+        three_layer(d, poke=(nm, (35, 10), val))
+        refused(lambda d=d: deck_of(d), f'{val} in {nm}', f'{nm} ({d / nm}.rsf): 1 of '
+                f'{NX * NZ} samples is not finite', f'the first, {val:g}, {spot}')
+    ## two of them are counted, and the first in the file is the one named
+    d = tmp / 'nf_two'
+    three_layer(d, poke=('vp', (slice(35, 37), 10), nan))
+    refused(lambda: deck_of(d), 'two NaN in vp', '2 of 3116 samples are not finite', spot)
+    cases = (('a NaN horizon depth', ('horizons', (1, 5), nan),
+              f'interfaces ({tmp}/nf_p0/horizons.rsf): 1 of {2 * NX} depths is not finite',
+              'the first, nan, is at horizon index 1, x index 5 (from 0): x = 100 m'),
+             ('a NaN receiver depth', ('rec', (0, 1), nan),
+              f'rec ({tmp}/nf_p1/rec.rsf): 1 of {REC.size} coordinates is not finite',
+              'the first, nan, is the depth of point 0 (from 0)'),
+             ('an infinite receiver x', ('rec', (3, 0), inf), '1 of 40 coordinates',
+              'the first, inf, is the x of point 3 (from 0)'),
+             ('a NaN source x', ('sou', (0, 0), nan),
+              f'sou ({tmp}/nf_p3/sou.rsf): 1 of 2 coordinates is not finite',
+              'the first, nan, is the x of point 0 (from 0)'))
+    for i, (what, poke, *needles) in enumerate(cases):
+        d = tmp / f'nf_p{i}'
+        three_layer(d, poke=poke)
+        refused(lambda d=d: deck_of(d), what, *needles)
+    ## a wavelet
+    d = tmp / 'nf_wav'
+    three_layer(d)
+    w = ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK)
+    w[[7, 9, 11]] = nan
+    write(d / 'wav.rsf', w, [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    refused(lambda: deck_of(d, sett=settings(nt=None, dt=None), wav=d / 'wav.rsf'),
+            'three NaN wavelet samples', f'wav ({d}/wav.rsf): 3 of {NT} samples are not finite',
+            'the first, nan, is at sample 7 (from 0): t = 0.007 s')
+    ## the control: the same sample set to the value it holds is no
+    ## refusal, and builds the deck of test_deck
+    d = tmp / 'nf_ok'
+    three_layer(d, poke=('vp', (35, 10), LAYERS[2][0]))
+    deck_of(d)
+    check(data_files(d / 'deck') == data_files(base / 'deck'),
+          '[control] a finite sample set through poke built another deck')
+
+
+def test_settings(tmp, base):
+    ## a Settings value that cannot work is refused in one sentence that
+    ## names it, not by python's ZeroDivisionError or ValueError, and a
+    ## negative hx or pad not by a sentence about the C-PML (#149)
+    nan, inf = float('nan'), float('inf')
+    d = tmp / 'sett'
+    three_layer(d)
+    cases = (('hx', (0.0, -20.0, nan, inf)), ('pad', (-400.0, nan, inf)),
+             ('pad_sem', (-800.0, nan)), ('dt', (0.0, nan, inf)), ('fpeak', (0.0, nan, inf)),
+             ('nt', (1, nan, inf)), ('courant', (0.0, -0.5, nan, inf)), ('zbot', (nan, inf)),
+             ('pml_elems', (nan,)), ('rows', ([10, nan, 15],)))
+    for name, vals in cases:
+        for v in vals:
+            refused(lambda name=name, v=v: deck_of(d, sett=settings(**{name: v})),
+                    f'Settings {name} = {v}', f'Settings.{name} = {v}: ')
+    ## zbot not finite under rows given by hand, which wrote it into interfaces.dat
+    refused(lambda: deck_of(d, sett=settings(zbot=nan, rows=[10, 15, 15])),
+            'zbot = nan with rows', 'Settings.zbot = nan: ')
+    ## the wavelet's own sample interval, which becomes dt
+    write(d / 'wav0.rsf', ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK),
+          [rsf.Axis(NT, 0.0, 0.0, 't', 's')])
+    refused(lambda: deck_of(d, sett=settings(nt=None, dt=None, fpeak=None), wav=d / 'wav0.rsf'),
+            'a wavelet with d1 = 0', f'wav ({d}/wav0.rsf): d1 = 0')
+    refused(lambda: deck_of(d, sett=settings(pad=nan, pml=False)), 'pad = nan under Stacey',
+            'Settings.pad = nan: ')
+    ## the controls: values that work are not refused. no pad at all
+    ## under Stacey, with a pml_elems it does not read, builds; a
+    ## negative pad there built a box inside the model before this
+    ## check and still does (only a C-PML refuses it); nt as a float,
+    ## zbot at the model's last depth and limits that never bind build
+    ## the deck of test_deck
+    deck_of(d, out='stacey', sett=settings(pad=0.0, pml=False, pml_elems=nan))
+    check((d / 'stacey' / 'DATA' / 'Par_file').exists(), '[control] no pad under Stacey')
+    deck = deck_of(d, out='inside', sett=settings(pad=-20.0, pml=False))[0]
+    check((deck['xmin'], deck['xmax'], deck['nx_el']) == (40.0, 1460.0, 71),
+          f'[control] a negative pad under Stacey: box {deck["xmin"]} to {deck["xmax"]}')
+    deck_of(d, out='same', sett=settings(nt=float(NT), zbot=(NZ - 1) * DZ, ppw_refuse=0.0,
+                                         aspect_refuse=inf, msub_refuse=inf))
+    check(data_files(d / 'same') == data_files(base / 'deck'),
+          '[control] settings that work built another deck')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
@@ -346,6 +469,69 @@ def test_resolution(tmp):
     kw = soft(t, 900.0, 10.0, 5.0, water=0.1, dz=0.25, nz=401, nx=201, dx=5.0)
     refuses(lambda: deck_of(t, sett=sf.Settings(**kw), aniso=False),
             'an aspect ratio of 50:1', 'aspect ratio')
+
+
+def sloping(d, top=60.0, bot=600.0, nx=61, nz=51, h=20.0):
+    '''a two-layer model whose sea floor deepens from top to bot across
+    it, so the water's elements grow with it.'''
+    d.mkdir(parents=True, exist_ok=True)
+    x     = np.arange(nx) * h
+    floor = top + (bot - top) * x / x[-1]
+    k     = ((np.arange(nz) * h)[:, None] >= floor[None, :]).astype(int)
+    grid  = [rsf.Axis(nx, h, 0.0, 'x', 'm'), rsf.Axis(nz, h, 0.0, 'z', 'm')]
+    for nm, vals, u in (('vp', [1500.0, 3000.0], 'm/s'), ('vs', [0.0, 1700.0], 'm/s'),
+                        ('rho', [1000.0, 2200.0], 'kg/m3')):
+        write(d / f'{nm}.rsf', np.choose(k, vals), grid, {'unit': u})
+    write(d / 'horizons.rsf', floor[None, :],
+          [rsf.Axis(nx, h, 0.0, 'x', 'm'), rsf.Axis(1, 1.0, 0.0, 'horizon')], dtype='float64')
+    points(d / 'sou.rsf', [[100.0, 20.0]], 'source')
+    points(d / 'rec.rsf', [[300.0, 10.0]], 'receiver')
+    return dict(fpeak=10.0, nt=500, dt=0.001, hx=h, pad=200.0)
+
+
+def test_relief(tmp):
+    ## a layer's rows are spread over its thickness at every x, so its
+    ## tallest elements set the resolution and its shortest the time
+    ## step (#140). three rows of water over a sea floor from 60 m to
+    ## 600 m: 200 m elements, 1.2 points of the water's 60 m wavelength
+    r  = tmp / 'relief'
+    kw = sloping(r)
+    refuses(lambda: deck_of(r, sett=sf.Settings(**kw, rows=[3, 10]), aniso=False),
+            '200 m elements in 600 m of water', 'layer 0 (water): 1.20 GLL points')
+    deck = deck_of(r, sett=sf.Settings(**kw, rows=[3, 10], resolution=False), aniso=False)[0]
+    wat, sol = deck['resolution']['layers']
+    check(abs(wat['hz'] - 20.0) < 1e-9 and abs(wat.get('hz_max', 0.0) - 200.0) < 1e-9
+          and abs(wat['h_eff'] - 200.0) < 1e-9 and abs(wat['ppw'] - 1.2) < 1e-9
+          and abs(wat['aspect'] - 10.0) < 1e-9,
+          f'the water under relief: {wat}')
+    ## the bottom layer, from the sea floor down to the flat bottom at 1000 m
+    check(abs(sol['hz'] - 40.0) < 1e-9 and abs(sol.get('hz_max', 0.0) - 94.0) < 1e-9
+          and abs(sol['ppw'] - (sf.NGLL - 1) * 68.0 / 94.0) < 1e-9
+          and abs(sol['aspect'] - 4.7) < 1e-9,
+          f'the bottom layer under relief: {sol}')
+    res = deck['resolution']
+    check(res['ppw_min_layer'] == 0 and abs(res['ppw_min'] - 1.2) < 1e-9
+          and abs(res['aspect_max'] - 10.0) < 1e-9,
+          f'the binding layer under relief: {res["ppw_min_layer"]}, {res["ppw_min"]}')
+    ## twelve rows: 5 m to 50 m elements. the tallest warn (4.8 points),
+    ## the shortest set the Courant step
+    log  = Log()
+    deck = deck_of(r, out='deck12', sett=sf.Settings(**kw, rows=[12, 10]), aniso=False, log=log)[0]
+    wat  = deck['resolution']['layers'][0]
+    check(log.has('warning, resolution: layer 0 (water): only 4.80 GLL points')
+          and abs(wat['aspect'] - 4.0) < 1e-9, f'no warning for 50 m elements: {log.lines}')
+    want = sf.COURANT * sf.GLL_GAP * 5.0 / 1500.0
+    check(abs(deck['dt_suggested'] - want) < 1e-15,
+          f'the Courant step {deck["dt_suggested"]} is not the 5 m elements\' {want}')
+    ## the control: the same rows over a flat sea floor at 60 m are 20 m
+    ## elements at 12 points, one height, and build
+    c    = tmp / 'relief_flat'
+    kw   = sloping(c, bot=60.0)
+    deck = deck_of(c, sett=sf.Settings(**kw, rows=[3, 10]), aniso=False)[0]
+    wat  = deck['resolution']['layers'][0]
+    check(wat['hz'] == wat.get('hz_max') == 20.0 and abs(wat['ppw'] - 12.0) < 1e-9
+          and abs(wat['aspect'] - 1.0) < 1e-9,
+          f'[control] a flat sea floor under the same rows: {wat}')
 
 
 def test_paths(tmp, base):
@@ -589,7 +775,14 @@ def test_example(tmp):
           f'the example deck {deck["nx_el"]} x {deck["nz_el"]}, NSTEP {deck["NSTEP"]}')
     check(kinds == {0: 'water', 1: 'aniso', 2: 'iso'} and deck['taper_bands'] == 8
           and deck['pml_elems'] == 20, f'the example\'s layers {kinds}')
-    check(abs(deck['resolution']['ppw_min'] - 6.0) < 1e-9, 'the example\'s resolution')
+    ## the sediment's 16 rows span 310 m to 390 m of it: its tallest
+    ## elements, 24.375 m under the sea floor's crest, hold 4.92 points
+    ## of its 30 m wavelength, where its shortest alone gave 6 (#140)
+    res = deck['resolution']
+    sed = res['layers'][1]
+    check(abs(res['ppw_min'] - (sf.NGLL - 1) * 30.0 / 24.375) < 1e-9 and res['ppw_min_layer'] == 1
+          and abs(sed['hz'] - 19.375) < 1e-9 and abs(sed.get('hz_max', 0.0) - 24.375) < 1e-9,
+          f'the example\'s resolution {res["ppw_min"]}, layer {res["ppw_min_layer"]}')
 
 
 ## ---------------------------------------------------------------- the real solver
@@ -669,7 +862,10 @@ def main():
             test_stiffness()
             base = test_deck(tmp)
             test_refusals(tmp)
+            test_not_finite(tmp, base)
+            test_settings(tmp, base)
             test_resolution(tmp)
+            test_relief(tmp)
             test_paths(tmp, base)
             test_install_and_run(tmp, base)
             test_import(tmp, base)
