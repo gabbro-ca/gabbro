@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -979,11 +979,15 @@ static const gb_example examples_dd[] = {
 
 static const gb_param params_ddreloc[] = {
     { "ttp",      "string", NULL,
-      "the P travel-time fields ttfield wrote; must be given", NULL },
+      "the P travel-time fields ttfield wrote; must be given; a nan "
+      "or an inf in them where an event reads it stops the run in "
+      "one line that names the event", NULL },
     { "tts",      "string", NULL,
-      "the S travel-time fields, the grid and stations of ttp=", NULL },
+      "the S travel-time fields, the grid and stations of ttp=; a "
+      "nan or an inf in them is refused as in ttp=", NULL },
     { "vpvs",     "float",  "off",
-      "S times as this times the P times, when there is no tts=", NULL },
+      "S times as this times the P times, when there is no tts=; "
+      "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },
@@ -1028,14 +1032,16 @@ static const gb_param params_ddreloc[] = {
       "weighted residuals", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m", NULL },
+      "m; finite", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
-      "the central-difference step of the travel-time gradient, m", NULL },
+      "the central-difference step of the travel-time gradient, m; "
+      "finite, and at most half the extent of ttp= on each axis", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
-      "finite, is air, m/s", NULL },
+      "finite, is air, m/s; finite, and below some velocity of the "
+      "cube, as in hypoloc", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1065,9 +1071,11 @@ static const char desc_ddreloc[] =
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
     "weight), one column per event; the header's ddreloc_rms= is the\n"
     "weighted rms of the differential times at the last iteration and\n"
-    "ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.\n"
-    "Runs in the python package (numpy only), the fields read as a memory\n"
-    "map; the output is a named file. Float data only.\n";
+    "ddreloc_pairs= the pairs. No value written is nan or inf: an event\n"
+    "that ends at a depth that is not finite stops the run. verbose=y\n"
+    "prints each iteration on stderr. Runs in the python package (numpy\n"
+    "only), the fields read as a memory map; the output is a named file.\n"
+    "Float data only.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
@@ -2523,14 +2531,20 @@ static const gb_example examples_histogram[] = {
 static const gb_param params_hypoloc[] = {
     { "ttp",      "string", NULL,
       "the P travel-time fields ttfield wrote: depth, x, y, station "
-      "on axes 1 to 4; must be given", NULL },
+      "on axes 1 to 4; must be given; a nan or an inf in them where "
+      "an event reads it stops the run in one line that names the "
+      "event", NULL },
     { "tts",      "string", NULL,
-      "the S travel-time fields, the grid and stations of ttp=", NULL },
+      "the S travel-time fields, the grid and stations of ttp=; a "
+      "nan or an inf in them is refused as in ttp=", NULL },
     { "vpvs",     "float",  "off",
-      "S times as this times the P times, when there is no tts=", NULL },
+      "S times as this times the P times, when there is no tts=; "
+      "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL },
+      "surface; must be given; an event that starts or ends within "
+      "a node spacing plus h= of a column with no ground is not "
+      "marked converged: the fields hold no travel time there", NULL },
     { "hypo",     "string", NULL,
       "the start positions: float, n1 at least 3 (x, y, depth in "
       "metres), one column per event, each on the grid of ttp= or "
@@ -2562,14 +2576,15 @@ static const gb_param params_hypoloc[] = {
       "weight", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m", NULL },
+      "m; finite", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
       "point would be above the ground surface, and any one "
-      "one-sided where a point would be off the grid; give less for "
+      "one-sided where a point would be off the grid; finite, and "
+      "at most half the extent of ttp= on each axis; give less for "
       "events near the ground surface or on a coarse grid", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
@@ -2586,8 +2601,9 @@ static const char desc_hypoloc[] =
     "on axis 4 of the fields), the phase (0 P, 1 S), the travel time in\n"
     "seconds from the event's catalogue origin time, and the pick's\n"
     "uncertainty in seconds; n2 = picks. Every event of hypo= needs at\n"
-    "least four picks, one for each of its unknowns: with fewer the run is\n"
-    "refused in one line that names the event and its count. ttp= is\n"
+    "least four picks, one for each of its unknowns, at three stations or\n"
+    "more: with fewer the run is refused in one line that names the event\n"
+    "and its count. ttp= is\n"
     "ttfield's P fields; the S times come from tts=, the S fields, or are\n"
     "vpvs= times the P times. ground= is the velocity cube the fields were\n"
     "made from, read for its ground surface (a node is air when its\n"

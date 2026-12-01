@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -68,6 +69,8 @@ def loc_par(opt):
                mad_floor=getf(opt, 'madfloor', 0.1))
     if par['max_iter'] < 1 or par['rw_from'] < 1:
         hc.fail('need maxiter and rwfrom at least 1')
+    if not np.isfinite(par['below_m']):
+        hc.fail('below= must be finite')
     if not (par['step_tol_m'] > 0 and par['biweight_c'] > 0 and par['max_step_m'] > 0
             and par['mad_floor'] > 0):
         hc.fail('need steptol, biweight, maxstep and madfloor positive')
@@ -129,8 +132,6 @@ def main(argv):
         if 'hypo' not in opt:
             hc.fail('hypo= must be given, the start positions')
         air   = getf(opt, 'air', 0.0)
-        if not np.isfinite(air):
-            hc.fail('air= must be finite')
         par   = loc_par(opt)
         tol   = getf(opt, 'tol', 0.002)
         cat   = opt.get('catalog', 'y').lower() in ('y', '1', 'true', 'yes')
@@ -146,8 +147,6 @@ def main(argv):
             hc.fail('tol= must not be negative')
 
         model = hc.open_model(opt, getf, air)
-        if not np.isfinite(model.top[4]).any():
-            hc.fail('every node of ground= is air: no velocity above air=')
         ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
         model.onesided = True
         picks = hc.read_picks(files[0], model)
@@ -160,6 +159,12 @@ def main(argv):
             k = int(np.argmax(npk < 4))
             hc.fail(f'event {k} has {npk[k]} pick{"" if npk[k] == 1 else "s"}: every event of hypo= needs four, '
                     'one for each unknown')
+        ## two stations give two distances and leave a circle, whatever the count of their picks
+        nst  = np.bincount(np.unique(picks['iev'] * model.fp.nsta + picks['ista']) // model.fp.nsta, minlength=n_ev)
+        if (nst < 3).any():
+            k = int(np.argmax(nst < 3))
+            hc.fail(f'event {k} has picks at {nst[k]} station{"" if nst[k] == 1 else "s"}: every event of hypo= needs '
+                    'three')
         check_starts(model, tab, zs, cat)
         xy     = tab[:, :2]
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
@@ -169,9 +174,7 @@ def main(argv):
         row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
                         res['n_used'], res['n_iter'], res['conv'], res['clamped'], res['start'],
                         -res['z_hi'], -res['z_lo']], -1)
-        fin = np.isfinite(row).all(axis=1)
-        if not fin.all():
-            hc.fail(f'event {int(np.argmin(fin))} has a location that is not finite, nan or inf: nothing is written')
+        hc.finite_rows(row)
         line = cliargs.stamp(PROG, opt, files)
         axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
         keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
@@ -185,6 +188,8 @@ def main(argv):
         msg = (f'{PROG}: {n_ev} events, {len(picks["tt"])} picks, {len(starts)} start'
                f'{"s" if len(starts) > 1 else ""}; converged {int(res["conv"].sum())}, '
                f'median misfit {np.median(res["misfit_s"]):.4f} s')
+        if res['void'].any():
+            msg += f'; {int(res["void"].sum())} beside a column with no ground, not marked converged'
         if len(starts) > 1:
             msg += f'; systematic depth range median {np.median(rng):.0f} m, over 100 m for {int((rng > 100).sum())}'
         print(msg, file=sys.stderr)

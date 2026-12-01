@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -162,17 +163,19 @@ class Model:
 
     def time_grad(self, ista, iph, x, y, z):
         zt = self.z_top(x, y) if self.onesided else None
-        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
-        s = iph == 1
-        if self.fs is not None and s.any():
-            zs = zt[s] if self.onesided else None
-            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
-            t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
-        elif self.ratio is not None and s.any():
-            t[s] *= self.ratio
-            gx[s] *= self.ratio
-            gy[s] *= self.ratio
-            gz[s] *= self.ratio
+        ## an inf in a field gives nan here, which finite_times refuses in a line of its own: numpy's warning is not wanted
+        with np.errstate(invalid='ignore'):
+            t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
+            s = iph == 1
+            if self.fs is not None and s.any():
+                zs = zt[s] if self.onesided else None
+                ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
+                t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
+            elif self.ratio is not None and s.any():
+                t[s] *= self.ratio
+                gx[s] *= self.ratio
+                gy[s] *= self.ratio
+                gz[s] *= self.ratio
         return t, gx, gy, gz
 
     def z_top(self, x, y):
@@ -182,9 +185,37 @@ class Model:
         iy = np.clip(np.rint((y - y0) / dy).astype(int), 0, zt.shape[0] - 1)
         return zt[iy, ix]
 
+    def beside(self, x, y):
+        '''
+        whether positions are within one cell plus h of a column with no
+        ground: the point itself, or a point h from it along x or y that
+        is on the grid, lies in a cell of the fields with a corner over
+        such a column, so that a time or a difference reads its nodes,
+        which hold no travel time (sect. 4 item 5)
+        '''
+        out = np.zeros(len(x), bool)
+        if np.isfinite(self.top[4]).all():
+            return out
+        f      = self.fp
+        lo, hi = f.box()
+        for sx, sy in ((0.0, 0.0), (self.h, 0.0), (-self.h, 0.0), (0.0, self.h), (0.0, -self.h)):
+            px, py = x + sx, y + sy
+            on     = (px >= lo[0]) & (px <= hi[0]) & (py >= lo[1]) & (py <= hi[1])
+            ix, iy = f.index(px, py, np.full(len(x), f.z0))[:2]
+            for cx in (0, 1):
+                for cy in (0, 1):
+                    out |= on & ~np.isfinite(self.z_top(f.x0 + (ix + cx) * f.dx, f.y0 + (iy + cy) * f.dy))
+        return out
+
 
 def open_model(opt, getf, air):
-    '''the model of ttp=, tts= or vpvs=, and ground=, from the options'''
+    '''
+    the model of ttp=, tts= or vpvs=, and ground=, from the options; an
+    air= that is not finite or that leaves no ground is refused, and an
+    h= that is not finite or is more than half an axis of the fields
+    '''
+    if not np.isfinite(air):
+        fail('air= must be finite')
     if 'ttp' not in opt:
         fail('ttp= must be given, the P travel-time fields of ttfield')
     if 'ground' not in opt:
@@ -197,12 +228,25 @@ def open_model(opt, getf, air):
                            or any((a.n, a.d, a.o) != (b.n, b.d, b.o) for a, b in zip(fs.axes, fp.axes))):
         fail('tts= must have the stations and the grid of ttp=')
     ratio = getf(opt, 'vpvs', 0.0) or None
+    if ratio is not None and not np.isfinite(ratio):
+        fail('vpvs= must be finite')
     if ratio is not None and not ratio > 0:
         fail('vpvs= must be positive')
     top = ground_top(opt['ground'], air)
+    if not np.isfinite(top[4]).any():
+        fail('every node of ground= is air: no velocity above air=')
     h   = getf(opt, 'h', 50.0)
+    if not np.isfinite(h):
+        fail('h= must be finite')
     if not h > 0:
         fail('h= must be positive')
+    ## past half an axis there are positions with no point h away on the grid on either side
+    lo, hi = fp.box()
+    ext    = hi - lo
+    k      = int(np.argmin(ext))
+    if h > 0.5 * ext[k]:
+        fail(f'h= is {h:g} m, more than half the {ext[k]:g} m of ttp= along {("x", "y", "depth")[k]}: '
+             'no difference of that step fits there')
     return Model(fp, fs, ratio, top, h)
 
 
@@ -233,6 +277,37 @@ def read_picks(path, model):
     if not (pk['unc'] > 0).all():
         fail('every uncertainty must be positive')
     return pk
+
+
+def finite_times(model, picks, pos, t, gx, gy, gz):
+    '''
+    Refuse a time or a derivative that is nan or inf: ttfield writes
+    none, so ttp= or tts= holds such a value where an event reads it.
+    The line names the file, the event, the station and the place.
+
+    Args:
+        model     (Model): travel times
+        picks     (dict):  iev, ista, iph
+        pos       (array): (n_ev, 3) the positions the times were read at [m], z elevation
+        t, gx, gy, gz (array): the times [s] and their derivatives [s/m] of every pick
+    '''
+    bad = ~(np.isfinite(t) & np.isfinite(gx) & np.isfinite(gy) & np.isfinite(gz))
+    if bad.any():
+        k    = int(np.argmax(bad))
+        e    = int(picks['iev'][k])
+        what = 'tts' if picks['iph'][k] == 1 and model.fs is not None else 'ttp'
+        fail(f'{what}= holds a value that is nan or inf where event {e} reads it: station {int(picks["ista"][k])}, '
+             f'about x = {pos[e, 0]:g} m, y = {pos[e, 1]:g} m, depth {-pos[e, 2]:g} m')
+
+
+def finite_rows(row):
+    '''
+    refuse rows about to be written that hold a nan or an inf, naming the
+    first such event: no location that is not finite reaches an output
+    '''
+    fin = np.isfinite(row).all(axis=1)
+    if not fin.all():
+        fail(f'event {int(np.argmin(fin))} has a location that is not finite, nan or inf: nothing is written')
 
 
 def read_table(path, ncol, what):
@@ -328,7 +403,7 @@ def locate_abs(model, picks, x0, par, n_ev):
         n_ev  (int):   number of events
 
     Returns:
-        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, resid, w
+        dict: pos (n_ev, 3), tau (n_ev,) [s], n_used, rms_s, n_iter, clamped, conv, void, resid, w
     '''
     iev, ista, iph, tt, unc = picks['iev'], picks['ista'], picks['iph'], picks['tt'], picks['unc']
     m       = np.ones(len(iev))
@@ -344,6 +419,7 @@ def locate_abs(model, picks, x0, par, n_ev):
     pos[hi0, 2] = zt0[hi0]
     blo, bhi = model.fp.box()
     np.clip(pos, blo, bhi, out=pos)
+    void = model.beside(pos[:, 0], pos[:, 1])
     rw   = np.ones(len(iev))
     n_it = np.zeros(n_ev, int)
     mad_floor = par['mad_floor']
@@ -355,6 +431,7 @@ def locate_abs(model, picks, x0, par, n_ev):
 
     for it in range(1, par['max_iter'] + 1):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        finite_times(model, picks, pos, t, gx, gy, gz)
         r = tt - t - tau[iev]
         if it >= par['rw_from']:
             med, mad = group_mad(np.where(use, w0 * r, np.nan), iev, n_ev)
@@ -418,7 +495,8 @@ def locate_abs(model, picks, x0, par, n_ev):
         active &= ~done
         if not active.any():
             break
-    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    finite_times(model, picks, pos, t, gx, gy, gz)
     r   = tt - t - tau[iev]
     wf  = (w0 * rw) ** 2
     num = np.bincount(iev, wf * r * r, n_ev)
@@ -427,8 +505,11 @@ def locate_abs(model, picks, x0, par, n_ev):
     rms = np.sqrt(num / np.maximum(den, 1e-30))
     ## held at the ground: the solution is on the ground limit of its column
     clamped = pos[:, 2] >= model.z_top(pos[:, 0], pos[:, 1]) - par['below_m']
+    ## an event that starts or ends beside a column with no ground is not marked converged: nothing else of it changes
+    void |= model.beside(pos[:, 0], pos[:, 1])
+    conv &= ~void
     return dict(pos=pos, tau=tau, n_used=n_used, rms_s=rms, n_iter=n_it, clamped=clamped,
-                conv=conv, resid=r, w=wf)
+                conv=conv, void=void, resid=r, w=wf)
 
 
 def locate_multi(model, picks, xy, starts, par, n_ev, tol):
@@ -459,7 +540,7 @@ def locate_multi(model, picks, xy, starts, par, n_ev, tol):
     e    = np.arange(n_ev)
     near = (R <= R[ib, e][None, :] + tol) & (C | ~C[ib, e][None, :])
     out  = {k: np.array([runs[ib[i]][k][i] for i in range(n_ev)])
-            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv')}
+            for k in ('n_used', 'rms_s', 'n_iter', 'clamped', 'conv', 'void')}
     out['pos']      = P[ib, e]
     out['tau']      = U[ib, e]
     out['start']    = ib
@@ -606,6 +687,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     n_dt = np.zeros(n_ev)
     for it in range(1, par['n_iter'] + 1):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        finite_times(model, picks, pos, t, gx, gy, gz)
         r   = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
         rw_ = w0 * r
         if it < par['iter_c6']:
@@ -673,7 +755,8 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
                          n_clamped=int(hi.sum())))
         if verbose is not None:
             verbose(hist[-1])
-    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
                 history=hist, resid=r, w=w)

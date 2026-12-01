@@ -103,6 +103,12 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `e6765a8` (2026-12-01) hypoloc: an event that starts or ends beside a column with no ground is not marked converged
+- `cce4cfe` (2026-12-01) hypoloc: an event whose picks come from fewer than three stations is refused
+- `a856573` (2026-11-30) spec: the note of #118 gives ddreloc's old refusal in its own words
+- `ab5331c` (2026-11-30) hypoloc, ddreloc: an h= or a below= that is not a length is refused
+- `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
+- `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written
 - `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
 - `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
 - `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
