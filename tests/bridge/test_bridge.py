@@ -36,7 +36,8 @@ SPECFEM3D or MTUQ installed.
   forms and the rotation give, sample for sample.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
-  through its stages, its posterior imported.
+  through its stages, its posterior imported; refine output that
+  breaks the driver contract refused.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -667,6 +668,26 @@ def test_mtuq(tmp, gf):
     check(abs(dmode - 35.0) < 6.0, f'delta mode {dmode}')
     check(keys['delta_lo'] == 28.1 and keys['dbic_crack_1p5'] == 9.4, f'keys {keys}')
     refuses(lambda: mtuq.import_posterior(od, 'none', tmp / 'x.rsf'), 'no outputs', 'is missing', E)
+    ## refine output that breaks the driver contract is refused in the
+    ## bridge's own words, naming the file (issue #148)
+    def refine(name, res, g, dl, lw, **kw):
+        (od / f'refine_{name}.json').write_text(json.dumps(res))
+        np.savez(od / f'refine_lune_{name}.npz', gamma=np.array(g), delta=np.array(dl), logw=np.array(lw))
+        return lambda: mtuq.import_posterior(od, name, tmp / f'lune_{name}.rsf', **kw)
+
+    g3, d3, l3 = [0.0, 5.0, -5.0], [10.0, 20.0, 30.0], [0.0, -1.0, -2.0]
+    d95 = {'delta_95': [-10, 10]}
+    refuses(refine('nod95', {'best_depth_km': 2.0}, g3, d3, l3), 'no delta_95',
+            'refine_nod95.json holds no delta_95', E)
+    refuses(refine('one95', {'delta_95': 12.0}, g3, d3, l3), 'a delta_95 that is no pair',
+            'refine_one95.json holds no delta_95', E)
+    refuses(refine('short', d95, g3, d3[:2], l3), 'arrays of different lengths',
+            'refine_lune_short.npz: gamma, delta and logw hold 3, 2 and 3 samples', E)
+    refuses(refine('empty', d95, [], [], []), 'no samples', 'refine_lune_empty.npz holds no samples', E)
+    ## the control: the same three samples with the contract kept are imported
+    k3 = refine('three', d95, g3, d3, l3)()
+    check(k3['nsamples'] == 3 and k3['delta_lo'] == -10 and k3['delta_hi'] == 10,
+          f'[control] three samples within the contract {k3}')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)

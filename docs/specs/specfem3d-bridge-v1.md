@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:41 MST
+Updated 2026-12-01 10:43 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -300,6 +300,14 @@ header carries the 95 per cent interval of $\delta$, the best
 solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
 each family.
 
+Refine output that breaks the contract above is refused in one
+sentence that names the file (`MtuqError`): either file missing, a
+json with no `delta_95` pair, an npz without one of the three arrays,
+arrays of different lengths, or no samples at all. Changed 2026-12-01 10:43 MST
+(issue #148): a json with no `delta_95`, arrays of different lengths
+and an npz with no samples ended in a `KeyError` or a numpy
+`ValueError` that named neither the file nor the contract.
+
 ## 8. Tests and the parity case
 
 `tests/bridge/test_bridge.py` (`make bridge`) needs neither program:
@@ -316,7 +324,8 @@ them; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in
-driver through its three stages and its posterior imported. Two legs
+driver through its three stages and its posterior imported; refine
+output that breaks the contract of sect. 7 refused, case by case. Two legs
 run when their environment says so and announce their skip
 otherwise: `SPECFEM_BIN` (a real run on a small homogeneous block, the
 P onset against distance over $v_p$) and `GB_SF3D_PARITY`

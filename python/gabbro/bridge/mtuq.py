@@ -282,6 +282,11 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
     normalized importance weights summed per cell; the summary of
     refine_<run_name>.json in the header.
 
+    Refine output that breaks the driver contract is refused, naming
+    the file: a json or an npz that is missing, a json with no
+    delta_95 pair, an npz without gamma, delta or logw, with arrays
+    of different lengths, or with no samples.
+
     Args:
         out_dir  (str): the run's out_dir
         run_name (str): the run name
@@ -300,17 +305,27 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
         if not p.is_file():
             raise MtuqError(f'{p} is missing; the refine stage writes it')
     res = json.loads(js.read_text())
+    d95 = res.get('delta_95') if isinstance(res, dict) else None
+    if not isinstance(d95, (list, tuple)) or len(d95) != 2:
+        raise MtuqError(f'{js} holds no delta_95, the 95 per cent interval '
+                        f'of delta as a pair; the refine stage writes it')
     with np.load(nz, allow_pickle=False) as z:
         miss = [k for k in ('gamma', 'delta', 'logw') if k not in z.files]
         if miss:
             raise MtuqError(f'{nz} lacks {", ".join(miss)}')
-        g, dl, lw = (np.asarray(z[k], dtype=np.float64) for k in ('gamma', 'delta', 'logw'))
+        g, dl, lw = (np.asarray(z[k], dtype=np.float64).ravel() for k in ('gamma', 'delta', 'logw'))
+    if not len(g) == len(dl) == len(lw):
+        raise MtuqError(f'{nz}: gamma, delta and logw hold {len(g)}, {len(dl)} '
+                        f'and {len(lw)} samples; a sample is one of each')
+    if not len(g):
+        raise MtuqError(f'{nz} holds no samples; the refine stage writes '
+                        f'the samples of the posterior')
     w   = np.exp(lw - lw.max())
     w  /= w.sum()
     h, _, _ = np.histogram2d(dl, g, bins=[ndelta, ngamma], range=[[-90, 90], [-30, 30]], weights=w)
     bf  = res.get('best_full', {})
     keys = {'run_name': run_name, 'best_depth_km': res.get('best_depth_km'),
-            'delta_lo': res['delta_95'][0], 'delta_hi': res['delta_95'][1],
+            'delta_lo': d95[0], 'delta_hi': d95[1],
             'ess': res.get('ess'), 'gamma_best': bf.get('gamma'), 'delta_best': bf.get('delta'),
             'mw_best': bf.get('mw'), 'fit_ok': int(bool(res.get('fit_ok'))),
             'nsamples': int(len(w)), 'source': js.name}
