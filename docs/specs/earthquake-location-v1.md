@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 23:42 MST
+Updated 2026-11-30 23:47 MST
 
 **Changed 2026-11-30 23:42 MST, issue #119: an `h=` or a `below=` that
 is not a length is refused.** `h=` is the step of the differences that
@@ -37,16 +37,16 @@ run went on. With a nan in one field of twelve about a cluster of five
 events it exited 0 and wrote all five as relocated, with 88 rows of
 weight an event for 96, 1.3 to 6.6 m from where the clean fields put
 them; with every pick reading a damaged field it refused, naming
-another cause ("no differential time survives iteration 1"). Both
-tools now test the times and the derivatives they read, each time they
-read them, and refuse the first that is not finite in one line that
-names the file, the event, the station and the place (sect. 2, sect. 4
-item 1, sect. 5 item 3). The check is made there, not on the whole
-fields as they are opened, by the cost measured in D14. `vpvs=inf`
-made every S time infinite, with the same traceback, and is refused
-where it is read. On valid input nothing changes: every run of the two
-tools in the reference suite, L7's inputs and the example give the
-same values to the bit as before. L17 (sect. 6) is the test.
+another cause (that no differential time was left at iteration 1).
+Both tools now test the times and the derivatives they read, each time
+they read them, and refuse the first that is not finite in one line
+that names the file, the event, the station and the place (sect. 2,
+sect. 4 item 1, sect. 5 item 3). The check is made there, not on the
+whole fields as they are opened, by the cost measured in D14.
+`vpvs=inf` made every S time infinite, with the same traceback, and is
+refused where it is read. On valid input nothing changes: every run of
+the two tools in the reference suite, L7's inputs and the example give
+the same values to the bit as before. L17 (sect. 6) is the test.
 
 **Changed 2026-11-30 23:37 MST, issue #113: `ddreloc` refuses an
 `air=` that leaves no ground, and writes no location that is not
