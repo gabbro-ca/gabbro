@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `f548594d` (2026-12-01) segy: the ns and dt rows of a carried header table follow the data written
 - `0f8b27a3` (2026-12-01) build: cmake takes RelWithDebInfo when no build type is given
 - `b905ca80` (2026-12-01) segy: format 12 holds every sample from 0 to 2^64 - 1
 - `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
