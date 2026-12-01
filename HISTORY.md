@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d48551cc` (2026-12-01) specfem2d: a value that is not finite is refused where it is read
 - `9dde8407` (2026-12-01) specfem2d: a layer is resolved on its tallest elements and stepped on its shortest
 - `7d5961dd` (2026-12-01) mtuq bridge: the source depth in evdp is in km, stated and tested
 - `260ec337` (2026-12-01) sac: header version 7 is read and written with its footer
