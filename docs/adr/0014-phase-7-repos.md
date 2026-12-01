@@ -6,7 +6,7 @@
 **Related:** ADR 0002 (package naming), `docs/phase-7-handoff.md`
 sect. 2, `docs/design/passive-suite.md` sect. 3, PLAN.md sect. 5.4
 
-Updated 2026-09-26 07:23 MDT
+Updated 2026-12-01 14:26 MST
 
 ## Context
 
@@ -63,7 +63,11 @@ fourth repo and a second version axis per sibling.
   job prints the sha the pin resolved to (`git -C build-core
   rev-parse HEAD`), so which core it ran at is in the log: a moved
   tag is visible, not prevented (the 2026-09-26 review, c04; a sha
-  beside the tag is a pending ruling). A sibling does not pick up
+  beside the tag was a pending ruling). **Ruled 2026-12-01 14:26 MST by
+  the maintainer (issue #72): a sibling records the sha beside its
+  pin tag and its ci checks the two agree,** so a moved tag fails
+  and is not only seen. It is made with the ci check of the pin
+  that issue #189 ruled the same day. A sibling does not pick up
   fixes until bumped.
 - The org-level self-hosted runners serve the sibling repos' ci
   as-is; jobs pin by the same labels core's ci uses.
