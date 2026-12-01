@@ -1,6 +1,6 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 01:56 MST
+Updated 2026-12-01 02:07 MST
 
 **Changed 2026-12-01 01:56 MST, issue #134: `backproject` drops a pair of
 stations at one point and counts it.** The lag a point source gives
@@ -216,9 +216,9 @@ stations at one point, $d = 0$, is dropped and counted on stderr by
    (0.5 is no directionality).
 7. **The back-projection** (`backproject`). Each kept envelope is
    divided by its root mean square over
-   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$, and stays zero
-   when that is zero; when more than
-   `nsub=` pairs pass, `nsub=` are drawn as in item 6. At each node,
+   $\lbrace l : \lvert\tau_l\rvert \le d/v_\mathrm{lo}\rbrace$, and is
+   zero at every lag when that is zero; when more than `nsub=` pairs
+   pass, `nsub=` are drawn as in item 6. At each node,
    velocity and sign, the map is the mean over the pairs of the
    normalised envelope at sample $\mathrm{rint}((\hat\tau - o_1)/d_1)$,
    a sample outside the volume contributing zero (D3). `peakout=`
@@ -377,8 +377,8 @@ no Madagascar API, no licence text; they were read in full.
   is zero only for a trace that is zero over the lags it is taken
   from, which after the band pass is a trace of zeros: its asymmetry
   is zero as item 3 always said, its ratio is zero, D5's value for a
-  ratio that cannot be measured, and its envelope stays zero. Measured
-  on that volume, its samples made multiples of $2^{-20}$ so that a
+  ratio that cannot be measured, and its envelope is stacked as zeros.
+  Measured on that volume, its samples made multiples of $2^{-20}$ so that a
   power of two scales it exactly: at $2^k$ for
   $k = -100, -60, -20, 20, 60, 100$ the table's first seven columns,
   `srclocate`'s cost map, best fit and velocities, and `backproject`'s
@@ -399,8 +399,8 @@ no Madagascar API, no licence text; they were read in full.
   sum is not odd about zero lag to the last bit (with $d_1 = 0.05$ s
   the sample at $+0.8$ s is 0.8000000000000007 and the one at $-0.8$ s
   is $-0.7999999999999989$), so an edge on a sample was kept on one
-  side and dropped on the other, or dropped on both. On seven stations of a
-  100 m grid with the window of 500 to 2000 m/s and exactly even
+  side and dropped on the other, or dropped on both. On seven stations
+  of a 100 m grid with the window of 500 to 2000 m/s and exactly even
   traces, 4 to 8 of the 21 pairs had $E_+$ unlike $E_-$ at five lag
   steps of six (0.004, 0.008, 0.01, 0.025 and 0.05 s), with
   asymmetries up to 0.156; at the sixth, 0.1 s, the two windows were
@@ -445,8 +445,8 @@ no Madagascar API, no licence text; they were read in full.
   float lags: an edge sample more or less there moves a mean over many
   samples, not a comparison of two windows.
 - **D9, a window the volume holds less of than its mirror** (#125,
-  2026-12-01 01:55 MST; ruled by the maintainer 2026-12-01 01:33 MST). Item 3
-  dropped a pair when $W_+ \cup W_-$ held no sample, which is what
+  2026-12-01 01:55 MST; ruled by the maintainer 2026-12-01 01:33 MST).
+  Item 3 dropped a pair when $W_+ \cup W_-$ held no sample, which is what
   the tool did, while S3 spoke of a window beyond the volume; the
   energy of a window that the volume holds a part of, or none of,
   was the sum over that part. What the volume does not hold is not
