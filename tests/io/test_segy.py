@@ -606,6 +606,42 @@ def test_swapped_revision(tmp_path):
               f'revision bytes {pair} not carried as read')
 
 
+def test_unsigned_8_byte(tmp_path):
+    ## format 12 holds 0 to 2^64 - 1: a sample at or above 2^63 has no
+    ## int64, so its range test runs on the unsigned values, and both
+    ## ends are written and read back (issue #161).
+    big  = np.array([[0, 2 ** 63 - 1, 2 ** 63, 2 ** 64 - 1]], dtype=np.uint64)
+    path = tmp_path / 'u8.sgy'
+    segy.write(path, big, fmt=12)
+    f = segy.open(path)
+    check(f.format == 12 and f.data.dtype == np.uint64
+          and np.array_equal(f.data, big),
+          f'format 12 read back {f.data.dtype} {f.data.tolist()}')
+    check(path.read_bytes()[-16:] == bytes([0x80] + [0] * 7 + [0xff] * 8),
+          'format 12 did not write 2^63 and 2^64 - 1 as their eight bytes')
+    ## the same values as whole floats, and with no fmt= at all.
+    segy.write(path, np.array([[0.0, 2.0 ** 63]]), fmt=12)
+    check(segy.open(path).data.tolist() == [[0, 2 ** 63]],
+          'format 12 from whole floats read back wrong')
+    segy.write(path, big)
+    check(segy.open(path).format == 12, 'uint64 data is not format 12')
+    ## [control] the ranges still refuse: a negative sample and 2^64
+    ## under format 12, 2^63 under the signed format 9, and a uint64
+    ## above a narrow format.
+    for data, fmt, what in ((np.array([[-1, 5]]), 12, 'a negative sample'),
+                            (np.array([[2.0 ** 64]]), 12, '2^64'),
+                            (big, 9, '2^63 under format 9'),
+                            (np.array([[2.0 ** 63]]), 9, 'float 2^63 under format 9'),
+                            (big, 11, 'a uint64 above uint16')):
+        refuses(lambda: segy.write(tmp_path / 'w.sgy', data, fmt=fmt),
+                f'format {fmt}, {what}', 'outside')
+    ## [control] format 9 keeps both of its ends.
+    ends = np.array([[-2 ** 63, 2 ** 63 - 1]], dtype=np.int64)
+    segy.write(path, ends, fmt=9)
+    check(np.array_equal(segy.open(path).data, ends),
+          'format 9 did not keep the ends of int64')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gb-segy-') as td:
         tmp_path = Path(td)
@@ -623,6 +659,7 @@ def main():
         test_fresh_write(tmp_path)
         test_unsigned_rows(tmp_path)
         test_swapped_revision(tmp_path)
+        test_unsigned_8_byte(tmp_path)
     print(f'test_segy: {CHECKS} checks, {FAILED} failed')
     return 1 if FAILED else 0
 

@@ -381,26 +381,26 @@ def _encode_samples(data, fmt):
             raise SegyError(f'format {fmt} is an integer format and the '
                             f'data holds non-integers; write format=1 '
                             f'or format=5 instead')
+    ## the range test runs on the values as they are, as python
+    ## integers: an unsigned sample at or above 2^63 has no int64, and
+    ## a cast to int64 before the test wrapped it negative.
+    signed = kind[0] == 'i'
+    bits = 8 * esize
+    lo = -(1 << (bits - 1)) if signed else 0
+    hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1
+    if int(vals.min()) < lo or int(vals.max()) > hi:
+        raise SegyError(f'a sample is outside the {lo}..{hi} of '
+                        f'format {fmt}')
+    if kind == 'u8':
+        return vals.astype('>u8').tobytes()
     vals = vals.astype(np.int64)
     if kind in ('i3', 'u3'):
-        lo, hi = (-(1 << 23), (1 << 23) - 1) if kind == 'i3' \
-                 else (0, (1 << 24) - 1)
-        if (vals < lo).any() or (vals > hi).any():
-            raise SegyError(f'a sample is outside the {lo}..{hi} of '
-                            f'format {fmt}')
         u = np.where(vals < 0, vals + (1 << 24), vals)
         out = np.empty(vals.shape + (3,), dtype=np.uint8)
         out[..., 0] = (u >> 16) & 0xff
         out[..., 1] = (u >> 8) & 0xff
         out[..., 2] = u & 0xff
         return out.tobytes()
-    signed = kind[0] == 'i'
-    bits = 8 * esize
-    lo = -(1 << (bits - 1)) if signed else 0
-    hi = (1 << (bits - 1)) - 1 if signed else (1 << bits) - 1
-    if (vals < lo).any() or (vals > hi).any():
-        raise SegyError(f'a sample is outside the {lo}..{hi} of '
-                        f'format {fmt}')
     return vals.astype(f'>{kind}').tobytes()
 
 
