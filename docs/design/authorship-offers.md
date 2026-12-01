@@ -1,7 +1,7 @@
 # Authorship offers: the running list
 
 **Status: live document.** Created 2026-09-14 at the maintainer's
-direction. **Updated 2026-11-30 23:13 MST.** This is the record of every authorship offer the
+direction. **Updated 2026-12-01 11:25 MST.** This is the record of every authorship offer the
 Seismica software report owes, what each offer hinges on, and
 where it stands. Update the status column here as offers are
 sent and answered; the audit
@@ -56,7 +56,7 @@ and not sent.*
 | Daniel Davis | `daniel/` and `ifdgfield/`, his I-FDG implementation in the tree | the I-FDG suite, deferred while in active development (ruling 2026-09-14) | Davis, Shragge, de Ridder, Girard and Pandey (2026), *GJI* 245(3), ggag146 | later (was 7) | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
 | Can Oren | ETRI code in `adesh/ETRI/` and `cwp_gpu/` (barred at any price, the tree's one verdict C) | the phase 11 ETRI reimplementation from the literature | Shragge, Girard, Oren and Krahenbuhl (2024), *Geophysics* 89(4), KS119-KS128, doi:10.1190/geo2023-0569.1 | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
 | Cameron Powell | `cameron/`, viscoelastic and elastic FD work (flagged, unread) | phase 11 viscoelastic modeling and its Double Absorbing Boundary (DAB) | Powell (2017), M.Phil. thesis (Master of Physics), School of Physics, The University of Western Australia, 82 pp., supervised by Shragge | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written); citation pinned 2026-09-15; Shragge supervised, so the offer can route through him |
-| Ahmed Ahmed | `m8r_specfem2d/`, his SPECFEM2D bridge, landed 2026-09-21 and **read** 2026-09-24 with his consent; the only upstream code in the tree we have actually opened | the phase 12 SPECFEM bridge; `rsf_io.py` also stands as the independent check on `docs/specs/rsf-v1.md` | Ahmed, Tsvankin and Liu (2026), *The Leading Edge* 45(9), 689 to 702, "Time-lapse seismic monitoring of elastic reservoir parameters and saturation using multitask and transfer learning" (supplied by the maintainer 2026-11-30; not yet checked against the publisher, the DOI to pin, and whether it used the bridge to confirm with its author) | 12 (was 11) | **OFFERED AND ACCEPTED 2026-09-25.** The first offer of the eight to be both sent and answered. His relicensing consent was already given separately: Apache-2.0, in person, 2026-09-24. **Third author**, after the two maintainers (ruled 2026-11-30) |
+| Ahmed Ahmed | `m8r_specfem2d/`, his SPECFEM2D bridge, landed 2026-09-21 and **read** 2026-09-24 with his consent; the only upstream code in the tree we have actually opened | the phase 12 SPECFEM bridge; `rsf_io.py` also stands as the independent check on `docs/specs/rsf-v1.md` | Ahmed, Tsvankin and Liu (2026), *The Leading Edge* 45(9), 689 to 702, "Time-lapse seismic monitoring of elastic reservoir parameters and saturation using multitask and transfer learning" (supplied by the maintainer 2026-11-30; not yet checked against the publisher, and its DOI not yet entered. Its author says, 2026-12-01, that the paper did not use the bridge, so the bridge owes it no citation) | 12 (was 11) | **OFFERED AND ACCEPTED 2026-09-25.** The first offer of the eight to be both sent and answered. His relicensing consent was already given separately: Apache-2.0, in person, 2026-09-24. **Third author**, after the two maintainers (ruled 2026-11-30) |
 
 ## Conditional
 
@@ -129,3 +129,11 @@ The maintainer's own work (Girard 2019; Girard and Shragge
   supplied by the maintainer the same evening: O'Connell's ORCID
   (0000-0001-6189-2274; he is retired), the number of Pandey's
   thesis (CWP-1056), and a first publication for Ahmed's row.
+- 2026-12-01 11:25 MST: **Ahmed's answers of 2026-12-01**, passed on by the
+  maintainer. His ORCID is 0009-0007-4462-8173, now in `CITATION.cff`
+  and the paper's front matter. His paper in *The Leading Edge* did
+  not use the SPECFEM port, so it is not cited for the bridge. He also
+  says a bridge of his for SPECFEM3D is ready and under test by
+  Jeffrey Shragge, and asks whether gabbro should include it: the
+  maintainer's ruling, not yet made, and nothing of that bridge has
+  been read.
