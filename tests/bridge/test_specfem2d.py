@@ -26,7 +26,8 @@ m8r_specfem2d's selftest.py, with gabbro's I/O.
   record on dt, the anisotropic materials and the taper bands.
 - refusals, each a one-thing-wrong copy of that deck, naming the
   reason: km units, axes contradicting the labels, gridded anisotropy,
-  water below solid, a template missing a key; the resolution guard
+  water below solid, a template missing a key; a value that is not
+  finite in any input, naming the file and the place; the resolution guard
   warns, refuses and is overridden, and never changes a good deck; a
   degenerate element is refused; a layer with relief is judged on its
   tallest elements, and steps on its shortest.
@@ -87,6 +88,20 @@ def refuses(fn, what, needle, kind=sf.Specfem2dError):
         fn()
     except kind as exc:
         return check(needle in str(exc), f'{what}: message {str(exc)!r} lacks {needle!r}')
+    return check(False, f'{what}: no refusal')
+
+
+def refused(fn, what, *needles):
+    '''a refusal in one sentence holding every needle; anything else
+    that stops fn, a traceback of python's own, fails the check.'''
+    try:
+        fn()
+    except sf.Specfem2dError as exc:
+        msg = str(exc)
+        return check('\n' not in msg and all(n in msg for n in needles),
+                     f'{what}: message {msg!r} is not one sentence with {needles}')
+    except Exception as exc:
+        return check(False, f'{what}: {type(exc).__name__}: {exc}')
     return check(False, f'{what}: no refusal')
 
 
@@ -164,9 +179,10 @@ REC    = np.column_stack([400.0 + 50.0 * np.arange(20), np.full(20, 100.0)])
 
 
 def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
-                zx=False, no_labels=False):
+                zx=False, no_labels=False, poke=None):
     '''the inputs of a three-layer marine model in d; the flags are the
-    one-thing-wrong mutations.'''
+    one-thing-wrong mutations, and poke = (input, index, value) sets
+    one value of one input.'''
     d.mkdir(parents=True, exist_ok=True)
     zz = (np.arange(NZ) * DZ)[:, None] + np.zeros((1, NX))
     k  = np.zeros((NZ, NX), int)
@@ -179,6 +195,12 @@ def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
     f['theta'] = np.zeros((NZ, NX))
     if gridded_aniso:
         f['eps'] = np.where(k == 1, 0.05 + 0.10 * (zz - WATER) / (MID - WATER), f['eps'])
+    hor = np.vstack([np.full(NX, WATER), np.full(NX, MID)])
+    sou = np.array([[300.0, 10.0]])
+    rec = REC.copy()
+    if poke is not None:
+        nm, idx, val = poke
+        dict(f, horizons=hor, sou=sou, rec=rec)[nm][idx] = val
     units = {'vp': 'm/s', 'vs': 'm/s', 'rho': 'kg/m3', 'eps': '', 'delta': '', 'theta': 'degrees'}
     for nm, a in f.items():
         u1  = 'km' if (km and nm == 'vp') else 'm'
@@ -192,10 +214,10 @@ def three_layer(d, gridded_aniso=False, km=False, bad_labels=False, bump=False,
         write(d / f'{nm}.rsf', a.T if zx else a,
               [rsf.Axis(n[0], dd[0], 0.0, lab[0], u1), rsf.Axis(n[1], dd[1], 0.0, lab[1], 'm')],
               {'unit': units[nm]} if units[nm] else None)
-    write(d / 'horizons.rsf', np.vstack([np.full(NX, WATER), np.full(NX, MID)]),
+    write(d / 'horizons.rsf', hor,
           [rsf.Axis(NX, DX, 0.0, 'x', 'm'), rsf.Axis(2, 1.0, 0.0, 'horizon')], dtype='float64')
-    points(d / 'sou.rsf', [[300.0, 10.0]], 'source')
-    points(d / 'rec.rsf', REC, 'receiver')
+    points(d / 'sou.rsf', sou, 'source')
+    points(d / 'rec.rsf', rec, 'receiver')
 
 
 def settings(**kw):
@@ -311,6 +333,55 @@ def test_refusals(tmp):
     for itf in (True, False):
         refuses(lambda itf=itf: deck_of(c, sett=sf.Settings(**kw), aniso=False, interfaces=itf),
                 f'a model with no water, interfaces {itf}', 'no water')
+
+
+def test_not_finite(tmp, base):
+    ## a value that is not finite is refused where it is read, in one
+    ## sentence: the file, how many, and where the first is (#144). a
+    ## comparison is false for a NaN, so no later check stops it
+    nan, inf = float('nan'), float('inf')
+    spot = 'is at x index 10, depth index 35 (from 0): x = 200 m, depth = 700 m'
+    for i, (nm, val) in enumerate((('vp', nan), ('vs', inf), ('rho', nan), ('eps', -inf),
+                                   ('delta', nan), ('theta', nan))):
+        d = tmp / f'nf{i}'
+        three_layer(d, poke=(nm, (35, 10), val))
+        refused(lambda d=d: deck_of(d), f'{val} in {nm}', f'{nm} ({d / nm}.rsf): 1 of '
+                f'{NX * NZ} samples is not finite', f'the first, {val:g}, {spot}')
+    ## two of them are counted, and the first in the file is the one named
+    d = tmp / 'nf_two'
+    three_layer(d, poke=('vp', (slice(35, 37), 10), nan))
+    refused(lambda: deck_of(d), 'two NaN in vp', '2 of 3116 samples are not finite', spot)
+    cases = (('a NaN horizon depth', ('horizons', (1, 5), nan),
+              f'interfaces ({tmp}/nf_p0/horizons.rsf): 1 of {2 * NX} depths is not finite',
+              'the first, nan, is at horizon index 1, x index 5 (from 0): x = 100 m'),
+             ('a NaN receiver depth', ('rec', (0, 1), nan),
+              f'rec ({tmp}/nf_p1/rec.rsf): 1 of {REC.size} coordinates is not finite',
+              'the first, nan, is the depth of point 0 (from 0)'),
+             ('an infinite receiver x', ('rec', (3, 0), inf), '1 of 40 coordinates',
+              'the first, inf, is the x of point 3 (from 0)'),
+             ('a NaN source x', ('sou', (0, 0), nan),
+              f'sou ({tmp}/nf_p3/sou.rsf): 1 of 2 coordinates is not finite',
+              'the first, nan, is the x of point 0 (from 0)'))
+    for i, (what, poke, *needles) in enumerate(cases):
+        d = tmp / f'nf_p{i}'
+        three_layer(d, poke=poke)
+        refused(lambda d=d: deck_of(d), what, *needles)
+    ## a wavelet
+    d = tmp / 'nf_wav'
+    three_layer(d)
+    w = ricker(DTS * np.arange(NT), FPEAK, 1.5 / FPEAK)
+    w[[7, 9, 11]] = nan
+    write(d / 'wav.rsf', w, [rsf.Axis(NT, DTS, 0.0, 't', 's')])
+    refused(lambda: deck_of(d, sett=settings(nt=None, dt=None), wav=d / 'wav.rsf'),
+            'three NaN wavelet samples', f'wav ({d}/wav.rsf): 3 of {NT} samples are not finite',
+            'the first, nan, is at sample 7 (from 0): t = 0.007 s')
+    ## the control: the same sample set to the value it holds is no
+    ## refusal, and builds the deck of test_deck
+    d = tmp / 'nf_ok'
+    three_layer(d, poke=('vp', (35, 10), LAYERS[2][0]))
+    deck_of(d)
+    check(data_files(d / 'deck') == data_files(base / 'deck'),
+          '[control] a finite sample set through poke built another deck')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
@@ -748,6 +819,7 @@ def main():
             test_stiffness()
             base = test_deck(tmp)
             test_refusals(tmp)
+            test_not_finite(tmp, base)
             test_resolution(tmp)
             test_relief(tmp)
             test_paths(tmp, base)

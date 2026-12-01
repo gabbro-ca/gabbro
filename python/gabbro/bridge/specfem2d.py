@@ -51,11 +51,11 @@ import_run also reads a run this module did not write, given ztop,
 the SPECFEM2D z of the free surface.
 
 The deck is checked before any CPU is spent: SI units and the axis
-order of every input, a single-valued sea floor, anisotropy constant
-within each layer, and per layer the GLL points per minimum
-wavelength, the element aspect ratio and the solver sub-steps per
-output sample. A check past its warning limit warns; past its
-refusal limit the deck is refused, naming the layer, unless
+order of every input, every value finite, a single-valued sea floor,
+anisotropy constant within each layer, and per layer the GLL points
+per minimum wavelength, the element aspect ratio and the solver
+sub-steps per output sample. A check past its warning limit warns;
+past its refusal limit the deck is refused, naming the layer, unless
 Settings.resolution is False, which reports the same and builds.
 '''
 import json
@@ -347,6 +347,29 @@ def _coords(a):
     return a['o'] + a['d'] * np.arange(a['n'])
 
 
+def _finite(arr, what, src, noun, where):
+    '''
+    Refuse an input holding values that are not finite, in one
+    sentence: the file, how many, and where the first is. A NaN fails
+    no comparison, so no later check would stop it.
+
+    Args:
+        arr   (array): the values
+        what  (str)  : the input (vp, rec, wav)
+        src   (str)  : its path, or its (array, axes) pair
+        noun  (str)  : what the values are called (samples)
+        where (fn)   : the place of an index tuple, in words
+    '''
+    bad = ~np.isfinite(arr)
+    if not bad.any():
+        return
+    n   = int(bad.sum())
+    idx = tuple(int(i) for i in np.argwhere(bad)[0])
+    raise Specfem2dError(f'{what} ({"array" if isinstance(src, tuple) else src}): {n} of '
+                         f'{arr.size} {noun} {"is" if n == 1 else "are"} not finite '
+                         f'(NaN or infinite); the first, {arr[idx]:g}, {where(idx)}')
+
+
 def _field(src, what, axes, ref, log):
     '''(x, z, field [z, x], header) of one model input, by the axis rule.'''
     arr, ax, hdr = _rsf(src, what)
@@ -388,6 +411,9 @@ def _field(src, what, axes, ref, log):
                 or np.abs(rz - z).max() > 1e-9):
             raise Specfem2dError(f'{what}: its grid differs from vp\'s (every model '
                                  f'field must share n, o and d exactly)')
+    _finite(arr, what, src, 'samples',
+            lambda i: f'is at x index {i[1]}, depth index {i[0]} (from 0): x = '
+                      f'{x[i[1]]:g} m, depth = {z[i[0]]:g} m')
     return x, z, arr, hdr
 
 
@@ -475,6 +501,9 @@ def read_model(vp, vs, rho, eps=None, delta=None, theta=None, interfaces=None,
         _check_units(ax, hdr, 'interfaces', 'curve')
         curves = arr.reshape(-1, ax[0]['n'])
         cx     = _coords(ax[0])
+        _finite(curves, 'interfaces', interfaces, 'depths',
+                lambda i: f'is at horizon index {i[0]}, x index {i[1]} (from 0): x = '
+                          f'{cx[i[1]]:g} m')
         log(f'interfaces: {curves.shape[0]} horizons at {cx.size} x samples '
             f'({cx[0]:g} to {cx[-1]:g} m)')
     return Model(x=x, z=z, vp=a_vp, vs=a_vs, rho=a_rh, eps=opt['eps'],
@@ -493,6 +522,8 @@ def read_points(src, what):
         raise Specfem2dError(f'{what}: n1 must be 2 (x, z), got n1 = {ax[0]["n"]}')
     _check_units(ax, hdr, what, 'coord')
     arr = arr.reshape(-1, 2)
+    _finite(arr, what, src, 'coordinates',
+            lambda i: f'is the {("x", "depth")[i[1]]} of point {i[0]} (from 0)')
     if (arr[:, 1] < 0).any():
         raise Specfem2dError(f'{what}: negative depths (z is depth below the sea '
                              f'surface, positive down)')
@@ -511,7 +542,10 @@ def read_wavelet(src):
     if abs(ax[0]['o']) > 1e-12:
         raise Specfem2dError(f'wav: o1 = {ax[0]["o"]:g}; the wavelet must start at '
                              f't = 0 (its first sample is the simulation start)')
-    return arr.reshape(-1), ax[0]['n'], ax[0]['d']
+    arr = arr.reshape(-1)
+    _finite(arr, 'wav', src, 'samples',
+            lambda i: f'is at sample {i[0]} (from 0): t = {ax[0]["d"] * i[0]:g} s')
+    return arr, ax[0]['n'], ax[0]['d']
 
 
 ## ---------------------------------------------------------------- layers

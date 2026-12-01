@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-01 10:36 MST
+Updated 2026-12-01 10:40 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -148,6 +148,25 @@ length; a C-PML that does not fit the pad; `rows` of the wrong length;
 an anisotropic bottom layer with a C-PML; a source or receiver outside
 the box; a wavelet whose length disagrees with `nt`.
 
+A value that is not finite (a NaN or an infinity) in a model field,
+in the interfaces, in a source or receiver coordinate or in the
+wavelet is refused where the input is read, in one sentence that
+names the file, how many of its values are not finite and where the
+first one is: its indices, counted from 0, with its $x$ and depth for
+a model sample, its $x$ for a horizon, and its time for a wavelet
+sample.
+
+**Changed 2026-12-01 10:40 MST (issue #144).** Such a value was not
+checked for: the checks of this section are comparisons, and a
+comparison is false for a NaN. One NaN in `vp` turned a homogeneous
+basement into a tomographic layer and was written into
+`tomo_file.xyz`, as was an infinite `vs`; a NaN receiver depth was
+written into `STATIONS`, and one NaN wavelet sample made every line
+of `stf.txt` a NaN, each without a warning. An infinite `vp` stopped
+the build at a division by zero, and a NaN in `eps`, `delta`, `theta`
+or a horizon was refused as gridded anisotropy. Each is now refused
+as above. An input holding only finite values is read as before.
+
 **Resolution and cost, per layer.** The two element heights of a
 layer (sect. 3) go to different checks: the Courant rule takes the
 smallest, $h_z^{\rm lo}$, and the resolution the largest,
@@ -246,7 +265,11 @@ stiffness helpers against closed forms, with a perturbation the
 checks must catch; a three-layer marine deck from stand-in templates
 written for the suite (`tests/bridge/data/sf2d_templates`), file by
 file; the refusals of sect. 4, each a one-thing-wrong copy of that
-deck, and a template missing a key or holding one twice; the
+deck, and a template missing a key or holding one twice; a value
+that is not finite in each model field, the interfaces, the source,
+the receivers and the wavelet, refused naming the file and the place,
+with the control that the same sample set to its own value builds the
+same deck; the
 resolution guard's warning, refusal, override and its byte-identical
 good deck; a sea floor with relief, refused on its tallest elements
 while its shortest set the time step, with the control that the same
