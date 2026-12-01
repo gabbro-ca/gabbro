@@ -732,6 +732,31 @@ def test_stack(build, work):
         check(f'stack {" ".join(args)} is refused by name',
               p.returncode != 0 and want in p.stderr, p.stderr)
 
+    ## min and max give nan when any sample of the stack is nan,
+    ## wherever it falls (issue #154), as numpy's min and max do: a
+    ## nan first, last, and in the middle, and a column without one.
+    nan = np.array([[np.nan, 1.0, 1.0,  5.0],
+                    [0.0,    0.0, np.nan, -2.0],
+                    [1.0, np.nan, 3.0,  4.0]], dtype='=f4')
+    src = work / 'stk_nan.rsf'
+    write_input(src, nan, [rsf.Axis(4, 0.004, 0.0, 'Time', 's'),
+                           rsf.Axis(3, 1.0, 0.0, None, None)])
+    for op, fn in [('min', np.min), ('max', np.max)]:
+        out = work / 'stk_nan_out.rsf'
+        p = run(build, 'stack', f'op={op}', src, out=out)
+        check(f'stack op={op} on nan runs', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            continue
+        ref = fn(nan, axis=0, keepdims=True)
+        got = read_output(out)
+        check(f'stack op={op} is nan wherever the nan falls, as numpy',
+              got.shape == ref.shape and
+              np.array_equal(got, ref, equal_nan=True),
+              f'{got} vs {ref}')
+        check(f'[control] stack op={op} of a column without nan',
+              got.shape == ref.shape and got[0, 3] == ref[0, 3],
+              f'{got} vs {ref}')
+
 
 ## ---- spray, rotate, cut, mask, interleave, sort --------------------
 

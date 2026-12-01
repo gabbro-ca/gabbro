@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated October 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -210,9 +210,9 @@ int gb_tool_stack(int argc, char **argv)
                 if (k == 0) {
                     acc[i] = op == ST_RMS ? v * v : v;
                 } else if (op == ST_MIN) {
-                    if (v < acc[i]) acc[i] = v;
+                    if (v < acc[i] || isnan(v)) acc[i] = v;
                 } else if (op == ST_MAX) {
-                    if (v > acc[i]) acc[i] = v;
+                    if (v > acc[i] || isnan(v)) acc[i] = v;
                 } else if (op == ST_PROD) {
                     acc[i] *= v;
                 } else {
