@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -158,6 +159,12 @@ def main(argv):
             k = int(np.argmax(npk < 4))
             hc.fail(f'event {k} has {npk[k]} pick{"" if npk[k] == 1 else "s"}: every event of hypo= needs four, '
                     'one for each unknown')
+        ## two stations give two distances and leave a circle, whatever the count of their picks
+        nst  = np.bincount(np.unique(picks['iev'] * model.fp.nsta + picks['ista']) // model.fp.nsta, minlength=n_ev)
+        if (nst < 3).any():
+            k = int(np.argmax(nst < 3))
+            hc.fail(f'event {k} has picks at {nst[k]} station{"" if nst[k] == 1 else "s"}: every event of hypo= needs '
+                    'three')
         check_starts(model, tab, zs, cat)
         xy     = tab[:, :2]
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])

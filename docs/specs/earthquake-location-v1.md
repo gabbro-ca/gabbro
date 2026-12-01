@@ -1,6 +1,23 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 23:47 MST
+Updated 2026-12-01 00:01 MST
+
+**Changed 2026-12-01 00:01 MST, issue #117: an event whose picks come
+from fewer than three stations is refused.** Four picks are not always
+enough for four unknowns: P and S at one station give one distance, so
+P and S at two stations leave a circle of positions that fit them with
+no residual, and `hypoloc` returned one point of it, marked converged,
+170 m and 89 m from the event in the issue's two cases. The
+maintainer's ruling: refuse it, as an event with fewer than four picks
+is. An event of `hypo=` whose picks come from fewer than three
+stations is now refused in one line that names the event and the count
+of its stations, after the count of its picks (sect. 2, sect. 4 item
+2, D8). P at four stations and P and S at three are taken as before,
+and every event with picks at three stations or more is located as
+before, to the bit. D8 says what a count of stations still lets
+through: three stations in a line leave a circle too. The test of the
+rank of an event's equations that the issue also offered was ruled not
+wanted now. L19 (sect. 6) is the test.
 
 **Changed 2026-11-30 23:42 MST, issue #119: an `h=` or a `below=` that
 is not a length is refused.** `h=` is the step of the differences that
@@ -314,6 +331,8 @@ deepest near-best depth), n2 = events.
 
 - an event of `hypo=` with fewer than four picks, one for each of its
   unknowns, named with its count (#87, D8);
+- an event of `hypo=` whose picks come from fewer than three stations,
+  named with the count of its stations (#117, D8);
 - a start whose x or y is off the grid of `ttp=`, or whose depth is
   below its last node, named with its event and the axis, and such a
   depth of `zstarts=` (#84);
@@ -467,7 +486,9 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 2. **The unknowns** are each event's position and origin shift; the
    residual of pick $k$ is $r_k = t_k - T_k(x) - \tau$, its weight
    $w_k = 1/\sigma_k$. Four unknowns need four picks: an event of
-   `hypo=` with fewer is refused (#87, D8).
+   `hypo=` with fewer is refused (#87, D8). They need three stations
+   too, two leaving a circle whatever the count of their picks: an
+   event whose picks come from fewer is refused (#117, D8).
 3. **The step.** Weighted Gauss-Newton on all events at once: the
    $4 \times 4$ normal equations of each event, the position columns
    in s/km, damped by $10^{-12}$ of their trace (and $10^{-30}$). A step
@@ -692,6 +713,12 @@ this spec, and `tests/tools/parity_location.py` for the source:
   in the same lines. Before the change every one of them ran, but
   `h=nan`, refused as not positive, and `hypoloc`'s `below=inf`,
   refused by the last guard in three lines.
+- **L19, picks at fewer than three stations** (#117, 2026-12-01): on
+  L3's inputs, an event with P and S at two stations, and one with
+  four picks at one station, each refused in one line that names the
+  event and the count of its stations; before the change both ran,
+  marked converged. An event with P and S at three stations is found
+  within 0.5 m, converged.
 
 ## 7. Out of scope, on purpose
 
@@ -761,6 +788,26 @@ Kilauea reports. Each can follow as an option of these tools.
   S at two stations give two distances and leave a circle: on a 100 m
   cube with exact picks such an event is located 170 m from where it
   is, converged, the residual zero, before the change and after it.
+  **Changed 2026-12-01 00:01 MST** (#117): ruled, that case is
+  refused. An event whose picks come from fewer than three stations is
+  refused in one line that names the event and the count of its
+  stations; P at four stations and P and S at three are taken.
+  **Flagged**, what a count of stations cannot catch either: three
+  stations in a line. An event can turn about that line with every
+  distance kept, so they leave a circle as two stations do. Measured
+  on a 100 m cube with exact P and S at three stations 900 m apart on
+  a line and the event 400 m to one side of it, 800 m deep: from a
+  start on the event's side it ends within 2.5 m of the event, not
+  marked converged with the defaults; from a start on the other side
+  it is written 798 m from the event, at its image across the line,
+  not marked converged after the 20 iterations of the default, and
+  marked converged there with `maxiter=100` (in 88 iterations) or with
+  `h=10` (in 8, 799 m from the event, the residual 0.02 ms); from a
+  start on the line it ends under the line, 415 m off, not converged.
+  The same picks at three stations in a triangle find the event to
+  0.0 m. The test of the rank of an event's equations, which would see
+  a circle of either kind, was offered with the issue and ruled not
+  wanted now.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
 - **D10, the vertical derivative next to the surface** (#81,

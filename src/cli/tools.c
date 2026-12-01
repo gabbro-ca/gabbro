@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -2599,8 +2599,9 @@ static const char desc_hypoloc[] =
     "on axis 4 of the fields), the phase (0 P, 1 S), the travel time in\n"
     "seconds from the event's catalogue origin time, and the pick's\n"
     "uncertainty in seconds; n2 = picks. Every event of hypo= needs at\n"
-    "least four picks, one for each of its unknowns: with fewer the run is\n"
-    "refused in one line that names the event and its count. ttp= is\n"
+    "least four picks, one for each of its unknowns, at three stations or\n"
+    "more: with fewer the run is refused in one line that names the event\n"
+    "and its count. ttp= is\n"
     "ttfield's P fields; the S times come from tts=, the S fields, or are\n"
     "vpvs= times the P times. ground= is the velocity cube the fields were\n"
     "made from, read for its ground surface (a node is air when its\n"

@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -30,8 +31,9 @@ float, n1 = 5: the event (its column in hypo=), the station (its index
 on axis 4 of the fields), the phase (0 P, 1 S), the travel time in
 seconds from the event's catalogue origin time, and the pick's
 uncertainty in seconds; n2 = picks. Every event of hypo= needs at
-least four picks, one for each of its unknowns: with fewer the run is
-refused in one line that names the event and its count. ttp= is
+least four picks, one for each of its unknowns, at three stations or
+more: with fewer the run is refused in one line that names the event
+and its count. ttp= is
 ttfield's P fields; the S times come from tts=, the S fields, or are
 vpvs= times the P times. ground= is the velocity cube the fields were
 made from, read for its ground surface (a node is air when its

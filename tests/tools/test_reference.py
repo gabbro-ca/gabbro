@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -6081,6 +6081,22 @@ def test_hypoloc(build, work):
     p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'h=1000', picks,
             out=work / 'eq_x.rsf')
     check('hypoloc L18 an h= of half the extent of the fields is taken', p.returncode == 0, p.stderr)
+
+    ## L19: picks at fewer than three stations (#117). P and S at two
+    ## stations are four picks and leave a circle; the picks of event 0 of
+    ## L3 again, then those of two of its stations, then of one, twice
+    for name, tab, want in (('two stations', rows + [(1, *r[1:]) for r in rows if r[1] in (0, 1)] + [(2, *r[1:]) for r in rows],
+                             'event 1 has picks at 2 stations'),
+                            ('one station',  rows + [(1, *r[1:]) for r in rows] + 2 * [(2, *r[1:]) for r in rows if r[1] == 0],
+                             'event 2 has picks at 1 station')):
+        ok, said = refused([f'hypo={hypo}', eq_table(work, 'fewsta', tab)], f'{want}: every event of hypo= needs three')
+        check(f'hypoloc L19 an event with four picks at {name} is refused in one line that names it and its stations', ok, said)
+    out = work / 'eq_three.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "threestart", start[:1])}',
+            eq_table(work, 'threepicks', [r for r in rows if r[1] in (0, 1, 2)]), out=out)
+    check('hypoloc L19 an event with P and S at three stations is found within 0.5 m, converged',
+          p.returncode == 0 and bool(np.linalg.norm(read_output(out).reshape(1, 13)[0, :3] - np.array(events[0])) < 0.5
+                                     and read_output(out).reshape(1, 13)[0, 8] == 1), p.stderr)
 
 
 def test_ddreloc(build, work):
