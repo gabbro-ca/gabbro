@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-11-09 16:26 MST
+Updated 2026-11-30 12:17 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -455,7 +455,7 @@ It is the absolute time of the axis's zero. `o<i>` and `d<i>` stay
 relative seconds and `unit<i>` is `"s"`, so the absolute time of
 sample $j$ of axis $i$ is
 
-$$t_j = E_i + o_i + j\,d_i,$$
+$$t_j = E_i + o_i + j\thinspace d_i,$$
 
 with $E_i$ the instant `epoch<i>` names. UTC is counted as POSIX time
 and `numpy.datetime64` count it, without leap seconds.

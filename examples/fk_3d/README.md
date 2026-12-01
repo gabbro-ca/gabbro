@@ -1,6 +1,6 @@
 # The 3-D Fourier transform of a plane wave
 
-Updated 2026-09-26 09:15 MDT
+Updated 2026-11-30 12:17 MST
 
 We transform a 3-D plane wave to frequency and two wavenumbers with
 `fft1` and `fft3`, find its energy on the line the slownesses predict,
@@ -49,8 +49,8 @@ ok   inverse transforms: largest error 5.96e-08 of the peak, at most 1e-05
 
 - **The axes are the documented ones.** Frequency from zero in steps
   of $1/(n_t \Delta t)$; each wavenumber axis from
-  $-\lfloor n/2 \rfloor / (n\,\Delta x)$ in steps of
-  $1/(n\,\Delta x)$, zero in the middle. The header stores a derived
+  $-\lfloor n/2 \rfloor / (n\thinspace\Delta x)$ in steps of
+  $1/(n\thinspace\Delta x)$, zero in the middle. The header stores a derived
   axis value to 15 significant digits, so the comparison is to a
   relative $10^{-9}$.
 - **The plane wave lies on $k = -p f$.** Both tools use the negative

@@ -10,7 +10,7 @@ and D5, `docs/specs/surface-wave-v1.md` D6,
 sect. 8 (the mixed components), `third_party/seislib/MANIFEST.toml`,
 `docs/specs/ftan-eikonal-v1.md`
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 ## Context
 
@@ -51,7 +51,7 @@ which tied Love from TT to the handedness of T.
    the cited line does not already hold.
 3. *ZR and RZ*: `xcorr-v1.md` sect. 8 pins the mixed components as
    gabbro reads them. In an isotropic field, ZR relative to ZZ is
-   $-i\eta\, J_1(kD)/J_0(kD)$, with $\eta$ the H/V ratio, and
+   $-i\eta\thinspace J_1(kD)/J_0(kD)$, with $\eta$ the H/V ratio, and
    prograde motion flips the sign. Haney, Mikesell, van Wijk and
    Nakahara (2012, GJI 191(1):189-206,
    doi:10.1111/j.1365-246X.2012.05597.x) is the published form. We
@@ -74,7 +74,7 @@ nothing pins.
    maintainer's program.
 2. **Tier 1 reads `dj1` unchanged.** $2J_1'(x)$ has $J_0$'s
    far-field phase,
-   $\sqrt{2/\pi x}\,\cos(x - \pi/4 + 7/8x)$ against $J_0$'s
+   $\sqrt{2/\pi x}\thinspace\cos(x - \pi/4 + 7/8x)$ against $J_0$'s
    $\cos(x - \pi/4 - 1/8x)$. Both forms were checked numerically to
    $2 \times 10^{-4}$ for $x \ge 20$. The ridge's miss therefore
    grows from $c/8x^2$ to $7c/8x^2$: about 3 m/s at the K4 pair's

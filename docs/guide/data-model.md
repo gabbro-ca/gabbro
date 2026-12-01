@@ -1,6 +1,6 @@
 # The data model
 
-Updated 2026-11-29 23:18 MST
+Updated 2026-11-30 12:17 MST
 
 This page describes the RSF data model as gabbro implements it: a
 header and a binary, the element types, the two layouts of a file on
@@ -56,7 +56,7 @@ in="stdin"
 The keys, in the order a reader needs them:
 
 - `n1` to `n9` are the axis lengths; `d#` the sampling interval, `o#`
-  the origin, so sample $i$ of axis $k$ sits at $o_k + i\,d_k$;
+  the origin, so sample $i$ of axis $k$ sits at $o_k + i\thinspace d_k$;
   `label#` and `unit#` name it. A missing axis has length 1.
 - `data_format` names the element type and byte order; `esize` is the
   bytes per element, and must agree with it.

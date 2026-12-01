@@ -1,6 +1,6 @@
 # Dispersion imaging, picking, and beam steering: spec, v1
 
-Updated 2026-11-15 14:03 MST
+Updated 2026-11-30 12:17 MST
 
 **Change of 2026-09-26 11:20 MDT, the ruling on `side=`'s name:
 `offsets=`, with `side=` kept as an alias.** The values are the
@@ -101,9 +101,9 @@ traces at the same offset, is refused.
 
 The transform (Park, Miller and Xia 1998):
 
-$$U_j(\omega) = \sum_t u_j(t)\,e^{-i\omega t}\,\Delta t, \qquad
-A(\omega, c) = \frac{1}{m(\omega)}\left|\sum_{j:\,|U_j(\omega)| > 0}
-\frac{U_j(\omega)}{|U_j(\omega)|}\,e^{+i\omega |x_j| / c}\right|,$$
+$$U_j(\omega) = \sum_t u_j(t)\thinspace e^{-i\omega t}\thinspace\Delta t, \qquad
+A(\omega, c) = \frac{1}{m(\omega)}\left|\sum_{j:\thinspace|U_j(\omega)| > 0}
+\frac{U_j(\omega)}{|U_j(\omega)|}\thinspace e^{+i\omega |x_j| / c}\right|,$$
 
 with $m(\omega)$ the count of traces whose spectrum is nonzero at
 $\omega$ (changed 2026-09-26, the 2026-09-26 review's 4.3; it was
@@ -169,8 +169,8 @@ reference: `ref=` a receiver index, default the array's centroid
 recording array"). The beam at $\vec p$ undoes that delay in the
 frequency domain, exactly for fractional delays,
 
-$$B(\omega, \vec p) = \frac{1}{n_2}\sum_j U_j(\omega)\,
-e^{+i\omega\,\vec p\cdot(\vec x_j - \vec x_0)},$$
+$$B(\omega, \vec p) = \frac{1}{n_2}\sum_j U_j(\omega)\thinspace
+e^{+i\omega\thinspace\vec p\cdot(\vec x_j - \vec x_0)},$$
 
 and the panel is the semblance over the window (Neidell and Taner
 1971, the "stacking semblance" of Cole 1995),

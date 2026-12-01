@@ -1,6 +1,6 @@
 # The spectrum of three tones in white noise
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-11-30 12:17 MST
 
 We take a trace of three tones in white noise to its spectrum with
 `fft1` and back with `fft1 inv=y`, and to its power spectral density
@@ -28,7 +28,7 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 amplitude 1, 0.5, and 0.3 at 10, 25, and 60 Hz, on 1000 samples 4 ms
 apart, and `noise` adds seeded white noise of variance
 $\sigma^2 = 0.0025$ in the same pipeline. The trace is 4 s long, so
-the transform's bins are $1 / (n\,\Delta t) = 0.25$ Hz apart and every
+the transform's bins are $1 / (n\thinspace\Delta t) = 0.25$ Hz apart and every
 tone sits exactly on one. One task each runs `fft1`, `fft1 inv=y` on
 its output, and `psd taper=none`; a python action draws the density
 on a log scale with `gabbro.plot.graph`.
@@ -58,14 +58,14 @@ ok   Parseval: sum(psd) df = 0.673425, mean square 0.673425, within 1e-05
 ```
 
 - **The transform's axis and its inverse.** A real trace of $n$
-  samples has $n/2 + 1$ non-negative frequencies, $1/(n\,\Delta t)$
+  samples has $n/2 + 1$ non-negative frequencies, $1/(n\thinspace\Delta t)$
   apart from zero, and `inv=y` gives the trace and its time axis back;
   the round trip differs by float rounding only, so the tolerance is
   $10^{-5}$ of the peak.
 - **Each tone at its own frequency, with its own amplitude.** An
-  on-bin sine of amplitude $a$ has $|X_k| = a\,n/2$ in the
+  on-bin sine of amplitude $a$ has $|X_k| = a\thinspace n/2$ in the
   unnormalized forward transform, and in the one-sided density
-  $P_k$, $\sqrt{2 P_k\,\Delta f} = a$. The three loudest bins, taken
+  $P_k$, $\sqrt{2 P_k\thinspace\Delta f} = a$. The three loudest bins, taken
   at least six bins apart, must be the three tones, and both readings
   of each amplitude must be within 5%. The noise moves a tone's
   amplitude by about $\sigma \sqrt{2/n} / a$, 0.75% for the weakest,
@@ -77,7 +77,7 @@ ok   Parseval: sum(psd) df = 0.673425, mean square 0.673425, within 1e-05
   exponential variable, so their mean has a relative standard
   deviation of $1/\sqrt{466} \approx 4.6\%$, and 15% is about three.
 - **Parseval.** With no taper, `psd` scales so that
-  $\sum_k P_k\,\Delta f$ equals the trace's mean square. That is an
+  $\sum_k P_k\thinspace\Delta f$ equals the trace's mean square. That is an
   identity, held to $10^{-5}$.
 
 We also ran `check.py` against runs with six other noise seeds (1, 2,
