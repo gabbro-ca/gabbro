@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `5bf6fa5` (2026-12-01) pairasym: a pair whose two windows do not hold the same lags of the volume is dropped and counted
 - `5e21c82` (2026-12-01) pairasym: the causal and acausal windows are mirrors sample for sample
 - `37511e7` (2026-12-01) pairasym, backproject: every quotient is the same at every scale of the volume
 - `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
