@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-12-01 10:48 MST
+Updated 2026-12-01 10:51 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -164,11 +164,13 @@ basement into a tomographic layer and was written into
 written into `STATIONS`, and one NaN wavelet sample made every line
 of `stf.txt` a NaN, each without a warning. An infinite `vp` stopped
 the build at a division by zero, and a NaN in `eps`, `delta`, `theta`
-or a horizon was refused as gridded anisotropy. Each is now refused
-as above. An input holding only finite values is read as before.
+or a horizon was refused by a check made for something else (as
+gridded anisotropy, or as water with $v_s$ not 0 for the sea floor).
+Each is now refused as above. An input holding only finite values is
+read as before.
 
 A `Settings` value that cannot work is refused in one sentence that
-names it, before anything is computed from it: `nt` not finite or
+names it, before any file of the deck is written: `nt` not finite or
 under 2; `dt`, `fpeak`, `hx` or `courant` not finite or not above
 zero; `pad` or `pad_sem` not finite, or negative under a C-PML;
 `zbot`, `pml_elems` (under a C-PML) or an entry of `rows` not finite;
@@ -228,7 +230,11 @@ from 60 m to 600 m were reported at 12 points and built without a
 warning, with 200 m elements holding 1.2. They are now taken as
 above, and that deck is refused, naming the water. The limits, the
 Courant step and every file under `DATA/` are unchanged; a layer of
-one thickness is reported as before; `hz_max` is new in `deck.json`.
+one thickness is reported with the numbers it had; `hz_max` is new in
+`deck.json`. One sentence changes with them: elements past
+`aspect_refuse` because they are tall are refused as far taller than
+wide, where the sentence said the layer was far thinner than an
+element.
 
 ## 5. The run
 
