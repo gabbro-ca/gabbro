@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -3697,10 +3697,12 @@ static const char desc_pairasym[] =
     "cosine flanks taper= of each corner wide, over the smallest power of\n"
     "two at least twice its length, and its envelope formed from the\n"
     "analytic signal. The causal window holds the lags from d/vhi= to\n"
-    "d/vlo=, the acausal window their mirror; the envelope's energy in\n"
-    "each, E+ and E-, gives the asymmetry (E+ - E-)/(E+ + E-). The\n"
-    "largest envelope sample in either window is the peak: its lag, and\n"
-    "d over that lag (at least one sample) the apparent velocity. The\n"
+    "d/vlo=, the acausal window their mirror, sample for sample about the\n"
+    "sample (or the half sample) nearest zero lag, a lag on an edge kept\n"
+    "on both sides; the envelope's energy in each, E+ and E-, gives the\n"
+    "asymmetry (E+ - E-)/(E+ + E-). The largest envelope sample in either\n"
+    "window is the peak: its lag, and d over that lag (at least one\n"
+    "sample) the apparent velocity. The\n"
     "signal-to-noise ratio is the peak over the rms of the band-passed\n"
     "trace at lags beyond d/vlo= + guard= seconds on either side, zero\n"
     "when fewer than nnoise= samples lie there. xcorr puts energy that\n"

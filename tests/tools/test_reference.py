@@ -5291,6 +5291,17 @@ def sl_band_env(c, dt, flo, fhi, eps):
     return u, np.abs(np.fft.ifft(U))[:n1]
 
 
+def sl_windows(d, o1, dt, n1, vlo, vhi, edge=1e-9):
+    '''sect. 3 item 3: the samples of the causal and of the acausal window,
+    mirrors about c = m/2, in whole numbers: twice a sample's distance from
+    the centre is 2 l - m.'''
+    m      = int(np.rint(-2.0 * o1 / dt))
+    lo, hi = 2.0 * (d / (vhi * dt) - edge), 2.0 * (d / (vlo * dt) + edge)
+    wp     = [l for l in range(n1) if lo <= 2 * l - m <= hi]
+    wn     = [l for l in range(n1) if lo <= m - 2 * l <= hi]
+    return np.array(wp, dtype=int), np.array(wn, dtype=int)
+
+
 def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=10,
                 dmin=0.0, dmax=np.inf):
     '''sect. 3 items 1 to 4, one pair at a time, straight from the spec.'''
@@ -5303,9 +5314,8 @@ def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=
             if d <= 0 or d < dmin or d > dmax:
                 continue
             u, e = sl_band_env(vol[m, r].astype('=f8'), dt, flo, fhi, eps)
-            wp = (lag >= d / vhi) & (lag <= d / vlo)
-            wn = (-lag >= d / vhi) & (-lag <= d / vlo)
-            idx = np.nonzero(wp | wn)[0]
+            wp, wn = sl_windows(d, o1, dt, n1, vlo, vhi)
+            idx = np.union1d(wp, wn)
             if idx.size == 0:
                 continue
             ep, en = float((e[wp] ** 2).sum()), float((e[wn] ** 2).sum())
@@ -5441,6 +5451,37 @@ def test_pairasym(build, work):
     p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
     check('pairasym S3 refuses a volume whose masters are not every station',
           p.returncode != 0 and 'every station must be a master' in p.stderr, p.stderr)
+
+    ## S9, the two windows are mirrors: stations 400 m apart, a lag step
+    ## of 0.05 s, so every edge d/vlo and d/vhi is on a sample, and traces
+    ## that are exactly even about zero lag, on a sample and half-way
+    ## between two
+    xy9 = np.array([[0.0, 0.0], [400.0, 0.0], [800.0, 0.0], [1200.0, 0.0]])
+    rp9 = sl_recs(work, 's9', xy9)
+    rng = np.random.default_rng(9)
+    for tag, o9, n9 in (('on a sample', -10.0, 401), ('half-way between two samples', -10.025, 402)):
+        vol9 = np.zeros((4, 4, n9))
+        for m in range(4):
+            for r in range(m + 1, 4):
+                w = rng.standard_normal(n9)
+                vol9[m, r] = (w + w[::-1]).astype('=f4')
+                vol9[r, m] = vol9[m, r][::-1]
+        vp9 = sl_volume(work, f's9_{n9}', vol9, o9, 0.05)
+        p   = run(build, 'pairasym', f'recs={rp9}', *band, vp9, out=out2)
+        g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S9 an even trace has E+ equal to E- and no asymmetry, zero lag {tag}',
+              g is not None and g.shape[0] == 6 and np.array_equal(g[:, 7], g[:, 8])
+              and bool(np.all(np.abs(g[:, 3]) < 1e-12)), f'{p.stderr} {g}')
+        ref9 = sl_asym_ref(vol9, xy9, o9, 0.05, 1.0, 4.0, 500.0, 2000.0)
+        check(f'pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag {tag}',
+              g is not None and g.shape == ref9.shape and np.allclose(g, ref9, rtol=1e-5, atol=1e-6),
+              f'{np.abs(g - ref9).max(axis=0) if g is not None and g.shape == ref9.shape else g}')
+    ## the windows hold the edge samples on both sides: 0.2 to 0.8 s at
+    ## 400 m is the 13 samples 4 to 16 from zero lag
+    wp, wn = sl_windows(400.0, -10.0, 0.05, 401, 500.0, 2000.0)
+    check('pairasym S9 the reference windows at 400 m are samples 4 to 16 from zero lag on both sides',
+          np.array_equal(wp, 200 + np.arange(4, 17)) and np.array_equal(wn, 200 - np.arange(16, 3, -1)),
+          f'{wp} {wn}')
 
 
 def sl_stations(seed, n, span):

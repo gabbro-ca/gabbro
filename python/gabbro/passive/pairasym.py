@@ -40,6 +40,7 @@ from . import corrpairs as cp
 PROG   = 'pairasym'
 FIELDS = ('master', 'receiver', 'distance', 'asymmetry', 'peak lag',
           'apparent velocity', 'snr', 'causal energy', 'acausal energy')
+EDGE   = 1e-9       # [samples] a window edge this near a sample is on it (D8)
 
 
 def fail(msg):
@@ -68,6 +69,32 @@ def geti(opt, name, default):
 
 ## ---- the numerics, a pure function the reference test repeats ----------
 
+def windows(r, lag, dt, vlo, vhi):
+    '''
+    The causal and acausal windows of sect. 3 item 3 as masks over the
+    lag samples, each the mirror of the other about the centre: the
+    sample, or the half sample, nearest zero lag.
+
+    Args:
+        r   (array): pair distances [npair], metres
+        lag (array): lags [n1], seconds
+        dt  (float): lag interval [s]
+        vlo (float): slow edge of the window [m/s]
+        vhi (float): fast edge of the window [m/s]
+
+    Returns:
+        tuple: causal, acausal (bool) [npair, n1]
+    '''
+    ## samples from the centre: whole or half numbers, exact, so that
+    ## -j is the mirror sample's and both masks see the same edges
+    j   = (np.arange(len(lag)) - 0.5 * np.rint(-2.0 * lag[0] / dt))[None, :]
+    klo = (r / (vhi * dt))[:, None] - EDGE
+    khi = (r / (vlo * dt))[:, None] + EDGE
+    wp  = (j >= klo) & (j <= khi)
+    wn  = (-j >= klo) & (-j <= khi)
+    return wp, wn
+
+
 def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
     '''
     The measurements of sect. 3 items 3 and 4 for the pairs of one master.
@@ -89,10 +116,8 @@ def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
     '''
     xb, env = cp.band_envelope(x, nfft, win)
     e2      = env ** 2
-    tlo     = (r / vhi)[:, None]
     thi     = (r / vlo)[:, None]
-    wp      = (lag[None, :] >= tlo) & (lag[None, :] <= thi)
-    wn      = (-lag[None, :] >= tlo) & (-lag[None, :] <= thi)
+    wp, wn  = windows(r, lag, dt, vlo, vhi)
     epos    = (e2 * wp).sum(1)
     eneg    = (e2 * wn).sum(1)
     both    = wp | wn

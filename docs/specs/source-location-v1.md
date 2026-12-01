@@ -1,6 +1,21 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 01:46 MST
+Updated 2026-12-01 01:51 MST
+
+**Changed 2026-12-01 01:51 MST, issue #126: the two windows are mirrors sample
+for sample.** The windows were tested on the lags as floats, each side
+for itself, and `o1 + d1 * l` is not odd about zero to the last bit: an
+edge $d/v_\mathrm{lo}$ or $d/v_\mathrm{hi}$ that fell on a sample was
+kept on one side and dropped on the other, so on a regular array with
+round velocities an exactly even correlation was written with $E_+$
+unlike $E_-$ and an asymmetry of up to 0.16. The windows are now ranges
+of samples about the sample, or the half sample, nearest zero lag, each
+the mirror of the other, with an edge on a sample kept on both sides
+(sect. 3 item 3). Where no edge is within $10^{-9}$ of a sample every
+output is the same to the bit, and no output of S1 to S8 or of the
+manuals' examples moves. D8 has the construction, the tolerance, what
+is done where zero lag is not on a sample, and the measurements; S9 is
+the test.
 
 **Changed 2026-12-01 01:46 MST, issue #123: no quotient has a floor under its
 divisor.** The sum $E_+ + E_-$ under the asymmetry, the noise under the
@@ -115,14 +130,24 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
 2. **The envelope.** $U = \mathrm{fft}(u, N)$; bins $1$ to
    $N/2 - 1$ doubled, bins above $N/2$ zeroed;
    $e = \lvert \mathrm{ifft}(U) \rvert$ truncated to $n_1$.
-3. **The windows** (`pairasym`). $W_+ = \lbrace l : d/v_\mathrm{hi} \le
-   \tau_l \le d/v_\mathrm{lo}\rbrace$ and $W_-$ its mirror
-   $\lbrace l : d/v_\mathrm{hi} \le -\tau_l \le d/v_\mathrm{lo}\rbrace$.
+3. **The windows** (`pairasym`). Lags are counted in samples from
+   $l_0 = m/2$, $m = \operatorname{rint}(-2\thinspace o_1/d_1)$: the
+   sample, or the half sample, nearest zero lag, and zero lag itself
+   when that is on a sample or half-way between two. With
+   $k_\mathrm{lo} = d/(v_\mathrm{hi}\thinspace d_1)$ and
+   $k_\mathrm{hi} = d/(v_\mathrm{lo}\thinspace d_1)$,
+   $W_+ = \lbrace l : k_\mathrm{lo} - 10^{-9} \le l - l_0 \le k_\mathrm{hi} + 10^{-9}\rbrace$
+   and $W_-$ is its mirror
+   $\lbrace l : k_\mathrm{lo} - 10^{-9} \le l_0 - l \le k_\mathrm{hi} + 10^{-9}\rbrace$,
+   sample $l$ of the one against sample $m - l$ of the other. These
+   are the lags $d/v_\mathrm{hi} \le \pm\tau_l \le d/v_\mathrm{lo}$,
+   an edge that falls on a sample kept on both sides, whatever the
+   rounding of $o_1 + l\thinspace d_1$ (D8).
    $E_\pm = \sum_{W_\pm} e_l^2$, the asymmetry
    $a = (E_+ - E_-)/(E_+ + E_-)$, zero when both are zero. The peak
    $l^* = \arg\max_{W_+ \cup W_-} e_l$, the first on a tie; the peak
-   lag $\tau^* = \tau_{l^*}$; the apparent velocity
-   $d/\max(\lvert\tau^*\rvert, d_1)$. A pair whose $W_+ \cup W_-$
+   lag $\tau^\ast = \tau_{l^\ast}$; the apparent velocity
+   $d/\max(\lvert\tau^\ast\rvert, d_1)$. A pair whose $W_+ \cup W_-$
    holds no sample is dropped and counted on stderr.
 4. **The signal-to-noise ratio.** The noise samples
    $F = \lbrace l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\rbrace$, $g$ the
@@ -212,6 +237,14 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   maps are those of the volume itself to the bit; at $2^{-30}$ and
   $2^{30}$ the two energies are the volume's times $4^{-30}$ and
   $4^{30}$ to the bit.
+- **S9, mirrored windows** (#126): four stations 400 m apart on a
+  line, a lag step of 0.05 s and the window of 500 to 2000 m/s, so
+  that every edge is on a sample, and traces exactly even about zero
+  lag, with zero lag on a sample and half-way between two: `pairasym`
+  writes $E_+$ equal to $E_-$ and an asymmetry within $10^{-12}$ of
+  zero, and its table equals the numpy evaluation of item 3 with both
+  edge samples in each window (at 400 m, samples 4 to 16 from zero
+  lag).
 
 ## 5. Out of scope, on purpose
 
@@ -312,3 +345,54 @@ no Madagascar API, no licence text; they were read in full.
   range near $10^{18}$ and near $10^{-22}$ times a unit amplitude, and
   are then infinite or rounded towards zero. Nothing reads them back;
   the asymmetry is taken from them before they are rounded.
+- **D8, the windows in samples** (#126, 2026-12-01 01:51 MST). The
+  windows were tested on the lags as floats, `o1 + d1 * l` against
+  $d/v_\mathrm{hi}$ and $d/v_\mathrm{lo}$, each side for itself. That
+  sum is not odd about zero lag to the last bit (with $d_1 = 0.05$ s
+  the sample at $+0.8$ s is 0.8000000000000007 and the one at $-0.8$ s
+  is $-0.7999999999999989$), so an edge on a sample was kept on one
+  side and dropped on the other, or dropped on both. On seven stations of a
+  100 m grid with the window of 500 to 2000 m/s and exactly even
+  traces, 4 to 8 of the 21 pairs had $E_+$ unlike $E_-$ at five lag
+  steps of six (0.004, 0.008, 0.01, 0.025 and 0.05 s), with
+  asymmetries up to 0.156; at the sixth, 0.1 s, the two windows were
+  mirrors but without the edge samples the inequality keeps. Now the
+  windows are ranges of samples about $l_0$ and each is the other's
+  mirror by construction. The same six cases give $E_+$ equal to $E_-$
+  in the table for every pair and asymmetries within
+  $4.2 \times 10^{-16}$ of zero, the rounding of the transform; 4 to
+  8 rows of the 21 move, an energy by 2 to 46 per cent at the five
+  steps and by up to 113 per cent at 0.1 s, where a window is a few
+  samples long.
+  **The tolerance.** An edge within $10^{-9}$ of a sample is on it.
+  That has to cover the rounding of $d/(v\thinspace d_1)$, measured at
+  most $2.3 \times 10^{-10}$ of a sample over 132087 edges that are on
+  a sample exactly (steps of 0.001 to 1 s, velocities of 50 to
+  7000 m/s, distances float32 holds, up to sample $2 \times 10^6$),
+  and to stay far below the distance any other edge keeps from a
+  sample. Where no edge is that near a sample nothing changes: 24 of
+  24 tables on irregular arrays (coordinates to 0.1 m, six lag axes,
+  bands and velocities drawn at random) are the same to the bit as
+  before, and so is every output of S1 to S8 and of the manuals'
+  examples; S1's edges are on samples, and there the float test
+  happened to give the exact sets.
+  **Where zero lag is not on a sample.** Half-way between two samples
+  the axis is as symmetric as with zero lag on a sample: $l_0$ is a
+  half number and the rest is the same (36 of 36 rows of an irregular
+  array the same to the bit as before). Anywhere else no sample has a
+  mirror. The windows are then taken about $l_0$, at most a quarter of
+  a sample from zero lag: each holds the same number of samples, and
+  the lags of its interval moved by at most that quarter sample, one
+  way on one side and the other way on the other. Measured on nine
+  stations with a step of 0.01 s and zero lag 0.25, 0.1 and 0.4 of a
+  sample off, against the float test: 31, 17 and 16 of 36 rows move,
+  an energy by up to 2.2 per cent and the asymmetry of a one-sided
+  pair by up to 0.0024; for arrivals symmetric about zero lag the
+  largest asymmetry goes from 0.0114 to 0.0005, from 0.0114 to 0.0008,
+  and stays 0.0006. The float test let the two windows of such an axis
+  differ by a sample; the peak lag is the true lag of its sample
+  throughout. The axis is not refused.
+  **Not changed.** The noise samples of item 4 and `backproject`'s
+  $\lvert\tau_l\rvert \le d/v_\mathrm{lo}$ are still tested on the
+  float lags: an edge sample more or less there moves a mean over many
+  samples, not a comparison of two windows.
