@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:38 MST
+Updated 2026-12-01 10:40 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -62,7 +62,9 @@ $n_2 = y$, $n_3 = z$ (elevation, rising), in m, m/s and $\text{kg/m}^3$. A
 so is a model whose largest vp is under 100 or largest rho under 100
 (km/s or $\text{g/cm}^3$ by the look of it). The grid is written as the
 solver's tomography file, $x$ fastest, then $y$, then $z$ from the
-bottom, one line per node, `%.1f`. `top` is the topography, an RSF
+bottom, one line per node: its position, written so that it reads
+back as the node's own (**Numbers**, below), then vp, vs and rho to
+one decimal (`%.1f`). `top` is the topography, an RSF
 surface $n_1 = x$, $n_2 = y$, in m.
 
 **Mesh** (`Mesh`): the block's south-west corner $(x_0, y_0)$, widths
@@ -86,24 +88,48 @@ whole block. Every key the bridge sets is in `par_file()` and
 
 **Numbers.** A number of the caller's is written so that the file
 reads back as the double the checks used. It keeps the decimals its
-file has always carried when they hold it: `DT` six, the half
-duration and the depth of a source four (the depth on the `PDE` line
-three), a moment `%.6e` and the force `%.3e`. A deck those decimals
-held is therefore the same to the byte. A number they cannot hold
-takes the fewest decimals that read back as the same double, in the
-same form, fixed point staying fixed point with no exponent: a step
-of $3.125 \times 10^{-4}$ s is `DT = 0.0003125`, and a half duration
-of $2.5 \times 10^{-5}$ s is `0.000025`. The example files of the
-SPECFEM3D repository carry such values in fixed point with one to
-five decimals (`DT = 0.03`, `0.33333d0`, `0.005d0`; read 2026-12-01),
-and none with an exponent outside the moments and the force, so no
-new form enters a deck. The frame positions of the stations and the
-sources come from the projection and stay at `%.3f`, half a
-millimetre. Changed 2026-12-01 10:38 MST (issue #141): `DT` was written
+file has always carried when they hold it, so a deck those decimals
+held is the same to the byte. A number they cannot hold takes the
+fewest decimals that read back as the same double, in the same form,
+fixed point staying fixed point with no exponent. The decimals each
+file has always carried:
+
+- `Par_file`: `DT` six. A step of $3.125 \times 10^{-4}$ s is
+  `DT = 0.0003125`.
+- `CMTSOLUTION` and `FORCESOLUTION`: the half duration and the depth
+  four (the depth on the `PDE` line three), a moment `%.6e`, the
+  force `%.3e`. A half duration of $2.5 \times 10^{-5}$ s is
+  `0.000025`.
+- The tomography file: the origin, the end and the spacing of its
+  header one. The position on a node line one, when one decimal holds
+  every node of that axis, and otherwise the fewest that do, axis by
+  axis: a grid at 12.25 m in $z$ alone is written `%.1f %.1f %.2f`.
+- `interfaces.dat`: the corner and the spacing of each grid one, and
+  the elevation of a flat interface in its file one.
+
+Three kinds of value stay at fixed decimals whatever they are, being
+data or derived and not parameters the checks hold the deck to: vp,
+vs and rho on a node line and their extremes in the header (`%.1f`),
+the topography elevations (`%.2f`), and the frame positions of the
+stations and the sources, which come from the projection (`%.3f`,
+half a millimetre).
+
+The example files of the SPECFEM3D repository carry such values in
+fixed point with one to five decimals (`DT = 0.03`, `0.33333d0`,
+`0.005d0`; read 2026-12-01), and none with an exponent outside the
+moments and the force, so no new form enters a deck.
+
+Changed 2026-12-01 10:38 MST (issue #141): `DT` was written
 with `%.6f`, so a step of $3.125 \times 10^{-4}$ s became `0.000313`
 and one of $4 \times 10^{-7}$ s `0.000000`, while `NSTEP` and the
 Courant number of sect. 4 used the step as given; the half duration,
 depth, moment and force of a source were rounded the same way.
+
+Changed 2026-12-01 10:40 MST (issue #142): the header of the tomography file and the
+grid lines of `interfaces.dat` were written with `%.1f`, so a spacing
+of 12.25 m became 12.2 and the header contradicted its own node
+count; the node lines and the flat interfaces were rounded the same
+way.
 
 **Stations.** `STATIONS` lists `S0001`, `S0002`, ... in the order
 given, network `Settings.network`, $y$ then $x$ in the frame, at the
@@ -271,9 +297,11 @@ SAC from struct-packed fixtures both ways and both byte orders;
 geodesy against Vincenty's worked example and the projection's
 symmetries; a deck from a small model and stand-in templates written
 for the suite, file by file; the refusals of sect. 4, each by its reason; numbers
-the decimals of their file cannot hold (a time step, and the half
-duration, depth, moment and force of a source) read back from the
-deck as given; the installation
+the decimals of their file cannot hold (a time step, the half
+duration, depth, moment and force of a source, the spacings of a
+model and a topography, a block corner and width, an inner
+interface) read back from the deck as given, every node line of the
+tomography file among them; the installation
 refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in

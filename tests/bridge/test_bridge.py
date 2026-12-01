@@ -26,8 +26,8 @@ SPECFEM3D or MTUQ installed.
   bad decks are refused naming the reason (units, physics, cover,
   resolution, Courant, the absorbing layer, a template's missing key).
 - numbers the decimals of a deck file cannot hold (a time step of
-  4e-7 s, the half duration, depth, moment and force of a source)
-  read back from the deck as given.
+  4e-7 s, the half duration, depth, moment and force of a source, a
+  grid spacing of 400.25 m) read back from the deck as given.
 - the installation is resolved before a run, and refused without
   SPECFEM_BIN, without a program, or with a launcher not found.
 - the stored tiny run (data/tiny_run, made by data/make_tiny_run.py
@@ -414,6 +414,38 @@ def test_numbers(tmp):
           and sf._num(1e20, 6, 'e') == '1.000000e+20' and sf._num(1e10, 3, 'e') == '1.000e+10'
           and sf._num(-4000.0) == '-4000.0' and sf._num(8000) == '8000.0',
           '[control] a number its decimals hold changed its text')
+    ## the grids (issue #142): a model at 1000.125 m in y and 400.25 m in
+    ## z, a topography at 1000.25 m, a block corner, a width and an inner
+    ## interface off the 0.1 m
+    check(float('%.1f' % 400.25) != 400.25 and float('%.1f' % 1000.125) != 1000.125,
+          '[control] one decimal holds the spacings of this model')
+    axes = [(-4000.0, 1000.0, 9), (-4000.0, 1000.125, 9), (-4000.0, 400.25, 14)]
+    mg   = {k: (np.full((14, 9, 9), v), axes) for k, v in (('vp', 1800.0), ('vs', 1000.0), ('rho', 2000.0))}
+    tg   = (np.add.outer(np.arange(9) * 25.0, np.arange(9) * 25.0),
+            [(-4000.0, 1000.25, 9), (-4000.0, 1000.25, 9)])
+    d    = deck('num_grid', mesh=dc.replace(MESH, x0=-3999.75, lx=7999.5, interfaces=[-1000.25]),
+                model=mg, top=tg)
+    rows = (d / 'DATA/tomo_files/tomography_model.xyz').read_text().splitlines()
+    check(rows[0].split() == ['-4000.0', '-4000.0', '-4000.0', '4000.0', '4001.0', '1203.25'],
+          f'tomography origin and end {rows[0]}')
+    check(rows[1].split() == ['1000.0', '1000.125', '400.25'], f'tomography spacing {rows[1]}')
+    o, sp, n = ([float(v) for v in rows[i].split()] for i in range(3))
+    check(all((o[3 + i] - o[i]) / sp[i] + 1 == n[i] for i in range(3)),
+          f'the tomography header contradicts its counts: {rows[:3]}')
+    ## every node line reads back as its node; an axis one decimal holds
+    ## keeps it, the others take what they need
+    gx, gy, gz = (a[0] + a[1] * np.arange(a[2]) for a in axes)
+    want = np.array([(x, y, z) for z in gz for y in gy for x in gx])
+    xyz  = np.loadtxt(rows[4:])
+    check(np.array_equal(xyz[:, :3], want), 'a node line does not read back as its node')
+    check(rows[4 + (3 * 9 + 2) * 9 + 5].split() == ['1000.0', '-1999.750', '-2799.25', '1800.0', '1000.0', '2000.0'],
+          f'a node line {rows[4 + (3 * 9 + 2) * 9 + 5]}')
+    itf  = [l.strip() for l in (d / 'DATA/meshfem3D_files/interfaces.dat').read_text().splitlines()
+            if l.strip().startswith('.true.')]
+    check(itf == ['.true. 2 2 -3999.75 -4000.0 7999.5 8000.0', '.true. 9 9 -4000.0 -4000.0 1000.25 1000.25'],
+          f'interfaces.dat grid lines {itf}')
+    check((d / 'DATA/meshfem3D_files/interface_1.dat').read_text().split() == ['-1000.25'] * 4,
+          'the inner interface at -1000.25 m')
 
 
 ## ---------------------------------------------------------------- runs

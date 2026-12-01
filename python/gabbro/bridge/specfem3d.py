@@ -333,7 +333,11 @@ def _coords(ax):
 
 def write_tomography(path, vp, vs, rho):
     '''
-    The tomography file of the deck from three cubes on one grid.
+    The tomography file of the deck from three cubes on one grid. The
+    origin, end and spacing of the grid and the position on every node
+    line read back as the grid's own doubles (_num): one decimal when
+    it holds every node of an axis, as every deck had, and otherwise
+    the fewest that do. vp, vs and rho are written to one decimal.
 
     Args:
         path (str)  : the file to write
@@ -352,15 +356,16 @@ def write_tomography(path, vp, vs, rho):
     lo = [float(a.min()) for a in (a_p, a_s, a_r)]
     hi = [float(a.max()) for a in (a_p, a_s, a_r)]
     X, Y = np.meshgrid(x, y)
+    fmt  = ' '.join('%%.%df' % _decimals(c, 1) for c in (x, y, z)) + ' %.1f %.1f %.1f'
     with open(path, 'w') as f:
-        f.write('%.1f %.1f %.1f %.1f %.1f %.1f\n' % (x[0], y[0], z[0], x[-1], y[-1], z[-1]))
-        f.write('%.1f %.1f %.1f\n' % (ax[0][1], ax[1][1], ax[2][1]))
+        f.write(' '.join(_num(v) for v in (x[0], y[0], z[0], x[-1], y[-1], z[-1])) + '\n')
+        f.write(' '.join(_num(a[1]) for a in ax) + '\n')
         f.write('%d %d %d\n' % (len(x), len(y), len(z)))
         f.write('%.1f %.1f %.1f %.1f %.1f %.1f\n' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
         for k, zk in enumerate(z):
             blk = np.column_stack([X.ravel(), Y.ravel(), np.full(X.size, zk),
                                    a_p[k].ravel(), a_s[k].ravel(), a_r[k].ravel()])
-            np.savetxt(f, blk, fmt='%.1f %.1f %.1f %.1f %.1f %.1f')
+            np.savetxt(f, blk, fmt=fmt)
     return {'points': int(len(x) * len(y) * len(z)), 'vp': [lo[0], hi[0]],
             'vs': [lo[1], hi[1]], 'rho': [lo[2], hi[2]]}
 
@@ -650,17 +655,19 @@ def write_interfaces(d, mesh, top):
     '''
     interfaces.dat and its surface files: the flat inner interfaces
     on a 2 by 2 grid over the block, the topography on its own grid,
-    x fastest, then the element rows per layer.
+    x fastest, then the element rows per layer. The corner and spacing
+    of each grid and the elevation of a flat interface read back as
+    given (_num); the topography is written to the centimetre.
     '''
     tz, (tx, ty) = top
     rows = ['# written by gabbro.bridge.specfem3d: interfaces bottom first',
             ' %d' % (len(mesh.interfaces) + 1)]
     for k, z in enumerate(mesh.interfaces):
         fn = 'interface_%d.dat' % (k + 1)
-        Path(d, fn).write_text('%.1f\n' % z * 4)
-        rows += [' .true. 2 2 %.1f %.1f %.1f %.1f' % (mesh.x0, mesh.y0, mesh.lx, mesh.ly), ' ' + fn]
+        Path(d, fn).write_text('%s\n' % _num(z) * 4)
+        rows += [' .true. 2 2 ' + ' '.join(_num(v) for v in (mesh.x0, mesh.y0, mesh.lx, mesh.ly)), ' ' + fn]
     np.savetxt(Path(d, 'interface_top.dat'), tz.ravel(), fmt='%.2f')
-    rows += [' .true. %d %d %.1f %.1f %.1f %.1f' % (tx[2], ty[2], tx[0], ty[0], tx[1], ty[1]),
+    rows += [' .true. %d %d ' % (tx[2], ty[2]) + ' '.join(_num(v) for v in (tx[0], ty[0], tx[1], ty[1])),
              ' interface_top.dat', '# element rows per layer, bottom first']
     rows += [' %d' % n for n in mesh.layers]
     Path(d, 'interfaces.dat').write_text('\n'.join(rows) + '\n')
