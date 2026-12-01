@@ -5850,6 +5850,33 @@ def test_srcloc_band(build, work):
           m is not None and float(m.max()) > 0, f'{p.stderr}')
 
 
+def test_srcloc_summary(build, work):
+    ## S14, the counts of srclocate's summary: 15 pairs, every one of
+    ## them one-sided; with nsub=4 the summary says that 4 are fitted of
+    ## 15 one-sided, and with no subset drawn it reads as it always did
+    xy   = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0],
+                     [2000.0, 1500.0], [500.0, 2000.0]])
+    rp   = sl_recs(work, 's14', xy)
+    sx, sy = 3000.0, 2500.0
+    im, ir = np.triu_indices(len(xy), 1)
+    tau  = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / 1000.0
+    tp, _, _ = sl_table(work, 's14', xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
+    best, cost = work / 'sl_s14_best.rsf', work / 'sl_s14_cost.rsf'
+    scan = ['dx=500', 'margin=1000', 'vmin=500', 'vmax=1500', 'nv=11']
+    p    = run(build, 'srclocate', f'recs={rp}', *scan, 'nsub=4', f'bestout={best}', tp, cost)
+    last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+    b    = read_output(best).reshape(-1) if p.returncode == 0 else None
+    check('srclocate S14 with nsub=4 the summary says 4 pairs are fitted of 15 one-sided, of 15',
+          b is not None and last.startswith('srclocate: 4 pairs fitted of 15 one-sided, of 15; best source at ')
+          and b[7] == 4.0, f'{p.stderr} {b}')
+    p    = run(build, 'srclocate', f'recs={rp}', *scan, f'bestout={best}', tp, cost)
+    last = p.stderr.strip().splitlines()[-1] if p.stderr.strip() else ''
+    b    = read_output(best).reshape(-1) if p.returncode == 0 else None
+    check('srclocate S14 [control] with no subset drawn the summary reads as before, 15 one-sided pairs of 15',
+          b is not None and last.startswith('srclocate: 15 one-sided pairs of 15; best source at (3000, 2500) m')
+          and b[7] == 15.0, f'{p.stderr} {b}')
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9445,6 +9472,7 @@ def main():
         test_srcloc_scale(build, work)
         test_srcloc_unreadable(build, work)
         test_srcloc_band(build, work)
+        test_srcloc_summary(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

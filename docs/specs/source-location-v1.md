@@ -1,6 +1,16 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 14:27 MST
+Updated 2026-12-01 14:33 MST
+
+**Changed 2026-12-01 14:33 MST, issue #137: `srclocate`'s summary says how many pairs
+are one-sided and how many of them are fitted.** When `nsub=` made the
+tool fit a subset, its last line on stderr gave the size of the subset
+as the number of one-sided pairs: "4 one-sided pairs of 15" where 15
+are one-sided and 4 are fitted. With a subset drawn the line now reads
+"4 pairs fitted of 15 one-sided, of 15", as `backproject` says "3 pairs
+of 5 that pass, of 15". With no subset drawn the line is the same to
+the byte as before, and so is every file the tool writes in either
+case (sect. 3 item 6). D13 has the case and S14 is the test.
 
 **Changed 2026-12-01 14:27 MST, issue #136: a band that holds no frequency of the
 transform is refused.** With `flo=` and `fhi=` between two frequencies
@@ -228,7 +238,9 @@ stations at one point, $d = 0$, is dropped and counted on stderr by
    those with $\mathrm{snr} \ge$ `smin=` and
    $\lvert a\rvert \ge$ `amin=`; when there are more than `nsub=`,
    `nsub=` of them are drawn without replacement by numpy's
-   `default_rng(seed)`. The velocities are `nv=` values evenly from
+   `default_rng(seed)`, and the summary on stderr gives both counts,
+   the pairs fitted and the one-sided pairs they are drawn from (D13).
+   The velocities are `nv=` values evenly from
    `vmin=` to `vmax=`. At each node, the cost is the minimum over
    $(\sigma, v)$ of $\operatorname{median}\nolimits_k \lvert \tau_k^* - \hat\tau_k\rvert$;
    the best is the first minimum in the order ($y$, $x$, $\sigma$
@@ -334,6 +346,12 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   line that names the band and write no file. The band of 1.0005 to
   1.0015 Hz with the same taper, which holds the one frequency
   $82/(N d_1)$, is measured and stacked.
+- **S14, the counts of the summary** (#137): six stations and a table
+  of 15 pairs, every one of them one-sided, with the lags of a source
+  on a grid node. With `nsub=4` the summary on stderr reads "4 pairs
+  fitted of 15 one-sided, of 15" and column 8 of `bestout=` is 4; with
+  `nsub=` at its default it reads "15 one-sided pairs of 15", as
+  before, and column 8 is 15.
 
 ## 5. Out of scope, on purpose
 
@@ -572,3 +590,13 @@ no Madagascar API, no licence text; they were read in full.
   refusal takes no tolerance and a band that holds a single frequency,
   on its flat or on a flank, is measured as before. `fhi=` at or above
   the Nyquist frequency is refused as it was.
+- **D13, the counts of `srclocate`'s summary** (#137, 2026-12-01 14:33 MST).
+  The summary printed the number of pairs after the draw of `nsub=`
+  under the name of the one-sided pairs. On the issue's table, 15
+  pairs, all one-sided, with `nsub=4`: before, "4 one-sided pairs of
+  15"; now "4 pairs fitted of 15 one-sided, of 15". The sign test's
+  line and column 8 of `bestout=` counted rightly and are not changed.
+  Where no subset is drawn the two counts are one number and the line
+  keeps its old words, so that nothing a run without a draw prints
+  moves; of the runs of S1 to S11 one draws a subset, S5's, and its
+  summary is the one line of stderr that changes.

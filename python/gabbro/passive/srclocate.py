@@ -144,7 +144,8 @@ def main(argv):
         if len(sel) == 0:
             fail(f'no one-sided pair (|asymmetry| >= {amin:g}, snr >= {smin:g}) '
                  f'among {len(tab)}: lower amin= or smin=')
-        if len(sel) > nsub:
+        nside = len(sel)
+        if nside > nsub:
             sel = np.random.default_rng(seed).choice(sel, nsub, replace=False)
         xm, ym = xy[im[sel], 0], xy[im[sel], 1]
         xr, yr = xy[ir[sel], 0], xy[ir[sel], 1]
@@ -199,7 +200,9 @@ def main(argv):
                                              rsf.Axis(1, 1.0, 0.0, None, None)],
                             dtype='float32', history=line, pack=pack) as g:
                 g.array[:] = row
-        print(f'{PROG}: {len(sel)} one-sided pairs of {len(tab)}; best source at '
+        said = (f'{nside} one-sided pairs of {len(tab)}' if len(sel) == nside else
+                f'{len(sel)} pairs fitted of {nside} one-sided, of {len(tab)}')
+        print(f'{PROG}: {said}; best source at '
               f'({gx[ix]:g}, {gy[iy]:g}) m, {bvel:g} m/s, sign {int(bsign):+d}, median '
               f'|lag residual| {best[0]:.3g} s; diffuse model {res0:.3g} s', file=sys.stderr)
         return 0
