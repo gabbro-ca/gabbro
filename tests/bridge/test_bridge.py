@@ -18,7 +18,8 @@ Each piece against closed forms or hand-built fixtures; none needs
 SPECFEM3D or MTUQ installed.
 
 - SAC files built by struct.pack alone are read, and written files
-  read back, in both byte orders; bad files are refused.
+  read back, in both byte orders; bad files are refused, and so is a
+  key that disagrees with what the writer computes from the samples.
 - geodesy against Vincenty's (1975) worked example and the symmetries
   of the transverse Mercator projection.
 - a deck from a small model and stand-in templates (data/templates,
@@ -178,6 +179,38 @@ def test_sac(tmp):
     refuses(lambda: sac.write(tmp / 'x.sac', x, delta=0.0), 'zero delta', 'positive', sac.SacError)
     refuses(lambda: sac.write(tmp / 'x.sac', x, delta=1.0, kstnm='TOOLONGNAME'),
             'long text', 'longer than', sac.SacError)
+    ## a value the writer computes, given as a key (issue #146): refused
+    ## when it disagrees with the samples, naming the key and both values
+    y = np.arange(5, dtype=np.float32)
+    for key, val, calc in (('npts', 7, '5'), ('e', 99.0, '3.0'), ('depmin', -1.0, '0.0'),
+                           ('depmax', 9.0, '4.0'), ('depmen', 0.0, '2.0')):
+        refuses(lambda key=key, val=val: sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val}),
+                f'{key}={val} against five samples from 1 s at 0.5 s',
+                f'{key}={val!r} is given and the samples give {calc}', sac.SacError)
+    ## the version and the type are the ones this module writes
+    for key, val in (('nvhdr', 5), ('iftype', 2), ('leven', 0)):
+        refuses(lambda key=key, val=val: sac.write(tmp / 'k.sac', y, delta=0.5, b=1.0, **{key: val}),
+                f'{key}={val}', f'{key}={val!r} is given', sac.SacError)
+    check(not (tmp / 'k.sac').exists(), 'a refused write left a file')
+    ## the control: the values as the writer computes them are accepted,
+    ## and the file is the one written without them
+    sac.write(tmp / 'k0.sac', y, delta=0.5, b=1.0)
+    sac.write(tmp / 'k1.sac', y, delta=0.5, b=1.0, npts=5, e=3.0, depmin=0.0, depmax=4.0,
+              depmen=2.0, nvhdr=6, iftype=1, leven=1)
+    check((tmp / 'k1.sac').read_bytes() == (tmp / 'k0.sac').read_bytes(),
+          '[control] computed values given as keys change the file')
+    ## a header as read goes back into the writer: its e, depmin, depmax
+    ## and depmen are the file's four-byte floats and agree to single
+    ## precision, in both versions
+    for name in ('w1.sac', 'w71.sac'):
+        tr  = sac.read(tmp / name)
+        hdr = dict(tr.header)
+        sac.write(tmp / 'k2.sac', tr.data, delta=hdr.pop('delta'), b=hdr.pop('b'), **hdr)
+        t2  = sac.read(tmp / 'k2.sac')
+        check(np.array_equal(t2.data, tr.data) and t2.header.keys() == tr.header.keys()
+              and all(t2.header[k] == v if isinstance(v, (int, str)) else abs(t2.header[k] - v) <= 1e-6
+                      for k, v in tr.header.items()),
+              f'{name}: a header as read does not go back into the writer: {t2.header}')
 
 
 ## ---------------------------------------------------------------- geodesy

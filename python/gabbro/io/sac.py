@@ -49,6 +49,7 @@ UNDEF_F = -12345.0                 # an unset float word
 UNDEF_I = -12345                   # an unset integer word
 UNDEF_K = '-12345'                 # an unset text field
 ITIME   = 1                        # iftype: evenly sampled time series
+EPS     = 2.0 ** -23               # the spacing of four-byte floats at 1
 
 ## the float words this module names, by word index
 FLOATS = {'delta': 0, 'depmin': 1, 'depmax': 2, 'scale': 3, 'b': 5,
@@ -168,7 +169,12 @@ def write(path, data, delta, b=0.0, little=True, **keys):
                               FLOATS, INTS and CHARS tables)
 
     Returns:
-        None. e, npts, depmin, depmax and depmen are computed.
+        None. npts, e, depmin, depmax and depmen are computed from the
+        samples and are what the file holds. One of them given as a
+        key is accepted when it agrees with the computed value (the
+        floats to single precision) and refused when it does not; so
+        are nvhdr other than 6 or 7, iftype other than 1 and leven
+        other than 1.
     '''
     x = np.ascontiguousarray(np.asarray(data, dtype=np.float32).ravel())
     if not np.isfinite(delta) or delta <= 0:
@@ -178,13 +184,31 @@ def write(path, data, delta, b=0.0, little=True, **keys):
     txt = bytearray(b' ' * NCHAR)
     for k, (o, w) in CHARS.items():
         txt[o:o + w] = UNDEF_K.ljust(w).encode('ascii')
-    vals = dict(delta=float(delta), b=float(b),
-                e=float(b) + (len(x) - 1) * float(delta), nvhdr=6,
-                npts=len(x), iftype=ITIME, leven=1, iztype=9)
-    if len(x):
-        vals.update(depmin=float(x.min()), depmax=float(x.max()),
+    ## what the samples give, and how far a given float may be from it:
+    ## the rounding of b, delta and e to four bytes, and for the mean
+    ## that of a sum of npts four-byte floats
+    n    = len(x)
+    calc = dict(npts=n, e=float(b) + (n - 1) * float(delta))
+    span = dict(e=4 * (abs(float(b)) + abs(n - 1) * float(delta)))
+    if n:
+        calc.update(depmin=float(x.min()), depmax=float(x.max()),
                     depmen=float(x.mean()))
+        amp = max(abs(calc['depmin']), abs(calc['depmax']))
+        span.update(depmin=4 * amp, depmax=4 * amp, depmen=max(4, n) * amp)
+    for k, c in calc.items():
+        if k in keys and not (int(keys[k]) == c if k == 'npts'
+                              else abs(float(keys[k]) - c) <= EPS * span[k]):
+            raise SacError(f'{k}={keys[k]!r} is given and the samples give '
+                           f'{c!r}; the writer computes {k}, so leave it out')
+    for k, ok in (('nvhdr', (6, 7)), ('iftype', (ITIME,)), ('leven', (1,))):
+        if k in keys and int(keys[k]) not in ok:
+            raise SacError(f'{k}={keys[k]!r} is given and this writer writes '
+                           f'{" or ".join(str(v) for v in ok)} only, the '
+                           f'evenly sampled time series')
+    vals = dict(delta=float(delta), b=float(b), nvhdr=6, iftype=ITIME,
+                leven=1, iztype=9)
     vals.update(keys)
+    vals.update(calc)
     for k, v in vals.items():
         if k in FLOATS:
             flt[FLOATS[k]] = float(v)
