@@ -1,6 +1,6 @@
 # The software paper, draft
 
-Updated 2026-11-30 23:06 MST
+Updated 2026-11-30 23:13 MST
 
 This directory holds a draft of the project's software paper in the
 form the Journal of Open Source Software (JOSS) asks for: `paper.md`
@@ -68,8 +68,9 @@ Every number in the paper, and where it was checked on 2026-09-26:
 - Ahmed M. Ahmed is third and Daniel R. H. O'Connell fourth (the
   maintainer, 2026-11-30 23:06 MST): the authorship rulings of that day
   extend to this paper, and `CITATION.cff` names the same four.
-  Neither ORCID is supplied yet, and O'Connell's affiliation is a
-  placeholder in the front matter.
+  O'Connell's ORCID is in (0000-0001-6189-2274, the maintainer,
+  2026-11-30 23:13 MST), and he is retired, which the front matter
+  gives as his affiliation. Ahmed's ORCID is not supplied yet.
 - `paper.bib` is the maintainer's (2026-09-26 11:57 MDT): every entry
   completed and checked against its publisher, DOI registry, standards
   body or upstream repository, `fomel2013`, `slurm` and `numpy`

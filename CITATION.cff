@@ -32,6 +32,7 @@ authors:
     affiliation: "Center for Wave Phenomena, Colorado School of Mines, Golden, Colorado, USA"
   - family-names: "O'Connell"
     given-names: Daniel R. H.
+    orcid: "https://orcid.org/0000-0001-6189-2274"
 repository-code: "https://github.com/gabbro-ca/gabbro"
 url: "https://gabbro.ca"
 license: Apache-2.0

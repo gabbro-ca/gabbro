@@ -19,19 +19,20 @@ authors:
   - name: Ahmed M. Ahmed
     affiliation: 1
   - name: Daniel R. H. O'Connell
+    orcid: 0000-0001-6189-2274
     affiliation: 3
 affiliations:
   - name: Center for Wave Phenomena, Colorado School of Mines
     index: 1
   - name: Colorado School of Mines
     index: 2
-  - name: "AFFILIATION: to be supplied by the maintainers"
+  - name: Retired
     index: 3
 date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-11-30 23:06 MST. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-11-30 23:13 MST. A draft for the maintainers; see README.md. -->
 
 # Summary
 

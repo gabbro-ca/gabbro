@@ -1,7 +1,7 @@
 # Authorship offers: the running list
 
 **Status: live document.** Created 2026-09-14 at the maintainer's
-direction. **Updated 2026-11-30 23:05 MST.** This is the record of every authorship offer the
+direction. **Updated 2026-11-30 23:13 MST.** This is the record of every authorship offer the
 Seismica software report owes, what each offer hinges on, and
 where it stands. Update the status column here as offers are
 sent and answered; the audit
@@ -36,26 +36,27 @@ Full reasoning in the audit; the operative points:
 ## Offers owed
 
 *Ruled by the maintainer on 2026-11-30, the day before the first
-public release (12:11 MST, and for O'Connell 23:05 MST), and the
-table's status column says so row by row. Ahmed M. Ahmed, who accepted
-on 2026-09-25, is the third author, after the two maintainers. Daniel
+public release (from 12:11 MST to 23:13 MST), and the table's
+status column says so row by row. Ahmed M. Ahmed, who accepted on
+2026-09-25, is the third author, after the two maintainers. Daniel
 R. H. O'Connell, whose HVSR code the HVSR tool was built from, was
 offered authorship and accepted on 2026-11-30, and is the fourth.
-Young and Pandey are acknowledged in the paper and made no offer. No
-one else is made an offer now, since the work their rows hinge on is
-not done; each of those four is taken up again when its tool is
-written. No offer is owed and not sent.*
+Pandey is acknowledged in the paper, for the interferometry work of
+his thesis, and made no offer. No one else is made an offer now, since
+the work their rows hinge on is not done: Young, Pels, Davis, Oren and
+Powell, each taken up again when its tool is written. No offer is owed
+and not sent.*
 
 | person | what we hold | hinges on (tools) | hinges on (publications) | phase | status |
 |---|---|---|---|---|---|
 | Daniel O'Connell (Harvard, MIT, LANL per the Zenodo record) | the `hvsr/` port was written with his IDL workflow in hand; the only real `Provenance: derived from` in the tree | the HVSR tool (one core, two backends), `third_party/hvsr/MANIFEST.toml` | O'Connell (2026), Zenodo, doi:10.5281/zenodo.19929263, CC-BY-4.0; O'Connell and Girard (2026), *Seismica* 5(2), doi:10.26443/seismica.v5i2.3013, **published 2026-09-10** (was "submitted"; updated 2026-09-25 10:38 MDT) | 7 | **OFFERED AND ACCEPTED 2026-11-30.** Fourth author, after Ahmed M. Ahmed (ruled 2026-11-30; he gave the maintainer his word that day) |
-| Cullen Young | `cullenyoung/`, five plane-wave encoding programs, read 2026-09-14 | the phase 11 encode and inject pair (plane-wave source/receiver encoding) | CWP-990 (MSc thesis, 2022); CWP-1036; *Energy & Fuels* (2022) | 11 | **acknowledged, no offer** (ruled 2026-11-30, see the log) |
-| Adesh Pandey | `adesh/`, his directory in the tree (barred, never opened) | the phase 7 dispersion transforms and pickers on the OBN routes | CWP PhD thesis (number to pin); Pandey and others (2025), *GJI* 242(3) ggaf271; Pandey and others (2025), *GJI* 243(2) ggaf351 | 7 | **acknowledged, no offer** (ruled 2026-11-30, see the log) |
+| Cullen Young | `cullenyoung/`, five plane-wave encoding programs, read 2026-09-14 | the phase 11 encode and inject pair (plane-wave source/receiver encoding) | CWP-990 (MSc thesis, 2022); CWP-1036; *Energy & Fuels* (2022) | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
+| Adesh Pandey | `adesh/`, his directory in the tree (barred, never opened) | the phase 7 dispersion transforms and pickers on the OBN routes | PhD thesis, CWP-1056 (its copyright page prints 2025; posted by CWP in April 2026); Pandey and others (2025), *GJI* 242(3) ggaf271; Pandey and others (2025), *GJI* 243(2) ggaf351 | 7 | **acknowledged, no offer** (ruled 2026-11-30, see the log) |
 | Madeleine Pels | `MadeleineP/`, her directory in the tree (barred, never opened) | phase 11 ETRI and modal separation | Pels, Shragge and Girard (2026), *Geophysics* 91(4), KS99-KS115 | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
 | Daniel Davis | `daniel/` and `ifdgfield/`, his I-FDG implementation in the tree | the I-FDG suite, deferred while in active development (ruling 2026-09-14) | Davis, Shragge, de Ridder, Girard and Pandey (2026), *GJI* 245(3), ggag146 | later (was 7) | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
 | Can Oren | ETRI code in `adesh/ETRI/` and `cwp_gpu/` (barred at any price, the tree's one verdict C) | the phase 11 ETRI reimplementation from the literature | Shragge, Girard, Oren and Krahenbuhl (2024), *Geophysics* 89(4), KS119-KS128, doi:10.1190/geo2023-0569.1 | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
 | Cameron Powell | `cameron/`, viscoelastic and elastic FD work (flagged, unread) | phase 11 viscoelastic modeling and its Double Absorbing Boundary (DAB) | Powell (2017), M.Phil. thesis (Master of Physics), School of Physics, The University of Western Australia, 82 pp., supervised by Shragge | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written); citation pinned 2026-09-15; Shragge supervised, so the offer can route through him |
-| Ahmed Ahmed | `m8r_specfem2d/`, his SPECFEM2D bridge, landed 2026-09-21 and **read** 2026-09-24 with his consent; the only upstream code in the tree we have actually opened | the phase 12 SPECFEM bridge; `rsf_io.py` also stands as the independent check on `docs/specs/rsf-v1.md` | to pin, none supplied yet | 12 (was 11) | **OFFERED AND ACCEPTED 2026-09-25.** The first offer of the eight to be both sent and answered. His relicensing consent was already given separately: Apache-2.0, in person, 2026-09-24. **Third author**, after the two maintainers (ruled 2026-11-30) |
+| Ahmed Ahmed | `m8r_specfem2d/`, his SPECFEM2D bridge, landed 2026-09-21 and **read** 2026-09-24 with his consent; the only upstream code in the tree we have actually opened | the phase 12 SPECFEM bridge; `rsf_io.py` also stands as the independent check on `docs/specs/rsf-v1.md` | Ahmed, Tsvankin and Liu (2026), *The Leading Edge* 45(9), 689 to 702, "Time-lapse seismic monitoring of elastic reservoir parameters and saturation using multitask and transfer learning" (supplied by the maintainer 2026-11-30; not yet checked against the publisher, the DOI to pin, and whether it used the bridge to confirm with its author) | 12 (was 11) | **OFFERED AND ACCEPTED 2026-09-25.** The first offer of the eight to be both sent and answered. His relicensing consent was already given separately: Apache-2.0, in person, 2026-09-24. **Third author**, after the two maintainers (ruled 2026-11-30) |
 
 ## Conditional
 
@@ -119,3 +120,12 @@ The maintainer's own work (Girard 2019; Girard and Shragge
   acknowledgment the entry before this one gave him. Young and Pandey
   stay acknowledged; Pandey for the interferometry work of his thesis,
   which the paper cites.
+- 2026-11-30 23:13 MST: **Cullen Young is moved from acknowledged to no offer
+  yet** (the maintainer's ruling). His work was conical-wave imaging
+  for DAS VSP, and the plane-wave encoding programs of his directory;
+  no tool of the release does either, and the encode and inject pair
+  his row hinges on is phase 11 and not written. He joins Pels, Davis,
+  Oren and Powell, taken up again when the tool is written. Also
+  supplied by the maintainer the same evening: O'Connell's ORCID
+  (0000-0001-6189-2274; he is retired), the number of Pandey's
+  thesis (CWP-1056), and a first publication for Ahmed's row.
