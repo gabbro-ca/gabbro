@@ -1,6 +1,6 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 12:47 MST
+Updated 2026-11-30 22:59 MST
 
 **Changed 2026-11-30 12:47 MST, issue #95: the accuracy near the
 ground surface with the defaults is stated as a limit.** With the
@@ -830,7 +830,12 @@ Kilauea reports. Each can follow as an option of these tools.
   and exact picks, of 150 events 10 to 250 m from those columns 17 are
   marked converged more than 100 m from where they are, 406.6 m at
   most, where all 150 events 700 m or more from them are found within
-  0.01 m; with noise of 10 ms on P and 20 ms on S, 19 against 2. The
+  0.01 m; with noise of 10 ms on P and 20 ms on S, 19 against 2. It is
+  the start that decides (added 2026-11-30 22:59 MST): every one of the
+  17 started on the first column with ground or within `h=` of it, as
+  47 of the 150 did, 31 of them ending more than 1 m off; of the 103
+  that started further away none ended more than 10 m off, and the 6
+  over 1 m had the event itself within 50 m of that column. The
   numbers are the same before the change and after it: no step of that
   trial ended over a column with no ground. Neither rule of this item
   helps there; an event wants a model around it. `ddreloc` is not
