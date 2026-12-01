@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `19e0903` (2026-11-30) rayleigh: solver=fe (the fundamental by finite elements, ferayleigh.py) and kernelout= (variational or forward-difference kernels), the two sides of the F1 kernel check (spec sect. 3, K7, K8)
 - `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
 - `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
 - `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it
