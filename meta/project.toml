@@ -19,7 +19,7 @@ c_library  = "libgb"
 [brand]
 # the only place the theme is stated. changing these three lines rebrands
 # the entire site, readme, and docs. nothing else references them.
-tagline  = "Unlocking the signals in large seismic datasets."
+tagline  = "Unlocking the signals in large continuous seismic datasets."
 subtitle = "Reproducible multidimensional data analysis. RSF-compatible."
 hero     = "docs/theme/hero.svg"      # swap this file, swap the theme
 hero_alt = "A synthetic seismic gather: six dipping reflectors drawn as variable-area wiggle traces."
