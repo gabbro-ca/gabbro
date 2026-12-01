@@ -226,7 +226,7 @@ def main(argv):
                   f'with |asymmetry| >= 0.5, median apparent velocity '
                   f'{np.median(tab[:, 5]):.0f} m/s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

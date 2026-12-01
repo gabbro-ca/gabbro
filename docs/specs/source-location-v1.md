@@ -1,6 +1,17 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 02:07 MST
+Updated 2026-12-01 14:24 MST
+
+**Changed 2026-12-01 14:24 MST, issue #128: a file that cannot be read or written is
+refused in one line.** A volume, a `recs=` or a table that does not
+exist, a folder given as a file, and an output whose folder cannot be
+made each ended in a python traceback of 17 to 20 lines, since the
+three tools caught their own refusals and not the system's. They now
+say it as they say every other refusal, the tool's name and the
+system's own sentence, which names the file, with exit status 1, as
+`hypoloc` and `ddreloc` do since #86. `srclocate` given `-` as its
+table says what it says of a table that is not named. Nothing a
+readable file gives moves. D11 has the cases and S12 is the test.
 
 **Changed 2026-12-01 01:56 MST, issue #134: `backproject` drops a pair of
 stations at one point and counts it.** The lag a point source gives
@@ -293,6 +304,12 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   and its maps are those of `dmin=1` to the bit; with every station at
   one point it stops, saying on stderr that the 28 pairs are dropped
   and that there is no pair to stack.
+- **S12, a file that cannot be read or written** (#128): for each of
+  the three tools a volume, a table or a `recs=` that does not exist,
+  for `srclocate` a folder as `recs=` and `-` as its table, and for
+  `pairasym` an output under a plain file: one line on stderr, in the
+  tool's name, that names the file, an exit status that is not zero,
+  and no traceback. The same calls with their files in place run.
 
 ## 5. Out of scope, on purpose
 
@@ -501,3 +518,16 @@ no Madagascar API, no licence text; they were read in full.
   bit. That is gone with the pair. Where no two stations are at one
   point nothing changes: every output of S1 to S10 and of the
   manuals' examples is the same to the bit.
+- **D11, a file that cannot be read or written** (#128, 2026-12-01 14:24 MST).
+  The tools raise their own error for what they refuse and caught
+  that one alone; the reader and the writer raise the system's error
+  for a file that is not there, a folder in a file's place, or a
+  folder that cannot be made, and it reached the user as a traceback.
+  Both are now caught and printed in one line in the tool's name, the
+  system's sentence naming the file, with exit status 1. On the nine
+  cases of the issue's script: before, nine tracebacks; now nine
+  lines such as "pairasym: [Errno 2] No such file or directory:
+  'absent.rsf'". `srclocate` reads its table whole from a named file,
+  and `-` in its place is refused with the line a missing table gets,
+  "one pairasym table, named: the input is read whole". No file that
+  was read or written before is treated otherwise.

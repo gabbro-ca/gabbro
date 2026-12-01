@@ -5756,6 +5756,59 @@ def test_srcloc_scale(build, work):
           int(one.sum()) >= 8 and bool(np.all(tab[-100][one, 3] == tab[0][one, 3])), f'{tab[0][:, 3]}')
 
 
+def test_srcloc_unreadable(build, work):
+    ## S12, a file that cannot be read or written: one line in the tool's
+    ## name that names the file, a status that is not zero, and no python
+    ## traceback; the same calls with the files in place run
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = np.array([[0.0, 0.0], [4000.0, 500.0], [1000.0, 3500.0], [3500.0, 4000.0]])
+    rp   = sl_recs(work, 's12', xy)
+    sx, sy = 3000.0, 2500.0
+    n    = len(xy)
+    rng  = np.random.default_rng(12)
+    vol  = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[r, 0], sy - xy[r, 1])) / 1000.0
+            w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+            vol[m, r] = w
+            vol[r, m] = w[::-1]
+    vp   = sl_volume(work, 's12', vol, o1, dt)
+    im, ir = np.triu_indices(n, 1)
+    tau  = (np.hypot(sx - xy[im, 0], sy - xy[im, 1]) - np.hypot(sx - xy[ir, 0], sy - xy[ir, 1])) / 1000.0
+    tp, _, _ = sl_table(work, 's12', xy, tau, 0.9 * np.where(tau >= 0, 1.0, -1.0))
+    gone  = work / 'sl_s12_absent.rsf'
+    adir  = work / 'sl_s12_dir'
+    adir.mkdir()
+    plain = work / 'sl_s12_plain'
+    plain.write_text('not a folder\n')
+    out   = work / 'sl_s12_out.rsf'
+    pa    = ['flo=1', 'fhi=4', 'vlo=300', 'vhi=5000']
+    bp    = ['flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=500', 'margin=500']
+    sl    = ['dx=500', 'margin=500', 'vmin=500', 'vmax=1500']
+    for tag, tool, args, name in (
+            ('the volume does not exist', 'pairasym',    [f'recs={rp}', *pa, gone, out],           gone.name),
+            ('recs= does not exist',      'pairasym',    [f'recs={gone}', *pa, vp, out],           gone.name),
+            ('the volume does not exist', 'backproject', [f'recs={rp}', *bp, gone, out],           gone.name),
+            ('recs= does not exist',      'backproject', [f'recs={gone}', *bp, vp, out],           gone.name),
+            ('the table does not exist',  'srclocate',   [f'recs={rp}', *sl, gone, out],           gone.name),
+            ('recs= does not exist',      'srclocate',   [f'recs={gone}', *sl, tp, out],           gone.name),
+            ('recs= is a folder',         'srclocate',   [f'recs={adir}', *sl, tp, out],           adir.name),
+            ('the table is given as -',   'srclocate',   [f'recs={rp}', *sl, '-', out],            'named'),
+            ('out= is under a plain file', 'pairasym',   [f'recs={rp}', *pa, vp, plain / 't.rsf'], plain.name)):
+        p    = run(build, tool, *args)
+        said = p.stderr.strip().splitlines()
+        check(f'{tool} S12 {tag}: one line in the tool\'s name that names it, and no traceback',
+              p.returncode != 0 and len(said) == 1 and said[0].startswith(f'{tool}: ')
+              and name in said[0] and 'Traceback' not in p.stderr, p.stderr[-400:])
+    for tool, args in (('pairasym', [f'recs={rp}', *pa, vp, out]),
+                       ('backproject', [f'recs={rp}', *bp, vp, out]),
+                       ('srclocate', [f'recs={rp}', *sl, tp, out])):
+        p = run(build, tool, *args)
+        check(f'{tool} S12 [control] the same call with its files in place runs',
+              p.returncode == 0, p.stderr[-400:])
+
+
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
 ## docs/specs/earthquake-location-v1.md sect. 6, L1 to L6: travel times
 ## against the exact times of a constant and a linear-gradient medium
@@ -9349,6 +9402,7 @@ def main():
         test_srclocate(build, work)
         test_backproject(build, work)
         test_srcloc_scale(build, work)
+        test_srcloc_unreadable(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

@@ -264,7 +264,7 @@ def main(argv):
                   f'map is {peaks[b, 0]:g} m/s, sign {int(peaks[b, 1]):+d}, peak at '
                   f'({peaks[b, 2]:g}, {peaks[b, 3]:g}) m', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 

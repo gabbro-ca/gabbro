@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -100,7 +101,7 @@ def main(argv):
         out   = opt.get('out', opt.get('output'))
         if out is None and len(files) > 1:
             out = files.pop()
-        if len(files) != 1:
+        if len(files) != 1 or files[0] == '-':
             fail('one pairasym table, named: the input is read whole')
         if 'recs' not in opt:
             fail('recs= must be given')
@@ -202,7 +203,7 @@ def main(argv):
               f'({gx[ix]:g}, {gy[iy]:g}) m, {bvel:g} m/s, sign {int(bsign):+d}, median '
               f'|lag residual| {best[0]:.3g} s; diffuse model {res0:.3g} s', file=sys.stderr)
         return 0
-    except rsf.RsfError as e:
+    except (OSError, rsf.RsfError) as e:
         print(f'{PROG}: {e}', file=sys.stderr)
         return 1
 
