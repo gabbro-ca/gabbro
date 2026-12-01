@@ -353,6 +353,17 @@ check "a binary that cannot be created is a refusal" "1" \
     "$("$GB"spike n1=5 binary=beside "$WORK/nobin.rsf" >/dev/null 2>&1; echo $?)"
 check "and its header is removed" "absent" \
     "$(test -e "$WORK/nobin.rsf" && echo present || echo absent)"
+# a name put writes is a header key: one holding a newline, a blank or
+# a quote would write a line that binds something else (a key of
+# "x<newline>n2" with the value 9 wrote n2=9 into the header). refused
+# before anything is written.
+KEYNL=$(printf 'x\nn2')
+refuses "put refuses a key holding a newline" "put: a parameter name is letters" "$WORK/a.rsf" put "--$KEYNL=9"
+refuses "put refuses a key holding a blank" "put: a parameter name is letters" "$WORK/a.rsf" put "--foo n2=7"
+refuses "put refuses a key holding a quote" "put: a parameter name is letters" "$WORK/a.rsf" put '--a"b=c'
+refuses "put refuses a key starting with a digit" "put: a parameter name is letters" "$WORK/a.rsf" put '--1x=c'
+check "put still writes a key that is one" 'note="kept"' \
+    "$("$GB"put --note=kept pack=y < "$WORK/a.rsf" | grep -a '^note=')"
 # the python side never imports from the working directory: a gabbro/
 # or a numpy.py lying in a data directory was imported and run by any
 # flow verb or python-backed tool used there (outside review

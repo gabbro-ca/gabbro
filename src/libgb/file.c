@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -434,6 +434,14 @@ static int put_guard(const gb_file *f, const char *key, gb_error *err)
     if (f->flushed)
         return gb_error_set(err, GB_E_USAGE,
                             "header already written; key '%s' is frozen", key);
+    /* a key the reader would not bind as that one key is never
+     * written: with a newline, a blank or a quote in it the line
+     * binds something else (gb_hdr_key_ok). */
+    if (!gb_hdr_key_ok(key))
+        return gb_error_set(err, GB_E_USAGE, "not a header key: a key is "
+                            "letters, digits and underscores, not opening "
+                            "with a digit, under %d characters",
+                            GB_HDR_KEY_MAX);
     return 0;
 }
 

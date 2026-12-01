@@ -1,6 +1,6 @@
 # RSF v1 (specification, in progress)
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-12-01 11:40 MST
 
 **Status:** draft. Two empirical passes complete against a 54-file
 corpus and a generated corner-case corpus (2026-07-10), plus a
@@ -287,7 +287,13 @@ stands. gabbro's rule follows from that.
   other value is written exactly as it is, in double quotes, and so
   reads the same in both readers. The quoter escapes a `"`, and a
   backslash before a backslash, a `"` or the closing quote; for the
-  values a tool takes, it escapes nothing.
+  values a tool takes, it escapes nothing. A writer refuses a key
+  that is not one under the grammar above (`gb_hdr_key_ok`, and the
+  python writer's own test), before anything is written: a letter or
+  an underscore, then letters, digits and underscores, under 256
+  characters. With a newline, a blank, a quote or an equals sign in
+  it, the line written would bind something else, another axis's
+  `n` among them.
 - **Reading.** Inside a quoted value, `\"` (or `\'` inside a
   single-quoted value) denotes the quote character, and `\\` one
   backslash; any other backslash is literal and both characters are

@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -366,6 +366,42 @@ def quotes_and_one_line(build, work):
     check('an escaped quote from an older file reads and carries',
           rc == 0 and rsf.open(work / 'q_carried.rsf').axes[0].label ==
           '5" casing', err.strip())
+
+
+## ---- a key is a key, and a binary is never written through a link -------
+
+def keys_are_keys(build, work):
+    '''a key the reader would not bind as that one key is refused by
+    both writers before anything is written (outside review
+    2026-12-01): with a newline, a blank, a quote or a leading digit
+    in it the line binds something else, and put given the name
+    "x<newline>n2" with the value 9 wrote n2=9 into the header.'''
+    here = work / 'guards'
+    here.mkdir(exist_ok=True)
+    src = here / 'k_src.rsf'
+    with rsf.create(src, axes=[4], pack=True) as w:
+        w.array[:] = 0
+    for bad in ('x\nn2', 'foo n2', 'a"b', '1x'):
+        out = here / 'k_put.rsf'
+        rc, _o, err = run(build, 'put', f'--{bad}=9', '-i', str(src),
+                          '-o', str(out), 'pack=y')
+        check(f'put refuses the name {bad!r}, writing nothing',
+              rc != 0 and 'parameter name' in err and not out.exists(),
+              err.strip())
+        py = here / 'k_py.rsf'
+        try:
+            rsf.create(py, axes=[4], keys={bad: 9}, pack=True)
+            refused = False
+        except rsf.RsfError:
+            refused = True
+        check(f'python refuses the key {bad!r}, writing nothing',
+              refused and not py.exists())
+    out = here / 'k_kept.rsf'
+    rc, _o, err = run(build, 'put', '--note=kept', '-i', str(src),
+                      '-o', str(out), 'pack=y')
+    text = out.read_bytes().split(rsf.SEPARATOR)[0].decode() if rc == 0 else ''
+    check('put still writes a name that is a key',
+          rc == 0 and 'note="kept"' in text, err.strip() or text)
 
 
 ## ---- neither writes an exponent -----------------------------------------
@@ -811,6 +847,8 @@ def main():
     python_writes_c_reads(args.build, work)
     print('== quotes, backslashes and one line ==')
     quotes_and_one_line(args.build, work)
+    print('== a key is a key, and no binary through a link ==')
+    keys_are_keys(args.build, work)
     print('== neither writes an exponent ==')
     no_exponent_written(args.build, work)
     ## the synthetic corpus rides along so that the edge cases live in

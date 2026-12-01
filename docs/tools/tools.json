@@ -3127,7 +3127,7 @@
    "name": "put",
    "binary": "gbput",
    "summary": "Set header keys, leaving the binary alone.",
-   "description": "  key=value     any header key; numbers stay numbers and\n                anything else is written as a string\n\nThe binary passes through untouched, so put can reshape\nand relabel but never resize: the n1..n9 that come out\nmust multiply to the element count that went in. The keys\nthat describe the binary itself (in, esize, data_format)\nare refused; dd changes those, and a d<k> or o<k> that is not\na number is refused too. The binary streams block by block;\nnothing is held whole.\n",
+   "description": "  key=value     any header key; numbers stay numbers and\n                anything else is written as a string. a key is\n                letters, digits and underscores, not starting\n                with a digit; any other name is refused\n\nThe binary passes through untouched, so put can reshape\nand relabel but never resize: the n1..n9 that come out\nmust multiply to the element count that went in. The keys\nthat describe the binary itself (in, esize, data_format)\nare refused; dd changes those, and a d<k> or o<k> that is not\na number is refused too. The binary streams block by block;\nnothing is held whole.\n",
    "params": [],
    "page": "put.md"
   },
