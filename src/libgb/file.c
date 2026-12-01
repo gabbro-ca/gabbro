@@ -59,6 +59,9 @@ struct gb_file {
     char     *hdr_path;         /* write: the header file, or null  */
     char     *bin_path;         /* binary path, null when inline    */
     int       hdr_made;         /* write: this handle made the file */
+    int64_t   hdr_keep;         /* write: bytes of a redirected stdout that
+                                 * are not this run's and a discard keeps;
+                                 * -1 none, -2 not to be cut back at all */
     int       bin_made;         /* write: this handle made the binary */
     char     *mirror_root;      /* write: the resolved GB_DATAPATH, or null */
     char     *in_val;           /* what the in= key will record      */
@@ -548,8 +551,9 @@ static gb_file *alloc_handle(gb_error *err)
         return NULL;
     }
     gb_dict_init(&f->dict);
-    f->fmt     = GB_NATIVE_FLOAT;
-    f->bin_off = 0;
+    f->fmt      = GB_NATIVE_FLOAT;
+    f->bin_off  = 0;
+    f->hdr_keep = -1;
     return f;
 }
 
@@ -1447,6 +1451,27 @@ static void prune_mirror(const char *bin_path, const char *root)
     free(p);
 }
 
+/* a redirected stdout that was opened to append (`>>`), or that
+ * already holds bytes when the tool first looks, is the user's file
+ * and not this run's: `>` emptied the file for this run, `>>` did
+ * not. it is never removed, and a discard cuts it back to the length
+ * it had, so a failed run leaves it exactly as it was. where this
+ * run's bytes do not go to its end (a descriptor opened over old
+ * bytes without append) there is no length to cut back to, and a
+ * discard leaves it as it stands. */
+static void keep_theirs(gb_file *f, int fd)
+{
+    struct stat st;
+    int         fl  = fcntl(fd, F_GETFL);
+    int         app = fl != -1 && (fl & O_APPEND) != 0;
+
+    if (fstat(fd, &st) != 0) return;
+    if (!app && st.st_size == 0) return;
+    f->hdr_made = 0;
+    f->hdr_keep = (app || lseek(fd, 0, SEEK_CUR) == st.st_size)
+                      ? (int64_t)st.st_size : -2;
+}
+
 gb_file *gb_open_write(const char *path, gb_error *err)
 {
     gb_file    *f;
@@ -1490,6 +1515,7 @@ gb_file *gb_open_write(const char *path, gb_error *err)
                 return NULL;
             }
             f->hdr_made = 1;
+            keep_theirs(f, fileno(stdout));
             if (g_layout != GB_LAYOUT_PACKED) {
                 if (plan_binary(f, redir, err) != 0) {
                     free_handle(f);
@@ -1559,15 +1585,28 @@ gb_file *gb_open_write(const char *path, gb_error *err)
  * unlinked, and where it cannot be (a directory that allows no unlink)
  * its bytes go instead; a file that was there before the open is
  * emptied and keeps its name, since the handle never deletes what it
- * did not create. a redirected stdout counts as made: the shell
- * emptied it for this run. a binary the handle never opened is left
- * alone. */
-static void remove_output(FILE *fp, const char *path, int made)
+ * did not create. a redirected stdout counts as made when the shell
+ * emptied it for this run (`>`); one that held bytes of its own, or
+ * was opened to append (`>>`), is cut back to those bytes (keep, from
+ * keep_theirs) and nothing else is done to it. a binary the handle
+ * never opened is left alone. */
+static void remove_output(FILE *fp, const char *path, int made,
+                          int64_t keep)
 {
     struct stat st;
 
     if (path == NULL) return;
     if (fp != NULL) fflush(fp);
+    if (keep != -1) {
+        /* a cut that fails leaves this run's bytes after the user's;
+         * nothing more can be done from here. */
+        if (keep >= 0 && fp != NULL) {
+            int rc = ftruncate(fileno(fp), (off_t)keep);
+
+            (void)rc;
+        }
+        return;
+    }
     /* only a file the name holds is removed: a named pipe or a device
      * given as the output (out=/dev/null) is not the tool's, and
      * unlinking it, as root, removes the node itself. */
@@ -1581,9 +1620,9 @@ void gb_discard(gb_file *f)
 {
     if (f == NULL || !f->writing || f->discarded) return;
     f->discarded = 1;
-    remove_output(f->hdr_fp, f->hdr_path, f->hdr_made);
+    remove_output(f->hdr_fp, f->hdr_path, f->hdr_made, f->hdr_keep);
     if (f->bin_path != NULL) {
-        remove_output(f->bin_fp, f->bin_path, f->bin_made);
+        remove_output(f->bin_fp, f->bin_path, f->bin_made, -1);
         prune_mirror(f->bin_path, f->mirror_root);
     }
 }

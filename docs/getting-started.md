@@ -461,5 +461,8 @@ tool starts, and the tool, holding only the open stream, cannot remove
 it, so a refusal leaves an empty `spikes.rsf`. Naming the output
 instead (`gbspike n1=10 spikes.rsf` or `out=spikes.rsf`) leaves
 nothing; after a redirect, trust the exit status, not the file's
-presence. If a tool says "run dd
+presence. A redirect that appends (`>> notes.txt`), or one an earlier
+command already wrote to, names a file that is not the tool's: a
+refusal cuts it back to what it held before the tool wrote, and
+never removes it. If a tool says "run dd
 first", it wants float data: `gbdd type=float < in.rsf | ...`.

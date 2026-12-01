@@ -373,6 +373,19 @@ ln -s "$WORK/lnk_else" "$LNKDIR/lnk_sub"
 check "a link in place of a directory of the mirror is refused" "1 1 0" \
     "$("$GB"spike n1=4 out="$WORK/lnk_sub/u.rsf" >/dev/null 2>"$WORK/lnk.err"; echo $?) $(grep -c 'under GB_DATAPATH is a symbolic link' "$WORK/lnk.err") $(ls "$WORK/lnk_else" | wc -l | tr -d ' ')"
 rm -f "$LNKDIR/lnk_t.rsf@" "$LNKDIR/lnk_sub"
+# `>>` onto a file that holds something: the file is the user's and
+# not the run's, so a run that fails cuts it back to what it held and
+# never removes it (it was unlinked: `echo precious > keep.txt; ... |
+# put >> keep.txt` lost keep.txt). the same for a line an earlier
+# command of the same redirect wrote. `>` onto a name of the run's own
+# still leaves nothing, as checked above.
+printf 'precious\n' > "$WORK/app_keep.txt"
+check "a failed run appending to a file leaves it exactly as it was" "1 precious 9" \
+    "$(cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y >> "$WORK/app_keep.txt" 2>/dev/null; echo $?) $(cat "$WORK/app_keep.txt") $(wc -c < "$WORK/app_keep.txt" | tr -d ' ')"
+check "a failed run keeps what an earlier command of the redirect wrote" "earlier 8" \
+    "$( (echo earlier; cat "$WORK/trunc_half.rsf" | "$GB"add - pack=y) > "$WORK/app_sub.txt" 2>/dev/null; cat "$WORK/app_sub.txt") $(wc -c < "$WORK/app_sub.txt" | tr -d ' ')"
+check "a run that succeeds appends, as the shell asked" "precious" \
+    "$("$GB"add pack=y < "$WORK/trunc_full.rsf" >> "$WORK/app_keep.txt" 2>/dev/null; head -n 1 "$WORK/app_keep.txt")"
 # a name put writes is a header key: one holding a newline, a blank or
 # a quote would write a line that binds something else (a key of
 # "x<newline>n2" with the value 9 wrote n2=9 into the header). refused
