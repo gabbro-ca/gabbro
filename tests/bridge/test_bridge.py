@@ -37,7 +37,8 @@ SPECFEM3D or MTUQ installed.
 - a run through stand-in programs, the full plumbing.
 - the MTUQ bridge: the SAC layout read back, a stand-in driver run
   through its stages, its posterior imported; refine output that
-  breaks the driver contract refused.
+  breaks the driver contract refused; samples that cannot be placed
+  or weighted dropped and counted.
 
 Two optional legs run when their environment is set and say so when
 it is not: SPECFEM_BIN (a real run on a small homogeneous block) and
@@ -688,6 +689,45 @@ def test_mtuq(tmp, gf):
     k3 = refine('three', d95, g3, d3, l3)()
     check(k3['nsamples'] == 3 and k3['delta_lo'] == -10 and k3['delta_hi'] == 10,
           f'[control] three samples within the contract {k3}')
+    ## a sample that cannot be placed or weighted is dropped and counted,
+    ## and the cells still sum to one (issue #145): each case drops its
+    ## middle sample and leaves the two of the pair
+    nan, inf = float('nan'), float('inf')
+
+    def lune(name):
+        f = rsf.open(tmp / f'lune_{name}.rsf')
+        with f:
+            return np.array(f.array, dtype=np.float64)
+
+    check(keys.get('nsamples') == 1000 and keys.get('ndropped') == 0, f'the stand-in run drops none {keys}')
+    check(k3.get('ndropped') == 0, f'[control] three samples on the lune drop none {k3}')
+    refine('pair', d95, [0.0, -5.0], [10.0, 30.0], [0.0, -2.0])()
+    for name, g, dl, lw in (('nanw', g3, d3, [0.0, nan, -2.0]), ('infw', g3, d3, [0.0, inf, -2.0]),
+                            ('nang', [0.0, nan, -5.0], d3, l3), ('offg', [0.0, 45.0, -5.0], d3, l3),
+                            ('nand', g3, [10.0, nan, 30.0], l3), ('offd', g3, [10.0, -95.0, 30.0], l3)):
+        said = []
+        k = refine(name, d95, g, dl, lw, log=said.append)()
+        h = lune(name)
+        check(abs(h.sum() - 1.0) < 1e-6, f'{name}: the cells sum to {h.sum()}')
+        check(k.get('nsamples') == 2 and k.get('ndropped') == 1, f'{name}: kept and dropped {k}')
+        check(np.array_equal(h, lune('pair')), f'{name}: not the histogram of the two samples kept')
+        ## the count is said once, where notes go
+        check(len(said) == 1 and '1 of 3 samples dropped' in said[0], f'{name}: said {said}')
+    ## a weight of zero (a logw of -inf) is a sample: kept, and it adds nothing
+    k = refine('zerow', d95, g3, d3, [0.0, -inf, -2.0])()
+    check(k.get('nsamples') == 3 and k.get('ndropped') == 0 and np.array_equal(lune('zerow'), lune('pair')),
+          f'a weight of zero {k}')
+    ## the edge of the lune is on it
+    k = refine('edge', d95, [30.0, -30.0, 0.0], [90.0, -90.0, 0.0], l3)()
+    check(k.get('ndropped') == 0 and abs(lune('edge').sum() - 1.0) < 1e-6, f'the edge of the lune {k}')
+    refuses(refine('allzero', d95, g3, d3, [-inf] * 3), 'every weight zero', 'weight above zero', E)
+    refuses(refine('alloff', d95, [45.0, nan, -50.0], d3, l3), 'every sample dropped',
+            'weight above zero', E)
+    ## the control: nothing is said when nothing is dropped
+    said = []
+    refine('three', d95, g3, d3, l3, log=said.append)()
+    refine('zerow', d95, g3, d3, [0.0, -inf, -2.0], log=said.append)()
+    check(not said, f'[control] said of samples all kept: {said}')
     (home / 'm1_refine.py').write_text('raise SystemExit(4)\n')
     refuses(lambda: drv.run(tmp / 'run.json', 'refine', tmp / 'logs' / 'r2.txt', nice=0),
             'failing stage', 'stage refine failed (exit 4)', E)

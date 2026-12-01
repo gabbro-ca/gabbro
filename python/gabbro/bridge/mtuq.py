@@ -56,6 +56,7 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -71,6 +72,10 @@ STAGES = {'scan': ('scan_script', ['--stage', 'scan']),
 
 class MtuqError(ValueError):
     '''an environment, a run par or an output this bridge refuses.'''
+
+
+def _stderr(msg):
+    print(f'[mtuq] {msg}', file=sys.stderr)
 
 
 def _keys(f):
@@ -275,17 +280,25 @@ class Driver:
 
 ## ---------------------------------------------------------------- posterior
 
-def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
+def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180, log=_stderr):
     '''
     The refine stage's posterior on the lune as an RSF histogram:
     n1 = gamma (-30 to 30 deg), n2 = delta (-90 to 90 deg), the
     normalized importance weights summed per cell; the summary of
     refine_<run_name>.json in the header.
 
+    A sample that cannot be placed or weighted is dropped and
+    counted: a NaN gamma, delta or logw, a logw of +inf, or a
+    position off the lune. The weights are normalized over the
+    samples kept, so the cells sum to one; nsamples is the number
+    kept and ndropped the number dropped, said once through log when
+    it is not zero. A logw of -inf is a weight of zero and is kept.
+
     Refine output that breaks the driver contract is refused, naming
     the file: a json or an npz that is missing, a json with no
     delta_95 pair, an npz without gamma, delta or logw, with arrays
-    of different lengths, or with no samples.
+    of different lengths, with no samples, or with no sample of a
+    weight above zero.
 
     Args:
         out_dir  (str): the run's out_dir
@@ -293,6 +306,7 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
         out      (str): the RSF file to write (packed)
         ngamma   (int): cells across gamma
         ndelta   (int): cells across delta
+        log      (fn) : where notes go
 
     Returns:
         dict: the header keys written.
@@ -320,6 +334,19 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
     if not len(g):
         raise MtuqError(f'{nz} holds no samples; the refine stage writes '
                         f'the samples of the posterior')
+    ## a sample that cannot be placed or weighted is dropped and counted
+    n     = len(g)
+    keep  = (np.abs(g) <= 30.0) & (np.abs(dl) <= 90.0) & (lw < np.inf)
+    g, dl, lw = g[keep], dl[keep], lw[keep]
+    ndrop = n - len(lw)
+    why   = 'a NaN gamma, delta or logw, a logw of +inf, or a position off the lune'
+    if not len(lw) or lw.max() == -np.inf:
+        raise MtuqError(f'{nz}: none of its {n} samples has a weight above '
+                        f'zero ({ndrop} dropped for {why}, {len(lw)} with a '
+                        f'logw of -inf)')
+    if ndrop:
+        log(f'{nz}: {ndrop} of {n} samples dropped ({why}); the weights are '
+            f'normalized over the {len(lw)} kept')
     w   = np.exp(lw - lw.max())
     w  /= w.sum()
     h, _, _ = np.histogram2d(dl, g, bins=[ndelta, ngamma], range=[[-90, 90], [-30, 30]], weights=w)
@@ -328,7 +355,7 @@ def import_posterior(out_dir, run_name, out, ngamma=60, ndelta=180):
             'delta_lo': d95[0], 'delta_hi': d95[1],
             'ess': res.get('ess'), 'gamma_best': bf.get('gamma'), 'delta_best': bf.get('delta'),
             'mw_best': bf.get('mw'), 'fit_ok': int(bool(res.get('fit_ok'))),
-            'nsamples': int(len(w)), 'source': js.name}
+            'nsamples': int(len(w)), 'ndropped': int(ndrop), 'source': js.name}
     for fam, v in (res.get('dbic_at_zbest') or {}).items():
         keys['dbic_' + fam.replace('.', 'p')] = v
     keys = {k: v for k, v in keys.items() if v is not None}

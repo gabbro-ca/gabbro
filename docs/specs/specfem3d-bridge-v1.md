@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-12-01 10:43 MST
+Updated 2026-12-01 10:45 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -300,10 +300,27 @@ header carries the 95 per cent interval of $\delta$, the best
 solution, the depth, the effective sample size and the $\Delta\text{BIC}$ of
 each family.
 
+A sample that cannot be placed or weighted is dropped and counted,
+not refused: one whose $\gamma$, $\delta$ or log weight is NaN, whose
+log weight is $+\infty$, or that lies off the lune ($\gamma$ outside
+$-30$ to $30$ deg, $\delta$ outside $-90$ to $90$ deg; the edge is on
+it). The weights are normalized over the samples kept, so the cells
+sum to one whatever was dropped. A log weight of $-\infty$ is a
+weight of zero and is kept. The header key `nsamples` is the number
+of samples kept and `ndropped` the number dropped, 0 when none, and
+`import_posterior` says the count once on stderr (its `log`) when it
+is not zero. Changed 2026-12-01 10:45 MST (issue #145): the weights were normalized
+before the samples off the lune fell out of the histogram, so its
+cells summed to less than one, and one NaN log weight, or log
+weights all $-\infty$, made every cell NaN; `nsamples` counted every
+sample each time.
+
 Refine output that breaks the contract above is refused in one
 sentence that names the file (`MtuqError`): either file missing, a
 json with no `delta_95` pair, an npz without one of the three arrays,
-arrays of different lengths, or no samples at all. Changed 2026-12-01 10:43 MST
+arrays of different lengths, no samples at all, or no sample kept
+with a weight above zero (every log weight $-\infty$, or every sample
+dropped). Changed 2026-12-01 10:43 MST
 (issue #148): a json with no `delta_95`, arrays of different lengths
 and an npz with no samples ended in a `KeyError` or a numpy
 `ValueError` that named neither the file nor the contract.
@@ -325,7 +342,9 @@ refused three ways; the full run plumbing through stand-in programs;
 the import of a stored tiny run (`tests/bridge/data/tiny_run`, closed
 forms) sample for sample; the SAC layout read back; a stand-in
 driver through its three stages and its posterior imported; refine
-output that breaks the contract of sect. 7 refused, case by case. Two legs
+output that breaks the contract of sect. 7 refused, case by case;
+samples with a NaN, an infinite weight or a position off the lune
+dropped and counted, the histogram that of the samples kept. Two legs
 run when their environment says so and announce their skip
 otherwise: `SPECFEM_BIN` (a real run on a small homogeneous block, the
 P onset against distance over $v_p$) and `GB_SF3D_PARITY`
