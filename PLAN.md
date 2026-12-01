@@ -1,6 +1,6 @@
 # Clean-Room Rewrite Plan: A Permissively Licensed, Independent Alternative to Madagascar (m8r)
 
-Updated 2026-11-12 20:26 MST
+Updated 2026-12-01 14:14 MST
 
 **Status:** Draft v1. Written to be executed by an agentic coding assistant (Claude Code).
 **Audience:** the implementing agent, and the human maintainer who reviews its PRs.
@@ -1104,7 +1104,7 @@ Neither repo is scaffolded until this phase opens; their PyPI names stay reserve
 | Bespoke DAG engine becomes a second job | Medium | High | Cap it at 3k LOC. Delegate scheduling to Parsl. Kill it and adopt Snakemake if the Phase 3 exit criterion slips twice. (Amended 2026-10-09: ADR 0008 retired the line count as a trigger on 2026-09-25, at about 4k lines; any false negative found by anyone reopens the decision instead, and the review of 2026-10-08 found two.) |
 | Name is overturned after publication and the rename is expensive | Medium | Medium | §2.4: one constant, one SVG, one stylesheet, CI gate 9b. Cost of a rename is one afternoon by construction. |
 | A Madagascar-adjacent name (Mauritius, m7s, a lemur) reinstates the derivative inference | Medium, it keeps coming up | High | §2.4 rejection recorded in ADR 0001; §1.5; counsel review |
-| Trademark or "you copied us" complaint | Low | Medium | §1.5 naming, `PROVENANCE.md`, DCO log, counsel review before 1.0 |
+| Trademark or "you copied us" complaint | Low | Medium | §1.5 naming, `PROVENANCE.md`, DCO log, counsel review (sought beside development and not a gate on a release, by the amendment of 2026-11-05 under phase 9) |
 | Documentation drifts from code, as it did in m8r | Certain, if allowed | High | `tool.toml` is the only source; docs are generated; examples execute in CI; §7.5.3 gates |
 | Someone paraphrases m8r selfdoc into our docs | Medium | Fatal | §7.4 gate 10, doc review, and the fact that `tool.toml` gives you nowhere to paste it |
 | The website becomes a second, drifting source of truth | Medium | Medium | §7.6.4: no content off-repo, no wiki, ever |
