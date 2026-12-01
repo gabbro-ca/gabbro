@@ -2,6 +2,7 @@
 #
 # Written by Ahmed M. Ahmed, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -812,6 +813,10 @@ def build(sem_dir, model, src_xz, rec_xz, settings, par_text, source_text,
     cg = np.array([np.interp(x, curves_x, c) for c in curves])
     layers, lay = analyse_layers(x, z, vp, vs, rho, model.eps, model.delta,
                                  model.theta, cg)
+    if layers[0]['kind'] == 'empty':
+        raise Specfem2dError('the model has no water: no sample lies above the sea '
+                             'floor. this bridge builds marine models, water over a '
+                             'sea floor, and a land model is not built')
     ## the gridded sea floor agrees with curve 0 within one depth step
     first = np.array([z[np.argmax(vs[:, i] > 0)] if (vs[:, i] > 0).any() else np.inf
                       for i in range(nx)])
