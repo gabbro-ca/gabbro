@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `d08558a4` (2026-12-01) specfem3d: the time step is written as given, not to six decimals
 - `7d5961dd` (2026-12-01) mtuq bridge: the source depth in evdp is in km, stated and tested
 - `260ec337` (2026-12-01) sac: header version 7 is read and written with its footer
 - `8c8fd91` (2026-12-01) specfem2d: a model with no water is refused in one sentence
