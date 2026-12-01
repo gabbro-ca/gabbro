@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `b66b7307` (2026-12-01) libgb: a header is not appended (>>) to a file that already holds data, and rsf.create's map keeps its filename; ADR 0010's addendum accepted
 - `eba71ab4` (2026-12-01) libgb: a redirected stdout the run did not empty is cut back on a failure, never removed
 - `d518b139` (2026-12-01) libgb, rsf.create: a binary is never written through a symbolic link, at its own path or in the mirror's directories
 - `5deb5da7` (2026-12-01) put, libgb: a name that is not a header key is refused before anything is written
