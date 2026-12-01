@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `0f8b27a3` (2026-12-01) build: cmake takes RelWithDebInfo when no build type is given
 - `b905ca80` (2026-12-01) segy: format 12 holds every sample from 0 to 2^64 - 1
 - `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
 - `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
