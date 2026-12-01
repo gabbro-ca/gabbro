@@ -141,6 +141,26 @@ def test_window(build, work):
               got.shape == ref.shape and np.array_equal(got, ref),
               f'shape {got.shape} vs {ref.shape}')
 
+    ## an empty axis stays empty for every j (issue #153): the count
+    ## of the samples that remain once kept one sample of none.
+    (work / 'win_empty.bin').write_bytes(b'')
+    for shape, arg in [((0, 3), 'j1=2'), ((0, 3), 'j1=5'),
+                       ((3, 0), 'j2=2'), ((0, 3), 'j1=1')]:
+        src0 = work / 'win_empty.rsf'
+        src0.write_text(f'n1={shape[0]} n2={shape[1]} esize=4 '
+                        'data_format="native_float" '
+                        f'in="{work / "win_empty.bin"}"\n')
+        out0 = work / 'win_empty_out.rsf'
+        p = run(build, 'window', arg, 'squeeze=n', src0, out=out0)
+        try:
+            got = tuple(a.n for a in rsf.RsfFile(out0).axes)
+        except Exception as err:
+            got = repr(err)
+        tag = '[control] ' if arg == 'j1=1' else ''
+        check(f'{tag}window {arg} keeps the empty axis of {shape} empty',
+              p.returncode == 0 and got == shape,
+              f'exit {p.returncode}, shape {got}, {p.stderr}')
+
 
 ## ---- segment -------------------------------------------------------
 ## overlapping segments against a numpy stack of strided slices; the
