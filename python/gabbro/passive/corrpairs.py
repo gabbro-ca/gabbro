@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -152,6 +153,25 @@ def band_envelope(x, nfft, win):
     spc[:, nfft // 2 + 1:] = 0.0
     env = np.abs(np.fft.ifft(spc, axis=1)[:, :n1])
     return xb, env
+
+
+def ratio(num, den):
+    '''
+    num over den with no floor under den, so that the quotient is the
+    same at every scale of the volume; zero where den is zero (sect. 3
+    items 3, 4 and 7, D7).
+
+    Args:
+        num (array): numerators, float64
+        den (array): divisors, never negative, broadcast against num
+
+    Returns:
+        array: the quotients, float64
+    '''
+    num, den = np.broadcast_arrays(num, den)
+    out      = np.zeros(num.shape)
+    np.divide(num, den, out=out, where=den != 0)
+    return out
 
 
 def source_grid(xy, dx, dy, margin, fail):

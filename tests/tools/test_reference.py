@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -5291,6 +5291,17 @@ def sl_band_env(c, dt, flo, fhi, eps):
     return u, np.abs(np.fft.ifft(U))[:n1]
 
 
+def sl_windows(d, o1, dt, n1, vlo, vhi, edge=1e-9):
+    '''sect. 3 item 3: the samples of the causal and of the acausal window,
+    mirrors about c = m/2, in whole numbers: twice a sample's distance from
+    the centre is 2 l - m.'''
+    m      = int(np.rint(-2.0 * o1 / dt))
+    lo, hi = 2.0 * (d / (vhi * dt) - edge), 2.0 * (d / (vlo * dt) + edge)
+    wp     = [l for l in range(n1) if lo <= 2 * l - m <= hi]
+    wn     = [l for l in range(n1) if lo <= m - 2 * l <= hi]
+    return np.array(wp, dtype=int), np.array(wn, dtype=int)
+
+
 def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=10,
                 dmin=0.0, dmax=np.inf):
     '''sect. 3 items 1 to 4, one pair at a time, straight from the spec.'''
@@ -5303,10 +5314,9 @@ def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=
             if d <= 0 or d < dmin or d > dmax:
                 continue
             u, e = sl_band_env(vol[m, r].astype('=f8'), dt, flo, fhi, eps)
-            wp = (lag >= d / vhi) & (lag <= d / vlo)
-            wn = (-lag >= d / vhi) & (-lag <= d / vlo)
-            idx = np.nonzero(wp | wn)[0]
-            if idx.size == 0:
+            wp, wn = sl_windows(d, o1, dt, n1, vlo, vhi)
+            idx = np.union1d(wp, wn)
+            if idx.size == 0 or len(wp) != len(wn):
                 continue
             ep, en = float((e[wp] ** 2).sum()), float((e[wn] ** 2).sum())
             a   = (ep - en) / (ep + en) if ep + en > 0 else 0.0
@@ -5441,6 +5451,67 @@ def test_pairasym(build, work):
     p = run(build, 'pairasym', f'recs={rp}', *band, vpm, out=out2)
     check('pairasym S3 refuses a volume whose masters are not every station',
           p.returncode != 0 and 'every station must be a master' in p.stderr, p.stderr)
+
+    ## S9, the two windows are mirrors: stations 400 m apart, a lag step
+    ## of 0.05 s, so every edge d/vlo and d/vhi is on a sample, and traces
+    ## that are exactly even about zero lag, on a sample and half-way
+    ## between two
+    xy9 = np.array([[0.0, 0.0], [400.0, 0.0], [800.0, 0.0], [1200.0, 0.0]])
+    rp9 = sl_recs(work, 's9', xy9)
+    rng = np.random.default_rng(9)
+    for tag, o9, n9 in (('on a sample', -10.0, 401), ('half-way between two samples', -10.025, 402)):
+        vol9 = np.zeros((4, 4, n9))
+        for m in range(4):
+            for r in range(m + 1, 4):
+                w = rng.standard_normal(n9)
+                vol9[m, r] = (w + w[::-1]).astype('=f4')
+                vol9[r, m] = vol9[m, r][::-1]
+        vp9 = sl_volume(work, f's9_{n9}', vol9, o9, 0.05)
+        p   = run(build, 'pairasym', f'recs={rp9}', *band, vp9, out=out2)
+        g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S9 an even trace has E+ equal to E- and no asymmetry, zero lag {tag}',
+              g is not None and g.shape[0] == 6 and np.array_equal(g[:, 7], g[:, 8])
+              and bool(np.all(np.abs(g[:, 3]) < 1e-12)), f'{p.stderr} {g}')
+        ref9 = sl_asym_ref(vol9, xy9, o9, 0.05, 1.0, 4.0, 500.0, 2000.0)
+        check(f'pairasym S9 the table equals the numpy evaluation with both edge samples, zero lag {tag}',
+              g is not None and g.shape == ref9.shape and np.allclose(g, ref9, rtol=1e-5, atol=1e-6),
+              f'{np.abs(g - ref9).max(axis=0) if g is not None and g.shape == ref9.shape else g}')
+    ## the windows hold the edge samples on both sides: 0.2 to 0.8 s at
+    ## 400 m is the 13 samples 4 to 16 from zero lag
+    wp, wn = sl_windows(400.0, -10.0, 0.05, 401, 500.0, 2000.0)
+    check('pairasym S9 the reference windows at 400 m are samples 4 to 16 from zero lag on both sides',
+          np.array_equal(wp, 200 + np.arange(4, 17)) and np.array_equal(wn, 200 - np.arange(16, 3, -1)),
+          f'{wp} {wn}')
+
+    ## S10, a lag axis cut shorter on one side: symmetric arrivals at
+    ## +-d/800 on pairs of 600, 1900 and 2500 m. with the lags below
+    ## -1.5 s or above 1.5 s cut away, the windows of the two long pairs
+    ## no longer hold the same lags and the pairs are dropped and
+    ## counted; cut alike on both sides, every pair is measured
+    xy10 = np.array([[0.0, 0.0], [600.0, 0.0], [2500.0, 0.0]])
+    rp10 = sl_recs(work, 's10', xy10)
+    v10  = sl_line_volume(o1, dt, n1, xy10, 800.0, '+-', noise=1e-3)
+    said = '2 pair(s) whose two windows do not hold the same lags of the volume dropped'
+    for tag, a, b in (('below -1.5 s', 1850, n1), ('above 1.5 s', 0, 2151)):
+        vpc = sl_volume(work, f's10_{a}', v10[:, :, a:b], o1 + a * dt, dt)
+        p   = run(build, 'pairasym', f'recs={rp10}', *band, vpc, out=out2)
+        g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S10 lags {tag} cut away: the pair at 600 m alone is measured, with no asymmetry',
+              g is not None and g.shape[0] == 1 and g[0, 2] == 600.0 and abs(g[0, 3]) < 1e-3,
+              f'{p.stderr} {g}')
+        check(f'pairasym S10 lags {tag} cut away: stderr counts the two pairs dropped',
+              said in p.stderr, p.stderr)
+        ref = sl_asym_ref(v10[:, :, a:b].astype('=f4'), xy10, o1 + a * dt, dt, 1.0, 4.0, 500.0, 2000.0)
+        check(f'pairasym S10 lags {tag} cut away: the table equals the numpy evaluation of sect. 3',
+              g is not None and g.shape == ref.shape and np.allclose(g, ref, rtol=1e-5, atol=1e-6),
+              f'{g} against {ref}')
+    vpc = sl_volume(work, 's10_alike', v10[:, :, 1850:2151], -1.5, dt)
+    p   = run(build, 'pairasym', f'recs={rp10}', *band, vpc, out=out2)
+    g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+    ref = sl_asym_ref(v10[:, :, 1850:2151].astype('=f4'), xy10, -1.5, dt, 1.0, 4.0, 500.0, 2000.0)
+    check('pairasym S10 cut alike on both sides, every pair is measured and none is counted as dropped',
+          g is not None and g.shape == (3, 9) and ref.shape == (3, 9) and 'dropped' not in p.stderr
+          and np.allclose(g, ref, rtol=1e-5, atol=1e-6), f'{p.stderr} {g}')
 
 
 def sl_stations(seed, n, span):
@@ -5596,6 +5667,93 @@ def test_backproject(build, work):
     p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'dx=250', vp, out=out)
     check('backproject refuses a missing vels=', p.returncode != 0 and 'vels= must be given'
           in p.stderr, p.stderr)
+
+    ## S11, two stations at one point: their lag is zero at every node,
+    ## the pair is dropped and counted, and the maps are those of the
+    ## other pairs; with every station at one point there is no pair
+    xyd  = np.vstack([xy, xy[:1]])
+    rpd  = sl_recs(work, 'bpd', xyd)
+    vold = np.zeros((n + 1, n + 1, n1))
+    vold[:n, :n] = vol
+    for m in range(n):
+        tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[0, 0], sy - xy[0, 1])) / v0
+        w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+        vold[m, n] = w
+        vold[n, m] = w[::-1]
+    vpd  = sl_volume(work, 's11', vold, o1, dt)
+    oa, ob = work / 'sl_s11_a.rsf', work / 'sl_s11_b.rsf'
+    args = [f'recs={rpd}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500']
+    pa = run(build, 'backproject', *args, vpd, out=oa)
+    pb = run(build, 'backproject', *args, 'dmin=1', vpd, out=ob)
+    check('backproject S11 a pair of stations at one point is dropped and counted on stderr',
+          pa.returncode == 0 and '1 pair(s) of stations at one point dropped' in pa.stderr, pa.stderr)
+    check('backproject S11 the maps are those without the pair, dmin=1, to the bit',
+          pa.returncode == 0 and pb.returncode == 0
+          and np.array_equal(read_output(oa), read_output(ob)), pa.stderr + pb.stderr)
+    rp1 = sl_recs(work, 'bp1', np.tile(xy[:1], (n, 1)))
+    p = run(build, 'backproject', f'recs={rp1}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=250',
+            'margin=500', vp, out=oa)
+    check('backproject S11 with every station at one point there is no pair, said in a line',
+          p.returncode != 0 and '28 pair(s) of stations at one point dropped' in p.stderr
+          and 'backproject: no pair to stack' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+
+
+def test_srcloc_scale(build, work):
+    ## S8, no result carries the unit of the volume. every sample is a
+    ## multiple of 2^-20 and none is zero, so a power of two scales the
+    ## float32 volume exactly, and every quotient the three tools take
+    ## must come out the same to the bit
+    o1, dt, n1 = -20.0, 0.01, 4001
+    xy   = sl_stations(31, 6, 4000.0)
+    rp   = sl_recs(work, 's8', xy)
+    gx, gy = sl_grid(xy, 250.0, 500.0)
+    sx, sy = gx[6], gy[9]
+    n    = len(xy)
+    rng  = np.random.default_rng(8)
+    vol  = np.zeros((n, n, n1))
+    for m in range(n):
+        for r in range(m + 1, n):
+            tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[r, 0], sy - xy[r, 1])) / 1000.0
+            q   = np.rint((sl_wavelet(n1, o1, dt, tau) + 1e-2 * rng.standard_normal(n1)) * 2.0 ** 20)
+            q[q == 0] = 1.0
+            vol[m, r] = q / 2.0 ** 20
+            vol[r, m] = vol[m, r][::-1]
+    tab, cost, maps = {}, {}, {}
+    for k in (0, -100, 100, -30, 30):
+        vp = sl_volume(work, f's8_{k}', vol * 2.0 ** k, o1, dt)
+        tp = work / f'sl_s8_{k}_tab.rsf'
+        p  = run(build, 'pairasym', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'vhi=5000', vp, out=tp)
+        check(f'pairasym S8 runs on the volume times 2^{k}', p.returncode == 0, p.stderr)
+        if p.returncode != 0:
+            return
+        tab[k] = read_output(tp).reshape(-1, 9)
+        if abs(k) == 30:
+            continue
+        cp, mp = work / f'sl_s8_{k}_cost.rsf', work / f'sl_s8_{k}_maps.rsf'
+        p = run(build, 'srclocate', f'recs={rp}', 'dx=250', 'margin=500', 'vmin=600', 'vmax=1400',
+                'nv=9', tp, cp)
+        check(f'srclocate S8 runs on the table of the volume times 2^{k}', p.returncode == 0, p.stderr)
+        cost[k] = read_output(cp) if p.returncode == 0 else None
+        p = run(build, 'backproject', f'recs={rp}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000',
+                'dx=250', 'margin=500', vp, out=mp)
+        check(f'backproject S8 runs on the volume times 2^{k}', p.returncode == 0, p.stderr)
+        maps[k] = read_output(mp) if p.returncode == 0 else None
+    for k in (-100, 100):
+        check(f'pairasym S8 the asymmetry, peak lag, apparent velocity and ratio at 2^{k} are the unit volume\'s to the bit',
+              np.array_equal(tab[k][:, :7], tab[0][:, :7]),
+              f'{np.abs(tab[k][:, :7] - tab[0][:, :7]).max(axis=0)}')
+        check(f'srclocate S8 the cost map at 2^{k} is the unit volume\'s to the bit',
+              cost[k] is not None and cost[0] is not None and np.array_equal(cost[k], cost[0]), '')
+        check(f'backproject S8 the maps at 2^{k} are the unit volume\'s to the bit',
+              maps[k] is not None and maps[0] is not None and np.array_equal(maps[k], maps[0]), '')
+    for k in (-30, 30):
+        ref = (tab[0][:, 7:].astype('=f8') * 4.0 ** k).astype('=f4')
+        check(f'pairasym S8 the energies at 2^{k} are the unit volume\'s times 4^{k} to the bit, the rest unchanged',
+              np.array_equal(tab[k][:, 7:], ref) and np.array_equal(tab[k][:, :7], tab[0][:, :7]),
+              f'{tab[k][:, 7:]} against {ref}')
+    one = np.abs(tab[0][:, 3]) >= 0.5
+    check('pairasym S8 the planted source leaves one-sided pairs to scale',
+          int(one.sum()) >= 8 and bool(np.all(tab[-100][one, 3] == tab[0][one, 3])), f'{tab[0][:, 3]}')
 
 
 ## ---- ttfield, hypoloc, ddreloc -------------------------------------
@@ -5912,6 +6070,214 @@ def test_hypoloc(build, work):
                   bool(err.max() < 0.5 and np.abs(h[:, 3] - tau).max() < 1e-4 and (h[:, 8] == 1).all()),
                   f'{err} {h[:, 3]} {h[:, 8]}')
 
+    def refused(args, want):
+        """whether hypoloc on L3's fields, given args, ends in one line that
+        holds want, and what it said."""
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', *args, out=work / 'eq_x.rsf')
+        return p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr
+
+    ## L12: the faces of the grid (#84). x and y end at 2000 m and the
+    ## depth at 1900 m: a start past them is refused and named
+    for name, row, axis in (('past the last x node',      (2090.0, 1000.0,  600.0), 'x'),
+                            ('before the first y node',   (1000.0,  -60.0,  600.0), 'y'),
+                            ('below the last depth node', (1000.0, 1000.0, 1990.0), 'depth')):
+        off = eq_table(work, 'offstart', np.r_[start[:1], [row], start[2:]])
+        ok, said = refused([f'hypo={off}', picks], f'event 1 of hypo= starts off the grid of ttp= in {axis}')
+        check(f'hypoloc L12 a start {name} is refused in one line that names the event and the axis', ok, said)
+    ok, said = refused([f'hypo={hypo}', 'zstarts=200,2500', picks],
+                       'zstarts= holds a start off the grid of ttp= in depth: 2500 m')
+    check('hypoloc L12 a depth of zstarts= below the last depth node is refused in one line', ok, said)
+    ## events on a face, on the bottom, on a corner, and one node from
+    ## each face: the differences reach past the grid, the picks are exact
+    edge   = [(2000.0, 1000.0, 600.0), (1000.0, 1000.0, 1900.0), (0.0, 0.0, 1900.0),
+              (1950.0, 1000.0, 600.0), (1000.0, 1000.0, 1850.0)]
+    inside = [(1850.0, 1100.0, 700.0), (1100.0, 1100.0, 1750.0), (150.0, 150.0, 1750.0),
+              (1800.0, 1100.0, 700.0), (1100.0, 1100.0, 1700.0)]
+    epicks = eq_table(work, 'edgepicks', eq_picks(f, zax, edge, [0.0] * len(edge)))
+    out = work / 'eq_edge.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "edgestart", inside)}',
+            epicks, out=out)
+    check('hypoloc L12 runs for events on the faces of the grid', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(edge), 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(edge), axis=1)
+        check('hypoloc L12 an event on a face, the bottom or a corner of the grid is found within 0.5 m, converged',
+              bool(err.max() < 0.5 and (h[:, 8] == 1).all()), f'{err} {h[:, 8]}')
+        check('hypoloc L12 no event ends off the grid',
+              bool((h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all() and (h[:, 2] <= 1900).all()), f'{h[:, :3]}')
+    ## an event 100 m past the x face, its picks read from the fields of
+    ## a cube four nodes wider: it is held on the face and has not converged
+    wide, _ = eq_cube(work, 'wide', lambda h: 3000.0 + 0.0 * h, n2=45)
+    ttw = work / 'eq_ttw.rsf'
+    p = run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', wide, out=ttw)
+    check('hypoloc L12 the fields of the wider cube run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        past   = [(2100.0, 1000.0, 600.0), (1000.0, 1000.0, 600.0)]
+        ppicks = eq_table(work, 'pastpicks', eq_picks(read_output(ttw).astype('=f8'), zax, past, [0.0, 0.0]))
+        pstart = eq_table(work, 'paststart', [(1900.0, 1100.0, 700.0), (1100.0, 900.0, 700.0)])
+        out = work / 'eq_past.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={pstart}', ppicks, out=out)
+        check('hypoloc L12 runs for an event past the face', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(2, 13).astype('=f8')
+            check('hypoloc L12 an event whose picks put it past a face stays on the face and is not marked converged',
+                  bool(h[0, 0] == 2000.0 and h[0, 8] == 0 and h[1, 8] == 1 and '; converged 1,' in p.stderr),
+                  f'{h[:, [0, 1, 2, 8]]} {p.stderr}')
+
+    ## L13: no ground (#85). a band of columns without a velocity across
+    ## the cube, as outside a model's coverage; no inf and no nan is written
+    d13  = 100.0
+    z13  = -d13 + d13 * np.arange(31)
+    v    = np.broadcast_to(np.where(z13 >= 0, 3000.0, 0.0), (31, 31, 31)).astype('=f4').copy()
+    v[:, 14:17, :] = np.nan
+    band = work / 'eq_band.rsf'
+    write_input(band, v, [rsf.Axis(31, d13, float(z13[0]), 'Depth', 'm'), rsf.Axis(31, d13, 0.0, 'x', 'm'),
+                          rsf.Axis(31, d13, 0.0, 'y', 'm')])
+    bsta = eq_table(work, 'sta13', [(300, 400, 0), (900, 2600, 0), (1100, 1300, 0), (700, 1900, 0), (1200, 700, 0),
+                                    (200, 1500, 0), (1900, 500, 0), (2500, 2500, 0), (2100, 1400, 0), (2700, 900, 0),
+                                    (1900, 2300, 0), (2800, 1700, 0)])
+    ttb  = work / 'eq_ttb.rsf'
+    p = run(build, 'ttfield', f'stations={bsta}', band, out=ttb)
+    check('hypoloc L13 the fields of a cube with a band of columns without ground run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        bev    = [(2000.0, 1500.0, 800.0), (2000.0, 1500.0, 800.0)]
+        bpicks = eq_table(work, 'bandpicks', eq_picks(read_output(ttb).astype('=f8'), z13, bev, [0.0, 0.0], d=d13))
+        over   = eq_table(work, 'bandover', [(2100.0, 1560.0, 700.0), (1500.0, 1560.0, 700.0)])
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={over}', bpicks, out=work / 'eq_x.rsf')
+        check('hypoloc L13 a start over a column with no ground is refused in one line that names the event',
+              p.returncode != 0 and p.stderr.count('\n') == 1
+              and 'event 1 of hypo= starts over a column of ground= with no ground' in p.stderr, p.stderr)
+        ## from across the band the steps of event 1 head over it
+        across = eq_table(work, 'bandacross', [(2100.0, 1560.0, 700.0), (1100.0, 1560.0, 700.0)])
+        out = work / 'eq_band_abs.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={across}', bpicks, out=out)
+        check('hypoloc L13 runs from a start across the band', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(2, 13).astype('=f8')
+            check('hypoloc L13 every value written is finite, and numpy warned of nothing',
+                  bool(np.isfinite(h).all()) and 'RuntimeWarning' not in p.stderr, f'{h} {p.stderr}')
+            check('hypoloc L13 the event that cannot cross stays over ground and is not marked converged; the other is found',
+                  bool(h[1, 0] < 1350.0 and h[1, 8] == 0 and h[0, 8] == 1
+                       and np.linalg.norm(h[0, :3] - np.array(bev[0])) < 0.5),
+                  f'{h[:, [0, 1, 2, 8]]}')
+        for name, val, want in (('that is not a number', 'nan', 'air= must be finite'),
+                                ('above every velocity', '1e9', 'every node of ground= is air: no velocity above air=')):
+            p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={across}', f'air={val}', bpicks,
+                    out=work / 'eq_x.rsf')
+            check(f'hypoloc L13 an air= {name} is refused in one line',
+                  p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
+
+    ## L14: fewer picks than unknowns (#87). the picks of event 0 of L3,
+    ## all sixteen, then two of them, then three P picks
+    rows  = eq_picks(f, zax, events[:1], [0.0])
+    two   = [(1, *r[1:]) for r in rows if r[1] == 0]
+    three = [(2, *r[1:]) for r in rows if r[1] in (0, 1, 2) and r[2] == 0]
+    for name, tab, want in (('two picks',   rows + two + three,                             'event 1 has 2 picks'),
+                            ('three picks', rows + [(1, *r[1:]) for r in rows] + three, 'event 2 has 3 picks'),
+                            ('no pick',     rows + [(2, *r[1:]) for r in rows],         'event 1 has 0 picks')):
+        ok, said = refused([f'hypo={hypo}', eq_table(work, 'fewpicks', tab)],
+                           f'{want}: every event of hypo= needs four, one for each unknown')
+        check(f'hypoloc L14 an event with {name} is refused in one line that names it and its count', ok, said)
+    four = [r for r in rows if r[1] < 4 and r[2] == 0]
+    out  = work / 'eq_four.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "fourstart", start[:1])}',
+            eq_table(work, 'fourpicks', four), out=out)
+    check('hypoloc L14 an event with four picks is located',
+          p.returncode == 0 and bool(read_output(out).reshape(1, 13)[0, 6] == 4), p.stderr)
+
+    ## L15: column 10, held at the ground (#91). with below=200, an event
+    ## 600 m deep from a start at the surface, which the limit holds
+    ## first and lets go, and an event 100 m deep, above the limit
+    held   = [(1000.0, 1000.0, 600.0), (1000.0, 1000.0, 100.0)]
+    hpicks = eq_table(work, 'heldpicks', eq_picks(f, zax, held, [0.0, 0.0]))
+    hstart = eq_table(work, 'heldstart', [(1100.0, 900.0, 0.0), (1100.0, 900.0, 300.0)])
+    out = work / 'eq_held.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hstart}', 'below=200', hpicks, out=out)
+    check('hypoloc L15 runs with below=200', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(2, 13).astype('=f8')
+        check('hypoloc L15 an event that left the ground limit and converged below it carries 0 in column 10',
+              bool(abs(h[0, 2] - 600.0) < 0.5 and h[0, 8] == 1 and h[0, 9] == 0), f'{h[0]}')
+        check('hypoloc L15 an event that ends on the ground limit carries 1 in column 10',
+              bool(h[1, 2] == 200.0 and h[1, 9] == 1), f'{h[1]}')
+
+    ## L17: fields that hold a nan or an inf (#118). ttfield writes none;
+    ## a block of them about event 0 and its start, x and y 850 to 1150 m
+    ## and 450 to 750 m deep, ended the run in a python traceback
+    def damaged(tag, val, scale=1.0):
+        """L3's fields times scale, val in the block, written beside them."""
+        g = scale * read_output(ttp)
+        g[:, 17:24, 17:24, 11:18] = val
+        path = work / f'eq_tt_{tag}.rsf'
+        write_input(path, g, list(rsf.open(ttp).axes))
+        return path
+
+    for name, args, want in (('a nan in ttp=', [f'ttp={damaged("nan", np.nan)}', 'vpvs=1.75'], 'ttp='),
+                             ('an inf in ttp=', [f'ttp={damaged("inf", np.inf)}', 'vpvs=1.75'], 'ttp='),
+                             ('a nan in tts=', [f'ttp={ttp}', f'tts={damaged("snan", np.nan, 1.75)}'], 'tts=')):
+        out = work / 'eq_notfinite.rsf'
+        p = run(build, 'hypoloc', *args, f'ground={cube}', f'hypo={hypo}', picks, out=out)
+        check(f'hypoloc L17 {name} about an event is refused in one line that names the file and the event, and nothing is written',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and p.stderr.startswith(f'hypoloc: {want} holds a value that is nan or inf where event 0 reads it'), p.stderr)
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=inf', f'ground={cube}', f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
+    check('hypoloc L17 a vpvs= that is not finite is refused in one line',
+          p.returncode != 0 and p.stderr.count('\n') == 1 and 'vpvs= must be finite' in p.stderr, p.stderr)
+
+    ## L18: h= and below= that are not a length (#119). h=inf and h=1e30
+    ## left every event at its start, marked converged. the cube is 2000 m
+    ## along each axis, so an h= past 1000 m has no point on the grid at
+    ## its middle
+    for arg, want in (('h=inf',     'h= must be finite'),
+                      ('h=nan',     'h= must be finite'),
+                      ('h=1e30',    'h= is 1e+30 m, more than half the 2000 m of ttp= along x'),
+                      ('h=1001',    'h= is 1001 m, more than half the 2000 m of ttp= along x'),
+                      ('below=inf', 'below= must be finite'),
+                      ('below=nan', 'below= must be finite')):
+        ok, said = refused([f'hypo={hypo}', arg, picks], want)
+        check(f'hypoloc L18 {arg} is refused in one line', ok, said)
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'h=1000', picks,
+            out=work / 'eq_x.rsf')
+    check('hypoloc L18 an h= of half the extent of the fields is taken', p.returncode == 0, p.stderr)
+
+    ## L19: picks at fewer than three stations (#117). P and S at two
+    ## stations are four picks and leave a circle; the picks of event 0 of
+    ## L3 again, then those of two of its stations, then of one, twice
+    for name, tab, want in (('two stations', rows + [(1, *r[1:]) for r in rows if r[1] in (0, 1)] + [(2, *r[1:]) for r in rows],
+                             'event 1 has picks at 2 stations'),
+                            ('one station',  rows + [(1, *r[1:]) for r in rows] + 2 * [(2, *r[1:]) for r in rows if r[1] == 0],
+                             'event 2 has picks at 1 station')):
+        ok, said = refused([f'hypo={hypo}', eq_table(work, 'fewsta', tab)], f'{want}: every event of hypo= needs three')
+        check(f'hypoloc L19 an event with four picks at {name} is refused in one line that names it and its stations', ok, said)
+    out = work / 'eq_three.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "threestart", start[:1])}',
+            eq_table(work, 'threepicks', [r for r in rows if r[1] in (0, 1, 2)]), out=out)
+    check('hypoloc L19 an event with P and S at three stations is found within 0.5 m, converged',
+          p.returncode == 0 and bool(np.linalg.norm(read_output(out).reshape(1, 13)[0, :3] - np.array(events[0])) < 0.5
+                                     and read_output(out).reshape(1, 13)[0, 8] == 1), p.stderr)
+
+    ## L20: beside a column with no ground (#116). L13's cube, east of its
+    ## band, whose last column is x = 1600 m: its nodes are read from the
+    ## cell next to it and, by a difference, from h= = 50 m further, up to
+    ## x = 1750 m. an event that starts there, one that ends there, and one
+    ## clear of it
+    if ttb.exists():
+        void   = [(2000.0, 1500.0, 800.0), (1700.0, 1500.0, 800.0), (2000.0, 1500.0, 800.0)]
+        vpicks = eq_table(work, 'voidpicks', eq_picks(read_output(ttb).astype('=f8'), z13, void, [0.0] * 3, d=d13))
+        vstart = eq_table(work, 'voidstart', [(1740.0, 1560.0, 700.0), (1900.0, 1560.0, 700.0), (2100.0, 1560.0, 700.0)])
+        out = work / 'eq_void.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={vstart}', vpicks, out=out)
+        check('hypoloc L20 runs beside the band', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(3, 13).astype('=f8')
+            err = np.linalg.norm(h[:, :3] - np.array(void), axis=1)
+            check('hypoloc L20 an event that starts or ends beside a column with no ground is not marked converged, one clear of it is',
+                  bool((h[:, 8] == (0, 0, 1)).all()), f'{h[:, [0, 1, 2, 8]]}')
+            check('hypoloc L20 the flag moves no event: the one started beside the band and the one clear of it are found within 0.5 m',
+                  bool(err[0] < 0.5 and err[2] < 0.5), f'{err}')
+            check('hypoloc L20 the summary line counts the events beside a column with no ground as not converged',
+                  '; converged 1,' in p.stderr and '; 2 beside a column with no ground, not marked converged' in p.stderr, p.stderr)
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)
@@ -5960,6 +6326,49 @@ def test_ddreloc(build, work):
     check('ddreloc L6 takes a tts= on the grid of ttp= under other labels and refuses one on another grid',
           p.returncode == 0 and q.returncode != 0 and 'tts= must have the stations and the grid of ttp=' in q.stderr,
           p.stderr + q.stderr)
+
+    ## L16: air= and the last guard (#113). an air= that is not a number,
+    ## or that leaves no ground, was taken and every depth written as inf
+    for name, val, want in (('that is not a number', 'nan', 'air= must be finite'),
+                            ('above every velocity', '1e9', 'every node of ground= is air: no velocity above air=')):
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', f'air={val}',
+                picks, out=work / 'eq_x.rsf')
+        check(f'ddreloc L16 an air= {name} is refused in one line, in the words of hypoloc',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
+    ## no ground in the column of event 0's hypo=: its depth was written as inf
+    v = read_output(cube).copy()
+    v[int(round(start[0, 1] / 50.0)), int(round(start[0, 0] / 50.0)), :] = np.nan
+    hole = work / 'eq_hole.rsf'
+    write_input(hole, v, list(rsf.open(cube).axes))
+    out = work / 'eq_dd_hole.rsf'
+    p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={hypo}', 'mindt=4', picks, out=out)
+    check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
+          p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
+
+    ## L17: fields that hold a nan or an inf (#118). a block of them about
+    ## the cluster, in every field and in one of the eight: the rows that
+    ## read it lost their weight and the run went on without a word
+    for name, sta in (('every field', slice(None)), ('one field of eight', 0)):
+        g = read_output(ttp).copy()
+        g[sta, 17:24, 17:24, 11:18] = np.nan
+        bad = work / 'eq_tt_ddnan.rsf'
+        write_input(bad, g, list(rsf.open(ttp).axes))
+        out = work / 'eq_dd_notfinite.rsf'
+        p = run(build, 'ddreloc', f'ttp={bad}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', picks, out=out)
+        check(f'ddreloc L17 a nan in {name} of ttp= about the events is refused in one line that names the file and the event',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and p.stderr.startswith('ddreloc: ttp= holds a value that is nan or inf where event 0 reads it'), p.stderr)
+
+    ## L18: h= and below= that are not a length (#119): the refusals of
+    ## hypoloc, the model being opened and below= read by the same routines
+    for arg, want in (('h=inf',     'h= must be finite'),
+                      ('h=1e30',    'h= is 1e+30 m, more than half the 2000 m of ttp= along x'),
+                      ('h=1001',    'h= is 1001 m, more than half the 2000 m of ttp= along x'),
+                      ('below=inf', 'below= must be finite')):
+        p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', arg, picks,
+                out=work / 'eq_x.rsf')
+        check(f'ddreloc L18 {arg} is refused in one line',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
 
 
 ## ---- ftan ----------------------------------------------------------
@@ -8939,6 +9348,7 @@ def main():
         test_pairasym(build, work)
         test_srclocate(build, work)
         test_backproject(build, work)
+        test_srcloc_scale(build, work)
         test_ftan(build, work)
         test_eikonal(build, work)
         test_pickheatmap(build, work)

@@ -15,41 +15,63 @@ The second step of locating earthquakes in a 3D model
 float, n1 = 5: the event (its column in hypo=), the station (its index
 on axis 4 of the fields), the phase (0 P, 1 S), the travel time in
 seconds from the event's catalogue origin time, and the pick's
-uncertainty in seconds; n2 = picks. ttp= is ttfield's P fields; the S
-times come from tts=, the S fields, or are vpvs= times the P times.
-ground= is the velocity cube the fields were made from, read for its
-ground surface (a node is air when its velocity is not finite or at
-most air=). hypo= holds one column per event, n1 at least 3 (x, y,
-depth in metres, the cube's frame), the start of each. Every event is
-located at once by weighted Gauss-Newton: the unknowns are the
-position and an origin-time shift, the times and their gradients are
-read from the fields trilinearly, the gradient by central differences
-of h= metres (the vertical one from the event's point and the point
-h= below it, where the point h= above it would be above the ground
-surface), and each pick weighs one over its uncertainty. From
+uncertainty in seconds; n2 = picks. Every event of hypo= needs at
+least four picks, one for each of its unknowns, at three stations or
+more: with fewer the run is refused in one line that names the event
+and its count. ttp= is
+ttfield's P fields; the S times come from tts=, the S fields, or are
+vpvs= times the P times. ground= is the velocity cube the fields were
+made from, read for its ground surface (a node is air when its
+velocity is not finite or at most air=, which must be finite and leave
+some ground). hypo= holds one column per event, n1 at least 3 (x, y,
+depth in metres, the cube's frame), the start of each. A start off
+the grid of ttp= in x or y, or below its last node (in hypo= or in
+zstarts=), is refused in one line that names the event and the axis,
+and so is a start over a column of ground= with no ground; a start
+above the ground is put on the ground limit. Every event is located at
+once by weighted Gauss-Newton: the unknowns are
+the position and an origin-time shift, the times and their gradients
+are read from the fields trilinearly, the gradient by central
+differences of h= metres (one-sided, from the event's point and the
+point h= from it, where the other point would be above the ground
+surface or off the grid of the fields), and each pick weighs one over
+its uncertainty. From
 iteration rwfrom= on, the weights are Tukey's biweight of each pick's
 weighted residual about its event's median, with a cutoff of biweight=
 times the event's normalised median absolute deviation, floored at
 madfloor=. A step longer than maxstep= metres is shortened to it, a
-step that would raise the weighted misfit is halved up to five times,
-and no event rises above the ground less below= metres. An event has
-converged when its full step is shorter than steptol= metres after the
-reweighting has begun; the run stops at maxiter= iterations. With
-zstarts=, a comma list of depths in metres, the whole location is run
-from each of those depths at the table's x and y, and from the
-table's own depths unless catalog=n; each event keeps the start whose
-solution converged with the lowest median absolute residual of its
-picks (an unconverged one only when none converged), and the depths of
-the starts within tol= seconds of that residual bound a systematic
-depth error. Output: float, n1 = 13 (x, y, depth, origin shift in s,
-weighted rms residual in s, median absolute residual in s, picks with
-weight, iterations, converged 1 or 0, held at the ground 1 or 0, the
-start kept counted from 0 in the order of zstarts= with the table's
-depths last, the shallowest and the deepest depth of the near-best
-starts), one column per event; the header's hypoloc_columns= names
-them. residout= writes each pick's residual at its event's kept
-solution. Runs in the python package (numpy only), the fields read as
-a memory map; the outputs are named files. Float data only.
+step is cut at a face of the grid of the fields, a step that would end
+over a column with no ground is halved up to five times and then not
+taken, a step that would raise
+the weighted misfit is halved up to five times, and no event rises
+above the ground less below= metres. An event has converged when its
+full step is shorter than steptol= metres after the reweighting has
+begun; the run stops at maxiter= iterations. An event whose picks put
+it past a face of the grid is written on the face, not converged: its
+full step stays long. So is an event that columns with no ground hold
+back, where it stands. With zstarts=, a comma list of depths in
+metres, the whole location is run from each of those depths at the
+table's x and y, and from the table's own depths unless catalog=n;
+each event keeps the start whose solution converged with the lowest
+median absolute residual of its picks (an unconverged one only when
+none converged), and the depths of the starts within tol= seconds of
+that residual bound a systematic depth error. Output: float, n1 = 13
+(x, y, depth, origin shift in s, weighted rms residual in s, median
+absolute residual in s, picks with weight, iterations, converged 1 or
+0, held at the ground 1 or 0, the start kept counted from 0 in the
+order of zstarts= with the table's depths last, the shallowest and the
+deepest depth of the near-best starts), one column per event; the
+header's hypoloc_columns= names them. Held at the ground is 1 when the
+solution written is on the ground limit, the ground surface of its
+column less below=, and 0 for an event that the limit held on the way
+and that left it. No value written is nan or inf. residout= writes
+each pick's residual at its event's kept solution. With the defaults
+an event near the ground surface, or on a plane of nodes of a coarse
+grid, is found to one or two metres where a deeper one is found to
+centimetres: a smaller h=, a smaller steptol=, or both find it, each
+at a cost (see h= and steptol= below, and D13 of the spec). Runs in
+the python package (numpy only), the fields read as a memory map; the
+outputs are named files. Float data only.
 
 ## Inputs
 
@@ -61,23 +83,23 @@ a memory map; the outputs are named files. Float data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ttp=` | string | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given |
-| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp= |
-| `vpvs=` | float | off | S times as this times the P times, when there is no tts= |
-| `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
-| `hypo=` | string | `-` | the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event; must be given |
-| `zstarts=` | string | none | a comma list of start depths in metres; each event keeps the converged start of lowest median absolute residual |
+| `ttp=` | string | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
+| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
+| `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
+| `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given; an event that starts or ends within a node spacing plus h= of a column with no ground is not marked converged: the fields hold no travel time there |
+| `hypo=` | string | `-` | the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
+| `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |
 | `catalog=` | bool | true | with zstarts=, also start from hypo='s own depths, the last start |
 | `tol=` | float | 0.002 | with zstarts=, the starts whose median absolute residual is within this of the best bound the systematic depth range, s |
 | `maxiter=` | int | 20 | Gauss-Newton iterations at most |
-| `steptol=` | float | 5 | an event has converged when its full step is shorter than this after the reweighting began, m |
+| `steptol=` | float | 5 | an event has converged when its full step is shorter than this after the reweighting began, m; give less for events near the ground surface or on a coarse grid, which the default finds to one or two metres |
 | `rwfrom=` | int | 3 | the iteration from which the biweight reweights the picks |
 | `biweight=` | float | 4.685 | the biweight's cutoff in normalised median absolute deviations |
 | `madfloor=` | float | 0.1 | the floor on the normalised median absolute deviation of the weighted residuals, so that noise-free picks keep their weight |
-| `below=` | float | 25 | the least depth below the ground surface an event may take, m |
+| `below=` | float | 25 | the least depth below the ground surface an event may take, m; finite |
 | `maxstep=` | float | 500 | a longer step is shortened to this, m |
-| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface |
-| `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s |
+| `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface, and any one one-sided where a point would be off the grid; finite, and at most half the extent of ttp= on each axis; give less for events near the ground surface or on a coarse grid |
+| `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s; finite, and below some velocity of the cube |
 | `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
 
 ## Examples

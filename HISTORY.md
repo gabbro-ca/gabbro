@@ -150,9 +150,31 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `8fda42c` (2026-12-01) source-location spec: an envelope with no energy inside its window is zero at every lag
+- `2874cd4` (2026-12-01) backproject: a pair of stations at one point is dropped and counted, as pairasym drops it
+- `5bf6fa5` (2026-12-01) pairasym: a pair whose two windows do not hold the same lags of the volume is dropped and counted
+- `5e21c82` (2026-12-01) pairasym: the causal and acausal windows are mirrors sample for sample
+- `37511e7` (2026-12-01) pairasym, backproject: every quotient is the same at every scale of the volume
+- `e6765a8` (2026-12-01) hypoloc: an event that starts or ends beside a column with no ground is not marked converged
+- `cce4cfe` (2026-12-01) hypoloc: an event whose picks come from fewer than three stations is refused
+- `ba7a4c3` (2026-11-30) docs: units and words beside math are set so GitHub shows the math
+- `a856573` (2026-11-30) spec: the note of #118 gives ddreloc's old refusal in its own words
 - `3509f92` (2026-11-30) brand: the tagline says large continuous seismic datasets
+- `7168cd8` (2026-11-30) docs: the math GitHub left as plain text is joined, kept clear of emphasis, and set on one line
+- `8dc80c4` (2026-11-30) docs: a number sign and a percent sign in math are written so GitHub shows them
+- `ab5331c` (2026-11-30) hypoloc, ddreloc: an h= or a below= that is not a length is refused
+- `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
+- `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written
+- `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
 - `f1ab40f` (2026-11-30) authorship: Young waits for his tool, O'Connell's ORCID, and Pandey's thesis number
 - `eb119b2` (2026-11-30) authorship: O'Connell is the fourth author, and the paper's front matter names the four
+- `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
+- `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
+- `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written
+- `c054492` (2026-11-30) hypoloc: no event leaves the travel-time grid, and a start off it is refused
+- `d33bcdb` (2026-11-30) hypoloc: column 10 is 1 only for a solution on the ground limit
+- `874aeb3` (2026-11-30) hypoloc: an event with fewer picks than unknowns is refused
+- `2c9de94` (2026-11-30) examples: the cube of earthquake_location reaches 1600 m, so that its events lie in it
 - `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
 - `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
 - `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it

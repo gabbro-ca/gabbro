@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -91,9 +92,9 @@ def gate(x, r, lag, win, nfft, vlo, guard, nnoise):
     nfar    = far.sum(1)
     noise   = np.sqrt((xb ** 2 * far).sum(1) / np.maximum(nfar, 1))
     pk      = (env * inw).max(1)
-    snr     = np.where(nfar >= nnoise, pk / np.maximum(noise, 1e-30), 0.0)
+    snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
     rms     = np.sqrt((env ** 2 * inw).sum(1) / np.maximum(inw.sum(1), 1))
-    return snr, (env / np.maximum(rms, 1e-30)[:, None]).astype('=f4')
+    return snr, cp.ratio(env, rms[:, None]).astype('=f4')
 
 
 def node_values(x0, y0, xm, ym, xr, yr, env, o1, dt, vels, signs):
@@ -178,8 +179,15 @@ def main(argv):
             nrec, n1     = data.shape[1], data.shape[2]
             xy           = cp.read_recs(opt['recs'], nrec, fail)
             im, ir, d    = cp.pair_list(xy, dmin, dmax)
+            same         = d <= 0
+            if same.any():
+                print(f'{PROG}: {int(same.sum())} pair(s) of stations at one point dropped',
+                      file=sys.stderr)
+                im, ir, d = im[~same], ir[~same], d[~same]
             if fhi >= 0.5 / dt:
                 fail(f'fhi={fhi:g} is not below the Nyquist frequency {0.5 / dt:g} Hz')
+            if len(im) == 0:
+                fail('no pair to stack: check dmin= and dmax=')
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)

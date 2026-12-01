@@ -2,7 +2,7 @@
  *
  * Written by Aaron Girard, Center for Wave Phenomena,
  * Colorado School of Mines, August 2026.
- * Updated November 2026.
+ * Updated December 2026.
  *
  * Copyright 2026 The gabbro authors
  *
@@ -219,7 +219,9 @@ static const char desc_backproject[] =
     "n2), block= by the name in xcorr_blocks= (default ZZ) or by index;\n"
     "recs= is the station coordinates (n1 = 2, x and y in metres). Per\n"
     "pair, master m and receiver r above it at distance d between dmin=\n"
-    "and dmax=, the correlation is band passed and its envelope formed as\n"
+    "and dmax= (a pair of stations at one point, whose lag is zero for\n"
+    "every source, is dropped and counted on stderr, as pairasym drops\n"
+    "it), the correlation is band passed and its envelope formed as\n"
     "pairasym forms them (flo=, fhi=, taper=), and the pair is kept when\n"
     "the envelope's peak at lags within d/vlo= of zero stands at least\n"
     "smin= times above the rms of the band-passed trace beyond d/vlo= +\n"
@@ -979,11 +981,15 @@ static const gb_example examples_dd[] = {
 
 static const gb_param params_ddreloc[] = {
     { "ttp",      "string", NULL,
-      "the P travel-time fields ttfield wrote; must be given", NULL },
+      "the P travel-time fields ttfield wrote; must be given; a nan "
+      "or an inf in them where an event reads it stops the run in "
+      "one line that names the event", NULL },
     { "tts",      "string", NULL,
-      "the S travel-time fields, the grid and stations of ttp=", NULL },
+      "the S travel-time fields, the grid and stations of ttp=; a "
+      "nan or an inf in them is refused as in ttp=", NULL },
     { "vpvs",     "float",  "off",
-      "S times as this times the P times, when there is no tts=", NULL },
+      "S times as this times the P times, when there is no tts=; "
+      "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },
@@ -1028,14 +1034,16 @@ static const gb_param params_ddreloc[] = {
       "weighted residuals", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m", NULL },
+      "m; finite", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
-      "the central-difference step of the travel-time gradient, m", NULL },
+      "the central-difference step of the travel-time gradient, m; "
+      "finite, and at most half the extent of ttp= on each axis", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
-      "finite, is air, m/s", NULL },
+      "finite, is air, m/s; finite, and below some velocity of the "
+      "cube, as in hypoloc", NULL },
 };
 static const char desc_ddreloc[] =
     "The third step of locating earthquakes in a 3D model\n"
@@ -1065,9 +1073,11 @@ static const char desc_ddreloc[] =
     "n1 = 6 (x, y, depth, origin shift in s, relocated 1 or 0, rows of\n"
     "weight), one column per event; the header's ddreloc_rms= is the\n"
     "weighted rms of the differential times at the last iteration and\n"
-    "ddreloc_pairs= the pairs. verbose=y prints each iteration on stderr.\n"
-    "Runs in the python package (numpy only), the fields read as a memory\n"
-    "map; the output is a named file. Float data only.\n";
+    "ddreloc_pairs= the pairs. No value written is nan or inf: an event\n"
+    "that ends at a depth that is not finite stops the run. verbose=y\n"
+    "prints each iteration on stderr. Runs in the python package (numpy\n"
+    "only), the fields read as a memory map; the output is a named file.\n"
+    "Float data only.\n";
 static const char *const usage_ddreloc[] = {
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=abs.rsf [maxsep=2000] [maxngh=10] [minlnk=8] [niter=10] [cut=0.5] [iterc6=4] [iterc4=7] [c6=6] [c4=4] [wcon=100] [damp=0.01] [mindt=8] [densemax=6000] [madfloor=0.1] [below=25] [maxstep=500] [h=50] [air=0] picks.rsf dd.rsf",
     "" GB_CLI_PREFIX "ddreloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=abs.rsf niter=20 picks.rsf dd.rsf",
@@ -2523,20 +2533,28 @@ static const gb_example examples_histogram[] = {
 static const gb_param params_hypoloc[] = {
     { "ttp",      "string", NULL,
       "the P travel-time fields ttfield wrote: depth, x, y, station "
-      "on axes 1 to 4; must be given", NULL },
+      "on axes 1 to 4; must be given; a nan or an inf in them where "
+      "an event reads it stops the run in one line that names the "
+      "event", NULL },
     { "tts",      "string", NULL,
-      "the S travel-time fields, the grid and stations of ttp=", NULL },
+      "the S travel-time fields, the grid and stations of ttp=; a "
+      "nan or an inf in them is refused as in ttp=", NULL },
     { "vpvs",     "float",  "off",
-      "S times as this times the P times, when there is no tts=", NULL },
+      "S times as this times the P times, when there is no tts=; "
+      "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
-      "surface; must be given", NULL },
+      "surface; must be given; an event that starts or ends within "
+      "a node spacing plus h= of a column with no ground is not "
+      "marked converged: the fields hold no travel time there", NULL },
     { "hypo",     "string", NULL,
       "the start positions: float, n1 at least 3 (x, y, depth in "
-      "metres), one column per event; must be given", NULL },
+      "metres), one column per event, each on the grid of ttp= or "
+      "above it and over a column with ground; must be given", NULL },
     { "zstarts",  "string", "none",
-      "a comma list of start depths in metres; each event keeps the "
-      "converged start of lowest median absolute residual", NULL },
+      "a comma list of start depths in metres, none below the last "
+      "depth node of ttp=; each event keeps the converged start of "
+      "lowest median absolute residual", NULL },
     { "catalog",  "bool",   "true",
       "with zstarts=, also start from hypo='s own depths, the last "
       "start", NULL },
@@ -2546,7 +2564,9 @@ static const gb_param params_hypoloc[] = {
     { "maxiter",  "int",    "20",    "Gauss-Newton iterations at most", NULL },
     { "steptol",  "float",  "5",
       "an event has converged when its full step is shorter than "
-      "this after the reweighting began, m", NULL },
+      "this after the reweighting began, m; give less for events "
+      "near the ground surface or on a coarse grid, which the "
+      "default finds to one or two metres", NULL },
     { "rwfrom",   "int",    "3",
       "the iteration from which the biweight reweights the picks", NULL },
     { "biweight", "float",  "4.685",
@@ -2558,16 +2578,20 @@ static const gb_param params_hypoloc[] = {
       "weight", NULL },
     { "below",    "float",  "25",
       "the least depth below the ground surface an event may take, "
-      "m", NULL },
+      "m; finite", NULL },
     { "maxstep",  "float",  "500",
       "a longer step is shortened to this, m", NULL },
     { "h",        "float",  "50",
       "the step of the travel-time gradient's differences, m: "
       "central, the vertical one one-sided downward where the upper "
-      "point would be above the ground surface", NULL },
+      "point would be above the ground surface, and any one "
+      "one-sided where a point would be off the grid; finite, and "
+      "at most half the extent of ttp= on each axis; give less for "
+      "events near the ground surface or on a coarse grid", NULL },
     { "air",      "float",  "0",
       "a node of ground= whose velocity is at most this, or not "
-      "finite, is air, m/s", NULL },
+      "finite, is air, m/s; finite, and below some velocity of the "
+      "cube", NULL },
     { "residout", "string", NULL,
       "where to write each pick's residual at its event's kept "
       "solution, s: n1 = picks", NULL },
@@ -2578,41 +2602,63 @@ static const char desc_hypoloc[] =
     "float, n1 = 5: the event (its column in hypo=), the station (its index\n"
     "on axis 4 of the fields), the phase (0 P, 1 S), the travel time in\n"
     "seconds from the event's catalogue origin time, and the pick's\n"
-    "uncertainty in seconds; n2 = picks. ttp= is ttfield's P fields; the S\n"
-    "times come from tts=, the S fields, or are vpvs= times the P times.\n"
-    "ground= is the velocity cube the fields were made from, read for its\n"
-    "ground surface (a node is air when its velocity is not finite or at\n"
-    "most air=). hypo= holds one column per event, n1 at least 3 (x, y,\n"
-    "depth in metres, the cube's frame), the start of each. Every event is\n"
-    "located at once by weighted Gauss-Newton: the unknowns are the\n"
-    "position and an origin-time shift, the times and their gradients are\n"
-    "read from the fields trilinearly, the gradient by central differences\n"
-    "of h= metres (the vertical one from the event's point and the point\n"
-    "h= below it, where the point h= above it would be above the ground\n"
-    "surface), and each pick weighs one over its uncertainty. From\n"
+    "uncertainty in seconds; n2 = picks. Every event of hypo= needs at\n"
+    "least four picks, one for each of its unknowns, at three stations or\n"
+    "more: with fewer the run is refused in one line that names the event\n"
+    "and its count. ttp= is\n"
+    "ttfield's P fields; the S times come from tts=, the S fields, or are\n"
+    "vpvs= times the P times. ground= is the velocity cube the fields were\n"
+    "made from, read for its ground surface (a node is air when its\n"
+    "velocity is not finite or at most air=, which must be finite and leave\n"
+    "some ground). hypo= holds one column per event, n1 at least 3 (x, y,\n"
+    "depth in metres, the cube's frame), the start of each. A start off\n"
+    "the grid of ttp= in x or y, or below its last node (in hypo= or in\n"
+    "zstarts=), is refused in one line that names the event and the axis,\n"
+    "and so is a start over a column of ground= with no ground; a start\n"
+    "above the ground is put on the ground limit. Every event is located at\n"
+    "once by weighted Gauss-Newton: the unknowns are\n"
+    "the position and an origin-time shift, the times and their gradients\n"
+    "are read from the fields trilinearly, the gradient by central\n"
+    "differences of h= metres (one-sided, from the event's point and the\n"
+    "point h= from it, where the other point would be above the ground\n"
+    "surface or off the grid of the fields), and each pick weighs one over\n"
+    "its uncertainty. From\n"
     "iteration rwfrom= on, the weights are Tukey's biweight of each pick's\n"
     "weighted residual about its event's median, with a cutoff of biweight=\n"
     "times the event's normalised median absolute deviation, floored at\n"
     "madfloor=. A step longer than maxstep= metres is shortened to it, a\n"
-    "step that would raise the weighted misfit is halved up to five times,\n"
-    "and no event rises above the ground less below= metres. An event has\n"
-    "converged when its full step is shorter than steptol= metres after the\n"
-    "reweighting has begun; the run stops at maxiter= iterations. With\n"
-    "zstarts=, a comma list of depths in metres, the whole location is run\n"
-    "from each of those depths at the table's x and y, and from the\n"
-    "table's own depths unless catalog=n; each event keeps the start whose\n"
-    "solution converged with the lowest median absolute residual of its\n"
-    "picks (an unconverged one only when none converged), and the depths of\n"
-    "the starts within tol= seconds of that residual bound a systematic\n"
-    "depth error. Output: float, n1 = 13 (x, y, depth, origin shift in s,\n"
-    "weighted rms residual in s, median absolute residual in s, picks with\n"
-    "weight, iterations, converged 1 or 0, held at the ground 1 or 0, the\n"
-    "start kept counted from 0 in the order of zstarts= with the table's\n"
-    "depths last, the shallowest and the deepest depth of the near-best\n"
-    "starts), one column per event; the header's hypoloc_columns= names\n"
-    "them. residout= writes each pick's residual at its event's kept\n"
-    "solution. Runs in the python package (numpy only), the fields read as\n"
-    "a memory map; the outputs are named files. Float data only.\n";
+    "step is cut at a face of the grid of the fields, a step that would end\n"
+    "over a column with no ground is halved up to five times and then not\n"
+    "taken, a step that would raise\n"
+    "the weighted misfit is halved up to five times, and no event rises\n"
+    "above the ground less below= metres. An event has converged when its\n"
+    "full step is shorter than steptol= metres after the reweighting has\n"
+    "begun; the run stops at maxiter= iterations. An event whose picks put\n"
+    "it past a face of the grid is written on the face, not converged: its\n"
+    "full step stays long. So is an event that columns with no ground hold\n"
+    "back, where it stands. With zstarts=, a comma list of depths in\n"
+    "metres, the whole location is run from each of those depths at the\n"
+    "table's x and y, and from the table's own depths unless catalog=n;\n"
+    "each event keeps the start whose solution converged with the lowest\n"
+    "median absolute residual of its picks (an unconverged one only when\n"
+    "none converged), and the depths of the starts within tol= seconds of\n"
+    "that residual bound a systematic depth error. Output: float, n1 = 13\n"
+    "(x, y, depth, origin shift in s, weighted rms residual in s, median\n"
+    "absolute residual in s, picks with weight, iterations, converged 1 or\n"
+    "0, held at the ground 1 or 0, the start kept counted from 0 in the\n"
+    "order of zstarts= with the table's depths last, the shallowest and the\n"
+    "deepest depth of the near-best starts), one column per event; the\n"
+    "header's hypoloc_columns= names them. Held at the ground is 1 when the\n"
+    "solution written is on the ground limit, the ground surface of its\n"
+    "column less below=, and 0 for an event that the limit held on the way\n"
+    "and that left it. No value written is nan or inf. residout= writes\n"
+    "each pick's residual at its event's kept solution. With the defaults\n"
+    "an event near the ground surface, or on a plane of nodes of a coarse\n"
+    "grid, is found to one or two metres where a deeper one is found to\n"
+    "centimetres: a smaller h=, a smaller steptol=, or both find it, each\n"
+    "at a cost (see h= and steptol= below, and D13 of the spec). Runs in\n"
+    "the python package (numpy only), the fields read as a memory map; the\n"
+    "outputs are named files. Float data only.\n";
 static const char *const usage_hypoloc[] = {
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf [tts=tts.rsf | vpvs=...] ground=vel.rsf hypo=start.rsf [zstarts=...] [catalog=y] [tol=0.002] [maxiter=20] [steptol=5] [rwfrom=3] [biweight=4.685] [below=25] [maxstep=500] [madfloor=0.1] [h=50] [air=0] [residout=res.rsf] picks.rsf hypo.rsf",
     "" GB_CLI_PREFIX "hypoloc ttp=ttp.rsf tts=tts.rsf ground=vp.rsf hypo=cat.rsf zstarts=2000,1000,500,0,-500 picks.rsf abs.rsf",
@@ -3697,17 +3743,21 @@ static const char desc_pairasym[] =
     "cosine flanks taper= of each corner wide, over the smallest power of\n"
     "two at least twice its length, and its envelope formed from the\n"
     "analytic signal. The causal window holds the lags from d/vhi= to\n"
-    "d/vlo=, the acausal window their mirror; the envelope's energy in\n"
-    "each, E+ and E-, gives the asymmetry (E+ - E-)/(E+ + E-). The\n"
-    "largest envelope sample in either window is the peak: its lag, and\n"
-    "d over that lag (at least one sample) the apparent velocity. The\n"
+    "d/vlo=, the acausal window their mirror, sample for sample about the\n"
+    "sample (or the half sample) nearest zero lag, a lag on an edge kept\n"
+    "on both sides; the envelope's energy in each, E+ and E-, gives the\n"
+    "asymmetry (E+ - E-)/(E+ + E-). The largest envelope sample in either\n"
+    "window is the peak: its lag, and d over that lag (at least one\n"
+    "sample) the apparent velocity. The\n"
     "signal-to-noise ratio is the peak over the rms of the band-passed\n"
     "trace at lags beyond d/vlo= + guard= seconds on either side, zero\n"
     "when fewer than nnoise= samples lie there. xcorr puts energy that\n"
     "reaches the master later at positive lag, so a source nearer the\n"
     "receiver makes a pair's asymmetry positive; a diffuse field scatters\n"
     "the asymmetries about zero. A pair whose windows hold no lag of the\n"
-    "volume, or whose stations sit at one point, is dropped and counted.\n"
+    "volume, whose two windows do not hold the same lags of it (a lag\n"
+    "axis cut shorter on one side), or whose stations are at one point,\n"
+    "is dropped and counted, each kind on its own line of stderr.\n"
     "Output: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag\n"
     "in s, apparent velocity in m/s, signal-to-noise ratio, causal energy,\n"
     "acausal energy), one column per pair in (master, receiver) order with\n"
