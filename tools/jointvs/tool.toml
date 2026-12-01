@@ -579,3 +579,14 @@ doc  = "linear functionals of ln Vs: n1 = 4 (functional, cell, elevation m, side
 name = "funcout"
 type = "string"
 doc  = "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg iterations, residual, elevations), n2 = functionals"
+
+[[param]]
+name = "vpfix"
+type = "string"
+doc  = "a Vp cube (m/s, the layout of init=) held fixed: the unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= and betaver=, nprobe=0"
+
+[[param]]
+name    = "kfloor"
+type    = "float"
+default = "kmin"
+doc     = "with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at least Vp / kmax)"

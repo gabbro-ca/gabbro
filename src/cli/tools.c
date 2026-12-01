@@ -2928,6 +2928,13 @@ static const gb_param params_jointvs[] = {
     { "funcout",   "string", NULL,
       "funcs=: where to write n1 = 6 (value, sigma, value/sigma, cg "
       "iterations, residual, elevations), n2 = functionals", NULL },
+    { "vpfix",     "string", NULL,
+      "a Vp cube (m/s, the layout of init=) held fixed: the "
+      "unknowns are ln Vs alone, Vp/Vs follows from it; at betalat= "
+      "and betaver=, nprobe=0", NULL },
+    { "kfloor",    "float",  "kmin",
+      "with vpfix=, the least Vp/Vs: Vs at most Vp / kfloor (and at "
+      "least Vp / kmax)", NULL },
 };
 static const char desc_jointvs[] =
     "The joint shear-velocity inversion of the 2023 Kilauea summit array\n"
