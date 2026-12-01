@@ -646,7 +646,7 @@ have their line here too.
 - `tools/pwd/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Claerbout (1992).
 - `tools/pwsmooth/`: its header reads `Provenance: original work`; its tool.toml cites Fomel (2002); Liu, Fomel and Liu (2010).
 - `tools/quantile/`: its header reads `Provenance: original work`; its tool.toml cites Hyndman and Fan (1996).
-- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974).
+- `tools/rayleigh/`: its header reads `Provenance: original work` and `Algorithm: the motion-stress vector and the layer propagator after Thomson (1950), Journal of Applied Physics 21(2):89-93, doi:10.1063/1.1699629, Haskell (1953), Bulletin of the Seismological Society of America 43(1):17-34, doi:10.1785/BSSA0430010017, and Aki and Richards (2002), Quantitative Seismology, ch. 7; the propagation of the second compound (delta) matrix after Dunkin (1965), Bulletin of the Seismological Society of America 55(2):335-358, doi:10.1785/BSSA0550020335; the H/V peak of the ellipticity after Girard (2026), Kilauea_ambient REV2 c17_joint/invert_volume.py, a maintainer's program; solver=fe, the finite-element pencil after Lysmer (1970), Bulletin of the Seismological Society of America 60(1):89-104, doi:10.1785/BSSA0600010089, and Girard (2026), Kilauea_ambient REV3 r3_frame fe_rayleigh.py, a maintainer's program.`; its tool.toml cites Thomson (1950); Haskell (1953); Dunkin (1965); Aki and Richards (2002); Gardner et al. (1974); Lysmer (1970).
 - `tools/raytomo/`: its header reads `Provenance: original work` and `Algorithm: Magrini, Lauro, Kastle and Boschi (2022), Geophysical Journal International 231(2):1011-1030, doi:10.1093/gji/ggac236; after Boschi and Dziewonski (1999), Journal of Geophysical Research 104(B11): 25567-25594; the solver after Paige and Saunders (1982), ACM TOMS 8(1):43-71; the Laplacian regularization, the coverage rule, and the per-frequency L-curve after Shragge (2026), sraytomofd_freg and its report, a maintainer's program; the L-curve after Hansen (1992), SIAM Review 34(4):561-580, its corner after Castellanos, Gomez and Guerra (2002), Applied Numerical Mathematics 43:359-373.`; its tool.toml cites Magrini et al. (2022); Boschi and Dziewonski (1999); Paige and Saunders (1982); Hansen (1992); Castellanos et al. (2002).
 - `tools/recovery/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV3 r3_e2e scripts d1_common.py and d1_metrics.py, a maintainer's program.`; its tool.toml cites no reference: the method is the maintainer's program, recorded here.
 - `tools/refrhead/`: its header reads `Provenance: original work` and `Algorithm: after Girard (2026), Kilauea_ambient REV2 c15_refr/c15_headwave.py and c15_caldera.py, a maintainer's programs; the slant stack after Park, Miller and Xia (1998), SEG Technical Program Expanded Abstracts, 1377-1380, doi:10.1190/1.1820161; the intercept-time depth of a refractor after Telford, Geldart and Sheriff (1990), Applied Geophysics, 2nd edition, sect. 4.3; the bootstrap after Efron and Tibshirani (1993), An Introduction to the Bootstrap; the band after Butterworth (1930), Experimental Wireless and the Wireless Engineer 7:536-541.`; its tool.toml cites Park et al. (1998); Telford et al. (1990); Efron and Tibshirani (1993); Butterworth (1930).
@@ -1051,7 +1051,7 @@ have their line here too.
              with its flag, and the elevation reading its own tool.
 ## 2026-11-16: the Rayleigh kernel of the Kilauea joint inversion
 
-### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py
+### tools/rayleigh/, python/gabbro/passive/surfwave.py, python/gabbro/passive/rayleigh.py, python/gabbro/passive/ferayleigh.py
 - source:    Thomson (1950), Haskell (1953), Dunkin (1965) and Aki and
              Richards (2002, ch. 7), the full citations in the tool's
              tool.toml: the motion-stress vector of a P-SV wave in a
@@ -1087,6 +1087,19 @@ have their line here too.
              decision 3).
 
 ## 2026-11-16: the Kilauea joint shear-velocity inversion
+- source:    for solver=fe (`ferayleigh.py`, added 2026-11-30): the
+             maintainer's program `REV3/r3_frame/code/fe_rayleigh.py`
+             (r3_frame_fe_rayleigh 1.0, the independent code of the
+             program's F1 kernel check) in
+             github.com/aaronjgirard/Kilauea_ambient, python with numpy
+             and scipy, no licence text, his own (audit rule 4), read in
+             full; the pencil of the Rayleigh mode in finite elements
+             after Lysmer (1970)
+- consulted: 2026-11-30
+- by:        aaronjgirard, through an agentic session
+- what:      the quadratic elements, the pencil, the bracket and Brent
+             root of the fundamental, the variational group velocity
+             and kernels, ported with its constants unchanged
 
 ### tools/jointvs/, python/gabbro/passive/jointvs.py, tests/tools/parity_joint_vs.py
 - source:    the maintainer's programs `REV2/c17_joint/invert_volume.py`

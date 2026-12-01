@@ -3231,6 +3231,18 @@
     {
      "name": "gardb",
      "type": "float"
+    },
+    {
+     "name": "solver",
+     "type": "enum"
+    },
+    {
+     "name": "kernelout",
+     "type": "string"
+    },
+    {
+     "name": "fdstep",
+     "type": "float"
     }
    ],
    "page": "rayleigh.md"

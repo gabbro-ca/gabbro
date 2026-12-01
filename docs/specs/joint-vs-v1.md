@@ -1,9 +1,9 @@
 # The joint shear-velocity inversion and its forward models: spec, v1
 
-Updated 2026-11-27 21:05 MST
+Updated 2026-11-30 23:01 MST
 
 Status: accepted 2026-11-17, every default and flagged item as proposed; D3 amended 2026-11-19 (sect. 9, the `halffloor=`
-option); D7 added and ruled 2026-11-27 (the `fegrow=` option); written on the maintainer's instruction of 2026-11-16 to put
+option); D7 added and ruled 2026-11-27 (the `fegrow=` option); `rayleigh solver=fe` and `kernelout=` added 2026-11-30; written on the maintainer's instruction of 2026-11-16 to put
 every tool of the Kilauea papers into gabbro. Three tools: `rayleigh`
 (the Rayleigh kernel and the H/V forward model), `refrhead` (the
 refraction measured on the gathers of a persistent source) and
@@ -124,6 +124,27 @@ frequency on axis 1 (one sample under hvpeak), the input's columns
 above. Refused: a layer with Vp at or below $2/\sqrt3$ Vs, density or
 Vs not positive, a finite layer without thickness (the column named).
 
+**An independent solver and the kernels** (added 2026-11-30, for the
+Part II check of the forward model's kernels: Aaron 2026-11-30, R8).
+`solver=fe` computes the fundamental mode's phase or group velocity by
+finite elements (`ferayleigh.py`, the maintainer's
+`REV3/r3_frame/code/fe_rayleigh.py` ported with its constants:
+quadratic elements, 60 per local S wavelength, the rigid base six
+half-space wavelengths below the half-space top, the root by Brent's
+method on the lowest eigenvalue of the pencil
+$(k^2K_2 + kK_1 + K_0)u = \omega^2Mu$ after Lysmer (1970)); the group
+velocity is variational. `kernelout=` writes $\partial\ln v /
+\partial\ln p$ of each layer's Vp, Vs and density with the other two
+held (float64, n1 = 3, n2 = layers, then the frequency and the
+columns): under `solver=fe` the variational kernels (the group
+kernels from the phase kernels and a central difference of
+$10^{-3}$ in $\ln\omega$), under the default solver forward differences
+of `fdstep=` (0.02, the joint inversion's `fdvs=`) in the log of each
+parameter through this kernel. Both are of the fundamental's phase or
+group velocity only; another kind or mode is refused. They are the two
+sides of the program's F1 kernel check: the derivative the inversion
+takes against an independent one.
+
 ## 4. `jointvs`
 
 **The table.** float, n1 = 7: frequency Hz, value (m/s, Hz for an H/V
@@ -234,7 +255,16 @@ Reference tests in `tests/tools/test_reference.py`, run by `make check`:
   refusals. **K6** disba (BSD-3-Clause, never imported by the tools) as
   a black box on random columns of increasing Vs: phase velocity of
   modes 0 and 1 within $10^{-5}$, ellipticity within $10^{-4}$; skipped
-  where disba is not importable.
+  where disba is not importable. **K7** finite elements: the Poisson
+  half space's Rayleigh velocity within $10^{-5}$ (group equal); a
+  four-layer column's phase within $10^{-5}$ and group within $10^{-4}$
+  of the kernel's; the variational phase kernels within $10^{-3}$
+  (relative L1) of the kernel's central differences of $10^{-3}$; the
+  scaling identity $\sum_l(K_{V_P} + K_{V_S}) = 1 - \partial\ln c/
+  \partial\ln\omega$ within $10^{-4}$. **K8** `kernelout=` through the
+  tool: the axes, the variational kernels under `solver=fe` and the
+  forward differences of `fdstep=` otherwise; the refusals (another
+  kind or mode, an unknown solver, `fdstep=` out of range).
 - **J1** the normal operator against the dense matrix, its diagonal
   and blocks; the conjugate gradients; the block-Jacobi posterior
   against the dense block inverse; Hutchinson with 4000 probes within
@@ -315,6 +345,8 @@ methods, tested against disba as a black box").
 - Hutchinson, M. F., 1990, A stochastic estimator of the trace of the
   influence matrix for Laplacian smoothing splines: Communications in
   Statistics, Simulation and Computation, 19, 433-450.
+- Lysmer, J., 1970, Lumped mass method for Rayleigh waves: BSSA, 60,
+  89-104.
 - Marquardt, D. W., 1963, An algorithm for least-squares estimation of
   nonlinear parameters: J. SIAM, 11, 431-441.
 - Park, C. B., Miller, R. D., and Xia, J., 1998, Imaging dispersion

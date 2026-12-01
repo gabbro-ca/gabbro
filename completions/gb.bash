@@ -79,7 +79,7 @@ _gb_params() {
     pwd) echo "p= dip=" ;;
     pwsmooth) echo "rect= p= dip=" ;;
     quantile) echo "pct= abs=" ;;
-    rayleigh) echo "kind= fmin= fmax= nf= ne= mode= dc= clo= garda= gardb=" ;;
+    rayleigh) echo "kind= fmin= fmax= nf= ne= mode= dc= clo= garda= gardb= solver= kernelout= fdstep=" ;;
     raytomo) echo "pairs= nx= ny= dx= dy= ox= oy= vref= reg= rdamp= epsmode= corner= epsmin= epsmax= neps= ndamp= niter= tol= minrays= vmin= vmax= slowout= hitsout= resout= epsout= lcurveout=" ;;
     recovery) echo "ref= rec0= ref0= xz= yz= rz= xr= yr= r1= r2= amin=" ;;
     refrhead) echo "vwin= band= roff= tmin= tallow= side= fold= minfold= fktaper= cmin= cmax= nc= nboot= nbootc= seed= shift= column= vfac= split= splitfold= stackout= beamout=" ;;
@@ -142,6 +142,7 @@ _gb_choices() {
     pickpanel:method) echo "method=guided method=ridge" ;;
     psd:taper) echo "taper=hann taper=none" ;;
     rayleigh:kind) echo "kind=phase kind=group kind=ellipticity kind=hvpeak" ;;
+    rayleigh:solver) echo "solver=kernel solver=fe" ;;
     raytomo:reg) echo "reg=laplacian reg=diff" ;;
     raytomo:epsmode) echo "epsmode=lcurve epsmode=fixed epsmode=coverage" ;;
     raytomo:corner) echo "corner=triangle corner=curvature" ;;

@@ -8324,6 +8324,76 @@ def test_rayleigh(build, work):
     p = run(build, 'rayleigh', 'fmin=1', 'fmax=1', 'nf=1', bp, out=work / 'ray_bad_out.rsf')
     check('rayleigh K5 refuses Vp at or below 2/sqrt(3) Vs, naming the column',
           p.returncode != 0 and 'column 0' in p.stderr, p.stderr)
+    ## K7: the fundamental by finite elements (solver=fe, ferayleigh.py):
+    ## the Poisson half space, the kernel's phase and group velocity of a
+    ## layered column, and the variational kernels against the kernel's
+    ## central differences and the scaling identity sum(K_vp + K_vs) = 1 -
+    ## d ln c / d ln w at fixed density
+    import importlib
+    fe = importlib.import_module('gabbro.passive.ferayleigh')
+    o  = fe.solve([1.0], [2.0 * np.sqrt(3.0)], [2.0], [2.5], 1.0)
+    check('rayleigh K7 finite elements give the Poisson half space\'s Rayleigh velocity within 1e-5',
+          abs(o['c'] / (2.0 * xi) - 1) < 1e-5 and abs(o['U'] / o['c'] - 1) < 1e-5, f'{o["c"]} {o["U"]} against {2.0 * xi}')
+    th7 = np.array([0.15, 0.3, 0.5, 1.0])
+    vs7 = np.array([0.6, 0.9, 1.3, 1.8])
+    vp7 = 1.8 * vs7
+    rh7 = sw.gardner(vp7)
+    f7  = np.array([0.3, 0.75, 1.2])
+    c7  = sw.phase_velocity(f7, th7, vp7, vs7, rh7)
+    u7  = sw.group_velocity(f7, th7, vp7, vs7, rh7)
+    fo  = [fe.solve(th7, vp7, vs7, rh7, f, group=True) for f in f7]
+    check('rayleigh K7 finite elements and the kernel agree on a layered column: phase within 1e-5, group within 1e-4',
+          np.allclose([q['c'] for q in fo], c7, rtol=1e-5) and np.allclose([q['U'] for q in fo], u7, rtol=1e-4),
+          f'{[q["c"] for q in fo]} {c7}; {[q["U"] for q in fo]} {u7}')
+    h7 = 1e-3
+    Kc = np.zeros((3, 4, 2))
+    for l in range(4):
+        for j, arr in enumerate((vp7, vs7)):
+            up, dn = arr.copy(), arr.copy()
+            up[l] *= np.exp(h7)
+            dn[l] *= np.exp(-h7)
+            a = (up, vs7) if j == 0 else (vp7, up)
+            b = (dn, vs7) if j == 0 else (vp7, dn)
+            Kc[:, l, j] = (np.log(sw.phase_velocity(f7, th7, a[0], a[1], rh7)) - np.log(sw.phase_velocity(f7, th7, b[0], b[1], rh7))) / (2 * h7)
+    Kf = np.array([np.stack([q['K_vp'], q['K_vs']], -1) for q in fo])
+    ek = np.abs(Kf - Kc).sum((1, 2)) / np.abs(Kc).sum((1, 2))
+    check('rayleigh K7 the variational phase kernels within 1e-3 (relative L1) of the kernel\'s central differences',
+          bool(ek.max() < 1e-3), f'{ek}')
+    dw = (np.log(sw.phase_velocity(f7 * np.exp(h7), th7, vp7, vs7, rh7)) - np.log(sw.phase_velocity(f7 * np.exp(-h7), th7, vp7, vs7, rh7))) / (2 * h7)
+    check('rayleigh K7 the scaling identity: sum of the Vp and Vs kernels is 1 - d ln c / d ln w within 1e-4',
+          np.allclose(Kf.sum((1, 2)), 1.0 - dw, atol=1e-4), f'{Kf.sum((1, 2))} against {1.0 - dw}')
+    ## K8: kernelout= through the tool: the axes, the variational kernels
+    ## under solver=fe, forward differences of fdstep= otherwise
+    m8 = np.zeros((1, 4, 4))
+    m8[0] = np.c_[1e3 * th7, 1e3 * vp7, 1e3 * vs7, 1e3 * rh7]
+    mp8 = work / 'ray_k8.rsf'
+    write_input(mp8, m8.astype('=f4'), [rsf.Axis(4, 1, 0, 'field', None), rsf.Axis(4, 1, 0, 'layer', None), rsf.Axis(1, 1, 0, 'column', None)])
+    for solver, tag in (('fe', 'fe'), ('kernel', 'fd')):
+        ko, vo = work / f'ray_k8_{tag}_k.rsf', work / f'ray_k8_{tag}.rsf'
+        p = run(build, 'rayleigh', 'fmin=0.3', 'fmax=1.2', 'nf=3', f'solver={solver}', f'kernelout={ko}', 'fdstep=0.02', mp8, out=vo)
+        check(f'rayleigh K8 solver={solver} kernelout= runs', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            K = np.asarray(rsf.open(ko).array, '=f8').reshape(1, 3, 4, 3)
+            h = rsf.RsfFile(ko)
+            ax_ok = [a.n for a in h.axes][:4] == [3, 4, 3, 1]
+            if solver == 'fe':
+                check('rayleigh K8 solver=fe writes the variational kernels, vp vs rho on axis 1, layers on 2, frequency on 3',
+                      ax_ok and np.allclose(K[0, :, :, :2], Kf, rtol=1e-6) and np.allclose(read_output(vo).ravel(), 1e3 * np.array([q['c'] for q in fo]), rtol=1e-6),
+                      f'{np.abs(K[0, :, :, :2] - Kf).max()}')
+            else:
+                Kd = np.zeros((3, 4))
+                for l in range(4):
+                    a = vs7.copy()
+                    a[l] *= np.exp(0.02)
+                    Kd[:, l] = (np.log(sw.phase_velocity(f7, th7, vp7, a, rh7)) - np.log(c7)) / 0.02
+                check('rayleigh K8 the default solver writes forward differences of fdstep= in the log',
+                      ax_ok and np.allclose(K[0, :, :, 1], Kd, rtol=1e-5, atol=1e-7), f'{np.abs(K[0, :, :, 1] - Kd).max()}')
+    for args, word, what in ((['kind=ellipticity', 'solver=fe'], 'fundamental', 'solver=fe with kind=ellipticity'),
+                             (['mode=1', f'kernelout={work / "ray_x_k.rsf"}'], 'fundamental', 'kernelout= with mode=1'),
+                             (['solver=sw'], 'solver=', 'an unknown solver'),
+                             (['fdstep=0.6', f'kernelout={work / "ray_x_k.rsf"}'], 'fdstep', 'fdstep= of 0.6')):
+        p = run(build, 'rayleigh', 'fmin=0.3', 'fmax=1.2', 'nf=3', *args, mp8, out=work / 'ray_x.rsf')
+        check(f'rayleigh K8 refuses {what}', p.returncode != 0 and word in p.stderr, p.stderr)
     ## K6: disba (BSD-3-Clause) as a black box, never imported by the tool:
     ## velocity increasing with depth, the cases the kernels agree on
     try:
