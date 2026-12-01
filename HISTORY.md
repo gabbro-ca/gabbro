@@ -105,6 +105,10 @@ Newest entries appear at the top of each section.
 <!-- commits: newest first; the post-commit hook inserts below this line -->
 - `b82e77e4` (2026-12-01) stack: min and max give nan when any sample along the axis is nan, wherever it falls
 - `2a2a603c` (2026-12-01) window: an empty axis stays empty for every j
+- `f548594d` (2026-12-01) segy: the ns and dt rows of a carried header table follow the data written
+- `0f8b27a3` (2026-12-01) build: cmake takes RelWithDebInfo when no build type is given
+- `b905ca80` (2026-12-01) segy: format 12 holds every sample from 0 to 2^64 - 1
+- `c99e5ec4` (2026-12-01) segy: a byte-swapped revision 1.0 or 2.0 reads as (1, 0) or (2, 0)
 - `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
 - `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
 - `73c2eacc` (2026-12-01) specs: the example read for the number forms is named, and the depmen tolerance is the one coded
