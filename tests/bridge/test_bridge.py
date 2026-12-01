@@ -3,6 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -114,6 +115,51 @@ def test_sac(tmp):
         check(tr.header['kcmpnm'] == 'Z.Mrr' and tr.header['knetwk'] == 'XX',
               'text fields')
         check(p.stat().st_size == 632 + 4 * 11, 'file size')
+    ## header version 7, from struct.pack alone: the header, the samples,
+    ## then 22 doubles. the footer's delta, b and evlo are returned in
+    ## double precision; its unset stla leaves the header's
+    foot = [-12345.0] * 22
+    foot[0], foot[1], foot[16] = 0.1, -1.0 / 3.0, -155.2834567891
+    for bo, little in (('<', True), ('>', False)):
+        flt = [-12345.0] * 70
+        its = [-12345] * 40
+        flt[0], flt[5], flt[31], flt[36] = 0.1, -1.0 / 3.0, 19.5, -155.2834567891
+        its[6], its[9], its[15], its[35] = 7, 3, 1, 1
+        raw = struct.pack(bo + '70f', *flt) + struct.pack(bo + '40i', *its) + b'-12345  ' * 24
+        raw += struct.pack(bo + '3f', 1.0, 2.0, 3.0)
+        p = tmp / f'v7_{int(little)}.sac'
+        p.write_bytes(raw + struct.pack(bo + '22d', *foot))
+        tr = sac.read(p)
+        check(list(tr.data) == [1.0, 2.0, 3.0] and tr.header['nvhdr'] == 7,
+              f'version 7 samples {tr.data}')
+        check(tr.header['delta'] == 0.1 and tr.header['b'] == -1.0 / 3.0
+              and tr.header['evlo'] == -155.2834567891,
+              f'version 7 footer values {tr.header}')
+        check(tr.header['stla'] == 19.5 and 'evla' not in tr.header,
+              f'version 7 values the footer leaves unset {tr.header}')
+        ## the control: without the footer the same header reads in
+        ## single precision, so the three checks above can fail
+        p.write_bytes(raw)
+        tr = sac.read(p)
+        check(tr.header['delta'] != 0.1 and abs(tr.header['delta'] - 0.1) < 1e-8,
+              f'[control] version 7 with no footer {tr.header}')
+        p.write_bytes(raw + struct.pack(bo + '21d', *foot[:21]))
+        refuses(lambda: sac.read(p), 'a version 7 footer cut short', 'footer of 176',
+                sac.SacError)
+    ## written as version 7 and read back; a footer after version 6 is refused
+    for little in (True, False):
+        p = tmp / f'w7{int(little)}.sac'
+        sac.write(p, x, delta=0.1, b=-0.2, little=little, nvhdr=7, evla=19.4, stlo=-155.3)
+        tr = sac.read(p)
+        check(p.stat().st_size == 632 + 4 * 11 + 176, 'version 7 file size')
+        check(np.array_equal(tr.data, x) and tr.header['delta'] == 0.1
+              and tr.header['b'] == -0.2 and tr.header['e'] == -0.2 + 10 * 0.1
+              and tr.header['evla'] == 19.4 and tr.header['stlo'] == -155.3,
+              f'version 7 written and read back {tr.header}')
+    six = tmp / 'six_foot.sac'
+    six.write_bytes((tmp / 'w1.sac').read_bytes() + b'\x00' * 176)
+    refuses(lambda: sac.read(six), 'a footer after header version 6', 'does not match',
+            sac.SacError)
     ## refusals
     bad = tmp / 'cut.sac'
     bad.write_bytes((tmp / 'w1.sac').read_bytes()[:-4])

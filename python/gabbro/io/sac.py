@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -14,7 +15,9 @@ orders.
 
 A SAC file is a 632-byte header (70 four-byte floats, 40 four-byte
 integers, 192 bytes of text in 8- and 16-byte fields) followed by the
-samples as four-byte floats. This module reads and writes the evenly
+samples as four-byte floats; a header version 7 file ends in a footer
+of 22 doubles, the header's times and positions again in double
+precision. This module reads and writes the evenly
 sampled time-series form (iftype ITIME, leven true) and nothing else,
 from the published format description (docs/specs/sac-v1.md); no SAC
 or ObsPy source was consulted. It exists so that gabbro can hand
@@ -40,6 +43,8 @@ NFLOAT  = 70                       # float words of the header
 NINT    = 40                       # integer words of the header
 NCHAR   = 192                      # bytes of the text block
 HEADER  = 4 * (NFLOAT + NINT) + NCHAR
+NFOOT   = 22                       # double words of a version 7 footer
+FOOTER  = 8 * NFOOT
 UNDEF_F = -12345.0                 # an unset float word
 UNDEF_I = -12345                   # an unset integer word
 UNDEF_K = '-12345'                 # an unset text field
@@ -51,6 +56,12 @@ FLOATS = {'delta': 0, 'depmin': 1, 'depmax': 2, 'scale': 3, 'b': 5,
           'stdp': 34, 'evla': 35, 'evlo': 36, 'evel': 37, 'evdp': 38,
           'mag': 39, 'dist': 50, 'az': 51, 'baz': 52, 'gcarc': 53,
           'depmen': 56, 'cmpaz': 57, 'cmpinc': 58}
+
+## the footer of a header version 7 file, in file order: these header
+## values again as doubles
+FOOT = ('delta', 'b', 'e', 'o', 'a', 't0', 't1', 't2', 't3', 't4', 't5',
+        't6', 't7', 't8', 't9', 'f', 'evlo', 'evla', 'stlo', 'stla',
+        'sb', 'sdelta')
 
 ## the integer words, by index within the integer block
 INTS = {'nzyear': 0, 'nzjday': 1, 'nzhour': 2, 'nzmin': 3, 'nzsec': 4,
@@ -97,7 +108,9 @@ def read(path):
 
     Returns:
         SacTrace: the samples (float32), the named header values that
-        are set, and the byte order.
+        are set, and the byte order. Of a header version 7 file the
+        values its footer holds are returned in the footer's double
+        precision.
     '''
     raw = Path(path).read_bytes()
     if len(raw) < HEADER:
@@ -123,18 +136,27 @@ def read(path):
                        f'{hdr.get("leven")}; only the evenly sampled '
                        f'time series is read')
     npts = hdr.get('npts', -1)
-    if npts < 0 or len(raw) != HEADER + 4 * npts:
+    foot = len(raw) - HEADER - 4 * npts
+    v7   = hdr['nvhdr'] == 7
+    if npts < 0 or not (foot == 0 or (v7 and foot == FOOTER)):
         raise SacError(f'{path}: npts {npts} does not match the file '
                        f'size {len(raw)} (header {HEADER} bytes plus 4 '
-                       f'per sample)')
+                       f'per sample' + (f', and for header version 7 a '
+                       f'footer of {FOOTER} bytes)' if v7 else ')'))
     data = np.frombuffer(raw, dtype=np.dtype(bo + 'f4'), count=npts,
                          offset=HEADER).astype(np.float32)
+    if foot:
+        dbl = struct.unpack_from(bo + '%dd' % NFOOT, raw, HEADER + 4 * npts)
+        for k, v in zip(FOOT, dbl):
+            if k in FLOATS and v != UNDEF_F:
+                hdr[k] = float(v)
     return SacTrace(data=data, header=hdr, little=little)
 
 
 def write(path, data, delta, b=0.0, little=True, **keys):
     '''
-    Write one evenly sampled SAC time series (header version 6).
+    Write one evenly sampled SAC time series, header version 6, or
+    with nvhdr=7 header version 7 and its footer.
 
     Args:
         path   (str or Path): the file to write
@@ -182,5 +204,8 @@ def write(path, data, delta, b=0.0, little=True, **keys):
     out = (struct.pack(bo + '%df' % NFLOAT, *flt)
            + struct.pack(bo + '%di' % NINT, *its) + bytes(txt)
            + x.astype(np.dtype(bo + 'f4')).tobytes())
+    if int(vals['nvhdr']) == 7:
+        out += struct.pack(bo + '%dd' % NFOOT,
+                           *(float(vals.get(k, UNDEF_F)) for k in FOOT))
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_bytes(out)
