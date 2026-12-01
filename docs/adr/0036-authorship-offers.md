@@ -1,6 +1,6 @@
 # ADR 0036: An authorship offer follows access to an external author's unpublished work, not the name of a header field
 
-**Status:** accepted; amended 2026-11-30 (the timing clause ruled, three acknowledgments, the third author)
+**Status:** accepted; amended 2026-11-30 (the timing clause ruled, two acknowledgments, the third and fourth authors)
 **Date:** 2026-09-11 (the rule), 2026-09-14 (the trigger ruled, the timing clause provisional)
 **Deciders:** aaronjgirard
 **Related:** `docs/design/cwp-cteam-audit.md` ("Authorship" and its
@@ -8,16 +8,18 @@ two rulings of 2026-09-14), `docs/design/authorship-offers.md`,
 `docs/design/passive-suite.md` sect. 1, `CLEANROOM.md` sect. 3,
 ADR 0035
 
-Updated 2026-11-30 12:11 MST
+Updated 2026-11-30 23:05 MST
 
-*Amended 2026-11-30 12:11 MST, the maintainer's rulings of 2026-11-30, the day
+*Amended 2026-11-30 23:05 MST, the maintainer's rulings of 2026-11-30, the day
 before the first public release. (1) The provisional timing clause of
 the Decision is ruled the other way: an offer follows work that is
 done, so a tool that is not written brings no offer yet, and the
 person is taken up again when it is written (Pels, Davis, Oren and
-Powell today). (2) O'Connell, Young and Pandey are acknowledged in the
-paper and made no offer. (3) Ahmed M. Ahmed, who accepted on
-2026-09-25, is the third author, after the two maintainers. The
+Powell today). (2) Young and Pandey are acknowledged in the paper and
+made no offer. (3) Ahmed M. Ahmed, who accepted on 2026-09-25, is the
+third author, after the two maintainers, and Daniel R. H. O'Connell,
+offered and accepted on 2026-11-30 for the HVSR code the HVSR tool was
+built from, is the fourth. The
 trigger below stands as the test of who is considered at all;
 `docs/design/authorship-offers.md` holds where each person stands.*
 

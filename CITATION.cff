@@ -30,6 +30,8 @@ authors:
   - family-names: Ahmed
     given-names: Ahmed M.
     affiliation: "Center for Wave Phenomena, Colorado School of Mines, Golden, Colorado, USA"
+  - family-names: "O'Connell"
+    given-names: Daniel R. H.
 repository-code: "https://github.com/gabbro-ca/gabbro"
 url: "https://gabbro.ca"
 license: Apache-2.0

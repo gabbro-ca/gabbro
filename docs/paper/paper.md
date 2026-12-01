@@ -16,16 +16,22 @@ authors:
   - name: Jeffrey Shragge
     orcid: 0000-0002-1986-0399
     affiliation: 2
+  - name: Ahmed M. Ahmed
+    affiliation: 1
+  - name: Daniel R. H. O'Connell
+    affiliation: 3
 affiliations:
   - name: Center for Wave Phenomena, Colorado School of Mines
     index: 1
   - name: Colorado School of Mines
     index: 2
+  - name: "AFFILIATION: to be supplied by the maintainers"
+    index: 3
 date: "DATE: to be supplied by the maintainers"
 bibliography: paper.bib
 ---
 
-<!-- Updated 2026-11-30 12:17 MST. A draft for the maintainers; see README.md. -->
+<!-- Updated 2026-11-30 23:06 MST. A draft for the maintainers; see README.md. -->
 
 # Summary
 

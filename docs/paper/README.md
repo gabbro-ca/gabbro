@@ -1,6 +1,6 @@
 # The software paper, draft
 
-Updated 2026-09-27 14:05 MDT
+Updated 2026-11-30 23:06 MST
 
 This directory holds a draft of the project's software paper in the
 form the Journal of Open Source Software (JOSS) asks for: `paper.md`
@@ -65,6 +65,11 @@ Every number in the paper, and where it was checked on 2026-09-26:
   2026-09-26 11:51 MDT). A corresponding author is not yet named; Shragge's
   affiliation is ADR 0005's "Colorado School of Mines" and nothing
   more.
+- Ahmed M. Ahmed is third and Daniel R. H. O'Connell fourth (the
+  maintainer, 2026-11-30 23:06 MST): the authorship rulings of that day
+  extend to this paper, and `CITATION.cff` names the same four.
+  Neither ORCID is supplied yet, and O'Connell's affiliation is a
+  placeholder in the front matter.
 - `paper.bib` is the maintainer's (2026-09-26 11:57 MDT): every entry
   completed and checked against its publisher, DOI registry, standards
   body or upstream repository, `fomel2013`, `slurm` and `numpy`

@@ -1,7 +1,7 @@
 # Authorship offers: the running list
 
 **Status: live document.** Created 2026-09-14 at the maintainer's
-direction. **Updated 2026-11-30 12:11 MST.** This is the record of every authorship offer the
+direction. **Updated 2026-11-30 23:05 MST.** This is the record of every authorship offer the
 Seismica software report owes, what each offer hinges on, and
 where it stands. Update the status column here as offers are
 sent and answered; the audit
@@ -35,17 +35,20 @@ Full reasoning in the audit; the operative points:
 
 ## Offers owed
 
-*Ruled by the maintainer on 2026-11-30 12:11 MST, the day before the first public
-release, and the table's status column says so row by row: O'Connell,
-Young and Pandey are acknowledged in the paper and made no offer;
-Ahmed M. Ahmed, who accepted on 2026-09-25, is the third author, after
-the two maintainers; and no one else is made an offer now, since the
-work their rows hinge on is not done. Each of those four is taken up
-again when its tool is written. No offer is owed and not sent.*
+*Ruled by the maintainer on 2026-11-30, the day before the first
+public release (12:11 MST, and for O'Connell 23:05 MST), and the
+table's status column says so row by row. Ahmed M. Ahmed, who accepted
+on 2026-09-25, is the third author, after the two maintainers. Daniel
+R. H. O'Connell, whose HVSR code the HVSR tool was built from, was
+offered authorship and accepted on 2026-11-30, and is the fourth.
+Young and Pandey are acknowledged in the paper and made no offer. No
+one else is made an offer now, since the work their rows hinge on is
+not done; each of those four is taken up again when its tool is
+written. No offer is owed and not sent.*
 
 | person | what we hold | hinges on (tools) | hinges on (publications) | phase | status |
 |---|---|---|---|---|---|
-| Daniel O'Connell (Harvard, MIT, LANL per the Zenodo record) | the `hvsr/` port was written with his IDL workflow in hand; the only real `Provenance: derived from` in the tree | the HVSR tool (one core, two backends), `third_party/hvsr/MANIFEST.toml` | O'Connell (2026), Zenodo, doi:10.5281/zenodo.19929263, CC-BY-4.0; O'Connell and Girard (2026), *Seismica* 5(2), doi:10.26443/seismica.v5i2.3013, **published 2026-09-10** (was "submitted"; updated 2026-09-25 10:38 MDT) | 7 | **acknowledged, no offer** (ruled 2026-11-30, see the log) |
+| Daniel O'Connell (Harvard, MIT, LANL per the Zenodo record) | the `hvsr/` port was written with his IDL workflow in hand; the only real `Provenance: derived from` in the tree | the HVSR tool (one core, two backends), `third_party/hvsr/MANIFEST.toml` | O'Connell (2026), Zenodo, doi:10.5281/zenodo.19929263, CC-BY-4.0; O'Connell and Girard (2026), *Seismica* 5(2), doi:10.26443/seismica.v5i2.3013, **published 2026-09-10** (was "submitted"; updated 2026-09-25 10:38 MDT) | 7 | **OFFERED AND ACCEPTED 2026-11-30.** Fourth author, after Ahmed M. Ahmed (ruled 2026-11-30; he gave the maintainer his word that day) |
 | Cullen Young | `cullenyoung/`, five plane-wave encoding programs, read 2026-09-14 | the phase 11 encode and inject pair (plane-wave source/receiver encoding) | CWP-990 (MSc thesis, 2022); CWP-1036; *Energy & Fuels* (2022) | 11 | **acknowledged, no offer** (ruled 2026-11-30, see the log) |
 | Adesh Pandey | `adesh/`, his directory in the tree (barred, never opened) | the phase 7 dispersion transforms and pickers on the OBN routes | CWP PhD thesis (number to pin); Pandey and others (2025), *GJI* 242(3) ggaf271; Pandey and others (2025), *GJI* 243(2) ggaf351 | 7 | **acknowledged, no offer** (ruled 2026-11-30, see the log) |
 | Madeleine Pels | `MadeleineP/`, her directory in the tree (barred, never opened) | phase 11 ETRI and modal separation | Pels, Shragge and Girard (2026), *Geophysics* 91(4), KS99-KS115 | 11 | **no offer yet** (ruled 2026-11-30: the work is not done; taken up again when the tool is written) |
@@ -58,7 +61,7 @@ again when its tool is written. No offer is owed and not sent.*
 
 | person(s) | condition | hinges on | status |
 |---|---|---|---|
-| The Garvey and others TLE authors (Garvey, Girard, Shragge, Yuan) | join O'Connell's offer only if the TLE paper's content is used in the HVSR tool | the bracketed placeholder citation in the `hvsr/` source, resolved when the paper (in press, *The Leading Edge*) appears | **waiting on the paper**; O'Connell is acknowledged (ruled 2026-11-30), so they would join his acknowledgment, not an offer |
+| The Garvey and others TLE authors (Garvey, Girard, Shragge, Yuan) | join O'Connell's offer only if the TLE paper's content is used in the HVSR tool | the bracketed placeholder citation in the `hvsr/` source, resolved when the paper (in press, *The Leading Edge*) appears | **waiting on the paper** |
 
 ## Citation only, confirmed
 
@@ -108,3 +111,11 @@ The maintainer's own work (Girard 2019; Girard and Shragge
   rule (rule 4) is thereby ruled the other way, and ADR 0036 carries
   the amendment. Nicholas Dorogy stays acknowledged, as the entry of
   2026-10-20 has it.
+- 2026-11-30 23:05 MST: **Daniel R. H. O'Connell offered and accepted**, the
+  second after Ahmed M. Ahmed. The maintainer's ruling: he is an
+  author, since his HVSR code was used to build the HVSR tool, and he
+  approved the same day, by word to the maintainer. He is the fourth
+  author, and `CITATION.cff` names the four. This replaces the
+  acknowledgment the entry before this one gave him. Young and Pandey
+  stay acknowledged; Pandey for the interferometry work of his thesis,
+  which the paper cites.
