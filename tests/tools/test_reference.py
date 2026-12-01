@@ -5912,6 +5912,137 @@ def test_hypoloc(build, work):
                   bool(err.max() < 0.5 and np.abs(h[:, 3] - tau).max() < 1e-4 and (h[:, 8] == 1).all()),
                   f'{err} {h[:, 3]} {h[:, 8]}')
 
+    def refused(args, want):
+        """whether hypoloc on L3's fields, given args, ends in one line that
+        holds want, and what it said."""
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', *args, out=work / 'eq_x.rsf')
+        return p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr
+
+    ## L12: the faces of the grid (#84). x and y end at 2000 m and the
+    ## depth at 1900 m: a start past them is refused and named
+    for name, row, axis in (('past the last x node',      (2090.0, 1000.0,  600.0), 'x'),
+                            ('before the first y node',   (1000.0,  -60.0,  600.0), 'y'),
+                            ('below the last depth node', (1000.0, 1000.0, 1990.0), 'depth')):
+        off = eq_table(work, 'offstart', np.r_[start[:1], [row], start[2:]])
+        ok, said = refused([f'hypo={off}', picks], f'event 1 of hypo= starts off the grid of ttp= in {axis}')
+        check(f'hypoloc L12 a start {name} is refused in one line that names the event and the axis', ok, said)
+    ok, said = refused([f'hypo={hypo}', 'zstarts=200,2500', picks],
+                       'zstarts= holds a start off the grid of ttp= in depth: 2500 m')
+    check('hypoloc L12 a depth of zstarts= below the last depth node is refused in one line', ok, said)
+    ## events on a face, on the bottom, on a corner, and one node from
+    ## each face: the differences reach past the grid, the picks are exact
+    edge   = [(2000.0, 1000.0, 600.0), (1000.0, 1000.0, 1900.0), (0.0, 0.0, 1900.0),
+              (1950.0, 1000.0, 600.0), (1000.0, 1000.0, 1850.0)]
+    inside = [(1850.0, 1100.0, 700.0), (1100.0, 1100.0, 1750.0), (150.0, 150.0, 1750.0),
+              (1800.0, 1100.0, 700.0), (1100.0, 1100.0, 1700.0)]
+    epicks = eq_table(work, 'edgepicks', eq_picks(f, zax, edge, [0.0] * len(edge)))
+    out = work / 'eq_edge.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "edgestart", inside)}',
+            epicks, out=out)
+    check('hypoloc L12 runs for events on the faces of the grid', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(len(edge), 13).astype('=f8')
+        err = np.linalg.norm(h[:, :3] - np.array(edge), axis=1)
+        check('hypoloc L12 an event on a face, the bottom or a corner of the grid is found within 0.5 m, converged',
+              bool(err.max() < 0.5 and (h[:, 8] == 1).all()), f'{err} {h[:, 8]}')
+        check('hypoloc L12 no event ends off the grid',
+              bool((h[:, :2] >= 0).all() and (h[:, :2] <= 2000).all() and (h[:, 2] <= 1900).all()), f'{h[:, :3]}')
+    ## an event 100 m past the x face, its picks read from the fields of
+    ## a cube four nodes wider: it is held on the face and has not converged
+    wide, _ = eq_cube(work, 'wide', lambda h: 3000.0 + 0.0 * h, n2=45)
+    ttw = work / 'eq_ttw.rsf'
+    p = run(build, 'ttfield', f'stations={work / "eq_sta8.rsf"}', wide, out=ttw)
+    check('hypoloc L12 the fields of the wider cube run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        past   = [(2100.0, 1000.0, 600.0), (1000.0, 1000.0, 600.0)]
+        ppicks = eq_table(work, 'pastpicks', eq_picks(read_output(ttw).astype('=f8'), zax, past, [0.0, 0.0]))
+        pstart = eq_table(work, 'paststart', [(1900.0, 1100.0, 700.0), (1100.0, 900.0, 700.0)])
+        out = work / 'eq_past.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={pstart}', ppicks, out=out)
+        check('hypoloc L12 runs for an event past the face', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(2, 13).astype('=f8')
+            check('hypoloc L12 an event whose picks put it past a face stays on the face and is not marked converged',
+                  bool(h[0, 0] == 2000.0 and h[0, 8] == 0 and h[1, 8] == 1 and '; converged 1,' in p.stderr),
+                  f'{h[:, [0, 1, 2, 8]]} {p.stderr}')
+
+    ## L13: no ground (#85). a band of columns without a velocity across
+    ## the cube, as outside a model's coverage; no inf and no nan is written
+    d13  = 100.0
+    z13  = -d13 + d13 * np.arange(31)
+    v    = np.broadcast_to(np.where(z13 >= 0, 3000.0, 0.0), (31, 31, 31)).astype('=f4').copy()
+    v[:, 14:17, :] = np.nan
+    band = work / 'eq_band.rsf'
+    write_input(band, v, [rsf.Axis(31, d13, float(z13[0]), 'Depth', 'm'), rsf.Axis(31, d13, 0.0, 'x', 'm'),
+                          rsf.Axis(31, d13, 0.0, 'y', 'm')])
+    bsta = eq_table(work, 'sta13', [(300, 400, 0), (900, 2600, 0), (1100, 1300, 0), (700, 1900, 0), (1200, 700, 0),
+                                    (200, 1500, 0), (1900, 500, 0), (2500, 2500, 0), (2100, 1400, 0), (2700, 900, 0),
+                                    (1900, 2300, 0), (2800, 1700, 0)])
+    ttb  = work / 'eq_ttb.rsf'
+    p = run(build, 'ttfield', f'stations={bsta}', band, out=ttb)
+    check('hypoloc L13 the fields of a cube with a band of columns without ground run', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        bev    = [(2000.0, 1500.0, 800.0), (2000.0, 1500.0, 800.0)]
+        bpicks = eq_table(work, 'bandpicks', eq_picks(read_output(ttb).astype('=f8'), z13, bev, [0.0, 0.0], d=d13))
+        over   = eq_table(work, 'bandover', [(2100.0, 1560.0, 700.0), (1500.0, 1560.0, 700.0)])
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={over}', bpicks, out=work / 'eq_x.rsf')
+        check('hypoloc L13 a start over a column with no ground is refused in one line that names the event',
+              p.returncode != 0 and p.stderr.count('\n') == 1
+              and 'event 1 of hypo= starts over a column of ground= with no ground' in p.stderr, p.stderr)
+        ## from across the band the steps of event 1 head over it
+        across = eq_table(work, 'bandacross', [(2100.0, 1560.0, 700.0), (1100.0, 1560.0, 700.0)])
+        out = work / 'eq_band_abs.rsf'
+        p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={across}', bpicks, out=out)
+        check('hypoloc L13 runs from a start across the band', p.returncode == 0, p.stderr)
+        if p.returncode == 0:
+            h = read_output(out).reshape(2, 13).astype('=f8')
+            check('hypoloc L13 every value written is finite, and numpy warned of nothing',
+                  bool(np.isfinite(h).all()) and 'RuntimeWarning' not in p.stderr, f'{h} {p.stderr}')
+            check('hypoloc L13 the event that cannot cross stays over ground and is not marked converged; the other is found',
+                  bool(h[1, 0] < 1350.0 and h[1, 8] == 0 and h[0, 8] == 1
+                       and np.linalg.norm(h[0, :3] - np.array(bev[0])) < 0.5),
+                  f'{h[:, [0, 1, 2, 8]]}')
+        for name, val, want in (('that is not a number', 'nan', 'air= must be finite'),
+                                ('above every velocity', '1e9', 'every node of ground= is air: no velocity above air=')):
+            p = run(build, 'hypoloc', f'ttp={ttb}', 'vpvs=1.75', f'ground={band}', f'hypo={across}', f'air={val}', bpicks,
+                    out=work / 'eq_x.rsf')
+            check(f'hypoloc L13 an air= {name} is refused in one line',
+                  p.returncode != 0 and p.stderr.count('\n') == 1 and want in p.stderr, p.stderr)
+
+    ## L14: fewer picks than unknowns (#87). the picks of event 0 of L3,
+    ## all sixteen, then two of them, then three P picks
+    rows  = eq_picks(f, zax, events[:1], [0.0])
+    two   = [(1, *r[1:]) for r in rows if r[1] == 0]
+    three = [(2, *r[1:]) for r in rows if r[1] in (0, 1, 2) and r[2] == 0]
+    for name, tab, want in (('two picks',   rows + two + three,                             'event 1 has 2 picks'),
+                            ('three picks', rows + [(1, *r[1:]) for r in rows] + three, 'event 2 has 3 picks'),
+                            ('no pick',     rows + [(2, *r[1:]) for r in rows],         'event 1 has 0 picks')):
+        ok, said = refused([f'hypo={hypo}', eq_table(work, 'fewpicks', tab)],
+                           f'{want}: every event of hypo= needs four, one for each unknown')
+        check(f'hypoloc L14 an event with {name} is refused in one line that names it and its count', ok, said)
+    four = [r for r in rows if r[1] < 4 and r[2] == 0]
+    out  = work / 'eq_four.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={eq_table(work, "fourstart", start[:1])}',
+            eq_table(work, 'fourpicks', four), out=out)
+    check('hypoloc L14 an event with four picks is located',
+          p.returncode == 0 and bool(read_output(out).reshape(1, 13)[0, 6] == 4), p.stderr)
+
+    ## L15: column 10, held at the ground (#91). with below=200, an event
+    ## 600 m deep from a start at the surface, which the limit holds
+    ## first and lets go, and an event 100 m deep, above the limit
+    held   = [(1000.0, 1000.0, 600.0), (1000.0, 1000.0, 100.0)]
+    hpicks = eq_table(work, 'heldpicks', eq_picks(f, zax, held, [0.0, 0.0]))
+    hstart = eq_table(work, 'heldstart', [(1100.0, 900.0, 0.0), (1100.0, 900.0, 300.0)])
+    out = work / 'eq_held.rsf'
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={cube}', f'hypo={hstart}', 'below=200', hpicks, out=out)
+    check('hypoloc L15 runs with below=200', p.returncode == 0, p.stderr)
+    if p.returncode == 0:
+        h = read_output(out).reshape(2, 13).astype('=f8')
+        check('hypoloc L15 an event that left the ground limit and converged below it carries 0 in column 10',
+              bool(abs(h[0, 2] - 600.0) < 0.5 and h[0, 8] == 1 and h[0, 9] == 0), f'{h[0]}')
+        check('hypoloc L15 an event that ends on the ground limit carries 1 in column 10',
+              bool(h[1, 2] == 200.0 and h[1, 9] == 1), f'{h[1]}')
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)

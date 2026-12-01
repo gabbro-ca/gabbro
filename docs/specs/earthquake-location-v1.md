@@ -1,6 +1,107 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 11:32 MST
+Updated 2026-11-30 22:59 MST
+
+**Changed 2026-11-30 12:47 MST, issue #95: the accuracy near the
+ground surface with the defaults is stated as a limit.** With the
+defaults (`h=50`, `steptol=5`) an event whose solution lies near the
+ground surface, or on a plane of nodes of a coarse grid, is found to
+one or two metres, where exact picks elsewhere are found to
+centimetres: an event 100 m deep on a 100 m grid is found 1.19 m off
+from a start 200 m deep, and L3 said 0.5 m without saying where. The
+maintainer's ruling: "yes a stated limit". Nothing in the method
+changes and no default moves (D7). L3 now says where its 0.5 m holds
+(sect. 6), the manual states the limit in numbers and what to give,
+and D13 records the ruling, the numbers and what to set: a smaller
+`h=`, a smaller `steptol=`, or both. D10's flagged items (a) and (b)
+are this matter and point there.
+
+**Changed 2026-11-30 12:45 MST, issue #85: columns with no ground.** A
+column of `ground=` with no ground has a surface of minus infinity; an
+event over one was put on the ground limit, that is at that elevation,
+and written with depth = inf, converged 1, exit 0. `air=nan`, or an
+`air=` above every velocity, did it to every event. Now `air=` must be
+finite, a cube with no ground is refused in the words of `ttfield`
+(every node is air), and a start over a column with no ground is
+refused in one line that names the event (sect. 2, sect. 4 item 8). An
+iterate cannot move over such a column either: a step that would end
+over one is halved, five times at most, and then not taken (sect. 4
+item 3). The event is written where it stands, over ground; its full
+step stays long, so it is not marked converged. And `hypoloc` refuses
+to write a location that is not finite, whatever made it so. An event
+that never comes over such a column is located as before, bit for bit
+(D12). What this does not mend is flagged in D12: next to a column
+with no ground the times themselves are wrong, because its nodes hold
+the field's largest time (sect. 3 item 6). `ddreloc` is not changed
+and has the fault (D12). L13 (sect. 6) is the test.
+
+**Changed 2026-11-30 12:45 MST, issue #84: the faces of the
+travel-time grid.** The interpolant clips an index to the grid (sect.
+3 item 2), so past a face both points of a central difference read one
+value, the derivative along that axis is exactly zero, and an event
+there never moved on that axis and was marked converged: 150 m from an
+event with exact picks in the issue's case, from a start 90 m past the
+x face or below the bottom. Iterates that began inside ended there
+too: of 300 events within 150 m of a face, with noise of 10 ms on P
+and 20 ms on S, 28 ended off the grid and 25 of them were marked
+converged. Three rules now hold an event to the grid. A start whose x
+or y is off the grid of `ttp=`, or whose depth is below its last node,
+is refused in one line that names the event and the axis, and so is
+such a depth of `zstarts=`; a start above the grid is above the ground
+and is put on the ground limit as before (sect. 4 item 8). A step that
+would cross a face is shortened along itself to the face, and an event
+on a face keeps the part of its step along it (sect. 4 item 3). And
+where a point of a difference would be off the grid, the difference is
+one-sided, from the event's own point and the point `h=` from it on
+the grid, as #81 made the vertical one at the ground surface (sect. 4
+item 1). An event whose picks put it past a face is held on the face
+with a full step that stays long, so it is not marked converged, and
+the summary line counts it so. The maintainer's direction was to keep
+the central differences and to mark no event converged where a point
+of its differences is off the grid. That rule was built and measured
+first, and the one-sided difference was taken on the numbers of D12:
+on the 300 events, against the locations of the same picks in a cube
+six nodes larger, the direction's rule left 2 events converged more
+than 25 m from where the larger cube puts them, 102 m at most, and
+marked not converged 67 of the 71 whose solution lies within `h=` of a
+face; the one-sided difference leaves none past 19.3 m, as far as
+events far from any face differ between the two cubes, and converges
+all 71 within 4.0 m. An event that never comes within `h=` of a face
+is located as before, bit for bit (D12). Two things the change showed.
+`examples/earthquake_location` ended its cube at 1200 m, with one of
+its start depths on that face; two of its thirty events were written
+below it, and a start of a third ended there. Its cube now reaches
+1600 m (D6, D12). And L7's command named a start depth of 2000 m in a
+cube that ends at 1350 m; it now runs the other five (sect. 6).
+`ddreloc` is not changed and has the fault (D12). L12 (sect. 6) is the
+test.
+
+**Changed 2026-11-30 12:44 MST, issue #91: column 10 is 1 only for a
+solution on the ground limit.** The flag was set whenever an event
+touched the limit, its start included, and was never cleared: of two
+runs that reached the same point 800 m deep, the one that began at
+depth 0 carried 1 and the one that began in the ground carried 0. Now
+it is set when the run ends, from the solution written: 1 where its
+depth is the ground limit of its column, 0 otherwise (sect. 2, sect. 4
+item 7). No position, time or count changes. On the inputs of L9 and
+of L7, checked by checksum against the build of main, the column alone
+differs, 1 to 0: in the three rows of L9's start at the surface, and
+in 14 of L7's 40 rows, events 290 to 942 m deep that kept a start
+above the limit. L15 (sect. 6) is the test.
+
+**Changed 2026-11-30 12:44 MST, issue #87: an event with fewer than
+four picks is refused.** An event has four unknowns, its position and
+its origin shift (sect. 4 item 2). With two or three picks `hypoloc`
+returned a location all the same: the damping of sect. 4 item 3 keeps
+the singular normal equations solvable, the step came out short, and
+the event was marked converged with a residual of zero, 174 m and 45 m
+from the event in the issue's case. Now an event of `hypo=` with fewer
+than four picks is refused in one line that names the event and its
+count, as an event without a pick was (sect. 2, D8). Every pick
+carries weight when a run begins, so the count of picks is the count
+that matters there. Nothing else changes: an event with four picks or
+more is located as before. D8 flags what a count cannot catch. L14
+(sect. 6) is the test.
 
 **Changed 2026-11-29 22:43 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
@@ -144,6 +245,23 @@ weighted rms, median absolute residual, picks with weight,
 iterations, converged, held at the ground, start kept, shallowest and
 deepest near-best depth), n2 = events.
 
+`hypoloc` refuses, in one line each:
+
+- an event of `hypo=` with fewer than four picks, one for each of its
+  unknowns, named with its count (#87, D8);
+- a start whose x or y is off the grid of `ttp=`, or whose depth is
+  below its last node, named with its event and the axis, and such a
+  depth of `zstarts=` (#84);
+- an `air=` that is not finite, a `ground=` with no ground above
+  `air=`, and a start over a column of `ground=` with no ground, named
+  with its event (#85);
+- a location that is not finite: no value written is nan or inf (#85).
+
+Column 10, held at the ground, is 1 when the solution written is on
+the ground limit of its column, the depth of the surface plus
+`below=`, and 0 otherwise: an event that the limit held on the way and
+that left it carries 0 (#91).
+
 **`ddreloc`**: the picks as `hypoloc`; `hypo=` (n1 at least 4: x, y,
 depth, origin shift) must be given, with `ttp=` and `ground=`;
 `tts=` or `vpvs=`; `maxsep=` (2000 m), `maxngh=` (10), `minlnk=`
@@ -243,25 +361,38 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 1. **The interpolant.** Times are read trilinearly from the fields
    as in sect. 3 item 2; the gradient by central differences of `h=`
    metres on the interpolant, $(T(u + h) - T(u - h))/(2h)$ along each
-   axis $u$, with one exception. Where the upper point of the vertical
-   difference would be above the ground surface, that is where the
-   event's depth $z$ less $h$ is less than the depth $z_s$ of the
-   shallowest ground node of its column (the nearest, the surface of
-   item 3's limit), the derivative with depth is one-sided, from the
-   event's own point and the point `h=` below it:
-   $(T(z + h) - T(z))/h$ (#81, D10). The horizontal differences are
-   central everywhere. S times are `tts=`'s, or `vpvs=` times P.
+   axis $u$, with two exceptions. Where the upper point of the
+   vertical difference would be above the ground surface, that is
+   where the event's depth $z$ less $h$ is less than the depth $z_s$
+   of the shallowest ground node of its column (the nearest, the
+   surface of item 3's limit), the derivative with depth is one-sided,
+   from the event's own point and the point `h=` below it:
+   $(T(z + h) - T(z))/h$ (#81, D10). And where a point of a central
+   difference would be off the grid of the fields, before the first
+   node of its axis or past the last, the derivative along that axis
+   is one-sided, from the event's own point and the point `h=` from it
+   on the grid: $(T(u) - T(u - h))/h$ past the last node,
+   $(T(u + h) - T(u))/h$ before the first (#84, D12). Where both rules
+   would apply to the derivative with depth, the first does. Elsewhere
+   the differences are central. S times are `tts=`'s, or `vpvs=` times
+   P.
 2. **The unknowns** are each event's position and origin shift; the
    residual of pick $k$ is $r_k = t_k - T_k(x) - \tau$, its weight
-   $w_k = 1/\sigma_k$.
+   $w_k = 1/\sigma_k$. Four unknowns need four picks: an event of
+   `hypo=` with fewer is refused (#87, D8).
 3. **The step.** Weighted Gauss-Newton on all events at once: the
    $4 \times 4$ normal equations of each event, the position columns
    in s/km, damped by $10^{-12}$ of their trace (and $10^{-30}$). A step
    longer than `maxstep=` is shortened to it; a step that would cross
-   the ground surface less `below=` is shortened along itself, and an
-   event already on that limit keeps its horizontal and time step; a
-   step that raises the event's weighted misfit is halved, at most
-   five times. After the step, an event above the limit is put on it.
+   a face of the grid of the fields is shortened along itself to the
+   face, and an event already on a face keeps the part of its step
+   along the face (#84); a step that would end over a column with no
+   ground is halved, at most five times, and then not taken (#85); a
+   step that would cross the ground surface less `below=` is shortened
+   along itself, and an event already on that limit keeps its
+   horizontal and time step; a step that raises the event's weighted
+   misfit is halved, at most five times. After the step, an event
+   above the limit is put on it.
 4. **The reweighting.** From iteration `rwfrom=`, the weights are
    $w_k\,B(w_k r_k - m_e;\ c\,\max(\mathrm{MAD}_e, \mu))$, $B$ Tukey's
    biweight, $m_e$ and $\mathrm{MAD}_e$ the median and the normalised
@@ -269,7 +400,12 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    residuals, $c$ = `biweight=`, $\mu$ = `madfloor=`.
 5. **Convergence.** An event has converged when its full step, before
    any cap or halving, is shorter than `steptol=` after iteration
-   `rwfrom=`; it then stops moving. The run ends at `maxiter=`.
+   `rwfrom=`; it then stops moving. The run ends at `maxiter=`. An
+   event whose picks put it past a face of the grid is held on the
+   face by item 3 with a full step that stays long: it does not
+   converge, and is written on the face (#84). Nor does an event that
+   columns with no ground hold back: it is written where it stands
+   (#85).
 6. **Several starts.** With `zstarts=`, items 3 to 5 run from each
    depth at the table's x and y, and from the table's own depths
    unless `catalog=n`, last. Each event keeps the start whose
@@ -278,6 +414,19 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    first such in the starts' order; the starts within `tol=` of that
    residual, converged ones only when the kept one converged, bound
    the systematic depth range.
+7. **Held at the ground.** Column 10 is set when the run ends, from
+   the solution written: 1 where the event's depth is the ground limit
+   of its column, the depth of the column's shallowest ground node
+   (the nearest column) plus `below=`, and 0 otherwise. An event that
+   the limit held on the way and that left it carries 0 (#91).
+8. **Where a start may lie.** A start is on the grid of the fields or
+   above it. An x or y before the first or past the last node of
+   `ttp=`, or a depth below its last node, is refused, in `hypo=` (the
+   depth unless `catalog=n`) and in `zstarts=`; a coordinate within
+   the rounding of the float table of a face is on it. A start above
+   the ground, above the grid's first depth node included, is put on
+   the ground limit, the limit of item 3 (#84). A start over a column
+   of `ground=` with no ground is refused (#85).
 
 ## 5. The double difference, pinned (`ddreloc`)
 
@@ -294,16 +443,19 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    leaves the system for that iteration.
 3. **The system.** The rows' derivatives in s/km, by central
    differences of `h=` on the interpolant everywhere, without the
-   exception of sect. 4 item 1 (D10); four rows of weight `wcon=` times
-   the median row weight tying the sum of the changes of the events in
-   the system to zero, a damping of `damp=` times the median row
-   weight; solved through its normal equations, dense up to
+   exceptions of sect. 4 item 1 (D10, D12); four rows of weight
+   `wcon=` times the median row weight tying the sum of the changes of
+   the events in the system to zero, a damping of `damp=` times the
+   median row weight; solved through its normal equations, dense up to
    `densemax=` unknowns, by conjugate gradients to a relative residual
    of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
    constraint (D6).
 4. **The steps** are capped and kept below the ground as in sect. 4
    item 3, the origin shift scaled with the position. An event out of
-   the system at the end keeps its absolute position and shift.
+   the system at the end keeps its absolute position and shift. That
+   item's rule for the faces of the grid is `hypoloc`'s alone:
+   `ddreloc` does not hold an event to the grid (#84, D12). Nor does
+   it keep an event off a column with no ground (#85, D12).
 
 ## 6. Verification, the plan this spec is
 
@@ -322,7 +474,11 @@ this spec, and `tests/tools/parity_location.py` for the source:
 - **L2, storage**: `step=4` is every fourth node of the full field.
 - **L3, exact recovery**: picks read from the fields at nodes, so a
   node is an exact solution; three events found within 0.5 m and
-  0.1 ms from starts 150 m off on each axis, every pick weighed.
+  0.1 ms from starts 150 m off on each axis, every pick weighed. The
+  events are 450 to 900 m deep on a 50 m grid, and that is where the
+  0.5 m holds: an event 150 m deep or more. Nearer the ground surface,
+  or on a plane of nodes of a coarser grid, the defaults find an event
+  to one or two metres, a stated limit (#95, D13).
 - **L4, several starts**: the same with two start depths added; the
   near-best depth range holds the depth within 1 m.
 - **L5, the double difference**: five events from starts 40 m off
@@ -340,7 +496,17 @@ this spec, and `tests/tools/parity_location.py` for the source:
   shifts within $1.8 \times 10^{-9}$ s, the same start and convergence
   for all forty, the depth range within $3 \times 10^{-5}$ m; the
   double difference within $6.5 \times 10^{-5}$ m, the same forty
-  relocated.
+  relocated. **Changed 2026-11-30 12:45 MST** (#84): the first of the
+  six starts was 2000 m deep, 650 m below the last node of the
+  script's cube at 1350 m. With the build of main every event stayed
+  there, 37 of the 40 marked converged, with a median misfit of
+  0.082 s against 0.016 s from the other starts; no event kept that
+  start and none counted it near-best, so the five starts on the grid
+  give the output of the six but for the index of the start kept, one
+  less (checked on the script's inputs, the picks' times read by
+  `hypocore`). `hypoloc` now refuses that depth, and the script runs
+  the five. The parity with the source was not run again: it needs the
+  source tree.
 - **L8, real data.** The fields: eight of the 207 stations (rows 0,
   1, 50, 100, 120, 150, 200, 206) on the 25 m Kilauea cube on gpu2,
   2026-11-16, two levels, stored every fourth node, against the
@@ -375,6 +541,39 @@ this spec, and `tests/tools/parity_location.py` for the source:
   $R/v$. They are 1.30 and 1.76 ms at most with the depth refined,
   3.76 and 2.08 ms with x; before the change 8.07, 7.87, 8.13 and
   7.02 ms.
+- **L12, the faces of the grid** (#84, 2026-11-30): on L3's cube,
+  whose x and y end at 2000 m and whose depth ends at 1900 m. A start
+  90 m past the last x node, 60 m before the first y node or 90 m
+  below the last depth node, and a depth of `zstarts=` below it, are
+  each refused in one line that names the event and the axis. Five
+  events with exact picks, on the x face, on the bottom, on a corner,
+  and one node from the face and from the bottom, from starts 100 to
+  150 m off on each axis inside the grid: every one within 0.5 m,
+  converged, none off the grid. They are found to 0.00 m; before the
+  change the first three ended 0.98, 4.82 and 15.77 m off, off the
+  grid, marked converged. An event 100 m past the x face, its picks
+  read from the fields of a cube four nodes wider: held at x = 2000 m
+  and not marked converged, the summary line counting one converged of
+  two; before the change it ended at x = 2093.7 m, marked converged.
+- **L13, no ground** (#85, 2026-11-30): a cube of 31 nodes of 100 m a
+  side with a band of three columns of NaN across it at x = 1400 to
+  1600 m, six stations on each side. A start over the band is refused
+  in one line that names the event. From a start across the band from
+  its picks' stations, whose steps head over it, every value written
+  is finite and numpy warns of nothing; the event stays over ground, x
+  under 1350 m, not marked converged, and the event started on its own
+  side is found within 0.5 m. Before the change the first was written
+  with depth = inf, converged. `air=nan` and `air=1e9` are each
+  refused in one line.
+- **L14, fewer picks than unknowns** (#87, 2026-11-30): an event with
+  two picks, one with three and one with none, each refused in one
+  line that names the event and its count; an event with four P picks
+  at four stations is located.
+- **L15, held at the ground** (#91, 2026-11-30): with `below=200`, an
+  event 600 m deep from a start at the ground surface, which the limit
+  holds first: found within 0.5 m, converged, column 10 = 0, where it
+  was 1 before the change. An event 100 m deep, above the limit, ends
+  at 200 m with column 10 = 1.
 
 ## 7. Out of scope, on purpose
 
@@ -416,7 +615,14 @@ Kilauea reports. Each can follow as an option of these tools.
   (sparse LU with a Woodbury update for the four rows).
 - **D6, the tie of the mean is soft**, as in the source: on the
   example of `examples/earthquake_location` the centroid moves 34 m.
-  **Flagged**: whether `wcon=`'s default should be larger.
+  **Flagged**: whether `wcon=`'s default should be larger. **Changed
+  2026-11-30 12:43 MST** (#84): those 34 m were one event. The
+  example's cube ended at 1200 m, and `ddreloc` moved an event from
+  1178 m to 2051 m deep, 851 m below the last node, where the fields
+  hold no time. With the cube at 1600 m no event of the example leaves
+  the grid and the centroid moves 0.0005 m, so the example no longer
+  shows the tie moving the mean. The flag is left for a case that
+  does.
 - **D7, the source's constants are defaults**, the scale-dependent
   ones included (`below=`, `maxstep=`, `maxsep=`, `h=`, `steptol=`,
   `r0=` in node spacings): they are the published workflow's.
@@ -428,7 +634,15 @@ Kilauea reports. Each can follow as an option of these tools.
   published constants and to take the derivative from points in the
   ground there (D10), not to move a default.
 - **D8, an event without a pick** is refused by `hypoloc`; the
-  source let it through with a NaN misfit.
+  source let it through with a NaN misfit. **Changed 2026-11-30 12:44
+  MST** (#87): so is an event with one, two or three picks, fewer than
+  its four unknowns, in the same line, which names the event and its
+  count. The source, and the tool until now, returned a location for
+  it, marked converged with a residual of zero. **Flagged**, what a
+  count cannot catch: four picks that do not fix four unknowns. P and
+  S at two stations give two distances and leave a circle: on a 100 m
+  cube with exact picks such an event is located 170 m from where it
+  is, converged, the residual zero, before the change and after it.
 - **D9, the names** `ttfield`, `hypoloc`, `ddreloc`: `eikonal` is
   the surface-wave tool of #35, and `dd` is taken.
 - **D10, the vertical derivative next to the surface** (#81,
@@ -490,7 +704,9 @@ Kilauea reports. Each can follow as an option of these tools.
   not examined beyond one trial. In that trial, the five events of L5
   with one start moved to the surface (the starts' mean depth 490 m,
   the truth's 620 m), the one-sided rule ended 159 to 216 m off and
-  the central difference 51 to 67 m off.
+  the central difference 51 to 67 m off. Items (a) and (b) are one
+  matter, ruled a stated limit (#95): D13 has the ruling, the numbers
+  by depth and grid, and what to set.
 - **D11, the straight-ray start is a limit, and stays** (#82). The
   maintainer's ruling: "state it as a limit, with suggestions. The
   start is not changed." Sect. 3 item 3 gives every ground node
@@ -517,6 +733,166 @@ Kilauea reports. Each can follow as an option of these tools.
   and the plateau is within 8.6 and 5.8 ms of the path round the
   foot; (2) becomes 1.7 ms). The box has its own straight-ray start,
   `r0f=` fine spacings. The default of `r0=` stays D7's.
+- **D12, the edges of what `hypoloc` is given** (#84, #85, #87, #91).
+  Four faults found by the audit of #79 lie where an event's problem
+  ends: too few picks, the ground limit, the faces of the travel-time
+  grid, columns with no ground. What was decided and measured for
+  each, and what is left.
+
+  **Too few picks** (#87, 2026-11-30 12:44 MST). The refusal is D8's,
+  extended, and D8 flags what it leaves. Refusing was taken over
+  writing the event as not converged: a location from fewer picks than
+  unknowns has no meaning to carry, and an event without a pick was
+  refused already.
+
+  **Held at the ground** (#91, 2026-11-30 12:44 MST). Column 10 says
+  where the solution written is, not what the run met on the way: a
+  reader can check it from the row, the depth less the surface of the
+  column being `below=`. "On the limit" is equality: an event put on
+  the limit is given the limit's value, and one that converged below
+  it by any amount carries 0.
+
+  **The faces of the grid** (#84, 2026-11-30 12:45 MST). Two rules
+  were built and measured on the audit's trial: a cube of 31 nodes of
+  100 m, ten stations, 300 events within 150 m of the x face or of the
+  bottom, starts up to 300 m off and inside the grid, noise of 10 ms
+  on P and 20 ms on S. The measure is the location of the same picks
+  in a cube six nodes larger on each axis, where no face is near:
+  there 25 of the 300 solutions lie past where the face was, 71 within
+  50 m inside it, and 204 further in, and the build of main and the
+  change give the same 300 rows to the bit. In the small cube the
+  build of main marks 297 converged, 25 of them off the grid, and 27
+  of the converged are more than 5 m from the larger cube's solution,
+  22 more than 25 m, 138.7 m at most. The direction's rule (central
+  differences, and no event converged where a point of its differences
+  is off the grid) marks 208 converged, none off the grid; 6 are more
+  than 5 m from the larger cube's solution and 2 more than 25 m,
+  102.0 m at most. Of the 71 events whose solution lies within 50 m of
+  a face it marks 67 not converged, which are 1.6 m from the larger
+  cube's solution in the median and 23.3 m at most, and the other 4
+  converged 39.7 m from it in the median: held from converging in the
+  band, where a central difference still reads the face for its outer
+  point, the iteration wanders until a step ends outside the band. The
+  one-sided difference of sect. 4 item 1 marks 281 converged, none off
+  the grid; 2 are more than 5 m from the larger cube's solution and
+  none more than 25 m, 19.3 m at most, which is what two events far
+  from any face differ by between the two cubes (19.6 m with the build
+  of main). All 71 converge, 0.11 m from the larger cube's solution in
+  the median and 4.0 m at most. Of the 25 whose solution lies past the
+  face, 6 converge on the face within 5.9 m of it and 19 are held
+  there, not converged. With exact picks the build of main finds the
+  92 events within 50 m of a face to 1.79 m at most, the direction's
+  rule finds all 300 to 0.01 m and marks 93 not converged, and the
+  one-sided difference finds all 300 to 0.00 m, converged. So the
+  one-sided difference was taken: no event is marked converged away
+  from its solution because of a face, and an event within `h=` of a
+  face is located and said to be. A start above the grid's first depth
+  node is not refused, where the direction refused every start off the
+  grid: it is above the ground, the tool has always put such a start
+  on the ground limit, and the fault of the issue does not arise
+  there. That an event which never comes within `h=` of a face is
+  located as before to the bit was checked by checksum of every value
+  written, with the build of main at 83ce1a8 and with the change, on
+  the inputs of L3, L4 and L9, of L7 with its five starts on the grid,
+  and of `examples/earthquake_location` with its cube at 1600 m: no
+  value differs but column 10 (#91). On the example as it was, with
+  its cube ending at 1200 m, 25 rows of thirty differ. Three events
+  had ended below the cube: the build of main wrote events 9 and 11 at
+  1250 and 1261 m, marked converged, and one start of event 26 ended
+  at 1742 m, which gave the 565 m of depth range that the example's
+  page took for a systematic depth error. With the change event 9 is
+  held on the face at 1200 m, not converged, where the cube at 1600 m
+  puts it at 1233 m, and events 11 and 26 converge at 1165 and 1178 m,
+  within 2 m of where that cube puts them. The other 22 rows differ
+  because one of the example's three start depths, 1200 m, was the
+  face itself, where the derivative with depth is now one-sided: every
+  run from that start takes another path, 8 events move, by 1.1 m at
+  most, and 6 keep another start. **Flagged**: `ddreloc` has neither
+  rule. On that example, from the absolute locations of the build of
+  main, it moves event 26 from 1178 m to 2051 m deep, 851 m below the
+  last node, and writes it as relocated; with the cube at 1600 m no
+  event of the example leaves the grid. It is left as it is here, for
+  an issue of its own.
+
+  **Columns with no ground** (#85, 2026-11-30 12:45 MST). A step that
+  would end over such a column is halved and not refused: a refusal
+  would stop a whole catalogue for where one iterate of one start
+  went. In the cases tried the halving of sect. 4 item 3 for a misfit
+  that grows already turns most such steps back, since the nodes of a
+  column with no ground hold the field's largest time; L13's event is
+  one it does not, its picks holding that time too, and was written
+  with depth = inf. **Flagged**, what is not mended: next to a column
+  with no ground the times are wrong before any step is. Its nodes
+  hold the field's largest time (1.2 to 1.4 s in the trial below), so
+  within one cell of the column the interpolated time is a blend of
+  the two, and within `h=` more the differences read it. On a cube of
+  31 nodes of 100 m with no ground at x of 500 m or less, ten stations
+  and exact picks, of 150 events 10 to 250 m from those columns 17 are
+  marked converged more than 100 m from where they are, 406.6 m at
+  most, where all 150 events 700 m or more from them are found within
+  0.01 m; with noise of 10 ms on P and 20 ms on S, 19 against 2. It is
+  the start that decides (added 2026-11-30 22:59 MST): every one of the
+  17 started on the first column with ground or within `h=` of it, as
+  47 of the 150 did, 31 of them ending more than 1 m off; of the 103
+  that started further away none ended more than 10 m off, and the 6
+  over 1 m had the event itself within 50 m of that column. The
+  numbers are the same before the change and after it: no step of that
+  trial ended over a column with no ground. Neither rule of this item
+  helps there; an event wants a model around it. `ddreloc` is not
+  changed: with `air=nan` it writes every depth as inf, relocated,
+  exit 0, and it is left for an issue of its own.
+
+  **Unchanged inside, to the bit** (2026-11-30 12:45 MST). With the
+  four changes together, an event that has four picks or more, starts
+  on the grid over ground, and never comes within `h=` of a face or
+  over a column with no ground is located as before, bit for bit, and
+  so is every value of its row but column 10: checked by checksum of
+  every value written, with the build of main at 83ce1a8 and with the
+  changes, on the inputs of L3, L4 and L9, of L7 (its five starts on
+  the grid) and of `examples/earthquake_location` (its cube at
+  1600 m), and on the 300 events of the larger cube above. Column 10
+  differs in 17 rows, 1 to 0, the three of L9's start at the surface
+  and the 14 of L7. `ddreloc` gives the same values to the bit on L5,
+  and on L7 and the example from the same absolute locations. No test
+  holds it: a tool's output is not promised to the bit across
+  compilers and platforms (`docs/versioning.md` sect. 4).
+- **D13, the accuracy near the ground surface with the defaults is a
+  limit, and stays** (#95, 2026-11-30 12:47 MST). The maintainer's
+  ruling: "yes a stated limit". Nothing in the method changes, and
+  `h=50` and `steptol=5` stay the defaults (D7). The limit, with exact
+  picks on flat ground under twelve stations: an event 100 m deep on a
+  100 m grid is found 1.19 m off from a start 200 m deep, where one
+  800 m deep is found to 0.00 m. The event is on a plane of nodes,
+  `h=` is half the node spacing, and the central difference straddles
+  two cells of the interpolant whose vertical slopes differ by a
+  factor of two to three; each iteration closes about half of what is
+  left (5.17, 2.44, 1.19 m), and `steptol=5` ends it at the fourth. By
+  depth and grid, 200 events a class, each started at the ground
+  surface up to 150 m off in x and in y, the count found within 1 m on
+  grids of 100, 50 and 25 m: 200, 70 and 103 of the events 26 to 50 m
+  deep, whose solution is itself within `h=` of the surface (D10's
+  item (a)); 157, 195 and 199 of those 50 to 150 m deep; 200, 200 and
+  200 of those 150 to 1500 m deep, which are all within 0.5 m as well,
+  0.47 m at most. That last class is where L3's 0.5 m holds. What to
+  set where events lie nearer the surface or the grid is coarser,
+  measured 2026-11-30 on the same events: a smaller `h=`, a smaller
+  `steptol=`, or both. For the event 100 m deep: 0.15 m with `h=25`
+  and 0.08 m with `h=10`; 0.59 m with `steptol=1`, 0.29 m with
+  `steptol=0.5` and 0.07 m with `steptol=0.1`, in five, six and eight
+  iterations for four. For the classes, within 1 m on the three grids:
+  with `h=10`, 200, 162 and 196 of the events 26 to 50 m deep and 196,
+  197 and 200 of those 50 to 150 m deep; with `steptol=0.5`, 200, 177
+  and 197 and 200, 200 and 200; with both, 200, 198 and 200 and 200,
+  198 and 200. A smaller `steptol=` costs iterations, and of the
+  events 26 to 50 m deep on the 50 m grid it leaves 4 not converged at
+  `maxiter=` with `steptol=0.5` and 10 with `steptol=0.1`. A smaller
+  `h=` has a cost of its own from a start at the ground surface: on
+  the 50 m grid `h=10` left one of the 200 events 50 to 150 m deep
+  90 m off, marked converged, and `h=25` and `h=10` each left one of
+  the 200 events 150 to 1500 m deep 368 m off, not converged, where
+  the default and a smaller `steptol=` alone left none; from starts in
+  the ground a smaller `h=` left none either. The manual
+  (`tools/hypoloc/tool.toml`) states the limit and these.
 
 ## 9. Provenance
 

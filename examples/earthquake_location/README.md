@@ -1,6 +1,6 @@
 # Earthquakes located in a 3D model with topography
 
-Updated 2026-11-16 20:46 MST
+Updated 2026-11-30 12:43 MST
 
 We locate a cluster of thirty earthquakes under a hill: the
 first-arrival travel times from every station to every node of a 3D
@@ -30,9 +30,11 @@ A python action writes the P velocity on a 50 m grid, depth on axis
 1, x on axis 2 and y on axis 3: 2200 m/s at the ground surface,
 growing 0.8 m/s per metre below it, under a hill 300 m high at the
 centre and ridges across the grid, with the air above the ground at
-zero. `math` divides it by 1.75 for the S velocity. Two more actions
-scatter sixteen stations over the surface and plant thirty events in
-a cluster 700 m deep, each with an origin shift.
+zero. The cube reaches 1600 m deep, so that every start and every
+location lies inside it: the fields hold no time below their last
+node. `math` divides it by 1.75 for the S velocity. Two more actions
+scatter sixteen stations over the surface and plant thirty events in a
+cluster 700 m deep, each with an origin shift.
 
 `ttfield` solves the first-arrival time from each station to every
 node, P and S, through the ground alone: straight rays near the
@@ -64,18 +66,18 @@ flow.py: no binary found for tool 'ttfield': looked for gbttfield in $GB_BIN and
 - **Every event converges** from its kept start, and **the starts
   agree on the depth** for most events: the median spread of depth
   over the starts that fit within 2 ms of the best is under 10 m (it
-  is 0.36 m; two events of the thirty have minima 129 m and 565 m
-  apart, the systematic depth error the several starts are there to
-  expose).
+  is 0.40 m, and 2.8 m at most: here the starts agree for every event.
+  Where two starts of an event end in minima far apart, that spread is
+  the systematic depth error the several starts are there to expose).
 - **Every event is relocated** by the double difference.
 - **The double difference sharpens the cluster.** The station delays
   move every absolute location, by about 220 m, and mostly together;
   measured about the cluster's centroid, the double difference brings
-  the median error from 90 m to 56 m, and the claim is at most three
+  the median error from 83 m to 61 m, and the claim is at most three
   quarters of it.
 - **The centroid stays near the absolute one**: four weighted rows tie
-  the mean change to zero, softly; it moves 34 m, and the claim is
-  under 50 m.
+  the mean change to zero, softly; it moves less than a millimetre,
+  and the claim is under 50 m.
 
 The delays the double difference cannot remove are those that differ
 between events of the cluster, and the pick noise: the differences of

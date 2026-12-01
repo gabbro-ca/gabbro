@@ -103,6 +103,14 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `87a1f78` (2026-11-30) hypoloc: the manual's description is under the 4095 characters a C99 string may hold
+- `1b075b6` (2026-11-30) hypoloc: D12 says which starts go wrong next to a column with no ground
+- `7a5d9d2` (2026-11-30) hypoloc: the accuracy near the surface with the defaults stated as a limit
+- `f670924` (2026-11-30) hypoloc: a start over a column with no ground is refused, and no inf is written
+- `c054492` (2026-11-30) hypoloc: no event leaves the travel-time grid, and a start off it is refused
+- `d33bcdb` (2026-11-30) hypoloc: column 10 is 1 only for a solution on the ground limit
+- `874aeb3` (2026-11-30) hypoloc: an event with fewer picks than unknowns is refused
+- `2c9de94` (2026-11-30) examples: the cube of earthquake_location reaches 1600 m, so that its events lie in it
 - `20a6fdc` (2026-11-30) docs: the thick space in math is spelled mkern5mu, which both renderers take
 - `c86e587` (2026-11-30) adr: 0021 (gb repro) accepted
 - `e73521a` (2026-11-30) docs: the math GitHub mangles is respelled so both renderers show it
