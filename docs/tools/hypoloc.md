@@ -82,9 +82,9 @@ outputs are named files. Float data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ttp=` | string | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given |
-| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp= |
-| `vpvs=` | float | off | S times as this times the P times, when there is no tts= |
+| `ttp=` | string | `-` | the P travel-time fields ttfield wrote: depth, x, y, station on axes 1 to 4; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
+| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
+| `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
 | `hypo=` | string | `-` | the start positions: float, n1 at least 3 (x, y, depth in metres), one column per event, each on the grid of ttp= or above it and over a column with ground; must be given |
 | `zstarts=` | string | none | a comma list of start depths in metres, none below the last depth node of ttp=; each event keeps the converged start of lowest median absolute residual |

@@ -53,9 +53,9 @@ Float data only.
 
 | parameter | type | default | meaning |
 |---|---|---|---|
-| `ttp=` | string | `-` | the P travel-time fields ttfield wrote; must be given |
-| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp= |
-| `vpvs=` | float | off | S times as this times the P times, when there is no tts= |
+| `ttp=` | string | `-` | the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event |
+| `tts=` | string | `-` | the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp= |
+| `vpvs=` | float | off | S times as this times the P times, when there is no tts=; positive and finite |
 | `ground=` | string | `-` | the velocity cube the fields were made from, for its ground surface; must be given |
 | `hypo=` | string | `-` | the absolute locations: float, n1 at least 4 (x, y, depth in m, origin shift in s), one column per event, as hypoloc writes; must be given |
 | `maxsep=` | float | 2000 | a neighbour farther than this is not paired, m |

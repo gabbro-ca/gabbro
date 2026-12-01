@@ -84,18 +84,18 @@ refuses = true
 [[param]]
 name = "ttp"
 type = "string"
-doc  = "the P travel-time fields ttfield wrote; must be given"
+doc  = "the P travel-time fields ttfield wrote; must be given; a nan or an inf in them where an event reads it stops the run in one line that names the event"
 
 [[param]]
 name = "tts"
 type = "string"
-doc  = "the S travel-time fields, the grid and stations of ttp="
+doc  = "the S travel-time fields, the grid and stations of ttp=; a nan or an inf in them is refused as in ttp="
 
 [[param]]
 name = "vpvs"
 type = "float"
 default = "off"
-doc  = "S times as this times the P times, when there is no tts="
+doc  = "S times as this times the P times, when there is no tts=; positive and finite"
 
 [[param]]
 name = "ground"

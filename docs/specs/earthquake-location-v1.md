@@ -1,6 +1,28 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 23:37 MST
+Updated 2026-11-30 23:40 MST
+
+**Changed 2026-11-30 23:40 MST, issue #118: a field that holds a nan
+or an inf is refused in one line.** `ttfield` writes neither (D4), so
+a `ttp=` or `tts=` that holds one is damaged or is not `ttfield`'s.
+`hypoloc` exited 1 and wrote nothing, which was right, but said so
+with a python traceback of 23 lines, from the choice among the starts
+of an event whose misfit was nan at every start. `ddreloc` gave no
+traceback and no word: a row that read a nan lost its weight and the
+run went on. With a nan in one field of twelve about a cluster of five
+events it exited 0 and wrote all five as relocated, with 88 rows of
+weight an event for 96, 1.3 to 6.6 m from where the clean fields put
+them; with every pick reading a damaged field it refused, naming
+another cause ("no differential time survives iteration 1"). Both
+tools now test the times and the derivatives they read, each time they
+read them, and refuse the first that is not finite in one line that
+names the file, the event, the station and the place (sect. 2, sect. 4
+item 1, sect. 5 item 3). The check is made there, not on the whole
+fields as they are opened, by the cost measured in D14. `vpvs=inf`
+made every S time infinite, with the same traceback, and is refused
+where it is read. On valid input nothing changes: every run of the two
+tools in the reference suite, L7's inputs and the example give the
+same values to the bit as before. L17 (sect. 6) is the test.
 
 **Changed 2026-11-30 23:37 MST, issue #113: `ddreloc` refuses an
 `air=` that leaves no ground, and writes no location that is not
@@ -274,7 +296,10 @@ deepest near-best depth), n2 = events.
 - an `air=` that is not finite, a `ground=` with no ground above
   `air=`, and a start over a column of `ground=` with no ground, named
   with its event (#85);
-- a location that is not finite: no value written is nan or inf (#85).
+- a location that is not finite: no value written is nan or inf (#85);
+- a `ttp=` or `tts=` that holds a nan or an inf where an event reads
+  it, named with the file, the event, the station and the place, and a
+  `vpvs=` that is not finite (#118).
 
 Column 10, held at the ground, is 1 when the solution written is on
 the ground limit of its column, the depth of the surface plus
@@ -297,7 +322,9 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
   `air=`, in the words of `hypoloc`: the model is opened by one
   routine for both tools (#113);
 - a location that is not finite: no value written is nan or inf
-  (#113).
+  (#113);
+- a `ttp=` or `tts=` that holds a nan or an inf where an event reads
+  it, and a `vpvs=` that is not finite, as `hypoloc` (#118).
 
 ## 3. The travel times, pinned (`ttfield`)
 
@@ -402,7 +429,10 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    $(T(u + h) - T(u))/h$ before the first (#84, D12). Where both rules
    would apply to the derivative with depth, the first does. Elsewhere
    the differences are central. S times are `tts=`'s, or `vpvs=` times
-   P.
+   P. `ttfield` writes no nan and no inf (D4): a time or a derivative
+   that is not finite, wherever an event reads one, stops the run in
+   one line that names `ttp=` or `tts=`, the event, the station and
+   the place (#118, D14).
 2. **The unknowns** are each event's position and origin shift; the
    residual of pick $k$ is $r_k = t_k - T_k(x) - \tau$, its weight
    $w_k = 1/\sigma_k$. Four unknowns need four picks: an event of
@@ -476,7 +506,9 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    median row weight; solved through its normal equations, dense up to
    `densemax=` unknowns, by conjugate gradients to a relative residual
    of $10^{-12}$ above (D5). The tie is a weighted row, not an exact
-   constraint (D6).
+   constraint (D6). A time or a derivative that is not finite stops
+   the run as in sect. 4 item 1; until #118 a row that read one lost
+   its weight without a word.
 4. **The steps** are capped and kept below the ground as in sect. 4
    item 3, the origin shift scaled with the position. An event out of
    the system at the end keeps its absolute position and shift. That
@@ -610,6 +642,15 @@ this spec, and `tests/tools/parity_location.py` for the source:
   column of `ground=` under event 0 of `hypo=`, the run is refused,
   the event named, and nothing is written; before the change that
   event was written with depth = inf, relocated.
+- **L17, fields that hold a nan or an inf** (#118, 2026-11-30): L3's
+  fields with a block of nan, then of inf, about event 0 and its
+  start, and L3's S fields with the nan: `hypoloc` refuses each in one
+  line that begins with the file and names event 0, and writes
+  nothing; before the change each ended in a traceback. `vpvs=inf` is
+  refused in one line. L5's fields with the nan about its cluster, in
+  every field and in one of the eight: `ddreloc` refuses each in the
+  same line; before the change the first was refused for another cause
+  and the second ran, exit 0.
 
 ## 7. Out of scope, on purpose
 
@@ -931,6 +972,31 @@ Kilauea reports. Each can follow as an option of these tools.
   the default and a smaller `steptol=` alone left none; from starts in
   the ground a smaller `h=` left none either. The manual
   (`tools/hypoloc/tool.toml`) states the limit and these.
+- **D14, the guards on what the two tools are given** (#113, #118,
+  #119). Three kinds of input that neither tool checked: an `air=`
+  that leaves no ground, fields that hold a value that is not finite,
+  and an `h=` or a `below=` that is not a length. What was decided and
+  measured, where a reader needs it.
+
+  **Where the fields are checked** (#118, 2026-11-30 23:40 MST). Not
+  as they are opened: where their times are read. After each
+  evaluation of the times and their derivatives at the events'
+  positions, the four arrays, one value a pick, are tested, and the
+  first value that is not finite stops the run. A scan of the whole
+  fields at open was measured and not taken. On the machine of the
+  measurement (arm64, a solid-state disk), 207 fields of 55 by 128 by
+  128 nodes, the size of the Kilauea fields of L8 stored every fourth
+  node, are 0.75 GB: a scan for values that are not finite takes
+  0.89 s when the file comes from the disk and 0.05 s from the cache.
+  The same fields at every node are 47.7 GB, about a minute from the
+  disk at that rate and more than the cache of most machines holds,
+  and `tts=` doubles it, where a location reads only the cells its
+  events pass through. The test where the times are read takes 2
+  microseconds an iteration for 960 picks and 0.6 ms for a million. It
+  finds only what an event reads: a nan elsewhere in a field is not
+  found, and harms nothing. The interpolation runs with numpy's
+  warning of an invalid value off, since an inf in a field makes one
+  before the refusal can speak; nothing else is silenced.
 
 ## 9. Provenance
 

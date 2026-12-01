@@ -162,17 +162,19 @@ class Model:
 
     def time_grad(self, ista, iph, x, y, z):
         zt = self.z_top(x, y) if self.onesided else None
-        t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
-        s = iph == 1
-        if self.fs is not None and s.any():
-            zs = zt[s] if self.onesided else None
-            ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
-            t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
-        elif self.ratio is not None and s.any():
-            t[s] *= self.ratio
-            gx[s] *= self.ratio
-            gy[s] *= self.ratio
-            gz[s] *= self.ratio
+        ## an inf in a field gives nan here, which finite_times refuses in a line of its own: numpy's warning is not wanted
+        with np.errstate(invalid='ignore'):
+            t, gx, gy, gz = self.fp.time_grad(ista, x, y, z, self.h, zt)
+            s = iph == 1
+            if self.fs is not None and s.any():
+                zs = zt[s] if self.onesided else None
+                ts, sx, sy, sz = self.fs.time_grad(ista[s], x[s], y[s], z[s], self.h, zs)
+                t[s], gx[s], gy[s], gz[s] = ts, sx, sy, sz
+            elif self.ratio is not None and s.any():
+                t[s] *= self.ratio
+                gx[s] *= self.ratio
+                gy[s] *= self.ratio
+                gz[s] *= self.ratio
         return t, gx, gy, gz
 
     def z_top(self, x, y):
@@ -202,6 +204,8 @@ def open_model(opt, getf, air):
                            or any((a.n, a.d, a.o) != (b.n, b.d, b.o) for a, b in zip(fs.axes, fp.axes))):
         fail('tts= must have the stations and the grid of ttp=')
     ratio = getf(opt, 'vpvs', 0.0) or None
+    if ratio is not None and not np.isfinite(ratio):
+        fail('vpvs= must be finite')
     if ratio is not None and not ratio > 0:
         fail('vpvs= must be positive')
     top = ground_top(opt['ground'], air)
@@ -240,6 +244,27 @@ def read_picks(path, model):
     if not (pk['unc'] > 0).all():
         fail('every uncertainty must be positive')
     return pk
+
+
+def finite_times(model, picks, pos, t, gx, gy, gz):
+    '''
+    Refuse a time or a derivative that is nan or inf: ttfield writes
+    none, so ttp= or tts= holds such a value where an event reads it.
+    The line names the file, the event, the station and the place.
+
+    Args:
+        model     (Model): travel times
+        picks     (dict):  iev, ista, iph
+        pos       (array): (n_ev, 3) the positions the times were read at [m], z elevation
+        t, gx, gy, gz (array): the times [s] and their derivatives [s/m] of every pick
+    '''
+    bad = ~(np.isfinite(t) & np.isfinite(gx) & np.isfinite(gy) & np.isfinite(gz))
+    if bad.any():
+        k    = int(np.argmax(bad))
+        e    = int(picks['iev'][k])
+        what = 'tts' if picks['iph'][k] == 1 and model.fs is not None else 'ttp'
+        fail(f'{what}= holds a value that is nan or inf where event {e} reads it: station {int(picks["ista"][k])}, '
+             f'about x = {pos[e, 0]:g} m, y = {pos[e, 1]:g} m, depth {-pos[e, 2]:g} m')
 
 
 def finite_rows(row):
@@ -372,6 +397,7 @@ def locate_abs(model, picks, x0, par, n_ev):
 
     for it in range(1, par['max_iter'] + 1):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        finite_times(model, picks, pos, t, gx, gy, gz)
         r = tt - t - tau[iev]
         if it >= par['rw_from']:
             med, mad = group_mad(np.where(use, w0 * r, np.nan), iev, n_ev)
@@ -435,7 +461,8 @@ def locate_abs(model, picks, x0, par, n_ev):
         active &= ~done
         if not active.any():
             break
-    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    finite_times(model, picks, pos, t, gx, gy, gz)
     r   = tt - t - tau[iev]
     wf  = (w0 * rw) ** 2
     num = np.bincount(iev, wf * r * r, n_ev)
@@ -623,6 +650,7 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
     n_dt = np.zeros(n_ev)
     for it in range(1, par['n_iter'] + 1):
         t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+        finite_times(model, picks, pos, t, gx, gy, gz)
         r   = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
         rw_ = w0 * r
         if it < par['iter_c6']:
@@ -690,7 +718,8 @@ def relocate_dd(model, picks, pos0, tau0, pairs, par, par_loc, verbose=None):
                          n_clamped=int(hi.sum())))
         if verbose is not None:
             verbose(hist[-1])
-    t, _, _, _ = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    t, gx, gy, gz = model.time_grad(ista, iph, pos[iev, 0], pos[iev, 1], pos[iev, 2])
+    finite_times(model, picks, pos, t, gx, gy, gz)
     r = dt_obs - ((t[ka] + tau[ei]) - (t[kb] + tau[ej]))
     return dict(pos=pos, tau=tau, active=act, n_dt=n_dt.astype(int), rms_dt=hist[-1]['rms_s'],
                 history=hist, resid=r, w=w)

@@ -979,11 +979,15 @@ static const gb_example examples_dd[] = {
 
 static const gb_param params_ddreloc[] = {
     { "ttp",      "string", NULL,
-      "the P travel-time fields ttfield wrote; must be given", NULL },
+      "the P travel-time fields ttfield wrote; must be given; a nan "
+      "or an inf in them where an event reads it stops the run in "
+      "one line that names the event", NULL },
     { "tts",      "string", NULL,
-      "the S travel-time fields, the grid and stations of ttp=", NULL },
+      "the S travel-time fields, the grid and stations of ttp=; a "
+      "nan or an inf in them is refused as in ttp=", NULL },
     { "vpvs",     "float",  "off",
-      "S times as this times the P times, when there is no tts=", NULL },
+      "S times as this times the P times, when there is no tts=; "
+      "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },
@@ -2526,11 +2530,15 @@ static const gb_example examples_histogram[] = {
 static const gb_param params_hypoloc[] = {
     { "ttp",      "string", NULL,
       "the P travel-time fields ttfield wrote: depth, x, y, station "
-      "on axes 1 to 4; must be given", NULL },
+      "on axes 1 to 4; must be given; a nan or an inf in them where "
+      "an event reads it stops the run in one line that names the "
+      "event", NULL },
     { "tts",      "string", NULL,
-      "the S travel-time fields, the grid and stations of ttp=", NULL },
+      "the S travel-time fields, the grid and stations of ttp=; a "
+      "nan or an inf in them is refused as in ttp=", NULL },
     { "vpvs",     "float",  "off",
-      "S times as this times the P times, when there is no tts=", NULL },
+      "S times as this times the P times, when there is no tts=; "
+      "positive and finite", NULL },
     { "ground",   "string", NULL,
       "the velocity cube the fields were made from, for its ground "
       "surface; must be given", NULL },

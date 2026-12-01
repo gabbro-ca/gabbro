@@ -6043,6 +6043,29 @@ def test_hypoloc(build, work):
         check('hypoloc L15 an event that ends on the ground limit carries 1 in column 10',
               bool(h[1, 2] == 200.0 and h[1, 9] == 1), f'{h[1]}')
 
+    ## L17: fields that hold a nan or an inf (#118). ttfield writes none;
+    ## a block of them about event 0 and its start, x and y 850 to 1150 m
+    ## and 450 to 750 m deep, ended the run in a python traceback
+    def damaged(tag, val, scale=1.0):
+        """L3's fields times scale, val in the block, written beside them."""
+        g = scale * read_output(ttp)
+        g[:, 17:24, 17:24, 11:18] = val
+        path = work / f'eq_tt_{tag}.rsf'
+        write_input(path, g, list(rsf.open(ttp).axes))
+        return path
+
+    for name, args, want in (('a nan in ttp=', [f'ttp={damaged("nan", np.nan)}', 'vpvs=1.75'], 'ttp='),
+                             ('an inf in ttp=', [f'ttp={damaged("inf", np.inf)}', 'vpvs=1.75'], 'ttp='),
+                             ('a nan in tts=', [f'ttp={ttp}', f'tts={damaged("snan", np.nan, 1.75)}'], 'tts=')):
+        out = work / 'eq_notfinite.rsf'
+        p = run(build, 'hypoloc', *args, f'ground={cube}', f'hypo={hypo}', picks, out=out)
+        check(f'hypoloc L17 {name} about an event is refused in one line that names the file and the event, and nothing is written',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and p.stderr.startswith(f'hypoloc: {want} holds a value that is nan or inf where event 0 reads it'), p.stderr)
+    p = run(build, 'hypoloc', f'ttp={ttp}', 'vpvs=inf', f'ground={cube}', f'hypo={hypo}', picks, out=work / 'eq_x.rsf')
+    check('hypoloc L17 a vpvs= that is not finite is refused in one line',
+          p.returncode != 0 and p.stderr.count('\n') == 1 and 'vpvs= must be finite' in p.stderr, p.stderr)
+
 
 def test_ddreloc(build, work):
     cube, zax, ttp, p = eq_located_setup(build, work)
@@ -6109,6 +6132,20 @@ def test_ddreloc(build, work):
     p = run(build, 'ddreloc', f'ttp={ttp}', 'vpvs=1.75', f'ground={hole}', f'hypo={hypo}', 'mindt=4', picks, out=out)
     check('ddreloc L16 a location that is not finite is refused and names its event, and nothing is written',
           p.returncode != 0 and 'event 0 has a location that is not finite' in p.stderr and not out.exists(), p.stderr)
+
+    ## L17: fields that hold a nan or an inf (#118). a block of them about
+    ## the cluster, in every field and in one of the eight: the rows that
+    ## read it lost their weight and the run went on without a word
+    for name, sta in (('every field', slice(None)), ('one field of eight', 0)):
+        g = read_output(ttp).copy()
+        g[sta, 17:24, 17:24, 11:18] = np.nan
+        bad = work / 'eq_tt_ddnan.rsf'
+        write_input(bad, g, list(rsf.open(ttp).axes))
+        out = work / 'eq_dd_notfinite.rsf'
+        p = run(build, 'ddreloc', f'ttp={bad}', 'vpvs=1.75', f'ground={cube}', f'hypo={hypo}', 'mindt=4', picks, out=out)
+        check(f'ddreloc L17 a nan in {name} of ttp= about the events is refused in one line that names the file and the event',
+              p.returncode != 0 and p.stderr.count('\n') == 1 and not out.exists()
+              and p.stderr.startswith('ddreloc: ttp= holds a value that is nan or inf where event 0 reads it'), p.stderr)
 
 
 ## ---- ftan ----------------------------------------------------------
