@@ -166,6 +166,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `6a97b800` (2026-12-01) authors: AUTHORS lists the four authors of the paper
 - `dcec152e` (2026-12-01) authorship: the ORCID of Ahmed M. Ahmed, and his word that his TLE paper did not use the bridge
 - `7d5961dd` (2026-12-01) mtuq bridge: the source depth in evdp is in km, stated and tested
 - `260ec337` (2026-12-01) sac: header version 7 is read and written with its footer
