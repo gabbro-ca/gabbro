@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `9d78f645` (2026-12-01) pairasym, backproject: a band that holds no frequency of the transform is refused in one line
 - `367a9b09` (2026-12-01) pairasym, srclocate, backproject: a file that cannot be read or written is refused in one line
 - `055d3e9e` (2026-12-01) specfem3d: a number the bridge computes is held to the rounding of its arithmetic, not to the last place
 - `fcae1ce4` (2026-12-01) specfem2d spec: the notes of issues #140, #144 and #149 say what was seen
