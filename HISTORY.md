@@ -25,7 +25,11 @@ Newest entries appear at the top of each section.
 
   What the number means: before 1.0.0 a version promises nothing about a default or about what a tool computes (`docs/versioning.md` sect. 8). A breaking change raises the middle number and anything else the last. Issue #99 keeps the five conditions of 1.0.0.
 
-  What is known and not fixed: one tool family of 18 has been audited against its own manual and mathematics (issue #79), and every finding of that audit is closed. The defects found since and not fixed are the issues labelled `bug`: at the release, #112 and #113 in `ddreloc` and #116 to #119 in `hypoloc`.
+  What is known and not fixed: two tool families of 18 have been audited against their own manuals and mathematics (issue #79), and the bridges by a second auditor. Every finding of the first audit is closed; of the second, the four that gave wrong numbers; of the bridges, one. The defects found and not fixed are the issues labelled `bug`. At the release they are:
+
+  - #112 and #122 in `hypoloc` and `ddreloc`: an event can be written below the travel-time fields.
+  - #124, #127 to #133 and #135 to #137 in `pairasym`, `srclocate` and `backproject`: input that should be refused and is taken or ends in a python traceback, and three points of their output.
+  - #140 to #146, #148 and #149 in the bridges. Four of them write input files for SPECFEM that differ from what was asked and say nothing: the 2D resolution check of a layer with relief (#140), and in 3D a time step, a grid spacing or a block depth that is rounded (#141 to #143). Check those values in the files the bridge writes before a run.
 
   The pull requests merged since the changelog began on 2026-11-09 recorded what follows.
 
@@ -38,6 +42,12 @@ Newest entries appear at the top of each section.
   - The manual of `ttfield` states the straight-ray start as a limit near relief or a sharp change of velocity, with what to give there (#98).
   - The manual of `hypoloc` states the accuracy near the surface with the defaults as a limit, with what to give there (#111).
   - The example `earthquake_location` has a cube 1600 m deep, so that its events lie in it (#111).
+  - `gb hypoloc` refuses an event whose picks come from fewer than three stations (#139).
+  - `gb hypoloc` does not mark converged an event that starts or ends beside a column of `ground=` with no ground, and its summary counts them (#139).
+  - `gb hypoloc` and `gb ddreloc` refuse an `h=` or a `below=` that is not finite, and an `h=` over half the extent of the fields (#139).
+  - `gb pairasym` drops and counts a pair whose two windows do not hold the same lags of the volume (#138).
+  - `gb backproject` drops and counts a pair of stations at one point, as `pairasym` does (#138).
+  - The specs state that the source depth of the Green's functions exported for MTUQ is in the SAC header value `evdp` in km (#150).
   - The version is 0.1.0 in `gb --version`, the C library's `GB_VERSION` and `gabbro.__version__`; the tree said 1.0.0 from 2026-11-10 to 2026-11-29 (#24, #101).
 
   **Added**
@@ -67,6 +77,12 @@ Newest entries appear at the top of each section.
   - `hypoloc` no longer writes an event off the travel-time grid, or with an infinite depth, as converged (#111).
   - `hypoloc` and `ddreloc` name a missing input file in one line and no longer show a python traceback, and take a `tts=` on the grid of `ttp=` whatever its axis labels (#92).
   - `ttfield` says a `stations=` file is not float data, where it said the file ended early, and counts on stderr the nodes of columns with no ground (#92).
+  - `ddreloc` refuses an `air=` that leaves no ground; it wrote every depth as inf (#139).
+  - `hypoloc` and `ddreloc` say in one line that a field holds a nan or an inf; `hypoloc` showed a python traceback (#139).
+  - `pairasym` and `backproject` give the same asymmetry, signal-to-noise ratio and maps whatever the unit of the volume; small amplitudes gave an asymmetry near zero (#138).
+  - The two windows of `pairasym` are mirrors sample for sample; a window edge on a lag sample gave a symmetric correlation an asymmetry of up to 0.14 (#138).
+  - `gabbro.io.sac` reads SAC header version 7 files, with their footer, and writes one on `nvhdr=7`; it refused them (#150).
+  - `gabbro.bridge.specfem2d` refuses a model with no water in one sentence; it stopped with a python traceback (#150).
 
 ## Events
 
