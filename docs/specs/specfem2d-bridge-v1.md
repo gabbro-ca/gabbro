@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-11-17 09:43 MST
+Updated 2026-11-30 12:17 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -52,7 +52,7 @@ medium,
 
 $$ c_{33} = \rho v_{p}^2, \quad c_{55} = \rho v_{s}^2, \quad
    c_{11} = c_{33}(1 + 2\epsilon), \quad
-   c_{13} = \sqrt{2\delta\,c_{33}(c_{33} - c_{55}) + (c_{33} - c_{55})^2} - c_{55}, $$
+   c_{13} = \sqrt{2\delta\thinspace c_{33}(c_{33} - c_{55}) + (c_{33} - c_{55})^2} - c_{55}, $$
 
 rotated by `theta` about the out-of-plane axis with the Bond (1943)
 matrix.
@@ -95,7 +95,7 @@ interpolation never mixes water or a homogeneous layer into a
 tomographic element.
 
 **The time step.** The Courant rule per layer,
-$\Delta t_C = 0.5\,g\,\min(h_x, h_z) / v_{\max}$ with
+$\Delta t_C = 0.5\thinspace g\thinspace\min(h_x, h_z) / v_{\max}$ with
 $g = (1 - \sqrt{3/7})/2$, the smallest GLL spacing per element size
 for five GLL points (Komatitsch and Tromp, 1999); then the solver's
 step is $\Delta t / m$, $m = \lceil \Delta t / \Delta t_C \rceil$,
@@ -143,8 +143,8 @@ element edge, the coarser element dimension $h = \max(h_x, h_z)$,
 and $v_{\min}$ the layer's $v_p$ in the fluid and its smallest $v_s$
 in a solid:
 
-$$ n_\lambda = \frac{(N - 1)\,\lambda_{\min}}{h}, \qquad
-   \lambda_{\min} = \frac{v_{\min}}{2.5\,f_{\rm peak}}, $$
+$$ n_\lambda = \frac{(N - 1)\thinspace\lambda_{\min}}{h}, \qquad
+   \lambda_{\min} = \frac{v_{\min}}{2.5\thinspace f_{\rm peak}}, $$
 
 the GLL points per minimum wavelength at the Ricker's shoulder, with
 the element aspect ratio $\max(h_x, h_z) / \min(h_x, h_z)$ and the
@@ -183,9 +183,9 @@ reads every shot of a run and writes:
 - `vz` is positive down, the solver's sign flipped, to match the
   depth axis.
 - $t = 0$ is the source time function's first sample: the solver's
-  $t_0$ is added back, so the time axis is exactly $k\,\Delta t$. A
+  $t_0$ is added back, so the time axis is exactly $k\thinspace\Delta t$. A
   solver sample $k$ is the field at step $1 + km$, file time
-  $k\,m\,\delta t - t_0$, with $t_0$ the `USER_T0` when positive, else
+  $k\thinspace m\thinspace\delta t - t_0$, with $t_0$ the `USER_T0` when positive, else
   $1.2 / f_0$ of the source ($2 / f_0$ for types 5 and 11, 0 for type
   10) plus `tshift`. `t0=` sets another origin.
 - `reccoord` is the receivers used, $n_1 = 2$ ($x$, depth),

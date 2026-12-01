@@ -1,6 +1,6 @@
 # Programmed gain and automatic gain control
 
-Updated 2026-10-10 16:02 MDT
+Updated 2026-11-30 12:17 MST
 
 We correct a trace that decays with time in two ways: `gain` undoes a
 decay it is told exactly, and `agc` flattens a decay it is not told,
@@ -24,9 +24,9 @@ top of `flow.py`; `check.py` reads its known answers from there too.
 
 ## The flow
 
-`math` makes $e^{-\alpha t}\,t^{-1} \sin(2 \pi f t)$ with
+`math` makes $e^{-\alpha t}\thinspace t^{-1} \sin(2 \pi f t)$ with
 $\alpha = 1.5$ /s and $f = 25$ Hz, on 500 samples 4 ms apart from
-0.3 s. `gain tpow=1 epow=1.5` multiplies by $t\,e^{\alpha t}$.
+0.3 s. `gain tpow=1 epow=1.5` multiplies by $t\thinspace e^{\alpha t}$.
 `agc rect1=13` divides each sample by the rms of the 25 samples
 around it, and runs twice, on the decaying trace and on the gained
 one. A python action draws the decaying trace, the gained one, and
@@ -53,7 +53,7 @@ ok   agc of the gained sine: largest difference from sqrt(2) level sin 9.5e-08, 
 ok   agc of the decaying trace: envelope from 0.9676 to 1.0031 of sqrt(2) level, within 5%; the input envelope fell by a factor 112
 ```
 
-- **gain undoes a decay it is told.** $t\,e^{\alpha t}$ times
+- **gain undoes a decay it is told.** $t\thinspace e^{\alpha t}$ times
   $e^{-\alpha t} t^{-1} \sin(2 \pi f t)$ is the sine, so the output
   must equal $\sin(2 \pi f t)$ to float rounding, $10^{-5}$.
 - **agc of a constant amplitude is exact.** A 25 Hz sine sampled at
@@ -61,12 +61,12 @@ ok   agc of the decaying trace: envelope from 0.9676 to 1.0031 of sqrt(2) level,
   samples of the window hold exactly five of its periods: their mean
   is exactly $1/2$ and the rms exactly $1/\sqrt{2}$. Wherever the
   window is whole, agc of the gained trace must be
-  $\sqrt{2}\,\ell \sin(2 \pi f t)$, with $\ell$ the level, to
+  $\sqrt{2}\thinspace\ell \sin(2 \pi f t)$, with $\ell$ the level, to
   $10^{-5}$.
 - **agc flattens a decay it is not told, to within 5%.** Where the
   window is whole, the output divided by the sine (at samples where
   $|\sin| \ge 0.5$) is the envelope agc leaves, and it must lie within
-  5% of $\sqrt{2}\,\ell$, while the input's envelope falls by a factor
+  5% of $\sqrt{2}\thinspace\ell$, while the input's envelope falls by a factor
   of 112 over the same samples. It cannot be exact: across the 0.1 s
   window the envelope changes, so the rms over the window is a little
   above the envelope at its centre, by

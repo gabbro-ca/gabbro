@@ -1,6 +1,6 @@
 # Coming from Madagascar
 
-Updated 2026-10-13 22:17 MDT
+Updated 2026-11-30 12:17 MST
 
 This guide is for a reader who works with Madagascar and wants to do
 the same work here. It covers four things: how a program name there
@@ -485,7 +485,7 @@ over the receivers whose fold there is nonzero. The stack
 is then folded about zero lag: `reverse` flips the lag axis and leaves
 the header alone (`opt=False`), so the flipped stack stays on the
 stack's own grid, and `add` averages the two,
-$s_{\mathrm{sym}}(t) = \tfrac{1}{2}\,[\,s(t) + s(-t)\,]$ (lines 195 to
+$s_{\mathrm{sym}}(t) = \tfrac{1}{2}\thinspace[\thinspace s(t) + s(-t)\thinspace]$ (lines 195 to
 203):
 
 ```python
