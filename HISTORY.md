@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a6d0ed8` (2026-11-30) ddreloc: pairs= (the rows given, in place of finding them) and pairsout= (the rows used), for the matched-filter detections' cross-correlation rows (spec sect. 5 item 6, L13)
 - `eba3ffd` (2026-11-30) hypoloc, ddreloc: the bootstrap of the arrivals (boot=, a seed) and ddreloc pairhypo= (the pairs of the full-data run); a drawn pick is that many copies (spec sect. 4 item 7, sect. 5 item 5, D12, L12)
 - `387bf38` (2026-11-30) cwp audit: the ruling note gives the Pels manuscript's title
 - `bbff1c5` (2026-11-30) cwp audit: the polydip rows cite Pels and others (2027), by the ruling of 2026-11-30
