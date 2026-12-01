@@ -1,6 +1,6 @@
 # SAC binary time series: spec, v1
 
-Updated 2026-12-01 10:19 MST
+Updated 2026-12-01 10:51 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed**, with the bridges of
 `docs/specs/specfem3d-bridge-v1.md`, which need it to hand Green's
@@ -21,6 +21,14 @@ The footer is as the same chapter of the manual gives it, read on
 2026-12-01: "22 double-precision (64-bit) floating point variables"
 "following the data section(s)", in the order of sect. 2. It was not
 checked against a file SAC itself wrote: none was at hand.
+
+**Changed 2026-12-01 10:48 MST (issue #146): the writer holds the header to its
+samples.** `write` computed `npts`, `e`, `depmin`, `depmax` and
+`depmen` and then let a key of the same name replace them, so
+`npts=7` with five samples wrote a file the reader refuses, and
+`e=99` a header whose last time is not that of its last sample. A
+key that disagrees with the samples is now refused, and so is a
+header version or a file type the module does not write (sect. 3).
 
 ## 1. Scope
 
@@ -61,6 +69,23 @@ unset by the writer and ignored by the reader.
   seconds; the writer computes `e = b + (npts - 1) delta`, `npts`, and
   `depmin`, `depmax` and `depmen`, and sets `nvhdr` 6, `iftype` 1,
   `leven` 1 and `iztype` 9.
+- **Computed values given as keys.** The five computed values are
+  what the file holds. One of them passed to `write` as a key is
+  accepted when it agrees with the computation and refused when it
+  does not, in one sentence naming the key, the value given and the
+  value computed. `npts` agrees when it is equal. The floats agree to
+  single precision, so that a header as `read` returns it goes back
+  into `write`: with $\epsilon = 2^{-23}$, `e` within
+  $4\thinspace\epsilon\thinspace(\lvert b\rvert + (n_{\rm pts} - 1)\thinspace\Delta)$,
+  the rounding of `b`, `delta` and `e` to four bytes; `depmin` and
+  `depmax` within $4\thinspace\epsilon$ times the largest sample
+  magnitude; `depmen` within $\max(4, n_{\rm pts})\thinspace\epsilon$
+  times it, the rounding a mean of $n_{\rm pts}$ four-byte floats can
+  carry whatever the order of its sum. `nvhdr` may be given as 6 or 7,
+  `iftype` as 1 and `leven` as 1; any other value is refused the same
+  way, since the module writes the evenly sampled time series and
+  nothing else (sect. 1). With no samples `depmin`, `depmax` and
+  `depmen` are not computed and stay as given, or unset.
 - The reader refuses a file whose size is not $632 + 4\thinspace n_{\rm pts}$,
   or under header version 7 that or $808 + 4\thinspace n_{\rm pts}$: a
   version 7 header with no footer is read as it was before the footer
@@ -88,4 +113,8 @@ over-long text value are refused. Header version 7: a file built by
 `struct.pack` alone is read in both byte orders, its footer's values
 returned in double precision and its unset ones left to the header; a
 file written with `nvhdr=7` reads back; a footer cut short and a
-footer after a version 6 header are refused.
+footer after a version 6 header are refused. Computed values given as
+keys: each of the five refused when it disagrees with the samples,
+and `nvhdr` 5, `iftype` 2 and `leven` 0 refused, no file left behind;
+the five as computed accepted, the file the same to the byte as
+without them; a header as read, of either version, written back.

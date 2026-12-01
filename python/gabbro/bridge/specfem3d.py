@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -266,6 +267,57 @@ class Settings:
         return int(round(self.dt_sample / self.dt))
 
 
+## ---------------------------------------------------------------- numbers
+
+def _slack(*vals):
+    '''
+    The rounding a number computed from given ones can carry: four
+    spacings of doubles at the largest magnitude of vals, which are
+    the nodes of an axis, the terms of a sum and the sum, or the
+    result of a product or a quotient.
+    '''
+    big = np.abs(np.asarray(vals, dtype=np.float64)).max(initial=0.0)
+    return 4.0 * float(np.spacing(big))
+
+
+def _decimals(vals, nd, kind='f', tol=0.0):
+    '''
+    The fewest decimals, nd or more, at which the text of every value
+    of vals reads back within tol of it: as the same double when tol
+    is zero.
+    '''
+    vals = [float(v) for v in vals]
+    while any(abs(float(('%.*' + kind) % (nd, v)) - v) > tol for v in vals):
+        nd += 1
+    return nd
+
+
+def _num(v, nd=1, kind='f', tol=0.0):
+    '''
+    A number as a deck file carries it: with nd decimals, the text the
+    file has always had, when that text reads back as the number, and
+    otherwise with the fewest decimals that do. A number the caller
+    gives reads back as the same double (tol zero). A number computed
+    here from given ones (a sum, a product, a quotient) carries the
+    rounding of that arithmetic, one or two units in its last place,
+    and is held to that rounding and no closer (tol of _slack): the
+    corner 0.1 + 0.2 is written 0.3, not 0.30000000000000004. A
+    fixed-point number stays fixed point and takes no exponent, so a
+    d0 suffix follows it as before.
+
+    Args:
+        v    (float): the number
+        nd   (int)  : the decimals the file has always carried
+        kind (str)  : 'f' fixed point, 'e' with an exponent (the
+                      moments and the force)
+        tol  (float): how far the text may read back from v
+
+    Returns:
+        str: the text.
+    '''
+    return ('%.*' + kind) % (_decimals([v], nd, kind, tol), v)
+
+
 ## ---------------------------------------------------------------- models
 
 def _grid(path_or_array, what):
@@ -299,7 +351,14 @@ def _coords(ax):
 
 def write_tomography(path, vp, vs, rho):
     '''
-    The tomography file of the deck from three cubes on one grid.
+    The tomography file of the deck from three cubes on one grid. The
+    spacing reads back as given (_num). A node is o + d * i, so each
+    axis takes the decimals that hold every node of it to the rounding
+    of that sum (_slack): one, as every deck had, on a grid at decimal
+    origins and spacings, and more only when one cannot hold the grid
+    (two at 12.25 m). The origin and the end in the header carry the
+    decimals of their axis on the node lines. vp, vs and rho are
+    written to one decimal.
 
     Args:
         path (str)  : the file to write
@@ -318,15 +377,17 @@ def write_tomography(path, vp, vs, rho):
     lo = [float(a.min()) for a in (a_p, a_s, a_r)]
     hi = [float(a.max()) for a in (a_p, a_s, a_r)]
     X, Y = np.meshgrid(x, y)
+    nds  = [_decimals(c, 1, tol=_slack(c)) for c in (x, y, z)]
+    fmt  = ' '.join('%%.%df' % nd for nd in nds) + ' %.1f %.1f %.1f'
     with open(path, 'w') as f:
-        f.write('%.1f %.1f %.1f %.1f %.1f %.1f\n' % (x[0], y[0], z[0], x[-1], y[-1], z[-1]))
-        f.write('%.1f %.1f %.1f\n' % (ax[0][1], ax[1][1], ax[2][1]))
+        f.write(' '.join('%.*f' % (nd, c[i]) for i in (0, -1) for nd, c in zip(nds, (x, y, z))) + '\n')
+        f.write(' '.join(_num(a[1]) for a in ax) + '\n')
         f.write('%d %d %d\n' % (len(x), len(y), len(z)))
         f.write('%.1f %.1f %.1f %.1f %.1f %.1f\n' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
         for k, zk in enumerate(z):
             blk = np.column_stack([X.ravel(), Y.ravel(), np.full(X.size, zk),
                                    a_p[k].ravel(), a_s[k].ravel(), a_r[k].ravel()])
-            np.savetxt(f, blk, fmt='%.1f %.1f %.1f %.1f %.1f %.1f')
+            np.savetxt(f, blk, fmt=fmt)
     return {'points': int(len(x) * len(y) * len(z)), 'vp': [lo[0], hi[0]],
             'vs': [lo[1], hi[1]], 'rho': [lo[2], hi[2]]}
 
@@ -593,14 +654,25 @@ def replace_block(text, key, lines, what):
 
 
 def mesh_par(template, mesh, settings, zone):
-    '''the Mesh_Par_file text: the template with the block's keys.'''
+    '''
+    The Mesh_Par_file text: the template with the block's keys. The
+    near corners and the absorbing-layer thickness read back as given
+    (_num); the far corners, x0 + lx and y0 + ly, and the depth,
+    -z_bottom / 1000, are held to the rounding of that arithmetic
+    (_slack). Each keeps the d0 suffix it always had.
+    '''
     nz  = sum(mesh.layers)
     nzd = list(mesh.doublings) + [0] * (2 - len(mesh.doublings))
-    pml = '%.1fd0' % (settings.pml_m if settings.absorbing == 'pml' else 0.0)
+    pml = _num(settings.pml_m if settings.absorbing == 'pml' else 0.0) + 'd0'
+    x1  = mesh.x0 + mesh.lx
+    y1  = mesh.y0 + mesh.ly
+    km  = -mesh.z_bottom / 1e3
     s = patch_keys(template, {
-        'LATITUDE_MIN': '%.1fd0' % mesh.y0, 'LATITUDE_MAX': '%.1fd0' % (mesh.y0 + mesh.ly),
-        'LONGITUDE_MIN': '%.1fd0' % mesh.x0, 'LONGITUDE_MAX': '%.1fd0' % (mesh.x0 + mesh.lx),
-        'DEPTH_BLOCK_KM': '%.1fd0' % (-mesh.z_bottom / 1e3), 'UTM_PROJECTION_ZONE': zone,
+        'LATITUDE_MIN': _num(mesh.y0) + 'd0',
+        'LATITUDE_MAX': _num(y1, tol=_slack(mesh.y0, mesh.ly, y1)) + 'd0',
+        'LONGITUDE_MIN': _num(mesh.x0) + 'd0',
+        'LONGITUDE_MAX': _num(x1, tol=_slack(mesh.x0, mesh.lx, x1)) + 'd0',
+        'DEPTH_BLOCK_KM': _num(km, tol=_slack(km)) + 'd0', 'UTM_PROJECTION_ZONE': zone,
         'SUPPRESS_UTM_PROJECTION': '.true.',
         'INTERFACES_FILE': 'interfaces.dat', 'NEX_XI': mesh.nex_x, 'NEX_ETA': mesh.nex_y,
         'NPROC_XI': mesh.nproc_x, 'NPROC_ETA': mesh.nproc_y, 'USE_REGULAR_MESH': '.false.',
@@ -616,17 +688,19 @@ def write_interfaces(d, mesh, top):
     '''
     interfaces.dat and its surface files: the flat inner interfaces
     on a 2 by 2 grid over the block, the topography on its own grid,
-    x fastest, then the element rows per layer.
+    x fastest, then the element rows per layer. The corner and spacing
+    of each grid and the elevation of a flat interface read back as
+    given (_num); the topography is written to the centimetre.
     '''
     tz, (tx, ty) = top
     rows = ['# written by gabbro.bridge.specfem3d: interfaces bottom first',
             ' %d' % (len(mesh.interfaces) + 1)]
     for k, z in enumerate(mesh.interfaces):
         fn = 'interface_%d.dat' % (k + 1)
-        Path(d, fn).write_text('%.1f\n' % z * 4)
-        rows += [' .true. 2 2 %.1f %.1f %.1f %.1f' % (mesh.x0, mesh.y0, mesh.lx, mesh.ly), ' ' + fn]
+        Path(d, fn).write_text('%s\n' % _num(z) * 4)
+        rows += [' .true. 2 2 ' + ' '.join(_num(v) for v in (mesh.x0, mesh.y0, mesh.lx, mesh.ly)), ' ' + fn]
     np.savetxt(Path(d, 'interface_top.dat'), tz.ravel(), fmt='%.2f')
-    rows += [' .true. %d %d %.1f %.1f %.1f %.1f' % (tx[2], ty[2], tx[0], ty[0], tx[1], ty[1]),
+    rows += [' .true. %d %d ' % (tx[2], ty[2]) + ' '.join(_num(v) for v in (tx[0], ty[0], tx[1], ty[1])),
              ' interface_top.dat', '# element rows per layer, bottom first']
     rows += [' %d' % n for n in mesh.layers]
     Path(d, 'interfaces.dat').write_text('\n'.join(rows) + '\n')
@@ -635,7 +709,7 @@ def write_interfaces(d, mesh, top):
 def par_file(template, settings, nproc, force, zone):
     '''the Par_file text of the moment-tensor runs or the force runs.'''
     pml  = settings.absorbing == 'pml'
-    vals = {'NPROC': nproc, 'NSTEP': settings.nstep, 'DT': '%.6f' % settings.dt,
+    vals = {'NPROC': nproc, 'NSTEP': settings.nstep, 'DT': _num(settings.dt, 6),
             'NGNOD': 8, 'MODEL': 'tomo', 'TOMOGRAPHY_PATH': './DATA/tomo_files/',
             'TOPOGRAPHY': '.false.', 'ATTENUATION': '.false.',
             'PML_CONDITIONS': '.true.' if pml else '.false.',
@@ -682,22 +756,23 @@ def write_cmt(path, settings, x, y, depth_km, elem):
     '''CMTSOLUTION of one unit moment-tensor element at frame x, y [m].'''
     m = {e: 0.0 for e in MOMENTS}
     m[elem] = settings.m0_unit * DYNE_CM
-    rows = ['PDE %s 0.0 0.0 %.3f 0.0 0.0 %s' % (settings.event_time, depth_km, elem),
+    rows = ['PDE %s 0.0 0.0 %s 0.0 0.0 %s' % (settings.event_time, _num(depth_km, 3), elem),
             'event name:      %s' % elem, 'time shift:      0.0000',
-            'half duration:   %.4f' % settings.hdur, 'latorUTM:        %.3f' % y,
-            'longorUTM:       %.3f' % x, 'depth:           %.4f' % depth_km]
-    rows += ['%s:%s%.6e' % (e, ' ' * (13 - len(e)), m[e]) for e in MOMENTS]
+            'half duration:   %s' % _num(settings.hdur, 4), 'latorUTM:        %.3f' % y,
+            'longorUTM:       %.3f' % x, 'depth:           %s' % _num(depth_km, 4)]
+    ## the moment in dyne cm is a product: held to its rounding
+    rows += ['%s:%s%s' % (e, ' ' * (13 - len(e)), _num(m[e], 6, 'e', tol=_slack(m[e]))) for e in MOMENTS]
     Path(path).write_text('\n'.join(rows) + '\n')
 
 
 def write_force(path, settings, x, y, depth_km, comp):
     '''FORCESOLUTION of one unit force along comp at frame x, y [m].'''
     e, n, u = FORCES[comp]
-    rows = ['FORCE  001', 'time shift:     0.0000', 'hdurorf0:       %.4f' % settings.hdur,
+    rows = ['FORCE  001', 'time shift:     0.0000', 'hdurorf0:       %s' % _num(settings.hdur, 4),
             'latorUTM:       %.3f' % y, 'longorUTM:      %.3f' % x,
-            'depth:          %.4f' % depth_km,
+            'depth:          %s' % _num(depth_km, 4),
             'source time function:            %d' % settings.force_stf,
-            'factor force source:             %.3e' % settings.f_unit,
+            'factor force source:             %s' % _num(settings.f_unit, 3, 'e'),
             'component dir vect source E:     %.1f' % e,
             'component dir vect source N:     %.1f' % n,
             'component dir vect source Z_UP:  %.1f' % u]
