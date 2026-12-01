@@ -103,6 +103,10 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `eba71ab4` (2026-12-01) libgb: a redirected stdout the run did not empty is cut back on a failure, never removed
+- `d518b139` (2026-12-01) libgb, rsf.create: a binary is never written through a symbolic link, at its own path or in the mirror's directories
+- `5deb5da7` (2026-12-01) put, libgb: a name that is not a header key is refused before anything is written
+- `4130c835` (2026-12-01) launcher: python no longer imports from the working directory, and a flow's helpers import from its own directory, last
 - `8fda42c` (2026-12-01) source-location spec: an envelope with no energy inside its window is zero at every lag
 - `2874cd4` (2026-12-01) backproject: a pair of stations at one point is dropped and counted, as pairasym drops it
 - `5bf6fa5` (2026-12-01) pairasym: a pair whose two windows do not hold the same lags of the volume is dropped and counted
