@@ -8,7 +8,7 @@ with a verdict. The tree is the maintainer's center's unpublished
 code at `github.com/aaronjgirard/CWP_CTEAM`, 242 MB, 817 source
 files.
 
-**Updated 2026-11-30 22:56 MST.**
+**Updated 2026-11-30 23:41 MST.**
 
 **The tree this audit describes is pinned at commit
 `681115072a289b3cbff64eedd5e4ea1c96054786`, branch `main`, dated
@@ -1324,7 +1324,7 @@ rotation is per-pair: the file states
 so swapping receiver and master turns the azimuth by $180°$, giving
 $R \to -R$ and $T \to -T$ while $Z$ and $P$ are unchanged. Hence
 
-$$C_{ij}(A,B) = (-1)^{h}\thinspace\overline{C_{ji}(B,A)}, \qquad h = \#\lbrace\text{horizontal components in } (i,j)\rbrace$$
+$$C_{ij}(A,B) = (-1)^{h}\thinspace\overline{C_{ji}(B,A)}, \qquad h = \text{#}\lbrace\text{horizontal components in } (i,j)\rbrace$$
 
 So RR, TT, RT, TR, ZZ, PP, PZ, ZP carry $+$, and the mixed
 horizontal-scalar blocks RZ, ZR, TZ, ZT, RP, PR, TP, PT carry

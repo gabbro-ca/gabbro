@@ -1,6 +1,6 @@
 # Zero-crossing dots and the heatmap picker: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-11-30 23:41 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written by the agent on the maintainer's
 instruction of 2026-11-15 ("Those tools need to be in gabbro. Do
@@ -87,8 +87,8 @@ pairs), from which the reference is seeded (sect. 4); or `ref=`
 (`hvsr=y`), a float curve with frequency on axis 1. Of `ref=`, a
 single row is the curve; with three rows the third; with four or
 more the third and fourth (an HVSR envelope's median and 95th
-percentile) blended with weight `p95wt=` times $1 - (f -
-f_{min})/(f_{max} - f_{min})$, clipped to $[0, 1]$, on the fourth. A
+percentile) blended with weight `p95wt=` times
+$1 - (f - f_{min})/(f_{max} - f_{min})$, clipped to $[0, 1]$, on the fourth. A
 curve whose largest value is below 50 is read as km/s, and stderr
 says so (D9).
 
@@ -106,15 +106,15 @@ in the program's order of operations (D1). Let the pick frequencies
 be $f_i = f_{min} + i\thinspace\Delta f$, $i < n_f$, and the map's
 velocities $c_j = c_{min} + j\thinspace\Delta c$, $j < n_c$.
 
-1. **The dots.** Every dot with $f > 0$ and $v_{min} \le c \le
-   v_{max}$, taken branch by branch and crossing by crossing; a dot
+1. **The dots.** Every dot with $f > 0$ and $v_{min} \le c \le v_{max}$,
+   taken branch by branch and crossing by crossing; a dot
    that is not finite is dropped and counted (D5). A pair with fewer
    than four dots, or at zero separation, has no pick.
 2. **The weights.** Each dot weighs $1/N_b$, $N_b$ the dots of its
    branch.
-3. **The kernel.** A dot at $(f_0, c_0)$ on branch $b$ adds $w
-   \cos(\pi u/2) \cos(\pi v/2)$ where $u^2 + v^2 < 1$, with $u = (f_i
-   - f_0)/\sigma_f$ and $v = (c_j - c_0)/\sigma_c$. $\sigma_f$ is
+3. **The kernel.** A dot at $(f_0, c_0)$ on branch $b$ adds
+   $w \cos(\pi u/2) \cos(\pi v/2)$ where $u^2 + v^2 < 1$, with
+   $u = (f_i - f_0)/\sigma_f$ and $v = (c_j - c_0)/\sigma_c$. $\sigma_f$ is
    `fwidth=` times the distance in frequency to the nearest other
    dot of the branch more than $10^{-6}$ Hz away (0.05 Hz when there
    is none). $\sigma_c$ is `cheight=` times the mean distance in
@@ -123,17 +123,17 @@ velocities $c_j = c_{min} + j\thinspace\Delta c$, $j < n_c$.
    is missing, and $5\thinspace\Delta c$ when both are. A neighbour exists
    when $b > 0$ (for $c_a$) or $b < n_b - 1$ (for $c_u$) and lies
    inside $c_a \le v_{max}$, $c_u \ge v_{min}$. Under
-   `spacing=program` (the default) $c_a = f_0 r / b$ and $c_u = f_0
-   r/(b + 2)$, the program's estimate; under `spacing=zeros`, $c_a =
-   2\pi f_0 r / z_b$ and $c_u = 2\pi f_0 r / z_{b+2}$ (D6).
+   `spacing=program` (the default) $c_a = f_0 r / b$ and
+   $c_u = f_0 r/(b + 2)$, the program's estimate; under `spacing=zeros`,
+   $c_a = 2\pi f_0 r / z_b$ and $c_u = 2\pi f_0 r / z_{b+2}$ (D6).
 4. **The prior.** When `priorup=` and `priordn=` are both positive,
    $w$ is multiplied by $\exp(-\tfrac12 [(c_0 - R)/(s R + 1)]^2)$,
    $R$ the reference at $f_0$ (linear between the pick frequencies,
    the end values beyond), $s$ `priorup=` when $c_0 \ge R$ and
    `priordn=` below.
 5. **The pick**, frequency by frequency upward. The prediction is
-   $R_i$ until the first pick and then $\omega R_i + (1 - \omega)
-   c_{last}$, $\omega$ `refwt=`. The window is `hwdn=` below and
+   $R_i$ until the first pick and then $\omega R_i + (1 - \omega) c_{last}$,
+   $\omega$ `refwt=`. The window is `hwdn=` below and
    `hwup=` above it, never below `reflo=`; only values above a tenth
    of the map's maximum count. `pick=max` takes the window's largest
    value and refines it by the parabola through its neighbours;
@@ -142,14 +142,14 @@ velocities $c_j = c_{min} + j\thinspace\Delta c$, $j < n_c$.
    (item 7). A pick more than `slopetol=` above $c_{last}$ is
    skipped; one inside $[v_{min}, v_{max}]$ is kept and becomes
    $c_{last}$.
-6. **The quality** (`qout=`). On the map without the prior, $q = 1
-   - h_2/h_1$, clipped to $[0, 1]$, where $h_1$ is the largest value
+6. **The quality** (`qout=`). On the map without the prior,
+   $q = 1 - h_2/h_1$, clipped to $[0, 1]$, where $h_1$ is the largest value
    within $0.4\thinspace c^2/(2 f r)$ of the pick, the spacing of a comb of
    equal ridges, and $h_2$ the largest outside it. Zero means another
    ridge of the comb is as strong, and the prior chose.
 7. **The stream.** Per pair $p$, pass $t$, realization `ireal=` and
-   `seed=`, the state is $m(p \oplus m(t \oplus m(\mathrm{ireal}
-   \oplus m(\mathrm{seed}))))$ with the program's 32-bit hash $m$,
+   `seed=`, the state is $m(p \oplus m(t \oplus m(\mathrm{ireal} \oplus m(\mathrm{seed}))))$
+   with the program's 32-bit hash $m$,
    then xorshift32 with uniform deviates from the top 24 bits. A run
    therefore repeats exactly, and the bytes do not depend on the
    thread count.
@@ -161,8 +161,8 @@ This section pins the curve the prior and the window follow.
 1. **`curves=`, the Q-score seed.** Of each pair's diagonal-offset
    curves, the one with the largest $Q = 0.4 L + 0.3 B + 0.3 S$:
    $L$ the fraction of its points present, $B$ its band over
-   `fmax=` minus `fmin=`, clipped to $[0, 1]$, and $S = 1/(1 +
-   \overline{|dc/df|})$; it is interpolated linearly onto the pick
+   `fmax=` minus `fmin=`, clipped to $[0, 1]$, and
+   $S = 1/(1 + \overline{|dc/df|})$; it is interpolated linearly onto the pick
    frequencies inside its own band. The reference is the median over
    pairs at each frequency with three or more values, gaps filled
    linearly and the ends held (1500 m/s where nothing is known),
@@ -284,8 +284,8 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
   refused, where the program read on.
 - **D6, the branch spacing.** Flagged. `cheight=` scales the
   distance to the neighbouring branches, which the program estimates
-  as $f r / b$ and $f r / (b + 2)$. Its dots lie at $2\pi f r /
-  z_{b+1}$, so the estimate comes to about $c/2$ from the second
+  as $f r / b$ and $f r / (b + 2)$. Its dots lie at $2\pi f r / z_{b+1}$,
+  so the estimate comes to about $c/2$ from the second
   branch on, against a true spacing of about $c/(b + 0.75)$: 2.3
   times too wide at $b = 4$ and 8 times at $b = 16$. At the delivered
   `cheight=0.3` each kernel then reaches over its neighbours from
@@ -338,8 +338,8 @@ scan and bisection on libm's `j0`, `j1` and `jn`, as
   other order. The masters are read one slab at a time, where the
   program read the volume whole ($n_2^2 n_1$ floats).
 - **D13, the ratio.** Flagged. The program's narrowband filter
-  multiplies by $\cos\phi k$ only, filters, and multiplies by $2\cos
-  \phi k$: an in-phase demodulation, which keeps $|\cos\theta|$ of a
+  multiplies by $\cos\phi k$ only, filters, and multiplies by
+  $2\cos \phi k$: an in-phase demodulation, which keeps $|\cos\theta|$ of a
   wave of phase $\theta$ against the reference at zero lag and drops
   the quadrature part. A tone burst at the centre frequency keeps its
   full envelope at $\theta = 0$ and none at $90$ degrees. At a zero
@@ -393,10 +393,10 @@ This section pins `zerocross`, the port of `Mbessel_disp.c`.
 
 The input is a correlation volume as `xcorr domain=time` writes it:
 lag on axis 1 (the zero lag at $-o_1/d_1$ when $o_1 < 0$, else the
-first sample), receivers on axis 2, masters on axis 3 with $n_3 =
-n_2$, blocks on axis 4, `block=` by name or index as `ftan` takes
-it. `recs=` is the stations in metres. Every pair with `dmin=` $\le
-r \le$ `dmax=` is taken in the program's order (D12). The output is
+first sample), receivers on axis 2, masters on axis 3 with $n_3 = n_2$,
+blocks on axis 4, `block=` by name or index as `ftan` takes
+it. `recs=` is the stations in metres. Every pair with `dmin=`
+$\le r \le$ `dmax=` is taken in the program's order (D12). The output is
 the dots of sect. 2, with `kernel=` in the header for `pickheatmap
 spacing=zeros`; `curvesout=`, `maskout=`, `pairout=` and `gvelout=`
 are the program's other outputs in gabbro's layouts (D17). Every
@@ -439,9 +439,9 @@ output opens before the work.
 
 ### 9.3 The filter
 
-The program's: the trace multiplied by $\cos\phi k$, $\phi = 2\pi
-f_c\thinspace\Delta t$; an order-3 Butterworth low-pass at $2\pi\thinspace 0.15 f_c
-\Delta t$ rad per sample (a first-order and a second-order section by
+The program's: the trace multiplied by $\cos\phi k$, $\phi = 2\pi f_c\thinspace\Delta t$;
+an order-3 Butterworth low-pass at $2\pi\thinspace 0.15 f_c \Delta t$
+rad per sample (a first-order and a second-order section by
 the pre-warped bilinear transform) run forward and then backward;
 multiplied by $2\cos\phi k$ (D13).
 

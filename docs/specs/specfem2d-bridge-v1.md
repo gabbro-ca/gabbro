@@ -1,6 +1,6 @@
 # The SPECFEM2D bridge: spec, v1
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-11-30 23:47 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session at Ahmed M. Ahmed's
 instruction, porting his `m8r_specfem2d` package (CWP_CTEAM `826b28a`,
@@ -35,7 +35,7 @@ audit's verdict C): the user's own templates are patched instead
 | input | convention |
 |:--|:--|
 | `vp`, `vs`, `rho` | 2-D RSF, $n_1 = x$, $n_2 = z$, one field per file, every field on the same grid ($n$, $o$, $d$ equal). Depth is positive down, $o_2 = 0$ at the sea surface, and the model starts there. A file labelled $(z, x)$ is transposed on read; `axes='zx'` says so for an unlabelled file, and labels contradicting `axes` are refused. |
-| units | SI: m, m/s, kg/m$^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, g/cm$^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
+| units | SI: m, m/s, $\text{kg/m}^3$, s, and degrees for `theta`. An axis or field unit in km, km/s, g/cc, $\text{g/cm}^3$, ft or ms is refused. An unlabelled `vp` is taken as m/s unless its largest value, or the largest `rho`, is under 100. |
 | water | $v_s = 0$ and homogeneous, above a single-valued sea floor: water below solid is refused. |
 | `interfaces` | $n_1 = x$ samples, $n_2$ = horizons top-down, values depth [m]; horizon 1 is the sea floor. These are the mesher's curves. Without them the sea floor is the first $v_s > 0$ sample of each column and the solid is one layer. Written in double: a four-byte horizon moves by about $10^{-6}$ m. |
 | `eps`, `delta`, `theta` | Thomsen's $\epsilon$ and $\delta$ (Thomsen, 1986) and the symmetry axis's tilt [deg], positive for a bed deepening with $x$; each constant within a layer, with `vp`, `vs` and `rho`. The solver takes anisotropy per material only, so gridded anisotropy is refused, not approximated. |

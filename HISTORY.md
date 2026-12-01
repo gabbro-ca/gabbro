@@ -110,7 +110,10 @@ Newest entries appear at the top of each section.
 - `37511e7` (2026-12-01) pairasym, backproject: every quotient is the same at every scale of the volume
 - `e6765a8` (2026-12-01) hypoloc: an event that starts or ends beside a column with no ground is not marked converged
 - `cce4cfe` (2026-12-01) hypoloc: an event whose picks come from fewer than three stations is refused
+- `ba7a4c3` (2026-11-30) docs: units and words beside math are set so GitHub shows the math
 - `a856573` (2026-11-30) spec: the note of #118 gives ddreloc's old refusal in its own words
+- `7168cd8` (2026-11-30) docs: the math GitHub left as plain text is joined, kept clear of emphasis, and set on one line
+- `8dc80c4` (2026-11-30) docs: a number sign and a percent sign in math are written so GitHub shows them
 - `ab5331c` (2026-11-30) hypoloc, ddreloc: an h= or a below= that is not a length is refused
 - `f73854c` (2026-11-30) hypoloc, ddreloc: a field that holds a nan or an inf is refused in one line
 - `652ff4d` (2026-11-30) ddreloc: an air= that leaves no ground is refused, and no inf is written

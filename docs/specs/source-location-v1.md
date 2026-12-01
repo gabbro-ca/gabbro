@@ -204,11 +204,11 @@ stations at one point, $d = 0$, is dropped and counted on stderr by
    `nsub=` of them are drawn without replacement by numpy's
    `default_rng(seed)`. The velocities are `nv=` values evenly from
    `vmin=` to `vmax=`. At each node, the cost is the minimum over
-   $(\sigma, v)$ of $\mathrm{median}_k \lvert \tau^*_k - \hat\tau_k\rvert$;
+   $(\sigma, v)$ of $\operatorname{median}\nolimits_k \lvert \tau_k^* - \hat\tau_k\rvert$;
    the best is the first minimum in the order ($y$, $x$, $\sigma$
    with $+1$ first, $v$ ascending), the scripts' loop order. The
    diffuse residual is
-   $\min_v \mathrm{median}_k \lvert\thinspace\lvert\tau^*_k\rvert - d_k/v\rvert$.
+   $\min_v \operatorname{median}\nolimits_k \lvert\thinspace\lvert\tau_k^*\rvert - d_k/v\rvert$.
    With `refx=`, `refy=`, the reference residual is the cost at the
    node nearest the reference point, and stderr reports the share
    of one-sided pairs whose $\mathrm{sign}(a)$ equals

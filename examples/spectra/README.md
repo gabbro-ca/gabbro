@@ -1,6 +1,6 @@
 # The spectrum of three tones in white noise
 
-Updated 2026-11-30 12:17 MST
+Updated 2026-11-30 23:41 MST
 
 We take a trace of three tones in white noise to its spectrum with
 `fft1` and back with `fft1 inv=y`, and to its power spectral density
@@ -75,7 +75,7 @@ ok   Parseval: sum(psd) df = 0.673425, mean square 0.673425, within 1e-05
   The mean of the 466 bins at least six bins from any tone, less the
   two end bins, must be within 15% of it: each periodogram bin is an
   exponential variable, so their mean has a relative standard
-  deviation of $1/\sqrt{466} \approx 4.6\%$, and 15% is about three.
+  deviation of $1/\sqrt{466} \approx 4.6$%, and 15% is about three.
 - **Parseval.** With no taper, `psd` scales so that
   $\sum_k P_k\thinspace\Delta f$ equals the trace's mean square. That is an
   identity, held to $10^{-5}$.
