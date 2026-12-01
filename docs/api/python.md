@@ -25,6 +25,36 @@ files needs only NumPy; the plotting functions need matplotlib.
     options:
       members: [open, create, ChunkStore, ChunkWriter]
 
+## Stores
+
+::: gabbro.io.store
+    options:
+      members: [Store, MemoryStore, as_store, write]
+
+## Tools as functions
+
+A python-backed tool is a function first (ADR 0046, the amendment of
+2026-12-01): `run()` takes the tool's inputs as paths or stores and
+its page's parameters as typed keyword arguments, returns the result
+as a `MemoryStore`, and refuses with `gabbro.ToolError`. Three are
+converted so far; the others follow.
+
+::: gabbro
+    options:
+      members: [ToolError]
+
+::: gabbro.passive.velbody
+    options:
+      members: [run]
+
+::: gabbro.passive.elevslice
+    options:
+      members: [run]
+
+::: gabbro.passive.noisesrc
+    options:
+      members: [run]
+
 ## Flows
 
 ::: gabbro.flow
