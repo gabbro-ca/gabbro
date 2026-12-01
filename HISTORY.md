@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `a59990e2` (2026-12-01) mtuq bridge: the posterior histogram sums to one over the samples it can place
 - `8c342078` (2026-12-01) mtuq bridge: refine output that breaks the driver contract is refused naming the file
 - `3f311a20` (2026-12-01) specfem3d: the block is meshed to the bottom given, not to the nearest 0.1 km
 - `6a8f9330` (2026-12-01) specfem3d: a grid is written at its own spacing, not rounded to 0.1 m
