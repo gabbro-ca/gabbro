@@ -25,15 +25,19 @@ Newest entries appear at the top of each section.
 
   What the number means: before 1.0.0 a version promises nothing about a default or about what a tool computes (`docs/versioning.md` sect. 8). A breaking change raises the middle number and anything else the last. Issue #99 keeps the five conditions of 1.0.0.
 
-  What is known and not fixed: one tool family of 18 has been audited against its own manual and mathematics (issue #79). Of its findings, issues #84, #85, #87, #91 and #95 are not closed.
+  What is known and not fixed: one tool family of 18 has been audited against its own manual and mathematics (issue #79), and every finding of that audit is closed. The defects found since and not fixed are the issues labelled `bug`; at the release they are in `ddreloc` and `hypoloc`, #112 and #113 among them.
 
   The pull requests merged since the changelog began on 2026-11-09 recorded what follows.
 
   **Changed**
 
   - The python package needs Python 3.11 or newer (#27).
+  - `gb hypoloc` refuses an event with fewer than four picks, a start off the travel-time grid or over a column with no ground, and an `air=` that is not finite; each refusal names the event (#111).
+  - Column 10 of `gb hypoloc`, held at the ground, is 1 only for a location on the ground limit (#111).
   - `gb pickdisp` refuses a block named in `xcorr_blocks=` whose kernel does not match: RR or TT under the default `kernel=j0`, and ZR, RZ, RT, TR, ZT and TZ under any kernel (#36).
   - The manual of `ttfield` states the straight-ray start as a limit near relief or a sharp change of velocity, with what to give there (#98).
+  - The manual of `hypoloc` states the accuracy near the surface with the defaults as a limit, with what to give there (#111).
+  - The example `earthquake_location` has a cube 1600 m deep, so that its events lie in it (#111).
   - The version is 0.1.0 in `gb --version`, the C library's `GB_VERSION` and `gabbro.__version__`; the tree said 1.0.0 from 2026-11-10 to 2026-11-29 (#24, #101).
 
   **Added**
@@ -60,6 +64,7 @@ Newest entries appear at the top of each section.
   - `ttfield` with `fine=` gives ground above the near-field box its first-arrival time; it was late by up to 115 ms where the box stopped under the ground (#98).
   - `ttfield` on cells that are not cubic is as exact as on cubic ones; a finer axis made the times worse (#98).
   - `hypoloc` finds an event that starts at the ground surface or on the ground limit; with the defaults it stayed on the limit, not converged (#94).
+  - `hypoloc` no longer writes an event off the travel-time grid, or with an infinite depth, as converged (#111).
   - `hypoloc` and `ddreloc` name a missing input file in one line and no longer show a python traceback, and take a `tts=` on the grid of `ttp=` whatever its axis labels (#92).
   - `ttfield` says a `stations=` file is not float data, where it said the file ended early, and counts on stderr the nodes of columns with no ground (#92).
 
