@@ -84,15 +84,21 @@ def main(argv):
             hc.fail(f'the picks name event {picks["iev"].max()}, beyond the {n_ev} of hypo=')
         pos0  = np.stack([tab[:, 0], tab[:, 1], -tab[:, 2]], -1)
         tau0  = tab[:, 3]
-        ## the pairs are found from pairhypo='s positions when given (the full-data run of a bootstrap)
-        if opt.get('pairhypo'):
-            ptab = hc.read_table(opt['pairhypo'], 3, 'pairhypo=')
-            if len(ptab) != n_ev:
-                hc.fail(f'pairhypo= holds {len(ptab)} events, hypo= {n_ev}')
-            ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
+        if opt.get('pairs') and opt.get('pairhypo'):
+            hc.fail('give pairs= or pairhypo=, not both')
+        if opt.get('pairs'):
+            ## the rows as given (cross-correlation times, rows of another run)
+            pairs = hc.given_pairs(opt['pairs'], picks)
         else:
-            ppos = pos0
-        pairs = hc.make_pairs(ppos, picks, n_ev, par)
+            ## the pairs are found from pairhypo='s positions when given (the full-data run of a bootstrap)
+            if opt.get('pairhypo'):
+                ptab = hc.read_table(opt['pairhypo'], 3, 'pairhypo=')
+                if len(ptab) != n_ev:
+                    hc.fail(f'pairhypo= holds {len(ptab)} events, hypo= {n_ev}')
+                ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
+            else:
+                ppos = pos0
+            pairs = hc.make_pairs(ppos, picks, n_ev, par)
         mult  = None if boot is None else hc.boot_mult(picks['iev'], n_ev, boot)
         if pairs['n_pairs'] == 0:
             hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
@@ -114,6 +120,14 @@ def main(argv):
             keys['ddreloc_boot'] = str(boot)
         with rsf.create(out, axes, dtype='float32', keys=keys, history=line, pack=pack) as g:
             g.array[:] = row.astype('=f4')
+        if opt.get('pairsout'):
+            if len(picks['iev']) >= 2 ** 24:
+                hc.fail('pairsout= holds pick indices as float32: at most 2^24 picks')
+            rows = np.stack([pairs['ka'], pairs['kb']], -1)
+            with rsf.create(opt['pairsout'], [rsf.Axis(2, 1.0, 0.0, None, None),
+                                              rsf.Axis(len(rows), 1.0, 0.0, 'Row', None)],
+                            dtype='float32', history=line, pack=pack) as g:
+                g.array[:] = rows.astype('=f4')
         print(f'{PROG}: {int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '
               f'{len(pairs["ka"])} differential times, weighted rms {dc["rms_dt"]:.4f} s', file=sys.stderr)
         return 0

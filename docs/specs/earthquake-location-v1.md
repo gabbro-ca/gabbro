@@ -1,6 +1,15 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 22:33 MST
+Updated 2026-11-30 22:40 MST
+
+**Changed 2026-11-30 22:40 MST: the rows of the double difference given.**
+`ddreloc` takes `pairs=`, the rows as a table of pick indices, in
+place of finding them (sect. 5 item 6), and `pairsout=`, where it
+writes the rows it used. The matched-filter detections of the Kilauea
+relocation are tied to their template events and to each other by
+cross-correlation times, rows that no distance rule finds; their
+caller builds those rows and adds them to the catalogue's, which
+`pairsout=` writes. Without the options nothing changes.
 
 **Changed 2026-11-30 22:33 MST: the bootstrap of the arrivals.** Sect. 7 left
 it out of scope; the Kilauea relocation of record quotes its errors
@@ -164,7 +173,8 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 `c6=` (6), `c4=` (4), `wcon=` (100), `damp=` (0.01), `mindt=`
 (8), `densemax=` (6000), and `madfloor=`, `below=`, `maxstep=`,
 `h=`, `air=` as `hypoloc`; `boot=` (none) and `pairhypo=` (none:
-`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5.
+`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5;
+`pairs=` (none) and `pairsout=` (none), sect. 5 item 6.
 Output: float, n1 = 6 (x, y, depth, origin shift, relocated, rows of
 weight), n2 = events; the header keys `ddreloc_rms=` and
 `ddreloc_pairs=`, and `hypoloc_boot=` and `ddreloc_boot=` with the
@@ -340,6 +350,15 @@ seed of a replicate.
    The bootstrap of a relocation is then one `hypoloc` and one
    `ddreloc` per seed, the latter with `pairhypo=` the full-data
    `hypoloc` table; the spread of the replicates is the caller's.
+6. **Given rows.** With `pairs=` (float, n1 = 2: pick $a$, pick $b$,
+   indices into the picks table) the rows are those, in that order,
+   and item 1 is not run (`maxsep=`, `maxngh=`, `minlnk=`,
+   `pairhypo=` unused; `pairhypo=` with it is refused). A row's two
+   picks must be of two events and of one station and phase; a pair
+   is the two events of its rows, counted in `ddreloc_pairs=`. With
+   `pairsout=` the rows used, found or given, are written in that
+   layout, so the rows of one run can be given to another with rows
+   added.
 
 ## 6. Verification, the plan this spec is
 
@@ -361,6 +380,12 @@ this spec, and `tests/tools/parity_location.py` for the source:
   0.1 ms from starts 150 m off on each axis, every pick weighed.
 - **L4, several starts**: the same with two start depths added; the
   near-best depth range holds the depth within 1 m.
+- **L13, given rows** (`test_locpairs`): on the five events of L5
+  with 5 ms of noise, the 160 rows `pairsout=` writes, given back
+  with `pairs=`, give the same relocation to the bit; the rows
+  without the fifth event leave it at its start (6 pairs); a row of
+  one event, of two stations or beyond the table, a table of n1 = 3,
+  and `pairs=` with `pairhypo=` are refused.
 - **L12, the bootstrap** (`test_locboot`): the three events of L3
   with 10 ms of noise and every seventh pick 150 ms late, three starts:
   `hypoloc boot=7` gives, within 1 mm and 1 us and with the same
