@@ -25,7 +25,7 @@ Newest entries appear at the top of each section.
 
   What the number means: before 1.0.0 a version promises nothing about a default or about what a tool computes (`docs/versioning.md` sect. 8). A breaking change raises the middle number and anything else the last. Issue #99 keeps the five conditions of 1.0.0.
 
-  What is known and not fixed: one tool family of 18 has been audited against its own manual and mathematics (issue #79), and every finding of that audit is closed. The defects found since and not fixed are the issues labelled `bug`; at the release they are in `ddreloc` and `hypoloc`, #112 and #113 among them.
+  What is known and not fixed: one tool family of 18 has been audited against its own manual and mathematics (issue #79), and every finding of that audit is closed. The defects found since and not fixed are the issues labelled `bug`: at the release, #112 and #113 in `ddreloc` and #116 to #119 in `hypoloc`.
 
   The pull requests merged since the changelog began on 2026-11-09 recorded what follows.
 
