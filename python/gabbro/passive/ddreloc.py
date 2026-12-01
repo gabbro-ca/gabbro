@@ -72,6 +72,10 @@ def main(argv):
         if par['max_ngh'] < 1 or par['min_lnk'] < 1 or par['n_iter'] < 1 or par['min_dt'] < 1:
             hc.fail('need maxngh, minlnk, niter and mindt at least 1')
 
+        boot  = geti(opt, 'boot', -1) if opt.get('boot') not in (None, '') else None
+        if boot is not None and boot < 0:
+            hc.fail('boot= takes a seed, 0 or more')
+
         model = hc.open_model(opt, getf, air)
         picks = hc.read_picks(files[0], model)
         tab   = hc.read_table(opt['hypo'], 4, 'hypo=')
@@ -80,7 +84,16 @@ def main(argv):
             hc.fail(f'the picks name event {picks["iev"].max()}, beyond the {n_ev} of hypo=')
         pos0  = np.stack([tab[:, 0], tab[:, 1], -tab[:, 2]], -1)
         tau0  = tab[:, 3]
-        pairs = hc.make_pairs(pos0, picks, n_ev, par)
+        ## the pairs are found from pairhypo='s positions when given (the full-data run of a bootstrap)
+        if opt.get('pairhypo'):
+            ptab = hc.read_table(opt['pairhypo'], 3, 'pairhypo=')
+            if len(ptab) != n_ev:
+                hc.fail(f'pairhypo= holds {len(ptab)} events, hypo= {n_ev}')
+            ppos = np.stack([ptab[:, 0], ptab[:, 1], -ptab[:, 2]], -1)
+        else:
+            ppos = pos0
+        pairs = hc.make_pairs(ppos, picks, n_ev, par)
+        mult  = None if boot is None else hc.boot_mult(picks['iev'], n_ev, boot)
         if pairs['n_pairs'] == 0:
             hc.fail('no event pair shares minlnk= picks within maxsep=: nothing to relocate')
 
@@ -88,7 +101,7 @@ def main(argv):
             print(f'{PROG}: iteration {h["it"]}, {h["n_act"]} events, {h["n_rows"]} rows, '
                   f'rms {h["rms_s"]:.4f} s, median step {h["step_med_m"]:.1f} m', file=sys.stderr)
 
-        dc  = hc.relocate_dd(model, picks, pos0, tau0, pairs, par, pl, verbose=say if verb else None)
+        dc  = hc.relocate_dd(model, picks, pos0, tau0, pairs, par, pl, verbose=say if verb else None, mult=mult)
         act = dc['active']
         ps  = np.where(act[:, None], dc['pos'], pos0)
         ts  = np.where(act, dc['tau'], tau0)
@@ -97,6 +110,8 @@ def main(argv):
         axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
         keys = {'ddreloc_columns': 'x,y,depth,tau,active,ndt',
                 'ddreloc_rms': f'{dc["rms_dt"]:.6g}', 'ddreloc_pairs': str(pairs['n_pairs'])}
+        if boot is not None:
+            keys['ddreloc_boot'] = str(boot)
         with rsf.create(out, axes, dtype='float32', keys=keys, history=line, pack=pack) as g:
             g.array[:] = row.astype('=f4')
         print(f'{PROG}: {int(act.sum())} of {n_ev} events relocated from {pairs["n_pairs"]} pairs and '

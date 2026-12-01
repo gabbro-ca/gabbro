@@ -1,6 +1,19 @@
 # Earthquake location in a 3D model: spec, v1
 
-Updated 2026-11-30 11:32 MST
+Updated 2026-11-30 22:33 MST
+
+**Changed 2026-11-30 22:33 MST: the bootstrap of the arrivals.** Sect. 7 left
+it out of scope; the Kilauea relocation of record quotes its errors
+(Aaron 2026-11-30: the relocation is adopted through gabbro, its
+dependents with it). `hypoloc` and `ddreloc` take `boot=`, a seed:
+each event's picks are drawn with replacement under it (sect. 4 item
+7) and every pick is weighed by its count, a row of the double
+difference by the root of its two counts (sect. 5 item 5).
+`ddreloc` takes `pairhypo=`, the positions the pairs are found from,
+so that the replicates keep the pairs of the full-data run. Without
+the two options both tools are as before, bit for bit. D12 records
+where the source's bootstrap differs and why this one does not follow
+it.
 
 **Changed 2026-11-29 22:43 MST, issue #81: the vertical derivative
 next to the ground surface.** With the defaults (`h=50`, `below=25`)
@@ -139,7 +152,7 @@ each event's start) must be given; `tts=` or `vpvs=`; `zstarts=`
 (none), `catalog=` (y), `tol=` (0.002 s), `maxiter=` (20),
 `steptol=` (5 m), `rwfrom=` (3), `biweight=` (4.685), `madfloor=`
 (0.1), `below=` (25 m), `maxstep=` (500 m), `h=` (50 m), `air=`
-(0), `residout=`. Output: float, n1 = 13 (x, y, depth, origin shift,
+(0), `residout=`, `boot=` (none, sect. 4 item 7). Output: float, n1 = 13 (x, y, depth, origin shift,
 weighted rms, median absolute residual, picks with weight,
 iterations, converged, held at the ground, start kept, shallowest and
 deepest near-best depth), n2 = events.
@@ -150,9 +163,12 @@ depth, origin shift) must be given, with `ttp=` and `ground=`;
 (8), `niter=` (10), `cut=` (0.5 s), `iterc6=` (4), `iterc4=` (7),
 `c6=` (6), `c4=` (4), `wcon=` (100), `damp=` (0.01), `mindt=`
 (8), `densemax=` (6000), and `madfloor=`, `below=`, `maxstep=`,
-`h=`, `air=` as `hypoloc`. Output: float, n1 = 6 (x, y, depth,
-origin shift, relocated, rows of weight), n2 = events; the header
-keys `ddreloc_rms=` and `ddreloc_pairs=`.
+`h=`, `air=` as `hypoloc`; `boot=` (none) and `pairhypo=` (none:
+`hypo=`; n1 at least 3, as many events as `hypo=`), sect. 5 item 5.
+Output: float, n1 = 6 (x, y, depth, origin shift, relocated, rows of
+weight), n2 = events; the header keys `ddreloc_rms=` and
+`ddreloc_pairs=`, and `hypoloc_boot=` and `ddreloc_boot=` with the
+seed of a replicate.
 
 ## 3. The travel times, pinned (`ttfield`)
 
@@ -278,6 +294,15 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
    first such in the starts' order; the starts within `tol=` of that
    residual, converged ones only when the kept one converged, bound
    the systematic depth range.
+7. **A bootstrap replicate.** With `boot=` $s$, each event's $n_e$
+   picks, in the order of the table, are drawn $n_e$ times with
+   replacement by numpy's default generator seeded with $s$, the
+   events in order, and pick $k$ is counted $m_k$ times (0 when not
+   drawn), as $m_k$ copies of the pick: its weight becomes
+   $\sqrt{m_k}/\sigma_k$, and the median and the deviation of item 4
+   (of $r_k/\sigma_k$) and the residual of item 6 are taken over the
+   drawn picks, each $m_k$ times. Run on the picks written out $m_k$
+   times each, items 1 to 6 give the same solution (L12).
 
 ## 5. The double difference, pinned (`ddreloc`)
 
@@ -304,6 +329,17 @@ keys `ddreloc_rms=` and `ddreloc_pairs=`.
 4. **The steps** are capped and kept below the ground as in sect. 4
    item 3, the origin shift scaled with the position. An event out of
    the system at the end keeps its absolute position and shift.
+5. **A bootstrap replicate.** With `boot=` the counts $m$ are those
+   of sect. 4 item 7 under the same seed (the same picks give the
+   same counts in both tools); the row of picks $a$ and $b$ weighs
+   $\sqrt{m_a m_b}/\sqrt{\sigma_a^2 + \sigma_b^2}$, its $m_a m_b$
+   copies, and counts $m_a m_b$ times in item 2's median and
+   deviation, of its residual over $\sqrt{\sigma_a^2 + \sigma_b^2}$;
+   0 leaves it out. With `pairhypo=` item 1 runs on
+   those positions in place of `hypo=`'s; `hypo=` stays the start.
+   The bootstrap of a relocation is then one `hypoloc` and one
+   `ddreloc` per seed, the latter with `pairhypo=` the full-data
+   `hypoloc` table; the spread of the replicates is the caller's.
 
 ## 6. Verification, the plan this spec is
 
@@ -325,6 +361,16 @@ this spec, and `tests/tools/parity_location.py` for the source:
   0.1 ms from starts 150 m off on each axis, every pick weighed.
 - **L4, several starts**: the same with two start depths added; the
   near-best depth range holds the depth within 1 m.
+- **L12, the bootstrap** (`test_locboot`): the three events of L3
+  with 10 ms of noise and every seventh pick 150 ms late, three starts:
+  `hypoloc boot=7` gives, within 1 mm and 1 us and with the same
+  start, the solution of the same run on the drawn picks written out
+  as often as drawn (counts made in the test from item 7's text), and
+  not the full-data one; `ddreloc boot=7` on the exact picks of L5
+  gives the planted events within 1 m; with `pairhypo=` moving one
+  event 5 km off, that event has no pair and keeps its start (6 pairs
+  against 10); a `pairhypo=` of another length and a negative seed
+  are refused.
 - **L5, the double difference**: five events from starts 40 m off
   with zero mean: every one within 1 m.
 - **L6, refusals**: a station over air, a station whose start reaches
@@ -380,9 +426,10 @@ this spec, and `tests/tools/parity_location.py` for the source:
 
 The source's `sphere` start, its pykonal solver (GPL-3, never
 crossing), the polynomial station corrections of its L14r model, the
-bootstrap of the arrivals, the cross-correlation differential times
-of the matched-filter detections, and every figure and table of the
-Kilauea reports. Each can follow as an option of these tools.
+cross-correlation differential times of the matched-filter
+detections, and every figure and table of the Kilauea reports. Each
+can follow as an option of these tools. (The bootstrap of the
+arrivals followed on 2026-11-30, sect. 4 item 7.)
 
 ## 8. Decisions taken here, and what is flagged
 
@@ -517,6 +564,24 @@ Kilauea reports. Each can follow as an option of these tools.
   and the plateau is within 8.6 and 5.8 ms of the path round the
   foot; (2) becomes 1.7 ms). The box has its own straight-ray start,
   `r0f=` fine spacings. The default of `r0=` stays D7's.
+
+- **D12, a drawn pick is that many copies, in the robust weights
+  too** (2026-11-30 22:33 MST). The source (`loc_lib.locate_abs` with
+  `mult`) sets a pick not drawn to NaN before the per-event median
+  of the reweighting; numpy's median of a group with a NaN is NaN, the
+  deviation becomes infinite and the biweight gives every pick of
+  that event weight 1. Almost every event of a replicate has a pick
+  not drawn, so the source's replicates are least squares without the
+  reweighting of the full-data run, a different estimator from the
+  one whose spread they are meant to measure; where it does reweight
+  (the double difference, whose median is global) it reads the
+  residual scaled by the root of the count, once. Here a pick drawn
+  $m$ times is $m$ copies throughout: the weight of the source, and
+  the median and deviation of each copy's residual over its
+  uncertainty, counted $m$ times (sect. 4 item 7, sect. 5 item 5), the
+  full-data estimator on the replicate; L12 checks it against the
+  copies written out. The counts, the weights and the start choice
+  are the source's. Without `boot=` nothing changes.
 
 ## 9. Provenance
 

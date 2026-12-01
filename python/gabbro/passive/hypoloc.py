@@ -102,6 +102,9 @@ def main(argv):
             hc.fail('catalog=n needs zstarts=: there would be no start')
         if not tol >= 0:
             hc.fail('tol= must not be negative')
+        boot  = geti(opt, 'boot', -1) if opt.get('boot') not in (None, '') else None
+        if boot is not None and boot < 0:
+            hc.fail('boot= takes a seed, 0 or more')
 
         model = hc.open_model(opt, getf, air)
         ## next to the ground surface the vertical derivative is read from the ground, sect. 4 item 1
@@ -116,7 +119,8 @@ def main(argv):
             hc.fail(f'event {int(np.argmin(have))} has no pick: every event of hypo= needs one')
         xy     = tab[:, :2]
         starts = [np.full(n_ev, -z) for z in zs] + ([-tab[:, 2]] if cat else [])
-        res    = hc.locate_multi(model, picks, xy, starts, par, n_ev, tol)
+        mult   = None if boot is None else hc.boot_mult(picks['iev'], n_ev, boot)
+        res    = hc.locate_multi(model, picks, xy, starts, par, n_ev, tol, mult)
 
         p   = res['pos']
         row = np.stack([p[:, 0], p[:, 1], -p[:, 2], res['tau'], res['rms_s'], res['misfit_s'],
@@ -125,6 +129,8 @@ def main(argv):
         line = cliargs.stamp(PROG, opt, files)
         axes = [rsf.Axis(NCOL, 1.0, 0.0, None, None), rsf.Axis(n_ev, 1.0, 0.0, 'Event', None)]
         keys = {'hypoloc_columns': 'x,y,depth,tau,rms,misfit,nused,niter,conv,clamped,start,zshallow,zdeep'}
+        if boot is not None:
+            keys['hypoloc_boot'] = str(boot)
         with rsf.create(out, axes, dtype='float32', keys=keys, history=line, pack=pack) as g:
             g.array[:] = row.astype('=f4')
         if opt.get('residout'):

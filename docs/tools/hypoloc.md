@@ -79,6 +79,7 @@ a memory map; the outputs are named files. Float data only.
 | `h=` | float | 50 | the step of the travel-time gradient's differences, m: central, the vertical one one-sided downward where the upper point would be above the ground surface |
 | `air=` | float | 0 | a node of ground= whose velocity is at most this, or not finite, is air, m/s |
 | `residout=` | string | `-` | where to write each pick's residual at its event's kept solution, s: n1 = picks |
+| `boot=` | int | `-` | a bootstrap replicate: each event's picks drawn with replacement under this seed, each pick weighed by its count (sect. 4 item 7) |
 
 ## Examples
 

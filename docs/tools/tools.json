@@ -795,6 +795,14 @@
     {
      "name": "air",
      "type": "float"
+    },
+    {
+     "name": "boot",
+     "type": "int"
+    },
+    {
+     "name": "pairhypo",
+     "type": "string"
     }
    ],
    "page": "ddreloc.md"
@@ -1716,6 +1724,10 @@
     {
      "name": "residout",
      "type": "string"
+    },
+    {
+     "name": "boot",
+     "type": "int"
     }
    ],
    "page": "hypoloc.md"

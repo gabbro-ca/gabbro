@@ -212,3 +212,13 @@ name    = "air"
 type    = "float"
 default = "0"
 doc     = "a node of ground= whose velocity is at most this, or not finite, is air, m/s"
+
+[[param]]
+name = "boot"
+type = "int"
+doc  = "a bootstrap replicate: the picks drawn as hypoloc's boot= with the same seed, a row weighed by the root of its two counts (sect. 5 item 5)"
+
+[[param]]
+name = "pairhypo"
+type = "string"
+doc  = "an event table (n1 >= 3: x, y, depth) the pairs are found from in place of hypo=, the full-data positions of a bootstrap"
