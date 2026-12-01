@@ -3,7 +3,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated October 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -141,6 +141,73 @@ def seam_checks(work, build):
             os.environ.pop('GB_PYTHONPATH', None)
         else:
             os.environ['GB_PYTHONPATH'] = saved
+
+
+def seam_start_checks(work, build):
+    '''the engine starts a python-backed tool's module itself (ADR
+    0046, the amendment of 2026-12-01): the shim, whose one job is to
+    start python, is not run from a flow, which is python already.
+    the shim here is a stand-in that answers --describe and exits 99
+    for anything else, so a task that succeeds did not run it. the
+    bytes are the shell's, and the task key is what it was: the shim
+    and the package's source, so a flow built before the change is
+    not rebuilt by it.'''
+    env  = {**os.environ, 'GB_DATAPATH': GB_DATAPATH_DIR}
+    real = Path(build) / 'gbvelbody'
+    pars = {'fac': 0.5, 'op': 'scale', 'rad': 10, 'x0': 0, 'y0': 0}
+    p = subprocess.run([str(real)] + [f'{k}={v}' for k, v in sorted(pars.items())]
+                       + [str(work / 'seed.rsf'), str(work / 'vb_shell.rsf'), 'pack=y'],
+                       capture_output=True, env=env)
+    check('the python-backed tool runs from the shell', p.returncode == 0,
+          p.stderr.decode())
+    stub = work / 'stub' / 'gbvelbody'
+    stub.parent.mkdir()
+    stub.write_text(f'#!/bin/sh\nif [ "$1" = "--describe" ]; then exec "{real}" '
+                    f'--describe; fi\necho "the shim was run" >&2\nexit 99\n')
+    stub.chmod(0o755)
+
+    def vflow(binary, params=pars, pipe=False):
+        f = Flow(workdir=work / '.vb', env=dict(os.environ))
+        f.tool(describe(binary))
+        if pipe:
+            f.run(str(work / 'vb_pipe.rsf'), inputs=[str(work / 'seed.rsf')],
+                  pipeline=[('velbody', dict(params))])
+        else:
+            f.add(Task(name='vb', tool='velbody', inputs=[str(work / 'seed.rsf')],
+                       output=str(work / 'vb_flow.rsf'), params=dict(params)))
+        return f
+
+    f = vflow(stub)
+    try:
+        done, err = f.run(executor=ProcExecutor(f)), ''
+    except ProcError as exc:
+        done, err = 0, str(exc)
+    check('a flow of a python-backed tool does not run its shim', done == 1, err)
+    check('the engine\'s run writes the bytes the shell\'s does',
+          (work / 'vb_flow.rsf').exists()
+          and (work / 'vb_flow.rsf').read_bytes() == (work / 'vb_shell.rsf').read_bytes())
+    check('the task stays up to date', vflow(stub).stale() == set(),
+          str(vflow(stub).stale()))
+    stale = vflow(real).stale()
+    check('the shim is still in the task key, though it is not run',
+          stale == {'vb'} and 'tool changed' in vflow(real).why('vb'), str(stale))
+    f = vflow(stub, params={**pars, 'facc': 1})
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = ''
+    except ProcError as exc:
+        err = str(exc)
+    check('a name the tool does not declare is refused as its shim refused it',
+          "no option named 'facc'" in err and not (work / 'vb_flow.rsf').exists(), err)
+    f = vflow(stub, pipe=True)
+    try:
+        f.run(executor=ProcExecutor(f))
+        err = ''
+    except ProcError as exc:
+        err = str(exc)
+    check('a pipeline stage is started the same way, and its own refusal comes back',
+          'velbody: the field is written to a named file' in err
+          and 'the shim was run' not in err, err)
 
 
 def build_flow(work, build, dd_params):
@@ -281,6 +348,7 @@ def main():
           str(stale))
 
     seam_checks(work, build)
+    seam_start_checks(work, build)
 
     print(f'\nreal_tool: {checks} checks, {len(fails)} failed')
     if auto and not fails:

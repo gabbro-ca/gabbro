@@ -2,7 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, August 2026.
-# Updated November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -200,6 +200,16 @@ PYTHON_SEAM = {
     'velbody':     'passive.velbody',
     'wiggle':      'plot.cli',
 }
+
+## the tools of the table whose module serves several and is handed
+## the tool's own name ahead of its arguments (the 1 in their
+## gbcli_python_tool call), and the one whose binary does its own
+## work and only reaches python for a chunk store. the engine starts
+## every other tool of the table as its module, never through the
+## shim (ADR 0046, the amendment of 2026-12-01; proc.seam_start);
+## scripts/check_seam.py holds both sets to tools/*/main.c.
+SEAM_NAMED  = frozenset(('graph', 'grey', 'wiggle'))
+SEAM_BINARY = frozenset(('in',))
 
 _PACKAGE = __name__.split('.')[0]
 
