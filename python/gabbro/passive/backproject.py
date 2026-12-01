@@ -179,8 +179,15 @@ def main(argv):
             nrec, n1     = data.shape[1], data.shape[2]
             xy           = cp.read_recs(opt['recs'], nrec, fail)
             im, ir, d    = cp.pair_list(xy, dmin, dmax)
+            same         = d <= 0
+            if same.any():
+                print(f'{PROG}: {int(same.sum())} pair(s) of stations at one point dropped',
+                      file=sys.stderr)
+                im, ir, d = im[~same], ir[~same], d[~same]
             if fhi >= 0.5 / dt:
                 fail(f'fhi={fhi:g} is not below the Nyquist frequency {0.5 / dt:g} Hz')
+            if len(im) == 0:
+                fail('no pair to stack: check dmin= and dmax=')
             lag  = o1 + dt * np.arange(n1)
             nfft = cp.nfft_of(n1)
             win  = cp.band_window(nfft, dt, flo, fhi, taper)

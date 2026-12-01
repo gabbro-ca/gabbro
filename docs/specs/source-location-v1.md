@@ -1,6 +1,18 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 01:55 MST
+Updated 2026-12-01 01:56 MST
+
+**Changed 2026-12-01 01:56 MST, issue #134: `backproject` drops a pair of
+stations at one point and counts it.** The lag a point source gives
+such a pair is zero at every node, for every velocity and sign, so the
+pair says nothing of the source. `pairasym` dropped and counted it;
+`backproject` stacked it, which added the same constant to every node
+of every map and lowered every ratio of a peak to its map's median,
+and with every station at one point it wrote a flat map and exited 0.
+The maintainer's ruling of 2026-12-01 01:33 MST: `backproject` drops
+the pair and counts it on stderr, as `pairasym` does (sect. 3, the
+pairs). With no pair left it says so and stops. D10 has the
+measurements and S11 is the test.
 
 **Changed 2026-12-01 01:55 MST, issue #125: a pair whose two windows do not
 hold the same lags of the volume is dropped and counted.** A pair was
@@ -131,8 +143,10 @@ $x_{\max}$ the extent of `recs=` (the scripts' `np.arange`).
 ## 3. Definitions, pinned
 
 Per pair $(m, r)$ at distance $d = \lVert x_r - x_m \rVert$ with
-$d_{\min} \le d \le d_{\max}$, the trace $c(\tau_l)$,
-$\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
+$d_{\min} \le d \le d_{\max}$ and $d > 0$, the trace $c(\tau_l)$,
+$\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$; a pair of
+stations at one point, $d = 0$, is dropped and counted on stderr by
+`pairasym` and by `backproject` (D10):
 
 1. **The band.** $N$ is the smallest power of two not below
    $2 n_1$. $u = \mathrm{irfft}(\mathrm{rfft}(c, N)\thinspace W)$ truncated
@@ -273,6 +287,12 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   volume, and the table equals the numpy evaluation of item 3. Cut
   alike on both sides ($-1.5$ to 1.5 s), the three pairs are measured
   and none is counted.
+- **S11, two stations at one point** (#134): the stations and the
+  wavelets of S6 with a ninth station at the place of the first:
+  `backproject` counts one pair of stations at one point on stderr
+  and its maps are those of `dmin=1` to the bit; with every station at
+  one point it stops, saying on stderr that the 28 pairs are dropped
+  and that there is no pair to stack.
 
 ## 5. Out of scope, on purpose
 
@@ -455,3 +475,29 @@ no Madagascar API, no licence text; they were read in full.
   would lose its pair. The rule is in samples of the mirrored windows
   and so needs no tolerance of its own. `backproject` does not read
   $W_\pm$: its lags outside the volume count zero, as D3 says.
+- **D10, two stations at one point** (#134, 2026-12-01 01:56 MST; ruled by the
+  maintainer 2026-12-01 01:33 MST). The scripts had no such pair, and
+  the two tools parted: `pairasym` dropped and counted it, having no
+  window to measure at $d = 0$, and `backproject` kept it. Its
+  predicted lag
+  $\sigma\thinspace(\lVert s - x_m\rVert - \lVert s - x_r\rVert)/v$
+  is zero for every $s$, $v$ and $\sigma$, and its window
+  $\lvert\tau_l\rvert \le 0$ is the one sample at zero lag, so the
+  envelope read there is its own root mean square: the pair added
+  exactly one to the sum at every node. On the six stations of the
+  issue's script, the sixth at the place of the first: before, 15
+  pairs stacked, the extra one adding 0.999998 to 1.000002 at each of
+  110 nodes and the peak 3.187 times the median where `dmin=1` gave
+  3.327; now 14 pairs, one counted as dropped, and the maps of
+  `dmin=1`. With every station at one point: before, exit 0 and a map
+  of ones; now 15 pairs counted and "no pair to stack". The ruling:
+  `backproject` drops the pair and counts it as `pairasym` does, by
+  the same test, $d \le 0$, and with the same line. Whether the pair
+  was kept before also hung on a lag sample being zero to the bit:
+  on lags from -10.04 s every 0.01 s the sample nearest zero is
+  $1.8 \times 10^{-15}$ s, the window held nothing and the pair
+  failed the gate, 14 pairs of 15 stacked; 1788 of 8000 such axes
+  tried (steps of 0.004 to 0.1 s) have no sample that is zero to the
+  bit. That is gone with the pair. Where no two stations are at one
+  point nothing changes: every output of S1 to S10 and of the
+  manuals' examples is the same to the bit.

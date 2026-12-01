@@ -5668,6 +5668,35 @@ def test_backproject(build, work):
     check('backproject refuses a missing vels=', p.returncode != 0 and 'vels= must be given'
           in p.stderr, p.stderr)
 
+    ## S11, two stations at one point: their lag is zero at every node,
+    ## the pair is dropped and counted, and the maps are those of the
+    ## other pairs; with every station at one point there is no pair
+    xyd  = np.vstack([xy, xy[:1]])
+    rpd  = sl_recs(work, 'bpd', xyd)
+    vold = np.zeros((n + 1, n + 1, n1))
+    vold[:n, :n] = vol
+    for m in range(n):
+        tau = (np.hypot(sx - xy[m, 0], sy - xy[m, 1]) - np.hypot(sx - xy[0, 0], sy - xy[0, 1])) / v0
+        w   = sl_wavelet(n1, o1, dt, tau) + 1e-3 * rng.standard_normal(n1)
+        vold[m, n] = w
+        vold[n, m] = w[::-1]
+    vpd  = sl_volume(work, 's11', vold, o1, dt)
+    oa, ob = work / 'sl_s11_a.rsf', work / 'sl_s11_b.rsf'
+    args = [f'recs={rpd}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=800,1000,1200', 'dx=250', 'margin=500']
+    pa = run(build, 'backproject', *args, vpd, out=oa)
+    pb = run(build, 'backproject', *args, 'dmin=1', vpd, out=ob)
+    check('backproject S11 a pair of stations at one point is dropped and counted on stderr',
+          pa.returncode == 0 and '1 pair(s) of stations at one point dropped' in pa.stderr, pa.stderr)
+    check('backproject S11 the maps are those without the pair, dmin=1, to the bit',
+          pa.returncode == 0 and pb.returncode == 0
+          and np.array_equal(read_output(oa), read_output(ob)), pa.stderr + pb.stderr)
+    rp1 = sl_recs(work, 'bp1', np.tile(xy[:1], (n, 1)))
+    p = run(build, 'backproject', f'recs={rp1}', 'flo=1', 'fhi=4', 'vlo=300', 'vels=1000', 'dx=250',
+            'margin=500', vp, out=oa)
+    check('backproject S11 with every station at one point there is no pair, said in a line',
+          p.returncode != 0 and '28 pair(s) of stations at one point dropped' in p.stderr
+          and 'backproject: no pair to stack' in p.stderr and 'Traceback' not in p.stderr, p.stderr)
+
 
 def test_srcloc_scale(build, work):
     ## S8, no result carries the unit of the volume. every sample is a

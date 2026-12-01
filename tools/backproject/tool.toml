@@ -2,6 +2,7 @@
 #
 # Written by Aaron Girard, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -32,7 +33,9 @@ masters on axis 3, blocks on axis 4, every station a master (n3 =
 n2), block= by the name in xcorr_blocks= (default ZZ) or by index;
 recs= is the station coordinates (n1 = 2, x and y in metres). Per
 pair, master m and receiver r above it at distance d between dmin=
-and dmax=, the correlation is band passed and its envelope formed as
+and dmax= (a pair of stations at one point, whose lag is zero for
+every source, is dropped and counted on stderr, as pairasym drops
+it), the correlation is band passed and its envelope formed as
 pairasym forms them (flo=, fhi=, taper=), and the pair is kept when
 the envelope's peak at lags within d/vlo= of zero stands at least
 smin= times above the rms of the band-passed trace beyond d/vlo= +
