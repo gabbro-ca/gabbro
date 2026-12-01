@@ -1,6 +1,6 @@
 # The SPECFEM3D and MTUQ bridges: spec, v1
 
-Updated 2026-11-30 23:47 MST
+Updated 2026-12-01 10:19 MST
 
 **Status: accepted 2026-11-17, every default and flagged item as proposed.** Written in an agentic session on the
 maintainer's instruction of 2026-11-16 ("we can absolutely just run
@@ -208,7 +208,12 @@ station, component and source (`docs/specs/sac-v1.md`), with `b` the
 first time, `delta` the interval, the source and station positions
 and the azimuth, and the index `<dir>/positions.json`, position name
 to `lat`, `lon`, `depth_km`, `n_sta`. This is the layout the
-maintainer's `Client3D` (`mt_sf3d_client.py`) reads.
+maintainer's `Client3D` (`mt_sf3d_client.py`) reads. The source depth
+is in `evdp` in km (stated 2026-12-01): the SAC manual gives `evdp`
+in kilometers, "previously meters", and MTUQ's SAC reader
+(`mtuq/io/readers/SAC.py`, read 2026-12-01) multiplies it by 1000 to
+get meters, so a depth written in m would be read a thousand times
+too deep.
 
 **The driver contract.** A stage is
 

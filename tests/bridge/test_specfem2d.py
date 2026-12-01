@@ -3,6 +3,7 @@
 #
 # Written by Ahmed M. Ahmed, Center for Wave Phenomena,
 # Colorado School of Mines, November 2026.
+# Updated December 2026.
 #
 # Copyright 2026 The gabbro authors
 #
@@ -302,6 +303,13 @@ def test_refusals(tmp):
             'rows has 2 entries')
     points(d / 'rec.rsf', [[5000.0, 10.0]], 'receiver')
     refuses(lambda: deck_of(d), 'a receiver outside the box', 'outside the box')
+    ## a model with no water, vs > 0 from the surface down, is refused in
+    ## a sentence, with its sea-floor curve at 0 m and without one (#147)
+    c  = tmp / 'land'
+    kw = soft(c, 900.0, 10.0, 20.0, water=0.0)
+    for itf in (True, False):
+        refuses(lambda itf=itf: deck_of(c, sett=sf.Settings(**kw), aniso=False, interfaces=itf),
+                f'a model with no water, interfaces {itf}', 'no water')
 
 
 def soft(d, vs, fpeak, hx, water=300.0, dz=20.0, nz=51, nx=121, dx=20.0):
