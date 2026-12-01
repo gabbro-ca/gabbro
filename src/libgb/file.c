@@ -1508,6 +1508,26 @@ gb_file *gb_open_write(const char *path, gb_error *err)
                 free_handle(f);
                 return NULL;
             }
+            /* `>>` onto a file that already holds data: a header
+             * cannot follow other bytes and be read back, so the
+             * append is refused before a byte is written and the
+             * file is left as it was. `>>` onto a new or an empty
+             * file is an ordinary output. */
+            {
+                struct stat ast;
+                int         afl = fcntl(fileno(stdout), F_GETFL);
+
+                if (afl != -1 && (afl & O_APPEND) != 0 &&
+                    fstat(fileno(stdout), &ast) == 0 &&
+                    S_ISREG(ast.st_mode) && ast.st_size > 0) {
+                    gb_error_set(err, GB_E_USAGE, "standard output is "
+                                 "appended (>>) to '%s', which already "
+                                 "holds data; a header cannot follow it: "
+                                 "write to a new name", redir);
+                    free_handle(f);
+                    return NULL;
+                }
+            }
             f->hdr_path = dup_str(redir);
             if (f->hdr_path == NULL) {
                 gb_error_set(err, GB_E_NOMEM, "cannot keep the output path");

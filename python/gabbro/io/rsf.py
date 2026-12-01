@@ -701,8 +701,12 @@ class RsfWriter:
                            f"{exc.strerror}") from None
         with os.fdopen(fd, 'r+b') as f:
             f.truncate(nbytes)
-            return np.memmap(f, dtype=self.dtype, mode='r+',
-                             shape=self.shape)
+            arr = np.memmap(f, dtype=self.dtype, mode='r+',
+                            shape=self.shape)
+        ## a map made on a descriptor carries no name; the one made on
+        ## the path did, and callers may read it.
+        arr.filename = Path(self.binary).resolve()
+        return arr
 
     @property
     def shape(self):

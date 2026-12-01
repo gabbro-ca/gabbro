@@ -2,7 +2,7 @@
 
 **Status:** accepted
 **Date:** 2026-08-29
-**Updated:** 2026-09-26 11:34 MDT
+**Updated:** 2026-12-01 13:46 MST
 **Deciders:** aaronjgirard
 **Related:** PLAN.md sect. 6.6, sect. 8 (Phase 3 exit criterion 3),
 ADR 0008, `docs/phase-3-handoff.md` sect. 3
@@ -140,3 +140,5 @@ The SLURM worker and step (ADR 0011, ADR 0012) are this package's own
 interpreter run on `-m`, and take `-P` when it is 3.11 or later.
 `python3 -m gabbro.flow.cli plan` by hand is unchanged: there the
 working directory is on the path because the user ran python in it.
+
+Accepted by the maintainer, 2026-12-01 13:46 MST.

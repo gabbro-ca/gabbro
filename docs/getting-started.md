@@ -1,6 +1,6 @@
 # Getting started
 
-Updated 2026-12-01 11:40 MST
+Updated 2026-12-01 13:46 MST
 
 How to build the tools, run a pipeline, look inside a file, and
 reach the same machinery from python.
@@ -461,8 +461,10 @@ tool starts, and the tool, holding only the open stream, cannot remove
 it, so a refusal leaves an empty `spikes.rsf`. Naming the output
 instead (`gbspike n1=10 spikes.rsf` or `out=spikes.rsf`) leaves
 nothing; after a redirect, trust the exit status, not the file's
-presence. A redirect that appends (`>> notes.txt`), or one an earlier
-command already wrote to, names a file that is not the tool's: a
-refusal cuts it back to what it held before the tool wrote, and
-never removes it. If a tool says "run dd
+presence. A tool that writes a header refuses to append it to a file
+that already holds data (`>> notes.txt`): a header cannot follow
+other bytes and be read, so the file is left as it was. A file an
+earlier command of the same redirect already wrote to is not the
+tool's either: a failure cuts it back to what it held before the tool
+wrote, and never removes it. If a tool says "run dd
 first", it wants float data: `gbdd type=float < in.rsf | ...`.
