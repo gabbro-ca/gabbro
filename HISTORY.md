@@ -103,6 +103,7 @@ Newest entries appear at the top of each section.
 ## Commits
 
 <!-- commits: newest first; the post-commit hook inserts below this line -->
+- `2d6444b` (2026-11-30) jointvs: Vp held fixed (vpfix=, kfloor=): ln Vs alone, the Jacobian along the fixed-Vp direction, per-cell bounds from the Vp/Vs floor (spec sect. 4, J11)
 - `c9c36d5` (2026-11-29) jointvs: funcs= and funcout=, linear functionals of ln Vs and their exact posterior; niter=0 evaluates a model
 - `36194e0` (2026-11-29) joint-vs spec: the record's continuation stopped at 8617.0 as Gauss-Newton forms it
 - `db95442` (2026-11-29) jointvs: polish= and init=, the pick continued until the cost stops falling (D6)
