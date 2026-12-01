@@ -112,7 +112,9 @@ def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
         nnoise (int):   fewest noise samples for a ratio
 
     Returns:
-        tuple: valid (bool), asym, tpk [s], vapp [m/s], snr, epos, eneg
+        tuple: npos, nneg (samples of the volume in the causal and in
+               the acausal window), asym, tpk [s], vapp [m/s], snr,
+               epos, eneg
     '''
     xb, env = cp.band_envelope(x, nfft, win)
     e2      = env ** 2
@@ -121,7 +123,6 @@ def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
     epos    = (e2 * wp).sum(1)
     eneg    = (e2 * wn).sum(1)
     both    = wp | wn
-    valid   = both.any(1)
     ipk     = np.where(both, env, -1.0).argmax(1)
     tpk     = lag[ipk]
     pk      = env[np.arange(len(r)), ipk]
@@ -131,7 +132,7 @@ def measure(x, r, lag, dt, win, nfft, vlo, vhi, guard, nnoise):
     snr     = np.where(nfar >= nnoise, cp.ratio(pk, noise), 0.0)
     asym    = cp.ratio(epos - eneg, epos + eneg)
     vapp    = r / np.maximum(np.abs(tpk), dt)
-    return valid, asym, tpk, vapp, snr, epos, eneg
+    return wp.sum(1), wn.sum(1), asym, tpk, vapp, snr, epos, eneg
 
 
 def main(argv):
@@ -190,13 +191,17 @@ def main(argv):
             prog = cp.Progress(PROG, 'masters', len(masters), verb)
             prog.step(0)
             nempty = 0
+            ncut   = 0
             for k, m in enumerate(masters):
                 sel = np.nonzero(im == m)[0]
                 x   = np.array(data[m, ir[sel], :], dtype='=f8')
-                valid, asym, tpk, vapp, snr, epos, eneg = measure(
+                npos, nneg, asym, tpk, vapp, snr, epos, eneg = measure(
                     x, d[sel], lag, dt, win, nfft, vlo, vhi, guard, nnoise)
-                nempty += int((~valid).sum())
-                v = np.nonzero(valid)[0]
+                ## the windows are mirrors, so they hold the same lags of
+                ## the volume when they hold as many of its samples (D9)
+                nempty += int((npos + nneg == 0).sum())
+                ncut   += int((npos != nneg).sum())
+                v = np.nonzero((npos == nneg) & (npos > 0))[0]
                 rows.append(np.column_stack([
                     np.full(len(v), m, dtype='=f8'), ir[sel][v].astype('=f8'), d[sel][v],
                     asym[v], tpk[v], vapp[v], snr[v], epos[v], eneg[v]]))
@@ -205,6 +210,9 @@ def main(argv):
             if nempty:
                 print(f'{PROG}: {nempty} pair(s) whose window holds no lag of the '
                       f'volume dropped', file=sys.stderr)
+            if ncut:
+                print(f'{PROG}: {ncut} pair(s) whose two windows do not hold the same '
+                      f'lags of the volume dropped', file=sys.stderr)
             if len(tab) == 0:
                 fail('no pair to measure: check dmin=, dmax= and the window')
             line = cliargs.stamp(PROG, opt, files)

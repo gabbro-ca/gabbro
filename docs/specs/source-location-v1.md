@@ -1,6 +1,21 @@
 # Source location from correlation lags: spec, v1
 
-Updated 2026-12-01 01:51 MST
+Updated 2026-12-01 01:55 MST
+
+**Changed 2026-12-01 01:55 MST, issue #125: a pair whose two windows do not
+hold the same lags of the volume is dropped and counted.** A pair was
+dropped only when both of its windows were outside the volume, and
+the energy of a window the volume holds less of was summed over what
+there was. On a lag axis cut shorter on one side (lags of -1 to 20 s)
+exactly symmetric arrivals were written with asymmetries of +0.64 to
++1.00 and high ratios, nothing was counted, and `srclocate` fitted
+the ten pairs as one-sided. The maintainer's ruling of 2026-12-01
+01:33 MST: such a pair is dropped and counted on stderr, the lag axis
+is not refused, and a pair whose windows are cut alike on both sides
+is measured as before. Since the two windows are mirrors (#126), they
+hold the same lags of the volume exactly when they hold the same
+number of its samples, and that is the test (sect. 3 item 3). D9 has
+the measurements and S10 is the test.
 
 **Changed 2026-12-01 01:51 MST, issue #126: the two windows are mirrors sample
 for sample.** The windows were tested on the lags as floats, each side
@@ -147,8 +162,13 @@ $\tau_l = o_1 + l\thinspace d_1$, $l = 0, \dots, n_1 - 1$:
    $a = (E_+ - E_-)/(E_+ + E_-)$, zero when both are zero. The peak
    $l^* = \arg\max_{W_+ \cup W_-} e_l$, the first on a tie; the peak
    lag $\tau^\ast = \tau_{l^\ast}$; the apparent velocity
-   $d/\max(\lvert\tau^\ast\rvert, d_1)$. A pair whose $W_+ \cup W_-$
-   holds no sample is dropped and counted on stderr.
+   $d/\max(\lvert\tau^\ast\rvert, d_1)$. Of each window the volume
+   holds the samples with $0 \le l < n_1$, $n_+$ of $W_+$ and $n_-$ of
+   $W_-$. A pair is measured when the two windows hold the same lags
+   of the volume, which, the windows being mirrors, is when
+   $n_+ = n_- > 0$; a pair with $n_+ = n_- = 0$ and a pair with
+   $n_+ \ne n_-$ are dropped and counted on stderr, each kind on its
+   own line (D9).
 4. **The signal-to-noise ratio.** The noise samples
    $F = \lbrace l : \lvert\tau_l\rvert > d/v_\mathrm{lo} + g\rbrace$, $g$ the
    `guard=`; when $\lvert F\rvert \ge$ `nnoise=`,
@@ -245,6 +265,14 @@ Numpy constructions from sect. 3, `rtol=1e-5` unless said:
   zero, and its table equals the numpy evaluation of item 3 with both
   edge samples in each window (at 400 m, samples 4 to 16 from zero
   lag).
+- **S10, a lag axis cut shorter on one side** (#125): the wavelets
+  of S2 on pairs of 600, 1900 and 2500 m, the lags below $-1.5$ s cut
+  away, and then those above 1.5 s: the pair at 600 m alone is in the
+  table, with an asymmetry within $10^{-3}$ of zero, stderr counts
+  two pairs whose two windows do not hold the same lags of the
+  volume, and the table equals the numpy evaluation of item 3. Cut
+  alike on both sides ($-1.5$ to 1.5 s), the three pairs are measured
+  and none is counted.
 
 ## 5. Out of scope, on purpose
 
@@ -396,3 +424,34 @@ no Madagascar API, no licence text; they were read in full.
   $\lvert\tau_l\rvert \le d/v_\mathrm{lo}$ are still tested on the
   float lags: an edge sample more or less there moves a mean over many
   samples, not a comparison of two windows.
+- **D9, a window the volume holds less of than its mirror** (#125,
+  2026-12-01 01:55 MST; ruled by the maintainer 2026-12-01 01:33 MST). Item 3
+  dropped a pair when $W_+ \cup W_-$ held no sample, which is what
+  the tool did, while S3 spoke of a window beyond the volume; the
+  energy of a window that the volume holds a part of, or none of,
+  was the sum over that part. What the volume does not hold is not
+  known, and it is not zero. The ruling: a pair whose two windows do
+  not hold the same lags of the volume is dropped and counted on
+  stderr; the lag axis is not refused; a pair whose windows are cut
+  alike on both sides is measured as before. In samples: $W_+$ and
+  $W_-$ are mirrors and both start at the same distance from $l_0$,
+  so the parts the volume holds are mirrors exactly when they are as
+  long, $n_+ = n_-$. Measured on the five stations and the symmetric
+  arrivals of the issue's script, ten pairs, the window of 500 to
+  2000 m/s. Lags of -20 to 20 s: ten rows, asymmetries within
+  $10^{-3}$ of zero, the same to the bit as before. Lags of -1 to
+  20 s, and of -20 to 1 s: before, ten rows with asymmetries of
+  0.64 to 1.00 in size, and `srclocate` fitted all ten as one-sided;
+  now ten pairs are counted as dropped and the tool says it has no
+  pair. Lags of -2 to 4 s: before, ten rows, seven of them with
+  asymmetries of 0.25 to 1.00; now the three pairs whose windows end
+  within 2 s are written, the same to the bit as before, and seven
+  are counted. Cut alike, lags of -3 to 3 s and of -1.5 to 1.5 s: ten
+  rows, the same to the bit as before; a window that reaches past
+  both ends alike is still measured on what the volume holds, as
+  ruled, and its ratio is zero where too few noise samples remain.
+  One sample short on one side (-20 to 19.99 s): ten rows, the same
+  to the bit, since no window reaches the end; a window that did
+  would lose its pair. The rule is in samples of the mirrored windows
+  and so needs no tolerance of its own. `backproject` does not read
+  $W_\pm$: its lags outside the volume count zero, as D3 says.

@@ -5316,7 +5316,7 @@ def sl_asym_ref(vol, xy, o1, dt, flo, fhi, vlo, vhi, eps=0.1, guard=2.0, nnoise=
             u, e = sl_band_env(vol[m, r].astype('=f8'), dt, flo, fhi, eps)
             wp, wn = sl_windows(d, o1, dt, n1, vlo, vhi)
             idx = np.union1d(wp, wn)
-            if idx.size == 0:
+            if idx.size == 0 or len(wp) != len(wn):
                 continue
             ep, en = float((e[wp] ** 2).sum()), float((e[wn] ** 2).sum())
             a   = (ep - en) / (ep + en) if ep + en > 0 else 0.0
@@ -5482,6 +5482,36 @@ def test_pairasym(build, work):
     check('pairasym S9 the reference windows at 400 m are samples 4 to 16 from zero lag on both sides',
           np.array_equal(wp, 200 + np.arange(4, 17)) and np.array_equal(wn, 200 - np.arange(16, 3, -1)),
           f'{wp} {wn}')
+
+    ## S10, a lag axis cut shorter on one side: symmetric arrivals at
+    ## +-d/800 on pairs of 600, 1900 and 2500 m. with the lags below
+    ## -1.5 s or above 1.5 s cut away, the windows of the two long pairs
+    ## no longer hold the same lags and the pairs are dropped and
+    ## counted; cut alike on both sides, every pair is measured
+    xy10 = np.array([[0.0, 0.0], [600.0, 0.0], [2500.0, 0.0]])
+    rp10 = sl_recs(work, 's10', xy10)
+    v10  = sl_line_volume(o1, dt, n1, xy10, 800.0, '+-', noise=1e-3)
+    said = '2 pair(s) whose two windows do not hold the same lags of the volume dropped'
+    for tag, a, b in (('below -1.5 s', 1850, n1), ('above 1.5 s', 0, 2151)):
+        vpc = sl_volume(work, f's10_{a}', v10[:, :, a:b], o1 + a * dt, dt)
+        p   = run(build, 'pairasym', f'recs={rp10}', *band, vpc, out=out2)
+        g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+        check(f'pairasym S10 lags {tag} cut away: the pair at 600 m alone is measured, with no asymmetry',
+              g is not None and g.shape[0] == 1 and g[0, 2] == 600.0 and abs(g[0, 3]) < 1e-3,
+              f'{p.stderr} {g}')
+        check(f'pairasym S10 lags {tag} cut away: stderr counts the two pairs dropped',
+              said in p.stderr, p.stderr)
+        ref = sl_asym_ref(v10[:, :, a:b].astype('=f4'), xy10, o1 + a * dt, dt, 1.0, 4.0, 500.0, 2000.0)
+        check(f'pairasym S10 lags {tag} cut away: the table equals the numpy evaluation of sect. 3',
+              g is not None and g.shape == ref.shape and np.allclose(g, ref, rtol=1e-5, atol=1e-6),
+              f'{g} against {ref}')
+    vpc = sl_volume(work, 's10_alike', v10[:, :, 1850:2151], -1.5, dt)
+    p   = run(build, 'pairasym', f'recs={rp10}', *band, vpc, out=out2)
+    g   = read_output(out2).reshape(-1, 9) if p.returncode == 0 else None
+    ref = sl_asym_ref(v10[:, :, 1850:2151].astype('=f4'), xy10, -1.5, dt, 1.0, 4.0, 500.0, 2000.0)
+    check('pairasym S10 cut alike on both sides, every pair is measured and none is counted as dropped',
+          g is not None and g.shape == (3, 9) and ref.shape == (3, 9) and 'dropped' not in p.stderr
+          and np.allclose(g, ref, rtol=1e-5, atol=1e-6), f'{p.stderr} {g}')
 
 
 def sl_stations(seed, n, span):

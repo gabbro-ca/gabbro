@@ -34,7 +34,9 @@ when fewer than nnoise= samples lie there. xcorr puts energy that
 reaches the master later at positive lag, so a source nearer the
 receiver makes a pair's asymmetry positive; a diffuse field scatters
 the asymmetries about zero. A pair whose windows hold no lag of the
-volume, or whose stations sit at one point, is dropped and counted.
+volume, whose two windows do not hold the same lags of it (a lag
+axis cut shorter on one side), or whose stations are at one point,
+is dropped and counted, each kind on its own line of stderr.
 Output: n1 = 9 (master, receiver, distance in m, asymmetry, peak lag
 in s, apparent velocity in m/s, signal-to-noise ratio, causal energy,
 acausal energy), one column per pair in (master, receiver) order with
